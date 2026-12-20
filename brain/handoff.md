@@ -5,8 +5,8 @@
 ## Estado atual (2026-12-20)
 
 - **Fase:** pré-fase 0. Ainda conversando sobre o jogo e a arquitetura; nenhum código do jogo foi escrito.
-- **Repositório:** será público no GitHub (D-025).
-- **Pasta:** `C:\Users\gusta\Desktop\game`. A Área de Trabalho foi tirada do backup do OneDrive e agora é local (D-024). Ainda não é um repositório git.
+- **Repositório:** público no GitHub (D-025). Imagens de estudo em `design/direcoes/` ficam fora do git: são saída de script.
+- **Pasta:** `C:\Users\gusta\Desktop\game`, local, fora do OneDrive (D-024). Repositório git ligado a https://github.com/gustavomot4/du-corre (público, ramo `main`).
 - **Existe:** o cérebro (`brain/`), `AGENTS.md`, `CLAUDE.md`, `README.md`, `LICENSE` (GPL-3.0), `.gitignore` e o protótipo web do hatch em `prototipos/hatch-web/`.
 
 ## Última sessão
