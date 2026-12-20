@@ -1,0 +1,15 @@
+
+c-lastro.html
+  0 falha(s), 2 aviso(s). Capturas em C:\Users\gusta\Desktop\game\design\direcoes\teste-modelo-forte\verificacao\c-lastro
+  aviso  a11y-contraste-imagem: 8 texto(s) sobre imagem ou gradiente não medidos: confira à mão e marque o bloco conferido com data-conferido="a11y-contraste-imagem". [1440x900]
+         - R$
+         - 2.784
+         - Bora
+         - Garagem
+         - Mapa
+  aviso  a11y-pular: A primeira parada de Tab é "Garagem", não o link de pular para o conteúdo. [1440x900]
+  desktop: cor em 26.9% da página (21.2% em cima, 32.6% embaixo)
+  celular: cor em 16.6% da página (26.6% em cima, 6.7% embaixo)
+  medidas: fontes Lastro, Archivo; tamanhos 18 24 30.24; 0 palavras na dobra; 0,5 MB no celular
+
+Não coberto por este script: leitor de tela real, teste com pessoas, estados que dependem de interação, texto sobre imagem e o que só a cor separa. Olhe a página até o fim em desktop-inteira.jpg e celular-inteira.jpg, depois prancha.html e leitor-de-tela.txt, e faça o roteiro de references/qualidade/acessibilidade.md.

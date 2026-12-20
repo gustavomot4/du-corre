@@ -1,0 +1,18 @@
+# Roadmap
+
+Cada fase termina em algo jogável ou verificável. Só se passa para a próxima quando a atual estiver boa.
+
+**Ponto de partida dos carros.** O exterior do Hatch 03 é a referência visual aceita (D-028). A [evolução dos carros](carros.md) acompanha as fases abaixo. A próxima prova técnica do hatch é um modelo leve com rodas independentes na pista da fase 1. O estudo de estúdio fica preservado para comparação.
+
+| Fase | Entrega | Pronto quando |
+|---|---|---|
+| **0. Fundação** | Repositório no GitHub, workspace Rust, projeto Godot, ponte gdext com um nó de teste, integração contínua compilando nas 3 plataformas | Um cubo controlado por código Rust aparece no Godot em Windows, Linux e macOS |
+| **1. Carro dirigível** | Modelo de veículo em Rust (motor, câmbio, suspensão, pneu), pista de teste plana, câmeras 3ª pessoa e capô, controle e teclado | Dirigir é gostoso numa pista vazia; física estável a 120 Hz |
+| **2. A Paulista** | `osm-import` gerando ruas, prédios e relevo da área do protótipo, carregamento em blocos, pisos diferentes | Dá para rodar a Paulista e a Augusta inteiras sem travadas, a 60 fps na máquina de referência |
+| **3. Garagem e peças** | Peças em TOML, encaixes, tela de garagem (MVVM), troca de peças mudando a física e o visual, primeiro carro gerado pelo `car-gen` | Trocar escape, suspensão e pneu muda o carro de um jeito que se sente |
+| **4. Interior** | Interior dos carros gerado por código, câmera de dentro do carro, painel funcionando (velocímetro, conta-giros) | Dá para dirigir a Paulista só pela visão de dentro |
+| **5. Carreira** | Dinheiro, reputação, entregas, rachas e corridas legais, salvamento com migração | Um ciclo completo: entregar, ganhar, comprar peça, vencer um racha |
+| **6. Cidade viva** | Trânsito, dia e noite, garoa e chuva, dano visual e mecânico, objetos destrutíveis | A Paulista parece habitada e reage ao jogador |
+| **7. Expansão** | Polícia e perseguições, mais bairros, mais carros e marcas fictícias | Contínua |
+
+O interior (fase 4) vem logo depois da garagem, como o usuário pediu, e antes da carreira.

@@ -1,0 +1,36 @@
+# Compilação do Rust
+target/
+**/*.rs.bk
+
+# Godot (cache e importações geradas pelo editor)
+.godot/
+*.import
+export_presets.cfg
+/builds/
+
+# Conteúdo gerado pelos pipelines (é recriado a partir do código)
+/gerado/
+/prototipos/**/modelos/
+*.osm.pbf
+*.osm
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+.idea/
+.vscode/
+
+# Segredos
+.env
+.env.*
+
+# Estudos de design: capturas, renders e pranchas são saída de script (recriáveis)
+/design/direcoes/**/*.png
+/design/direcoes/**/comparar-direcoes.html
+/design/direcoes/**/prancha-marca.html
+
+# Python e Node
+__pycache__/
+node_modules/

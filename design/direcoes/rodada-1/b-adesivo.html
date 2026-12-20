@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Du Corre: direção B. Adesivo</title>
+<style>
+@font-face{font-family:'Archivo';src:url('fontes/archivo-latin-standard-normal.woff2') format('woff2');font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+@font-face{font-family:'Unbounded';src:url('fontes/unbounded-latin-wght-normal.woff2') format('woff2');font-weight:200 900;font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.5 Archivo,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+.tela{position:relative;height:900px;max-height:100vh;min-height:620px;overflow:hidden}
+.logo{position:absolute;z-index:3}
+.carro{position:absolute;z-index:2;pointer-events:none}
+nav{position:absolute;z-index:3}
+nav ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+nav a{display:flex;align-items:center;gap:14px;min-height:52px;text-decoration:none;color:inherit;font-weight:700}
+nav a:focus-visible{outline:3px solid var(--foco);outline-offset:4px}
+.tecla{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:14px;font-weight:800}
+.aviso{position:absolute;z-index:3;display:flex;gap:14px;align-items:center;max-width:430px;padding:16px 20px}
+.aviso svg{flex:none}
+.grana{position:absolute;z-index:3;font-weight:800;font-variant-numeric:tabular-nums}
+.guia{padding:40px 64px 56px;display:grid;grid-template-columns:1.2fr 1fr;gap:48px;border-top:1px solid var(--linha)}
+.guia h2{margin:0 0 14px;font-size:15px}
+.cores{display:flex;gap:10px;flex-wrap:wrap}
+.cores div{width:112px}
+.cores i{display:block;height:64px;border-radius:6px;border:1px solid var(--linha)}
+.cores span{display:block;font-size:13px;margin-top:6px}
+.amostra{margin:0;line-height:1.15}
+
+:root{--bg:#faf5f7;--ink:#22171b;--marca:#d4177a;--linha:#e5dbde;--foco:#d4177a;--muted:#736469}
+.tela{background:#faf5f7}
+.faixa{position:absolute;left:38%;top:-10%;width:75%;height:130%;background:#d4177a;transform:skewX(-12deg);z-index:1}
+.faixa2{position:absolute;left:33%;top:-10%;width:3%;height:130%;background:#09cdaf;transform:skewX(-12deg);z-index:1}
+.logo{left:64px;top:64px;width:460px}
+.carro{right:-40px;bottom:60px;width:1020px}
+nav{left:64px;top:300px;font:800 30px/1 Unbounded;text-transform:lowercase}
+nav ul{gap:14px}
+nav li:first-child a{background:var(--marca);color:#fff;padding:0 26px 0 12px;border-radius:999px;transform:skewX(-8deg);width:max-content}
+.tecla{background:var(--ink);color:#fff;font-family:Archivo}
+nav li:first-child .tecla{background:#fff;color:var(--marca)}
+.aviso{right:64px;top:64px;background:#fff;color:var(--ink);border-radius:18px;box-shadow:0 0 0 4px var(--ink)}
+.aviso svg{color:#a43b35}
+.grana{left:64px;bottom:56px;font:800 40px/1 Unbounded}
+.amostra{font:800 46px/1.05 Unbounded}
+</style>
+</head>
+<body>
+<main>
+<section class="tela" aria-label="Tela inicial do jogo, direção B. Adesivo">
+<div class="faixa" aria-hidden="true"></div><div class="faixa2" aria-hidden="true"></div>
+<img class="logo" src="logos/b-adesivo-positivo.svg" alt="Du Corre">
+<img class="carro" src="carro/b-adesivo.png" alt="">
+<nav aria-label="Menu principal"><ul>
+<li><a href="#"><span class="tecla">A</span>Bora</a></li>
+<li><a href="#"><span class="tecla">X</span>Garagem</a></li>
+<li><a href="#"><span class="tecla">Y</span>Mapa</a></li>
+<li><a href="#"><span class="tecla">B</span>Opções</a></li></ul></nav><p class="grana" aria-label="Saldo">R$ 1.250</p>
+<p class="aviso" role="status"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 6.5v7M12 16.5v1" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span><b>Tá duro? Vai fazer corre.</b><br>Faltam R$ 350 pro escape.</span></p>
+</section>
+<section class="guia" aria-label="Cor e fonte da direção B. Adesivo">
+  <div><h2>Cores e papel de cada uma</h2><div class="cores"><div><i style="background:#d4177a"></i><span><b>#d4177a</b><br>marca: pintura candy</span></div><div><i style="background:#09cdaf"></i><span><b>#09cdaf</b><br>acento: neon da roda</span></div><div><i style="background:#22171b"></i><span><b>#22171b</b><br>texto e contorno do vinil</span></div><div><i style="background:#faf5f7"></i><span><b>#faf5f7</b><br>fundo</span></div><div><i style="background:#a43b35"></i><span><b>#a43b35</b><br>erro, com ícone</span></div></div></div>
+  <div><h2>Fonte: Unbounded 800, com Archivo no texto</h2><p class="amostra">bora pro corre</p><p style="margin:12px 0 0">Não há pão, ação e coração: R$ 1.234,56 às 14:30</p></div>
+</section>
+</main>
+</body>
+</html>

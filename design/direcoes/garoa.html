@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Du Corre: Garoa, noite e dia</title>
+<!-- A fonte Corre sai de design/fonte/gerar.py, em gerado/fontes/ -->
+<style>
+@font-face{font-family:'Corre';src:url('../../gerado/fontes/corre-reta.woff2') format('woff2');font-display:swap}
+@font-face{font-family:'Corre Rasante';src:url('../../gerado/fontes/corre-rasante.woff2') format('woff2');font-display:swap}
+@font-face{font-family:'Archivo';src:url('fontes/archivo-latin-standard-normal.woff2') format('woff2');font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.45 Archivo,system-ui,sans-serif;background:#0f1419;color:#e3e9ee}
+.tela{position:relative;height:900px;overflow:hidden;background:#0f1419}
+.tela>*{position:absolute}
+.logo{z-index:4} .carro{z-index:3;pointer-events:none} nav{z-index:4}
+nav ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+nav a{display:flex;align-items:center;gap:16px;min-height:54px;padding:0 20px 0 10px;text-decoration:none;color:#7d8a96;font:38px/1 'Corre Rasante'}
+nav a[aria-current]{color:#e3e9ee}
+nav a:focus-visible{outline:3px solid #9fb4c8;outline-offset:3px}
+.tecla{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;font:800 14px Archivo;border:2px solid currentColor}
+.aviso{z-index:4;display:flex;gap:14px;align-items:center;margin:0;padding:16px 22px;max-width:440px;background:#182027;border:1px solid #2e3439;color:#e3e9ee}
+.aviso svg{flex:none;color:#9fb4c8}
+.grana{z-index:4;margin:0;font:46px/1 'Corre Rasante';color:#e3e9ee}
+.guia{display:grid;grid-template-columns:1fr 1fr}
+.turno{padding:40px 64px 48px}
+.turno h2{margin:0 0 18px;font:28px/1 'Corre Rasante'}
+.turno img{height:84px;display:block;margin-bottom:24px}
+.cores{display:flex;gap:10px;flex-wrap:wrap}
+.cores div{width:104px}
+.cores i{display:block;height:56px;border-radius:3px;border:1px solid rgba(128,128,128,.35)}
+.cores span{display:block;font-size:13px;margin-top:6px}
+.noite{background:#182027;color:#e3e9ee}
+.dia{background:#eef2f5;color:#0f1419}
+
+.poste{left:780px;top:-40px;width:900px;height:900px;background:radial-gradient(ellipse 40% 55% at 50% 0%,rgba(214,230,244,.20),transparent 70%);z-index:1}
+.chuva{inset:0;background:repeating-linear-gradient(104deg,transparent 0 22px,rgba(200,218,232,.07) 22px 24px);z-index:5;pointer-events:none}
+.chao{left:0;right:0;bottom:0;height:290px;background:linear-gradient(#121a21,#0b1015);z-index:1}
+.reflexo{left:760px;bottom:0;width:640px;height:290px;background:linear-gradient(180deg,rgba(190,210,228,.12),transparent);filter:blur(6px);z-index:2}
+.logo{left:24px;top:30px;width:700px}
+.carro{right:-40px;bottom:80px;width:980px}
+nav{left:64px;top:360px}
+nav a[aria-current] .tecla{background:#9fb4c8;border-color:#9fb4c8;color:#0f1419}
+.aviso{left:64px;bottom:56px}
+.grana{right:64px;top:76px}
+</style>
+</head>
+<body>
+<main>
+<section class="tela" aria-label="Tela inicial à noite, direção Garoa">
+<div class="poste" aria-hidden="true"></div><div class="chao" aria-hidden="true"></div><div class="reflexo" aria-hidden="true"></div><img class="logo" src="logos/garoa-noite.svg" alt="Du Corre"><img class="carro" src="carro/garoa.png" alt=""><nav aria-label="Menu principal"><ul>
+<li><a href="#" aria-current="true"><span class="tecla">A</span>BORA</a></li>
+<li><a href="#"><span class="tecla">X</span>GARAGEM</a></li>
+<li><a href="#"><span class="tecla">Y</span>MAPA</a></li>
+<li><a href="#"><span class="tecla">B</span>OPÇÕES</a></li></ul></nav><p class="grana" aria-label="Saldo">R$ 1.250</p><p class="aviso" role="status"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 20H2Z" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 9v5M12 16.6v1.4" stroke="currentColor" stroke-width="2.6"/></svg><span><b>Tá duro? Vai fazer corre.</b><br>Faltam R$ 350 pro escape.</span></p><div class="chuva" aria-hidden="true"></div>
+</section>
+<section class="guia" aria-label="Os dois turnos da marca">
+  <div class="turno noite"><h2>NOITE</h2><img src="logos/garoa-noite-simples.svg" alt="Du Corre, versão noturna"><div class="cores"><div><i style="background:#0f1419"></i><span><b>#0f1419</b><br>fundo: asfalto molhado</span></div><div><i style="background:#dfe8ef"></i><span><b>#dfe8ef</b><br>LED frio: o nome</span></div><div><i style="background:#9fb4c8"></i><span><b>#9fb4c8</b><br>o R e a ação</span></div><div><i style="background:#e3e9ee"></i><span><b>#e3e9ee</b><br>texto</span></div></div></div>
+  <div class="turno dia"><h2>DIA: O CORRE</h2><img src="logos/garoa-dia.svg" alt="Du Corre, versão de dia"><div class="cores"><div><i style="background:#eef2f5"></i><span><b>#eef2f5</b><br>fundo: céu nublado</span></div><div><i style="background:#0f1419"></i><span><b>#0f1419</b><br>tinta: o nome</span></div><div><i style="background:#3a5a78"></i><span><b>#3a5a78</b><br>o R e a ação</span></div></div></div>
+</section>
+</main>
+</body>
+</html>

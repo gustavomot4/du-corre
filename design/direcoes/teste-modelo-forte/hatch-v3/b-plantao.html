@@ -1,0 +1,26 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><base href="../"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Du Corre · Plantão</title>
+<style>
+@font-face{font-family:Plantao;src:url(../../../gerado/fontes/dc-plantao.woff2);font-display:swap}
+@font-face{font-family:Archivo;src:url(../fontes/archivo-latin-standard-normal.woff2);font-display:swap}
+body{margin:0;background:#081411;color:#e2eae7;font:600 1.125rem Archivo,sans-serif;color-scheme:dark}
+main{min-height:100vh;position:relative;background:url(hatch-v3/plantao/street.webp) center/100% 100% no-repeat}
+h1{display:block;position:absolute;top:9%;left:33%;width:34%;filter:drop-shadow(0 0 11px #39ffce66)}
+nav.selector{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);background:#0e1613;display:flex;padding:8px;border-radius:80px;box-shadow:0 0 0 2px #5f6e69}
+button{font:clamp(1.125rem,1.58vw,2rem) Plantao,sans-serif;background:none;color:inherit;padding:0 2.1vw;height:60px;border:0;cursor:pointer;border-radius:42px}
+.active{background:#0ec6a1;color:#081411;outline:none}
+.active:before{content:"";display:inline-block;width:.48em;height:.48em;background:currentColor;border-radius:50%;margin-right:.5em}
+footer{position:absolute;bottom:4.5%;left:5%;right:5%;display:flex;align-items:center;gap:10px}
+strong{margin-left:auto;font-size:1.5rem}span{color:#52ebc5}
+b{border:2px solid #52ebc5;border-radius:50%;padding:3px 7px}
+@media(max-aspect-ratio:6/5),(max-height:590px){main{min-height:756px;background-size:auto 44%;background-position:center top}h1{top:4%;width:min(58%,210px);left:50%;transform:translateX(-50%)}nav.selector{flex-direction:column;bottom:17%;width:75%;border-radius:35px}footer{flex-wrap:wrap;font-size:1rem}strong{font-size:1.125rem}output{position:absolute;bottom:48px}}
+@media(forced-colors:active){.active{outline:4px solid Highlight}img{content:url(plantao/marca/noite-chapa.svg);background:#0e1613;forced-color-adjust:none}}
+h1{margin:0;line-height:0}img{width:100%;max-height:inherit}body.tab button:focus{outline:3px solid #e8edf4;outline-offset:3px;clip-path:none}@media(pointer:coarse){footer b{display:none}footer{font-size:1rem}}
+</style>
+<main class="workshop"><h1><picture><source media='(forced-colors: active)' srcset='plantao/marca/noite-chapa.svg'><img src="plantao/marca/noite.svg" alt="Du Corre"></picture></h1>
+<nav class="selector" aria-label="Menu principal"><button>Bora</button><button>Garagem</button><button>Mapa</button><button>Opções</button></nav>
+<footer><b>A</b> Confirmar <output></output><strong><span>R$</span> 2.784</strong></footer></main>
+<script src="controls.js"></script></html>
+
+
+
+

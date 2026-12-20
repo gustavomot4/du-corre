@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Du Corre: manual da marca</title>
+<!-- A letra Du Corre Vão sai de design/marca/gerar.py, em gerado/fontes/. Rode-o antes de abrir. -->
+<style>
+@font-face{font-family:'Du Corre Vao';src:url('../../gerado/fontes/dc-vao.woff2') format('woff2');font-display:swap}
+@font-face{font-family:Archivo;src:url('fontes/archivo-latin-standard-normal.woff2') format('woff2');font-weight:100 900;font-display:swap}
+:root{color-scheme:dark;--bg:#111419;--sf:#1a1e25;--tx:#e4e8ef;--mu:#9da5b1;--ln:#2f3339;--pr:#6298ee;--dia:#f4f7fb;--tinta:#151b24}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:500 17px/1.5 Archivo,system-ui,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:0 32px 64px}
+h1,h2{font-family:'Du Corre Vao',Archivo,sans-serif;font-weight:400;letter-spacing:.035em;line-height:1.05}
+h1{font-size:clamp(2.2rem,5vw,3.4rem);margin:0}
+h2{font-size:2rem;margin:64px 0 8px;padding-top:24px;border-top:1px solid var(--ln)}
+h3{font-size:1rem;margin:0 0 6px}
+p{max-width:68ch;margin:0 0 12px}
+.mu{color:var(--mu)}
+a{color:var(--pr)}
+a:focus-visible{outline:3px solid var(--pr);outline-offset:3px}
+code{font-size:.92em}
+.pular{position:absolute;left:-999px;top:8px;background:var(--sf);color:var(--tx);padding:8px 14px;z-index:9}.pular:focus{left:8px}
+.capa{position:relative;overflow:hidden;margin:0 -32px;padding:96px 32px 72px;background:
+  radial-gradient(ellipse 45% 70% at 12% 60%,rgba(255,17,54,.28),transparent 70%),
+  radial-gradient(ellipse 45% 70% at 88% 40%,rgba(23,106,255,.30),transparent 70%),#0c1015}
+.capa img{width:min(760px,100%);display:block;margin-bottom:28px}
+.capa p{font-size:1.25rem}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:16px;margin-top:16px}
+.cartao{background:var(--sf);border:1px solid var(--ln);border-radius:4px;padding:20px}
+.cartao.claro{background:var(--dia);color:var(--tinta);border-color:#d9dee6}
+.cartao.claro .mu{color:#626975}
+.cartao img{display:block;max-width:100%;margin:8px 0 14px}
+.tamanhos{display:flex;flex-wrap:wrap;gap:28px;align-items:end;margin-top:8px}
+.tamanhos figure{margin:0}.tamanhos figcaption{font-size:.8rem;margin-top:6px}
+.errado{position:relative}
+.errado::after{content:'\2715';position:absolute;top:10px;right:12px;width:28px;height:28px;border-radius:50%;background:#3e1f1b;border:2px solid #f49287;color:#f49287;font:700 15px/24px Archivo,sans-serif;text-align:center}
+.errado .faixa{height:90px;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:6px 0 12px;border-radius:3px}
+.cores{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:12px;margin-top:12px}
+.cor i{display:block;height:64px;border-radius:3px;border:1px solid rgba(128,128,128,.35)}
+.cor span{display:block;font-size:.85rem;margin-top:6px}
+.letra{font-family:'Du Corre Vao';letter-spacing:.035em;font-size:clamp(1.4rem,5vw,2.4rem);overflow-wrap:anywhere;line-height:1.15;margin:8px 0}
+.frases{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:10px}
+.frases li{background:var(--sf);border:1px solid var(--ln);padding:14px 18px;border-radius:4px}
+.frases b{display:block;font-size:.8rem;color:var(--mu);font-weight:600}
+.menu{display:grid;gap:6px;margin-top:12px;max-width:340px}
+.menu span{font-family:'Du Corre Vao';font-size:1.9rem;letter-spacing:.035em;padding:6px 24px}
+.menu .sel{background:var(--pr);color:#0c121a;clip-path:polygon(4% 0,100% 0,94% 100%,0 100%)}
+</style>
+</head>
+<body>
+<a class="pular" href="#logo">Pular para o conteúdo</a>
+<main>
+<header class="capa" data-conferido="a11y-contraste-imagem">
+  <picture><source srcset="logo-negativo.svg" media="(forced-colors: active)"><img src="logo-noite.svg" alt="Du Corre"></picture>
+  <h1>MANUAL DA MARCA</h1>
+  <p>De dia é trampo, de noite é racha. Se os home colar, é fuga.</p>
+  <p class="mu">Direção Vão, escolhida em 20/12/2026 (D-029). Valores e motivos em <a href="../../DESIGN.md">DESIGN.md</a>; mensagem e voz em <a href="../../MARCA.md">MARCA.md</a>.</p>
+</header>
+
+<h2 id="logo">LOGO</h2>
+<p>O nome some no escuro e só o contorno pega a luz: vermelho de um lado, azul do outro, como o giroflex que vem chegando. A marca tem dois turnos: a noite dá o tom, o dia é para o corre.</p>
+<div class="grade">
+  <div class="cartao"><h3>Noite</h3><img src="logo-noite.svg" alt="Du Corre, versão noturna"><p class="mu"><code>logo-noite.svg</code>. Tela inicial, capa, vídeo. Só em fundo escuro e com 48 px de altura ou mais.</p></div>
+  <div class="cartao"><h3>Noite, uma cor</h3><img src="logo-negativo.svg" alt="Du Corre, uma cor sobre fundo escuro"><p class="mu"><code>logo-negativo.svg</code>. Tamanho pequeno, HUD, alto contraste, carimbo sobre fundo escuro.</p></div>
+  <div class="cartao claro"><h3>Dia</h3><img src="logo-dia.svg" alt="Du Corre, versão de dia"><p class="mu"><code>logo-dia.svg</code>. Site, loja, documentos, qualquer fundo claro.</p></div>
+  <div class="cartao claro"><h3>Dia, uma cor</h3><img src="logo-positivo.svg" alt="Du Corre, uma cor sobre fundo claro"><p class="mu"><code>logo-positivo.svg</code>. Tamanho pequeno, impressão em uma cor.</p></div>
+</div>
+
+<h3 style="margin-top:28px">Tamanho mínimo</h3>
+<p class="mu">Uma cor a partir de 16 px de altura. O logo com luz, a partir de 48 px: abaixo disso o contorno some no escuro. Deixe em volta um respiro de metade da altura das letras.</p>
+<div class="tamanhos">
+  <figure><img src="logo-noite.svg" alt="" height="48"><figcaption class="mu">noite, 48 px</figcaption></figure>
+  <figure><img src="logo-negativo.svg" alt="" height="24"><figcaption class="mu">uma cor, 24 px</figcaption></figure>
+  <figure><img src="logo-negativo.svg" alt="" height="16"><figcaption class="mu">uma cor, 16 px</figcaption></figure>
+</div>
+
+<h3 style="margin-top:28px">Usos errados</h3>
+<div class="grade">
+  <div class="cartao errado"><div class="faixa" style="background:var(--dia)"><img src="logo-noite.svg" alt="" style="height:44px;margin:0"></div><p class="mu">Logo com luz em fundo claro. De dia, use o logo de dia.</p></div>
+  <div class="cartao errado"><div class="faixa" style="background:var(--bg)"><img src="logo-noite.svg" alt="" style="height:22px;margin:0"></div><p class="mu">Logo com luz pequeno. Abaixo de 48 px, use a versão de uma cor.</p></div>
+  <div class="cartao errado"><div class="faixa" style="background:var(--bg)"><img src="logo-negativo.svg" alt="" style="height:44px;width:100%;margin:0"></div><p class="mu">Esticado ou espremido. Mantenha a proporção.</p></div>
+  <div class="cartao errado"><div class="faixa" style="background:var(--bg)"><img src="logo-negativo.svg" alt="" style="height:40px;margin:0;transform:rotate(-12deg)"></div><p class="mu">Girado. A inclinação já está na letra.</p></div>
+  <div class="cartao errado"><div class="faixa" style="background:var(--bg)"><img src="logo-negativo.svg" alt="" style="height:44px;margin:0;filter:sepia(1) saturate(6) hue-rotate(70deg)"></div><p class="mu">Em outra cor. Só a tinta clara, a escura ou a luz de giroflex.</p></div>
+  <div class="cartao errado"><div class="faixa" style="background:var(--bg)"><span style="background:#6298ee;padding:14px"><img src="logo-positivo.svg" alt="" style="height:30px;margin:0"></span></div><p class="mu">Dentro de caixa ou quadrado. O quadrado é só do ícone do aplicativo.</p></div>
+</div>
+
+<h2>SÍMBOLO E ÍCONE</h2>
+<p>O D com o risco de luz que corta da esquerda. Desenhado numa grade de 16 px, para ficar nítido no tamanho mais difícil: a barra de tarefas.</p>
+<div class="grade">
+  <div class="cartao"><h3>Ícone do aplicativo</h3><div class="tamanhos"><figure><img src="icone.svg" alt="Ícone do Du Corre" width="96"><figcaption class="mu">96</figcaption></figure><figure><img src="icone.svg" alt="" width="32" style="image-rendering:pixelated"><figcaption class="mu">32</figcaption></figure><figure><img src="icone.svg" alt="" width="16" style="image-rendering:pixelated"><figcaption class="mu">16</figcaption></figure></div><p class="mu"><code>icone.svg</code>. Executável, atalho, barra de tarefas. O PNG e o ICO saem de <code>gerar.py</code> em <code>gerado/marca/</code>.</p></div>
+  <div class="cartao"><h3>Símbolo sem fundo</h3><div class="tamanhos"><img src="simbolo-negativo.svg" alt="Símbolo do Du Corre" width="64"><img src="simbolo-negativo.svg" alt="" width="24"></div><p class="mu"><code>simbolo-negativo.svg</code>. Carregamento, marca d'água, canto do HUD.</p></div>
+  <div class="cartao claro"><h3>Símbolo de dia</h3><div class="tamanhos"><img src="simbolo.svg" alt="Símbolo do Du Corre, versão escura" width="64"><img src="simbolo.svg" alt="" width="24"></div><p class="mu"><code>simbolo.svg</code>. Fundos claros, aba do navegador.</p></div>
+</div>
+
+<h2>COR</h2>
+<p>A noite é tingida de azul, nunca preta. O azul de seleção é o único acento da interface. O vermelho e o azul do giroflex são luz, não tinta: aparecem em brilho, contorno e reflexo, nunca em texto.</p>
+<h3 style="margin-top:20px">Noite</h3>
+<div class="cores">
+  <div class="cor"><i style="background:#111419"></i><span><b>#111419</b><br><span class="mu">fundo</span></span></div>
+  <div class="cor"><i style="background:#1a1e25"></i><span><b>#1a1e25</b><br><span class="mu">superfície</span></span></div>
+  <div class="cor"><i style="background:#e4e8ef"></i><span><b>#e4e8ef</b><br><span class="mu">texto, 15:1</span></span></div>
+  <div class="cor"><i style="background:#9da5b1"></i><span><b>#9da5b1</b><br><span class="mu">apoio, 7,4:1</span></span></div>
+  <div class="cor"><i style="background:#6298ee"></i><span><b>#6298ee</b><br><span class="mu">seleção e foco</span></span></div>
+  <div class="cor"><i style="background:#f49287"></i><span><b>#f49287</b><br><span class="mu">perigo, com rótulo</span></span></div>
+</div>
+<h3 style="margin-top:20px">Dia</h3>
+<div class="cores">
+  <div class="cor"><i style="background:#f4f7fb"></i><span><b>#f4f7fb</b><br><span class="mu">fundo</span></span></div>
+  <div class="cor"><i style="background:#ffffff"></i><span><b>#ffffff</b><br><span class="mu">superfície</span></span></div>
+  <div class="cor"><i style="background:#151b24"></i><span><b>#151b24</b><br><span class="mu">texto, 16:1</span></span></div>
+  <div class="cor"><i style="background:#626975"></i><span><b>#626975</b><br><span class="mu">apoio, 5,2:1</span></span></div>
+  <div class="cor"><i style="background:#2770e3"></i><span><b>#2770e3</b><br><span class="mu">seleção, 4,65:1</span></span></div>
+  <div class="cor"><i style="background:#a43b35"></i><span><b>#a43b35</b><br><span class="mu">perigo, com rótulo</span></span></div>
+</div>
+<h3 style="margin-top:20px">Luz de giroflex</h3>
+<div class="cores">
+  <div class="cor"><i style="background:#ff1136"></i><span><b>#ff1136</b><br><span class="mu">luz vermelha</span></span></div>
+  <div class="cor"><i style="background:#176aff"></i><span><b>#176aff</b><br><span class="mu">luz azul</span></span></div>
+  <div class="cor"><i style="background:#ff3852"></i><span><b>#ff3852</b><br><span class="mu">risco do símbolo</span></span></div>
+</div>
+
+<h2>LETRA</h2>
+<div class="grade">
+  <div class="cartao"><h3>Du Corre Vão</h3><p class="letra">ABCDEFGHIJKLM<br>NOPQRSTUVWXYZ<br>R$ 1.234,56 ÀS 14:30</p><p class="mu">Letra própria, condensada e de canto chanfrado, como placa e painel. Títulos, menu, saldo e números grandes. Só caixa alta. Nunca abaixo de 18 px.</p></div>
+  <div class="cartao"><h3>Archivo</h3><p style="font-size:1.4rem;margin:8px 0">Peça na nave. Agora vai lá e humilha.</p><p>Texto corrido, ajuda, legenda e valores pequenos, de 16 px para cima. Licença SIL OFL 1.1, em <code>fontes/</code>.</p></div>
+</div>
+<div class="menu" aria-hidden="true"><span class="sel">BORA</span><span>GARAGEM</span><span>MAPA</span><span>OPÇÕES</span></div>
+<p class="mu" style="margin-top:8px">O menu: a seleção é uma faixa azul inclinada, como a letra.</p>
+
+<h2>VOZ</h2>
+<p>Marra de quem é da rua, sem imitar a rua. Frase curta, sem explicar e sem pedir desculpa.</p>
+<ul class="frases">
+  <li><b>Botão principal</b>Bora</li>
+  <li><b>Garagem vazia</b>Garagem vazia. Vai fazer corre.</li>
+  <li><b>Sem dinheiro</b>Tá duro? Vai fazer corre. Faltam R$ 350.</li>
+  <li><b>Peça comprada</b>Peça na nave. Agora vai lá e humilha.</li>
+</ul>
+
+<h2>NÃO FAÇA</h2>
+<ul>
+  <li>Preto puro ou branco puro: a noite é tingida.</li>
+  <li>Vermelho ou azul de giroflex em texto.</li>
+  <li>Cor sozinha para dizer perigo: sempre com rótulo ou ícone.</li>
+  <li>Logo de montadora, de outro jogo ou de marca real, em qualquer peça.</li>
+  <li>Trocar a letra do logo por uma fonte pronta.</li>
+</ul>
+<p class="mu" style="margin-top:32px">O nome Du Corre e os logos são identidade reservada (D-026): não estão sob a GPL do código. A letra Du Corre Vão também.</p>
+</main>
+</body>
+</html>

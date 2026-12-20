@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Render do hatch para as direções</title>
+<!-- Gera a imagem do carro de cada direção: ?cor=%23hex&v=esportivo&luz=dia|neon|sodio&cam=x,y,z -->
+<style>html,body{margin:0;background:transparent}canvas{display:block}</style>
+</head>
+<body>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="../../../prototipos/hatch-web/car.js"></script>
+<script>
+{
+  const q = new URLSearchParams(location.search);
+  const cor = q.get('cor') || '#a3141c', v = q.get('v') || 'esportivo', luz = q.get('luz') || 'dia';
+  const camPos = (q.get('cam') || '4.6,1.5,3.6').split(',').map(Number);
+  const W = innerWidth, H = innerHeight;
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setPixelRatio(1); r.setSize(W, H);
+  r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = luz === 'dia' ? 0.85 : 1.0; // noite: a luz vem dos presets
+  r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.appendChild(r.domElement);
+  const scene = new THREE.Scene();
+  scene.environment = new THREE.PMREMGenerator(r).fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+  const LUZ = {
+    dia: { sol: 0xffffff, forca: 1.4, ceu: 0xdfe6ee, chao: 0x30343a, amb: 0.5, env: 0.8 },
+    neon: { sol: 0xffd6ec, forca: 1.2, ceu: 0xff5fb0, chao: 0x1a0f2a, amb: 0.7, env: 0.55 },
+    sodio: { sol: 0xff9a3a, forca: 1.1, ceu: 0x2a2420, chao: 0x050302, amb: 0.3, env: 0.5 },
+    lanterna: { sol: 0xc8d2dc, forca: 0.55, ceu: 0x2a2c33, chao: 0x060506, amb: 0.25, env: 0.35, extra: [[0xff2236, 2.2, [-4, 1.2, -3]]] },
+    garoa: { sol: 0xdfeaf5, forca: 0.7, ceu: 0x34414e, chao: 0x05070a, amb: 0.15, env: 0.12, extra: [] },
+    giroflex: { sol: 0xb0b8c8, forca: 0.35, ceu: 0x1a1c22, chao: 0x050506, amb: 0.2, env: 0.3, extra: [[0xff2236, 2.4, [-5, 1.5, 1]], [0x2f6bff, 2.6, [5, 1.5, -1]]] }
+  }[luz];
+  const sun = new THREE.DirectionalLight(LUZ.sol, LUZ.forca);
+  sun.position.set(2.5, 7, 3.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 15 });
+  sun.shadow.radius = 6; sun.shadow.bias = -0.0005;
+  scene.add(sun, new THREE.HemisphereLight(LUZ.ceu, LUZ.chao, LUZ.amb));
+  for (const [cor, forca, pos] of (LUZ.extra || [])) { const l = new THREE.DirectionalLight(cor, forca); l.position.set(...pos); scene.add(l); }
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(7, 64), new THREE.ShadowMaterial({ opacity: 0.5 }));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+  const res = window.CarModel.build(v), g = new THREE.Group();
+  for (const p of res.parts) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(p.positions, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(p.normals, 3));
+    geo.setIndex(new THREE.BufferAttribute(p.indices, 1));
+    const m = res.materials[p.material], pintura = p.material.startsWith('pintura');
+    const o = { color: new THREE.Color(pintura ? cor : m.color), metalness: m.metalness, roughness: m.roughness, side: THREE.DoubleSide, envMapIntensity: LUZ.env };
+    if (m.emissive) o.emissive = new THREE.Color(m.emissive);
+    if (pintura) Object.assign(o, { clearcoat: 1, clearcoatRoughness: 0.05 });
+    const mesh = new THREE.Mesh(geo, new (pintura ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)(o));
+    mesh.castShadow = true; g.add(mesh);
+  }
+  scene.add(g);
+  const cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 100);
+  cam.position.set(...camPos); cam.lookAt(0, 0.55, 0);
+  r.render(scene, cam);
+  document.title = 'pronto';
+}
+</script>
+</body>
+</html>

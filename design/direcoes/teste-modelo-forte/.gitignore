@@ -1,0 +1,11 @@
+__pycache__/
+*.png
+*.webp
+*.ico
+*.jpg
+*.pdf
+/verificacao/
+/cega/
+/referencias/
+*/marca/prancha-marca.html
+/index.html

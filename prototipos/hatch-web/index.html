@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hatch compacto 2010</title>
+<meta name="claude:search" content="Visualizador 3D interativo de um hatch compacto de cinco portas com as proporções de um carro popular brasileiro de 2010. Gire o carro, troque a versão (básico, completo, esportivo) e a cor, escolha vistas prontas e baixe o modelo em STL ou em ZIP com GLB e OBJ. Lembra um configurador de montadora num estúdio escuro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#17191c;--panel:#202327;--line:#33373d;--ink:#f2f3f4;--mute:#a5abb2;--acc:#b7bcc1}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,44px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px;padding-bottom:12px}
+h1{font-stretch:112%;font-weight:800;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0}
+header p{margin:0;color:var(--mute);max-width:52ch}
+#stage{position:relative;height:min(62vh,640px);min-height:340px;background:radial-gradient(ellipse at 50% 70%,#3a3f46 0%,#22262a 45%,#17191c 80%);border-radius:14px;overflow:hidden}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#status{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px;pointer-events:none}
+#tag{position:absolute;left:16px;bottom:14px;font-size:13px;color:var(--mute);pointer-events:none}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:18px 28px;margin-top:20px}
+.grp h2{font-size:14px;font-weight:600;color:var(--mute);margin:0 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer}
+button:hover{border-color:#5a6068}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:#17191c;border-color:var(--ink)}
+.sw{width:44px;padding:0;border-radius:50%;border:2px solid var(--line)}
+.sw[aria-pressed=true]{border:3px solid #fff;outline:2px solid var(--bg);outline-offset:-5px}
+.specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:20px 32px;border-top:3px solid var(--acc);padding-top:22px}
+.spec b{display:block;font-stretch:112%;font-weight:800;font-size:clamp(34px,4.4vw,48px);line-height:1}
+.spec span{color:var(--mute);font-size:14px}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:10px}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:3px}
+.dl{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px 40px;align-items:start}
+@media(max-width:760px){.dl{grid-template-columns:minmax(0,1fr)}}
+.dl h2{font-stretch:112%;font-size:clamp(26px,3.4vw,34px);line-height:1.1;margin:0 0 10px}
+.dl p{color:var(--mute);margin:0 0 10px;max-width:62ch}
+.files{display:grid;gap:10px}
+.files button{border-radius:10px;justify-content:space-between;display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 16px}
+.files small{color:var(--mute);font-size:13px}
+.files button:hover small{color:var(--ink)}
+#msg{min-height:1.5em;font-size:14px;color:var(--mute)}
+ul{margin:0;padding-left:1.1em;color:var(--mute)}
+li{margin:2px 0}
+footer{color:var(--mute);font-size:13px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <header>
+    <h1>Hatch compacto 2010</h1>
+    <p>Cinco portas, motor 1.4, as proporções do carro popular da época. Arraste para girar, use a roda do mouse ou o gesto de pinça para aproximar.</p>
+  </header>
+  <div id="stage"><div id="status">Carregando o visualizador…</div><div id="tag"></div></div>
+  <div class="ctl">
+    <div class="grp"><h2>Versão</h2><div class="row" id="vers"></div></div>
+    <div class="grp"><h2>Cor</h2><div class="row" id="cores"></div></div>
+    <div class="grp"><h2>Vista</h2><div class="row" id="vistas"></div></div>
+  </div>
+</div></div>
+
+<div class="band"><div class="wrap">
+  <div class="specs" id="specs"></div>
+</div></div>
+
+<div class="band"><div class="wrap dl">
+  <div>
+    <h2>Leve o modelo para o seu programa</h2>
+    <p>Os arquivos saem da versão e da cor escolhidas acima. Cada peça vem separada e nomeada (pintura, vidro, pneu, farol…), pronta para trocar material no Blender, SketchUp ou numa engine de jogo.</p>
+    <ul>
+      <li>GLB: abre direto no Blender, Windows 3D Viewer, Three.js, Unity e Unreal, já com cores.</li>
+      <li>OBJ + MTL: formato universal, também com cores por peça.</li>
+      <li>STL em milímetros: para impressão 3D; escale para 1:43 (89 mm) ou 1:24 (159 mm) no fatiador.</li>
+    </ul>
+  </div>
+  <div>
+    <div class="files" id="files">
+      <button id="bZip" type="button"><span>Pacote GLB + OBJ + MTL</span><small>.zip</small></button>
+      <button id="bStl" type="button"><span>Modelo para impressão 3D</span><small>.stl</small></button>
+    </div>
+    <p id="msg"></p>
+  </div>
+</div></div>
+
+<div class="band"><div class="wrap"><footer>Modelo procedural original, sem logotipos nem marcas, com medidas aproximadas de um hatch compacto de 2010. Cerca de 155 mil triângulos.</footer></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="car.js"></script>
+<script>
+{
+  const C = window.CarModel, $ = id => document.getElementById(id);
+  const state = { v: 'basico', c: 'prata', vista: 'tres' };
+  const VISTAS = { tres: ['3/4 frente', [4.6, 1.9, 3.6]], frente: ['Frente', [6, 0.9, 0]], lado: ['Lateral', [0, 0.9, 6.2]], tras: ['3/4 traseira', [-4.6, 1.8, -3.4]], cima: ['De cima', [0.01, 7, 0]] };
+  const SPECS = [['3,82 m', 'comprimento', 3.82], ['1,65 m', 'largura', 1.65], ['1,44 m', 'altura', 1.44], ['2,49 m', 'entre-eixos', 2.49]];
+
+  $('specs').innerHTML = SPECS.map(s => `<div class="spec"><b>${s[0]}</b><span>${s[1]}</span><div class="bar"><i style="width:${s[2] / 3.82 * 100}%"></i></div></div>`).join('');
+  $('vers').innerHTML = Object.entries(C.VARIANTS).map(([k, v]) => `<button type="button" id="v-${k}" data-v="${k}">${v.nome}</button>`).join('');
+  $('cores').innerHTML = Object.entries(C.COLORS).map(([k, c]) => `<button type="button" class="sw" id="c-${k}" data-c="${k}" title="${c.nome}" aria-label="${c.nome}" style="background:${c.hex}"></button>`).join('');
+  $('vistas').innerHTML = Object.entries(VISTAS).map(([k, v]) => `<button type="button" id="w-${k}" data-w="${k}">${v[0]}</button>`).join('');
+
+  const stage = $('stage');
+  if (!window.THREE || !THREE.OrbitControls) { $('status').textContent = 'Não foi possível carregar o Three.js.'; }
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.82;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stage.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+  const ctl = new THREE.OrbitControls(cam, renderer.domElement);
+  ctl.target.set(0, 0.62, 0); ctl.enableDamping = true; ctl.minDistance = 2.5; ctl.maxDistance = 14; ctl.maxPolarAngle = Math.PI * 0.495;
+  const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+  sun.position.set(3, 7, 4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 15 });
+  sun.shadow.radius = 6; sun.shadow.bias = -0.0005;
+  scene.add(sun, new THREE.HemisphereLight(0xdfe6ee, 0x30343a, 0.5));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(7, 64), new THREE.ShadowMaterial({ opacity: 0.45 }));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(0,0,0,.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
+  })() }));
+  blob.rotation.x = -Math.PI / 2; blob.position.y = 0.002; scene.add(blob);
+
+  const cache = {}, mats = {};
+  let car = null;
+  function matFor(k, m) {
+    if (mats[k]) return mats[k];
+    const P = k.startsWith('pintura') ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+    const o = { color: new THREE.Color(m.color), metalness: m.metalness, roughness: m.roughness, side: THREE.DoubleSide, envMapIntensity: k.startsWith('vidro') ? 0.6 : 0.8 };
+    if (m.emissive) o.emissive = new THREE.Color(m.emissive);
+    if (P === THREE.MeshPhysicalMaterial) Object.assign(o, { clearcoat: 1, clearcoatRoughness: 0.06 });
+    return (mats[k] = new P(o));
+  }
+  function group(v) {
+    if (cache[v]) return cache[v];
+    const res = C.build(v), g = new THREE.Group();
+    for (const p of res.parts) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(p.positions, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(p.normals, 3));
+      geo.setIndex(new THREE.BufferAttribute(p.indices, 1));
+      const mesh = new THREE.Mesh(geo, matFor(p.material, res.materials[p.material]));
+      mesh.castShadow = true; mesh.name = p.name; g.add(mesh);
+    }
+    return (cache[v] = g);
+  }
+  function paint() {
+    const hex = C.COLORS[state.c].hex;
+    for (const k of ['pintura', 'pinturaDet']) if (mats[k]) mats[k].color.set(hex);
+    document.documentElement.style.setProperty('--acc', hex === '#15171a' ? '#4a4f55' : hex);
+    $('tag').textContent = C.VARIANTS[state.v].nome + ' · ' + C.COLORS[state.c].nome;
+  }
+  function show() {
+    if (car) scene.remove(car);
+    car = group(state.v); scene.add(car); paint();
+    $('status').textContent = '';
+  }
+  function press(prefix, key, keys) { for (const k of keys) $(prefix + k).setAttribute('aria-pressed', k === key); }
+  function sync() {
+    press('v-', state.v, Object.keys(C.VARIANTS));
+    press('c-', state.c, Object.keys(C.COLORS));
+    press('w-', state.vista, Object.keys(VISTAS));
+    window.claude?.hot?.snapshot?.(() => state);
+  }
+  let fly = null;
+  function view(k, instant) {
+    const to = new THREE.Vector3(...VISTAS[k][1]);
+    if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) { fly = null; cam.position.copy(to); return; }
+    const a = new THREE.Spherical().setFromVector3(cam.position.clone().sub(ctl.target)), b = new THREE.Spherical().setFromVector3(to.clone().sub(ctl.target));
+    let dt = b.theta - a.theta; dt = Math.atan2(Math.sin(dt), Math.cos(dt));
+    fly = { a, b: { radius: b.radius, phi: b.phi, theta: a.theta + dt }, t: 0 };
+  }
+  $('vers').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; state.v = b.dataset.v; state.c = C.VARIANTS[state.v].cor; $('status').textContent = 'Montando…'; setTimeout(() => { show(); sync(); }, 20); });
+  $('cores').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; state.c = b.dataset.c; paint(); sync(); });
+  $('vistas').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (!b) return; state.vista = b.dataset.w; view(state.vista); sync(); });
+  ctl.addEventListener('start', () => { fly = null; });
+
+  function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < 560 ? 42 : 30; cam.updateProjectionMatrix(); }
+  const ro = new ResizeObserver(resize); ro.observe(stage);
+  function loop() {
+    requestAnimationFrame(loop);
+    if (fly) { fly.t = Math.min(1, fly.t + 0.04); const e = 1 - Math.pow(1 - fly.t, 3); const s = new THREE.Spherical(THREE.MathUtils.lerp(fly.a.radius, fly.b.radius, e), THREE.MathUtils.lerp(fly.a.phi, fly.b.phi, e), THREE.MathUtils.lerp(fly.a.theta, fly.b.theta, e)); cam.position.setFromSpherical(s).add(ctl.target); if (fly.t >= 1) fly = null; }
+    ctl.update(); renderer.render(scene, cam);
+  }
+
+  // downloads
+  let dl = null;
+  const msg = t => { $('msg').textContent = t; };
+  async function save(kind) {
+    if (!dl) { msg('Baixar arquivos funciona quando a página é aberta no claude.ai.'); return; }
+    const res = C.build(state.v, state.c), base = 'hatch-' + state.v + '-' + state.c;
+    let file;
+    if (kind === 'stl') file = { filename: base + '-mm.stl', data: C.toSTL(res, 1000) };
+    else { const o = C.toOBJ(res, base); file = { filename: base + '.zip', data: C.zip([{ name: base + '.glb', data: C.toGLB(res) }, { name: base + '.obj', data: o.obj }, { name: base + '.mtl', data: o.mtl }]) }; }
+    msg('Preparando ' + file.filename + '…');
+    try { await dl.save(file); msg(file.filename + ' salvo.'); }
+    catch (err) { msg(err && err.code === 'declined' ? 'Download cancelado.' : 'Não foi possível baixar aqui (' + (err && err.code || 'erro') + ').'); }
+  }
+  $('bZip').addEventListener('click', () => save('zip'));
+  $('bStl').addEventListener('click', () => save('stl'));
+  window.claude?.use?.('downloads').then(d => { dl = d; if (!d) msg('Baixar arquivos funciona quando a página é aberta no claude.ai.'); }).catch(() => {});
+
+  function start(d) {
+    if (d && C.VARIANTS[d.v]) state.v = d.v;
+    if (d && C.COLORS[d.c]) state.c = d.c;
+    if (d && VISTAS[d.vista]) state.vista = d.vista;
+    resize(); view(state.vista, true); show(); sync(); loop();
+  }
+  window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
