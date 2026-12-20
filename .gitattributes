@@ -1,0 +1,8 @@
+# Finais de linha LF no repositório, em qualquer sistema: o projeto roda em Windows, Linux e macOS
+* text=auto eol=lf
+
+# Binários que podem aparecer versionados (fontes de terceiros, ícones)
+*.woff2 binary
+*.ttf binary
+*.png binary
+*.ico binary
