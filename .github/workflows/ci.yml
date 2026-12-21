@@ -67,8 +67,8 @@ jobs:
       - name: Build GDExtension (debug)
         run: cargo build -p dc-bridge
 
-      # The install paths are set explicitly because the action's default
-      # install dir is "godot", which would collide with our project folder.
+      # The action resolves these paths against the runner's home directory,
+      # so the Godot install never mixes with the checkout.
       - uses: chickensoft-games/setup-godot@v2
         with:
           version: ${{ env.GODOT_VERSION }}
@@ -84,7 +84,9 @@ jobs:
       - name: Locate Godot binary
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then
-            bin="$(find .ci/godot -iname '*_win64_console.exe' | head -n 1)"
+            # setup-godot resolves its relative path input against the
+            # user's home directory, not the checkout.
+            bin="$(find "$HOME/.ci/godot" -iname '*_win64_console.exe' | head -n 1)"
           else
             bin="$GODOT"
           fi
