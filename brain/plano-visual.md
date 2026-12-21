@@ -13,8 +13,9 @@ Versão 1 · 20/12/2026 · Responsável pela arte e pela demonstração visual: 
 | Referência e exterior | Aprovados | D-028 e D-034. V01 aprovada pelo dono |
 | V00 e V01 | Primeira versão executada | Godot 4.8, Vulkan Forward+, RX 6600. Três vistas Full HD e teste de controles |
 | V02 | Primeira rodada para avaliação | Três níveis de umidade, desgaste, reparos, drenagem e travessias. Pendente custo e revisão em movimento |
-| C1 e C2 | Frente iniciada pelo Claude segundo o dono | Medidor, relatório e gargalos. Nenhum resultado de FPS disponível |
-| V03 a V16 | Planejadas | Dependem das entregas indicadas abaixo |
+| C1 e C2 | Claude concluiu C1 sobre V02. C2 em andamento | As oito opções de diagnóstico estão disponíveis. Medir V03 em rodada separada |
+| V03 | Primeira versão para avaliação | Quatro curvas, oito rebaixos, duas garagens, piso e ladeira. [Planta, passeio e testes](../design/visual/lab/README.md) |
+| V04 a V16 | Planejadas | Dependem das entregas indicadas abaixo |
 
 A demonstração atual testa uma rua fictícia de cerca de 200 m. O quadro frontal cobre o trecho de maior detalhe. Os veículos ficam parados. O jogo principal continua na pré-fase 0. A demo visual avança em paralelo e não substitui as provas de física, cidade ou desempenho.
 
@@ -83,6 +84,12 @@ As fontes e respectivas licenças ficam em [Créditos](../CREDITOS.md) e [reposi
 - Introduzir uma pequena variação de inclinação e demonstrar a ligação com a transversal. Conferir o contato dos quatro pneus antes de ampliar.
 - Gerar planta técnica com posição e tamanho dos módulos. Informar ao Claude volumes sólidos e elementos apenas visuais.
 - **Aceite.** Câmera baixa percorre os dois lados da esquina sem ver piso aberto ou peças flutuantes. Caminho do carro permanece livre.
+
+**Rodada de 20/12/2026.** A guia reta cortava a travessia, a grade atravessava uma entrada e faltava ligação com a transversal. Recuamos quatro prédios e reposicionamos postes e árvores. As cotas são de estudo. A faixa de alerta e as juntas agora têm geometria. O shader reaproveita concreto e varia piso de pedra, abrigo, marcas de roda e umidade.
+
+**Evidência local.** Em `gerado/lab/rodadas/V03/`, consulte `planta.svg`, `passeio.mp4`, `comparar.html` e as 13 vistas em `depois/`. Godot 4.8 Forward+ na RX 6600, 1920 × 1080, semente 34, chuva ligada e SSR desligado. As quatro comparações mantêm câmera, exposição e carro. A posição de dois postes mudou e as garagens ganharam luz local. A primeira captura de uma revisão saiu sem o piso lateral. A espera inicial resolveu na repetição local. A viatura recebeu sombra aproximada e o fundo da ladeira ganhou volumes de referência.
+
+**Limites.** O teste cobriu 40.409 pontos da malha, incluindo 20 contatos. O percurso baixo contorna as duas esquinas de aproximação. Inspeção por vistas e amostras do vídeo, sem teste dirigindo. Ainda há repetição nas janelas, pouca variação nos muros e luz simplificada. Custo da V03 pendente com o Claude. Próxima rodada de arte na padaria.
 
 ### V04 · A esquina da padaria
 

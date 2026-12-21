@@ -11,12 +11,15 @@
 
 ## Última sessão
 
+- **Codex · V03 para avaliação.** [Quarteirão da Noite Paulista](../design/visual/lab/README.md) em `block.tscn`. Teclas 7 a 9 e C para as esquinas e garagem. O comando `--smoke` roda sem janela. `--review` reúne as 13 vistas em uma janela. Vídeo de 12 s, comparador e planta em `gerado/lab/rodadas/V03/`. C1 lida, oito chaves de diagnóstico entregues, GPU liberada. A V02 continua em `lab.tscn`. Ver [recado](coordenacao.md) antes de medir V03. Custo da V03 e aprovação visual pendentes. Próximo trabalho do Codex na V04, padaria.
+- **Swarm da V03.** GPT-6.3 Astra em esforço alto para a geometria, GPT-6.2 Astra em esforço alto para o material e GPT-6.2 Sol em esforço médio para contato dos pneus. Os agentes atingiram limite de uso depois de deixar rascunhos. O coordenador integrou e validou no motor, substituindo a leitura preliminar do GLB por medições da cena montada.
+
 - **D-038 · Consulte [coordenação](coordenacao.md) antes de trabalhar ou publicar.** O dono autorizou Claude e Codex a fazer commit e push das entregas verificadas direto na `main`. A rodada C1 começou sobre arquivos locais da V02. Evite outra execução gráfica enquanto o benchmark estiver em curso. O Claude registra os resultados técnicos e avisa quando terminar.
 
 - **D-037 · [Skill Swarm](../.agents/skills/swarm/SKILL.md)** no repositório. Seleção dinâmica do esforço por tarefa. Na revisão da bancada, GPT-6.2 Sol com esforço médio conferiu os logs. GPT-6.3 Astra com esforço alto recebeu a simulação de planejamento. Preservar V02 e a medição do Claude.
 - **Janelas do Godot.** Cada captura e cada cenário de medição abre uma instância gráfica e sai ao fim. As cinco execuções rápidas entre 22h24 e 22h26 terminaram com código 0, sem erros do motor. Avisar antes de novas sequências e não disputar a GPU com C1/C2.
 
-- **D-036 · Swarm.** V01 aprovada. Claude iniciou a frente técnica segundo o dono. Codex concluiu a primeira rodada V02 para avaliação. [Execução e controles](../design/visual/lab/README.md), [plano](plano-visual.md). Comparador local em `gerado/lab/rodadas/V02/comparar.html`. Conferir aprovação, custo dos reflexos e artefatos em movimento antes de generalizar. Próxima frente visual V03.
+- **D-036 · Swarm.** V01 aprovada. Claude iniciou a frente técnica segundo o dono. Codex concluiu a primeira rodada V02 para avaliação. [Execução e controles](../design/visual/lab/README.md), [plano](plano-visual.md). Comparador local em `gerado/lab/rodadas/V02/comparar.html`. Conferir aprovação, custo dos reflexos e artefatos em movimento antes de generalizar. A primeira versão da V03 já está disponível.
 - **Integração C1/C2.** O adaptador já inclui `drainage.gd` junto aos arquivos do laboratório. Mantidos nomes das três vistas iniciais e tecla R para piso seco. Identificar a versão da cena por hash e evitar misturar medições da V01 e V02.
 
 - **D-035 · Primeiro trabalho para o Claude:** ler [claude-demo.md](claude-demo.md) e executar C1 e C2, medição externa e diagnóstico em pasta própria. Sem alterar a arte. Trabalho iniciado, conforme o dono.

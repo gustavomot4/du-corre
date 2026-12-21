@@ -75,4 +75,4 @@ Ainda não há comando para executar o jogo. Uma vez por clone: `git config core
 
 A [prévia da Noite Paulista](design/visual/README.md) usa `blender -b --factory-startup -P design/visual/paulista.py`.
 
-O [plano visual](brain/plano-visual.md) acompanha a frente paralela. Execute `python design/visual/lab/run.py` para abrir a bancada ou acrescente `--smoke` para testar. Cache e imagens em `gerado/lab/`.
+O [plano visual](brain/plano-visual.md) acompanha a frente paralela. Execute `python design/visual/lab/run.py` para abrir a bancada V03, acrescente `--smoke` para testar sem janela e gerar a planta ou `--baseline --smoke` para a V02. Para capturar em uma janela única use `--review`. A [bancada](design/visual/lab/README.md) documenta `--frames` e a codificação do passeio com Blender. Confira [coordenação](brain/coordenacao.md) antes de usar a GPU. Cache e imagens em `gerado/lab/`.

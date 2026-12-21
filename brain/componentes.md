@@ -52,3 +52,5 @@ Antes de escrever algo, veja se uma biblioteca já adotada resolve: a tabela com
 - [Lançador](../design/visual/lab/run.py) verifica ferramentas e mapas e executa a cena. O medidor do Claude pode chamar `--prepare` para reutilizar o cache.
 
 - [Drenagem da bancada](../design/visual/lab/drainage.gd) instancia tampas, aberturas e grelhas com as mesmas unidades da pista. A sarjeta é um material de superfície do shader.
+- [Quarteirão V03](../design/visual/lab/block.gd) estende a cena V02. A [calçada](../design/visual/lab/sidewalk.gd) gera guia, curva, passeio, piso tátil e rebaixos. O [material](../design/visual/lab/walk.gdshader) reaproveita os mapas do concreto.
+- [Inspeção da malha](../design/visual/lab/check_block.gd) e [planta](../design/visual/lab/plan.py) conferem cotas e contatos. [Instruções e volumes](../design/visual/lab/README.md#medidas-e-integração-com-o-claude).
