@@ -10,6 +10,8 @@ uniform float pulse_b = 1.0;
 // Distância da esquina até o eixo dos rebaixos. A V02 conserva o valor original.
 uniform float crossing_offset = 2.05;
 uniform bool retail = false;
+// Posição e intensidade da régua de luz do abrigo. A bancada C1 mantém 14 fontes.
+uniform vec4 stop_light = vec4(0.0);
 uniform bool parked_contact = false;
 uniform vec2 parked[4];
 varying vec3 world;
@@ -194,6 +196,16 @@ void fragment() {
                 float lobe=spread*2.1/(spread*2.1+d);
                 reflected+=tint*lobe*lobe;
             }
+        }
+        if (stop_light.w > 0.0 && abs(world.z-stop_light.z) < 22.) {
+            // Interseção do raio refletido com a fita sob a cobertura, ao longo de Z.
+            vec3 target = stop_light.xyz;
+            target.z += clamp(world.z + ray.z * (target.y-world.y) / max(.04, ray.y) - target.z, -1.65, 1.65);
+            vec3 diff = normalize(target-world)-ray;
+            float d = dot(diff.xz,diff.xz) + .17*diff.y*diff.y;
+            float lobe = 1.9*spread / (1.9*spread + d);
+            float fade = 1. - smoothstep(14.,22.,abs(world.z-stop_light.z));
+            reflected += vec3(.72,.46,.22) * stop_light.w * lobe*lobe * fade;
         }
         // O próprio hatch bloqueia a contribuição dos postes junto às rodas.
         float clearance = max(abs(p.x-1.75)-.83, abs(p.y)-1.94);

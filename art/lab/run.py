@@ -55,6 +55,8 @@ SWITCHES = ("no-drops", "dry-floor", "no-volfog", "no-shadows", "no-trees", "no-
 VIEWS = ("chase", "street", "shop", "near", "far", "junction", "right", "left", "garage")
 DETAILS = ("front", "window", "coffee", "bread", "awning")
 ANGLES = ("avenue", "bar", "counter", "workshop", "tires", "residential", "townhouses", "crossing", "skyline", "return", "farther", "mural", "corner")
+STREET_VIEWS = ("stop", "route", "line", "transformer", "span", "understory", "pruning", "rail", "boulevard", "commute")
+STREET_BASE = ("chase", "street", "avenue", "return")
 ROUND = CACHE / "rounds"
 
 
@@ -67,23 +69,26 @@ def main():
     modes.add_argument("--review", action="store_true", help="Capturar a rodada em uma única janela pequena.")
     parser.add_argument("--frames", action="store_true", help="Incluir o passeio da cena a 30 frames/s em --review.")
     scenes = parser.add_mutually_exclusive_group()
+    scenes.add_argument("--streetscape", action="store_true", help="Mobiliário, fiação e vegetação da V06.")
     scenes.add_argument("--bakery", action="store_true", help="Usar a padaria V04.")
     parser.add_argument("--day", action="store_true")
     parser.add_argument("--gray", action="store_true")
     scenes.add_argument("--block", action="store_true", help="Usar o quarteirão V03.")
     scenes.add_argument("--baseline", action="store_true", help="Usar a cena de referência V02.")
     parser.add_argument("--shop", choices=("open", "closing", "closed"), default="open")
-    parser.add_argument("--view", choices=VIEWS + DETAILS + ANGLES, default="chase")
+    parser.add_argument("--view", choices=VIEWS + DETAILS + ANGLES + STREET_VIEWS, default="chase")
     parser.add_argument("--surface", choices=("dry", "damp", "wet"), default="wet")
     parser.add_argument("--ssr", action="store_true")
     parser.add_argument("--diagnostic", action="append", choices=SWITCHES, default=[])
     args = parser.parse_args()
     bakery = not (args.block or args.baseline)
     district = bakery and not args.bakery
+    if args.view in STREET_VIEWS and not args.streetscape:
+        parser.error("As vistas de mobiliário e vegetação exigem --streetscape.")
     if not district and (args.view in ANGLES or args.day or args.gray):
-        parser.error("As vistas de arquitetura e os modos dia e cinza exigem a V05.")
+        parser.error("As vistas de arquitetura e os modos dia e cinza exigem V05 ou V06.")
     if (args.day or args.gray) and (args.smoke or args.review):
-        parser.error("A revisão da V05 já inclui vistas de dia e em cinza.")
+        parser.error("Os modos --day e --gray são para uma vista individual.")
     if not bakery and (args.view in DETAILS or args.shop != "open"):
         parser.error("Detalhes e expediente da padaria estão disponíveis a partir da V04.")
     if (args.smoke or args.review) and args.shop != "open":
@@ -108,7 +113,9 @@ def main():
     if args.prepare:
         return
     options = [binary, "--path", str(HERE)]
-    if args.baseline:
+    if args.streetscape:
+        options.append("res://streetscape.tscn")
+    elif args.baseline:
         options.append("res://lab.tscn")
     elif args.block:
         options.append("res://block.tscn")
@@ -138,9 +145,13 @@ def main():
         options.append("review")
         if args.frames:
             options.append("frames")
-        review = ROUND / ("V05" if district else "V04" if bakery else "V03") / "after"
+        version = "V06" if args.streetscape else "V05" if district else "V04" if bakery else "V03"
+        review = ROUND / version / "after"
         review.mkdir(parents=True, exist_ok=True)
-        if district:
+        if args.streetscape:
+            names = [*STREET_BASE, *STREET_VIEWS]
+            names.extend(f"{view}-day-dry" for view in STREET_VIEWS)
+        elif district:
             names = ["chase", "street", "shop", "garage", *ANGLES, "residential-gray", "townhouses-gray"]
             names.extend(f"{view}-day-dry" for view in ANGLES if view not in ("counter", "tires"))
         elif bakery:
@@ -156,7 +167,9 @@ def main():
             suffix += "-" + args.shop
         if args.surface != "wet":
             suffix += "-" + args.surface
-        results = [CACHE / (args.view + suffix + ("-ssr" if args.ssr else "") + ".png")]
+        folder = ROUND / "V06" if args.streetscape else CACHE
+        folder.mkdir(parents=True, exist_ok=True)
+        results = [folder / (args.view + suffix + ("-ssr" if args.ssr else "") + ".png")]
     else:
         results = []
     if not (args.smoke or results):
@@ -165,7 +178,9 @@ def main():
     if args.frames:
         results.extend(review.parent / "frames" / f"{i:03}.jpg" for i in range(360))
     previous = {path: path.stat().st_mtime_ns if path.exists() else None for path in results}
-    test = subprocess.run(options, timeout=240 if args.review else 125, capture_output=True)
+    # Em GPUs integradas, a compilação inicial dos materiais pode levar mais de um minuto.
+    timeout = 1200 if args.frames else 600 if args.review else 300 if args.capture else 125
+    test = subprocess.run(options, timeout=timeout, capture_output=True)
     log = test.stdout + test.stderr
     print(log.decode("mbcs" if sys.platform == "win32" else "utf8", "replace").replace("\r", "").strip())
     test.check_returncode()

@@ -6,6 +6,7 @@ uniform sampler2D bump_map : hint_normal, filter_linear_mipmap_anisotropic, repe
 uniform float wetness : hint_range(0.0, 1.0) = 0.85;
 uniform vec2 tree_centers[6];
 uniform bool retail = false;
+uniform vec4 stop_bounds = vec4(0.0);
 uniform vec4 awning = vec4(9.25, -11., 1.05, 3.5);
 uniform int kind : hint_range(0, 2) = 0;
 
@@ -65,6 +66,10 @@ void fragment() {
 		vec2 local = ground.x<0.? vec2(-10.38,-8.):vec2(10.84,-44.);
 		vec2 margin = vec2(ground.x<0.?1.45:1.60,4.)-abs(ground-local);
 		shelter = max(shelter,smoothstep(-.14,.21,min(margin.x,margin.y)+(stain-.5)*.22));
+	}
+	if (stop_bounds.z > 0.0) {
+		vec2 edge = stop_bounds.zw - abs(ground - stop_bounds.xy);
+		shelter = max(shelter, smoothstep(-0.08, 0.34, min(edge.x, edge.y) + 0.18 * (stain - 0.5)));
 	}
 	float film = wetness * (1.0 - 0.94 * shelter) * mix(0.58, 1.0, stain);
 	vec3 color = mix(vec3(0.27, 0.258, 0.23), vec3(0.35, 0.35, 0.33), lot);

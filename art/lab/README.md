@@ -1,4 +1,4 @@
-# Noite Paulista | Laboratório visual 05
+# Noite Paulista | Laboratório visual 06
 
 Cena de inspeção em Godot 4.8, separada de `game/godot/`. A avenida é inventada. O carro está parado. Chuva, giroflex e passeio usam recursos do motor. O script monta a cena e liga os controles, sem simulação por quadro. [Plano de arte](../../ag/plano-visual.md) · [Frente do Claude](../../ag/claude-demo.md).
 
@@ -26,7 +26,8 @@ O programa busca os nove mapas listados em [materials.json](materials.json) e ve
 | A | Percorre as 13 vistas de arquitetura da V05 |
 | D | Alterna a luz de inspeção diurna e a noite, preservando o estado da chuva |
 | G | Alterna cores e escala de cinza |
-| T | Passeio de 12 s pelo bar, pela borracharia e pelos sobrados do lado da padaria |
+| M | Percorre as dez vistas de mobiliário, fiação e vegetação da V06 |
+| T | Passeio de 12 s pelo bar, oficina e sobrados na V05 ou pelo abrigo, transformador e avenida na V06 |
 | B | Alterna entre aberta, encerrando e fechada. Interrompe o passeio e afasta a câmera do balcão antes de fechar a porta |
 | P | Percorre fachada, vitrine em diagonal, café, pães e toldo |
 | V | Abre a loja e visita a padaria em três tomadas de quatro segundos |
@@ -38,6 +39,28 @@ O programa busca os nove mapas listados em [materials.json](materials.json) e ve
 | Esc | Sai |
 
 A vista numérica interrompe os passeios. O giroflex alterna luzes. Para ver sem pulsação, use as capturas. A chuva pode demorar um instante para sumir depois de desligada.
+
+## Mobiliário e vegetação V06
+
+Abra `iniciar-v06.cmd` no Windows ou use `python art/lab/run.py --streetscape`. Sem essa opção o programa continua abrindo a V05. As duas cenas compartilham loteamento, comércio, materiais de base e enquadramentos da arquitetura. A [V06](streetscape.gd) substitui o mobiliário, a rede e as seis árvores. A tecla M alterna as vistas abaixo. Combine D e R para inspecionar o dia seco.
+
+| Estudo | Valores de `--view` |
+|---|---|
+| Praça do Regato, banco e mapa de linhas | `stop`, `route` |
+| Fiação, transformador e vão entre apoios | `line`, `transformer`, `span` |
+| Copa vista da calçada e poda perto da rede | `understory`, `pruning` |
+| Gradil e contexto da avenida | `rail`, `boulevard`, `commute` |
+
+```powershell
+python art/lab/run.py --streetscape --smoke
+python art/lab/run.py --streetscape --capture --view pruning --day --surface dry
+python art/lab/run.py --streetscape --review --frames
+blender -b --factory-startup --python-exit-code 1 -P art/lab/encode.py -- --streetscape
+```
+
+Em `generated/lab/rounds/V06/` ficam as medidas e as capturas avulsas. A revisão grava em `after/` quatro vistas comuns com a V05 (`chase`, `street`, `avenue`, `return`) e dez pares de noite com chuva e de dia com piso seco. As 24 imagens têm 1920 × 1080. O vento fica fixo nas fotos. Omita `--frames` para dispensar o passeio. Com essa opção o motor produz 360 quadros em `frames/` e avança o vento em tempo de cena. O último comando usa o Blender 5.3 para gerar `passeio.mp4` a 30 quadros por segundo. O comparador local da rodada usa quatro originais em `before/` e os arquivos em `after/`.
+
+O teste sem janela examina as duas pontas dos 108 vãos, as junções, as reservas de calçada, a chuva sob o teto, a fonte de reflexo, as vistas e os comandos herdados. A [poda](canopy.gd) muda um exemplar e preserva as outras cinco árvores. O teste compara os limites da copa e as posições enviadas ao motor. O renderizador sem janela devolve identidade para as transformações de instância, por isso a prova da fiação usa as matrizes enviadas ao MultiMesh. A troca aos 32 m reduz a quantidade de recortes. A área de folhas estima a cobertura geométrica. Para medir sobreposição real de pixels e custo da GPU, siga a D-041.
 
 ## Arquitetura V05
 
@@ -73,7 +96,7 @@ O Godot usa uma janela de 640 × 360 e gera 30 vistas em 1920 × 1080 numa sess�
 
 Os lotes cobrem Z +12 a −20 e −40 a −210 em cada margem. O plano frontal local usa +Z para fora do imóvel e X para a direita de quem olha da calçada. Em Y 4 m os sobrados e as torres recebem o primeiro andar acima da loja. O relatório de `--smoke` usa `medidas.json` da V05. A caixa nominal de cada lote exclui sacadas, toldos e volumes cenográficos de fundo. O teste de ocupação examina as caixas transformadas em coordenadas da rua. Há verificações de continuidade, alternância de tipos na mesma quadra, seis variantes residenciais, acessos, controles e percurso. O teste base de piso continua ativo.
 
-O céu, a luz direta e a sonda da padaria compõem os reflexos. A sonda ampla da V02 foi desativada só na V05 após aparecerem áreas pretas com halos nas gravações. Um teste amostra pixels extremos em cada imagem antes da gravação. As janelas simulam a profundidade em um plano. Os interiores de bar, oficina e padaria têm geometria. Os demais são de fachada. Os prédios distantes e os dois extremos da avenida só fecham o horizonte. A validação da bancada visual foi feita no Windows. O custo de GPU depende de medição separada.
+O céu, a luz direta e a sonda da padaria compõem os reflexos. A sonda ampla da V02 foi desativada a partir da V05 após aparecerem áreas pretas com halos nas gravações. Um teste amostra pixels extremos em cada imagem antes da gravação. As janelas simulam a profundidade em um plano. Os interiores de bar, oficina e padaria têm geometria. Os demais são de fachada. Os prédios distantes e os dois extremos da avenida só fecham o horizonte. A validação da bancada visual foi feita no Windows. O custo de GPU depende de medição separada.
 
 ## Padaria V04
 

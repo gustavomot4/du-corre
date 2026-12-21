@@ -161,6 +161,23 @@ func custom_fronts(_side: int, _concrete: StandardMaterial3D) -> bool:
 func use_avenue_probe() -> bool:
 	return true
 
+# A bancada V02 e as cenas até a V05 mantêm as luminárias e a malha originais.
+func power_line(s: int, wall: Material, iron: Material, led: Material):
+	for n in range(10):
+		var z := pole_z(s,n)
+		var step := (z - pole_z(s,n+1)) / 14.
+		box(wall,s*7.48,4,z,.21,8,.21)
+		box(iron,s*6,7.98,z,3,.105,.105)
+		box(led,s*4.6,7.91,z,.93,.07,.31)
+		var lamp := light(Vector3(s*4.6,7.64,z), COLD if n%4!=3 else WARM,9.,14.)
+		lamp.shadow_enabled = n<2 and not switches.has("no-shadows")
+		if n < 3:
+			reflector(lamp.position, COLD, .59)
+		for wire in 6:
+			for j in 14:
+				var phase := PI*(j+.5)/14.
+				box(iron,s*(7.48+.055*wire),5.34+wire*.166-.64*sin(phase),z-step*(j+.5),.034,.034,step+.02,Basis(Vector3.RIGHT,-.144/step*cos(phase)))
+
 func street():
 	road.shader = preload("res://wet.gdshader")
 	for key in {"diffuse_map":"diff", "rough_map":"rough", "bump_map":"nor_gl"}:
@@ -222,20 +239,7 @@ func street():
 					for slat in 29:
 						box(shutter,edge-s*.29,.24+slat*.096,z,.07,.087,3.72)
 					box(wall,edge-s*.54,3.21,z,1.12,.22,4)
-		for n in range(10):
-			var z := pole_z(s,n)
-			var step := (z - pole_z(s,n+1)) / 14.
-			box(wall,s*7.48,4,z,.21,8,.21)
-			box(iron,s*6,7.98,z,3,.105,.105)
-			box(led,s*4.6,7.91,z,.93,.07,.31)
-			var lamp := light(Vector3(s*4.6,7.64,z), COLD if n%4!=3 else WARM,9.,14.)
-			lamp.shadow_enabled = n<2 and not switches.has("no-shadows")
-			if n < 3:
-				reflector(lamp.position, COLD, .59)
-			for wire in 6:
-				for j in 14:
-					var phase := PI*(j+.5)/14.
-					box(iron,s*(7.48+.055*wire),5.34+wire*.166-.64*sin(phase),z-step*(j+.5),.034,.034,step+.02,Basis(Vector3.RIGHT,-.144/step*cos(phase)))
+		power_line(s,wall,iron,led)
 		var offset := signal_offset()
 		box(iron,offset*s,2.95,-23.8,.14,5.9,.14)
 		box(iron,(offset+2.4)*.5*s,5.85,-23.8,offset-2.25,.1,.1)
@@ -519,6 +523,9 @@ func _ready():
 			blink.tween_property(flashers[index],"light_energy",23. if index else .2,.18)
 			blink.parallel().tween_property(road,param,1.6 if index else .02,.18)
 
+func is_canopy(node: Node) -> bool:
+	return node is MultiMeshInstance3D and node.multimesh.instance_count == 18000
+
 func smoke_test():
 	assert(environment_settings.ssao_enabled == not switches.has("no-ssao"))
 	assert(environment_settings.glow_enabled == not switches.has("no-glow"))
@@ -529,7 +536,7 @@ func smoke_test():
 	for node in get_children():
 		if node is Light3D and node.shadow_enabled:
 			shadows += 1
-		if node is MultiMeshInstance3D and node.multimesh.instance_count == 18000:
+		if is_canopy(node):
 			crowns += 1
 	assert(shadows == (0 if switches.has("no-shadows") else 4))
 	assert(crowns == (0 if switches.has("no-trees") else 6))

@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform bool retail = false;
+uniform vec4 stop_bounds = vec4(0.0);
+uniform float stop_height = 0.0;
 varying float exposed;
 
 void vertex(){
@@ -14,6 +16,10 @@ void vertex(){
 	if(retail && p.x>9.24 && abs(p.z+44.)<4.){
 		inside=true;
 		roof=3.53;
+	}
+	if (stop_height > 0.0 && all(lessThan(abs(p.xz - stop_bounds.xy), stop_bounds.zw))) {
+		inside = true;
+		roof = stop_height;
 	}
 	exposed=(inside && p.y<roof) ? 0. : 1.;
 }
