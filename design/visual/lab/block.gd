@@ -284,6 +284,10 @@ func assemble():
 	super.assemble()
 
 
+func measurements_dir() -> String:
+	return "rodadas/V03/"
+
+
 func smoke_test():
 	inspection.run(self)
 	for state in ["dry","damp","wet"]:

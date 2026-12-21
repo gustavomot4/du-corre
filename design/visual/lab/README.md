@@ -1,4 +1,4 @@
-# Noite Paulista | Laboratório visual 03
+# Noite Paulista | Laboratório visual 04
 
 Cena de inspeção em Godot 4.8, separada de `godot/`. A avenida é inventada. O carro está parado. Chuva, giroflex e passeio usam recursos do motor. O script monta a cena e liga os controles, sem simulação por quadro. [Plano de arte](../../../brain/plano-visual.md) · [Frente do Claude](../../../brain/claude-demo.md).
 
@@ -21,8 +21,11 @@ O programa busca os nove mapas listados em [materials.json](materials.json) e ve
 | Espaço | Passeio de câmera de cinco segundos com retorno |
 | 4, 5 | Alvos no chão a 3 e 30 m horizontais da mesma câmera |
 | 6 | Vista elevada do cruzamento |
-| 7, 8, 9 | Esquinas direita, esquerda e entrada da garagem direita (V03) |
-| C | Percorre as duas esquinas a 68 cm da pista em 12 s e volta ao carro (V03) |
+| 7, 8, 9 | Esquinas direita, esquerda e entrada da garagem direita (V03 e V04) |
+| C | Percorre as duas esquinas a 68 cm da pista em 12 s e volta ao carro (V03 e V04) |
+| B | Alterna entre aberta, encerrando e fechada. Interrompe o passeio e afasta a câmera do balcão antes de fechar a porta |
+| P | Percorre fachada, vitrine em diagonal, café, pães e toldo |
+| V | Abre a loja e visita a padaria em três tomadas de quatro segundos |
 | R | Alterna chuva e seco. Quando úmido, retorna à chuva |
 | U | Piso úmido sem chuva |
 | S | Liga ou desliga SSR para comparação |
@@ -32,14 +35,38 @@ O programa busca os nove mapas listados em [materials.json](materials.json) e ve
 
 A vista numérica interrompe os passeios. O giroflex alterna luzes. Para ver sem pulsação, use as capturas. A chuva pode demorar um instante para sumir depois de desligada.
 
+## Padaria V04
+
+A cena padrão [bakery.tscn](bakery.tscn) mantém o quarteirão e abre dois vãos do térreo à direita de quem chega pela avenida. Para avaliar a escala, comece na câmera 1 e compare com a 3. Use P para chegar até a vitrine. De dentro, a tecla B volta à vista de rua antes de mudar o expediente. Na loja aberta a folha de vidro fica à direita. No encerramento a folha fecha, as mesas saem, a persiana direita baixa e a luz diminui. Fechada, a loja fica com três persianas baixas e iluminação de segurança. As mudanças são instantâneas.
+
+```powershell
+python design/visual/lab/run.py --view shop --shop closing
+python design/visual/lab/run.py --capture --view coffee
+python design/visual/lab/run.py --capture --view front --shop closed
+python design/visual/lab/run.py --smoke
+```
+
+Use `--shop open`, `closing` ou `closed` com uma vista numérica pelo nome ou um detalhe (`front`, `window`, `coffee`, `bread`, `awning`). A captura avulsa acrescenta `-closing` ou `-closed` ao nome antes dos sufixos do piso e do SSR. A câmera do café fica fora da porta se a loja estiver fechando ou fechada.
+
+**Revisão.** O comando `python design/visual/lab/run.py --review` reúne 13 imagens numa única janela pequena. Grava em `gerado/lab/rodadas/V04/depois/` quatro vistas do quarteirão, cinco detalhes e as vistas da rua e da fachada nas duas etapas de fechamento. Reserve a GPU em [coordenação](../../../brain/coordenacao.md). Para também gravar o passeio, execute a sequência abaixo uma única vez. O Blender 5.3 codifica os 360 quadros do Godot em `gerado/lab/rodadas/V04/passeio.mp4`, a 30 quadros/s, sem áudio.
+
+```powershell
+python design/visual/lab/run.py --review --frames
+blender -b --factory-startup --python-exit-code 1 -P design/visual/lab/encode.py
+```
+
+O comparador local `gerado/lab/rodadas/V04/comparar.html` reúne quatro pares V03/V04. Foi montado à parte com `comparar-3d.mjs` do kit de frontend. O vídeo e as imagens usam chuva, SSR desligado e resolução interna de 1920 × 1080. O vidro combina uma sonda local e uma projeção aproximada da rua oposta. As gotas sob o toldo são ocultadas e o piso recebe menos água. Falta medir o custo desta cena.
+
+**Escala e teste.** A loja ocupa 8 m entre Z −16 e −8, com 4,52 m do vidro em X 9,68 até a parede de fundo. Soleira em Y 0,16 e centro do vão em Z −11,40. O teste sem janela confere o acesso aberto numa faixa de 1,36 m por 2,10 m, a posição dos móveis, a porta e as persianas, as três intensidades dos reflexos da loja, a malha das xícaras, as cinco vistas de detalhe e a interrupção do passeio. As medidas do quarteirão ficam em `gerado/lab/rodadas/V04/medidas.json`. A planta permanece na V03. A verificação geométrica cobre objetos da loja em repouso. Colisões e circulação de personagens ficam para a integração.
+
 ## Quarteirão V03
 
-A cena padrão é [block.tscn](block.tscn). Estende a [base V02](lab.tscn) usada pela bancada de desempenho. Os dois testes abaixo rodam sem janela. A opção `--review` usa uma janela de 640 × 360 para a série inteira e renderiza internamente a 1920 × 1080. Confira a [coordenação](../../../brain/coordenacao.md) antes de reservar a GPU.
+A opção `--block` abre [block.tscn](block.tscn). Estende a [base V02](lab.tscn) usada pela bancada de desempenho. Os dois testes abaixo rodam sem janela. A opção `--review` usa uma janela de 640 × 360 para a série inteira e renderiza internamente a 1920 × 1080. Confira a [coordenação](../../../brain/coordenacao.md) antes de reservar a GPU.
 
 ```powershell
 python design/visual/lab/run.py --baseline --smoke
-python design/visual/lab/run.py --smoke
-python design/visual/lab/run.py --review
+python design/visual/lab/run.py --block --smoke
+python design/visual/lab/run.py --block --review
 ```
 
 - O teste da V03 produz `gerado/lab/rodadas/V03/medidas.json` com caixas de prédios em [X, Z, largura, profundidade, altura] e contatos em [X, Z, Y]. A [planta](plan.py) combina esses dados da cena com as cotas nominais de projeto. O recorte do SVG vai de Z −47,5 a +5,5. Dois veículos distantes ficam fora dele.
@@ -47,8 +74,8 @@ python design/visual/lab/run.py --review
 - A revisão grava nove vistas fixas e quatro pontos do trajeto em `gerado/lab/rodadas/V03/depois/`. A opção `--frames` inclui 360 quadros do mesmo percurso em `quadros/`. Execute a variante abaixo **no lugar** da última linha se quiser o vídeo. O Blender 5.3 só codifica as imagens do Godot em MP4. O giroflex fica constante, a chuva continua em movimento e o vídeo não tem áudio. Os 30 quadros por segundo são a taxa de reprodução escolhida.
 
 ```powershell
-python design/visual/lab/run.py --review --frames
-blender -b --factory-startup --python-exit-code 1 -P design/visual/lab/encode.py
+python design/visual/lab/run.py --block --review --frames
+blender -b --factory-startup --python-exit-code 1 -P design/visual/lab/encode.py -- --block
 ```
 
 ### Medidas e integração com o Claude
@@ -91,7 +118,7 @@ python design/visual/lab/run.py --capture --view street
 python design/visual/lab/run.py --capture --view shop
 ```
 
-A captura grava `chase.png`, `street.png` ou `shop.png` em `gerado/lab/`. Cada execução substitui a vista homônima. Guarde as anteriores em uma pasta com o número da rodada antes de comparar. A captura usa uma janela gráfica com viewport de 1920 × 1080, passo de tempo fixo e espera 36 quadros por vista. A V03 reserva ainda três segundos reais no início para o material da calçada aparecer com o cache frio. Luzes de emergência e partículas ficam congeladas. O passo fixo não mede FPS. A semente 34 fixa a disposição da geometria. Driver, GPU e efeitos temporais podem alterar pixels.
+A captura grava `chase.png`, `street.png` ou `shop.png` em `gerado/lab/`. Cada execução substitui a vista homônima. Guarde as anteriores em uma pasta com o número da rodada antes de comparar. A captura usa uma janela gráfica com viewport de 1920 × 1080 e passo de tempo fixo. A V04 espera 3,2 segundos iniciais e 42 quadros por vista fixa. A V03 reserva três segundos iniciais para o material da calçada e as versões anteriores esperam 36 quadros por vista. Luzes de emergência e partículas ficam congeladas. O passo fixo não mede FPS. A semente 34 fixa a disposição da geometria. Driver, GPU e efeitos temporais podem alterar pixels.
 
 O teste sem janela usa entradas simuladas no manipulador da cena, verifica trocas de vista, estado da chuva e do material, movimento e retorno. Não valida teclado físico, tela cheia, F12 nem desempenho. Para registrar o custo ver [protocolo do Claude](../../../brain/claude-demo.md).
 
@@ -100,7 +127,7 @@ O teste sem janela usa entradas simuladas no manipulador da cena, verifica troca
 - A V02 mistura três amostras dos mesmos mapas em escala de 3 m. A transversal de mão única segue −X. O shader inclui desgaste, trilhas, cortes, sarjetas e película de água. As tampas e grelhas estão em drainage.gd.
 - A sonda, a rugosidade e os reflexos aproximados das 14 fontes sustentam os brilhos. A máscara sob o hatch está fixa nesta bancada. SSR ficou desligado após produzir faixas na vista da padaria. Comparar de novo em movimento.
 - Há cópias do carro de estúdio no trânsito, inclusive na viatura. Não há rodas independentes, física, colisões nem navegação.
-- A rua é um cenário de estudo. A padaria, a copa das árvores e os módulos de fachada precisam de acabamento de perto. As luzes distantes têm sombras simplificadas.
+- A rua é um cenário de estudo. A copa das árvores e os módulos de fachada vizinhos da padaria precisam de acabamento de perto. As luzes distantes têm sombras simplificadas.
 - A interface, as colisões e os controles de condução pertencem ao projeto principal. Evitar copiar este montador inteiro para o jogo.
 
 ## Provas de piso V02

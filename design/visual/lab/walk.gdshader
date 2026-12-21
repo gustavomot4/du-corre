@@ -5,6 +5,7 @@ uniform sampler2D rough_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D bump_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float wetness : hint_range(0.0, 1.0) = 0.85;
 uniform vec2 tree_centers[6];
+uniform vec4 awning = vec4(9.25, -11., 1.05, 3.5);
 uniform int kind : hint_range(0, 2) = 0;
 
 varying vec3 world;
@@ -57,7 +58,7 @@ void fragment() {
 	bool transverse = abs(world.x) > 9.0 && abs(world.z + 30.0) < 10.0;
 	float gutter = transverse ? abs(world.z + 30.0) - 6.0 : abs(world.x) - 7.0;
 	float border = 1.0 - smoothstep(0.05, 0.62, abs(gutter - 0.14));
-	vec2 shelter_edge = vec2(1.05, 3.5) - abs(ground - vec2(9.25, -11.0));
+	vec2 shelter_edge = awning.zw - abs(ground - awning.xy);
 	float shelter = smoothstep(-0.16, 0.20, min(shelter_edge.x, shelter_edge.y) + (stain - 0.5) * 0.20);
 	float film = wetness * (1.0 - 0.94 * shelter) * mix(0.58, 1.0, stain);
 	vec3 color = mix(vec3(0.27, 0.258, 0.23), vec3(0.35, 0.35, 0.33), lot);

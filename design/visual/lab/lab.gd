@@ -150,6 +150,10 @@ func pole_z(side: int, n: int) -> float:
 func signal_offset() -> float:
 	return 7.3
 
+# A V04 reserva dois vãos. Outras cenas mantêm o térreo maciço.
+func storefront(side: int, z: float) -> bool:
+	return false
+
 func street():
 	road.shader = preload("res://wet.gdshader")
 	for key in {"diffuse_map":"diff", "rough_map":"rough", "bump_map":"nor_gl"}:
@@ -183,7 +187,9 @@ func street():
 				var edge: float = s*(11.+rng.randf_range(0,.55))
 				var lot := lot_span(k)
 				var center := -lot.x - lot.y*.5
-				box(wall,edge+s*6,1.5*floors,center,12,3*floors,lot.y-.02)
+				var raised := storefront(s,-lot.x-2.) or storefront(s,-lot.x-lot.y+2.)
+				var base := 3.23 if raised else 0.
+				box(wall,edge+s*6,1.5*floors+base*.5,center,12,3*floors-base,lot.y-.02)
 				for floor_id in range(1,floors):
 					var height := 3.*floor_id+.54
 					box(frame,edge-s*.14,height,center,.35,.13,lot.y)
@@ -199,6 +205,10 @@ func street():
 							box(wall,edge-s*.39,height+.4,z,.8,.73,1.95)
 				for j in int(lot.y/4):
 					var z := -lot.x-2.-j*4.
+					if storefront(s,z):
+						continue
+					if raised:
+						box(wall,edge+s*6,base*.5,z,11.998,base,3.998)
 					box(iron,edge-s*.12,1.54,z,.32,2.92,3.85)
 					for slat in 29:
 						box(shutter,edge-s*.29,.24+slat*.096,z,.07,.087,3.72)

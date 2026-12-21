@@ -42,7 +42,7 @@ func run(lab) -> void:
 	assert(contacts.size() == (4 if lab.switches.has("no-traffic") else 20))
 	if not lab.switches.has("no-traffic"):
 		_write_layout(lab)
-	print("V03: ", samples, " pontos na malha, 8 rampas, 2 garagens, ", contacts.size(), " contatos (±5 mm)")
+	print("Quarteirão: ", samples, " pontos na malha, 8 rampas, 2 garagens, ", contacts.size(), " contatos (±5 mm)")
 
 
 func _height(x: float, z: float) -> float:
@@ -100,7 +100,7 @@ func _write_layout(lab) -> void:
 	var tires := []
 	for p in contacts:
 		tires.append([p.x, p.z, p.y])
-	var folder: String = lab.cache+"rodadas/V03/"
+	var folder: String = lab.cache+lab.measurements_dir()
 	DirAccess.make_dir_recursive_absolute(folder)
 	var file := FileAccess.open(folder+"medidas.json",FileAccess.WRITE)
 	assert(file)

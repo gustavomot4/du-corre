@@ -53,7 +53,8 @@ def engine():
 
 SWITCHES = ("no-drops", "dry-floor", "no-volfog", "no-shadows", "no-trees", "no-traffic", "no-ssao", "no-glow")
 VIEWS = ("chase", "street", "shop", "near", "far", "junction", "right", "left", "garage")
-REVIEW = CACHE / "rodadas/V03/depois"
+DETAILS = ("front", "window", "coffee", "bread", "awning")
+ROUND = CACHE / "rodadas"
 
 
 def main():
@@ -62,14 +63,22 @@ def main():
     modes.add_argument("--capture", action="store_true")
     modes.add_argument("--smoke", action="store_true")
     modes.add_argument("--prepare", action="store_true")
-    modes.add_argument("--review", action="store_true", help="Capturar a rodada V03 em uma única janela pequena.")
-    parser.add_argument("--frames", action="store_true", help="Incluir o passeio da esquina a 30 quadros/s em --review.")
-    parser.add_argument("--baseline", action="store_true", help="Usar a cena de referência V02.")
-    parser.add_argument("--view", choices=VIEWS, default="chase")
+    modes.add_argument("--review", action="store_true", help="Capturar a rodada em uma única janela pequena.")
+    parser.add_argument("--frames", action="store_true", help="Incluir o passeio da cena a 30 quadros/s em --review.")
+    scenes = parser.add_mutually_exclusive_group()
+    scenes.add_argument("--block", action="store_true", help="Usar o quarteirão V03.")
+    scenes.add_argument("--baseline", action="store_true", help="Usar a cena de referência V02.")
+    parser.add_argument("--shop", choices=("open", "closing", "closed"), default="open")
+    parser.add_argument("--view", choices=VIEWS + DETAILS, default="chase")
     parser.add_argument("--surface", choices=("dry", "damp", "wet"), default="wet")
     parser.add_argument("--ssr", action="store_true")
     parser.add_argument("--diagnostic", action="append", choices=SWITCHES, default=[])
     args = parser.parse_args()
+    bakery = not (args.block or args.baseline)
+    if not bakery and (args.view in DETAILS or args.shop != "open"):
+        parser.error("Detalhes e expediente da padaria só estão disponíveis na V04.")
+    if (args.smoke or args.review) and args.shop != "open":
+        parser.error("Os testes e a revisão já percorrem os três estados da padaria.")
     if args.diagnostic and (args.review or args.capture or args.prepare):
         parser.error("Use --diagnostic na cena interativa ou com --smoke.")
     if args.frames and not args.review:
@@ -92,6 +101,8 @@ def main():
     options = [binary, "--path", str(HERE)]
     if args.baseline:
         options.append("res://lab.tscn")
+    elif args.block:
+        options.append("res://block.tscn")
     if args.smoke:
         options.extend(["--headless", "--fixed-fps", "60", "--quit-after", "1500"])
     else:
@@ -100,6 +111,8 @@ def main():
         limit = 3000 if args.frames else 2250 if args.review else 1750
         options.extend(["--fixed-fps", "30" if args.frames else "60", "--quit-after", str(limit)])
     options.extend(["--", args.view, args.surface, *args.diagnostic])
+    if args.shop != "open":
+        options.append(args.shop)
     if args.ssr:
         options.append("ssr")
     if args.smoke:
@@ -110,11 +123,19 @@ def main():
         options.append("review")
         if args.frames:
             options.append("frames")
-        REVIEW.mkdir(parents=True, exist_ok=True)
-        extras = [f"{side}-{tag}" for side in ("right", "left") for tag in ("curve", "grade")]
-        results = [REVIEW / f"{name}.png" for name in (*VIEWS, *extras)]
+        review = ROUND / ("V04" if bakery else "V03") / "depois"
+        review.mkdir(parents=True, exist_ok=True)
+        if bakery:
+            names = ["chase", "street", "shop", "garage", *DETAILS]
+            names.extend(f"{view}-{mode}" for mode in ("closing", "closed") for view in ("shop", "front"))
+        else:
+            names = [*VIEWS]
+            names.extend(f"{side}-{tag}" for side in ("right", "left") for tag in ("curve", "grade"))
+        results = [review / f"{name}.png" for name in names]
     elif args.capture:
-        suffix = "" if args.surface == "wet" else "-" + args.surface
+        suffix = "" if args.shop == "open" else "-" + args.shop
+        if args.surface != "wet":
+            suffix += "-" + args.surface
         results = [CACHE / (args.view + suffix + ("-ssr" if args.ssr else "") + ".png")]
     else:
         results = []
@@ -122,7 +143,7 @@ def main():
         subprocess.run(options, check=True)
         return
     if args.frames:
-        results.extend(REVIEW.parent / "quadros" / f"{i:03}.jpg" for i in range(360))
+        results.extend(review.parent / "quadros" / f"{i:03}.jpg" for i in range(360))
     previous = {path: path.stat().st_mtime_ns if path.exists() else None for path in results}
     test = subprocess.run(options, timeout=240 if args.review else 125, capture_output=True)
     log = test.stdout + test.stderr
@@ -130,9 +151,9 @@ def main():
     test.check_returncode()
     if b"ERROR" in log or (args.smoke and b"OK:" not in test.stdout):
         raise RuntimeError("O Godot relatou erro ou o teste ficou incompleto.")
-    if args.smoke and not args.baseline and not args.diagnostic:
+    if args.smoke and args.block and not args.diagnostic:
         from plan import draw
-        draw(REVIEW.parent)
+        draw(ROUND / "V03")
     for path, old_time in previous.items():
         if not path.is_file() or path.stat().st_mtime_ns == old_time:
             raise RuntimeError(f"A captura não foi atualizada: {path}")
