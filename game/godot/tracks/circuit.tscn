@@ -1,0 +1,245 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://cars/test_hatch.tscn" id="1_car"]
+[ext_resource type="Script" path="res://tracks/circuit_builder.gd" id="2_builder"]
+[ext_resource type="PackedScene" path="res://tracks/cone.tscn" id="3_cone"]
+[ext_resource type="Script" path="res://camera/chase_camera.gd" id="4_camera"]
+[ext_resource type="PackedScene" path="res://hud/driving_hud.tscn" id="5_hud"]
+[ext_resource type="Shader" path="res://tracks/road.gdshader" id="6_road"]
+[ext_resource type="Shader" path="res://tracks/kerb.gdshader" id="7_kerb"]
+[ext_resource type="Shader" path="res://tracks/grass.gdshader" id="8_grass"]
+[ext_resource type="Shader" path="res://tracks/cobble.gdshader" id="9_cobble"]
+[ext_resource type="Shader" path="res://tracks/wet.gdshader" id="10_wet"]
+
+[sub_resource type="ProceduralSkyMaterial" id="Sky_mat"]
+sky_top_color = Color(0.36, 0.5, 0.68, 1)
+sky_horizon_color = Color(0.68, 0.72, 0.76, 1)
+ground_bottom_color = Color(0.2, 0.2, 0.2, 1)
+ground_horizon_color = Color(0.68, 0.72, 0.76, 1)
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("Sky_mat")
+
+[sub_resource type="Environment" id="Env_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 3
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.66, 0.7, 0.75, 1)
+fog_density = 0.0012
+
+[sub_resource type="ShaderMaterial" id="Mat_road"]
+shader = ExtResource("6_road")
+
+[sub_resource type="ShaderMaterial" id="Mat_kerb"]
+shader = ExtResource("7_kerb")
+
+[sub_resource type="ShaderMaterial" id="Mat_grass"]
+shader = ExtResource("8_grass")
+
+[sub_resource type="ShaderMaterial" id="Mat_cobble"]
+shader = ExtResource("9_cobble")
+
+[sub_resource type="ShaderMaterial" id="Mat_wet"]
+shader = ExtResource("10_wet")
+
+[sub_resource type="PlaneMesh" id="Mesh_ground"]
+material = SubResource("Mat_grass")
+size = Vector2(3000, 3000)
+
+[sub_resource type="BoxShape3D" id="Shape_ground"]
+size = Vector3(3000, 2, 3000)
+
+[sub_resource type="StandardMaterial3D" id="Mat_start_line"]
+albedo_color = Color(0.9, 0.88, 0.82, 1)
+roughness = 0.85
+
+[sub_resource type="PlaneMesh" id="Mesh_start_line"]
+material = SubResource("Mat_start_line")
+size = Vector2(9.2, 1.0)
+
+[sub_resource type="CylinderShape3D" id="Shape_bump"]
+height = 10.4
+radius = 2.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_bump"]
+albedo_color = Color(0.85, 0.7, 0.1, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="Mesh_bump"]
+material = SubResource("Mat_bump")
+top_radius = 2.0
+bottom_radius = 2.0
+height = 10.4
+radial_segments = 64
+
+[sub_resource type="BoxShape3D" id="Shape_patch_Cobblestone"]
+size = Vector3(10.4, 0.1, 35)
+
+[sub_resource type="PlaneMesh" id="Mesh_patch_Cobblestone"]
+material = SubResource("Mat_cobble")
+size = Vector2(10.4, 35)
+
+[sub_resource type="BoxShape3D" id="Shape_patch_WetPatch"]
+size = Vector3(10.4, 0.1, 45)
+
+[sub_resource type="PlaneMesh" id="Mesh_patch_WetPatch"]
+material = SubResource("Mat_wet")
+size = Vector2(10.4, 45)
+
+[sub_resource type="BoxShape3D" id="Shape_apron"]
+size = Vector3(90, 0.1, 170)
+
+[sub_resource type="StandardMaterial3D" id="Mat_apron"]
+albedo_color = Color(0.18, 0.185, 0.195, 1)
+roughness = 0.92
+
+[sub_resource type="PlaneMesh" id="Mesh_apron"]
+material = SubResource("Mat_apron")
+size = Vector2(90, 170)
+
+[sub_resource type="BoxShape3D" id="Shape_ramp"]
+size = Vector3(6, 0.6, 10)
+
+[sub_resource type="StandardMaterial3D" id="Mat_ramp"]
+albedo_color = Color(0.32, 0.32, 0.35, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="Mesh_ramp"]
+material = SubResource("Mat_ramp")
+size = Vector3(6, 0.6, 10)
+
+[node name="Circuit" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 20, 0)
+shadow_enabled = true
+directional_shadow_max_distance = 150.0
+
+[node name="Ground" type="StaticBody3D" parent="."]
+metadata/dc_grip = 0.55
+
+[node name="Collision" type="CollisionShape3D" parent="Ground"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
+shape = SubResource("Shape_ground")
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("Mesh_ground")
+
+[node name="Track" type="Node3D" parent="."]
+script = ExtResource("2_builder")
+road_material = SubResource("Mat_road")
+kerb_material = SubResource("Mat_kerb")
+embankment_material = SubResource("Mat_grass")
+
+[node name="StartLine" type="MeshInstance3D" parent="Track"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.053, 24)
+mesh = SubResource("Mesh_start_line")
+
+[node name="Surfaces" type="Node3D" parent="."]
+
+[node name="Cobblestone" type="StaticBody3D" parent="Surfaces"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -77.5)
+metadata/dc_grip = 0.85
+
+[node name="Collision" type="CollisionShape3D" parent="Surfaces/Cobblestone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+shape = SubResource("Shape_patch_Cobblestone")
+
+[node name="Mesh" type="MeshInstance3D" parent="Surfaces/Cobblestone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.061, 0)
+mesh = SubResource("Mesh_patch_Cobblestone")
+
+[node name="WetPatch" type="StaticBody3D" parent="Surfaces"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -162.5)
+metadata/dc_grip = 0.6
+
+[node name="Collision" type="CollisionShape3D" parent="Surfaces/WetPatch"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.002, 0)
+shape = SubResource("Shape_patch_WetPatch")
+
+[node name="Mesh" type="MeshInstance3D" parent="Surfaces/WetPatch"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.053, 0)
+mesh = SubResource("Mesh_patch_WetPatch")
+
+[node name="SpeedBump1" type="StaticBody3D" parent="Surfaces"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, -1.87, 78)
+metadata/dc_grip = 1.0
+
+[node name="Collision" type="CollisionShape3D" parent="Surfaces/SpeedBump1"]
+shape = SubResource("Shape_bump")
+
+[node name="Mesh" type="MeshInstance3D" parent="Surfaces/SpeedBump1"]
+mesh = SubResource("Mesh_bump")
+
+[node name="SpeedBump2" type="StaticBody3D" parent="Surfaces"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, -1.87, 66)
+metadata/dc_grip = 1.0
+
+[node name="Collision" type="CollisionShape3D" parent="Surfaces/SpeedBump2"]
+shape = SubResource("Shape_bump")
+
+[node name="Mesh" type="MeshInstance3D" parent="Surfaces/SpeedBump2"]
+mesh = SubResource("Mesh_bump")
+
+[node name="Paddock" type="Node3D" parent="."]
+
+[node name="Apron" type="StaticBody3D" parent="Paddock"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51, 0, -55)
+metadata/dc_grip = 1.0
+
+[node name="Collision" type="CollisionShape3D" parent="Paddock/Apron"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.01, 0)
+shape = SubResource("Shape_apron")
+
+[node name="Mesh" type="MeshInstance3D" parent="Paddock/Apron"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.041, 0)
+mesh = SubResource("Mesh_apron")
+
+[node name="Ramp" type="StaticBody3D" parent="Paddock"]
+transform = Transform3D(1, 0, 0, 0, 0.984808, -0.173648, 0, 0.173648, 0.984808, -75, 0.615, -40)
+metadata/dc_grip = 1.0
+
+[node name="Collision" type="CollisionShape3D" parent="Paddock/Ramp"]
+shape = SubResource("Shape_ramp")
+
+[node name="Mesh" type="MeshInstance3D" parent="Paddock/Ramp"]
+mesh = SubResource("Mesh_ramp")
+
+[node name="Cone1" parent="Paddock" instance=ExtResource("3_cone")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0.045, 0)
+
+[node name="Cone2" parent="Paddock" instance=ExtResource("3_cone")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0.045, -15)
+
+[node name="Cone3" parent="Paddock" instance=ExtResource("3_cone")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0.045, -30)
+
+[node name="Cone4" parent="Paddock" instance=ExtResource("3_cone")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0.045, -45)
+
+[node name="Cone5" parent="Paddock" instance=ExtResource("3_cone")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0.045, -60)
+
+[node name="Cone6" parent="Paddock" instance=ExtResource("3_cone")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0.045, -75)
+
+[node name="Cone7" parent="Paddock" instance=ExtResource("3_cone")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0.045, -90)
+
+[node name="Cone8" parent="Paddock" instance=ExtResource("3_cone")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0.045, -105)
+
+[node name="Car" parent="." instance=ExtResource("1_car")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 30)
+
+[node name="ChaseCamera" type="Camera3D" parent="."]
+script = ExtResource("4_camera")
+target_path = NodePath("../Car")
+
+[node name="Hud" parent="." instance=ExtResource("5_hud")]
+car_path = NodePath("../Car")

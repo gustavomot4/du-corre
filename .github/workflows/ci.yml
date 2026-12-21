@@ -124,3 +124,13 @@ jobs:
           cat drive.log
           grep -q '^OK: ' drive.log || { echo "drive test did not print OK"; exit 1; }
           exit "$status"
+
+      # Full closed-circuit lap driven by an autopilot over elevation, banking,
+      # hairpin, chicane, low-grip surfaces and speed bumps.
+      - name: Circuit lap test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/lap.log" --script res://tests/lap.gd || status=$?
+          cat lap.log
+          grep -q '^OK: ' lap.log || { echo "lap test did not print OK"; exit 1; }
+          exit "$status"

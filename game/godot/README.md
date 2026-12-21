@@ -4,7 +4,9 @@ Projeto principal do jogo em Godot 4.8 (Forward+). A lógica fica em Rust, em `g
 
 ## Estado: fase 1 em andamento
 
-A [cena principal](tracks/test_track.tscn) é a pista de teste: um piso plano de 3 km com grade de 1 e 10 m, uma reta de 1,2 km e um círculo de 60 m para curva contínua. O [hatch de teste](cars/test_hatch.tscn) é um `DcCar`, nó em Rust que lança um raio por roda, entrega o contato ao modelo da `dc-vehicle` e aplica as forças no corpo rígido do Jolt a 120 Hz. Pneus, rodas e transmissão rodam em 4 subpassos (480 Hz). A ficha do carro está em [hatch.toml](../data/cars/hatch.toml).
+A [cena principal](tracks/circuit.tscn) é o circuito de teste (1,6 km), montado em tempo de carga por [circuit_builder.gd](tracks/circuit_builder.gd) com a mesma geometria na malha visual e na colisão: reta principal com trechos de paralelepípedo (`dc_grip = 0.85`) e piso molhado (`0.60`), grampo de 15 m de raio, "S" em subida, crista a 15 m de altura e descida para uma curva inclinada a 8°, zebras elevadas, taludes e gramado com menos aderência (`0.55`), duas lombadas antes da chegada e um pátio asfaltado à esquerda da largada com slalom de oito cones ([cone.tscn](tracks/cone.tscn)) e rampa de salto. A [pista plana](tracks/test_track.tscn) de 3 km continua no projeto para as medições de aceleração, frenagem e curva contínua.
+
+O [hatch de teste](cars/test_hatch.tscn) é um `DcCar`, nó em Rust que lança um raio por roda, lê o `dc_grip` do piso atingido, entrega o contato ao modelo da `dc-vehicle` e aplica as forças no corpo rígido do Jolt a 120 Hz. Pneus, rodas e transmissão rodam em 4 subpassos (480 Hz). A ficha do carro está em [hatch.toml](../data/cars/hatch.toml) e o painel reutilizável em [driving_hud.tscn](hud/driving_hud.tscn).
 
 A carroceria é provisória (caixas e cilindros), só para conferir frente, rodas e câmeras. A malha leve do Hatch 03 vem do Codex e entra no lugar mantendo os nomes `WheelFL`, `WheelFR`, `WheelRL`, `WheelRR` e `HoodCamera`.
 
@@ -43,7 +45,11 @@ godot --headless --path godot --script res://tests/smoke.gd
 godot --headless --path godot --fixed-fps 120 --script res://tests/drive.gd
 ```
 
-O primeiro teste carrega a extensão e o cubo. O segundo dirige o hatch na pista pela física real: confere que ele fica parado, faz 0 a 100 km/h, freia em linha reta e vira à esquerda sem capotar, e imprime as medidas. Com `$env:DC_TRACE='1'` ele mostra a telemetria a cada meio segundo. Cada teste imprime uma linha `OK: ...` e sai com código 0. Antes dela aparece de propósito a linha `ERROR: DcTestCube: step rejected: time step is negative`, porque o teste confere que um passo de tempo negativo é recusado.
+```powershell
+godot --headless --path godot --fixed-fps 120 --script res://tests/lap.gd
+```
+
+O primeiro teste carrega a extensão e o cubo. O segundo dirige o hatch na pista plana pela física real: confere que ele fica parado, faz 0 a 100 km/h, freia em linha reta e vira à esquerda sem capotar, e imprime as medidas. O terceiro põe um piloto automático para completar uma volta inteira no circuito com relevo, curvas, pisos de aderência diferente e lombadas. Com `$env:DC_TRACE='1'` o `drive.gd` mostra a telemetria a cada meio segundo. Cada teste imprime uma linha `OK: ...` e sai com código 0. Antes dela, no `smoke.gd`, aparece de propósito a linha `ERROR: DcTestCube: step rejected: time step is negative`, porque o teste confere que um passo de tempo negativo é recusado.
 
 O `--import` só é necessário no primeiro uso de cada cópia do repositório: ele cria `.godot/extension_list.cfg`, sem o qual o Godot não carrega a extensão. Para dirigir, abra esta pasta no editor do Godot 4.8 e rode a cena principal (F5).
 

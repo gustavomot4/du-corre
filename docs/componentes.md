@@ -19,9 +19,12 @@ Fase 0 em código. O que já existe:
 | Motor e câmbio | `game/crates/dc-vehicle/src/powertrain.rs` | Curva de torque, freio-motor, embreagem automática na saída, câmbio automático pela velocidade da rua ou manual, ré pelo freio com o carro parado | existe (fase 1) |
 | `DcCar` | `game/crates/dc-bridge/src/car.rs` | `RigidBody3D` em Rust: raio por roda, aplica as forças no Jolt, posiciona `WheelFL`…`WheelRR`; `set_controls`, `speed_kmh`, `rpm`, `gear_label`, `reset_car` | existe (fase 1) |
 | Comandos de direção | `game/crates/dc-bridge/src/input.rs` | Ações `dc_*` de teclado e controle, criadas só se o projeto não as tiver | existe (fase 1) |
-| Pista de teste | `game/godot/tracks/test_track.tscn` | Piso de 3 km com grade de 1 e 10 m, reta e círculo de 60 m em shader | existe (fase 1) |
+| Pista de teste | `game/godot/tracks/test_track.tscn` | Piso plano de 3 km com grade de 1 e 10 m, reta e círculo de 60 m em shader, usado nas provas de calibração | existe (fase 1) |
+| Circuito de teste | `game/godot/tracks/circuit.tscn` e `circuit_builder.gd` | Circuito fechado de 1,6 km gerado na carga (asfalto, zebras, taludes e colisão única), com subida a 15 m, descida, curva inclinada a 8°, grampo, "S", grama (`0.55`), paralelepípedo (`0.85`), trecho molhado (`0.60`), lombadas e pátio com slalom de cones e rampa | existe (fase 1) |
+| Painel de direção | `game/godot/hud/driving_hud.tscn` e `driving_hud.gd` | Velocidade, marcha, modo de câmbio, barra de giro e comandos; instanciado nas pistas | existe (fase 1) |
 | Câmera de perseguição | `game/godot/camera/chase_camera.gd` | Segue a transformação interpolada do carro, abre o campo de visão com a velocidade e troca para a `HoodCamera` | existe (fase 1) |
-| Teste de direção | `game/godot/tests/drive.gd` | Dirige o hatch sem janela e confere repouso, 0 a 100, frenagem reta e curva | existe (fase 1) |
+| Teste de direção | `game/godot/tests/drive.gd` | Dirige o hatch sem janela na pista plana e confere repouso, 0 a 100, frenagem reta e curva | existe (fase 1) |
+| Teste de volta | `game/godot/tests/lap.gd` | Piloto automático que completa uma volta inteira no circuito pelo CI sem sair da pista nem capotar | existe (fase 1) |
 | Teste da ponte | `game/godot/tests/smoke.gd` | Carrega a extensão sem janela e confere frente, curva e recusa de passo inválido; usado pelo CI | pronto |
 
 Os componentes previstos, para que ninguém crie um segundo com outro nome:

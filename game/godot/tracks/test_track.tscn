@@ -3,7 +3,7 @@
 [ext_resource type="PackedScene" path="res://cars/test_hatch.tscn" id="1_car"]
 [ext_resource type="Shader" path="res://tracks/ground.gdshader" id="2_ground"]
 [ext_resource type="Script" path="res://camera/chase_camera.gd" id="3_camera"]
-[ext_resource type="Script" path="res://hud/driving_hud.gd" id="4_hud"]
+[ext_resource type="PackedScene" path="res://hud/driving_hud.tscn" id="4_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_mat"]
 sky_top_color = Color(0.36, 0.5, 0.68, 1)
@@ -60,54 +60,5 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 20)
 script = ExtResource("3_camera")
 target_path = NodePath("../Car")
 
-[node name="Hud" type="CanvasLayer" parent="."]
-script = ExtResource("4_hud")
+[node name="Hud" parent="." instance=ExtResource("4_hud")]
 car_path = NodePath("../Car")
-
-[node name="Panel" type="PanelContainer" parent="Hud"]
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -260.0
-offset_top = -150.0
-offset_right = -24.0
-offset_bottom = -24.0
-grow_horizontal = 0
-grow_vertical = 0
-
-[node name="Box" type="VBoxContainer" parent="Hud/Panel"]
-layout_mode = 2
-
-[node name="Speed" type="Label" parent="Hud/Panel/Box"]
-layout_mode = 2
-size_flags_vertical = 0
-theme_override_font_sizes/font_size = 40
-text = "0 km/h"
-horizontal_alignment = 2
-
-[node name="Gear" type="Label" parent="Hud/Panel/Box"]
-layout_mode = 2
-size_flags_vertical = 4
-theme_override_font_sizes/font_size = 28
-text = "1"
-horizontal_alignment = 2
-
-[node name="Rpm" type="ProgressBar" parent="Hud/Panel/Box"]
-custom_minimum_size = Vector2(0, 10)
-layout_mode = 2
-size_flags_vertical = 8
-max_value = 6300.0
-show_percentage = false
-
-[node name="Help" type="Label" parent="Hud"]
-offset_left = 24.0
-offset_top = 20.0
-offset_right = 600.0
-offset_bottom = 140.0
-theme_override_font_sizes/font_size = 15
-text = "W/S ou gatilhos: acelerar e frear (parado, S dá ré)
-A/D ou analógico: esterçar · Espaço: freio de mão
-E/Q: marcha acima e abaixo · M: câmbio manual ou automático
-C: câmera de capô · R: endireitar o carro"
