@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://avenue_drive.gd" id="1_drive"]
+[ext_resource type="PackedScene" path="res://cars/test_hatch.tscn" id="2_car"]
+[ext_resource type="Script" path="res://camera/chase_camera.gd" id="3_camera"]
+[ext_resource type="PackedScene" path="res://hud/driving_hud.tscn" id="4_hud"]
+[ext_resource type="Script" path="res://feedback/rumble.gd" id="5_rumble"]
+
+[node name="AvenueDrive" type="Node3D"]
+script = ExtResource("1_drive")
+
+[node name="Colliders" type="Node3D" parent="."]
+
+[node name="Car" parent="." instance=ExtResource("2_car")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.75, 0.12, 2.0)
+
+[node name="ChaseCamera" type="Camera3D" parent="."]
+far = 350.0
+script = ExtResource("3_camera")
+target_path = NodePath("../Car")
+
+[node name="Hud" parent="." instance=ExtResource("4_hud")]
+car_path = NodePath("../Car")
+
+[node name="Rumble" type="Node" parent="."]
+script = ExtResource("5_rumble")
+car_path = NodePath("../Car")

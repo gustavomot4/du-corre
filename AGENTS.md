@@ -57,7 +57,7 @@ As regras completas estão em [padroes.md](docs/padroes.md) e os nomes dos conce
 |---|---|---|
 | `game/` | Workspace Rust (`crates/dc-core`, `dc-vehicle`, `dc-bridge`), [projeto Godot 4.8](game/godot/README.md) com o circuito e a pista plana, [ficha do hatch](game/data/cars/hatch.toml) | fase 1 em andamento |
 | `art/` | Frente visual do Codex (D-035): marca (`brand/`, com `MARCA.md`, `DESIGN.md`, logos, fontes e o gerador), carros (`cars/`: hatches e protótipo web), laboratório Godot (`lab/`), cenas do Blender (`blender/`) e as correções do dono (`correcoes.md`) | existe |
-| `tools/` | Bancada de medição (`visual-bench/`), biblioteca de consulta (`references/`) e ferramentas de pipeline previstas | existe |
+| `tools/` | Bancada de medição (`visual-bench/`), avenida dirigível (`avenue-drive/`), biblioteca de consulta (`references/`) e ferramentas de pipeline previstas | existe |
 | `docs/` | O jogo em texto: visão, arquitetura, decisões, roadmap, padrões, componentes, glossário | existe |
 | `ag/` | Operação dos agentes: handoff, roteador, quadro de coordenação, fichas de tarefa e planos | existe |
 | `generated/` | Saídas locais e clones em `references/`, ignorados pelo Git | existe |
@@ -90,6 +90,8 @@ godot --headless --path godot --fixed-fps 120 --script res://tests/camera.gd
 ```
 
 Na primeira importação, confira se `godot/.godot/extension_list.cfg` contém `res://dc.gdextension`. Se o editor sair com erro, examine o log e repita a importação. Os quatro scripts devem imprimir `OK:` e sair com código zero, como no [CI](.github/workflows/ci.yml). O primeiro verifica a ponte com o cubo e provoca uma única rejeição de intervalo negativo (`-1 s`) de propósito. Os outros testam o hatch na pista plana, uma volta no circuito e a câmera. Para dirigir, abra `game/godot/` no editor e rode a [cena principal](game/godot/tracks/circuit.tscn).
+
+Para dirigir na avenida do laboratório, na raiz, rode `python tools/avenue-drive/run.py`. Com `--smoke`, a prova roda sem janela. [Controles e opções](tools/avenue-drive/README.md).
 
 ### Arte e laboratório
 

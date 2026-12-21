@@ -11,6 +11,12 @@
 
 ## Última sessão
 
+- **Claude · Carro dirigível na avenida, 21/12.** Retomado o trabalho iniciado no Antigravity. `python tools/avenue-drive/run.py` abre a V07 com o `DcCar` ([controles e opções](../tools/avenue-drive/README.md)). O projeto é montado em `generated/avenue-drive/project/` e nada em `art/` muda. Aderência conforme a chuva, colisores da rua, calçadas, prédios, postes, árvores, carros parados e viatura. F1 a F6 mudam clima e luz.
+  - **Corrigido ao retomar:** V02 a V04 davam erro a cada quadro por não terem a propriedade `day`; o README trocava X e Y do controle; a luz da lanterna deixava a traseira toda vermelha na frenagem (o carro agora fica em camada própria, fora dessa luz).
+  - **Testes:** `--smoke` passa nas seis cenas (V02 a V07): desvio dos carros parados com 2,69 m entre centros, 50 km/h de máxima e conversão na transversal. Passam também os seis testes do lançador. Revisão visual de quadros da V07 com chuva. O dia e as teclas F1 a F6 não foram vistos em janela. `game/` não mudou. Sem medição (D-041).
+  - **Referências (D-042):** reaproveita o formato de projeto temporário de `tools/visual-bench/` e os componentes de `game/godot/`. Colisores próprios, porque são lidos das medidas das cenas de `art/lab/`. Nenhum código externo.
+  - **O dono achou o HUD muito feio.** O painel atual é provisório, de diagnóstico, e não deve ser tratado como aprovado.
+
 - **Claude · Gatilhos progressivos, sobreposição freio+acelerador, luzes de freio/ré e tema Vão no HUD, 21/12.** O dono notou estranheza ao sobrepor acelerador e freio em alta velocidade e pediu progressão suave no começo e mais rápida ao fim, respeitando os níveis de pressão dos gatilhos do controle. Ajustes entregues:
   - **Gatilhos e pedais (`dc-vehicle` e `dc-bridge`):** zona morta dos gatilhos `LT`/`RT` reduzida para `0,05` em [input.rs](../game/crates/dc-bridge/src/input.rs) (mantendo `0,15` nos analógicos); envelope progressivo de ataque/soltura e curva *ease-in* (`pedal_curve = 0,72` em [hatch.toml](../game/data/cars/hatch.toml): 25 % de gatilho entrega ~10 % de força, crescendo cada vez mais rápido até 100 % no fim do curso); `brake_override = 0,90` corta suavemente o torque do motor quando o freio entra em velocidade e impede *kickdown* no meio da frenagem (eliminando a briga entre motor e ABS dianteiro e o salto de giro na redução).
   - **Câmera dinâmica e tranco ([chase_camera.gd](../game/godot/camera/chase_camera.gd), [car.rs](../game/crates/dc-bridge/src/car.rs)):** aproximação na frenagem e recuo na aceleração passaram para mola criticamente amortecida de 2ª ordem com curva *ease-in* de força G (velocidade inicial zero, sem solavanco no toque do pedal, acelerando no meio do movimento); `Feel::jolt` passou a priorizar impactos verticais/batidas para não tremer a câmera em asfalto liso.
@@ -92,11 +98,12 @@
 
 1. **Codex · Hatch 03 leve.** Validar o [encaixe](references/carro.md#encaixe-do-hatch-03-no-carro-dirigível) com o Claude antes de trocar a carroceria provisória. Preservar as rodas independentes e a câmera do capô. Na avenida, colher a avaliação da V07 e conferir o reflexo dos faróis e a transição das copas com o carro em movimento.
 2. **Medição só em marcos (D-041).** O restante da C2 (oito chaves de diagnóstico, cenas V03 em diante) fica para a medição do fim da fase 1, com o carro na avenida.
-3. **Fundação e C3.** Fase 0 validada no CI e tema Vão aplicado ao Godot (D-039). Restam investigar o código 134 do `--import` em Linux/macOS, integrar a malha leve do Hatch 03 quando entregue pelo Codex, levar o carro dirigível à avenida e rodar a medição do fim da fase 1 (D-041).
+3. **Fundação e C3.** Fase 0 validada no CI e tema Vão aplicado ao Godot (D-039). Restam investigar o código 134 do `--import` em Linux/macOS, integrar a malha leve do Hatch 03 quando entregue pelo Codex e rodar a medição do fim da fase 1 (D-041).
 4. **Carro (C3), em andamento.** O dono dirige a versão simcade e diz se fecha o critério "dirigir é gostoso". O `Driver` já existe; falta a malha leve do Hatch 03 e, ao fim, a medição da fase 1 com o carro na avenida. Comparar com o exterior aceito antes de ampliar a frota. Ver [critérios da prova](../docs/carros.md).
 
 ## Em aberto
 
+- **HUD definitivo.** Desenhar a proposta e levá-la ao dono antes de implementar no Godot. O painel de [driving_hud.tscn](../game/godot/hud/driving_hud.tscn) foi reprovado.
 - Validar visibilidade das faixas e do tráfego em movimento quando o hatch dirigível entrar na avenida.
 - As cinco propostas da fase 0 foram aprovadas (D-039).
 - As decisões D-020 a D-023 estão confirmadas. Repositório público (D-025), código GPL-3.0-or-later e identidade reservada (D-026).
