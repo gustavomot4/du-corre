@@ -13,10 +13,11 @@ Versão 1 · 20/12/2026 · Responsável pela arte e pela demonstração visual: 
 | Referência e exterior | Aprovados | D-028 e D-034. V01 aprovada pelo dono |
 | V00 e V01 | Primeira versão executada | Godot 4.8, Vulkan Forward+, RX 6600. Três vistas Full HD e teste de controles |
 | V02 | Primeira rodada para avaliação | Três níveis de umidade, desgaste, reparos, drenagem e travessias. Pendente custo e revisão em movimento |
-| C1 e C2 | Claude concluiu C1 sobre V02. C2 em andamento | As oito opções de diagnóstico estão disponíveis. Medir V03 em rodada separada |
+| C1 e C2 | Claude concluiu C1 sobre V02. C2 em andamento | As oito opções de diagnóstico estão disponíveis. A próxima medição fica para o fim da fase 1, com o carro na avenida (D-041) |
 | V03 | Primeira versão para avaliação | Quatro curvas, oito rebaixos, duas garagens, piso e ladeira. [Planta, passeio e testes](../art/lab/README.md) |
 | V04 | Aprovada pelo dono | [Padaria](../art/lab/README.md#padaria-v04) com três estados, cinco detalhes e visita até o balcão. Medição pendente |
 | V05 | Primeira versão para avaliação | [Arquitetura e comércio](../art/lab/README.md#arquitetura-v05) com 32 lotes e revisão de dia e à noite. Medição pendente |
+| V05.1 | Concluída em 21/12 | [Biblioteca de referências](references/README.md) com 18 clones em seis grupos e instruções para o Swarm (D-042) |
 | V06 a V16 | Planejadas | Dependem das entregas indicadas abaixo |
 
 A demonstração atual testa uma rua fictícia de cerca de 200 m. O quadro frontal cobre o trecho de maior detalhe. Os veículos ficam parados. A fundação do jogo já passou no CI em Windows, Linux e macOS. A demo visual avança em paralelo e não substitui as provas de física, cidade ou desempenho.
@@ -117,7 +118,13 @@ As fontes e respectivas licenças ficam em [Créditos](../CREDITOS.md) e [reposi
 
 **Limites.** Uma gravação gerou superfícies pretas e halos brancos no alcance da sonda da avenida. Desativamos essa sonda na V05, mantivemos a da padaria e passamos a testar amostras dos pixels extremos nas capturas. A nova gravação passou. O fundo ainda repete janelas, as copas são angulosas e a rua não tem pessoas. O modo diurno é uma luz de inspeção, com os estabelecimentos ativos. Custo e aprovação do dono pendentes.
 
+### V05.1 · Referências antes de implementar
+
+As revisões fixadas no [manifesto](../tools/references/sources.toml) foram conferidas no projeto de origem e em uma reconstrução completa. Consulte o [guia por tarefa](references/README.md) e rode `python tools/references/sync.py --check` na raiz. O Swarm registra fonte, arquivo, licença, escolha e prova. O jogo e a bancada funcionam sem os clones. Esta entrega preserva a cena da V05 e sua avaliação continua aberta.
+
 ### V06 · Mobiliário e vegetação
+
+Começar pela [ficha da avenida](references/avenida.md). Na V05, o último poste de cada lado inicia cabos para um apoio ausente. Na nova cena, conferir 108 vãos internos entre os dez postes de cada lado, com as duas pontas a até 1 mm dos apoios. Qualquer continuação externa exige um apoio adicional. Na poda, verificar que as outras cinco árvores mantêm as coordenadas. Estas provas ainda estão pendentes.
 
 - Produzir postes diferenciados, transformador, caixas de conexão, isoladores, cabos com flecha, lixeira, placa, abrigo e gradil. Conferir a ligação física de cada fio.
 - Substituir folhas geométricas por galhos e recortes próprios ou compatíveis. Criar pelo menos duas copas e uma versão distante. Variar altura, rotação e poda conforme a fiação.

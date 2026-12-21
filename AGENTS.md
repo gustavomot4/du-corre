@@ -12,7 +12,7 @@ Jogo original de carros em mundo aberto, ambientado em São Paulo, com carros de
 2. Use o [ROUTER.md](ag/ROUTER.md) para achar o documento certo para a tarefa. Não leia o cérebro inteiro sem necessidade.
 3. Confira [decisoes.md](docs/decisoes.md) antes de propor algo que contrarie uma decisão já tomada. Mudar uma decisão é permitido, mas precisa ser explícito e registrado.
 4. **Divisão de trabalho:** geração e revisão de modelos 3D, renders e referências visuais ficam com o Codex (pedido do dono em 2026-12-20). D-035 amplia a frente do Codex para materiais, shaders e código da [bancada visual](art/lab/README.md). O Claude cuida de arquitetura, código de produção, pipeline, documentação técnica, pesquisa e [medição](ag/claude-demo.md).
-5. Siga [padroes.md](docs/padroes.md) (commits, nomes, siglas, unidades) e procure em [componentes.md](docs/componentes.md) antes de criar qualquer coisa: reaproveitar vem antes de escrever (D-030).
+5. Siga [padroes.md](docs/padroes.md). **Antes de criar ou reimplementar algo**, Claude, Codex e cada especialista consultam os [componentes](docs/componentes.md), os [repositórios avaliados](docs/repositorios.md) e o [guia de referências](ag/references/README.md). Leia o código pertinente antes de decidir. Registre na ficha ou no handoff a fonte, revisão, arquivo, licença, decisão de reaproveitamento ou lacuna e como verificou. Se não houver referência aplicável, registre o motivo. Respeite os vereditos e os termos de cada arquivo (D-030, D-033 e D-042).
 6. Para modelagem e revisão de veículos, leia [carros.md](docs/carros.md). Preserve o Hatch 03 como referência visual (D-028) e compare mudanças com câmera e luz fixas.
 7. **Swarm (D-036 e D-037).** Use a [skill do projeto](.agents/skills/swarm/SKILL.md) como padrão para coordenar trabalho com frentes independentes. O orquestrador escolhe especialidade, modelo e esforço de raciocínio por tarefa entre as opções disponíveis. Se a plataforma não descobrir `$swarm`, leia o arquivo diretamente. Preserve o trabalho do Claude e deixe uma pessoa ou agente responsável pela GPU. Avise antes de abrir uma sequência de janelas de teste.
 
@@ -55,12 +55,12 @@ As regras completas estão em [padroes.md](docs/padroes.md) e os nomes dos conce
 
 | Pasta | Conteúdo | Estado |
 |---|---|---|
-| `game/` | O jogo: workspace Rust (`Cargo.toml`, `crates/dc-core`, `dc-vehicle`, `dc-bridge`), projeto Godot 4.8 (`godot/`, hoje o cubo da fase 0 e o teste `tests/smoke.gd`) e, no futuro, `data/` com carros, peças e missões em TOML | existe (fase 0) |
+| `game/` | Workspace Rust (`crates/dc-core`, `dc-vehicle`, `dc-bridge`), [projeto Godot 4.8](game/godot/README.md) com o circuito e a pista plana, [ficha do hatch](game/data/cars/hatch.toml) | fase 1 em andamento |
 | `art/` | Frente visual do Codex (D-035): marca (`brand/`, com `MARCA.md`, `DESIGN.md`, logos, fontes e o gerador), carros (`cars/`: hatches e protótipo web), laboratório Godot (`lab/`), cenas do Blender (`blender/`) e as correções do dono (`correcoes.md`) | existe |
-| `tools/` | Ferramentas: bancada de medição (`visual-bench/`); futuras ferramentas de pipeline (OpenStreetMap → mapa, gerador de carros) | existe |
+| `tools/` | Bancada de medição (`visual-bench/`), biblioteca de consulta (`references/`) e ferramentas de pipeline previstas | existe |
 | `docs/` | O jogo em texto: visão, arquitetura, decisões, roadmap, padrões, componentes, glossário | existe |
 | `ag/` | Operação dos agentes: handoff, roteador, quadro de coordenação, fichas de tarefa e planos | existe |
-| `generated/` | Saída dos geradores e das medições (ignorada pelo git) | existe |
+| `generated/` | Saídas locais e clones em `references/`, ignorados pelo Git | existe |
 | `.agents/skills/` | Skills compartilhadas, como o swarm | existe |
 | `.claude/` | Instruções do Claude (`CLAUDE.md`) | existe |
 | `.githooks/` | Hook que confere a mensagem de commit | existe |
@@ -69,7 +69,32 @@ O que foi descartado antes da reorganização (rodadas de marca, logos e fontes 
 
 ## Comandos
 
-Fase 0 (no Windows, rode no PowerShell, porque o Git Bash troca o `link.exe` do MSVC pelo `link` do coreutils; exige a carga "Desenvolvimento para desktop com C++" do Visual Studio): `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `cargo build -p dc-bridge`, depois `godot --headless --path godot --import` e `godot --headless --path godot --script res://tests/smoke.gd`, todos dentro de `game/` (imprime `OK: ...`). Para ver o cubo, abra `game/godot/` no Godot 4.8 e rode a cena principal; as setas dirigem. O [ci.yml](.github/workflows/ci.yml) repete esses passos em Windows, Linux e macOS. Uma vez por clone: `git config core.hooksPath .githooks`. `python art/brand/gerar.py` gera a fonte Du Corre Vão, os logos e o ícone (saídas em `generated/`). Os [comandos do estudo do hatch](art/cars/hatch-v3/README.md) reproduzem a malha e as imagens. Para comparar duas rodadas, veja [carros.md](docs/carros.md).
+### Referências locais (V05.1)
+
+Na raiz, com Git e Python 3.11+, use `python tools/references/sync.py --list` para localizar grupos, arquivos e avisos de licença. Filtre por grupo ou projeto. Por exemplo, `python tools/references/sync.py --check vehicles` confere os clones de veículos sem rede. Só o responsável pela biblioteca baixa os ausentes com `python tools/references/sync.py vehicles`. Sem filtro, a sincronização inclui todos os projetos do [manifesto](tools/references/sources.toml). Preserve alterações locais e não execute projetos de terceiros durante a consulta. [Comandos, testes e recuperação](tools/references/README.md).
+
+### Jogo e testes sem janela
+
+Na raiz, ative o hook uma vez por clone com `git config core.hooksPath .githooks`. Execute os comandos abaixo **dentro de `game/`** com Godot 4.8. No Windows, use o PowerShell e a carga “Desenvolvimento para desktop com C++” do Visual Studio para evitar o conflito do Git Bash com o `link.exe` do MSVC.
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo build -p dc-bridge
+godot --headless --path godot --import
+godot --headless --path godot --script res://tests/smoke.gd
+godot --headless --path godot --fixed-fps 120 --script res://tests/drive.gd
+godot --headless --path godot --fixed-fps 120 --script res://tests/lap.gd
+```
+
+Na primeira importação, confira se `godot/.godot/extension_list.cfg` contém `res://dc.gdextension`. Se o editor sair com erro, examine o log e repita a importação. Os três scripts devem imprimir `OK:` e sair com código zero, como no [CI](.github/workflows/ci.yml). O primeiro verifica a ponte com o cubo e provoca uma única rejeição de intervalo negativo (`-1 s`) de propósito. Os outros testam o hatch na pista plana e uma volta no circuito. Para dirigir, abra `game/godot/` no editor e rode a [cena principal](game/godot/tracks/circuit.tscn).
+
+### Arte e laboratório
+
+Volte à raiz. O comando `python art/brand/gerar.py` gera a fonte Du Corre Vão, os logos e o ícone em `generated/`. Os [comandos do estudo do hatch](art/cars/hatch-v3/README.md) reproduzem a malha e as imagens. Para comparar duas rodadas, veja [carros.md](docs/carros.md).
+
+A bancada mede desempenho apenas nos marcos definidos na D-041. Entre marcos, faça os testes funcionais e as revisões visuais necessárias.
 
 A [prévia da Noite Paulista](art/blender/README.md) usa `blender -b --factory-startup -P art/blender/paulista.py`.
 

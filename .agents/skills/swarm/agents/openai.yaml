@@ -1,4 +1,4 @@
 interface:
   display_name: "Swarm"
   short_description: "Escolha de especialistas, modelos e esforço por tarefa"
-  default_prompt: "Use $swarm para dividir esta tarefa, escolher os especialistas, modelos e níveis de esforço e validar o resultado integrado."
+  default_prompt: "Use $swarm para consultar os componentes e as referências do projeto, escolher especialistas, modelos e esforço por tarefa e validar o resultado integrado."

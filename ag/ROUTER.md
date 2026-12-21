@@ -15,6 +15,8 @@ Leia só o que a tarefa pede. Comece sempre pelo [handoff.md](handoff.md).
 | Criar ou revisar um carro, comparar versões e preparar o modelo para o jogo | [carros.md](../docs/carros.md) e [D-028](../docs/decisoes.md) |
 | Nome, marca, voz dos textos, tom dos menus | [MARCA.md](../art/brand/MARCA.md) (feita com o kit-frontend, em `C:\Users\gusta\Desktop\kit-frontend`) |
 | Biblioteca, plugin ou repositório para usar ou estudar | [repositorios.md](../docs/repositorios.md) |
+| Antes de implementar, sozinho ou em Swarm | [Componentes](../docs/componentes.md), [vereditos](../docs/repositorios.md), [guia de leitura](references/README.md) e [sincronizador](../tools/references/README.md) |
+| Exemplos para a fase 1 e a V06 | [Roda, contato e pista](references/carro.md) e [avenida, fiação e árvores](references/avenida.md) |
 | Visual do jogo, luz, clima, opções gráficas, desempenho, requisito mínimo | [graficos.md](../docs/graficos.md) |
 | Padrão de commit, nomes, siglas, unidades | [padroes.md](../docs/padroes.md) |
 | O que já existe para reaproveitar | [componentes.md](../docs/componentes.md) |
