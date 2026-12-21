@@ -1,0 +1,12 @@
+[package]
+name = "dc-core"
+version = "0.1.0"
+description = "Engine-independent simulation core of Du Corre."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

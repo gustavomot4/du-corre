@@ -1,0 +1,15 @@
+[package]
+name = "dc-vehicle"
+version = "0.1.0"
+description = "Vehicle model of Du Corre (arrives in phase 1)."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+dc-core.workspace = true
+
+[lints]
+workspace = true
