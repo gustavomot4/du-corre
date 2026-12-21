@@ -9,6 +9,23 @@
 
 Licenças compatíveis com a GPL-3.0: MIT, Apache-2.0, BSD, MPL-2.0, GPL-3.0. Repositório **sem arquivo de licença** não pode ser usado: todos os direitos ficam com o autor.
 
+## Biblioteca local da V05.1
+
+Antes de criar uma solução, consulte os [componentes](componentes.md), as decisões desta página e o [guia por tarefa](../ag/references/README.md). Use `python tools/references/sync.py --list` para localizar o código e `--check` para validar o que leu. O [sincronizador](../tools/references/README.md) repõe projetos ausentes. O [manifesto](../tools/references/sources.toml) fixa a revisão e os avisos de cada fonte.
+
+Em 21/12/2026 foram conferidos 18 repositórios em seis grupos. A seleção cobre a base Rust, a prova de direção C3, a avenida V05, a vegetação V06, iluminação e otimização. Outros itens deste catálogo continuam como pesquisa ou dependências gerenciadas pelas ferramentas de cada linguagem. Baixar um projeto para leitura não altera seu veredito. A licença do código não cobre automaticamente modelos, fontes, texturas, mapas e exemplos.
+
+### Novas referências para arquitetura e vegetação
+
+| Projeto e código | Último commit consultado | O que estudar | Limite |
+|---|---|---|---|
+| [Building Generator](https://github.com/Oli4k/building-generator) · MIT | 06/11/2026 | Distribuição de aberturas e política de detalhe no Godot 4.7 | Estudar as regras. Manter os lotes, materiais e usos paulistanos da V05 |
+| [ProtonScatter](https://github.com/HungryProton/scatter) · MIT | 27/09/2026 | Distância entre candidatos e projeção no solo no Godot 4 | Estudar o código do espelho. Excluir as texturas de demonstração com [restrições próprias](https://github.com/HungryProton/scatter/blob/7198cc00078ebde61307578137c3f35223c6e438/README.md#license) |
+| [Cosmo Tree Gen](https://github.com/FrogCosmonaut/cosmo_tree_gen) · MIT | 22/11/2026 | Sementes por galho, geração de folhas e representação distante no Godot 4 | Estudar o algoritmo. Conferir em separado os créditos de folhas, casca e shader |
+| [EZ-Tree](https://github.com/dgreenheck/ez-tree) · MIT | 16/07/2026 | Reutilizar o esqueleto da copa em vários níveis de detalhe | Estudar a estratégia em JavaScript. A integração de Three.js ao jogo não está prevista |
+
+As datas são dos commits fixados, não uma consulta contínua à versão mais recente. Nenhum dos quatro plugins ou projetos foi instalado no jogo. Compatibilidade de execução com o Godot 4.8 e custo na avenida ainda não foram demonstrados.
+
 ## Fundação (fase 0)
 
 | Repositório | Licença | Ativo | Para quê | Veredito |
@@ -23,7 +40,7 @@ Licenças compatíveis com a GPL-3.0: MIT, Apache-2.0, BSD, MPL-2.0, GPL-3.0. Re
 | [godot-gdunit-labs/gdUnit4](https://github.com/godot-gdunit-labs/gdUnit4) | MIT | sim | Testes de cenas e GDScript | **usar** (fase 1) |
 | [bitwes/Gut](https://github.com/bitwes/Gut) | não conferida | sim | Outra ferramenta de testes | descartar: o gdUnit4 basta |
 
-Versões no dia do levantamento: **Godot 4.8-stable** (10/12/2026) e **gdext v0.5.6**. Confirmar na fase 0 que o gdext suporta o 4.8 antes de fixar.
+Versões no dia do levantamento: **Godot 4.8-stable** (10/12/2026) e **gdext v0.5.6**. A fase 0 confirmou o carregamento no Godot 4.8 (D-039). O clone do gdext usa a tag v0.5.6. Os exemplos em demo-projects acompanham o Git do gdext e podem exigir outra versão.
 
 ## Física e carro (fase 1)
 
@@ -32,7 +49,7 @@ Versões no dia do levantamento: **Godot 4.8-stable** (10/12/2026) e **gdext v0.
 | Jolt no Godot | MIT | embutido | Desde o Godot 4.4 o Jolt vem **dentro** do motor ([documentação](https://docs.godotengine.org/en/stable/tutorials/physics/using_jolt_physics.html)), e a documentação mais nova diz que ele é o padrão em projetos novos. Não precisa de extensão | **usar** |
 | [godot-jolt/godot-jolt](https://github.com/godot-jolt/godot-jolt) | MIT | manutenção | A extensão antiga do Jolt | descartar: já está no motor |
 | [Dechode/Godot-Advanced-Vehicle](https://github.com/Dechode/Godot-Advanced-Vehicle) | MIT | sim | Carro com rodas por raycast, modelo de pneu, câmbio e diferencial, em GDScript | estudar: referência para a `dc-vehicle` |
-| [VDrift/vdrift](https://github.com/VDrift/vdrift) | GPL-3.0 | sim | Simulador de corrida completo em C++: pneu, suspensão, diferencial | estudar: física de carro madura. Por ser GPL-3.0, dá até para portar trechos, com crédito |
+| [VDrift/vdrift](https://github.com/VDrift/vdrift) | GPL-3.0-or-later nos fontes de física lidos | sim | Simulador de corrida completo em C++: pneu, suspensão, diferencial | estudar: física de carro madura. Antes de portar trechos, conferir arquivo, avisos e obrigações |
 | [RigsOfRods/rigs-of-rods](https://github.com/RigsOfRods/rigs-of-rods) | GPL-3.0 | sim | Física de corpo deformável | estudar só a ideia de dano; é pesado demais para o nosso modelo |
 | [JyNing04/Pacejka-tire-model](https://github.com/JyNing04/Pacejka-tire-model) | Apache-2.0 | sim | Fórmula de pneu Pacejka em Python | estudar (fórmulas e parâmetros) |
 | [dimforge/rapier](https://github.com/dimforge/rapier) | Apache-2.0 | sim | Motor de física em Rust | descartar: o Jolt já está no Godot |
@@ -59,7 +76,7 @@ Versões no dia do levantamento: **Godot 4.8-stable** (10/12/2026) e **gdext v0.
 | Repositório | Licença | Ativo | Para quê | Veredito |
 |---|---|---|---|---|
 | [zeux/meshoptimizer](https://github.com/zeux/meshoptimizer) | MIT | sim | Simplifica malhas. É o que o Godot usa por dentro no LOD automático | **usar** pelo `meshopt-rs` |
-| [gwihlidal/meshopt-rs](https://github.com/gwihlidal/meshopt-rs) | Apache-2.0 | sim | O meshoptimizer em Rust: gerar LOD e HLOD dos blocos no `osm-import` | **usar** (fase 2) |
+| [gwihlidal/meshopt-rs](https://github.com/gwihlidal/meshopt-rs) | MIT ou Apache-2.0 | sim | O meshoptimizer em Rust: gerar LOD e HLOD dos blocos no `osm-import` | **usar** (fase 2) |
 | [gltf-rs/gltf](https://github.com/gltf-rs/gltf) | Apache-2.0 | sim | Ler e escrever glTF em Rust | **usar** (fase 2) |
 | [donmccurdy/glTF-Transform](https://github.com/donmccurdy/glTF-Transform) | MIT | sim | Otimiza e comprime glTF em Node: serve para o gerador de carros em JS | **usar** (fase 1) |
 | [godot-extended-libraries/godot-lod](https://github.com/godot-extended-libraries/godot-lod) | MIT | Godot 3 | LOD por extensão | descartar: o Godot 4 já tem |

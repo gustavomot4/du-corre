@@ -1,0 +1,220 @@
+# Revisões para leitura. A licença é do código indicado. Conferir cada asset à parte.
+
+[[repo]]
+group = "city"
+project = "a-b-street/osm2streets"
+revision = "fc119c47dac567d030c6ce7c24a48896f58ed906"
+license = "Apache-2.0"
+notices = ["LICENSE"]
+purpose = "Faixas e contornos de cruzamentos em Rust"
+files = [
+    "osm2lanes/src/algorithm.rs",
+    "osm2streets/src/intersection.rs",
+]
+
+[[repo]]
+group = "city"
+project = "Oli4k/building-generator"
+revision = "c6e662360dbd8d51fb1e62e0d9ce03190ee5fa79"
+license = "MIT"
+notices = ["LICENSE"]
+purpose = "Distribuição de portas e janelas e custo por nível de detalhe"
+files = [
+    "addons/house_generator/house_opening_layout.gd",
+    "addons/house_generator/house_lod_policy.gd",
+]
+
+[[repo]]
+group = "city"
+project = "StrandedKitty/streets-gl"
+revision = "2412c8ea85ea221356f0fe103e7a412743224120"
+license = "MIT"
+notices = ["LICENSE"]
+purpose = "Fachadas e repetição de vãos a partir do contorno"
+files = [
+    "src/lib/tile-processing/tile3d/builders/WallsBuilder.ts",
+    "src/lib/tile-processing/vector/qualifiers/factories/osm/helpers/getFacadeParamsFromTags.ts",
+]
+
+[[repo]]
+group = "city"
+project = "TheDuckCow/godot-road-generator"
+revision = "7cbefde04e57a84499c5d8ba636c9cb4fd7d22c0"
+license = "MIT"
+notices = ["LICENSE"]
+purpose = "Seção da via, curvas e interseções para a pista de C3"
+files = [
+    "addons/road-generator/procgen/segment_geo.gd",
+    "addons/road-generator/nodes/road_intersection.gd",
+]
+
+[[repo]]
+group = "city"
+project = "tordanik/OSM2World"
+revision = "8a1c17e6a25f5238ca532c9460f69401151b4fd7"
+license = "MIT"
+notices = ["LICENSE.txt"]
+purpose = "Mobiliário, alinhamento da fiação e árvores de rua"
+files = [
+    "core/src/main/java/org/osm2world/world/modules/PowerModule.java",
+    "core/src/main/java/org/osm2world/world/modules/StreetFurnitureModule.java",
+    "core/src/main/java/org/osm2world/world/modules/TreeModule.java",
+]
+
+[[repo]]
+group = "foundation"
+project = "godot-rust/demo-projects"
+revision = "5b57471a520c39df3a22b9f38b1d3e43132ff04d"
+license = "MPL-2.0"
+notices = ["License.txt"]
+purpose = "Integração de cena 3D e entrada pela ponte Rust"
+files = [
+    "squash-the-creeps/rust/src/main_scene.rs",
+    "squash-the-creeps/rust/src/player.rs",
+]
+
+[[repo]]
+group = "foundation"
+project = "godot-rust/gdext"
+revision = "a139167c33195f2e002dc29defb4a5b3216b74d8"
+license = "MPL-2.0"
+notices = ["License.txt"]
+purpose = "Ponte Rust da fase 0, tag v0.5.6, ciclo de vida e registro de classe"
+files = [
+    "godot-core/src/obj/gd.rs",
+    "godot-core/src/registry/class.rs",
+]
+
+[[repo]]
+group = "optimization"
+project = "donmccurdy/glTF-Transform"
+revision = "c5cfdeb0d57162b4d920104d2e8c203331f2810b"
+license = "MIT"
+notices = ["LICENSE.md"]
+purpose = "Instâncias e simplificação nos GLBs dos carros"
+files = [
+    "packages/functions/src/instance.ts",
+    "packages/functions/src/simplify.ts",
+]
+
+[[repo]]
+group = "optimization"
+project = "gwihlidal/meshopt-rs"
+revision = "4e872ae8b08603fda4c787baa39537752371d86a"
+license = "MIT OR Apache-2.0"
+notices = ["LICENSE-MIT", "LICENSE-APACHE"]
+purpose = "Interface de simplificação e ordenação de índices em Rust"
+files = [
+    "src/simplify.rs",
+    "src/optimize.rs",
+]
+
+[[repo]]
+group = "optimization"
+project = "zeux/meshoptimizer"
+revision = "67a14bf4845963b35b67f857234ab3baf62260d9"
+license = "MIT"
+notices = ["LICENSE.md"]
+purpose = "Simplificação de malha com erro limitado"
+files = [
+    "src/simplifier.cpp",
+]
+
+[[repo]]
+group = "rendering"
+project = "godotengine/godot-demo-projects"
+revision = "64e8cd6dd1495acf1dfa1461d632b9b18abeab0e"
+license = "MIT"
+notices = ["LICENSE.md"]
+purpose = "Separar oclusão, detalhe da malha e luz do dia"
+files = [
+    "3d/occlusion_culling_mesh_lod/node_3d.gd",
+    "3d/lights_and_shadows/day_night_cycle.gd",
+]
+
+[[repo]]
+group = "rendering"
+project = "TokisanGames/Sky3D"
+revision = "6924a09043b021814f96e0e98b63fe4012c7fe59"
+license = "MIT"
+notices = ["LICENSE.txt"]
+purpose = "Hora, atmosfera e neblina na iluminação noturna"
+files = [
+    "addons/sky_3d/src/TimeOfDay.gd",
+    "addons/sky_3d/shaders/AtmFog.gdshader",
+]
+
+[[repo]]
+group = "rendering"
+project = "TokisanGames/Terrain3D"
+revision = "ea9067bfcecf8f91d2db0cf96697b4ff7010f5a7"
+license = "MIT"
+notices = ["LICENSE.txt"]
+purpose = "Agrupar instâncias, terreno e transição de detalhe"
+files = [
+    "src/terrain_3d_instancer.cpp",
+    "src/terrain_3d_mesh_asset.cpp",
+]
+
+[[repo]]
+group = "vegetation"
+project = "dgreenheck/ez-tree"
+revision = "dcf309bd86bd521083d9c70f01f2de45fdc7c457"
+license = "MIT"
+notices = ["LICENSE"]
+purpose = "Ramificação e variação de copas por semente em JavaScript"
+files = [
+    "src/lib/tree.js",
+    "src/lib/branch.js",
+]
+
+[[repo]]
+group = "vegetation"
+project = "FrogCosmonaut/cosmo_tree_gen"
+revision = "33d6dc819ae79d5fff21d8b98407857cc2fc4d99"
+license = "MIT"
+notices = ["LICENSE.md"]
+purpose = "Galhos, folhagem e representação distante no Godot"
+files = [
+    "addons/cosmo_tree_gen/core/branch_gen.gd",
+    "addons/cosmo_tree_gen/core/foliage_gen.gd",
+    "addons/cosmo_tree_gen/core/impostor_gen.gd",
+]
+
+[[repo]]
+group = "vegetation"
+project = "HungryProton/scatter"
+revision = "7198cc00078ebde61307578137c3f35223c6e438"
+license = "MIT"
+notices = ["LICENSE.md"]
+purpose = "ProtonScatter, espaçamento e projeção no chão. Excluir texturas da demo"
+files = [
+    "addons/proton_scatter/src/modifiers/create_inside_poisson.gd",
+    "addons/proton_scatter/src/modifiers/project_on_geometry.gd",
+    "README.md",
+]
+
+[[repo]]
+group = "vehicles"
+project = "Dechode/Godot-Advanced-Vehicle"
+revision = "84eaaec204a4f40b70d024752edacad055b869f4"
+license = "MIT"
+notices = ["LICENSE"]
+purpose = "Suspensão por raio, contato do pneu e transmissão"
+files = [
+    "scenes/vehicle/wheel_suspension.gd",
+    "scenes/vehicle/tire_models/brush_tire_model.gd",
+    "scenes/vehicle/drivetrain.gd",
+]
+
+[[repo]]
+group = "vehicles"
+project = "VDrift/vdrift"
+revision = "b4338c00ae8449385709e928deb873384cfef75f"
+license = "GPL-3.0-or-later"
+notices = ["LICENSE"]
+purpose = "Comparar modelos de pneu e curso da suspensão em C++"
+files = [
+    "src/physics/cartire3.cpp",
+    "src/physics/carsuspension.cpp",
+]

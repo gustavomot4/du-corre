@@ -32,6 +32,7 @@ Os componentes previstos, para que ninguém crie um segundo com outro nome:
 
 | Componente | Onde | O que faz | Como usar | Estado |
 |---|---|---|---|---|
+| Biblioteca de referências | [sync.py](../tools/references/README.md) | Localiza, baixa e valida revisões para estudo em `generated/references/` | `python tools/references/sync.py --list` e [guia por tarefa](../ag/references/README.md) | pronto |
 | Gerador da marca | [gerar.py](../art/brand/gerar.py) | Fonte Du Corre Vão (TTF e WOFF2), logos, símbolo e ícone (PNG e ICO) | `python art/brand/gerar.py` | pronto |
 | Tokens da marca | [DESIGN.md](../art/brand/DESIGN.md) | Cores de noite e dia, letras, cantos e espaçamento, com contraste calculado | Fonte única para o tema do Godot e qualquer página | pronto |
 | Hatch 03 | [hatch-v3/hatch.js](../art/cars/hatch-v3/hatch.js) | Hatch de cinco portas por código, exporta GLB. Referência visual aceita (D-028) | Ver o [README do Hatch 03](../art/cars/hatch-v3/README.md) | protótipo |
