@@ -6,7 +6,9 @@ import bpy
 
 
 version = "V03" if "--block" in sys.argv else "V04" if "--bakery" in sys.argv else "V05"
-if "--night" in sys.argv:
+if "--motor" in sys.argv:
+    version = "V08"
+elif "--night" in sys.argv:
     version = "V07"
 elif "--streetscape" in sys.argv:
     version = "V06"

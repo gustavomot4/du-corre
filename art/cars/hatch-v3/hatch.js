@@ -169,7 +169,8 @@
     };
 
     // rodas
-    const WR = 0.29, WHEELS = [[1.15, 0.732], [-1.34, 0.732]], ARCH = 0.342, ZIN = 0.50;
+    const road = opt.road;
+    const WR = 0.29, WHEELS = [[1.15, 0.732], [-1.34, 0.732]], ARCH = 0.342, ZIN = road ? 0.46 : 0.50;
     const inWell = (x, y) => WHEELS.some(([wx]) => Math.hypot(x - wx, y - WR) < ARCH);
 
     function inside(x, y, z) {
@@ -207,12 +208,17 @@
       return out;
     }
 
-    const parts = {};
-    const add = (mat, m) => { (parts[mat] = parts[mat] || mesh()); append(parts[mat], m); };
+    const parts = {}, wheels = {};
+    const add = (mat, m, target = parts) => {
+      // As caixas já têm vértices independentes por face. Não achatar o restante do material.
+      if (road) m.flat = false;
+      if (road && target === parts) mat = road.group(mat, m.pos);
+      append(target[mat] ||= mesh(), m);
+    };
 
     /* corpo com caixas de roda */
     {
-      const NX = 420, K = 192, rows = [];
+      const NX = road ? 152 : 420, K = road ? 88 : 192, rows = [];
       for (let i = 0; i <= NX; i++) {
         const t = i / NX, x = XR + (XF - XR) * (0.12 * (0.5 - 0.5 * Math.cos(Math.PI * t)) + 0.88 * t);
         rows.push(sectionLoop(x, K));
@@ -221,8 +227,9 @@
       // horizontal n�o deforme o painel inteiro ao mover a borda da se��o.
       const closeEnd=ring=>{
         const [x]=ring[0], cy=(bYt(x)+bYb(x))/2;
-        return Array.from({length:32},(_,k)=>ring.map(([,y,z])=>{
-          const f=1-(k+1)/33;
+        const rings = road ? 10 : 32;
+        return Array.from({length:rings},(_,k)=>ring.map(([,y,z])=>{
+          const f=1-(k+1)/(rings+1);
           return [x,cy+(y-cy)*f,z*f];
         }));
       };
@@ -296,13 +303,13 @@
       return n;
     }
     {
-      const NX = 120, K = 120, rows = [];
+      const NX = road ? 56 : 120, K = road ? 52 : 120, base = road ? 2 : 8, rows = [];
       for (let i = 0; i <= NX; i++) {
         const x = lerp(GX0, GX1, i / NX), row = [];
         for (let j = 0; j < K; j++) row.push(ghPoint(x, j / (K - 1)));
         // fecha por baixo (escondido dentro da carroceria)
         const l = row[0], r = row[K - 1];
-        for (let j = 1; j < 8; j++) row.push([x, l[1] - 0.06, lerp(r[2], l[2], j / 8)]);
+        for (let j = 1; j < base; j++) row.push([x, l[1] - 0.06, lerp(r[2], l[2], j / base)]);
         rows.push(row);
       }
       add('pintura', orientClosed(loft(rows, true, true)));
@@ -391,6 +398,10 @@
     }
     function decal(mat, view, poly, off, K, R) {
       const pr = projector(view, off || 0.003);
+      if (road) {
+        K = Math.max(10, 2 * Math.round((K || 72) / 5));
+        R = Math.max(1, Math.round((R || 7) / 2.5));
+      }
       add(mat, ringDecal(poly, pr, pr.out, K, R));
     }
     const sym = (poly) => poly.map(([u, v]) => [-u, v]).reverse();
@@ -400,7 +411,11 @@
     // vidros na cabine (coordenadas: u = x, v = t)
     function glass(mat, poly, off) {
       const map = (u, v) => { const p = ghPoint(u, v), n = ghNormal(u, v); return [p[0] + n[0] * off, p[1] + n[1] * off, p[2] + n[2] * off]; };
-      const m = ringDecal(poly, map, [0, 0, 0], 80, 8);
+      // Deixar as duas camadas curvas alinhadas, sem a borracha atravessar o vidro.
+      const windshield = (mat === vid || mat === 'preto') && poly.every(([, t]) => t >= .26 && t <= .74);
+      const signal = ['lanterna', 'lanternaBranca', 'brake'].includes(mat);
+      const [samples, rings] = !road || windshield ? [80, 8] : signal ? [48, 5] : [32, 3];
+      const m = ringDecal(poly, map, [0, 0, 0], samples, rings);
       // orienta pelo normal local
       const c = m.pos[m.pos.length - 1], cen = [c[0], c[1] - 0.7, c[2]];
       add(mat, orientOpen(m, cen));
@@ -421,7 +436,7 @@
 
     // Os frisos acompanham o raio da chapa, inclusive nas extremidades.
     const strip = (mat, view, x1, x2, y, h, depth) =>
-      decal(mat,view,rounded([[x1,y],[x2,y],[x2,y+h],[x1,y+h]],Math.min(h*.3,.012)),depth,96,5);
+      decal(mat,view,rounded([[x1,y],[x2,y],[x2,y+h],[x1,y+h]],Math.min(h*.3,.012)),depth,mat === 'slat' && road && x2-x1 < .01 ? 24 : 96,5);
     const front = (mat,x1,x2,y,h,d) => strip(mat,'frente',x1,x2,y,h,d);
     const rear = (mat,x1,x2,y,h,d) => strip(mat,'tras',x1,x2,y,h,d);
     const fascia = (mat,poly,d) => both(mat,'frente',rounded(poly,.018),d,120,10);
@@ -447,6 +462,10 @@
     for(const side of [-1,1]){
       const project=projector('frente',0);
       function patch(mat,cols,rows,fn){
+        if (road) {
+          cols = Math.max(2, Math.ceil(cols / 2));
+          rows = Math.max(1, Math.ceil(rows / 2));
+        }
         const m=mesh();
         for(let j=0;j<=rows;j++) for(let i=0;i<=cols;i++){
           const [z,y,depth]=fn(i/cols,j/rows);
@@ -521,10 +540,12 @@
     }
     for (const [wx] of WHEELS) for(const side of [-1,1]){
       const rows=[];
-      for(let j=0;j<=96;j++){
-        const a=-.16+(Math.PI+.32)*j/96;
+      const segments = road ? 48 : 96;
+      for(let j=0;j<=segments;j++){
+        const a=-.16+(Math.PI+.32)*j/segments;
         rows.push([[.332,.788],[.344,.838],[.369,.839],[.395,.816],[.39,.797]].map(([r,z])=>{
-          const x=wx+r*Math.cos(a),y=WR+r*Math.sin(a);if(j<10||j>86)z-=.075*(1-Math.min(j,96-j)/10);
+          const x=wx+r*Math.cos(a),y=WR+r*Math.sin(a);
+          z-=.075*Math.max(0,1-Math.min(j,segments-j)*96/segments/10);
           return [x,y,side*(z-(.826-bHw(x))-.023*Math.max(0,(y-.50)/.2))];
         }));
       }
@@ -605,14 +626,21 @@
     function wheel(wx, wz, sgn) {
       const W = 0.175, rr = opt.rimR, tr = WR;
       const T = m => transform(m, ([px, py, w]) => [wx + px, WR + py, wz * sgn + sgn * w]);
-      const put = (mat, m) => { T(m); add(mat, sgn < 0 ? flip(m) : m); };
+      const axle = wx > 0 ? 'F' : 'R', side = sgn > 0 ? 'R' : 'L';
+      const put = (mat, m) => {
+        if (sgn < 0) flip(m);
+        if (road) {
+          transform(m, ([x,y,z]) => [sgn*z,y,-x]);
+          add(mat + '_Wheel' + axle + side, m, wheels);
+        } else add(mat, T(m));
+      };
       // pneu
       const tireProf = [
         [rr + 0.005, -W / 2 + 0.01], [rr + 0.03, -W / 2 - 0.004], [tr - 0.07, -W / 2 - 0.012], [tr - 0.03, -W / 2 - 0.004], [tr - 0.008, -W / 2 + 0.02],
         [tr, -W / 2 + 0.045], [tr, -0.03], [tr - 0.008, -0.028], [tr - 0.008, -0.018], [tr, -0.016], [tr, 0.016], [tr - 0.008, 0.018], [tr - 0.008, 0.028], [tr, 0.03], [tr, W / 2 - 0.045],
         [tr - 0.008, W / 2 - 0.02], [tr - 0.03, W / 2 + 0.004], [tr - 0.07, W / 2 + 0.012], [rr + 0.03, W / 2 + 0.004], [rr + 0.005, W / 2 - 0.01]
       ];
-      put('pneu', orientClosed(lathe(tireProf, 72, true)));
+      put('pneu', orientClosed(lathe(tireProf, road ? 40 : 72, true)));
       const face = W / 2 - 0.012;
       if (opt.wheel === 'calota') {
         put('aroAco', lathe([[rr + 0.006, face - 0.004], [rr - 0.005, face - 0.012], [rr - 0.005, -W / 2 + 0.02], [0.0, -W / 2 + 0.03]], 64, false));
@@ -624,14 +652,14 @@
         }
       } else {
         const ns = 6;
-        put('rim',lathe([[rr-.003,face+.018],[rr+.006,face+.018],[rr+.009,face+.006],[rr-.005,face+.008]],96,true));
+        put('rim',lathe([[rr-.003,face+.018],[rr+.006,face+.018],[rr+.009,face+.006],[rr-.005,face+.008]],road ? 40 : 96,true));
         put('rim',lathe([[ .025,face+.019],[.036,face+.019],[.036,face+.012]],48,false));
         put('caliper',box(.049,.119,.034,(x,y,z)=>[x-.124,y,z+.028]));
-        for(let j=0;j<32;j++){
+        for(let j=0;j<32;j+=road ? 2 : 1){
           const a=j*Math.PI/16;
           put('bolt',cylinder([.167*Math.cos(a),.167*Math.sin(a),face+.011],[.167*Math.cos(a),.167*Math.sin(a),face+.019],.0035,8));
         }
-        put('aroLiga', lathe([[rr + 0.012, face - 0.006], [rr + 0.012, face + 0.004], [rr - 0.004, face + 0.006], [rr - 0.012, face - 0.006], [rr - 0.012, -W / 2 + 0.02], [rr + 0.004, -W / 2 + 0.015]], 72, false));
+        put('aroLiga', lathe([[rr + 0.012, face - 0.006], [rr + 0.012, face + 0.004], [rr - 0.004, face + 0.006], [rr - 0.012, face - 0.006], [rr - 0.012, -W / 2 + 0.02], [rr + 0.004, -W / 2 + 0.015]], road ? 40 : 72, false));
         put('cubo', lathe([[0, -0.02], [rr - 0.01, -0.02]], 48, false)); // fundo escuro
         put('freio', lathe([[0.05, 0.0], [0.135, 0.0], [0.135, 0.012], [0.05, 0.012]], 40, true));
         put('aroLiga', orientClosed(lathe([[0.0, face + 0.01], [0.055, face + 0.01], [0.065, face - 0.01], [0.065, face - 0.04], [0.0, face - 0.04]], 40, true)));
@@ -697,7 +725,12 @@
         parts[k].pos = parts[k].pos.map(p => [p[0], p[1] - opt.drop, p[2]]);
       }
     }
-    return parts;
+    if (road) {
+      for (const [material, part] of Object.entries(parts)) {
+        transform(part, p => road.bodyPoint(material, p));
+      }
+    }
+    return Object.assign(parts, wheels);
   }
 
   /* ---------- normais e empacotamento ---------- */
@@ -763,10 +796,12 @@
       freio: { color: '#6b6d70', metalness: 0.8, roughness: 0.45 }
     };
   }
-  function build(variant, colorKey) {
+  function build(variant, colorKey, road = false) {
     const v = VARIANTS[variant] || VARIANTS.basico;
-    const raw = makeCar(v.opt), out = [];
-    for (const [k, m] of Object.entries(raw)) if (m.idx.length) out.push(Object.assign({ name: k, material: k }, finalize(m)));
+    const raw = makeCar({ ...v.opt, road }), out = [];
+    for (const [k, m] of Object.entries(raw)) {
+      if (m.idx.length) out.push(Object.assign({ name: k, material: k }, finalize(road ? road.compact(m) : m)));
+    }
     const col = COLORS[colorKey || v.cor] || COLORS.prata;
     return { parts: out, materials: materials(col.hex), variant: v, color: col };
   }
@@ -789,10 +824,10 @@
       const vp = push(p.positions, 34962), vn = push(p.normals, 34962), vi = push(p.indices, 34963), n = p.positions.length / 3;
       accs.push({ bufferView: vp, componentType: 5126, count: n, type: 'VEC3', min: mn, max: mx });
       accs.push({ bufferView: vn, componentType: 5126, count: n, type: 'VEC3' });
-      accs.push({ bufferView: vi, componentType: 5125, count: p.indices.length, type: 'SCALAR' });
+      accs.push({ bufferView: vi, componentType: p.indices instanceof Uint16Array ? 5123 : 5125, count: p.indices.length, type: 'SCALAR' });
       const a = accs.length;
       meshes.push({ name: p.name, primitives: [{ attributes: { POSITION: a - 3, NORMAL: a - 2 }, indices: a - 1, material: mats.indexOf(p.material) }] });
-      nodes.push({ name: p.name, mesh: meshes.length - 1 });
+      nodes.push({ name: p.node || p.name, mesh: meshes.length - 1, translation: p.translation });
     }
     const gltf = {
       asset: { version: '2.0', generator: 'hatch-compacto car.js' },
@@ -807,6 +842,10 @@
         return o;
       })
     };
+    if (res.groups) {
+      gltf.nodes = nodes.concat(res.groups);
+      gltf.scenes[0].nodes = res.groups.map((_, i) => nodes.length + i);
+    }
     let json = new TextEncoder().encode(JSON.stringify(gltf));
     const jp = (4 - json.length % 4) % 4, total = 12 + 8 + json.length + jp + 8 + off;
     const out = new Uint8Array(total), dv = new DataView(out.buffer);
