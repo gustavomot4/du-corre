@@ -1,6 +1,6 @@
 # Consulta antes de criar
 
-Comece nos [componentes do jogo](../../docs/componentes.md) e no [catálogo com vereditos](../../docs/repositorios.md). Escolha a linha pertinente abaixo. Use o comando da tabela com `--list` para ver os arquivos exatos e os avisos de licença. Troque `--list` por `--check` para conferir as cópias sem rede. Sem a opção, o mesmo comando baixa as referências ausentes. [Instruções e recuperação](../../tools/references/README.md).
+Comece nos [componentes do jogo](../../docs/componentes.md) e no [catálogo com vereditos](../../docs/repositorios.md). Escolha a linha pertinente abaixo. Use o comando da tabela com `--list` para ver os arquivos exatos e os avisos de licença. Troque `--list` por `--check` para conferir as cópias sem rede. Em equipe, o responsável pela biblioteca remove a opção para baixar as referências ausentes. As demais frentes usam apenas `--list` e `--check`. [Instruções e recuperação](../../tools/references/README.md).
 
 | Trabalho | Comando na raiz | Onde começar a leitura |
 |---|---|---|
@@ -19,4 +19,4 @@ As decisões possíveis incluem reutilizar o componente interno, estudar uma té
 
 ## Resultado da V05.1 em 21/12/2026
 
-Foram validadas 18 cópias em `generated/references/`. O [manifesto](../../tools/references/sources.toml) registra cada SHA completo. A conferência offline cobre origem, revisão, alterações e arquivos indicados. A reconstrução em pasta vazia foi testada com Building Generator, gdext, meshopt-rs, Sky3D, ProtonScatter e VDrift. O laboratório e o jogo permanecem independentes dos clones.
+Foram validadas 18 cópias em `generated/references/`. O [manifesto](../../tools/references/sources.toml) registra cada SHA completo. A conferência offline cobre origem, revisão, alterações e arquivos indicados. Uma segunda cópia do projeto reconstruiu os 18 clones em uma pasta vazia. O teste das fichas em `python -m unittest tools.references.test_sync` compara os links de código com os caminhos e revisões do manifesto sem exigir os clones. O laboratório e o jogo permanecem independentes dos clones.

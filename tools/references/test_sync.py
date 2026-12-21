@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -84,6 +85,23 @@ class LibraryTests(unittest.TestCase):
 class CatalogTests(unittest.TestCase):
     def test_manifest(self):
         self.assertTrue(sync.catalog())
+
+    def test_reading_notes_use_manifest_pins(self):
+        # A ficha precisa apontar para o mesmo arquivo que --check valida, mesmo sem clones.
+        notes = sync.HERE.parents[1] / "ag" / "references"
+        pinned = {
+            f"https://github.com/{source.project}/blob/{source.revision}/{path}"
+            for source in sync.catalog()
+            for path in source.files + source.notices
+        }
+        links = re.compile(r"\]\((https://github\.com/[^)\s]+/blob/[^)\s]+)\)")
+        cited = set()
+        for note in notes.glob("*.md"):
+            for url in links.findall(note.read_text("utf-8")):
+                with self.subTest(note=note.name, url=url):
+                    self.assertIn(url.partition("#")[0], pinned)
+                cited.add(url)
+        self.assertTrue(cited, f"Nenhuma referência de código em {notes}")
 
     def test_validate_paths_and_pins(self):
         source = sync.catalog()[0]

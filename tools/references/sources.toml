@@ -173,8 +173,8 @@ group = "vegetation"
 project = "FrogCosmonaut/cosmo_tree_gen"
 revision = "33d6dc819ae79d5fff21d8b98407857cc2fc4d99"
 license = "MIT"
-notices = ["LICENSE.md"]
-purpose = "Galhos, folhagem e representação distante no Godot"
+notices = ["LICENSE.md", "README.md", "addons/cosmo_tree_gen/shaders/impostor_octahedral.gdshader"]
+purpose = "Galhos e representação distante no Godot. Conferir créditos de folhas, casca e shader"
 files = [
     "addons/cosmo_tree_gen/core/branch_gen.gd",
     "addons/cosmo_tree_gen/core/foliage_gen.gd",
@@ -186,12 +186,11 @@ group = "vegetation"
 project = "HungryProton/scatter"
 revision = "7198cc00078ebde61307578137c3f35223c6e438"
 license = "MIT"
-notices = ["LICENSE.md"]
+notices = ["LICENSE.md", "README.md"]
 purpose = "ProtonScatter, espaçamento e projeção no chão. Excluir texturas da demo"
 files = [
     "addons/proton_scatter/src/modifiers/create_inside_poisson.gd",
     "addons/proton_scatter/src/modifiers/project_on_geometry.gd",
-    "README.md",
 ]
 
 [[repo]]
