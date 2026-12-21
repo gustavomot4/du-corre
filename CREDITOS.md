@@ -21,10 +21,14 @@ A fonte **Du Corre Vão** é própria e faz parte da identidade reservada (D-026
 | Projeto | Licença | Onde |
 |---|---|---|
 | [Three.js](https://github.com/mrdoob/three.js) 0.147 | MIT | Protótipos web do hatch, carregado por CDN |
+| [godot-rust/gdext](https://github.com/godot-rust/gdext) 0.5.6 (crate `godot`) e dependências travadas em `Cargo.lock` | MPL-2.0 (gdext); dependências MIT, Apache-2.0 e Unicode-3.0 (esta só na compilação) | `crates/dc-bridge`, compilado na biblioteca do jogo |
+| [chickensoft-games/setup-godot](https://github.com/chickensoft-games/setup-godot) v2 | MIT | Integração contínua, instala o Godot nos três sistemas |
+| [gdtoolkit](https://github.com/Scony/godot-gdscript-toolkit) 4.8.0 | MIT | Integração contínua, formata e confere o GDScript |
+| [Swatinem/rust-cache](https://github.com/Swatinem/rust-cache) v2 | MIT | Integração contínua, cache da compilação |
 
 Para reproduzir os estudos de imagem no Blender, o pós-processamento usa [NumPy](https://github.com/numpy/numpy) (BSD-3-Clause e avisos dos componentes) e [Pillow](https://github.com/python-pillow/Pillow) (MIT-CMU). O gerador opcional da marca usa também [fontTools](https://github.com/fonttools/fonttools) (MIT), [Brotli](https://github.com/google/brotli) (MIT) e [Shapely](https://github.com/shapely/shapely) (BSD-3-Clause). São ferramentas locais, externas ao executável do jogo.
 
-As bibliotecas adotadas para o jogo (gdext, Jolt, osm2streets, meshoptimizer e as demais de [brain/arquitetura.md](brain/arquitetura.md#bibliotecas-de-fora-d-033)) entram nesta tabela quando forem instaladas.
+As demais bibliotecas adotadas para o jogo (Jolt, osm2streets, meshoptimizer e as demais de [brain/arquitetura.md](brain/arquitetura.md#bibliotecas-de-fora-d-033)) entram nesta tabela quando forem instaladas.
 
 ## Laboratório visual da Noite Paulista
 

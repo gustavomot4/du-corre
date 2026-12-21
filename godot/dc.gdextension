@@ -1,0 +1,14 @@
+[configuration]
+
+entry_symbol = "gdext_rust_init"
+compatibility_minimum = "4.7"
+reloadable = true
+
+[libraries]
+
+windows.debug.x86_64 = "res://../target/debug/dc_bridge.dll"
+windows.release.x86_64 = "res://../target/release/dc_bridge.dll"
+linux.debug.x86_64 = "res://../target/debug/libdc_bridge.so"
+linux.release.x86_64 = "res://../target/release/libdc_bridge.so"
+macos.debug = "res://../target/debug/libdc_bridge.dylib"
+macos.release = "res://../target/release/libdc_bridge.dylib"
