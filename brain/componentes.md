@@ -1,0 +1,54 @@
+# Catálogo de componentes
+
+> O que já existe para reaproveitar, como um Storybook. **Antes de criar, procure aqui.** Ao criar algo que outra parte pode usar, acrescente uma linha no mesmo commit. Regras em [arquitetura.md](arquitetura.md#reaproveitamento-e-composição) (D-030).
+
+Formato de cada linha: nome, onde está, o que faz, como usar, estado (`pronto`, `protótipo`, `planejado`).
+
+## Jogo
+
+O jogo ainda não tem código (fase 0). Os componentes previstos, para que ninguém crie um segundo com outro nome:
+
+| Componente | Onde vai ficar | O que faz | Estado |
+|---|---|---|---|
+| `Vehicle` | `crates/dc-vehicle` | Um modelo de carro para todos: jogador, trânsito e polícia | planejado (fase 1) |
+| `Driver` | `crates/dc-vehicle` | Quem dirige o carro: entrada do jogador, IA de trânsito ou de perseguição. Troca o piloto, o carro é o mesmo | planejado (fase 1) |
+| `DcCar` | `crates/dc-bridge` | Nó do Godot que liga um `Vehicle` à cena e à física | planejado (fase 1) |
+| `car.tscn` | `godot/vehicle/` | Cena base de qualquer carro: corpo, quatro `wheel.tscn`, luzes, som | planejado (fase 1) |
+| `wheel.tscn` | `godot/vehicle/` | Uma roda com raycast e malha; reusada quatro vezes por carro | planejado (fase 1) |
+| Tema do Godot | `godot/shared/theme/` | Cores, letras e tamanhos da interface, gerados do `DESIGN.md` | planejado (fase 0) |
+| `menu_list.tscn` | `godot/shared/ui/` | Lista de menu navegável por controle e teclado, com a faixa de seleção da marca | planejado |
+| Peça | `dados/parts/*.toml` | Uma peça é dado, não código: encaixe, modificadores, visual | planejado (fase 3) |
+
+## Ferramentas e pipeline
+
+| Componente | Onde | O que faz | Como usar | Estado |
+|---|---|---|---|---|
+| Gerador da marca | [design/marca/gerar.py](../design/marca/gerar.py) | Fonte Du Corre Vão (TTF e WOFF2), logos, símbolo e ícone (PNG e ICO) | `python design/marca/gerar.py` | pronto |
+| Tokens da marca | [DESIGN.md](../DESIGN.md) | Cores de noite e dia, letras, cantos e espaçamento, com contraste calculado | Fonte única para o tema do Godot e qualquer página | pronto |
+| Hatch 03 | [hatch-v3/hatch.js](../design/direcoes/teste-modelo-forte/hatch-v3/hatch.js) | Hatch de cinco portas por código, exporta GLB. Referência visual aceita (D-028) | Ver o [README do Hatch 03](../design/direcoes/teste-modelo-forte/hatch-v3/README.md) | protótipo |
+| Hatch web | [prototipos/hatch-web/car.js](../prototipos/hatch-web/car.js) | Primeiro hatch procedural, em Three.js, com versões básico, completo e esportivo | Abrir `prototipos/hatch-web/index.html` | protótipo |
+| Render de carro | [design/direcoes/carro/render.html](../design/direcoes/carro/render.html) | Um quadro do hatch com cor, versão, luz e câmera por parâmetro na URL | `render.html?cor=%23hex&v=esportivo&luz=giroflex&cam=x,y,z` no Chrome sem janela | protótipo |
+| Bancada de medição | [tools/visual-bench/](../tools/visual-bench/README.md) | Tempo de cada quadro, GPU e chamadas de desenho da bancada visual numa janela real; relatório com mediana, p95, p99, 1% low, comparação com a base e recusas | `python tools/visual-bench/bench.py --rodada NOME --scenarios chase-rain,tour-dry` | pronto (C1) |
+| Relatório de quadros | [tools/visual-bench/report.py](../tools/visual-bench/report.py) | Estatísticas e validação de qualquer CSV `index,time_ms,frame_ms,gpu_ms,render_cpu_ms,draw_calls`; reaproveitar no benchmark da fase 1 | `python tools/visual-bench/report.py gerado/visual-bench/NOME` | pronto |
+
+## De fora do projeto
+
+| Ferramenta | Onde | Para quê |
+|---|---|---|
+| kit-frontend | `C:\Users\gusta\Desktop\kit-frontend\skill\kit-frontend` (local, não versionado aqui) | Paletas (`paleta.mjs`), contraste (`contraste.mjs`), prova de logo (`prancha-marca.mjs`), conferência de marca (`conferir-marca.mjs`) e verificação de página (`verificar.mjs`) |
+
+## Coordenação de agentes
+
+[Swarm](../.agents/skills/swarm/SKILL.md) é a skill local de orquestração. Use `$swarm` ou consulte o arquivo diretamente para distribuir especialidades, modelos, esforço, propriedade de arquivos e validação. O catálogo vem da sessão.
+
+## Bibliotecas de fora
+
+Antes de escrever algo, veja se uma biblioteca já adotada resolve: a tabela com crate e fase está em [arquitetura.md](arquitetura.md#bibliotecas-de-fora-d-033), e a avaliação de cada uma em [repositorios.md](repositorios.md) (D-033).
+
+## Laboratório de arte (D-035)
+
+- [Cena e controles](../design/visual/lab/lab.gd) montam a rua com MultiMesh e instanciam o GLB original. Uso experimental separado da ponte.
+- [Piso molhado](../design/visual/lab/wet.gdshader) recebe os três mapas do asfalto e umidade. Candidato a recurso compartilhado após V02.
+- [Lançador](../design/visual/lab/run.py) verifica ferramentas e mapas e executa a cena. O medidor do Claude pode chamar `--prepare` para reutilizar o cache.
+
+- [Drenagem da bancada](../design/visual/lab/drainage.gd) instancia tampas, aberturas e grelhas com as mesmas unidades da pista. A sarjeta é um material de superfície do shader.

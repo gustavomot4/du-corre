@@ -11,7 +11,16 @@ Jogo original de carros em mundo aberto, ambientado em São Paulo, com carros de
 1. Leia [brain/handoff.md](brain/handoff.md): estado atual, próximo passo, perguntas em aberto.
 2. Use o [brain/ROUTER.md](brain/ROUTER.md) para achar o documento certo para a tarefa. Não leia o cérebro inteiro sem necessidade.
 3. Confira [brain/decisoes.md](brain/decisoes.md) antes de propor algo que contrarie uma decisão já tomada. Mudar uma decisão é permitido, mas precisa ser explícito e registrado.
-4. Para modelagem e revisão de veículos, leia [brain/carros.md](brain/carros.md). Preserve o Hatch 03 como referência visual (D-028) e compare mudanças com câmera e luz fixas.
+4. **Divisão de trabalho:** geração e revisão de modelos 3D, renders e referências visuais ficam com o Codex (pedido do dono em 2026-12-20). D-035 amplia a frente do Codex para materiais, shaders e código da [bancada visual](design/visual/lab/README.md). O Claude cuida de arquitetura, código de produção, pipeline, documentação técnica, pesquisa e [medição](brain/claude-demo.md).
+5. Siga [brain/padroes.md](brain/padroes.md) (commits, nomes, siglas, unidades) e procure em [brain/componentes.md](brain/componentes.md) antes de criar qualquer coisa: reaproveitar vem antes de escrever (D-030).
+6. Para modelagem e revisão de veículos, leia [brain/carros.md](brain/carros.md). Preserve o Hatch 03 como referência visual (D-028) e compare mudanças com câmera e luz fixas.
+7. **Swarm (D-036 e D-037).** Use a [skill do projeto](.agents/skills/swarm/SKILL.md) como padrão para coordenar trabalho com frentes independentes. O orquestrador escolhe especialidade, modelo e esforço de raciocínio por tarefa entre as opções disponíveis. Se a plataforma não descobrir `$swarm`, leia o arquivo diretamente. Preserve o trabalho do Claude e deixe uma pessoa ou agente responsável pela GPU. Avise antes de abrir uma sequência de janelas de teste.
+
+## Coordenação e publicação (D-038)
+
+- Claude e Codex leem [o quadro de coordenação](brain/coordenacao.md) no início, antes de mexer em arquivos comuns ou usar a GPU e antes de publicar. Confirmem os recados dirigidos à própria frente. Registrem dependências, mudanças de interface e liberação de recursos.
+- O dono autorizou os dois agentes a trabalhar somente na `main`, fazer commits pequenos de entregas verificadas e enviar a `origin/main` sem pedir confirmação. Sigam o [fluxo de integração](brain/padroes.md#integração-direta-na-main-d-038). Não criar ramos de trabalho, abrir PRs, forçar push nem incluir trabalho alheio em curso.
+- Cada coordenador integra os arquivos da sua equipe. Subagentes não publicam por conta própria. A autorização se aplica ao código e à documentação deste repositório. Distribuir builds, criar releases ou mudar as permissões do repositório exige instrução própria.
 
 ## Ao terminar uma sessão de trabalho
 
@@ -33,27 +42,37 @@ Jogo original de carros em mundo aberto, ambientado em São Paulo, com carros de
 
 ## Convenções
 
-- **Código, identificadores e commits em inglês.** Documentação, textos do jogo e comentários de design em português do Brasil.
+As regras completas estão em [brain/padroes.md](brain/padroes.md) e os nomes dos conceitos no [glossário](brain/glossario.md). Resumo:
+
+- **Código, identificadores e commits em inglês.** Commits no formato `tipo(escopo): resumo`, conferidos pelo hook (ative com `git config core.hooksPath .githooks`). Documentação, textos do jogo e comentários de design em português do Brasil.
 - Rust: edição 2021 ou mais nova, `cargo fmt` e `cargo clippy` sem avisos. Sem `unwrap()` em código do jogo; use erros tipados.
 - O núcleo de simulação não depende do Godot. Só a crate da ponte conhece o `godot` (gdext).
 - Unidades no SI: metros, quilogramas, segundos, newtons. Eixo Y para cima, como no Godot.
 - Comentários explicam o porquê, não o quê.
+- Ao criar algo reutilizável, registre em [brain/componentes.md](brain/componentes.md) no mesmo commit.
 
 ## Estrutura de pastas
 
 | Pasta | Conteúdo | Estado |
 |---|---|---|
+| `.agents/skills/swarm/` | Coordenação multiagente e seleção de modelo e esforço por tarefa | existe |
 | `MARCA.md` | Brief de marca: nome, promessa, personas, personalidade, voz (método do kit-frontend) | mensagem aprovada |
 | `DESIGN.md` | Cores, letra e regras de interface da marca, com contraste calculado | aprovado (D-029) |
 | `design/` | Correções e escolhas do dono (`correcoes.md`), identidade visual final (`marca/`: logos, ícone, manual e o gerador) e as rodadas de estudo (`direcoes/`) | existe |
+| `design/visual/` | Referência visual do jogo: cena de teste no Blender (EEVEE) e tratamentos de cor | existe |
 | `brain/` | Cérebro do projeto: visão, arquitetura, decisões, roadmap, handoff | existe |
 | `prototipos/` | Experimentos que não entram no jogo | existe |
-| `crates/` | Workspace Rust: núcleo, veículo, mundo, ponte com o Godot | planejado |
+| `crates/` | Workspace Rust, crates `dc-*`: núcleo, veículo, mundo, ponte com o Godot | planejado |
 | `tools/` | Ferramentas de pipeline em Rust (OpenStreetMap → mapa, gerador de carros) | planejado |
 | `godot/` | Projeto Godot: cenas, shaders, interface | planejado |
 | `dados/` | Definições de carros, peças, missões (TOML) | planejado |
 | `gerado/` | Saída dos geradores (ignorada pelo git) | existe para fontes |
+| `.githooks/` | Hook que confere a mensagem de commit | existe |
 
 ## Comandos
 
-Ainda não há comando para executar o jogo. `python design/marca/gerar.py` gera a fonte Du Corre Vão, os logos e o ícone (PNG e ICO em `gerado/marca/`). Os [comandos do estudo do hatch](design/direcoes/teste-modelo-forte/hatch-v3/README.md) reproduzem a malha e as imagens. Para comparar duas rodadas, veja [brain/carros.md](brain/carros.md).
+Ainda não há comando para executar o jogo. Uma vez por clone: `git config core.hooksPath .githooks`. `python design/marca/gerar.py` gera a fonte Du Corre Vão, os logos e o ícone (PNG e ICO em `gerado/marca/`). Os [comandos do estudo do hatch](design/direcoes/teste-modelo-forte/hatch-v3/README.md) reproduzem a malha e as imagens. Para comparar duas rodadas, veja [brain/carros.md](brain/carros.md).
+
+A [prévia da Noite Paulista](design/visual/README.md) usa `blender -b --factory-startup -P design/visual/paulista.py`.
+
+O [plano visual](brain/plano-visual.md) acompanha a frente paralela. Execute `python design/visual/lab/run.py` para abrir a bancada ou acrescente `--smoke` para testar. Cache e imagens em `gerado/lab/`.

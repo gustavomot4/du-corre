@@ -11,6 +11,25 @@
 
 ## Última sessão
 
+- **D-038 · Consulte [coordenação](coordenacao.md) antes de trabalhar ou publicar.** O dono autorizou Claude e Codex a fazer commit e push das entregas verificadas direto na `main`. A rodada C1 começou sobre arquivos locais da V02. Evite outra execução gráfica enquanto o benchmark estiver em curso. O Claude registra os resultados técnicos e avisa quando terminar.
+
+- **D-037 · [Skill Swarm](../.agents/skills/swarm/SKILL.md)** no repositório. Seleção dinâmica do esforço por tarefa. Na revisão da bancada, GPT-6.2 Sol com esforço médio conferiu os logs. GPT-6.3 Astra com esforço alto recebeu a simulação de planejamento. Preservar V02 e a medição do Claude.
+- **Janelas do Godot.** Cada captura e cada cenário de medição abre uma instância gráfica e sai ao fim. As cinco execuções rápidas entre 22h24 e 22h26 terminaram com código 0, sem erros do motor. Avisar antes de novas sequências e não disputar a GPU com C1/C2.
+
+- **D-036 · Swarm.** V01 aprovada. Claude iniciou a frente técnica segundo o dono. Codex concluiu a primeira rodada V02 para avaliação. [Execução e controles](../design/visual/lab/README.md), [plano](plano-visual.md). Comparador local em `gerado/lab/rodadas/V02/comparar.html`. Conferir aprovação, custo dos reflexos e artefatos em movimento antes de generalizar. Próxima frente visual V03.
+- **Integração C1/C2.** O adaptador já inclui `drainage.gd` junto aos arquivos do laboratório. Mantidos nomes das três vistas iniciais e tecla R para piso seco. Identificar a versão da cena por hash e evitar misturar medições da V01 e V02.
+
+- **D-035 · Primeiro trabalho para o Claude:** ler [claude-demo.md](claude-demo.md) e executar C1 e C2, medição externa e diagnóstico em pasta própria. Sem alterar a arte. Trabalho iniciado, conforme o dono.
+- **Codex:** [plano V00 a V16](plano-visual.md). V01 executada na RX 6600 com Godot 4.8 Forward+. [Demo isolada](../design/visual/lab/README.md) em `python design/visual/lab/run.py`. Preparação, teste de controles e três capturas 1920 × 1080 passaram. SSR desligado por faixas visíveis. Trânsito estático, sem física ou medição de FPS. Imagens locais em `gerado/lab/`. V01 aprovada como base da V02.
+
+- **Noite Paulista (D-034)** é a direção principal. [Prévia em EEVEE](../design/visual/README.md) com o Hatch 03 e câmera de perseguição em `gerado/visual/paulista.png`. A imagem é uma proposta para avaliação. A bancada do Godot já existe. O cenário integrado ao jogo e o benchmark ainda estão pendentes.
+
+- **D-033:** o dono aprovou adotar os repositórios marcados **usar**. Cada biblioteca tem crate e fase na tabela [Bibliotecas de fora](arquitetura.md#bibliotecas-de-fora-d-033); `CREDITOS.md` criado com fontes e Three.js, e cada dependência nova entra lá no mesmo commit. Nada foi instalado ainda: entra na fase indicada.
+- **Pesquisa de repositórios:** 42 projetos avaliados por tema, com licença e atividade conferidas, em [repositorios.md](repositorios.md). Destaques: gdext (ponte), Jolt já embutido no Godot, osm2streets (ruas do OSM em Rust), meshoptimizer (LOD), Sky3D (dia e noite), G.U.I.D.E (controle), Tracy (profiler). Versões do dia: Godot 4.8-stable e gdext v0.5.6. LOD, HLOD e oclusão já vêm no Godot 4 ([graficos.md](graficos.md#distância-de-desenho-o-que-está-longe-custa-menos)).
+- **Divisão de trabalho:** a partir de agora, o Codex mantém a frente visual e o código da bancada. O Claude mantém a arquitetura, o código de produção, a medição e o pipeline de integração. As imagens de `design/visual/` ficam como primeira referência de luz e clima.
+- Três estudos conceituais gerados por IA com o Hatch 03 como referência estão em `gerado/estudos-noite/` (locais, fora do Git). O dono escolheu o estudo 02 como principal (D-034). Os enquadramentos variam e esses estudos são independentes da comparação A/B/C do Blender.
+- **Gráficos (D-032):** o dono quer visual realista, não cartunesco nem ultrarrealista, com sombras, luz dinâmica e clima dinâmico. Meta, orçamento por quadro, presets, benchmark e requisito mínimo estão em [graficos.md](graficos.md). Cinco imagens de referência (noite em três tratamentos de cor, fim de tarde e garoa) foram geradas por `design/visual/cena.py` e `tratar.py`; ver [design/visual/](../design/visual/README.md).
+- Arquitetura de reaproveitamento (D-030) e padrões de escrita (D-031): [padroes.md](padroes.md), [componentes.md](componentes.md) e o glossário português → código. O hook `.githooks/commit-msg` confere os commits; ative com `git config core.hooksPath .githooks`. O dono não se preocupa com a semelhança do Hatch 03 com o Corsa.
 - O dono escolheu a direção **Vão** (D-029). A marca está consolidada em `design/marca/`: logos de noite, de dia e de uma cor, símbolo, ícone e [manual](../design/marca/manual.html). As cores, a letra e as regras de interface estão em [DESIGN.md](../DESIGN.md). `design/marca/gerar.py` gera a fonte Du Corre Vão, os SVGs e o ícone em PNG e ICO. O kit conferiu: `conferir-marca` sem falha nem aviso, prancha de tamanhos revista, manual sem falha no `verificar`.
 - O dono aceitou o exterior do [Hatch 03](../design/direcoes/teste-modelo-forte/hatch-v3/README.md) como base visual e quer evoluir os carros aos poucos (D-028). A [ficha de evolução](carros.md) orienta as próximas rodadas. Manter o protótipo web e as versões anteriores.
 - O kit-frontend local 3.6.0 inclui revisão por referências e o comando `comparar-3d`. Na pasta do Hatch 03, `revisao-03.html` compara o 02 com o 03 sob a mesma câmera e luz, com duas vistas. Saída local regenerável. O modelo de estúdio ainda precisa de rodas independentes, colisões, importação e medição no Godot.
@@ -26,17 +45,19 @@
 
 ## Próximo passo
 
-1. **Marca.** Pronta (D-029). A fonte Du Corre Vão é identidade reservada, como os logos (D-026). As rodadas anteriores ficam em `design/direcoes/` como histórico.
-2. **Fundação.** Seguir a fase 0 do [roadmap](roadmap.md) com workspace Rust, projeto Godot, ponte e integração contínua. A decisão pelo repositório público não autoriza uma publicação automática.
-3. **Carro.** Na fase 1, testar o hatch na pista com rodas separadas e câmeras de perseguição e capô. Comparar com o exterior aceito antes de ampliar a frota. Ver [critérios da prova](carros.md).
+1. **Em paralelo.** [Revisão da V02 e V03 do Codex](plano-visual.md) e [C1 do Claude](claude-demo.md).
+2. **Marca.** Pronta (D-029). A fonte Du Corre Vão é identidade reservada, como os logos (D-026). As rodadas anteriores ficam em `design/direcoes/` como histórico.
+3. **Fundação.** Seguir a fase 0 do [roadmap](roadmap.md) com workspace Rust, projeto Godot, ponte e integração contínua. Siga a D-038 para publicar o código.
+4. **Carro.** Na fase 1, testar o hatch na pista com rodas separadas e câmeras de perseguição e capô. Comparar com o exterior aceito antes de ampliar a frota. Ver [critérios da prova](carros.md).
 
 ## Em aberto
 
+- Validar visibilidade das faixas e do tráfego em movimento quando houver uma cena no Godot.
+- Propostas para a fase 0 ainda sem resposta do dono: começar só com `dc-core`, `dc-vehicle` e `dc-bridge`; sem ECS até a fase 6 (trânsito); gerador de carros continua em JavaScript até a fase 3; tema do Godot gerado do `DESIGN.md`; versões do Godot e do gdext fixadas na fase 0.
 - As decisões D-020 a D-023 estão confirmadas. Repositório público (D-025), código GPL-3.0-or-later e identidade reservada (D-026).
 
 ## Atenção
 
-- O Hatch 03 foi modelado o mais perto possível do Corsa Maxx. Tirar emblema não basta para um jogo público: o desenho do carro também é protegido. Antes de publicar, ele precisa se afastar do original (frente, grade, lanternas), mantendo as proporções.
 - O macOS só pode ser testado de verdade pela integração contínua (GitHub Actions) ou numa máquina Mac; o usuário usa Windows.
 - Distribuir no macOS sem a conta paga da Apple funciona, mas o jogador precisa liberar o app nas configurações.
 
