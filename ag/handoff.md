@@ -59,10 +59,10 @@
 
 ## Próximo passo
 
-1. **Em paralelo.** [Revisão da V02 e V03 do Codex](plano-visual.md) e [C1 do Claude](claude-demo.md).
-2. **Marca.** Pronta (D-029). A fonte Du Corre Vão é identidade reservada, como os logos (D-026). As rodadas anteriores saíram na reorganização e ficam no histórico, na etiqueta `pre-reorg` (D-040).
-3. **Fundação.** Seguir a fase 0 do [roadmap](../docs/roadmap.md) com workspace Rust, projeto Godot, ponte e integração contínua. Siga a D-038 para publicar o código.
-4. **Carro.** Na fase 1, testar o hatch na pista com rodas separadas e câmeras de perseguição e capô. Comparar com o exterior aceito antes de ampliar a frota. Ver [critérios da prova](../docs/carros.md).
+1. **Migração (D-040).** Codex ajusta os caminhos de `art/`; depois o Claude roda a bancada (`--quick`) e renova os hashes.
+2. **C2 do Claude.** Rodada noturna com as oito chaves de diagnóstico e as cenas V03 a V05, para entregar as três maiores oportunidades com custo medido.
+3. **Fundação.** Fase 0 concluída e validada no CI. Pendências pequenas: código 134 do `--import` em Linux e macOS e o tema do Godot gerado do `DESIGN.md` (D-039).
+4. **Carro (C3).** Na fase 1, testar o hatch na pista com rodas separadas e câmeras de perseguição e capô. Comparar com o exterior aceito antes de ampliar a frota. Ver [critérios da prova](../docs/carros.md).
 
 ## Em aberto
 
