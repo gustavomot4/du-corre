@@ -3,8 +3,8 @@
 É o mesmo tipo de pós-processamento que o Godot aplica na tela (Environment: glow, ajustes, tonemap),
 feito aqui em NumPy para comparar tratamentos sobre o mesmo render.
 
-Uso, na raiz do projeto:  python design/visual/tratar.py
-Entrada: gerado/visual/bruto/*.png (de cena.py). Saída: gerado/visual/*.png e gerado/visual/prancha.png.
+Uso, na raiz do projeto:  python art/blender/tratar.py
+Entrada: generated/visual/raw/*.png (de cena.py). Saída: generated/visual/*.png e generated/visual/prancha.png.
 """
 from pathlib import Path
 
@@ -12,8 +12,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 RAIZ = Path(__file__).resolve().parents[2]
-BRUTO = RAIZ / 'gerado/visual/bruto'
-SAIDA = RAIZ / 'gerado/visual'
+BRUTO = RAIZ / 'generated/visual/raw'
+SAIDA = RAIZ / 'generated/visual'
 
 # Cada tratamento: brilho, contraste, saturação, tom das sombras e das luzes (RGB somado), exposição, vinheta.
 TRATAMENTOS = {
@@ -66,7 +66,7 @@ def tratar(img, t):
 
 
 def fonte(nome, tamanho):
-    for p in (RAIZ / 'gerado/fontes' / nome, Path('C:/Windows/Fonts/segoeui.ttf'), Path('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')):
+    for p in (RAIZ / 'generated/fonts' / nome, Path('C:/Windows/Fonts/segoeui.ttf'), Path('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')):
         if p.exists():
             return ImageFont.truetype(str(p), tamanho)
     return ImageFont.load_default()

@@ -6,8 +6,8 @@ Os prédios, os postes e a chuva são caixas e planos gerados com semente fixa: 
 cor e clima, não de modelagem da cidade.
 
 Uso, na raiz do projeto (Blender 5.3):
-  blender -b --factory-startup -P design/visual/cena.py -- noite tarde garoa [teste]
-Saída: gerado/visual/bruto/<variante>.png. Depois: python design/visual/tratar.py
+  blender -b --factory-startup -P art/blender/cena.py -- noite tarde garoa [teste]
+Saída: generated/visual/raw/<variante>.png. Depois: python art/blender/tratar.py
 """
 import math
 import random
@@ -19,9 +19,9 @@ import bpy
 from mathutils import Vector
 
 RAIZ = Path(__file__).resolve().parents[2]
-GLB = RAIZ / 'design/direcoes/teste-modelo-forte/hatch-v3/hatch.glb'
-FONTE = RAIZ / 'gerado/fontes/dc-vao.ttf'
-SAIDA = RAIZ / 'gerado/visual/bruto'
+GLB = RAIZ / 'art/cars/hatch-v3/hatch.glb'
+FONTE = RAIZ / 'generated/fonts/dc-vao.ttf'
+SAIDA = RAIZ / 'generated/visual/raw'
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 TESTE = 'teste' in args
 VARIANTES = [a for a in args if a != 'teste'] or ['noite', 'tarde', 'garoa']

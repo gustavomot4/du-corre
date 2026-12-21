@@ -138,4 +138,4 @@ def draw(folder: Path):
 
 
 if __name__ == "__main__":
-    draw(Path(__file__).resolve().parents[3] / "gerado/lab/rodadas/V03")
+    draw(Path(__file__).resolve().parents[2] / "generated/lab/rounds/V03")

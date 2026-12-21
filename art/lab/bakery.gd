@@ -1,7 +1,7 @@
 extends "res://block.gd"
 
 const Shop := preload("res://bakehouse.gd")
-const OUTPUT := "rodadas/V04/depois/"
+const OUTPUT := "rounds/V04/after/"
 const DETAILS := ["front", "window", "coffee", "bread", "awning"]
 var store := Shop.new()
 var reflection_slot: int
@@ -9,7 +9,7 @@ var detail := -1
 
 
 func measurements_dir() -> String:
-	return "rodadas/V04/"
+	return "rounds/V04/"
 
 
 func storefront(side: int,z: float) -> bool:
@@ -117,11 +117,11 @@ func _shot(shot: int,t: float) -> Transform3D:
 
 
 func _record_tour():
-	await _record_sequence("rodadas/V04/",_cut,_shot)
+	await _record_sequence("rounds/V04/",_cut,_shot)
 
 
 func _record_sequence(version: String, cut: Callable, path_at: Callable):
-	var folder := cache+version+"quadros/"
+	var folder := cache+version+"frames/"
 	DirAccess.make_dir_recursive_absolute(folder)
 	weather.speed_scale = 1.
 	set_service("open")

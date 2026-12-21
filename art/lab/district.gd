@@ -1,6 +1,6 @@
 extends "res://bakery.gd"
 
-const DISTRICT := "rodadas/V05/"
+const DISTRICT := "rounds/V05/"
 const ANGLES := ["avenue","bar","counter","workshop","tires","residential","townhouses","crossing","skyline","return","farther","mural","corner"]
 const Front := preload("res://frontage.gd")
 const Homes := preload("res://housing.gd")
@@ -356,14 +356,14 @@ func capture_series():
 		return
 	for i in [0,1,2,8]:
 		set_view(i)
-		await _still(DISTRICT+"depois/")
+		await _still(DISTRICT+"after/")
 	for i in ANGLES.size():
 		inspect_street(i)
-		await _still(DISTRICT+"depois/")
+		await _still(DISTRICT+"after/")
 	set_gray(true)
 	for i in [5,6]:
 		inspect_street(i)
-		await _still(DISTRICT+"depois/")
+		await _still(DISTRICT+"after/")
 	set_gray(false)
 	set_surface("dry")
 	set_day(true)
@@ -371,7 +371,7 @@ func capture_series():
 		if ANGLES[i] in ["counter","tires"]:
 			continue
 		inspect_street(i)
-		await _still(DISTRICT+"depois/")
+		await _still(DISTRICT+"after/")
 	set_day(false)
 	set_surface("wet")
 	if switches.has("frames"):

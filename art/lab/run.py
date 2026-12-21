@@ -1,4 +1,4 @@
-"""Laboratório isolado. Usa Python padrão e mantém downloads e importações em gerado/."""
+"""Laboratório isolado. Usa Python padrão e mantém downloads e importações em generated/."""
 import argparse
 import hashlib
 import json
@@ -12,11 +12,11 @@ from urllib.request import urlopen
 from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
-CACHE = ROOT / "gerado/lab"
+ROOT = HERE.parents[1]
+CACHE = ROOT / "generated/lab"
 TOOLS = CACHE / "tools"
 ASSETS = CACHE / "materials"
-HATCH = ROOT / "design/direcoes/teste-modelo-forte/hatch-v3/hatch.glb"
+HATCH = ROOT / "art/cars/hatch-v3/hatch.glb"
 NAME = "Godot_v4.8-stable_win64"
 BUILD = "77434f7784af1cdec189904028a8ba1fe491c101d95eed480f9fe09d960eb33c06bd1115b03f5ad70a644315973b869296eb1cc9b8be45940b0acce4a0dd9b7a"
 
@@ -55,7 +55,7 @@ SWITCHES = ("no-drops", "dry-floor", "no-volfog", "no-shadows", "no-trees", "no-
 VIEWS = ("chase", "street", "shop", "near", "far", "junction", "right", "left", "garage")
 DETAILS = ("front", "window", "coffee", "bread", "awning")
 ANGLES = ("avenue", "bar", "counter", "workshop", "tires", "residential", "townhouses", "crossing", "skyline", "return", "farther", "mural", "corner")
-ROUND = CACHE / "rodadas"
+ROUND = CACHE / "rounds"
 
 
 def main():
@@ -65,7 +65,7 @@ def main():
     modes.add_argument("--smoke", action="store_true")
     modes.add_argument("--prepare", action="store_true")
     modes.add_argument("--review", action="store_true", help="Capturar a rodada em uma única janela pequena.")
-    parser.add_argument("--frames", action="store_true", help="Incluir o passeio da cena a 30 quadros/s em --review.")
+    parser.add_argument("--frames", action="store_true", help="Incluir o passeio da cena a 30 frames/s em --review.")
     scenes = parser.add_mutually_exclusive_group()
     scenes.add_argument("--bakery", action="store_true", help="Usar a padaria V04.")
     parser.add_argument("--day", action="store_true")
@@ -138,7 +138,7 @@ def main():
         options.append("review")
         if args.frames:
             options.append("frames")
-        review = ROUND / ("V05" if district else "V04" if bakery else "V03") / "depois"
+        review = ROUND / ("V05" if district else "V04" if bakery else "V03") / "after"
         review.mkdir(parents=True, exist_ok=True)
         if district:
             names = ["chase", "street", "shop", "garage", *ANGLES, "residential-gray", "townhouses-gray"]
@@ -163,7 +163,7 @@ def main():
         subprocess.run(options, check=True)
         return
     if args.frames:
-        results.extend(review.parent / "quadros" / f"{i:03}.jpg" for i in range(360))
+        results.extend(review.parent / "frames" / f"{i:03}.jpg" for i in range(360))
     previous = {path: path.stat().st_mtime_ns if path.exists() else None for path in results}
     test = subprocess.run(options, timeout=240 if args.review else 125, capture_output=True)
     log = test.stdout + test.stderr

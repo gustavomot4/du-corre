@@ -41,7 +41,7 @@ Na raiz do projeto, com o Blender 5.3 e o `hatch.glb` do [Hatch 03](../cars/hatc
 python art/blender/tratar.py
 ```
 
-Saída em `generated/visual/` (fora do git): os renders brutos, uma imagem por tratamento e `prancha.png`. A cena tem semente fixa. Os três renders levam menos de um minuto numa RX 6600.
+Os renders brutos ficam em `generated/visual/raw/`. O tratamento grava uma imagem por variante e `prancha.png` em `generated/visual/`. A cena tem semente fixa. Os três renders levam menos de um minuto numa RX 6600.
 
 ## Escolha do dono
 

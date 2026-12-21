@@ -2,7 +2,7 @@ extends "res://lab.gd"
 
 const Sidewalk := preload("res://sidewalk.gd")
 const WALK_SHADER := preload("res://walk.gdshader")
-const REVIEW_DIR := "rodadas/V03/depois/"
+const REVIEW_DIR := "rounds/V03/after/"
 var inspection: RefCounted
 var paving: Array[ShaderMaterial] = []
 
@@ -257,7 +257,7 @@ func capture_series():
 
 
 func _record_tour():
-	var folder := cache+"rodadas/V03/quadros/"
+	var folder := cache+"rounds/V03/frames/"
 	DirAccess.make_dir_recursive_absolute(folder)
 	weather.speed_scale = 1.
 	for side in [1,-1]:
@@ -301,7 +301,7 @@ func assemble():
 
 
 func measurements_dir() -> String:
-	return "rodadas/V03/"
+	return "rounds/V03/"
 
 
 func smoke_test():

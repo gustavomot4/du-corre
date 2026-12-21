@@ -1,17 +1,16 @@
 """Gera a marca Du Corre (direção Vão, D-029): a fonte própria, os logos, o símbolo e o ícone.
 
-Veio de design/direcoes/teste-modelo-forte/typefaces.py e marks.py, só com a direção escolhida,
-para que a marca não dependa da pasta de testes.
+A origem da direção escolhida está nos estudos typefaces.py e marks.py da etiqueta pre-reorg.
 
 Identidade reservada (D-026): este gerador e o que ele produz não estão sob a GPL do código.
 
-Uso, na raiz do projeto:  python design/marca/gerar.py
+Uso, na raiz do projeto:  python art/brand/gerar.py
 Precisa de: fontTools, brotli, shapely e Pillow. O ícone em PNG e ICO usa o Chrome instalado.
 
 Saídas:
-  design/marca/*.svg              logos e ícone, em curvas (versionados)
-  gerado/fontes/dc-vao.ttf|woff2  a fonte Du Corre Vão (TTF para o Godot, WOFF2 para páginas)
-  gerado/marca/icone-*.png, du-corre.ico   o ícone rasterizado, para o executável
+  art/brand/*.svg              logos e ícone, em curvas (versionados)
+  generated/fonts/dc-vao.ttf|woff2  a fonte Du Corre Vão (TTF para o Godot, WOFF2 para páginas)
+  generated/brand/icone-*.png, du-corre.ico   o ícone rasterizado, para o executável
 """
 from pathlib import Path
 import io
@@ -31,9 +30,9 @@ from shapely.affinity import scale, skew, translate
 from shapely.geometry.polygon import orient
 
 RAIZ = Path(__file__).resolve().parents[2]
-MARCA = RAIZ / 'design' / 'marca'
-FONTES = RAIZ / 'gerado' / 'fontes'
-SAIDA = RAIZ / 'gerado' / 'marca'
+MARCA = Path(__file__).resolve().parent
+FONTES = RAIZ / 'generated' / 'fonts'
+SAIDA = RAIZ / 'generated' / 'brand'
 
 # Cores. Noite e dia saem do kit: paleta.mjs "#418aff" --tema escuro|claro (ver DESIGN.md).
 TINTA_NOITE = '#e4e8ef'   # on-background da noite
@@ -255,4 +254,4 @@ if __name__ == '__main__':
     fonte()
     logos()
     icone_raster()
-    print('ok: design/marca/*.svg, gerado/fontes/dc-vao.*, gerado/marca/')
+    print('ok: art/brand/*.svg, generated/fonts/dc-vao.*, generated/brand/')

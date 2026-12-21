@@ -38,7 +38,7 @@ Os componentes previstos, para que ninguém crie um segundo com outro nome:
 | Hatch web | [car.js](../art/cars/hatch-web/car.js) | Primeiro hatch procedural, em Three.js, com versões básico, completo e esportivo | Abrir `art/cars/hatch-web/index.html` | protótipo |
 | Render de carro | [render.html](../art/cars/render.html) | Um quadro do hatch com cor, versão, luz e câmera por parâmetro na URL | `render.html?cor=%23hex&v=esportivo&luz=giroflex&cam=x,y,z` no Chrome sem janela | protótipo |
 | Bancada de medição | [tools/visual-bench/](../tools/visual-bench/README.md) | Tempo de cada quadro, GPU e chamadas de desenho da bancada visual numa janela real; relatório com mediana, p95, p99, 1% low, comparação com a base e recusas | `python tools/visual-bench/bench.py --rodada NOME --scenarios chase-rain,tour-dry` | pronto (C1) |
-| Relatório de quadros | [tools/visual-bench/report.py](../tools/visual-bench/report.py) | Estatísticas e validação de qualquer CSV `index,time_ms,frame_ms,gpu_ms,render_cpu_ms,draw_calls`; reaproveitar no benchmark da fase 1 | `python tools/visual-bench/report.py gerado/visual-bench/NOME` | pronto |
+| Relatório de quadros | [tools/visual-bench/report.py](../tools/visual-bench/report.py) | Estatísticas e validação de qualquer CSV `index,time_ms,frame_ms,gpu_ms,render_cpu_ms,draw_calls`; reaproveitar no benchmark da fase 1 | `python tools/visual-bench/report.py generated/visual-bench/NOME` | pronto |
 
 ## De fora do projeto
 
