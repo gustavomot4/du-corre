@@ -15,9 +15,10 @@ Versão 1 · 20/12/2026 · Responsável pela arte e pela demonstração visual: 
 | V02 | Primeira rodada para avaliação | Três níveis de umidade, desgaste, reparos, drenagem e travessias. Pendente custo e revisão em movimento |
 | C1 e C2 | Claude concluiu C1 sobre V02. C2 em andamento | As oito opções de diagnóstico estão disponíveis. Medir V03 em rodada separada |
 | V03 | Primeira versão para avaliação | Quatro curvas, oito rebaixos, duas garagens, piso e ladeira. [Planta, passeio e testes](../design/visual/lab/README.md) |
-| V04 a V16 | Planejadas | Dependem das entregas indicadas abaixo |
+| V04 | Primeira versão para avaliação | [Padaria](../design/visual/lab/README.md#padaria-v04) com três estados, cinco detalhes e visita até o balcão. Medição pendente |
+| V05 a V16 | Planejadas | Dependem das entregas indicadas abaixo |
 
-A demonstração atual testa uma rua fictícia de cerca de 200 m. O quadro frontal cobre o trecho de maior detalhe. Os veículos ficam parados. O jogo principal continua na pré-fase 0. A demo visual avança em paralelo e não substitui as provas de física, cidade ou desempenho.
+A demonstração atual testa uma rua fictícia de cerca de 200 m. O quadro frontal cobre o trecho de maior detalhe. Os veículos ficam parados. A fundação do jogo já roda no Windows. A demo visual avança em paralelo e não substitui as provas de física, cidade ou desempenho.
 
 ## Como trabalhar em partes pequenas
 
@@ -89,7 +90,7 @@ As fontes e respectivas licenças ficam em [Créditos](../CREDITOS.md) e [reposi
 
 **Evidência local.** Em `gerado/lab/rodadas/V03/`, consulte `planta.svg`, `passeio.mp4`, `comparar.html` e as 13 vistas em `depois/`. Godot 4.8 Forward+ na RX 6600, 1920 × 1080, semente 34, chuva ligada e SSR desligado. As quatro comparações mantêm câmera, exposição e carro. A posição de dois postes mudou e as garagens ganharam luz local. A primeira captura de uma revisão saiu sem o piso lateral. A espera inicial resolveu na repetição local. A viatura recebeu sombra aproximada e o fundo da ladeira ganhou volumes de referência.
 
-**Limites.** O teste cobriu 40.409 pontos da malha, incluindo 20 contatos. O percurso baixo contorna as duas esquinas de aproximação. Inspeção por vistas e amostras do vídeo, sem teste dirigindo. Ainda há repetição nas janelas, pouca variação nos muros e luz simplificada. Custo da V03 pendente com o Claude. Próxima rodada de arte na padaria.
+**Limites.** O teste cobriu 40.409 pontos da malha, incluindo 20 contatos. O percurso baixo contorna as duas esquinas de aproximação. Inspeção por vistas e amostras do vídeo, sem teste dirigindo. Ainda há repetição nas janelas, pouca variação nos muros e luz simplificada. Custo da V03 pendente com o Claude.
 
 ### V04 · A esquina da padaria
 
@@ -97,6 +98,10 @@ As fontes e respectivas licenças ficam em [Créditos](../CREDITOS.md) e [reposi
 - Testar vidro na diagonal, iluminação sob o toldo e sombras de contato. Prevenir reflexos duplicados e letreiro branco estourado.
 - Fazer variantes aberta, fechada e parcialmente iluminada a partir da mesma estrutura.
 - **Aceite.** Em 1, 2 e 3 a loja tem profundidade, o texto é legível e o piso recebe luz coerente. A troca de estado não deixa objetos atravessando a porta.
+
+**V04 · 21/12/2026.** O térreo agora tem 8 m de frente e 4,52 m de profundidade útil atrás do vidro. A luz quente da vitrine separa o pão do fundo e contrasta com a calçada molhada. A pastilha verde, o latão, a espiga iluminada e o toldo identificam a loja nas vistas 1 a 3. A porta, as três persianas, as mesas, o letreiro e os reflexos da loja na pista seguem o expediente. A câmera V percorre a rua, a vitrine e a entrada em 12 segundos.
+
+**Evidência local.** Em `gerado/lab/rodadas/V04/`, 13 vistas em `depois/`, quatro pares com V03 em `comparar.html` e 360 quadros em `passeio.mp4`. Inspeção das vistas e de amostras das três tomadas no Godot 4.8 Forward+ na RX 6600, Full HD, chuva ligada e SSR desligado. O teste confirma a faixa livre de 1,36 m com a porta aberta e cobre os três estados. A malha das xícaras foi corrigida antes da captura final. A projeção da fachada oposta no vidro é aproximada. A troca de expediente é instantânea. Faltam avaliação do dono e medição do custo da V04 com o Claude.
 
 ### V05 · Arquitetura e sinais de uso
 
