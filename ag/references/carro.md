@@ -28,3 +28,37 @@ A diferença nominal entre o arco e o raio do pneu é de 52 mm (`ARCH − WR`). 
 Na [cena de teste](../../game/godot/cars/test_hatch.tscn), mantenha `WheelFL`, `WheelFR`, `WheelRL`, `WheelRR` e `HoodCamera` como filhos diretos do carro. A [ponte](../../game/crates/dc-bridge/src/car.rs) reposiciona cada pivô em `pose_wheels`, com giro em X e esterço em Y. A carroceria fica fora das rodas. Verifique a visão do capô no modelo montado.
 
 O [agrupamento de instâncias do glTF-Transform](https://github.com/donmccurdy/glTF-Transform/blob/c5cfdeb0d57162b4d920104d2e8c203331f2810b/packages/functions/src/instance.ts) (MIT) cria um novo nó, desvincula as malhas originais e pode remover nós vazios. Reserve os pivôs móveis fora do agrupamento. Compare nomes, hierarquia e centros antes e depois de otimizar. A consulta foi de código, sem aplicar a transformação.
+
+## Montagem V08
+
+A [versão de pista](../../art/cars/hatch-v3/road.cjs) já vem centrada e orientada. Não aplique a conversão do estudo outra vez. A origem é o ponto no chão entre os eixos em repouso. Unidades em metros, frente em −Z, direita em +X, altura em +Y. O GLB tem 51 malhas, 24 materiais em uso e 89.758 triângulos. Dimensões externas de 1,948 × 1,631 × 3,948 m em X, Y, Z com retrovisores e antena. Use volumes próprios para colisão.
+
+| Filho direto do carro | Centro local (X, Y, Z) | Movimento ou função |
+|---|---|---|
+| `Body` | (0, 0, 0) | Segue o chassi. Contém as quatro pinças |
+| `WheelFL` | (−0,732, 0,290, −1,245) | Dianteira esquerda |
+| `WheelFR` | (+0,732, 0,290, −1,245) | Dianteira direita |
+| `WheelRL` | (−0,732, 0,290, +1,245) | Traseira esquerda |
+| `WheelRR` | (+0,732, 0,290, +1,245) | Traseira direita |
+| `HoodCamera` | (−0,290, 1,260, −0,780) | Da cena de teste, fora do GLB. Inclinação −6°, abertura vertical 68° |
+
+O [montador](../../art/lab/motor/road_model.gd) preserva a colisão provisória e a câmera, troca os cinco nós visuais antes de `DcCar.ready` e deixa a ponte aplicar `pose_wheels`. O disco `freio`, o aro `aroLiga` e o `pneu` giram em X antes do esterço em Y. Cada `Body/CaliperXX` acompanha o centro e a direção do eixo X da roda correspondente. A pinça não acompanha a rotação do disco.
+
+| Chave de superfície ou nó de Body | Ligação da bancada |
+|---|---|
+| `pintura`, `pinturaDet` | Tinta metálica, verniz, gotas e sujeira baixa. A coluna B usa máscara local |
+| `vidroEscuro`, `trim`, `pneu` | Vidro fumê opaco sobre chapa, filamentos de desembaçador e borracha |
+| `lens`, `farol`, `lampada`, `cromado` | Cobertura, refletor, lâmpada e aros |
+| `TaillightL/R`, `BrakeL/R`, `BrakeCenter` | Presença e freio independentes, comandados por noite e `brake_light()` |
+| `ReverseLightL/R`, `IndicatorL/R` | Ré branca por `reverse_light()`, seta traseira âmbar na parte externa da mesma lente e seta dianteira separada |
+
+Na notação L/R há um nó por lado. Os materiais da [paleta](../../art/lab/auto_finish.gd) são locais à instância. Os ópticos usam `ShaderMaterial`. Use `lights(head, tail, brake, turn, reverse)` como na [bancada](../../art/lab/motor/drive08.gd). A rotina de produção que altera a emissão de `StandardMaterial3D` exige adaptação. A seta aceita −1, 0, +1 e 2 para esquerda, apagada, direita e alerta.
+
+### Folga medida em 21/12
+
+1. Gere o GLB com `node art/cars/hatch-v3/road.cjs` e execute `python art/cars/hatch-v3/fit.py` com NumPy. O relatório em `generated/lab/rounds/V08/encaixe.json` identifica a ficha e a malha por SHA-256. O arco desta malha sobe até 32 mm localmente e o fundo da caixa está a 460 mm do centro.
+2. A prova varre o giro com vinte cilindros por roda, da extensão de 62,123 mm na frente e 53,757 mm atrás até a compressão. À frente usa 141 ângulos de −35° a +35°, dilatando a envoltória para cobrir os intervalos de meio grau. O limite conservador de compressão em mm é 54,407 (FL), 51,334 (FR), 54,034 (RL) e 53,997 (RR). A trajetória de um vértice real confirma interferência aos 80 mm nas oito poses avaliadas.
+3. A cópia de ensaio usa **48 mm** nos dois eixos, com reserva mínima de 3 mm. Para C3, avaliar o curso com a dinâmica do carro ou redesenhar as caixas se for necessário manter 80 mm. Trocar só o GLB deixa a bitola e o raio incompatíveis. A ficha em `game/` permanece intacta.
+4. Em repouso, a distância nominal entre pneu e pista é zero. O limite de variação por facetamento durante o giro é 0,895 mm. A prova considera peças rígidas e não mede deformação do pneu, folga interna do aro ou colisões com obstáculos.
+
+**Fontes consultadas (D-042).** Du Corre `8e813ec`, GPL-3.0-or-later, `hatch.js`, `lab.gd`, `night_traffic.gd`, `car_lights.gd`, `VehicleSpec::wheels`, `DcCar::pose_wheels` e o adaptador de `tools/avenue-drive/` forneceram a malha, a convenção e o teste real. Os arquivos de suspensão do VDrift e Godot Advanced Vehicle da tabela acima orientaram a ordem dos movimentos. No glTF-Transform da revisão citada, `packages/functions/src/instance.ts` e `simplify.ts` motivaram conservar os pivôs e reduzir a tesselação já no gerador. A prova das caixas é local. Nenhum código ou ativo de terceiros foi importado.

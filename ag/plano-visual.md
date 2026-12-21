@@ -20,7 +20,8 @@ Versão 1 · 20/12/2026 · Responsável pela arte e pela demonstração visual: 
 | V05.1 | Concluída em 21/12 | [Biblioteca de referências](references/README.md) com 18 clones em seis grupos e instruções para o Swarm (D-042) |
 | V06 | Primeira versão para avaliação | [Mobiliário e vegetação](../art/lab/README.md#mobiliário-e-vegetação-v06) em 24 vistas com passeio de 12 s. Custo pendente |
 | V07 | Primeira versão para avaliação | [Noite Paulista](../art/lab/README.md#noite-paulista-v07) com três esquemas, travessia de teste e revisão de 32 fotos |
-| V08 a V16 | Planejadas | Dependem das entregas indicadas abaixo |
+| V08 | Primeira versão para avaliação | [Hatch 03 na avenida](../art/lab/README.md#hatch-03-na-avenida-v08), prova de folga e [mapa para C3](references/carro.md#montagem-v08) |
+| V09 a V16 | Planejadas | Dependem das entregas indicadas abaixo |
 
 A demonstração atual testa uma rua fictícia de cerca de 200 m. O quadro frontal cobre o trecho de maior detalhe. Os veículos ficam parados. A fundação do jogo já passou no CI em Windows, Linux e macOS. A demo visual avança em paralelo e não substitui as provas de física, cidade ou desempenho.
 
@@ -154,6 +155,10 @@ As revisões fixadas no [manifesto](../tools/references/sources.toml) foram conf
 - Criar pivôs de roda, origem no eixo combinado com o Claude, escala real e encaixes. Conferir o contato com a pista, esterço e curso da suspensão no veículo de teste.
 - Simular tinta base, verniz, borracha, plástico, refletores nas lanternas, desembaçador, gotas e sujeira de rodagem. Diferenciar lanterna, freio, seta e ré.
 - **Aceite.** A malha leve conserva a silhueta do Hatch 03. As rodas podem girar sem mover a carroceria. O carro é reconhecível de dia, à noite e a média distância. Entregar o mapa de pivôs e materiais a C3.
+
+**Rodada de 21/12.** O GLB de estúdio foi reproduzido byte a byte. A variante de pista passou de 440.566 para 89.758 triângulos. Rodas e pinças separadas, quatro vistas alinhadas com abertura de 28° e onze imagens de rua. O carro dirigível completou o desvio e a conversão no teste a 120 Hz. A revisão gravou três tomadas em 12 segundos na avenida com chuva. [Comandos](../art/lab/README.md#hatch-03-na-avenida-v08).
+
+**Evidência e limites.** Em `generated/lab/rounds/V08/`, abra `comparar.html`, `passeio.mp4` e `encaixe.json`. Os 80 mm de compressão da ficha atual causam contato. Só a cópia de teste usa 48 mm e os centros do GLB. A sombra de contato é aproximada e os vidros fumê cobrem a cabine sem interior. A sonda de reflexos acompanha trechos da avenida à noite. A integração de produção, a avaliação do dono e a medição de fim de fase continuam pendentes.
 
 ### V09 · Clima, céu e horário
 

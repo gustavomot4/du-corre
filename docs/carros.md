@@ -9,6 +9,10 @@ Em 20/12/2026, o dono gostou do **Hatch 03** e pediu evolução gradual ([D-028]
 - Para ver a evolução, abra localmente **revisao-03.html** na pasta do estudo. As imagens e o GLB são saídas regeneráveis. A seção de reprodução abaixo recria a comparação.
 - A malha de estúdio tem 440.566 triângulos e 24 grupos por material. O GLB abriu no Blender. Esse agrupamento não garante que as quatro rodas possam girar separadamente. Importação no Godot, colisões, direção, interior e desempenho ainda precisam de prova.
 
+## Prova de bancada V08
+
+O [Hatch 03 de pista](../art/lab/README.md#hatch-03-na-avenida-v08) usa o mesmo gerador e tem 89.758 triângulos e quatro pivôs independentes. A bancada em Godot 4.8 usa o carro Rust na avenida, com bitola, entre-eixos, raio e curso específicos da cópia. A prova geométrica encontrou contato aos 80 mm de compressão da ficha original. A montagem de ensaio usa 48 mm. Veja o [mapa de integração](../ag/references/carro.md#montagem-v08) e valide a decisão de suspensão com o Claude antes de adotar qualquer cota na produção.
+
 ## Próxima prova do carro
 
 Depois da fundação, colocar **um hatch na pista plana**, com chassi e quatro rodas independentes. A primeira pergunta é se o jogador ainda reconhece o carro da câmera de perseguição enquanto dirige.

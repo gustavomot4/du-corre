@@ -1,6 +1,6 @@
-# Noite Paulista | Laboratório visual 07
+# Noite Paulista | Laboratório visual 08
 
-Cena de inspeção em Godot 4.8, separada de `game/godot/`. A avenida é inventada. O carro está parado. Chuva, giroflex e passeio usam recursos do motor. Na V07, o passeio anima a travessia de um pedestre de teste. A simulação do carro continua separada. [Plano de arte](../../ag/plano-visual.md) · [Frente do Claude](../../ag/claude-demo.md).
+Cena de inspeção em Godot 4.8, separada de `game/godot/`. A avenida é inventada. O carro de inspeção fica parado da V02 à V07. Chuva, giroflex e passeio usam recursos do motor. Na V07, o passeio anima a travessia de um pedestre de teste. Na [V08](#hatch-03-na-avenida-v08), o Hatch 03 usa a física do jogo em uma montagem descartável. [Plano de arte](../../ag/plano-visual.md) · [Frente do Claude](../../ag/claude-demo.md).
 
 ## Abrir
 
@@ -44,6 +44,25 @@ O programa busca os nove mapas listados em [materials.json](materials.json) e ve
 | Esc | Sai |
 
 A vista numérica interrompe os passeios. O giroflex alterna luzes. Para ver sem pulsação, use as capturas. A chuva pode demorar um instante para sumir depois de desligada.
+
+## Hatch 03 na avenida V08
+
+Com os [pré-requisitos da avenida dirigível](../../tools/avenue-drive/README.md), Node, Python 3.11+ e Godot 4.8 Forward+, abra `iniciar-v08.cmd` ou rode `python art/lab/motor/run.py` na raiz. A ponte Rust precisa estar compilada. Use `--build` para recompilá-la após uma atualização. A montagem em `generated/lab-v08/project/` é descartável e separada da V07. A ficha `v08.toml` só existe nessa cópia. Ela usa bitola 1,464 m, entre-eixos 2,490 m, raio 0,290 m e compressão limitada a 48 mm.
+
+Use WASD ou as setas, espaço para freio de mão, C para câmera e Home para reposição. J e L acionam as setas e K liga o pisca-alerta. Repita a tecla para cancelar. Q e E continuam reservadas às marchas. F1 muda o piso, F2 alterna dia e noite, F3 troca os postes e F4 retira a viatura. Para evitar a pulsação, abra com `--steady`. Esc sai.
+
+```powershell
+python art/lab/motor/run.py --smoke
+python art/cars/hatch-v3/fit.py
+python art/lab/motor/run.py --review --frames
+blender -b --factory-startup --python-exit-code 1 -P art/lab/encode.py -- --motor
+```
+
+O primeiro comando gera `generated/lab/hatch-road.glb` e testa o desvio, a curva, o giro, o curso, o esterço e as pinças sem janela. O segundo requer NumPy e gera `encaixe.json` na [pasta de evidência](../../ag/plano-visual.md#v08--veículo-de-demonstração-e-materiais-automotivos). Consulte o [mapa de C3](../../ag/references/carro.md#montagem-v08) antes de tentar integrar ao jogo.
+
+A revisão usa uma janela de 640 × 360 com render interno Full HD. Em `generated/lab/rounds/V08/`, `before/` traz quatro vistas do GLB de estúdio. Em `after/`, as mesmas vistas usam a versão de pista, com lente, luz, tinta e pose iguais. Há mais onze fotos na avenida. As quatro de sinalização forçam estados com o carro parado. No passeio, a física controla freio e ré e o roteiro aciona as setas. A visão do capô usa a câmera da instância.
+
+Use `--studio-only` ou `--street-only` para repetir só uma parte. Sem `--frames` a revisão grava apenas imagens. Com a opção, o Godot grava 360 JPEGs a 30 quadros por segundo na pasta `frames/`. O último comando codifica o vídeo sem áudio com Blender 5.3. Nesta rodada usamos FFmpeg e montamos `comparar.html` à parte com os PNG e o MP4. Mantenha os arquivos juntos.
 
 ## Noite Paulista V07
 

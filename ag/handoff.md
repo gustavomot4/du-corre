@@ -4,12 +4,16 @@
 
 ## Estado atual (2026-12-21)
 
-- **Fase 1 em andamento.** A fundação passou nos três sistemas. O hatch com carroceria provisória já roda no [circuito](../game/godot/tracks/circuit.tscn). No laboratório, as versões V05 a V07 aguardam avaliação visual. A biblioteca V05.1 está pronta.
+- **Fase 1 em andamento.** A fundação passou nos três sistemas. O hatch com carroceria provisória já roda no [circuito](../game/godot/tracks/circuit.tscn). No laboratório, as versões V05 a V08 aguardam avaliação visual. A V08 já usa a malha leve em uma montagem de teste. A biblioteca V05.1 está pronta.
 - **Repositório:** público no GitHub (D-025). Imagens de estudo dos carros em `art/cars/` ficam fora do git: são saída de script.
 - **Pasta:** `C:\Users\gusta\Desktop\game`, local, fora do OneDrive (D-024). Repositório git ligado a https://github.com/gustavomot4/du-corre (público, ramo `main`).
 - **Existe:** o cérebro (`docs/`), `AGENTS.md`, `.claude/CLAUDE.md`, `README.md`, `LICENSE` (GPL-3.0), `.gitignore`, o protótipo web do hatch em `art/cars/hatch-web/`, a fundação em `game/crates/` e `game/godot/`, a bancada em `tools/visual-bench/` e o laboratório em `art/lab/`.
 
 ## Última sessão
+
+- **Codex · Hatch 03 na avenida V08, 21/12.** [Rodar a bancada](../art/lab/README.md#hatch-03-na-avenida-v08) de `bdec506` com `python art/lab/motor/run.py`. [Contrato e fontes D-042](references/carro.md#montagem-v08). Malha de pista com 89.758 triângulos e 1.807.596 bytes. O GLB de estúdio permaneceu idêntico por SHA-256. A geometria confirma contato aos 80 mm. Só a montagem gerada usa os centros novos e 48 mm de compressão. Avaliar o curso antes de levar a C3.
+- **Swarm.** Três especialistas com modelo herdado e esforço alto cuidaram de malha e pivôs, acabamentos e prova de folga. O coordenador integrou a ponte, a cena, os testes, as imagens e o vídeo. A direção com a malha leve e a original passou a 120 Hz, com 50,1 km/h de pico, 2,69 m entre centros no desvio e desnível de 0,27 m na transversal. Passaram a V07 sem janela, seis testes do adaptador e nove da biblioteca.
+- **Evidência.** Windows, Godot 4.8 Forward+ e Iris Xe. Uma tentativa com uma variante do céu encerrou no driver Intel. A revisão com fundo de cor fixa passou inteira. Em `generated/lab/rounds/V08/`, há 19 PNG Full HD, comparação, relatório e 12 s de passeio sem áudio. Conferimos as imagens e 15 amostras do vídeo. A decodificação leu os 360 quadros. Os 30 quadros por segundo são do arquivo. A medição de desempenho segue a D-041.
 
 - **Claude · Três propostas de HUD aguardando escolha, 21/12.** [Lâmina, Copo e Cerco](../art/hud/README.md), em movimento sobre a V07 com a telemetria real do hatch. Página em `generated/hud-study/propostas-hud.html`. Contraste medido em cinco quadros (corte, faixa de pedestres, troca de marcha, frenagem e dia): o menor valor é 6,3:1. A medição achou o saldo em 2,4:1 sobre fachada clara, já corrigido. Captura repetida com telemetria idêntica. Escolha sem juízo externo (a avaliação cega do kit não foi feita). Falta testar em 4K, em tela ultralarga, com texto a 200 % e com simulação de daltonismo. **Referências (D-042):** kit-frontend 3.7.0, `DESIGN.md` e `tools/avenue-drive/`; o catálogo não tem referência de HUD, e o desenho é próprio.
 
@@ -98,10 +102,10 @@
 
 ## Próximo passo
 
-1. **Codex · Hatch 03 leve.** Validar o [encaixe](references/carro.md#encaixe-do-hatch-03-no-carro-dirigível) com o Claude antes de trocar a carroceria provisória. Preservar as rodas independentes e a câmera do capô. Na avenida, colher a avaliação da V07 e conferir o reflexo dos faróis e a transição das copas com o carro em movimento.
+1. **Codex · V08 para avaliação.** Rever o [encaixe](references/carro.md#montagem-v08) com o Claude antes de substituir a carroceria da produção. A etapa seguinte do [plano visual](plano-visual.md) é V09, clima, céu e horário.
 2. **Medição só em marcos (D-041).** O restante da C2 (oito chaves de diagnóstico, cenas V03 em diante) fica para a medição do fim da fase 1, com o carro na avenida.
-3. **Fundação e C3.** Fase 0 validada no CI e tema Vão aplicado ao Godot (D-039). Restam investigar o código 134 do `--import` em Linux/macOS, integrar a malha leve do Hatch 03 quando entregue pelo Codex e rodar a medição do fim da fase 1 (D-041).
-4. **Carro (C3), em andamento.** O dono dirige a versão simcade e diz se fecha o critério "dirigir é gostoso". O `Driver` já existe; falta a malha leve do Hatch 03 e, ao fim, a medição da fase 1 com o carro na avenida. Comparar com o exterior aceito antes de ampliar a frota. Ver [critérios da prova](../docs/carros.md).
+3. **Fundação e C3.** Fase 0 validada no CI e tema Vão aplicado ao Godot (D-039). Restam investigar o código 134 do `--import` em Linux/macOS, decidir o curso da suspensão e integrar a malha leve do Hatch 03 e rodar a medição do fim da fase 1 (D-041).
+4. **Carro (C3), em andamento.** O dono dirige a versão simcade e diz se fecha o critério "dirigir é gostoso". O `Driver` já existe; faltam a integração da malha de pista no jogo e a medição da fase 1 com o carro na avenida. Comparar com o exterior aceito antes de ampliar a frota. Ver [critérios da prova](../docs/carros.md).
 
 ## Em aberto
 
