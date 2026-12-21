@@ -19,7 +19,7 @@ Versão 1 · 20/12/2026 · Responsável pela arte e pela demonstração visual: 
 | V05 | Primeira versão para avaliação | [Arquitetura e comércio](../design/visual/lab/README.md#arquitetura-v05) com 32 lotes e revisão de dia e à noite. Medição pendente |
 | V06 a V16 | Planejadas | Dependem das entregas indicadas abaixo |
 
-A demonstração atual testa uma rua fictícia de cerca de 200 m. O quadro frontal cobre o trecho de maior detalhe. Os veículos ficam parados. A fundação do jogo já roda no Windows. A demo visual avança em paralelo e não substitui as provas de física, cidade ou desempenho.
+A demonstração atual testa uma rua fictícia de cerca de 200 m. O quadro frontal cobre o trecho de maior detalhe. Os veículos ficam parados. A fundação do jogo já passou no CI em Windows, Linux e macOS. A demo visual avança em paralelo e não substitui as provas de física, cidade ou desempenho.
 
 ## Como trabalhar em partes pequenas
 
