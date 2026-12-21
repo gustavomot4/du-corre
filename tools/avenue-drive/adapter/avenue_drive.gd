@@ -1,18 +1,29 @@
 # Non-invasive driving adapter for Codex's Paulista avenue (V02-V07).
 # Instantiates the chosen art/lab scene untouched, mutes its inspection hotkeys
 # so W/A/S/D/Space/C/B/M/R drive the car cleanly, replaces the static hero car
-# with the Rust/Jolt DcCar, and maps F1..F6 to live weather and lighting.
+# with the Rust/Jolt DcCar, and maps F1..F5 to live weather and lighting.
 extends Node3D
 
 const Colliders := preload("res://avenue_colliders.gd")
 const Smoke := preload("res://avenue_smoke.gd")
 const SURFACES := ["wet", "damp", "dry"]
 const SURFACE_LABELS := {
-	"wet": "chuva (aderência 68 %)",
-	"damp": "úmido (aderência 82 %)",
-	"dry": "seco (aderência 100 %)",
+	"wet": "CHUVA",
+	"damp": "PISTA ÚMIDA",
+	"dry": "PISTA SECA",
 }
-const LAMP_LABELS := {"mixed": "postes mistos", "led": "postes LED", "sodium": "postes sódio"}
+const LAMP_LABELS := {"mixed": "POSTES MISTOS", "led": "POSTES LED", "sodium": "POSTES DE SÓDIO"}
+const SHOP_LABELS := {
+	"open": "PADARIA ABERTA", "closing": "PADARIA FECHANDO", "closed": "PADARIA FECHADA"
+}
+const COMMANDS := [
+	["CHUVA, ÚMIDO, SECO", "F1", ""],
+	["NOITE E DIA", "F2", ""],
+	["POSTES", "F3", ""],
+	["VIATURA", "F4", ""],
+	["PADARIA", "F5", ""],
+	["VOLTAR AO INÍCIO", "HOME", ""],
+]
 const SHOP_MODES := ["open", "closing", "closed"]
 # Render layer of the car body, so its own tail glow lights the road but not
 # the bodywork (at full brake it used to wash the whole rear in flat red).
@@ -25,7 +36,6 @@ var colliders := Colliders.new()
 var _scene_path := "res://night.tscn"
 var _version_tag := "night"
 var _cache_dir := ""
-var _font_path := ""
 var _surface := "wet"
 var _lamps := "mixed"
 var _shop := "open"
@@ -40,7 +50,6 @@ var _diag := PackedStringArray()
 var _hero_headlights: Array[SpotLight3D] = []
 var _hero_taillights: Array[OmniLight3D] = []
 var _smoke: RefCounted
-var _base_help := ""
 var _wind_clock := 0.0
 var _walk_clock := 7.8
 var _walk_pause := 0.0
@@ -84,8 +93,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	match key.keycode:
-		KEY_ESCAPE:
-			get_tree().quit()
 		KEY_F1:
 			_cycle_surface()
 		KEY_F2:
@@ -96,10 +103,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			toggle_patrol()
 		KEY_F5:
 			_cycle_bakery()
-		KEY_F6:
-			var panel := _hud.get_node_or_null("HelpPanel") as Control
-			if panel != null:
-				panel.visible = not panel.visible
 		KEY_HOME:
 			respawn_car(START_POS)
 		KEY_F11:
@@ -119,7 +122,7 @@ func set_surface_state(state: String) -> void:
 		return
 	lab.call("set_surface", state)
 	colliders.apply_surface(state)
-	_refresh_help()
+	_hud.call("notify", SURFACE_LABELS[state])
 
 
 func cycle_lamps() -> void:
@@ -129,7 +132,7 @@ func cycle_lamps() -> void:
 	var current := String(lab.get("setting"))
 	var next := String(schemes[(schemes.find(current) + 1) % schemes.size()])
 	lab.call("configure", next, bool(lab.get("bakery_on")), bool(lab.get("patrol_on")))
-	_refresh_help()
+	_hud.call("notify", LAMP_LABELS.get(next, next))
 
 
 func toggle_patrol() -> void:
@@ -138,7 +141,7 @@ func toggle_patrol() -> void:
 	var next := not bool(lab.get("patrol_on"))
 	lab.call("configure", String(lab.get("setting")), bool(lab.get("bakery_on")), next)
 	colliders.set_patrol_enabled(next)
-	_refresh_help()
+	_hud.call("notify", "VIATURA NA ÁREA" if next else "SEM VIATURA")
 
 
 func respawn_car(at: Vector3) -> void:
@@ -164,8 +167,6 @@ func _apply_arg(key: String, val: String) -> void:
 			_version_tag = val
 		"cache":
 			_cache_dir = val
-		"font":
-			_font_path = val
 		"surface":
 			_surface = val
 		"lamps":
@@ -247,42 +248,26 @@ func _shield_car_from_tail_glow() -> void:
 		light.light_cull_mask &= ~CAR_LAYER
 
 
+# The map shows what the scene really has: the avenue, its cross-street and the
+# building lots Codex lays out (V05 on).
 func _setup_hud() -> void:
-	if not _font_path.is_empty() and FileAccess.file_exists(_font_path):
-		var font := FontFile.new()
-		if font.load_dynamic_font(_font_path) == OK:
-			var speed := _hud.get_node_or_null("Panel/Box/Readout/SpeedBox/Speed") as Label
-			var gear := _hud.get_node_or_null("Panel/Box/Readout/GearBox/Gear") as Label
-			if speed != null:
-				speed.add_theme_font_override("font", font)
-			if gear != null:
-				gear.add_theme_font_override("font", font)
-	var help := _hud.get_node_or_null("HelpPanel/Help") as Label
-	if help != null:
-		_base_help = help.text
-	_refresh_help()
-
-
-func _refresh_help() -> void:
-	var help := _hud.get_node_or_null("HelpPanel/Help") as Label
-	var panel := _hud.get_node_or_null("HelpPanel") as Control
-	if help == null:
-		return
-	var cond := String(lab.get("condition"))
-	var parts := PackedStringArray()
-	parts.append("Dia" if is_day() else "Noite")
-	parts.append(String(SURFACE_LABELS.get(cond, cond)))
-	if "setting" in lab:
-		var scheme := String(lab.get("setting"))
-		parts.append(String(LAMP_LABELS.get(scheme, scheme)))
-		parts.append("viatura ativa" if bool(lab.get("patrol_on")) else "sem viatura")
-	var avenue_keys := (
-		"F1: chuva/seco · F2: dia/noite · F3: postes · F4: viatura · F5: padaria"
-		+ " · F6: ajuda · Home: início"
-	)
-	help.text = _base_help + "\n" + avenue_keys + "\n[" + " · ".join(parts) + "]"
-	if panel != null:
-		panel.reset_size()
+	var streets := [
+		{
+			"points": PackedVector2Array([Vector2(0, 16), Vector2(0, -212)]),
+			"width": 14.0,
+			"main": true,
+			"name": "AV. PAULISTA",
+		},
+		{"points": PackedVector2Array([Vector2(-46, -30), Vector2(46, -30)]), "width": 12.0},
+	]
+	var blocks := []
+	var lots: Variant = lab.get("lots")
+	if lots is Array:
+		for lot: Array in lots:
+			var size := Vector2(float(lot[2]), float(lot[3]))
+			blocks.append(Rect2(Vector2(float(lot[0]), float(lot[1])) - size * 0.5, size))
+	_hud.call("set_streets", streets, blocks)
+	_hud.get_node("PauseMenu").set("extra_commands", COMMANDS)
 
 
 func _cycle_surface() -> void:
@@ -294,13 +279,13 @@ func _cycle_surface() -> void:
 func _toggle_day() -> void:
 	if lab.has_method("set_day"):
 		lab.call("set_day", not is_day())
-		_refresh_help()
+		_hud.call("notify", "DIA" if is_day() else "NOITE")
 
 
 func _cycle_bakery() -> void:
 	if "bakery_on" in lab and not bool(lab.get("bakery_on")):
 		lab.call("configure", String(lab.get("setting")), true, bool(lab.get("patrol_on")))
-		_refresh_help()
+		_hud.call("notify", "PADARIA ACESA")
 		return
 	var store: Node = lab.get("store")
 	if store == null or not lab.has_method("set_service"):
@@ -312,7 +297,9 @@ func _cycle_bakery() -> void:
 		lab.call("configure", String(lab.get("setting")), false, bool(lab.get("patrol_on")))
 	else:
 		lab.call("set_service", String(SHOP_MODES[(idx + 1) % SHOP_MODES.size()]))
-	_refresh_help()
+	var mode := String(store.get("mode"))
+	var lit := not ("bakery_on" in lab) or bool(lab.get("bakery_on"))
+	_hud.call("notify", SHOP_LABELS.get(mode, mode) if lit else "PADARIA APAGADA")
 
 
 func _sync_car_effects(delta: float) -> void:

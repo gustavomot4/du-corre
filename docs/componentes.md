@@ -23,8 +23,15 @@ Fase 0 em código. O que já existe:
 | Pista de teste | `game/godot/tracks/test_track.tscn` | Piso plano de 3 km com grade de 1 e 10 m, reta e círculo de 60 m em shader, usado nas provas de calibração | existe (fase 1) |
 | Circuito de teste | `game/godot/tracks/circuit.tscn` e `circuit_builder.gd` | Circuito fechado de 1,6 km gerado na carga (asfalto, zebras, taludes e colisão única), com subida a 15 m, descida, curva inclinada a 8°, grampo, "S", grama (`0.55`), paralelepípedo (`0.85`), trecho molhado (`0.60`), lombadas e pátio com slalom de cones e rampa | existe (fase 1) |
 | Avenida dirigível | `tools/avenue-drive/` | Monta um projeto temporário que põe o `DcCar` nas cenas V02 a V07 de `art/lab/`, com colisores e aderência conforme a chuva; `--smoke` prova sem janela | existe (fase 1) |
-| Estudo de HUD | `art/hud/` | Página com três propostas de painel sobre vídeo da avenida e telemetria real; `capture.py` grava, `build.py` monta | aguarda escolha |
-| Painel de direção | `game/godot/hud/driving_hud.tscn` e `driving_hud.gd` | Provisório, visual reprovado pelo dono. Velocidade e marcha com a fonte Du Corre Vão (quando gerada), modo de câmbio, barra de giro com alerta de corte e barras dos gatilhos/pedais; instanciado nas pistas | existe (fase 1) |
+| Estudo de HUD | `art/hud/` | Página com três propostas de painel sobre vídeo da avenida e telemetria real; `capture.py` grava, `build.py` monta | concluído (D-043) |
+| HUD de direção | `game/godot/hud/driving_hud.tscn` | Junta velocímetro, mapa, aviso curto (`notify`) e menu de pausa em qualquer pista. Recebe `car_path` e, se houver ruas, `streets_path` (nó com `map_streets()` e `map_blocks()`) ou `set_streets()`. Encaixa nos cantos em qualquer formato de janela (D-043) | existe (fase 1) |
+| Velocímetros | `game/godot/hud/gauges/` | `cup_gauge` (Copo, padrão), `blade_gauge` (Lâmina) e `closing_gauge` (Cerco), todos sobre `gauge.gd`. Leem só o `DriveState` e redesenham só o que mudou. Um novo entra em `GAUGES` e em `GameSettings.OPTIONS` | existe (fase 1) |
+| Mapa do HUD | `game/godot/hud/map/` | `street_map.gd` nos três visuais. `street_mesh.gd` transforma ruas e prédios reais em uma malha montada uma vez; o shader `streets.gdshader` a posiciona pelo carro. Serve para as ruas do OpenStreetMap | existe (fase 1) |
+| `GameSettings` | `game/godot/shared/settings/game_settings.gd` | Ajustes do jogador em `user://settings.cfg`, com opções válidas, padrão e sinal `changed`. `use()` troca o arquivo nos testes | existe (fase 1) |
+| Menu de pausa | `game/godot/menu/pause_menu.tscn` | Esc ou Start. Pausa, troca velocímetro, mapa e tamanho com o HUD à vista e lista os comandos (`extra_commands` por pista) | existe (fase 1) |
+| `MenuList` | `game/godot/shared/ui/menu_list.gd` | Lista de menu por teclado, controle e mouse, com a faixa de seleção da marca: `add_action` e `add_choice` | existe (fase 1) |
+| Desenho Vão | `game/godot/shared/ui/vao.gd` | Cores da noite, fonte `dc-vao` com reserva para o CI, texto com contorno escuro, brilho e camadas para telas desenhadas por código | existe (fase 1) |
+| Teste do HUD | `game/godot/tests/hud.gd` | Confere sem janela o padrão Copo, os nove pares, o menu por teclado e controle, o arquivo de ajustes e as peças dentro da tela | existe (fase 1) |
 | Tema do Godot | `game/godot/shared/theme/vao_theme.tres` | Superfícies, bordas, barra primária e cantos da direção Vão gerados a partir de `art/brand/DESIGN.md` (D-039) | existe (fase 1) |
 | Câmera de perseguição | `game/godot/camera/chase_camera.gd` | Segue a trajetória (vetor velocidade) nas derrapagens e acompanha rampas. Três distâncias e o capô (`dc_camera`), olhar em volta com o analógico direito ou o mouse e volta sozinha, olhar para trás (`dc_look_back`). Dinâmica: aproxima na frenagem forte, recua na aceleração, abre o campo de visão com a velocidade, inclina nas curvas e treme em alta, no piso áspero e nos trancos (`shake_scale = 0` desliga) | existe (fase 1) |
 | Vibração do controle | `game/godot/feedback/rumble.gd` | Motor leve com o pneu escorregando e o piso áspero, motor forte nos trancos (lombada, zebra, pouso, batida). `enabled` e `strength` para o futuro menu | existe (fase 1) |
@@ -42,7 +49,6 @@ Os componentes previstos, para que ninguém crie um segundo com outro nome:
 | Componente | Onde vai ficar | O que faz | Estado |
 |---|---|---|---|
 | `car.tscn` | `game/godot/cars/` | Cena base de qualquer carro: corpo, quatro rodas, luzes, som. Hoje há só o [hatch de teste](../game/godot/cars/test_hatch.tscn) | planejado (fase 1) |
-| `menu_list.tscn` | `game/godot/shared/ui/` | Lista de menu navegável por controle e teclado, com a faixa de seleção da marca | planejado |
 | Peça | `dados/parts/*.toml` | Uma peça é dado, não código: encaixe, modificadores, visual | planejado (fase 3) |
 
 ## Ferramentas e pipeline

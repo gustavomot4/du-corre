@@ -1,5 +1,5 @@
 # Headless 120 Hz integration check for the drivable Paulista avenue:
-# verifies 4-wheel contact, live wet/damp/dry grip updates (D-016), V07 lamp and
+# verifies the HUD map, 4-wheel contact, live wet/damp/dry grip updates (D-016), V07 lamp and
 # patrol toggles, an autopilot slalom past parked avenue cars, and a 90-degree
 # turn onto the 1.5 % sloped cross-street.
 extends RefCounted
@@ -54,6 +54,8 @@ func _step_settle() -> void:
 	_start_y = _car.global_position.y
 	if not _verify_environment_toggles():
 		return
+	if not _verify_map():
+		return
 	if not _start_slalom_route():
 		return
 	_phase = 1
@@ -95,6 +97,25 @@ func _verify_environment_toggles() -> bool:
 			if hidden_disabled == patrol_shape.disabled:
 				_fail("patrol collider did not toggle with patrol visibility")
 				return false
+	return true
+
+
+# The HUD's map must know the avenue by name and, from V05 on, its buildings.
+func _verify_map() -> bool:
+	var hud: Node = _host.get_node("Hud")
+	var map: Node = hud.get("map")
+	if map == null:
+		_fail("the HUD shows no map on the avenue")
+		return false
+	var title := String(map.call("street_at", Vector2(1.75, 2.0)))
+	if title != "AV. PAULISTA":
+		_fail("the map calls the avenue '%s'" % title)
+		return false
+	var lots: Variant = _host.get("lab").get("lots")
+	var expected: int = (lots as Array).size() if lots is Array else 0
+	if (hud.get("_blocks") as Array).size() != expected:
+		_fail("the map shows a different number of buildings than the scene")
+		return false
 	return true
 
 

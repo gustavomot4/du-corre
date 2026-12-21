@@ -11,6 +11,8 @@ const KERB_RAISE := 0.035
 
 @export var road_width := 10.0
 @export var kerb_width := 1.0
+## Paved areas the map shows beside the track (x, z, width, depth), metres.
+@export var map_areas: Array[Rect2] = []
 @export var road_material: Material
 @export var kerb_material: Material
 @export var embankment_material: Material
@@ -68,6 +70,19 @@ func route_points() -> PackedVector3Array:
 	for p in curve.get_baked_points():
 		points.append(to_global(p))
 	return points
+
+
+## The circuit as the HUD's map wants it. See hud/map/street_mesh.gd.
+func map_streets() -> Array:
+	var line := PackedVector2Array()
+	for p in route_points():
+		line.append(Vector2(p.x, p.z))
+	return [{"points": line, "width": road_width, "main": true, "closed": true}]
+
+
+## Paved areas beside the track, in world metres.
+func map_blocks() -> Array:
+	return map_areas
 
 
 func length() -> float:

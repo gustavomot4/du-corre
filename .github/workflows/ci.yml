@@ -143,3 +143,12 @@ jobs:
           cat camera.log
           grep -q '^OK: ' camera.log || { echo "camera test did not print OK"; exit 1; }
           exit "$status"
+
+      # HUD: default look, every gauge and map pair, pause menu, settings file.
+      - name: HUD test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/hud.log" --script res://tests/hud.gd || status=$?
+          cat hud.log
+          grep -q '^OK: ' hud.log || { echo "hud test did not print OK"; exit 1; }
+          exit "$status"

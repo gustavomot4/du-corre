@@ -15,10 +15,10 @@ LAB = ROOT / "art/lab"
 GAME = ROOT / "game"
 GODOT_GAME = GAME / "godot"
 CACHE = ROOT / "generated/lab"
-FONTS = ROOT / "generated/fonts"
 DRIVE_ROOT = ROOT / "generated/avenue-drive"
 PROJECT = DRIVE_ROOT / "project"
-PROJECT_NAME = "Du Corre | Noite Paulista"
+# Same name as the game, so both share the player's settings file.
+PROJECT_NAME = "Du Corre"
 
 DIAGNOSTIC_SWITCHES = (
     "no-drops",
@@ -31,15 +31,8 @@ DIAGNOSTIC_SWITCHES = (
     "no-glow",
 )
 
-GAME_ASSETS = (
-    "camera/chase_camera.gd",
-    "cars/car_lights.gd",
-    "cars/test_hatch.tscn",
-    "feedback/rumble.gd",
-    "hud/driving_hud.gd",
-    "hud/driving_hud.tscn",
-    "shared/theme/vao_theme.tres",
-)
+GAME_FOLDERS = ("camera", "cars", "feedback", "hud", "menu", "shared")
+GAME_SUFFIXES = (".gd", ".tscn", ".tres", ".gdshader")
 
 ADAPTER_FILES = (
     "avenue_colliders.gd",
@@ -174,7 +167,13 @@ def build_project() -> list[str]:
             shutil.copyfile(src, PROJECT / src.name)
             copied.append(src.name)
 
-    for rel_path in GAME_ASSETS:
+    game_files = sorted(
+        path.relative_to(GODOT_GAME).as_posix()
+        for folder in GAME_FOLDERS
+        for path in (GODOT_GAME / folder).rglob("*")
+        if path.suffix in GAME_SUFFIXES
+    )
+    for rel_path in game_files:
         dst = PROJECT / rel_path
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(GODOT_GAME / rel_path, dst)
@@ -250,12 +249,10 @@ def build_command(binary: str, args: argparse.Namespace) -> list[str]:
         else:
             cmd.extend(["--resolution", args.resolution])
 
-    font_file = FONTS / "dc-vao.ttf"
     user_args = [
         f"scene={SCENE_BY_FLAG[scene_key]}",
         f"version={scene_key}",
         f"cache={CACHE.as_posix()}/",
-        f"font={font_file.as_posix()}",
         f"surface={args.surface}",
         f"lamps={args.lamps}",
         f"shop={args.shop}",

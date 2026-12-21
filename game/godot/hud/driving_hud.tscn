@@ -1,121 +1,18 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://hud/driving_hud.gd" id="1_hud"]
-[ext_resource type="Theme" path="res://shared/theme/vao_theme.tres" id="2_theme"]
-
-[sub_resource type="StyleBoxFlat" id="Style_help_panel"]
-content_margin_left = 14.0
-content_margin_top = 10.0
-content_margin_right = 14.0
-content_margin_bottom = 10.0
-bg_color = Color(0.0667, 0.0784, 0.098, 0.78)
-border_width_left = 2
-border_color = Color(0.1843, 0.2, 0.2235, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="Style_brake_fill"]
-bg_color = Color(0.9569, 0.5725, 0.5294, 1)
+[ext_resource type="PackedScene" path="res://menu/pause_menu.tscn" id="2_menu"]
 
 [node name="DrivingHud" type="CanvasLayer"]
 script = ExtResource("1_hud")
 
-[node name="Panel" type="PanelContainer" parent="."]
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
+[node name="Frame" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -284.0
-offset_top = -156.0
-offset_right = -24.0
-offset_bottom = -24.0
-grow_horizontal = 0
-grow_vertical = 0
-theme = ExtResource("2_theme")
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
-[node name="Box" type="VBoxContainer" parent="Panel"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Readout" type="HBoxContainer" parent="Panel/Box"]
-layout_mode = 2
-alignment = 2
-
-[node name="GearBox" type="VBoxContainer" parent="Panel/Box/Readout"]
-layout_mode = 2
-size_flags_horizontal = 2
-theme_override_constants/separation = 0
-
-[node name="Gear" type="Label" parent="Panel/Box/Readout/GearBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.3843, 0.5961, 0.9333, 1)
-theme_override_font_sizes/font_size = 34
-text = "1"
-
-[node name="Mode" type="Label" parent="Panel/Box/Readout/GearBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.6157, 0.6471, 0.6941, 1)
-theme_override_font_sizes/font_size = 11
-text = "AUTO"
-
-[node name="SpeedBox" type="VBoxContainer" parent="Panel/Box/Readout"]
-layout_mode = 2
-theme_override_constants/separation = 0
-
-[node name="Speed" type="Label" parent="Panel/Box/Readout/SpeedBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 42
-text = "0"
-horizontal_alignment = 2
-
-[node name="Unit" type="Label" parent="Panel/Box/Readout/SpeedBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.6157, 0.6471, 0.6941, 1)
-theme_override_font_sizes/font_size = 11
-text = "KM/H"
-horizontal_alignment = 2
-
-[node name="Rpm" type="ProgressBar" parent="Panel/Box"]
-custom_minimum_size = Vector2(0, 10)
-layout_mode = 2
-max_value = 6400.0
-show_percentage = false
-
-[node name="Pedals" type="HBoxContainer" parent="Panel/Box"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Brake" type="ProgressBar" parent="Panel/Box/Pedals"]
-custom_minimum_size = Vector2(0, 5)
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_styles/fill = SubResource("Style_brake_fill")
-max_value = 1.0
-show_percentage = false
-
-[node name="Throttle" type="ProgressBar" parent="Panel/Box/Pedals"]
-custom_minimum_size = Vector2(0, 5)
-layout_mode = 2
-size_flags_horizontal = 3
-max_value = 1.0
-show_percentage = false
-
-[node name="HelpPanel" type="PanelContainer" parent="."]
-offset_left = 24.0
-offset_top = 20.0
-offset_right = 560.0
-offset_bottom = 128.0
-theme = ExtResource("2_theme")
-theme_override_styles/panel = SubResource("Style_help_panel")
-
-[node name="Help" type="Label" parent="HelpPanel"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.6157, 0.6471, 0.6941, 1)
-theme_override_font_sizes/font_size = 14
-text = "W/S ou gatilhos LT/RT: acelerar e frear (parado, freio dá ré)
-A/D ou analógico esq.: esterçar · Espaço ou A: freio de mão
-E/Q ou LB/RB: marchas · M ou X: câmbio auto/manual
-C ou Y: 3 câmeras e capô · B ou R3: olhar trás · R: endireitar"
+[node name="PauseMenu" parent="." instance=ExtResource("2_menu")]

@@ -1,0 +1,136 @@
+# Copo, the default speedometer: an add-on tach with a shift light, the part
+# people bolt to a tuned hatch, with the gear in a smaller pod beside it.
+extends "res://hud/gauges/gauge.gd"
+
+const POD := preload("res://hud/gauges/pod.gdshader")
+const NEEDLE := preload("res://hud/gauges/needle.gdshader")
+const CENTER := Vector2(1600, 800)
+const RADIUS := 224.0
+const RIM := 19.0
+const FACE := RADIUS - RIM
+const GEAR_CENTER := Vector2(1324, 922)
+const GEAR_RADIUS := 92.0
+const GEAR_RIM := 12.0
+const START := PI * 0.75
+const SWEEP := PI * 1.5
+const LAMP := CENTER + Vector2(-0.7071, -0.7071) * (RADIUS + 10.0)
+
+var _state: DriveState
+var _needle: ShaderMaterial
+var _gear: Control
+var _ticks: Control
+var _speed: Control
+var _lamp: Control
+var _dial_max := 0.0
+
+
+func _init() -> void:
+	_pod(GEAR_CENTER, GEAR_RADIUS, GEAR_RIM, false)
+	_gear = Vao.layer(self, _paint_gear)
+	_pod(GEAR_CENTER, GEAR_RADIUS, GEAR_RIM, true)
+	_pod(CENTER, RADIUS, RIM, false)
+	_ticks = Vao.layer(self, _paint_ticks)
+	_speed = Vao.layer(self, _paint_speed)
+	_needle = Vao.disc(self, NEEDLE, CENTER, FACE + 20.0)
+	_needle.set_shader_parameter("reach", FACE - 22.0)
+	Vao.layer(self, _paint_hub)
+	_pod(CENTER, RADIUS, RIM, true)
+	_lamp = Vao.layer(self, _paint_lamp)
+
+
+func _pod(at: Vector2, radius: float, rim: float, glass: bool) -> void:
+	var material := Vao.disc(self, POD, at, radius if glass else radius + 64.0)
+	material.set_shader_parameter("radius", radius)
+	material.set_shader_parameter("rim", rim)
+	material.set_shader_parameter("glass", glass)
+
+
+func _angle(rpm: float) -> float:
+	return START + SWEEP * clampf(rpm / _state.dial_max, 0.0, 1.0)
+
+
+func _move(state: DriveState) -> void:
+	_state = state
+	_needle.set_shader_parameter("angle", _angle(state.rpm))
+
+
+func _key(state: DriveState) -> Array:
+	return [state.kmh, state.gear, state.automatic, state.hot, snappedf(state.shift_flash, 0.1)]
+
+
+func _redraw(state: DriveState) -> void:
+	_gear.queue_redraw()
+	_speed.queue_redraw()
+	_lamp.queue_redraw()
+	if state.dial_max != _dial_max:
+		_dial_max = state.dial_max
+		_ticks.queue_redraw()
+
+
+func _paint_gear(on: Control) -> void:
+	if _state == null:
+		return
+	var flash := _state.shift_flash
+	var tone := Vao.SOFT.lerp(Color.WHITE, flash)
+	var center := HORIZONTAL_ALIGNMENT_CENTER
+	var at := GEAR_CENTER + Vector2(0, 43)
+	Vao.text(on, _state.gear, at, 124, tone, center, 0.35 + 0.5 * flash, Vao.PRIMARY)
+	if not _state.automatic:
+		Vao.text(on, "MANUAL", GEAR_CENTER + Vector2(0, 66), 19, Vao.INK, center)
+
+
+func _paint_ticks(on: Control) -> void:
+	if _state == null:
+		return
+	var red_from := _angle(_state.redline - 400.0)
+	on.draw_arc(
+		CENTER, FACE - 12.0, red_from, _angle(_state.dial_max), 40, Color("d3263c"), 14, true
+	)
+	var center := HORIZONTAL_ALIGNMENT_CENTER
+	for step in int(_state.dial_max / 250.0) + 1:
+		var rpm := step * 250.0
+		var ray := Vector2.from_angle(_angle(rpm))
+		var whole := step % 4 == 0
+		var long := 29.0 if whole else (20.0 if step % 2 == 0 else 14.0)
+		on.draw_line(
+			CENTER + ray * (FACE - 5.0),
+			CENTER + ray * (FACE - long),
+			Vao.INK if whole else Vao.MUTED,
+			5.0 if whole else 2.0,
+			true
+		)
+		if whole:
+			var tone := Vao.DANGER if rpm >= _state.redline - 400.0 else Vao.INK
+			var at := CENTER + ray * (FACE - 53.0) + Vector2(0, 15)
+			Vao.text(on, str(step / 4), at, 43, tone, center)
+	Vao.text(on, "RPM X1000", CENTER + Vector2(0, -54), 20, Vao.MUTED, center)
+
+
+func _paint_speed(on: Control) -> void:
+	if _state == null:
+		return
+	var center := HORIZONTAL_ALIGNMENT_CENTER
+	var at := CENTER + Vector2(0, 143)
+	Vao.text(on, str(_state.kmh), at, 122, Color("f2f5fa"), center, 0.3, Vao.PRIMARY)
+	Vao.text(on, "KM/H", CENTER + Vector2(0, 175), 24, Vao.MUTED, center)
+
+
+func _paint_hub(on: Control) -> void:
+	on.draw_circle(CENTER, 28.0, Color("0a0c10"), true, -1.0, true)
+	on.draw_circle(CENTER, 24.0, Color("1d2128"), true, -1.0, true)
+	Vao.glow(on, Rect2(CENTER - Vector2(30, 34), Vector2(44, 44)), Color("7c8696"))
+
+
+func _paint_lamp(on: Control) -> void:
+	if _state == null:
+		return
+	var lit := _state.hot
+	if lit:
+		Vao.glow(on, Rect2(LAMP - Vector2(110, 110), Vector2(220, 220)), Color("ff1136", 0.85))
+	else:
+		Vao.glow(on, Rect2(LAMP - Vector2(52, 46), Vector2(104, 104)), Color(0, 0, 0, 0.6))
+	on.draw_circle(LAMP, 34.0, Color("565f6d"), true, -1.0, true)
+	on.draw_circle(LAMP, 30.0, Color("14171c"), true, -1.0, true)
+	on.draw_circle(LAMP, 24.0, Color("ff1136") if lit else Color("2c0c10"), true, -1.0, true)
+	var shine := Rect2(LAMP - Vector2(24, 26), Vector2(36, 36))
+	Vao.glow(on, shine, Color("fff3ee") if lit else Color("a34a52", 0.8))

@@ -137,6 +137,7 @@ script = ExtResource("2_builder")
 road_material = SubResource("Mat_road")
 kerb_material = SubResource("Mat_kerb")
 embankment_material = SubResource("Mat_grass")
+map_areas = Array[Rect2]([Rect2(-96, -140, 90, 170)])
 
 [node name="StartLine" type="MeshInstance3D" parent="Track"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.053, 24)
@@ -246,6 +247,7 @@ target_path = NodePath("../Car")
 
 [node name="Hud" parent="." instance=ExtResource("5_hud")]
 car_path = NodePath("../Car")
+streets_path = NodePath("../Track")
 
 [node name="Rumble" type="Node" parent="."]
 script = ExtResource("99_rumble")

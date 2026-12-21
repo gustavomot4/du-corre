@@ -67,6 +67,9 @@ class AvenueDriveLauncherTests(unittest.TestCase):
         self.assertIn("night.gd", copied)
         self.assertIn("cars/test_hatch.tscn", copied)
         self.assertIn("avenue_drive.gd", copied)
+        # The HUD loads its looks, shaders and menu by path, so all must be there.
+        for name in ("hud/gauges/cup_gauge.gd", "hud/map/streets.gdshader", "menu/pause_menu.tscn"):
+            self.assertIn(name, copied)
         ext_list = (RUN.PROJECT / ".godot/extension_list.cfg").read_text(encoding="utf-8")
         self.assertEqual(ext_list.strip(), "res://dc.gdextension")
 

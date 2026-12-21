@@ -1,0 +1,132 @@
+# Vão drawing kit for screens drawn by code: the night tokens of
+# art/brand/DESIGN.md, the display font and a few antialiased helpers.
+extends RefCounted
+
+const INK := Color("e4e8ef")
+const MUTED := Color("9da5b1")
+const NIGHT := Color("111419")
+const PRIMARY := Color("6298ee")
+const ON_PRIMARY := Color("0c121a")
+const SOFT := Color("b1cfff")
+const DANGER := Color("f49287")
+const HOT := Color("ff3852")
+const SHADE := Color(0.031, 0.039, 0.055)
+## Design frame every code-drawn screen uses; the owner scales it to the window.
+const FRAME := Vector2(1920, 1080)
+## Lean of the brand's selection band, as a horizontal shear.
+const SLANT := 0.2
+
+## The font is generated (art/brand/gerar.py) and lives outside git, next to
+## the game or to the temporary avenue project. CI runs without it.
+const FONT_PATHS := [
+	"res://../../generated/fonts/dc-vao.ttf",
+	"res://../../fonts/dc-vao.ttf",
+]
+
+static var _font: Font
+static var _glow: GradientTexture2D
+
+
+static func font() -> Font:
+	if _font != null:
+		return _font
+	for path: String in FONT_PATHS:
+		var file := FontFile.new()
+		var full := ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(full) and file.load_dynamic_font(full) == OK:
+			_font = file
+			return _font
+	_font = ThemeDB.fallback_font
+	return _font
+
+
+static func width(value: String, size: int) -> float:
+	return font().get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+
+## Draws text with its baseline at `at`. `halo` is the strength of the dark
+## edge that keeps it readable over crosswalks, lit signs and daylight.
+static func text(
+	on: CanvasItem,
+	value: String,
+	at: Vector2,
+	size: int,
+	color: Color,
+	align := HORIZONTAL_ALIGNMENT_LEFT,
+	halo := 0.0,
+	halo_color := SHADE
+) -> void:
+	var start := at
+	if align == HORIZONTAL_ALIGNMENT_CENTER:
+		start.x -= width(value, size) * 0.5
+	elif align == HORIZONTAL_ALIGNMENT_RIGHT:
+		start.x -= width(value, size)
+	var left := HORIZONTAL_ALIGNMENT_LEFT
+	# Glyphs are rasterised at the size they reach on screen, not scaled up.
+	var sharp := maxf(on.get_global_transform().get_scale().y, 0.1)
+	if halo > 0.0:
+		for ring: Vector2 in [
+			Vector2(22, 0.10), Vector2(14, 0.16), Vector2(8, 0.3), Vector2(4, 0.5)
+		]:
+			var tone := Color(halo_color, ring.y * halo)
+			on.draw_string_outline(
+				font(), start, value, left, -1, size, int(ring.x), tone, 3, 0, 0, sharp
+			)
+	on.draw_string(font(), start, value, left, -1, size, color, 3, 0, 0, sharp)
+
+
+## Filled polygon with a soft one-pixel edge.
+static func fill(on: CanvasItem, points: PackedVector2Array, color: Color) -> void:
+	on.draw_colored_polygon(points, color)
+	var edge := points.duplicate()
+	edge.append(points[0])
+	on.draw_polyline(edge, color, 1.0, true)
+
+
+## Radial shade or glow, stretched into `area`, fading out before its edge.
+static func glow(on: CanvasItem, area: Rect2, color: Color) -> void:
+	on.draw_texture_rect(_glow_texture(), area, false, color)
+
+
+static func _glow_texture() -> GradientTexture2D:
+	if _glow == null:
+		var ramp := Gradient.new()
+		ramp.offsets = PackedFloat32Array([0.0, 0.35, 0.7, 1.0])
+		ramp.colors = PackedColorArray(
+			[Color.WHITE, Color(1, 1, 1, 0.62), Color(1, 1, 1, 0.16), Color(1, 1, 1, 0)]
+		)
+		_glow = GradientTexture2D.new()
+		_glow.gradient = ramp
+		_glow.fill = GradientTexture2D.FILL_RADIAL
+		_glow.fill_from = Vector2(0.5, 0.5)
+		_glow.fill_to = Vector2(1.0, 0.5)
+		_glow.width = 256
+		_glow.height = 256
+	return _glow
+
+
+## Child control that draws itself through `painter(layer)`. Splitting a gauge
+## in layers means only what changed is drawn again. The layer covers the whole
+## frame because Godot skips a control whose own rectangle is off screen, even
+## when what it draws is not.
+static func layer(parent: Node, painter: Callable) -> Control:
+	var node := Control.new()
+	node.size = FRAME
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	node.draw.connect(painter.bind(node))
+	parent.add_child(node)
+	return node
+
+
+## Square centred at `at` painted by a shader that reads pixels from the centre.
+static func disc(parent: Node, shader: Shader, at: Vector2, extent: float) -> ShaderMaterial:
+	var node := ColorRect.new()
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	node.position = at - Vector2(extent, extent)
+	node.size = Vector2(extent, extent) * 2.0
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("extent", extent)
+	node.material = material
+	parent.add_child(node)
+	return material

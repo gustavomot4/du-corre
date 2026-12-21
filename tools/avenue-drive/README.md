@@ -1,6 +1,6 @@
 # Avenida Paulista dirigível (`avenue-drive`)
 
-Monta um projeto Godot 4.8 temporário em `generated/avenue-drive/project/` (fora do Git) combinando a frente visual de `art/lab/` (V02 a V07) com o carro dirigível `DcCar` em Rust/Jolt, câmera dinâmica, vibração do controle, luzes de freio/ré e painel Vão de `game/godot/`, **sem alterar nenhum arquivo de `art/`** (D-035).
+Monta um projeto Godot 4.8 temporário em `generated/avenue-drive/project/` (fora do Git) combinando a frente visual de `art/lab/` (V02 a V07) com o carro dirigível `DcCar` em Rust/Jolt, câmera dinâmica, vibração do controle, luzes de freio/ré, HUD e menu de ajustes de `game/godot/`, **sem alterar nenhum arquivo de `art/`** (D-035).
 
 ## Como abrir e dirigir
 
@@ -26,7 +26,7 @@ Por padrão, abre a **Noite Paulista V07** (`night.tscn`) sob chuva (`dc_grip = 
 
 ## Controles na avenida
 
-Os atalhos de inspeção do laboratório (`A`, `S`, `D`, `Espaço`, `B`, `M`, `R`) ficam silenciados no modo dirigível para não conflitar com a condução; o clima e a iluminação da avenida passam para `F1`–`F6`:
+Os atalhos de inspeção do laboratório (`A`, `S`, `D`, `Espaço`, `B`, `M`, `R`) ficam silenciados no modo dirigível para não conflitar com a condução; o clima e a iluminação da avenida passam para `F1`–`F5`, com um aviso curto na tela. O mapa do HUD mostra a avenida, a transversal e os prédios que a cena tem:
 
 | Comando | Teclado | Controle |
 |---|---|---|
@@ -43,8 +43,8 @@ Os atalhos de inspeção do laboratório (`A`, `S`, `D`, `Espaço`, `B`, `M`, `R
 | Alternar postes mistos / LED / sódio (V07) | `F3` | — |
 | Mostrar / ocultar viatura e colisor (V07) | `F4` | — |
 | Alternar expediente e luz da padaria | `F5` | — |
-| Mostrar / ocultar quadro de ajuda | `F6` | — |
-| Tela cheia / sair | `F11` / `Esc` | — |
+| Pausa, ajustes do HUD, comandos e sair | `Esc` | `Start` |
+| Tela cheia | `F11` | — |
 
 ## Testes sem janela
 
@@ -53,4 +53,4 @@ python tools/avenue-drive/test_run.py
 python tools/avenue-drive/run.py --smoke
 ```
 
-O modo `--smoke` confere sem janela, a 120 Hz: apoio das quatro rodas, atualização de `dc_grip` entre chuva, pista úmida e pista seca (D-016), troca dos três esquemas de postes e do colisor da viatura na V07, slalom do `Autopilot` desviando dos carros estacionados na avenida e conversão de 90° à esquerda descendo a transversal com inclinação de 1,5 %.
+O modo `--smoke` confere sem janela, a 120 Hz: mapa do HUD com o nome da avenida e os prédios, apoio das quatro rodas, atualização de `dc_grip` entre chuva, pista úmida e pista seca (D-016), troca dos três esquemas de postes e do colisor da viatura na V07, slalom do `Autopilot` desviando dos carros estacionados na avenida e conversão de 90° à esquerda descendo a transversal com inclinação de 1,5 %.

@@ -1,0 +1,197 @@
+# Headless HUD test on the circuit: Copo is the default, every speedometer and
+# map pair follows the car, the pause menu changes and saves the choice, and a
+# damaged settings file falls back to the default.
+# Run: godot --headless --path godot --fixed-fps 120 --script res://tests/hud.gd
+extends SceneTree
+
+const TRACK := "res://tracks/circuit.tscn"
+const FILE := "user://hud_test_settings.cfg"
+const GameSettings := preload("res://shared/settings/game_settings.gd")
+
+var _car: RigidBody3D
+var _hud: CanvasLayer
+var _menu: CanvasLayer
+var _settings: RefCounted
+var _failures: Array[String] = []
+
+
+func _initialize() -> void:
+	if not ClassDB.class_exists("DcCar"):
+		_failures.append("class DcCar is not registered; was the extension built and imported?")
+		_finish()
+		return
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(FILE))
+	_settings = GameSettings.new(FILE)
+	GameSettings.use(_settings)
+	var track := (load(TRACK) as PackedScene).instantiate()
+	_car = track.get_node("Car") as RigidBody3D
+	_car.set("player_controlled", false)
+	_hud = track.get_node("Hud") as CanvasLayer
+	_menu = _hud.get_node("PauseMenu") as CanvasLayer
+	root.add_child(track)
+	_run()
+
+
+func _run() -> void:
+	await process_frame
+	_expect(_gauge_is("cup") and _map_style() == "cup", "Copo should be the default")
+	_car.call("set_controls", 1.0, 0.0, 0.0, 0.0)
+	for _i in 360:
+		await physics_frame
+	await _check_pairs()
+	_check_dial()
+	await _check_menu()
+	_check_windows()
+	_check_file()
+	_finish()
+
+
+func _check_pairs() -> void:
+	for speedometer: String in GameSettings.OPTIONS[GameSettings.SPEEDOMETER]:
+		for map: String in GameSettings.OPTIONS[GameSettings.MAP]:
+			_settings.call("choose", GameSettings.SPEEDOMETER, speedometer)
+			_settings.call("choose", GameSettings.MAP, map)
+			await process_frame
+			await process_frame
+			var pair := "%s + %s" % [speedometer, map]
+			_expect(_gauge_is(speedometer) and _map_style() == map, "%s was not shown" % pair)
+			var shown := int((_hud.get("_state") as RefCounted).get("kmh"))
+			var real := absf(float(_car.call("speed_kmh")))
+			_expect(shown > 20 and absf(shown - real) < 2.0, "%s shows %d km/h" % [pair, shown])
+
+
+func _check_dial() -> void:
+	var state: RefCounted = _hud.get("_state")
+	_expect(is_equal_approx(state.get("redline"), 6400.0), "redline should come from the spec")
+	_expect(is_equal_approx(state.get("dial_max"), 7000.0), "dial should end at 7000 rpm")
+	var map: Control = _hud.get("map")
+	map.call("setup", "cup", [_street("RUA A", 0.0), _street("RUA B", 40.0)], [], 0.0)
+	_expect(map.call("street_at", Vector2(3, 0)) == "RUA A", "street name under the car")
+	_expect(map.call("street_at", Vector2(39, 5)) == "RUA B", "nearest street name")
+	_expect(map.call("street_at", Vector2(20, 0)) == "", "no name away from the streets")
+
+
+func _street(title: String, x: float) -> Dictionary:
+	var line := PackedVector2Array([Vector2(x, -50), Vector2(x, 50)])
+	return {"points": line, "width": 10.0, "name": title}
+
+
+func _check_menu() -> void:
+	_settings.call("choose", GameSettings.SPEEDOMETER, "cup")
+	_settings.call("choose", GameSettings.MAP, "cup")
+	await _press_joypad(JOY_BUTTON_START)
+	_expect(_menu.visible and paused, "Start should open the menu and stop the game")
+	await _press_joypad(JOY_BUTTON_START)
+	_expect(not _menu.visible and not paused, "Start should also close it")
+	await _press_key(KEY_ESCAPE)
+	_expect(_menu.visible and paused, "Esc should open the menu and stop the game")
+	await _press("ui_down")
+	await _press("ui_right")
+	_expect(_gauge_is("blade"), "right on the second row should pick the next speedometer")
+	await _press("ui_left")
+	await _press("ui_left")
+	_expect(_gauge_is("closing"), "left should wrap around")
+	await _press("ui_down")
+	await _press("ui_accept")
+	_expect(_map_style() == "blade", "confirm on the map row should pick the next map")
+	await _press("ui_down")
+	await _press("ui_down")
+	await _press_joypad(JOY_BUTTON_A)
+	_expect(_menu.get("_commands_open"), "A should open the commands page")
+	await _press_key(KEY_ESCAPE)
+	_expect(_menu.visible and not _menu.get("_commands_open"), "Esc should leave only the page")
+	await _press_joypad(JOY_BUTTON_B)
+	_expect(not _menu.visible and not paused, "B should go back to driving")
+
+
+func _check_windows() -> void:
+	var window := Vector2(root.get_visible_rect().size)
+	for id: String in GameSettings.OPTIONS[GameSettings.SPEEDOMETER]:
+		for large: String in GameSettings.OPTIONS[GameSettings.SIZE]:
+			_settings.call("choose", GameSettings.SPEEDOMETER, id)
+			_settings.call("choose", GameSettings.SIZE, large)
+			var gauge: Control = _hud.get("gauge")
+			var end := gauge.position.y + 1080.0 * gauge.scale.y
+			_expect(absf(end - window.y) < 0.5, "%s %s should sit on the bottom" % [id, large])
+			_expect(_all_on_screen(gauge), "%s %s has parts Godot would skip" % [id, large])
+			_expect(_all_on_screen(_hud.get("map")), "%s map has parts Godot would skip" % large)
+
+
+# A control whose own rectangle is off screen is never drawn, whatever it paints.
+func _all_on_screen(node: Node) -> bool:
+	if node is Control and not node is ColorRect:
+		var area := (node as Control).get_global_rect()
+		if not area.has_area() or not root.get_visible_rect().intersects(area):
+			return false
+	for child in node.get_children():
+		if not _all_on_screen(child):
+			return false
+	return true
+
+
+func _check_file() -> void:
+	_expect(not _settings.call("choose", GameSettings.MAP, "nope"), "unknown ids are refused")
+	_settings.call("choose", GameSettings.MAP, "closing")
+	var again := GameSettings.new(FILE)
+	_expect(again.value(GameSettings.MAP) == "closing", "the choice should survive a restart")
+	var file := ConfigFile.new()
+	file.set_value("hud", "map", 42)
+	file.save(FILE)
+	_expect(GameSettings.new(FILE).value(GameSettings.MAP) == "cup", "bad values use the default")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(FILE))
+
+
+func _gauge_is(id: String) -> bool:
+	var script: Script = (_hud.get("gauge") as Node).get_script()
+	return script.resource_path.get_file() == id + "_gauge.gd"
+
+
+func _map_style() -> String:
+	var map: Variant = _hud.get("map")
+	return "" if map == null else String((map as Node).get("style"))
+
+
+func _press_key(code: Key) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = down
+		await _send(event)
+
+
+func _press_joypad(button: JoyButton) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = down
+		await _send(event)
+
+
+# A real input event, so focus and handling work as with a keyboard.
+func _press(action: String) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventAction.new()
+		event.action = action
+		event.pressed = down
+		await _send(event)
+
+
+func _send(event: InputEvent) -> void:
+	Input.parse_input_event(event)
+	await process_frame
+	await process_frame
+
+
+func _expect(ok: bool, reason: String) -> void:
+	if not ok:
+		_failures.append(reason)
+
+
+func _finish() -> void:
+	if _failures.is_empty():
+		print("OK: HUD defaults to Copo, 9 pairs follow the car, menu and settings file work")
+	else:
+		for reason in _failures:
+			print("FAIL: " + reason)
+	quit(0 if _failures.is_empty() else 1)

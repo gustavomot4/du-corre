@@ -82,7 +82,7 @@ components:
 
 **O que se repete:** a letra Du Corre Vão em títulos, menu e números grandes; o azul de seleção; o vermelho só como luz e perigo.
 
-**O que varia por superfície:** a tela inicial e as vitrines (garagem, mapa) usam a luz de giroflex; o HUD e os menus de ajuste usam a superfície lisa, sem efeito.
+**O que varia por superfície:** a tela inicial e as vitrines (garagem, mapa) usam a luz de giroflex; os menus de ajuste usam a superfície lisa, sem efeito. O HUD de direção é instrumento de carro e pode ter brilho próprio (D-043): ponteiro, shift light e ponta da barra. O brilho marca giro e troca de marcha, nunca enfeita.
 
 ## Colors
 
@@ -124,6 +124,7 @@ Canto vivo nos controles (0 px) e quase vivo nas superfícies (4 px). A faixa de
 
 - **Item de menu:** Du Corre Vão; selecionado, faixa `primary` inclinada com texto `on-primary` e seta. O foco de teclado acrescenta um contorno claro.
 - **Aviso:** superfície com borda inteira, ícone e texto; cor de situação sempre com rótulo escrito.
+- **HUD de direção (D-043):** Copo é o padrão; Lâmina e Cerco são ajustes do jogador. Os números ficam sobre fundo escuro próprio, nunca direto na cena. O corte de giro se lê pela posição, não só pelo vermelho. Só mostra dado que o jogo tem: sem saldo nem nome de rua inventados. Código em `game/godot/hud/`.
 - **Saldo:** "R$" e o valor, em Du Corre Vão.
 
 ## Do's and Don'ts
