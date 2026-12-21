@@ -7,6 +7,10 @@ uniform vec3 sources[14];
 uniform vec3 radiance[14];
 uniform float pulse_a = 1.0;
 uniform float pulse_b = 1.0;
+// Distância da esquina até o eixo dos rebaixos. A V02 conserva o valor original.
+uniform float crossing_offset = 2.05;
+uniform bool parked_contact = false;
+uniform vec2 parked[4];
 varying vec3 world;
 varying float upward;
 
@@ -104,7 +108,7 @@ void fragment() {
     float stripes = band(separator+jitter,.073,pixel.x)*dash;
     stripes *= step(1.0,edge)*step(lane.y > 0.0 ? 5.39 : 4.9,approach);
     float zebra = band(mod(lane.x,1.0)-.5+jitter,.275,pixel.x);
-    zebra *= band(approach-2.05,1.65,pixel.y)*step(.32,edge);
+    zebra *= band(approach-crossing_offset,1.65,pixel.y)*step(.32,edge);
     float stop_line = band(lane.y-junction-5.2+jitter,.19,pixel.y)*step(.35,edge);
     float marking = max(max(stripes,zebra),stop_line)*horizontal;
 
@@ -145,6 +149,22 @@ void fragment() {
     NORMAL_MAP = bump;
     NORMAL_MAP_DEPTH = mix(.69,.23,film)*(1.0-.82*pool)*(1.0-.3*paint-.22*repaired);
     SPECULAR = mix(.5,.4,pool);
+    // A luz da barra não atravessa a carroceria. A V03 projeta os quatro
+    // carros estáticos no asfalto, com uma penumbra mais curta nos pneus.
+    float transmission = 1.0;
+    if (parked_contact && abs(p.x) < 7.6) {
+        for (int i = 0; i < 4; i++) {
+            vec2 delta = p - parked[i];
+            vec2 local = i == 3 ? delta.yx : delta;
+            float body = repair_distance(local,vec2(0.,.09),vec2(.76,1.73));
+            vec2 axle = abs(local-vec2(0.,.095)) - vec2(.69,1.245);
+            float tires_contact = length(axle * vec2(1.18,1.));
+            transmission *= mix(.10,1.,smoothstep(-.23,.27,body))
+                            * mix(.05,1.,smoothstep(.06,.24,tires_contact));
+        }
+        ALBEDO *= transmission;
+        SPECULAR *= transmission;
+    }
     // Reflexo aproximado das luminárias sobre a película, inclusive fora do quadro.
     // A direção depende da câmera, e o relevo fragmenta os brilhos no asfalto.
     if (film > .01) {
@@ -166,6 +186,6 @@ void fragment() {
         // O próprio hatch bloqueia a contribuição dos postes junto às rodas.
         float clearance = max(abs(p.x-1.75)-.83, abs(p.y)-1.94);
         float visibility = smoothstep(.0,.42,clearance);
-        EMISSION = reflected * visibility * film*film * (.42+pool*.92) * (1.-paint*.55);
+        EMISSION = transmission * reflected * visibility * film*film * (.42+pool*.92) * (1.-paint*.55);
     }
 }

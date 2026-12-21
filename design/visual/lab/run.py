@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 from urllib.request import urlopen
@@ -50,18 +51,33 @@ def engine():
     return str(TOOLS / (NAME + "_console.exe"))
 
 
+SWITCHES = ("no-drops", "dry-floor", "no-volfog", "no-shadows", "no-trees", "no-traffic", "no-ssao", "no-glow")
+VIEWS = ("chase", "street", "shop", "near", "far", "junction", "right", "left", "garage")
+REVIEW = CACHE / "rodadas/V03/depois"
+
+
 def main():
     parser = argparse.ArgumentParser()
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--capture", action="store_true")
     modes.add_argument("--smoke", action="store_true")
     modes.add_argument("--prepare", action="store_true")
-    parser.add_argument("--view", choices=("chase", "street", "shop", "near", "far", "junction"), default="chase")
+    modes.add_argument("--review", action="store_true", help="Capturar a rodada V03 em uma única janela pequena.")
+    parser.add_argument("--frames", action="store_true", help="Incluir o passeio da esquina a 30 quadros/s em --review.")
+    parser.add_argument("--baseline", action="store_true", help="Usar a cena de referência V02.")
+    parser.add_argument("--view", choices=VIEWS, default="chase")
     parser.add_argument("--surface", choices=("dry", "damp", "wet"), default="wet")
     parser.add_argument("--ssr", action="store_true")
+    parser.add_argument("--diagnostic", action="append", choices=SWITCHES, default=[])
     args = parser.parse_args()
-    if args.smoke and (args.view != "chase" or args.surface != "wet" or args.ssr):
-        parser.error("Use --smoke sem opções de cena.")
+    if args.diagnostic and (args.review or args.capture or args.prepare):
+        parser.error("Use --diagnostic na cena interativa ou com --smoke.")
+    if args.frames and not args.review:
+        parser.error("Use --frames em conjunto com --review.")
+    if args.baseline and (args.review or args.view not in VIEWS[:6]):
+        parser.error("A cena de referência tem seis vistas e não oferece --review.")
+    if (args.smoke or args.review) and (args.view != "chase" or args.surface != "wet" or args.ssr):
+        parser.error("Use --smoke ou --review sem opções de cena.")
     for folder in (TOOLS, ASSETS):
         folder.mkdir(parents=True, exist_ok=True)
     binary = engine()
@@ -73,30 +89,60 @@ def main():
     shutil.copyfile(HATCH, CACHE / "hatch.glb")
     if args.prepare:
         return
-    options = [binary, "--path", str(HERE), "--resolution", "1920x1080" if args.capture else "1280x720"]
-    if args.capture:
-        options.extend(["--borderless", "--position", "0,0", "--fixed-fps", "60", "--quit-after", "100"])
+    options = [binary, "--path", str(HERE)]
+    if args.baseline:
+        options.append("res://lab.tscn")
     if args.smoke:
-        options.extend(["--quit-after", "1500"])
-    options.extend(["--", args.view, args.surface])
+        options.extend(["--headless", "--fixed-fps", "60", "--quit-after", "1500"])
+    else:
+        options.extend(["--resolution", "640x360" if args.review or args.capture else "1280x720"])
+    if args.capture or args.review:
+        limit = 3000 if args.frames else 2250 if args.review else 1750
+        options.extend(["--fixed-fps", "30" if args.frames else "60", "--quit-after", str(limit)])
+    options.extend(["--", args.view, args.surface, *args.diagnostic])
     if args.ssr:
         options.append("ssr")
     if args.smoke:
         options.append("smoke")
-    if args.capture:
+    if args.capture or args.review:
         options.append("capture")
-    suffix = "" if args.surface == "wet" else "-" + args.surface
-    result = CACHE / (args.view + suffix + ("-ssr" if args.ssr else "") + ".png")
-    previous = result.stat().st_mtime_ns if result.exists() else None
-    if args.smoke:
-        test = subprocess.run(options, check=True, timeout=90, capture_output=True)
-        print(test.stdout.decode("mbcs" if sys.platform == "win32" else "utf8", "replace").strip())
-        if b"OK:" not in test.stdout or b"ERROR" in test.stderr:
-            raise RuntimeError(test.stderr.decode("utf8", "replace"))
+    if args.review:
+        options.append("review")
+        if args.frames:
+            options.append("frames")
+        REVIEW.mkdir(parents=True, exist_ok=True)
+        extras = [f"{side}-{tag}" for side in ("right", "left") for tag in ("curve", "grade")]
+        results = [REVIEW / f"{name}.png" for name in (*VIEWS, *extras)]
+    elif args.capture:
+        suffix = "" if args.surface == "wet" else "-" + args.surface
+        results = [CACHE / (args.view + suffix + ("-ssr" if args.ssr else "") + ".png")]
+    else:
+        results = []
+    if not (args.smoke or results):
+        subprocess.run(options, check=True)
         return
-    subprocess.run(options, check=True, timeout=125 if args.capture else None)
-    if args.capture and result.stat().st_mtime_ns == previous:
-        raise RuntimeError("A captura não foi atualizada.")
+    if args.frames:
+        results.extend(REVIEW.parent / "quadros" / f"{i:03}.jpg" for i in range(360))
+    previous = {path: path.stat().st_mtime_ns if path.exists() else None for path in results}
+    test = subprocess.run(options, timeout=240 if args.review else 125, capture_output=True)
+    log = test.stdout + test.stderr
+    print(log.decode("mbcs" if sys.platform == "win32" else "utf8", "replace").replace("\r", "").strip())
+    test.check_returncode()
+    if b"ERROR" in log or (args.smoke and b"OK:" not in test.stdout):
+        raise RuntimeError("O Godot relatou erro ou o teste ficou incompleto.")
+    if args.smoke and not args.baseline and not args.diagnostic:
+        from plan import draw
+        draw(REVIEW.parent)
+    for path, old_time in previous.items():
+        if not path.is_file() or path.stat().st_mtime_ns == old_time:
+            raise RuntimeError(f"A captura não foi atualizada: {path}")
+        with path.open("rb") as frame:
+            if path.suffix == ".jpg":
+                frame.seek(-2, 2)
+                if frame.read(2) != b"\xff\xd9":
+                    raise RuntimeError(f"Quadro incompleto: {path}")
+            elif struct.unpack(">II", frame.read(24)[16:24]) != (1920, 1080):
+                raise RuntimeError(f"Resolução incorreta: {path}")
 
 
 if __name__ == "__main__":

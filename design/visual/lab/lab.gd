@@ -4,9 +4,10 @@ const COLD := Color("c2ddff")
 const WARM := Color("ffac58")
 const RED := Color("ff1025")
 const BLUE := Color("155aff")
-const VIEWS := ["chase", "street", "shop", "near", "far", "junction"]
+var views := ["chase", "street", "shop", "near", "far", "junction"]
 const ROAD_STATES := {"dry": 0.0, "damp": 0.45, "wet": 0.85}
 var condition := "wet"
+var switches := OS.get_cmdline_user_args()
 var environment_settings := Environment.new()
 var cache := ProjectSettings.globalize_path("res://../../../gerado/lab/")
 var camera := Camera3D.new()
@@ -15,6 +16,7 @@ var groups := {}
 var rng := RandomNumberGenerator.new()
 var source_positions := PackedVector3Array()
 var source_colors := PackedVector3Array()
+var traffic_centers := PackedVector2Array()
 var flashers: Array[OmniLight3D] = []
 var weather := GPUParticles3D.new()
 var view := 0
@@ -96,16 +98,16 @@ func environment():
 	env.ambient_light_energy = .32
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.08
-	env.glow_enabled = true
+	env.glow_enabled = not switches.has("no-glow")
 	env.glow_intensity = .44
 	env.glow_hdr_threshold = 1.0
-	env.ssao_enabled = true
+	env.ssao_enabled = not switches.has("no-ssao")
 	env.ssr_enabled = false
 	env.ssr_max_steps = 72
 	env.fog_enabled = true
 	env.fog_density = .005
 	env.fog_light_color = Color("323846")
-	env.volumetric_fog_enabled = true
+	env.volumetric_fog_enabled = not switches.has("no-volfog")
 	env.volumetric_fog_density = .014
 	env.volumetric_fog_length = 90
 	env.volumetric_fog_ambient_inject = .12
@@ -116,6 +118,37 @@ func environment():
 	add_child(camera)
 	camera.fov = 45
 	camera.far = 300
+
+# A bancada de desempenho ainda carrega esta cena sem os módulos V03.
+func build_pavement(wall: StandardMaterial3D):
+	for side in [-1,1]:
+		box(road,side*27.,-.064,-30,40,.125,12)
+	var pavement := masonry("pavement_02",2.12)
+	for s in [-1,1]:
+		for section in [[-12,24],[36,210]]:
+			var start: int = section[0]
+			var end: int = section[1]
+			box(pavement,s*9,.07,-(start+end)*.5,4,.14,end-start)
+			for k in range(start,end):
+				box(wall,s*7.07,.09,-k-.5,.16,.18,.988)
+
+func railings(iron: Material):
+	# Gradil baixo no bordo esquerdo e balizadores da via.
+	for j in range(-3,22):
+		box(iron,-7.22,.62,-j,.068,.94,.068)
+		for k in 5:
+			box(iron,-7.22,.62,-j-k*.2,.026,.76,.026)
+	for h in [.29,1.03]:
+		box(iron,-7.22,h,-9.45,.06,.07,25.)
+
+func lot_span(k: int) -> Vector2:
+	return Vector2(k,12)
+
+func pole_z(side: int, n: int) -> float:
+	return -n*21. + (3. if side==1 else -6.)
+
+func signal_offset() -> float:
+	return 7.3
 
 func street():
 	road.shader = preload("res://wet.gdshader")
@@ -128,15 +161,13 @@ func street():
 	ground.mesh = surface
 	ground.position.z = -100
 	add_child(ground)
-	for side in [-1,1]:
-		box(road,side*27.,-.064,-30,40,.125,12)
 	var probe := ReflectionProbe.new()
 	probe.position = Vector3(1.75,2.35,0)
 	probe.size = Vector3(22,12,30)
 	probe.box_projection = true
 	add_child(probe)
-	var pavement := masonry("pavement_02",2.12)
 	var wall := masonry("concrete_wall_004",2.)
+	build_pavement(wall)
 	var iron := material(Color("232934"))
 	var dark := material(Color("111824"))
 	var shutter := material(Color("48505a"))
@@ -147,44 +178,48 @@ func street():
 		for section in [[-12,24],[36,210]]:
 			var start: int = section[0]
 			var end: int = section[1]
-			box(pavement,s*9,.07,-(start+end)*.5,4,.14,end-start)
-			for k in range(start,end):
-				box(wall,s*7.07,.09,-k-.5,.16,.18,.988)
 			for k in range(start,end-10,12):
 				var floors := rng.randi_range(4,19)
 				var edge: float = s*(11.+rng.randf_range(0,.55))
-				box(wall,edge+s*6,1.5*floors,-k-6,12,3*floors,11.98)
+				var lot := lot_span(k)
+				var center := -lot.x - lot.y*.5
+				box(wall,edge+s*6,1.5*floors,center,12,3*floors,lot.y-.02)
 				for floor_id in range(1,floors):
 					var height := 3.*floor_id+.54
-					box(frame,edge-s*.14,height,-k-6,.35,.13,12)
+					box(frame,edge-s*.14,height,center,.35,.13,lot.y)
 					for j in 5:
-						var z := -k-1.2-j*2.4
+						var z := -lot.x-1.2-j*2.4
 						var pane: Material = lit[rng.randi_range(0,2)] if rng.randf()<.19 else dark
+						# Manter a sequência de sorteios fora das esquinas.
+						if (j+1)*2.4 > lot.y:
+							continue
 						box(pane,edge-s*.05,height+1.31,z,.12,1.68,1.55)
 						box(iron,edge-s*.15,height+1.31,z,.075,1.7,.062)
 						if j%3==0:
 							box(wall,edge-s*.39,height+.4,z,.8,.73,1.95)
-				for j in 3:
-					var z := -k-2.-j*4.
+				for j in int(lot.y/4):
+					var z := -lot.x-2.-j*4.
 					box(iron,edge-s*.12,1.54,z,.32,2.92,3.85)
 					for slat in 29:
 						box(shutter,edge-s*.29,.24+slat*.096,z,.07,.087,3.72)
 					box(wall,edge-s*.54,3.21,z,1.12,.22,4)
 		for n in range(10):
-			var z: float = -n*21. + (3. if s==1 else -6.)
+			var z := pole_z(s,n)
+			var step := (z - pole_z(s,n+1)) / 14.
 			box(wall,s*7.48,4,z,.21,8,.21)
 			box(iron,s*6,7.98,z,3,.105,.105)
 			box(led,s*4.6,7.91,z,.93,.07,.31)
 			var lamp := light(Vector3(s*4.6,7.64,z), COLD if n%4!=3 else WARM,9.,14.)
-			lamp.shadow_enabled = n<2
+			lamp.shadow_enabled = n<2 and not switches.has("no-shadows")
 			if n < 3:
 				reflector(lamp.position, COLD, .59)
 			for wire in 6:
 				for j in 14:
 					var phase := PI*(j+.5)/14.
-					box(iron,s*(7.48+.055*wire),5.34+wire*.166-.64*sin(phase),z-1.5*j-.75,.034,.034,1.52,Basis(Vector3.RIGHT,-.096*cos(phase)))
-		box(iron,7.3*s,2.95,-23.8,.14,5.9,.14)
-		box(iron,4.85*s,5.85,-23.8,5.05,.1,.1)
+					box(iron,s*(7.48+.055*wire),5.34+wire*.166-.64*sin(phase),z-step*(j+.5),.034,.034,step+.02,Basis(Vector3.RIGHT,-.144/step*cos(phase)))
+		var offset := signal_offset()
+		box(iron,offset*s,2.95,-23.8,.14,5.9,.14)
+		box(iron,(offset+2.4)*.5*s,5.85,-23.8,offset-2.25,.1,.1)
 		box(dark,2.44*s,5.26,-23.8,.46,1.16,.28)
 		var lens := CylinderMesh.new()
 		lens.top_radius = .15
@@ -198,13 +233,7 @@ func street():
 		add_child(signal_lens)
 		reflector(signal_lens.position,Color("00ffac"),.48)
 		light(signal_lens.position+Vector3.BACK*.2,Color("00ffaa"),1.5,6.5)
-	# Gradil baixo no bordo esquerdo e balizadores da via.
-	for j in range(-3,22):
-		box(iron,-7.22,.62,-j,.068,.94,.068)
-		for k in 5:
-			box(iron,-7.22,.62,-j-k*.2,.026,.76,.026)
-	for h in [.29,1.03]:
-		box(iron,-7.22,h,-9.45,.06,.07,25.)
+	railings(iron)
 	for z in [-4.,-12.,-20.,-42.,-50.,-58.]:
 		for x in [-3.5,0.,3.5]:
 			box(frame,x,.015,z,.115,.03,.082)
@@ -284,6 +313,9 @@ func branch(a: Vector3,b: Vector3,diameter: float,m: Material):
 	part.basis = Basis(Quaternion(Vector3.UP,(b-a).normalized()))
 	add_child(part)
 
+func tree_origins() -> Array:
+	return [Vector3(-8,0,-5),Vector3(-8,0,-16),Vector3(8,0,-19),Vector3(-8,0,-40),Vector3(8,0,-43),Vector3(8,0,-62)]
+
 func trees():
 	var bark := material(Color("392d24"))
 	var green := material(Color("324627"))
@@ -295,7 +327,7 @@ func trees():
 	leaf.generate_normals()
 	leaf.set_material(green)
 	var foliage := leaf.commit()
-	for origin in [Vector3(-8,0,-5),Vector3(-8,0,-16),Vector3(8,0,-19),Vector3(-8,0,-40),Vector3(8,0,-43),Vector3(8,0,-62)]:
+	for origin in tree_origins():
 		var fork: Vector3 = origin+Vector3(.12,3.25,.1)
 		branch(origin,fork,.49,bark)
 		var canopy := MultiMesh.new()
@@ -341,10 +373,13 @@ func vehicles():
 				m.albedo_color = Color("0a1622")
 				m.roughness = .12
 	for pos in [Vector3(-1.75,0,-16),Vector3(1.75,0,-54),Vector3(-4.9,0,-73),Vector3(5.2,0,-30)]:
+		if switches.has("no-traffic"):
+			break
 		var other := model.duplicate()
 		other.position = pos
 		other.rotation.y = PI*.5 if pos.x<5 else PI
 		add_child(other)
+		traffic_centers.append(Vector2(pos.x,pos.z))
 	model.position.x = 1.75
 	model.rotation.y = PI*.5
 	add_child(model)
@@ -355,10 +390,11 @@ func vehicles():
 	plate.pixel_size = .00084
 	add_child(plate)
 	for side in [-1,1]:
-		var color := BLUE if side>0 else RED
-		var m := material(color,11.)
-		box(m,5.2,1.54,-30+side*.34,.3,.13,.64)
-		flashers.append(light(Vector3(5.18+side*.59,1.79,-30+side*.54),color,14.,9.))
+		if not switches.has("no-traffic"):
+			var color := BLUE if side>0 else RED
+			var m := material(color,11.)
+			box(m,5.2,1.54,-30+side*.34,.3,.13,.64)
+			flashers.append(light(Vector3(5.18+side*.59,1.79,-30+side*.54),color,14.,9.))
 		light(Vector3(1.75+side*.65,.88,2.12),RED,.08,1.36)
 		reflector(Vector3(1.75+side*.65,.88,1.92),RED,.24)
 		var head := SpotLight3D.new()
@@ -392,10 +428,7 @@ func rain():
 	weather.visibility_aabb = AABB(Vector3(-14,-18,-18),Vector3(28,22,36))
 	add_child(weather)
 
-func set_view(index: int):
-	if tour:
-		tour.kill()
-	view = index
+func pose(index: int):
 	var poses := [Vector3(1.75,2.38,7.18),Vector3(-2.,1.21,5.25),Vector3(2.,1.7,-4),
 		Vector3(3.5,1.85,6.8), Vector3(3.5,1.85,6.8), Vector3(1.,18.,-25.)]
 	var targets := [Vector3(1.75,1.2,-3.5),Vector3(1.75,1.,-.8),Vector3(9.,1.85,-12),
@@ -403,15 +436,29 @@ func set_view(index: int):
 	camera.position = poses[index]
 	camera.look_at(targets[index])
 
+func set_view(index: int):
+	if tour:
+		tour.kill()
+	view = index
+	pose(index)
+
+func surface_wetness(state: String) -> float:
+	return 0. if switches.has("dry-floor") else ROAD_STATES[state]
+
 func set_surface(state: String):
 	condition = state
-	weather.emitting = state == "wet"
+	weather.emitting = state == "wet" and not switches.has("no-drops")
 	weather.visible = weather.emitting
-	road.set_shader_parameter("wetness", ROAD_STATES[state])
+	road.set_shader_parameter("wetness", surface_wetness(state))
+
+func capture_series():
+	for i in 36:
+		await RenderingServer.frame_post_draw
+	save_capture()
 
 func _ready():
 	rng.seed = 34
-	var args := OS.get_cmdline_user_args()
+	var args := switches
 	capturing = args.has("capture")
 	if capturing:
 		get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
@@ -422,20 +469,23 @@ func _ready():
 	vehicles()
 	for lamp in flashers:
 		reflector(lamp.position,lamp.light_color,1.4)
+	# Manter as duas posições finais do vetor de reflexos, mesmo sem giroflex.
+	if switches.has("no-traffic"):
+		for i in 2:
+			reflector(Vector3(0,1,0),Color.BLACK,0.)
 	assert(source_positions.size() == 14)
 	road.set_shader_parameter("sources",source_positions)
 	road.set_shader_parameter("radiance",source_colors)
-	trees()
+	if not switches.has("no-trees"):
+		trees()
 	rain()
 	assemble()
 	set_surface(args[1] if args.size() > 1 and args[1] in ROAD_STATES else "wet")
 	environment_settings.ssr_enabled = args.has("ssr")
-	set_view(VIEWS.find(args[0]) if args.size() and args[0] in VIEWS else 0)
+	set_view(views.find(args[0]) if args.size() and args[0] in views else 0)
 	if capturing:
 		weather.speed_scale = 0.
-		for i in 36:
-			await RenderingServer.frame_post_draw
-		save_capture()
+		await capture_series()
 		get_tree().quit()
 	else:
 		if args.has("smoke"):
@@ -451,18 +501,31 @@ func _ready():
 			blink.parallel().tween_property(road,param,1.6 if index else .02,.18)
 
 func smoke_test():
+	assert(environment_settings.ssao_enabled == not switches.has("no-ssao"))
+	assert(environment_settings.glow_enabled == not switches.has("no-glow"))
+	assert(environment_settings.volumetric_fog_enabled == not switches.has("no-volfog"))
+	assert(flashers.size() == (0 if switches.has("no-traffic") else 2))
+	var shadows := 0
+	var crowns := 0
+	for node in get_children():
+		if node is Light3D and node.shadow_enabled:
+			shadows += 1
+		if node is MultiMeshInstance3D and node.multimesh.instance_count == 18000:
+			crowns += 1
+	assert(shadows == (0 if switches.has("no-shadows") else 4))
+	assert(crowns == (0 if switches.has("no-trees") else 6))
 	var start := camera.position
-	for key in [KEY_6,KEY_5,KEY_4,KEY_3,KEY_2,KEY_1,KEY_R,KEY_U,KEY_R,KEY_S,KEY_S,KEY_SPACE]:
+	for key in range(KEY_1 + views.size() - 1, KEY_1 - 1, -1) + [KEY_R,KEY_U,KEY_R,KEY_S,KEY_S,KEY_SPACE]:
 		var event := InputEventKey.new()
 		event.keycode = key
 		event.pressed = true
 		_unhandled_key_input(event)
 		await get_tree().process_frame
-		if key >= KEY_1 and key <= KEY_6:
+		if key >= KEY_1 and key < KEY_1 + views.size():
 			assert(view == key - KEY_1)
 		if key == KEY_R or key == KEY_U:
-			assert(weather.emitting == (condition == "wet"))
-			assert(is_equal_approx(road.get_shader_parameter("wetness"), ROAD_STATES[condition]))
+			assert(weather.emitting == (condition == "wet" and not switches.has("no-drops")))
+			assert(is_equal_approx(road.get_shader_parameter("wetness"), surface_wetness(condition)))
 			if key == KEY_U:
 				assert(condition == "damp")
 		if key == KEY_SPACE:
@@ -471,15 +534,15 @@ func smoke_test():
 	assert(camera.position.distance_to(start) > .01)
 	await tour.finished
 	assert(camera.position.is_equal_approx(start))
-	print("OK: seis vistas, piso seco, úmido, chuva, SSR e passeio")
+	print("OK: ", views.size(), " vistas, piso seco, úmido, chuva, SSR e passeio")
 	get_tree().quit()
 
-func save_capture():
+func save_capture(folder := "", tag := ""):
 	var frame := get_viewport().get_texture().get_image()
 	var suffix := "" if condition == "wet" else "-" + condition
 	if environment_settings.ssr_enabled:
 		suffix += "-ssr"
-	var path: String = cache+VIEWS[view]+suffix+(".png" if capturing else "-manual.png")
+	var path: String = cache+folder+views[view]+tag+suffix+(".png" if capturing else "-manual.png")
 	if frame.save_png(path) != OK:
 		push_error("Falha ao gravar a imagem.")
 	print("Captura ",path," ",frame.get_size())
@@ -489,7 +552,9 @@ func _unhandled_key_input(event: InputEvent):
 		return
 	match event.keycode:
 		KEY_ESCAPE: get_tree().quit()
-		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6: set_view(event.keycode-KEY_1)
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
+			if event.keycode - KEY_1 < views.size():
+				set_view(event.keycode-KEY_1)
 		KEY_F:
 			get_window().mode = Window.MODE_WINDOWED if get_window().mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 		KEY_R: set_surface("dry" if condition == "wet" else "wet")

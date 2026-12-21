@@ -1,4 +1,4 @@
-# Noite Paulista | Laboratório visual 02
+# Noite Paulista | Laboratório visual 03
 
 Cena de inspeção em Godot 4.8, separada de `godot/`. A avenida é inventada. O carro está parado. Chuva, giroflex e passeio usam recursos do motor. O script monta a cena e liga os controles, sem simulação por quadro. [Plano de arte](../../../brain/plano-visual.md) · [Frente do Claude](../../../brain/claude-demo.md).
 
@@ -21,6 +21,8 @@ O programa busca os nove mapas listados em [materials.json](materials.json) e ve
 | Espaço | Passeio de câmera de cinco segundos com retorno |
 | 4, 5 | Alvos no chão a 3 e 30 m horizontais da mesma câmera |
 | 6 | Vista elevada do cruzamento |
+| 7, 8, 9 | Esquinas direita, esquerda e entrada da garagem direita (V03) |
+| C | Percorre as duas esquinas a 68 cm da pista em 12 s e volta ao carro (V03) |
 | R | Alterna chuva e seco. Quando úmido, retorna à chuva |
 | U | Piso úmido sem chuva |
 | S | Liga ou desliga SSR para comparação |
@@ -28,9 +30,59 @@ O programa busca os nove mapas listados em [materials.json](materials.json) e ve
 | F12 | Salva a vista atual em `gerado/lab/<vista>-manual.png`, substituindo a anterior |
 | Esc | Sai |
 
-O giroflex alterna luzes. Para ver sem pulsação, use as capturas. A chuva pode demorar um instante para sumir depois de desligada.
+A vista numérica interrompe os passeios. O giroflex alterna luzes. Para ver sem pulsação, use as capturas. A chuva pode demorar um instante para sumir depois de desligada.
 
-## Reproduzir a prova
+## Quarteirão V03
+
+A cena padrão é [block.tscn](block.tscn). Estende a [base V02](lab.tscn) usada pela bancada de desempenho. Os dois testes abaixo rodam sem janela. A opção `--review` usa uma janela de 640 × 360 para a série inteira e renderiza internamente a 1920 × 1080. Confira a [coordenação](../../../brain/coordenacao.md) antes de reservar a GPU.
+
+```powershell
+python design/visual/lab/run.py --baseline --smoke
+python design/visual/lab/run.py --smoke
+python design/visual/lab/run.py --review
+```
+
+- O teste da V03 produz `gerado/lab/rodadas/V03/medidas.json` com caixas de prédios em [X, Z, largura, profundidade, altura] e contatos em [X, Z, Y]. A [planta](plan.py) combina esses dados da cena com as cotas nominais de projeto. O recorte do SVG vai de Z −47,5 a +5,5. Dois veículos distantes ficam fora dele.
+- A [verificação](check_block.gd) projeta segmentos verticais sobre as faces da pista e do passeio. Testa as quatro curvas em uma grade de 5 cm, o perfil de cada rampa, as transições da ladeira, a faixa do jogador e a base de quatro pneus de cada instância do GLB. Também confere as caixas estáticas do térreo antes de agrupá-las. É uma amostragem geométrica em repouso. A cena não simula colisão, aderência, esterço nem suspensão.
+- A revisão grava nove vistas fixas e quatro pontos do trajeto em `gerado/lab/rodadas/V03/depois/`. A opção `--frames` inclui 360 quadros do mesmo percurso em `quadros/`. Execute a variante abaixo **no lugar** da última linha se quiser o vídeo. O Blender 5.3 só codifica as imagens do Godot em MP4. O giroflex fica constante, a chuva continua em movimento e o vídeo não tem áudio. Os 30 quadros por segundo são a taxa de reprodução escolhida.
+
+```powershell
+python design/visual/lab/run.py --review --frames
+blender -b --factory-startup --python-exit-code 1 -P design/visual/lab/encode.py
+```
+
+### Medidas e integração com o Claude
+
+As medidas são escolhas de escala para o cenário fictício. Consulte [sidewalk.gd](sidewalk.gd) para o perfil, [walk.gdshader](walk.gdshader) para o acabamento e [block.gd](block.gd) para os encontros. Valores em metros, X positivo à direita do hatch, Y para cima e avanço em −Z.
+
+| Módulo | Posição e dimensões | Volume sugerido para a física futura |
+|---|---|---|
+| Avenida | X de −7 a +7, Z de −218 a +18, Y 0 | Piso contínuo |
+| Transversal | Z de −36 a −24, até X ±47. Plana até 14 m do eixo, depois desce 1,5% até Y −0,495 | Unir o miolo plano aos dois planos inclinados |
+| Passeio e guia | Faixa bruta de 4,65 na avenida até a sobreposição dos lotes e 4 na transversal. Guia de 0,16 × 0,14 com juntas de metro em metro | Seguir altura local e raio 2 nas curvas centradas em X ±9 e Z −22 ou −38 |
+| Travessias | Eixos em Z −21 e −39 na avenida, X ±10 na transversal. Pintura com largura de 3,30 | Rebaixos de 1,40 e abas de 0,30. Guia baixa de 0,003, subida de 0,137 em 1,84 até o patamar |
+| Entradas | Guia direita em Z −2 e esquerda em Z −14. Largura livre 3,20, abas de 0,60 | Mesma rampa. Preservar o vão do gradil e bloquear a persiana fechada |
+| Fachadas e mobiliário fixo | Vitrine em X 9,11, recuo 2,11. Prédios no arquivo de medidas | Caixas simplificadas para paredes e gradil. Cápsulas para postes e troncos |
+
+Juntas, chanfros, 640 relevos táteis, grelhas, tampas, pintura, água, cabos e folhagem são visuais. Mobiliário móvel e veículos ainda aguardam a etapa de física. Os passeios maiores que o enquadramento não definem limites navegáveis do mapa.
+
+O adaptador de C1 pode manter seus quatro arquivos da V02. Para medir a V03 em outra rodada, copie também `block.tscn`, `block.gd`, `sidewalk.gd`, `walk.gdshader` e `check_block.gd`, carregue `res://block.tscn` e registre novamente os hashes. A V02 preserva a interface funcional. Para reproduzir os bytes originais de C1 use os hashes guardados naquela rodada.
+
+### Diagnóstico da bancada
+
+O adaptador pode acrescentar as chaves abaixo depois de `--` e da vista nos argumentos do Godot. Nenhuma vem ligada. No lançador interativo ou no teste use, por exemplo, `python design/visual/lab/run.py --smoke --diagnostic no-drops`. Para isolar custos, varie uma chave por rodada.
+
+| Chave | Efeito |
+|---|---|
+| `no-drops` | Oculta as gotas sem alterar a umidade do piso |
+| `dry-floor` | Zera a umidade na rua e na calçada sem desligar a chuva |
+| `no-volfog` | Desliga a névoa volumétrica e mantém a névoa de distância |
+| `no-shadows` | Desliga sombras das luzes. Preserva a aproximação de contato no asfalto |
+| `no-trees` | Omite troncos e copas. Os canteiros continuam parte da calçada |
+| `no-traffic` | Omite as quatro cópias do hatch, giroflex, luzes e reflexos associados |
+| `no-ssao`, `no-glow` | Desligam respectivamente oclusão de ambiente em tela e brilho |
+
+## Capturas avulsas
 
 ```powershell
 python design/visual/lab/run.py --smoke
@@ -39,9 +91,9 @@ python design/visual/lab/run.py --capture --view street
 python design/visual/lab/run.py --capture --view shop
 ```
 
-A captura grava `chase.png`, `street.png` ou `shop.png` em `gerado/lab/`. Cada execução substitui a vista homônima. Guarde as anteriores em uma pasta com o número da rodada antes de comparar. A captura usa uma janela gráfica com viewport de 1920 × 1080, passo de tempo fixo e espera 36 quadros. Luzes de emergência e partículas ficam congeladas. O passo fixo não mede FPS. A semente 34 fixa a disposição da geometria. Driver, GPU e efeitos temporais podem alterar pixels.
+A captura grava `chase.png`, `street.png` ou `shop.png` em `gerado/lab/`. Cada execução substitui a vista homônima. Guarde as anteriores em uma pasta com o número da rodada antes de comparar. A captura usa uma janela gráfica com viewport de 1920 × 1080, passo de tempo fixo e espera 36 quadros por vista. A V03 reserva ainda três segundos reais no início para o material da calçada aparecer com o cache frio. Luzes de emergência e partículas ficam congeladas. O passo fixo não mede FPS. A semente 34 fixa a disposição da geometria. Driver, GPU e efeitos temporais podem alterar pixels.
 
-O teste usa entradas simuladas no manipulador da cena, verifica trocas de vista, estado da chuva e do material, movimento e retorno. Não valida teclado físico, tela cheia, F12 nem desempenho. Para registrar o custo ver [protocolo do Claude](../../../brain/claude-demo.md).
+O teste sem janela usa entradas simuladas no manipulador da cena, verifica trocas de vista, estado da chuva e do material, movimento e retorno. Não valida teclado físico, tela cheia, F12 nem desempenho. Para registrar o custo ver [protocolo do Claude](../../../brain/claude-demo.md).
 
 ## O que rever
 
@@ -54,12 +106,12 @@ O teste usa entradas simuladas no manipulador da cena, verifica trocas de vista,
 ## Provas de piso V02
 
 ```powershell
-python design/visual/lab/run.py --capture --view near
-python design/visual/lab/run.py --capture --view far
-python design/visual/lab/run.py --capture --view junction
-python design/visual/lab/run.py --capture --surface dry
-python design/visual/lab/run.py --capture --surface damp
-python design/visual/lab/run.py --capture --view shop --ssr
+python design/visual/lab/run.py --baseline --capture --view near
+python design/visual/lab/run.py --baseline --capture --view far
+python design/visual/lab/run.py --baseline --capture --view junction
+python design/visual/lab/run.py --baseline --capture --surface dry
+python design/visual/lab/run.py --baseline --capture --surface damp
+python design/visual/lab/run.py --baseline --capture --view shop --ssr
 ```
 
 O padrão é `wet` com SSR desligado. Outros estados acrescentam `-dry`, `-damp` e/ou `-ssr` antes de `.png` ou `-manual.png`. A bancada escolhe um estado instantâneo. Os pares da primeira revisão ficam em `gerado/lab/rodadas/V02/comparar.html`. As capturas são locais e não entram no Git.
