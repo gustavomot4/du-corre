@@ -34,3 +34,6 @@ desktop.ini
 # Python e Node
 __pycache__/
 node_modules/
+
+# CI-only Godot download (setup-godot)
+.ci/
