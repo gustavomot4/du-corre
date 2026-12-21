@@ -1,6 +1,7 @@
-# Headless lap test: an autopilot drives one full lap of the circuit through
-# the real physics, over the hill, the banked turns, the hairpin, the chicane,
-# the cobbles, the wet patch and the speed bumps.
+# Headless lap test: the car's own autopilot (dc-vehicle `Autopilot`, in Rust)
+# drives one full lap of the circuit through the real physics, over the hill,
+# the banked turns, the hairpin, the chicane, the cobbles, the wet patch and
+# the speed bumps. The script only sets the route and checks the result.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/lap.gd
 extends SceneTree
 
@@ -8,20 +9,17 @@ const CIRCUIT := "res://tracks/circuit.tscn"
 const TICK := 1.0 / 120.0
 const SETTLE_S := 2.0
 const TIME_LIMIT_S := 300.0
-const WHEELBASE_M := 2.47
-const GRIP_G := 0.8
-const BRAKE_MPS2 := 5.0
 const BUMP_SPEED_KMH := 35.0
+# The limit starts this far before each bump and ends this far after it, m.
+const BUMP_BEFORE_M := 8.0
+const BUMP_AFTER_M := 6.0
 const MAX_OFF_CENTRE_M := 6.5
 
 var _scene: Node3D
 var _car: RigidBody3D
 var _track: Node3D
-var _bump_offsets: Array[float] = []
 var _track_ready := false
 var _time := 0.0
-var _progress := 0.0
-var _last_offset := 0.0
 var _max_off := 0.0
 var _max_kmh := 0.0
 var _max_height := -INF
@@ -35,6 +33,10 @@ func _initialize() -> void:
 		return
 	_scene = (load(CIRCUIT) as PackedScene).instantiate() as Node3D
 	_car = _scene.get_node("Car") as RigidBody3D
+	if not _car.has_method("follow_route"):
+		_car = null
+		_finish("DcCar has no follow_route; rebuild the extension (cargo build -p dc-bridge)")
+		return
 	_car.set("player_controlled", false)
 	_track = _scene.get_node("Track") as Node3D
 	root.add_child(_scene)
@@ -50,28 +52,33 @@ func _physics_process(_delta: float) -> bool:
 		_finish("car position is not finite after %.1f s" % _time)
 		return true
 	if _time < SETTLE_S:
-		_car.call("set_controls", 0.0, 1.0, 0.0, 0.0)
-		_last_offset = _track.call("offset_of", _car.global_position)
+		_car.call("set_controls", 0.0, 0.0, 0.0, 1.0)
 		return false
+	if not _car.call("has_autopilot") and not _start_autopilot():
+		return true
 	return _step_lap()
 
 
-func _step_lap() -> bool:
-	var length: float = _track.call("length")
-	var offset: float = _track.call("offset_of", _car.global_position)
-	var step := fposmod(offset - _last_offset, length)
-	if step > length * 0.5:
-		step -= length
-	_progress += step
-	_last_offset = offset
-	_track_stats(offset)
-	_drive(offset)
+func _start_autopilot() -> bool:
+	if not _car.call("follow_route", _track.call("route_points"), true):
+		_finish("DcCar refused the circuit route")
+		return false
+	for bump_name in ["SpeedBump1", "SpeedBump2"]:
+		var bump := _scene.get_node("Surfaces/" + bump_name) as Node3D
+		var at: float = _car.call("route_distance_of", bump.global_position)
+		_car.call("limit_route_speed", at - BUMP_BEFORE_M, at + BUMP_AFTER_M, BUMP_SPEED_KMH)
+	return true
 
-	if _progress >= length:
+
+func _step_lap() -> bool:
+	_track_stats()
+	var length: float = _car.call("route_length")
+	var progress: float = _car.call("route_progress")
+	if progress >= length:
 		_finish_lap(length)
 		return true
 	if _time > TIME_LIMIT_S:
-		_finish("no full lap in %.0f s: %.0f of %.0f m" % [TIME_LIMIT_S, _progress, length])
+		_finish("no full lap in %.0f s: %.0f of %.0f m" % [TIME_LIMIT_S, progress, length])
 		return true
 	return false
 
@@ -82,9 +89,6 @@ func _prepare_track() -> bool:
 	if length < 1000.0:
 		_finish("circuit curve is too short: %.1f m" % length)
 		return false
-	for bump_name in ["SpeedBump1", "SpeedBump2"]:
-		var bump := _scene.get_node("Surfaces/" + bump_name) as Node3D
-		_bump_offsets.append(_track.call("offset_of", bump.global_position))
 	var ground := _scene.get_node("Ground")
 	var cobble := _scene.get_node("Surfaces/Cobblestone")
 	var wet := _scene.get_node("Surfaces/WetPatch")
@@ -103,44 +107,6 @@ func _prepare_track() -> bool:
 	return true
 
 
-func _drive(offset: float) -> void:
-	var speed: float = _car.linear_velocity.length()
-	# Pure pursuit: steer for the arc through a point ahead on the centre line.
-	var look := clampf(5.0 + 0.45 * speed, 7.0, 28.0)
-	var target: Vector3 = _track.call("point_at", offset + look)
-	var local := _car.global_transform.affine_inverse() * target
-	var distance_sq := maxf(local.x * local.x + local.z * local.z, 1.0)
-	var wheel_angle := -atan(WHEELBASE_M * 2.0 * local.x / distance_sq)
-	var kmh := speed * 3.6
-	var max_angle := deg_to_rad(lerpf(33.0, 6.0, clampf(kmh / 150.0, 0.0, 1.0)))
-	var steer := clampf(wheel_angle / max_angle, -1.0, 1.0)
-
-	var wanted := _target_speed(offset)
-	var throttle := clampf((wanted - speed) * 0.4, 0.0, 1.0)
-	var brake := clampf((speed - wanted) * 0.25, 0.0, 1.0)
-	_car.call("set_controls", throttle, brake, steer, 0.0)
-
-
-# The slowest of: what each upcoming bend allows, reduced by the distance left
-# to brake for it, and the speed limit over the bumps.
-func _target_speed(offset: float) -> float:
-	var wanted := 160.0 / 3.6
-	var distance := 0.0
-	while distance <= 120.0:
-		var radius := _radius_at(offset + distance)
-		var corner := sqrt(GRIP_G * 9.81 * radius)
-		wanted = minf(wanted, sqrt(corner * corner + 2.0 * BRAKE_MPS2 * distance))
-		distance += 4.0
-	var length: float = _track.call("length")
-	for bump in _bump_offsets:
-		var ahead := fposmod(bump - offset, length)
-		var limit := BUMP_SPEED_KMH / 3.6
-		if ahead < 60.0 or ahead > length - 6.0:
-			var braking_room := maxf(ahead - 8.0, 0.0)
-			wanted = minf(wanted, sqrt(limit * limit + 2.0 * BRAKE_MPS2 * braking_room))
-	return wanted
-
-
 func _radius_at(offset: float) -> float:
 	var a: Vector3 = _track.call("point_at", offset - 6.0)
 	var b: Vector3 = _track.call("point_at", offset)
@@ -155,11 +121,8 @@ func _radius_at(offset: float) -> float:
 	return a.distance_to(b) * b.distance_to(c) * c.distance_to(a) / (2.0 * cross)
 
 
-func _track_stats(offset: float) -> void:
-	var centre: Vector3 = _track.call("point_at", offset)
-	var dx := _car.global_position.x - centre.x
-	var dz := _car.global_position.z - centre.z
-	_max_off = maxf(_max_off, Vector2(dx, dz).length())
+func _track_stats() -> void:
+	_max_off = maxf(_max_off, float(_car.call("route_offset")))
 	_max_kmh = maxf(_max_kmh, float(_car.call("speed_kmh")))
 	_max_height = maxf(_max_height, _car.global_position.y)
 	_min_up = minf(_min_up, _car.global_transform.basis.y.dot(Vector3.UP))
@@ -219,7 +182,7 @@ func _finish_lap(length: float) -> void:
 
 func _finish(failure: String) -> void:
 	if failure.is_empty():
-		print("OK: an autopilot drives a full lap of the circuit")
+		print("OK: the Rust autopilot drives a full lap of the circuit")
 		quit(0)
 	else:
 		printerr("FAIL: " + failure)

@@ -62,6 +62,14 @@ func point_at(offset: float) -> Vector3:
 	return to_global(curve.sample_baked(fposmod(offset, curve.get_baked_length()), true))
 
 
+## Centre line as global points in driving order, for `DcCar.follow_route`.
+func route_points() -> PackedVector3Array:
+	var points := PackedVector3Array()
+	for p in curve.get_baked_points():
+		points.append(to_global(p))
+	return points
+
+
 func length() -> float:
 	return curve.get_baked_length()
 

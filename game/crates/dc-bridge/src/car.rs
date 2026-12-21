@@ -6,7 +6,10 @@
 //! behaviour lives in Rust (docs/arquitetura.md, "Física do carro").
 
 use dc_core::frame::Vec3;
-use dc_vehicle::{Controls, ShiftMode, Vehicle, VehicleSpec, WHEEL_COUNT, WheelContact};
+use dc_vehicle::{
+    Autopilot, AutopilotTuning, Controls, Driver, DriverView, Route, ShiftMode, SpeedPlan, Vehicle,
+    VehicleSpec, WHEEL_COUNT, WheelContact,
+};
 use godot::classes::rigid_body_3d::{CenterOfMassMode, DampMode};
 use godot::classes::{
     FileAccess, IRigidBody3D, Input, Node3D, Object, PhysicsRayQueryParameters3D, RigidBody3D,
@@ -28,8 +31,8 @@ const GRIP_META: &str = "dc_grip";
 #[derive(GodotClass)]
 #[class(init, base = RigidBody3D)]
 pub struct DcCar {
-    /// Reads the keyboard and controller. Turn off for AI or tests, which
-    /// call `set_controls` instead.
+    /// Reads the keyboard and controller. Turn off for scripts, which call
+    /// `set_controls`. An autopilot (`follow_route`) overrides both.
     #[export]
     #[init(val = true)]
     player_controlled: bool,
@@ -43,6 +46,8 @@ pub struct DcCar {
     spec_path: GString,
     vehicle: Option<Vehicle>,
     controls: Controls,
+    autopilot: Option<Autopilot>,
+    last_view: Option<DriverView>,
     wheels: [Option<Gd<Node3D>>; WHEEL_COUNT],
     base: Base<RigidBody3D>,
 }
@@ -86,7 +91,11 @@ impl IRigidBody3D for DcCar {
         if let Some(vehicle) = self.vehicle.as_mut() {
             vehicle.set_assists_enabled(self.assists_enabled);
         }
-        let controls = if self.player_controlled {
+        let view = self.driver_view();
+        self.last_view = Some(view);
+        let controls = if let Some(autopilot) = self.autopilot.as_mut() {
+            autopilot.controls(&view, delta as f32)
+        } else if self.player_controlled {
             let pad = Input::singleton();
             if pad.is_action_just_pressed(input::RESET) {
                 self.reset_car();
@@ -116,6 +125,96 @@ impl DcCar {
             handbrake: handbrake as f32,
             ..self.controls
         };
+    }
+
+    /// Hands the car to the autopilot along `points` (global positions, in
+    /// driving order). A closed route loops back to its first point; an open
+    /// one ends with the car held still. Returns false if the route is
+    /// unusable or the car has not loaded.
+    #[func]
+    fn follow_route(&mut self, points: PackedVector3Array, closed: bool) -> bool {
+        let Some(vehicle) = self.vehicle.as_ref() else {
+            return false;
+        };
+        let points: Vec<Vec3> = points.as_slice().iter().map(|&p| to_core(p)).collect();
+        match Route::new(&points, closed, SpeedPlan::default()) {
+            Ok(route) => {
+                self.autopilot = Some(Autopilot::new(
+                    route,
+                    vehicle.spec(),
+                    AutopilotTuning::default(),
+                ));
+                true
+            }
+            Err(error) => {
+                godot_error!("DcCar: follow_route: {error}");
+                false
+            }
+        }
+    }
+
+    /// Caps the autopilot's speed between two distances along its route.
+    #[func]
+    fn limit_route_speed(&mut self, start_m: f64, end_m: f64, kmh: f64) -> bool {
+        self.autopilot.as_mut().is_some_and(|a| {
+            a.limit_speed(start_m as f32, end_m as f32, (kmh / 3.6) as f32)
+                .is_ok()
+        })
+    }
+
+    /// Gives the car back to the player or to `set_controls`.
+    #[func]
+    fn stop_autopilot(&mut self) {
+        self.autopilot = None;
+    }
+
+    #[func]
+    fn has_autopilot(&self) -> bool {
+        self.autopilot.is_some()
+    }
+
+    /// Length of the autopilot's route, m (0 without one).
+    #[func]
+    fn route_length(&self) -> f64 {
+        self.autopilot
+            .as_ref()
+            .map_or(0.0, |a| f64::from(a.route().length()))
+    }
+
+    /// Distance along the route nearest to a global point, m (-1 without a
+    /// route).
+    #[func]
+    fn route_distance_of(&self, point: Vector3) -> f64 {
+        self.autopilot.as_ref().map_or(-1.0, |a| {
+            f64::from(a.route().closest_distance(to_core(point), None))
+        })
+    }
+
+    /// Distance driven along the route since the autopilot took over, m. A
+    /// full lap of a closed route equals `route_length`.
+    #[func]
+    fn route_progress(&self) -> f64 {
+        self.autopilot
+            .as_ref()
+            .map_or(0.0, |a| f64::from(a.progress()))
+    }
+
+    /// Horizontal distance from the car to its route, m.
+    #[func]
+    fn route_offset(&self) -> f64 {
+        match (self.autopilot.as_ref(), self.last_view.as_ref()) {
+            (Some(a), Some(view)) => f64::from(a.off_route(view)),
+            _ => 0.0,
+        }
+    }
+
+    /// True once an open route is finished and the car stands still.
+    #[func]
+    fn route_arrived(&self) -> bool {
+        match (self.autopilot.as_ref(), self.last_view.as_ref()) {
+            (Some(a), Some(view)) => a.arrived(view),
+            _ => false,
+        }
     }
 
     /// Requests a gear change on the next step: +1 up, -1 down.
@@ -214,6 +313,16 @@ impl DcCar {
 
     fn telemetry(&self) -> Option<&dc_vehicle::Telemetry> {
         self.vehicle.as_ref().map(Vehicle::telemetry)
+    }
+
+    fn driver_view(&self) -> DriverView {
+        let transform = self.base().get_global_transform();
+        DriverView {
+            position: to_core(transform.origin),
+            forward: to_core(-transform.basis.col_c()),
+            right: to_core(transform.basis.col_a()),
+            velocity: to_core(self.base().get_linear_velocity()),
+        }
     }
 
     fn configure_body(&mut self, spec: &VehicleSpec) {

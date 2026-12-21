@@ -24,14 +24,16 @@ Fase 0 em código. O que já existe:
 | Painel de direção | `game/godot/hud/driving_hud.tscn` e `driving_hud.gd` | Velocidade, marcha, modo de câmbio, barra de giro e comandos; instanciado nas pistas | existe (fase 1) |
 | Câmera de perseguição | `game/godot/camera/chase_camera.gd` | Segue a trajetória (vetor velocidade) nas derrapagens, acompanha rampas, abre o campo de visão com a velocidade e troca para a `HoodCamera` | existe (fase 1) |
 | Teste de direção | `game/godot/tests/drive.gd` | Dirige o hatch sem janela na pista plana e confere repouso, 0 a 100, frenagem reta e curva | existe (fase 1) |
-| Teste de volta | `game/godot/tests/lap.gd` | Piloto automático que completa uma volta inteira no circuito pelo CI sem sair da pista nem capotar | existe (fase 1) |
+| `Driver` | `game/crates/dc-vehicle/src/driver.rs` | Quem dirige o carro: o jogador, o piloto automático e, depois, o trânsito e a polícia entregam os mesmos `Controls` ao mesmo `Vehicle`. `DriverView` é o que o piloto vê (posição, frente, direita e velocidade no mundo) | existe (fase 1) |
+| `Autopilot` | `game/crates/dc-vehicle/src/driver.rs` | Segue uma `Route` por perseguição pura (mira um ponto à frente, que se afasta com a velocidade) e controla acelerador e freio pelo perfil da rota; no fim de rota aberta segura no freio de mão, porque o pé no freio parado engata a ré. No Godot: `DcCar.follow_route`, `limit_route_speed`, `route_progress`, `route_offset` | existe (fase 1) |
+| `Route` | `game/crates/dc-vehicle/src/route.rs` | Trajeto reamostrado a cada metro, aberto ou fechado: ponto mais próximo com janela em torno da última posição, raio das curvas e perfil de velocidade com a frenagem para cada curva e limite à frente (`SpeedPlan`) | existe (fase 1) |
+| Teste de volta | `game/godot/tests/lap.gd` | Entrega o circuito ao `Autopilot` do carro, limita a velocidade nas lombadas e confere a volta inteira pelo CI sem sair da pista nem capotar | existe (fase 1) |
 | Teste da ponte | `game/godot/tests/smoke.gd` | Carrega a extensão sem janela e confere frente, curva e recusa de passo inválido; usado pelo CI | pronto |
 
 Os componentes previstos, para que ninguém crie um segundo com outro nome:
 
 | Componente | Onde vai ficar | O que faz | Estado |
 |---|---|---|---|
-| `Driver` | `game/crates/dc-vehicle` | Quem dirige o carro: entrada do jogador, IA de trânsito ou de perseguição. Troca o piloto, o carro é o mesmo. Hoje o `DcCar` lê o teclado ou recebe `set_controls` | planejado (fase 1) |
 | `car.tscn` | `game/godot/cars/` | Cena base de qualquer carro: corpo, quatro rodas, luzes, som. Hoje há só o [hatch de teste](../game/godot/cars/test_hatch.tscn) | planejado (fase 1) |
 | Tema do Godot | `game/godot/shared/theme/` | Cores, letras e tamanhos da interface, gerados do `art/brand/DESIGN.md` | planejado (fase 0) |
 | `menu_list.tscn` | `game/godot/shared/ui/` | Lista de menu navegável por controle e teclado, com a faixa de seleção da marca | planejado |
