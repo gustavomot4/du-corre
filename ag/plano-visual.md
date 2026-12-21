@@ -19,7 +19,8 @@ Versão 1 · 20/12/2026 · Responsável pela arte e pela demonstração visual: 
 | V05 | Primeira versão para avaliação | [Arquitetura e comércio](../art/lab/README.md#arquitetura-v05) com 32 lotes e revisão de dia e à noite. Medição pendente |
 | V05.1 | Concluída em 21/12 | [Biblioteca de referências](references/README.md) com 18 clones em seis grupos e instruções para o Swarm (D-042) |
 | V06 | Primeira versão para avaliação | [Mobiliário e vegetação](../art/lab/README.md#mobiliário-e-vegetação-v06) em 24 vistas com passeio de 12 s. Custo pendente |
-| V07 a V16 | Planejadas | Dependem das entregas indicadas abaixo |
+| V07 | Primeira versão para avaliação | [Noite Paulista](../art/lab/README.md#noite-paulista-v07) com três esquemas, travessia de teste e revisão de 32 fotos |
+| V08 a V16 | Planejadas | Dependem das entregas indicadas abaixo |
 
 A demonstração atual testa uma rua fictícia de cerca de 200 m. O quadro frontal cobre o trecho de maior detalhe. Os veículos ficam parados. A fundação do jogo já passou no CI em Windows, Linux e macOS. A demo visual avança em paralelo e não substitui as provas de física, cidade ou desempenho.
 
@@ -137,10 +138,15 @@ As revisões fixadas no [manifesto](../tools/references/sources.toml) foram conf
 
 ### V07 · Assinatura da Noite Paulista
 
-- Começar com viatura e padaria desligadas. Ajustar luz ambiente, distância entre luminárias e intensidade sobre o hatch. Religar uma fonte por vez.
-- Comparar LED, sódio e ambiente misto com exposição fixa. Trabalhar o efeito do giroflex sobre vidro, parede e poças sem tingir a avenida inteira.
-- Avaliar sondas de reflexão, sombras seletivas, oclusão, brilho e névoa. Medir separadamente o custo da iluminação indireta dinâmica. Manter opção de reduzir pulsação.
-- **Aceite.** Motorista distingue semáforo, pedestre de teste, carro escuro e curva. Garoa aparece perto da luz. O cenário continua parecendo a mesma rua com a viatura ausente.
+**Rodada de 21/12/2026.** Para testar se a rua continuava legível sem viatura e padaria, fixamos a exposição em 1,08 nas vistas noturnas. Compare `chase-led`, `chase-sodium` e `chase-mixed` com ambas desligadas. O esquema misto mantém luz fria junto ao hatch e âmbar na outra calçada. As luminárias continuam nos 20 apoios da V06. O alcance dos fachos varia com o vão entre postes, inclusive onde a avenida cruza a transversal.
+
+- `chase-quiet` acrescenta a padaria. Em `chase` volta a viatura, com a luz limitada à esquina. Na imagem de 1920 × 1080, 38.033 pixels variaram mais de 12 níveis em pelo menos um canal de 8 bits nesse último passo. A contagem inclui as diferenças temporais do motor. `patrol-red` e `patrol-blue` mostram a mudança de cor no para-brisa, no piso e na parede da oficina.
+- Em `driver-quiet` distinguem-se o foco verde, o guarda-chuva ocre, o hatch grafite e a entrada da transversal. `turn` aproxima a curva. `drizzle` mostra a garoa no facho. O pedestre avança a 1,12 m/s durante as duas primeiras tomadas do passeio. Os veículos estão parados. H fixa a luz da viatura.
+- As imagens mostram maior mudança ao desligar a névoa volumétrica que ao retirar o brilho ou a oclusão ambiente. As quatro sombras próximas ajudam a separar árvore e fachada. Mantivemos a sonda da padaria e deixamos SSR opcional. A sonda ampla continua desativada desde a V05. A medição separada do custo da iluminação indireta dinâmica fica para o marco da D-041.
+
+**Evidência.** Em `generated/lab/rounds/V07/`, veja `comparar.html` com 20 pares e nove detalhes, `after/` com 32 imagens, `passeio.mp4` com três tomadas e `medidas.json` idêntico ao da V06. [Comandos](../art/lab/README.md#noite-paulista-v07). Foram verificadas as imagens e amostras do movimento em Godot 4.8 Forward+ no Windows, Iris Xe. O vídeo foi codificado com FFmpeg a 30 quadros por segundo.
+
+**Limites.** Na volta, o reflexo dos faróis ainda é muito claro junto à faixa. Rever esse sentido com o veículo dirigível. O pedestre usa um percurso de demonstração. A interação entre pedestres, sinal e trânsito fica para o jogo. Pendente avaliação do dono.
 
 ### V08 · Veículo de demonstração e materiais automotivos
 
