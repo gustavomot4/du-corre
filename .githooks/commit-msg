@@ -1,0 +1,35 @@
+#!/bin/sh
+# Confere a mensagem de commit contra o padrão de brain/padroes.md (D-031).
+# Ative uma vez por clone: git config core.hooksPath .githooks
+# Roda no sh do Git, igual em Windows (Git Bash), Linux e macOS.
+
+# Tipos e escopos: mantenha igual às tabelas de brain/padroes.md.
+TYPES='feat|fix|refactor|perf|test|docs|data|art|build|ci|chore|revert'
+SCOPES='core|vehicle|tuning|career|traffic|world|bridge|godot|tools|data|design|brain|prototypes|repo|deps|ci'
+
+subject=$(sed -n '/^[[:space:]]*#/d; /^[[:space:]]*$/d; p; q' "$1")
+
+# Mensagens que o próprio git escreve passam como estão.
+case "$subject" in
+  "Merge "*|"Revert "*|"fixup! "*|"squash! "*|"amend! "*) exit 0 ;;
+esac
+
+fail() {
+  echo "commit-msg: $1" >&2
+  echo "  recebido: $subject" >&2
+  echo "  formato:  tipo(escopo): resumo no imperativo" >&2
+  echo "  tipos:    $(echo "$TYPES" | tr '|' ' ')" >&2
+  echo "  escopos:  $(echo "$SCOPES" | tr '|' ' ')" >&2
+  echo "  veja brain/padroes.md" >&2
+  exit 1
+}
+
+echo "$subject" | grep -Eq "^($TYPES)\(($SCOPES)\)!?: " || fail "tipo ou escopo fora da lista"
+summary=${subject#*: }
+[ ${#subject} -le 72 ] || fail "primeira linha com mais de 72 caracteres"
+echo "$summary" | grep -Eq '^[a-z0-9]' || fail "o resumo começa em minúscula"
+echo "$summary" | grep -Eq '\.$' && fail "o resumo não termina com ponto"
+# Lista fechada: um padrão genérico como *ed recusaria "speed up" ou "embed".
+echo "$summary" | grep -Eq '^(add(ed|ing|s)|fix(ed|ing|es)|remov(ed|ing|es)|updat(ed|ing|es)|chang(ed|ing|es)|creat(ed|ing|es)|mov(ed|ing|es)|renam(ed|ing|es)|improv(ed|ing|es)|refactor(ed|ing|s)) ' \
+  && fail "use o imperativo: add, fix, remove (não added, adding, adds)"
+exit 0
