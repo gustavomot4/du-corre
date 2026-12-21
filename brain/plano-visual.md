@@ -1,0 +1,202 @@
+# Plano de trabalho visual do Du Corre
+
+Versão 1 · 20/12/2026 · Responsável pela arte e pela demonstração visual: Codex
+
+**Objetivo.** Fazer a rua parecer São Paulo pela escala, pelos materiais, pelo uso e pela luz. A referência principal é a Noite Paulista do estudo 02, com câmera atrás do Hatch 03. O resultado precisa continuar convincente quando a câmera anda, a chuva para, a viatura vai embora e o dia amanhece.
+
+[Rodar a demo](../design/visual/lab/README.md) · [Trabalho do Claude](claude-demo.md) · [Decisões](decisoes.md) · [Gráficos](graficos.md) · [Carros](carros.md) · [Fases do jogo](roadmap.md)
+
+## Estado e próximo trabalho
+
+| Parte | Situação | Evidência ou próxima ação |
+|---|---|---|
+| Referência e exterior | Aprovados | D-028 e D-034. V01 aprovada pelo dono |
+| V00 e V01 | Primeira versão executada | Godot 4.8, Vulkan Forward+, RX 6600. Três vistas Full HD e teste de controles |
+| V02 | Primeira rodada para avaliação | Três níveis de umidade, desgaste, reparos, drenagem e travessias. Pendente custo e revisão em movimento |
+| C1 e C2 | Frente iniciada pelo Claude segundo o dono | Medidor, relatório e gargalos. Nenhum resultado de FPS disponível |
+| V03 a V16 | Planejadas | Dependem das entregas indicadas abaixo |
+
+A demonstração atual testa uma rua fictícia de cerca de 200 m. O quadro frontal cobre o trecho de maior detalhe. Os veículos ficam parados. O jogo principal continua na pré-fase 0. A demo visual avança em paralelo e não substitui as provas de física, cidade ou desempenho.
+
+## Como trabalhar em partes pequenas
+
+1. Abrir o handoff, conferir o estado local e escolher a primeira linha pendente que possa ser testada de forma independente. Não alterar uma aprovação antiga só para facilitar a nova tarefa.
+2. Registrar a hipótese e a variável que muda. Exemplo: as áreas de água estão grandes demais porque a máscara acompanha o ruído de alta frequência do asfalto.
+3. Copiar as três imagens atuais para `gerado/lab/rodadas/Vnn/antes/` antes de gerar novas. Guardar comando, versão do motor e parâmetros da rodada. A fonte da verdade fica nos arquivos de texto.
+4. Fazer a menor alteração útil. Quando o trabalho virar um conjunto de objetos, criar um recurso reutilizável com escala, origem, materiais e limites definidos. Consultar [componentes](componentes.md) antes.
+5. Executar o teste funcional, refazer as três vistas e guardar `depois/`. Rever em tamanho real e reduzido. Observar o passeio em movimento quando a mudança afetar reflexo, transparência ou distância.
+6. Apresentar uma comparação direta, a alteração que mais ajudou, um defeito residual e o próximo passo. Usar o comparador do kit para pares de mesma resolução. Não pedir ao dono que avalie dez assuntos de uma vez.
+7. Registrar resultado, pendências e regressões. Distinguir feito, verificado, aprovado pelo dono e medido. Aceitação de imagem não prova desempenho. Atualizar este plano quando uma hipótese cair e registrar decisões de projeto em decisoes.md.
+
+## Critérios permanentes
+
+- **Composição.** No enquadramento principal, o hatch ocupa aproximadamente um quarto da largura. Manter pista, cruzamento e horizonte legíveis. O carro não pode esconder a sinalização próxima.
+- **Luz.** Direção principal fria, com preto ainda legível. A luz âmbar vem de uma fonte identificável. A viatura traz vermelho e azul localmente. Avaliar a rua também sem viatura.
+- **Cidade.** Referências reais orientam escala e desgaste. Nenhuma marca real, publicidade copiada ou fotografia sem permissão entra como textura.
+- **Movimento.** Procurar brilho instável, reflexo que desaparece abruptamente, transparência ordenada errado, repetição e troca de malha perceptível. Testar em ambos os sentidos.
+- **Orçamento.** Meta do jogo em 1080p no alto, 60 FPS na RX 6600 8 GB com Ryzen 5 5500 e 16 GB. A referência temporal é 16,67 ms por quadro. Comparar p95 e p99 e registrar travadas. A bancada estática precisa deixar margem para física, áudio e tráfego. Definir a margem com C1.
+- **Reprodução.** Metros, eixo Y para cima, transformações explícitas e semente documentada. Downloads e derivados em gerado/. Código, manifestos, cenas, materiais e decisões em texto. Não carregar caminhos pessoais no código do jogo.
+
+## Ferramentas e fontes
+
+| Recurso | Uso e estado | Limite |
+|---|---|---|
+| Godot 4.8 padrão | Instalado localmente para o laboratório. Renderização Forward+ | A combinação com gdext será validada pelo Claude |
+| Blender 5.3 e Hatch 03 | Modelagem, comparação neutra e estudo EEVEE existente | A medida de jogo vem do Godot |
+| Python 3.12 e Node | Cache com verificação de integridade e gerador do carro | Sem nova dependência Python na demo |
+| [Poly Haven](https://polyhaven.com/license) | Três conjuntos CC0 em 2K, nove mapas, hashes em materials.json | Registrar autor, escala e procedência antes de ampliar |
+| [ambientCG](https://docs.ambientcg.com/license/) | Segunda fonte CC0 avaliada para muros, metal, ladrilho e solo | Selecionar pelo uso local, sem baixar o catálogo inteiro |
+| Sky3D, Terrain3D, Road Generator | Candidatos nas etapas de clima, terreno e pista | Verificar versão e medir numa cópia temporária antes de integrar |
+| glTF Transform e meshoptimizer | Candidatos para redução de malha e verificação de LOD | Preservar pivôs, materiais e a versão de estúdio |
+| osm2streets, geo, rstar, Tracy | Integração no fluxo do Claude | Não duplicar importador nem profiler na arte |
+
+As fontes e respectivas licenças ficam em [Créditos](../CREDITOS.md) e [repositórios](repositorios.md). Para cada material novo guardar a página do ativo, autoria, licença, resolução, tamanho real coberto, canais e hash dos arquivos. Cor usa sRGB, relevo e rugosidade usam dados lineares. Verificar que a normal é OpenGL. Antes de comprar detalhe com mais resolução, comparar no enquadramento de jogo.
+
+## Roteiro de entregas
+
+### V00 · Ambiente e isolamento — primeira versão concluída
+
+- Confirmar GPU, espaço, Python, Node, Blender e Godot. Verificar a origem do executável e separar materiais do repositório.
+- Manter lançamento por um comando, possibilidade de rodar sem internet com cache completo e saída em pasta ignorada. Não instalar extensões globais.
+- Validar a abertura do GLB original sem gravar sobre ele. Repetir a preparação para provar que reutiliza os arquivos.
+- Reabrir esta etapa se mudar a versão do motor, o método de entrega dos assets ou a licença de uma fonte.
+
+### V01 · Cena de controle — primeira versão para avaliação
+
+- Fixar uma avenida, uma esquina, sinalização, padaria, formação de prédios, seis árvores, trânsito provisório, viatura e câmera traseira. Usar as vistas lateral e de calçada para detectar o que o enquadramento principal esconde.
+- Disponibilizar garoa, piso seco, giroflex, passeio e capturas. Os testes não exigem projeto Rust.
+- A prova atual alcança o objetivo de execução. Repetição, reflexos, ausência de relevo e fachada rasa são problemas conhecidos. A V01 foi aprovada como ponto de partida.
+
+### V02 · Piso e água — prioridade imediata
+
+**V02a.** Fotografar no motor uma área de 3 m e uma distância de 30 m. Corrigir a escala da textura e o sentido das faixas da transversal. Aplicar máscara de tinta quebrada nas áreas de maior passagem. Evitar uma fissura idêntica a cada três metros.
+
+**V02b.** Introduzir remendos, cortes de manutenção, tampas, sarjetas e bocas de lobo com distribuição controlada. Construir a diferença entre asfalto novo, gasto e reparado. Separar tinta, borracha, poça e sujeira para que não pareçam uma estampa.
+
+**V02c.** Calibrar três estados de umidade. Acumular água onde há depressões e junto às guias. Preservar áreas secas sob a cobertura. Avaliar reflexo com e sem SSR, incluindo a saída da fonte de luz da tela.
+
+**Aceite.** Duas capturas alinhadas por condição e uma passagem rasante. A faixa deve continuar legível sob luz de farol. O reflexo se rompe em áreas ásperas. Não há faixas horizontais evidentes, poça vertical ou padrão óbvio no primeiro plano.
+
+### V03 · Quarteirão e escala
+
+- Medir a rua com referências em metros. Definir módulos de guia, rebaixo, rampa, recuo de loja, entradas de garagem, esquina curva e travessia. Resolver a transição entre pista e calçada.
+- Introduzir uma pequena variação de inclinação e demonstrar a ligação com a transversal. Conferir o contato dos quatro pneus antes de ampliar.
+- Gerar planta técnica com posição e tamanho dos módulos. Informar ao Claude volumes sólidos e elementos apenas visuais.
+- **Aceite.** Câmera baixa percorre os dois lados da esquina sem ver piso aberto ou peças flutuantes. Caminho do carro permanece livre.
+
+### V04 · A esquina da padaria
+
+- Trabalhar primeiro uma única fachada com escala convincente. Criar esquadrias, caixa de luz, forro, toldo com costura, vitrines recuadas, fundos, balcão e azulejo. Variar mesas, embalagens e luminárias. Evitar um interior completo nos andares distantes.
+- Testar vidro na diagonal, iluminação sob o toldo e sombras de contato. Prevenir reflexos duplicados e letreiro branco estourado.
+- Fazer variantes aberta, fechada e parcialmente iluminada a partir da mesma estrutura.
+- **Aceite.** Em 1, 2 e 3 a loja tem profundidade, o texto é legível e o piso recebe luz coerente. A troca de estado não deixa objetos atravessando a porta.
+
+### V05 · Arquitetura e sinais de uso
+
+- Criar três famílias iniciais: comércio térreo, sobrado de uso misto e edifício residencial. Variar altura, recuo, revestimento, sacada, portão, janela e cobertura.
+- Distribuir medidores, tubos de queda, grades, condensadoras e marcas de umidade com regras físicas. Infiltração parte de juntas ou escoamento. Sujeira aumenta perto do chão.
+- Gerar interiores distantes com planos e iluminação por unidade. Compartilhar materiais. Alternar módulos e conferir repetições ao longo dos 200 m.
+- **Aceite.** Os dois lados são reconhecíveis pelo desenho, mesmo em cinza. Nenhuma sequência de fachada idêntica domina a vista. Conferir também de dia.
+
+### V06 · Mobiliário e vegetação
+
+- Produzir postes diferenciados, transformador, caixas de conexão, isoladores, cabos com flecha, lixeira, placa, abrigo e gradil. Conferir a ligação física de cada fio.
+- Substituir folhas geométricas por galhos e recortes próprios ou compatíveis. Criar pelo menos duas copas e uma versão distante. Variar altura, rotação e poda conforme a fiação.
+- Testar sombra, vento de baixa amplitude, reflexo no piso e custo da sobreposição de folhas. Reduzir a transparência onde não se vê detalhe.
+- **Aceite.** De baixo não se veem planos retangulares. Não há galhos invadindo veículos. A copa conserva volume nas trocas de distância.
+
+### V07 · Assinatura da Noite Paulista
+
+- Começar com viatura e padaria desligadas. Ajustar luz ambiente, distância entre luminárias e intensidade sobre o hatch. Religar uma fonte por vez.
+- Comparar LED, sódio e ambiente misto com exposição fixa. Trabalhar o efeito do giroflex sobre vidro, parede e poças sem tingir a avenida inteira.
+- Avaliar sondas de reflexão, sombras seletivas, oclusão, brilho e névoa. Medir separadamente o custo da iluminação indireta dinâmica. Manter opção de reduzir pulsação.
+- **Aceite.** Motorista distingue semáforo, pedestre de teste, carro escuro e curva. Garoa aparece perto da luz. O cenário continua parecendo a mesma rua com a viatura ausente.
+
+### V08 · Veículo de demonstração e materiais automotivos
+
+- Preservar o GLB de estúdio. Comparar frente, perfil, traseira e três quartos com lente e luz neutras fixas. Separar carroceria, vidros, rodas, pneus, lentes e luzes.
+- Criar pivôs de roda, origem no eixo combinado com o Claude, escala real e encaixes. Conferir o contato com a pista, esterço e curso da suspensão no veículo de teste.
+- Simular tinta base, verniz, borracha, plástico, refletores nas lanternas, desembaçador, gotas e sujeira de rodagem. Diferenciar lanterna, freio, seta e ré.
+- **Aceite.** A malha leve conserva a silhueta do Hatch 03. As rodas podem girar sem mover a carroceria. O carro é reconhecível de dia, à noite e a média distância. Entregar o mapa de pivôs e materiais a C3.
+
+### V09 · Clima, céu e horário
+
+- Avaliar Sky3D em cópia descartável. Verificar licença dos arquivos incluídos, versão, custo e consistência com neblina. Comparar com o céu nativo antes da escolha.
+- Definir tempo seco, garoa fina, chuva e recuperação. Separar precipitação instantânea de água retida. Produzir respingos nas rodas, ondulações pontuais e proteção de coberturas.
+- Usar manhã nublada, tarde, crepúsculo, noite e madrugada como horários de prova. Luzes de loja e postes seguem faixas de horário.
+- **Aceite.** Nenhum salto de exposição ou chuva atravessando a oficina. O asfalto seca gradualmente. A identidade quente e fria depende da rua.
+
+### V10 · Trânsito visual e vida
+
+- Substituir clones por silhuetas de classes distintas, começando por compacto, sedã, utilitário e ônibus fictício. Definir variações de cor, rodas, altura e estado de uso.
+- Criar uma viatura própria com sinais legíveis a distância, sem emblemas reais. Reservar o giroflex para situações de serviço. O Claude fornece estados e movimento.
+- Adicionar indícios de atividade em fachadas e pontos de ônibus. Priorizar silhuetas que ajudam a leitura sem poluir a pista.
+- **Aceite.** A via tem escala humana e variedade em movimento. Luzes de freio e seta respondem à simulação e permanecem legíveis no LOD distante.
+
+### V11 · Níveis de detalhe e orçamento técnico
+
+- Depende de C1. Capturar o custo da cena base e isolar sombras, transparências, reflexos, névoa, árvores e veículos. Comparar o custo com o ganho visual em três vistas.
+- Medir LOD nativo antes de gerar níveis externos. Agrupar por quarteirão, testar ocultação e simplificar superfícies fora da vista. Avaliar mapas combinados e reduzir resolução em ativos pequenos.
+- Estabelecer limites de geometria, memória, luzes com sombra e distância por classe somente depois de medir. Registrar custo de cada mudança e hipótese de reversão.
+- **Aceite.** Relatório antes/depois e inspeção de aproximação veloz. Sem troca evidente de silhueta ou iluminação. As perdas de qualidade ficam documentadas por preset.
+
+### V12 · Fragmento dirigível
+
+- Depende de C3, V03 e V08. Entregar o cenário por recursos modulares. O Claude conecta o carro, colisões, câmeras e física. Manter pontos de referência para alinhar bancada e versão integrada.
+- Testar saída, frenagem, ré, curva, calçada, faróis em parede, aproximação da padaria e retorno. Rever câmera e oclusão por postes com controle e teclado.
+- **Aceite.** Percurso repetível a partir do mesmo ponto e comparação com a vista estática. Sem colisores invisíveis, iluminação presa à câmera ou carro atravessando o chão.
+
+### V13 · Primeiro trecho real de São Paulo
+
+- Depende de C4. Escolher uma esquina do recorte Paulista e Augusta. Usar eixos, cotas e lotes da importação. Testar Terrain3D apenas se resolver o encaixe das vias com o relevo.
+- Substituir a avenida inventada por um trecho de teste. Manter um quarteirão manual de referência e um gerado com as mesmas peças. Registrar exceções, origem dos dados e atribuição.
+- **Aceite.** Fachadas não bloqueiam cruzamentos, guias se encontram, rampas não formam degraus e a passagem entre blocos não abre fendas.
+
+### V14 · Oficina, peças e interior
+
+- Alinhar com fases 3 e 4. Criar bancada, piso manchado, elevador, iluminação de manutenção e pontos de encaixe. Reutilizar materiais do hatch. Exibir diferenças visuais entre peças sem alterar a física pela arte.
+- Montar painel, volante, bancos, espelhos, para-brisa, limpadores e iluminação de instrumentos. Definir posição de olho e legibilidade em diferentes proporções de tela.
+- **Aceite.** Uma troca de roda se mantém entre garagem e rua. Câmera interna permite ler instrumentos, enxergar a pista sob chuva e entender os estados do veículo.
+
+### V15 · Demonstração completa
+
+- Unir um trajeto curto de entrega, passagem pela oficina, mudança de horário e trecho noturno. Portas, tráfego e perseguição entram conforme as fases do jogo. Não apresentar uma sequência roteirizada como física pronta.
+- Revisar os presets baixo, médio e alto em máquinas disponíveis. Registrar percentis, memória, tempo de abertura, transições e falhas por sistema operacional. Testar pelo menos uma execução em cache frio.
+- **Aceite.** Entregar vídeo ou sequência de capturas reais, versão do código, comandos, créditos, limitações, resultado medido e lista curta de ajustes. Publicar os fontes conforme D-038. A distribuição de builds é separada.
+
+### V16 · Expansão controlada
+
+- Só ampliar o catálogo de carros e bairros depois de existir um exemplo integrado e medido. Para cada nova família, registrar referências, dimensões, variações regionais, LOD, manutenção e comportamento com clima.
+- Manter a bancada anterior para detectar regressões. Nenhum novo bairro deve exigir uma cópia completa da lógica de iluminação.
+- **Aceite.** Um segundo bairro e um segundo veículo reutilizam as peças e o fluxo sem destruir o primeiro conjunto.
+
+## Verificação e decisões de continuidade
+
+| Prova | Onde olhar | Se falhar |
+|---|---|---|
+| Traseira com chuva | Faixas, sinal, luz do freio, leitura de perigo | Ajustar exposição e intensidade antes de acrescentar brilho |
+| Lateral baixa | Contato de pneus, reflexo, silhueta e movimento de câmera | Corrigir pivô ou material e repetir com luz neutra |
+| Padaria | Escala humana, transparência, piso, repetição | Corrigir a peça de perto antes de replicar |
+| Percurso seco | Repetição, sombras e troca de nível | Isolar um trecho e medir distância |
+| Percurso molhado | Reflexos instáveis, custo de neblina e chuva | Desligar um efeito por vez e comparar |
+| Travessia de bloco | Picos de tempo e memória | Reproduzir na mesma velocidade e enviar a C4 |
+
+Se o custo exceder a meta, atacar primeiro o que o relatório apontar. Se a cena estiver rápida e artificial, melhorar materiais e escala antes de adicionar pós-processamento. Se a referência for inviável em movimento, apresentar ao dono a diferença e alternativas medidas. Não redefinir o objetivo silenciosamente.
+
+## Registro de rodada
+
+| Campo | Preenchimento |
+|---|---|
+| Rodada, hipótese e responsável | Vnn, objeto alterado e razão |
+| Condições | Motor, GPU, driver, horário, chuva, câmera e resolução |
+| Evidência | Caminhos locais antes e depois, comando e teste |
+| Custo | CPU, GPU, memória, p99 ou explicitamente sem medição |
+| Avaliação | Melhorou, piorou, ficou igual e por quê |
+| Aprovação | Pendente, aceita ou revisar conforme palavras do dono |
+| Continuação | Próxima alteração independente e solicitação ao Claude |
+
+**V01 · 20/12/2026.** Executada na RX 6600 em Vulkan Forward+. Teste funcional concluído. A primeira tentativa de captura teve a janela reduzida pelo Windows. O viewport interno fixo resolveu as três saídas. Reflexos em faixas na vitrine motivaram a retirada temporária de SSR. Três conjuntos PBR ativos. Sem medição formal de desempenho ou aprovação final da cena. Próxima rodada V02a.
+
+**V02 · 20/12/2026.** V01 aprovada. Swarm nativo com GPT-6.3 Astra para o shader, GPT-6.2 Astra para a geometria de drenagem e GPT-6.1 Terra para revisão visual da base. O coordenador integrou as partes, câmeras e reflexos das luminárias, rodou a prova e registrou as limitações. Mesmas luzes principais, carro e enquadramentos da V01. Em `gerado/lab/rodadas/V02/`, antes e depois em PNG e cinco pares no comparador offline. As vistas novas da V01 foram reproduzidas com o código anterior e as câmeras de inspeção.
+
+A transversal fictícia tem três faixas no sentido −X. O shader usa uma aproximação do reflexo de 14 fontes em função da câmera, do relevo e da água. Funciona com SSR desligado. A máscara de sombra sob o hatch assume posição fixa. A versão dirigível exige posição atualizada, controle de oclusão e medição do custo. SSR opcional ainda pode criar faixas. A cobertura do toldo sobre a calçada e a secagem ao longo do tempo dependem dos materiais de calçada e do clima de V03/V09. Pendente inspeção de estabilidade em movimento e aprovação visual.

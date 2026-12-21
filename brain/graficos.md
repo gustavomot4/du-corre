@@ -1,0 +1,81 @@
+# Gráficos e desempenho
+
+> O que o dono quer ver na tela e como medimos se o jogo aguenta. Leia antes de mexer em luz, material, shader, clima, câmera ou opção gráfica.
+
+## Meta visual (D-032)
+
+- **Realista, não cartunesco.** O dono pediu nas palavras dele: "não é cartunesco, é algo mais pro realista". Nada de contorno, cor chapada, proporção exagerada ou textura pintada à mão.
+- **Não é ultrarrealista.** A referência é a *sensação* dos jogos de corrida em cidade aberta de meados dos anos 2000: noite com asfalto molhado refletindo luz, brilho forte de farol e letreiro, sombra marcada, névoa. Pegar o clima e o tipo de luz, nunca copiar cena, carro, interface ou marca de outro jogo.
+- **O que não pode faltar:** sombras, iluminação dinâmica (dia e noite), climas dinâmicos (garoa, chuva, neblina, céu nublado).
+- **Combina com a marca:** a noite paulista sombria do [DESIGN.md](../DESIGN.md), com luz de giroflex, poste e letreiro.
+- **Tratamento de cor:** **Noite Paulista** (D-034). Sombras frias, luz de LED, garoa e reflexos localizados. Luz quente de lojas e postes antigos varia por região. Preservar as cores naturais de dia. A luz da viatura só aparece quando ela está na cena. Ver [prévia em câmera de perseguição](../design/visual/README.md).
+
+## Recursos do Godot para isso
+
+Todos vêm no Godot 4, de graça, no renderizador Forward+ (Vulkan no Windows e Linux, Metal no macOS).
+
+| Queremos | Recurso |
+|---|---|
+| Sombras | Luz direcional com sombras em cascata: nítidas perto, suaves longe |
+| Luz dinâmica, dia e noite | Iluminação global em tempo real (SDFGI), que acompanha o sol em movimento. Lightmap pré-calculado não serve: não acompanha o horário |
+| Asfalto molhado | Reflexo em espaço de tela (SSR) e um shader de piso com poças e umidade controlada pelo clima |
+| Farol, neon, letreiro | Brilho (glow) e luzes pontuais e de foco |
+| Garoa, chuva, neblina | Partículas na GPU e névoa volumétrica |
+| Céu | Céu físico com sol e horário; nuvens por shader |
+| Placas fracas | FSR: desenha em resolução menor e amplia com boa qualidade |
+
+## CPU e GPU
+
+A cada quadro as duas trabalham em paralelo, como linha de montagem. A **CPU decide** o que acontece e o que desenhar; a **GPU desenha**. O quadro sai no tempo da mais lenta: se a CPU leva 10 ms e a GPU 14 ms, o jogo é limitado pela GPU (cerca de 70 fps), e melhorar a CPU não muda nada.
+
+**Teste rápido:** baixe a resolução. Se o fps sobe, quem segura é a GPU; se não muda, é a CPU. O profiler do Godot mostra o tempo de cada uma.
+
+| Pesa na CPU | Pesa na GPU |
+|---|---|
+| Física do carro (120 Hz, pneu a 480 Hz) | Resolução |
+| Trânsito e IA | Sombras |
+| Carregar blocos do mapa | Iluminação global |
+| Quantidade de objetos: cada *draw call* custa CPU | Reflexos, névoa volumétrica, chuva |
+
+Cidade grande tende a pesar na CPU pela quantidade de objetos. Por isso a arquitetura tem LOD, HLOD e blocos ([arquitetura.md](arquitetura.md#mundo-e-carregamento-em-blocos)).
+
+## Distância de desenho: o que está longe custa menos
+
+É a técnica que os grandes jogos de mundo aberto usam: perto, o objeto tem todos os triângulos; longe, uma versão mais simples; muito longe, um quarteirão inteiro vira uma peça só, e o que está escondido nem é desenhado. O Godot 4 já traz as quatro peças, sem extensão:
+
+| Técnica | O que faz | No Godot 4 | No Du Corre |
+|---|---|---|---|
+| **LOD automático** | Cada malha ganha versões com menos triângulos, trocadas pela distância | Gerado na importação, com o meshoptimizer | Carros, postes, mobiliário de rua: de graça ao importar o glTF |
+| **HLOD** (faixas de visibilidade) | Longe, um grupo inteiro (um quarteirão) é trocado por uma malha única e simples | `visibility_range` e `visibility_parent` ([documentação](https://docs.godotengine.org/en/stable/tutorials/3d/visibility_ranges.html)) | O `osm-import` gera, para cada bloco de 256 m, a versão completa e a versão de longe |
+| **Oclusão** | Não desenha o que um prédio na frente esconde | `OccluderInstance3D`, com oclusores calculados | Os próprios prédios gerados viram oclusores: numa avenida, quase tudo atrás das fachadas some |
+| **Blocos** (streaming) | Só existe na memória o que está perto; o resto é carregado e descartado conforme o carro anda | Feito por nós, na `dc-world` | Anéis em volta do jogador ([arquitetura.md](arquitetura.md#mundo-e-carregamento-em-blocos)) |
+
+As distâncias de troca entram nos presets: no "baixo", as versões simples aparecem mais cedo. A transição pode ser por esmaecimento (custa um pouco de GPU) ou por pontilhado no shader.
+
+## Como a otimização é definida
+
+1. **Meta:** a máquina do dono (Ryzen 5 5500, RX 6600 8 GB, 16 GB) em 1080p a 60 fps, preset "alto", tudo ligado. São 16,6 ms por quadro para a CPU e para a GPU.
+2. **Orçamento por quadro**, como orçamento de dinheiro. Ponto de partida na CPU: física 4 ms, trânsito 2 ms, mapa 2 ms, preparo do desenho 5 ms, folga 3,6 ms. Na GPU, o orçamento por recurso sai das primeiras medições. Quem estoura a sua parte se ajusta.
+3. **Benchmark de pior caso, sempre igual:** um percurso fixo de câmera na Paulista à noite, com chuva e trânsito, rodado por comando, que grava o tempo de cada quadro (média e os 1% piores). Toda mudança de desempenho é medida nele. Entra já na fase 1, com o primeiro carro na pista, e cresce junto com o jogo.
+4. **Presets de qualidade** (baixo, médio, alto, ultra), cada opção com custo conhecido:
+
+| Opção | Custo em | Baixo | Alto |
+|---|---|---|---|
+| Resolução de desenho e FSR | GPU | FSR ligado | nativa |
+| Sombras | GPU | uma cascata, curta | quatro cascatas |
+| Iluminação global (SDFGI) | GPU | desligada (luz ambiente simples) | ligada |
+| Reflexos (SSR) | GPU | desligado (reflexo de céu) | ligado |
+| Névoa volumétrica | GPU | desligada (névoa simples) | ligada |
+| Partículas de chuva | GPU | poucas | muitas |
+| Distância de visão | CPU e GPU | curta | longa |
+| Densidade de trânsito | CPU | baixa | alta |
+
+## Requisito mínimo
+
+Só se descobre medindo: rodar o benchmark no preset "baixo" em máquinas mais fracas (amigos, testadores da comunidade quando o jogo for público) e anotar onde ainda dá 30 e 60 fps.
+
+**Hipótese a confirmar**, não prometer a ninguém: 4 núcleos, 8 GB de RAM, placa da geração GTX 1060 ou RX 580, em 1080p no baixo com FSR.
+
+## Prova de imagem no motor
+
+[Plano do Codex](plano-visual.md) e [protocolo de medição do Claude](claude-demo.md). A V01 usa uma sonda de reflexão e SSR desligado. O defeito em faixas foi visível perto da vitrine. Esse ajuste é local à demo.

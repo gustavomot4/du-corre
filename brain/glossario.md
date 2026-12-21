@@ -30,3 +30,85 @@ Termos de desenvolvimento de jogos usados neste projeto, com a comparação mais
 | **glTF / GLB** | Formato aberto de modelos 3D, lido pelo Godot | O "JSON" dos modelos 3D |
 | **Profiler** | Ferramenta que mede onde o tempo e a memória são gastos | APM / tracing |
 | **Integração contínua** (CI) | Compilar e testar automaticamente a cada envio ao GitHub | O mesmo de sistemas |
+
+## Domínio do jogo: português → código
+
+Um nome por conceito, em todo o código (D-031). Termo novo entra aqui antes de entrar no código.
+
+| No jogo e na documentação | No código | Observação |
+|---|---|---|
+| corre, trampo (o trabalho do dia) | `job` | Entrega é um tipo de `job` |
+| entrega | `delivery` | |
+| cliente | `client` | |
+| racha | `street_race` | Corrida ilegal na rua |
+| corrida (legal) | `race` | Em pista ou evento autorizado |
+| fuga, perseguição | `pursuit` | Do lado da polícia; o sistema todo se chama assim |
+| polícia, os home | `police` | |
+| viatura | `police_car` | É um `Vehicle` com `police_light` e um `Driver` de perseguição |
+| giroflex | `police_light` | |
+| nível de procura | `wanted_level` | |
+| multa | `fine` | |
+| carreira | `career` | |
+| missão | `mission` | Qualquer atividade com início e fim: `job`, `race`, `street_race` |
+| reputação | `reputation` | |
+| dinheiro, saldo | `money`, `balance_cents` | Sempre em centavos inteiros |
+| garagem | `garage` | Onde o jogador guarda e mexe nos carros |
+| oficina, loja de peças | `shop` | |
+| piloto (quem dirige) | `driver` | Jogador ou IA; compõe com o carro |
+| jogador | `player` | |
+| carro, veículo | `vehicle` | `car` só em nome de cena e de nó (`car.tscn`, `DcCar`) |
+| marca (fictícia) | `brand` | |
+| modelo | `model` | |
+| versão (básico, completo, esportivo) | `trim` | |
+| chassi | `chassis` | A base onde as peças encaixam |
+| peça | `part` | Nunca `piece`, `component` nem `item` |
+| encaixe | `slot` | |
+| carroceria | `body` | |
+| pintura | `paint` | |
+| motor | `engine` | |
+| câmbio | `gearbox` | |
+| marcha | `gear` | |
+| embreagem | `clutch` | |
+| diferencial | `differential` | |
+| suspensão | `suspension` | |
+| mola | `spring` | |
+| amortecedor | `damper` | |
+| freio | `brake` | |
+| roda | `wheel` | |
+| pneu | `tire` | Grafia americana |
+| escape | `exhaust` | |
+| admissão | `intake` | |
+| aderência | `grip` | |
+| desgaste | `wear` | |
+| dano | `damage` | |
+| piso (asfalto, paralelepípedo...) | `surface` | |
+| trânsito | `traffic` | |
+| rua | `street` | |
+| bairro | `district` | |
+| bloco do mapa | `chunk` | |
+| tela inicial | `title_screen` | |
+| câmera de perseguição (3ª pessoa) | `chase_camera` | |
+| câmera de capô | `hood_camera` | |
+| câmera de dentro | `cockpit_camera` | |
+| salvamento | `save` | |
+
+## Siglas permitidas
+
+Só estas aparecem sem estar por extenso. No código, escritas como palavra (`Hud`, `Lod`). Sigla nova entra aqui antes de ser usada.
+
+| Sigla | Significa |
+|---|---|
+| ABS | freio antitravamento |
+| AI | inteligência artificial (no código; na documentação, IA) |
+| CI | integração contínua |
+| ESC | controle de estabilidade |
+| FOV | campo de visão da câmera |
+| glTF, GLB | formato de modelo 3D |
+| HLOD | nível de detalhe de um grupo de objetos |
+| HUD | informações sobre a imagem do jogo (velocímetro, mapa, saldo) |
+| LOD | nível de detalhe |
+| OSM | OpenStreetMap |
+| RPM | rotações por minuto |
+| SI | Sistema Internacional de unidades |
+| TCS | controle de tração |
+| UI | interface |

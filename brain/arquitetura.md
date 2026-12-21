@@ -11,7 +11,7 @@ A ideia central é a mesma do MVVM: a lógica não sabe nada da tela.
 │ Apresentação (Godot)                                          │  ≈ View
 │ cenas, malhas, shaders, câmera, áudio, entrada, interface     │
 ├──────────────────────────────────────────────────────────────┤
-│ Ponte (crate godot-bridge, Rust + gdext)                      │  ≈ ViewModel
+│ Ponte (crate dc-bridge, Rust + gdext)                      │  ≈ ViewModel
 │ nós Godot escritos em Rust; traduz estado ↔ objetos da cena   │
 ├──────────────────────────────────────────────────────────────┤
 │ Núcleo de simulação (crates Rust puras, sem Godot)            │  ≈ Model
@@ -26,19 +26,66 @@ A ideia central é a mesma do MVVM: a lógica não sabe nada da tela.
 
 O BFF não se aplica: não há servidor. Se o multiplayer chegar um dia, o núcleo vira a base do servidor.
 
+## Monólito modular, não microsserviços
+
+Um site roda em vários servidores que conversam pela rede. O jogo é um programa só, na máquina do jogador, que precisa desenhar uma imagem a cada 16,6 ms: uma chamada de rede entre "serviços" gastaria esse tempo inteiro. Por isso o jogo é um **monólito modular** (D-030), como um monorepo de frontend com pacotes:
+
+- Cada crate é um pacote com fronteira clara. O carro não conhece a carreira; nada no núcleo conhece o Godot.
+- Os módulos conversam por **contratos** (traits, as interfaces do Rust) e por **eventos** (pub/sub dentro do programa).
+- Dá para trocar um módulo sem mexer nos outros, que é o ganho dos microsserviços, sem pagar rede.
+
+## Reaproveitamento e composição
+
+A meta é escrever pouco código e mudar as coisas num lugar só (D-030). Três regras:
+
+1. **Composição em vez de herança.** Há um `Vehicle` só. O carro do jogador, o do trânsito e a viatura são o mesmo carro com outro `Driver` (entrada do jogador, IA de trânsito, IA de perseguição) e outros acessórios (`police_light`). Uma correção na física vale para todos.
+2. **Dados em vez de código.** Carro, peça, marca, missão e corrida são TOML em `dados/`. Peça nova não exige programar. O carro final é sempre o chassi mais as peças, pela mesma fórmula.
+3. **Catálogo.** O que pode ser reusado entra em [componentes.md](componentes.md). Antes de criar, procure lá; na terceira repetição, vira componente.
+
+No Godot, a cena (`.tscn`) é o componente, com o mesmo papel de um componente de frontend:
+
+| Frontend | Godot |
+|---|---|
+| Componente | Cena: `wheel.tscn`, `menu_list.tscn` |
+| Props | Propriedades exportadas |
+| Eventos (`emit`) | Sinais |
+| Design tokens | Tema gerado do `DESIGN.md` |
+| Página montada pelo CMS | Conteúdo montado a partir de `dados/` |
+
+Nomes, commits e siglas seguem [padroes.md](padroes.md).
+
 ## Workspace Rust (planejado)
 
 | Crate | Papel | Depende de |
 |---|---|---|
-| `sim-core` | Tipos comuns, relógio, barramento de eventos, salvamento, matemática | — |
-| `vehicle` | Modelo do carro: motor, câmbio, diferencial, suspensão, pneu, ajudas, dano mecânico | `sim-core` |
-| `tuning` | Peças, encaixes, como cada peça altera os parâmetros do `vehicle` | `sim-core`, `vehicle` |
-| `career` | Economia, reputação, missões (corridas, rachas, entregas) | `sim-core`, `tuning` |
-| `traffic` | Grafo de ruas, IA de trânsito simples e em massa | `sim-core` |
-| `world` | Formato dos blocos do mapa, índice espacial, regras de carregamento | `sim-core` |
-| `godot-bridge` | Única crate que usa `godot` (gdext). Expõe nós como `CarNode`, `WorldStreamer` | todas |
-| `tools/osm-import` | OpenStreetMap + relevo → blocos do mapa | `world` |
+| `dc-core` | Tipos comuns, relógio, barramento de eventos, salvamento, matemática | — |
+| `dc-vehicle` | Modelo do carro: motor, câmbio, diferencial, suspensão, pneu, ajudas, dano mecânico | `dc-core` |
+| `dc-tuning` | Peças, encaixes, como cada peça altera os parâmetros do `dc-vehicle` | `dc-core`, `dc-vehicle` |
+| `dc-career` | Economia, reputação, missões (corridas, rachas, entregas) | `dc-core`, `dc-tuning` |
+| `dc-traffic` | Grafo de ruas, IA de trânsito simples e em massa | `dc-core` |
+| `dc-world` | Formato dos blocos do mapa, índice espacial, regras de carregamento | `dc-core` |
+| `dc-bridge` | Única crate que usa `godot` (gdext). Expõe nós como `DcCar`, `DcWorldStreamer` | todas |
+| `tools/osm-import` | OpenStreetMap + relevo → blocos do mapa | `dc-world` |
 | `tools/car-gen` | Gera carros por código (herdeiro do protótipo `car.js`, com o [Hatch 03 como referência externa](carros.md)) | — |
+
+## Bibliotecas de fora (D-033)
+
+Escrever menos código é usar o que já existe e é bom. Cada biblioteca entra na crate ou ferramenta abaixo, na fase indicada. Avaliação e licenças em [repositorios.md](repositorios.md).
+
+| Onde | Biblioteca | Para quê | Fase |
+|---|---|---|---|
+| `dc-bridge` | gdext | Ponte com o Godot 4 | 0 |
+| Godot | Jolt (embutido) | Colisão e corpos rígidos | 1 |
+| Godot | G.U.I.D.E | Controle, teclado e troca de teclas | 1 |
+| Godot | gdUnit4 | Testes de cena | 1 |
+| Godot | godot-road-generator | Pista de teste | 1 |
+| Godot | Sky3D | Dia, noite e atmosfera | 2 |
+| `dc-core` | serde, toml | Ler `dados/` e salvar o jogo | 1 |
+| `dc-core` | tracy (rust_tracy_client) | Medir cada passo no benchmark | 1 |
+| `tools/osm-import` | osmpbf, osm2streets, geo, rstar | Ler o OpenStreetMap, gerar ruas, recortar e indexar por bloco | 2 |
+| `tools/osm-import` | meshopt-rs, gltf | Gerar LOD e HLOD dos blocos e gravar em glTF | 2 |
+| Gerador de carros (JS) | glTF-Transform | Otimizar e comprimir o carro exportado | 1 |
+| CI | setup-godot, gdtoolkit | Godot sem janela nos três sistemas; formatar e checar GDScript | 0 |
 
 ## O laço do jogo
 
@@ -49,9 +96,9 @@ O BFF não se aplica: não há servidor. Se o multiplayer chegar um dia, o núcl
 ## Física do carro
 
 - Colisões e corpos rígidos: **Jolt**, o motor de física que já vem integrado ao Godot 4.
-- O comportamento do carro é **modelo próprio em Rust** (crate `vehicle`). A cada passo:
+- O comportamento do carro é **modelo próprio em Rust** (crate `dc-vehicle`). A cada passo:
   1. A ponte faz os raycasts das rodas no Godot (onde está o chão, qual o material do piso).
-  2. O `vehicle` recebe contato, velocidade e comandos e devolve forças: suspensão, pneu, arrasto, freio.
+  2. O `dc-vehicle` recebe contato, velocidade e comandos e devolve forças: suspensão, pneu, arrasto, freio.
   3. A ponte aplica essas forças no corpo rígido do Jolt.
 - O pneu usa um modelo tipo Pacejka simplificado, com aderência por material do piso (asfalto, paralelepípedo, terra, molhado).
 - Ajudas (ABS, controle de tração, estabilidade) são camadas opcionais sobre os comandos.
@@ -61,8 +108,8 @@ O núcleo fica como função pura (entrada → forças), testável sem o Godot, 
 ## Peças e modificação
 
 - Cada carro é um **chassi com encaixes**: motor, admissão, escape, câmbio, embreagem, diferencial, suspensão, freios, rodas, pneus, carroceria, pintura.
-- Cada peça é um arquivo TOML em `dados/` que **modifica parâmetros** do `vehicle` (curva de torque, relações, rigidez, massa, aderência) e aponta para o visual (malha, encaixe).
-- `tuning` calcula o carro final = base do chassi + soma ordenada das peças. Os números são todos validados (sem torque negativo, massa mínima...).
+- Cada peça é um arquivo TOML em `dados/` que **modifica parâmetros** do `dc-vehicle` (curva de torque, relações, rigidez, massa, aderência) e aponta para o visual (malha, encaixe).
+- `dc-tuning` calcula o carro final = base do chassi + soma ordenada das peças. Os números são todos validados (sem torque negativo, massa mínima...).
 - Desgaste e dano são estado por peça, salvos no jogo.
 
 ## Mundo e carregamento em blocos
@@ -106,7 +153,7 @@ Metas para a máquina de referência, a revisar quando houver medições:
 ## Multiplataforma
 
 - Windows e Linux renderizam com Vulkan (Forward+); o macOS com Metal.
-- A crate `godot-bridge` é compilada para cada alvo (Windows x64, Linux x64, macOS universal x64 + ARM).
+- A crate `dc-bridge` é compilada para cada alvo (Windows x64, Linux x64, macOS universal x64 + ARM).
 - Integração contínua no GitHub Actions com as três plataformas. Para repositório público, os minutos são gratuitos. Para privado, há uma cota mensal, e minutos de macOS gastam mais da cota.
 - **Ressalva do macOS:** distribuir sem a conta paga de desenvolvedor da Apple faz o sistema avisar que o app não é verificado, e o jogador precisa liberar nas configurações. Funciona de graça, com esse passo a mais.
 
