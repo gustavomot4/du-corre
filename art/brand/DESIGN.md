@@ -98,13 +98,13 @@ Duas paletas, os dois turnos da marca, geradas por `paleta.mjs "#418aff"` do kit
 | on-primary | `#0c121a` | `#ffffff` | Texto sobre a seleção |
 | danger | `#f49287` | `#a43b35` | Racha, polícia, risco. Sempre com rótulo |
 
-Contraste calculado pelo kit: texto 15,0:1 à noite e 16,1:1 de dia; texto da seleção 6,5:1 à noite e 4,65:1 de dia. Os valores completos estão em `design/direcoes/teste-modelo-forte/vao/escuro.md` e `claro.md`.
+Contraste calculado pelo kit: texto 15,0:1 à noite e 16,1:1 de dia; texto da seleção 6,5:1 à noite e 4,65:1 de dia. Os valores completos estão em `art/brand/contrast/escuro.md` e `claro.md`.
 
 **Luz de giroflex** (`#ff1136`, `#ff2149`, `#176aff`, `#1f63ff`): só em luz, brilho e contorno do logo, nunca em texto nem em fundo chapado. O vermelho de ícone (`#ff3852`) é o risco do símbolo.
 
 ## Typography
 
-**Du Corre Vão** é a letra própria do jogo: condensada, reta, de canto chanfrado, como letra de placa e de painel. Só caixa alta; as minúsculas usam os mesmos desenhos. Os números têm largura fixa, para o saldo não pular. Vai em títulos, no menu, no saldo e em números grandes do HUD, nunca abaixo de 18 px. Gerada por [design/marca/gerar.py](design/marca/gerar.py).
+**Du Corre Vão** é a letra própria do jogo: condensada, reta, de canto chanfrado, como letra de placa e de painel. Só caixa alta; as minúsculas usam os mesmos desenhos. Os números têm largura fixa, para o saldo não pular. Vai em títulos, no menu, no saldo e em números grandes do HUD, nunca abaixo de 18 px. Gerada por [gerar.py](gerar.py).
 
 **Archivo** (SIL OFL 1.1) é para texto corrido, ajuda, legenda e valores pequenos, de 16 px para cima.
 

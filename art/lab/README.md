@@ -1,19 +1,19 @@
 # Noite Paulista | Laboratório visual 05
 
-Cena de inspeção em Godot 4.8, separada de `godot/`. A avenida é inventada. O carro está parado. Chuva, giroflex e passeio usam recursos do motor. O script monta a cena e liga os controles, sem simulação por quadro. [Plano de arte](../../../brain/plano-visual.md) · [Frente do Claude](../../../brain/claude-demo.md).
+Cena de inspeção em Godot 4.8, separada de `game/godot/`. A avenida é inventada. O carro está parado. Chuva, giroflex e passeio usam recursos do motor. O script monta a cena e liga os controles, sem simulação por quadro. [Plano de arte](../../ag/plano-visual.md) · [Frente do Claude](../../ag/claude-demo.md).
 
 ## Abrir
 
 Na raiz, com Python 3.12 e Node disponível caso falte o GLB, execute um comando por vez.
 
 ```powershell
-python design/visual/lab/run.py --prepare
-python design/visual/lab/run.py
+python art/lab/run.py --prepare
+python art/lab/run.py
 ```
 
 No Windows, também é possível abrir `iniciar.cmd` nesta pasta. O primeiro comando é opcional. No Windows x64 o programa baixa o Godot padrão portátil oficial 4.8 e verifica o ZIP por SHA-512 e os executáveis contra o ZIP. Em Linux e macOS use Godot 4.8 no PATH como `godot`, ou defina a variável `GODOT` com o caminho do executável. Só Windows foi testado. Use uma GPU compatível com Forward+. Não é preciso instalar plugins nem alterar o PATH do Windows.
 
-O programa busca os nove mapas listados em [materials.json](materials.json) e verifica SHA-256 inclusive no reuso. Com o cache completo funciona sem internet. Se um hash mudar, preserve o arquivo divergente e confira a origem antes de aceitar outro. O GLB vem de [Hatch 03](../../direcoes/teste-modelo-forte/hatch-v3/README.md). Se faltar, o lançador chama `node build.cjs`. Ferramentas, cópia do carro, materiais e imagens ficam em `gerado/lab/`. Para abrir no editor, prepare primeiro e importe este `project.godot`. A geometria aparece ao executar. Esta demo depende do cache externo e não foi empacotada para distribuição.
+O programa busca os nove mapas listados em [materials.json](materials.json) e verifica SHA-256 inclusive no reuso. Com o cache completo funciona sem internet. Se um hash mudar, preserve o arquivo divergente e confira a origem antes de aceitar outro. O GLB vem de [Hatch 03](../cars/hatch-v3/README.md). Se faltar, o lançador chama `node build.cjs`. Ferramentas, cópia do carro, materiais e imagens ficam em `generated/lab/`. Para abrir no editor, prepare primeiro e importe este `project.godot`. A geometria aparece ao executar. Esta demo depende do cache externo e não foi empacotada para distribuição.
 
 | Tecla | Efeito |
 |---|---|
@@ -34,7 +34,7 @@ O programa busca os nove mapas listados em [materials.json](materials.json) e ve
 | U | Piso úmido sem chuva |
 | S | Liga ou desliga SSR para comparação |
 | F | Alterna tela cheia |
-| F12 | Salva a vista atual em `gerado/lab/<vista>-manual.png`, substituindo a anterior |
+| F12 | Salva a vista atual em `generated/lab/<vista>-manual.png`, substituindo a anterior |
 | Esc | Sai |
 
 A vista numérica interrompe os passeios. O giroflex alterna luzes. Para ver sem pulsação, use as capturas. A chuva pode demorar um instante para sumir depois de desligada.
@@ -44,10 +44,10 @@ A vista numérica interrompe os passeios. O giroflex alterna luzes. Para ver sem
 A cena padrão [district.tscn](district.tscn) estende a V04 com 32 lotes nos dois lados da avenida. À esquerda há o Bar e Lanches Duas Bicas e um sobrado de esquina com um mural na rua transversal. À direita ficam a padaria e, depois do cruzamento, a Borracharia do Viaduto. As marcas e a rua são fictícias. A distribuição de lojas, torres, sobrados e horários de funcionamento é um estudo visual.
 
 ```powershell
-python design/visual/lab/run.py --view bar
-python design/visual/lab/run.py --view residential --day --surface dry
-python design/visual/lab/run.py --capture --view crossing --gray
-python design/visual/lab/run.py --smoke
+python art/lab/run.py --view bar
+python art/lab/run.py --view residential --day --surface dry
+python art/lab/run.py --capture --view crossing --gray
+python art/lab/run.py --smoke
 ```
 
 | Grupo | Vistas de `--view` |
@@ -56,18 +56,18 @@ python design/visual/lab/run.py --smoke
 | Comércio | `bar`, `counter`, `workshop`, `tires` |
 | Arquitetura | `residential`, `townhouses`, `corner`, `mural` |
 
-As vistas da padaria também continuam disponíveis. As capturas avulsas usam o nome da vista em `gerado/lab/` com os sufixos `-day`, `-gray`, expediente, piso e SSR quando aplicáveis. A tecla D ajusta sol, céu, luz ambiente, postes e janelas. O giroflex e o expediente das lojas são independentes dessa tecla. Use R para desligar a chuva. A vista diurna serve para conferir volumes, rejuntes e marcas de água. O sistema de horário ainda é futuro.
+As vistas da padaria também continuam disponíveis. As capturas avulsas usam o nome da vista em `generated/lab/` com os sufixos `-day`, `-gray`, expediente, piso e SSR quando aplicáveis. A tecla D ajusta sol, céu, luz ambiente, postes e janelas. O giroflex e o expediente das lojas são independentes dessa tecla. Use R para desligar a chuva. A vista diurna serve para conferir volumes, rejuntes e marcas de água. O sistema de horário ainda é futuro.
 
 ### Capturar a V05
 
-Reserve a GPU em [coordenação](../../../brain/coordenacao.md). Use `--review` para as imagens. Se também quiser o vídeo, execute apenas a sequência abaixo. No Windows substitua `blender` por `& "$env:ProgramFiles/Blender Foundation/Blender 5.3/blender.exe"` caso esteja instalado na pasta padrão mas fora do PATH.
+Reserve a GPU em [coordenação](../../ag/coordenacao.md). Use `--review` para as imagens. Se também quiser o vídeo, execute apenas a sequência abaixo. No Windows substitua `blender` por `& "$env:ProgramFiles/Blender Foundation/Blender 5.3/blender.exe"` caso esteja instalado na pasta padrão mas fora do PATH.
 
 ```powershell
-python design/visual/lab/run.py --review --frames
-blender -b --factory-startup --python-exit-code 1 -P design/visual/lab/encode.py
+python art/lab/run.py --review --frames
+blender -b --factory-startup --python-exit-code 1 -P art/lab/encode.py
 ```
 
-O Godot usa uma janela de 640 × 360 e gera 30 vistas em 1920 × 1080 numa sessão. São quatro vistas comuns com a V04, 13 novas à noite, duas em cinza e 11 de dia com piso seco. O Blender codifica 360 quadros em 12 s de vídeo H.264 sem som. O tempo de reprodução é fixo. Na pasta local `gerado/lab/rodadas/V05/` ficam `depois/`, `quadros/` e `passeio.mp4`. O comparador `comparar.html` foi montado à parte com o script `comparar-3d.mjs` do kit. Para reproduzi-lo, use os pares de `chase`, `street`, `shop` e `garage` com os originais da V04 em `antes/`. A câmera e o hatch são iguais. Luz ambiente, reflexos, vegetação e edifícios vizinhos mudaram.
+O Godot usa uma janela de 640 × 360 e gera 30 vistas em 1920 × 1080 numa sessão. São quatro vistas comuns com a V04, 13 novas à noite, duas em cinza e 11 de dia com piso seco. O Blender codifica 360 quadros em 12 s de vídeo H.264 sem som. O tempo de reprodução é fixo. Na pasta local `generated/lab/rodadas/V05/` ficam `depois/`, `quadros/` e `passeio.mp4`. O comparador `comparar.html` foi montado à parte com o script `comparar-3d.mjs` do kit. Para reproduzi-lo, use os pares de `chase`, `street`, `shop` e `garage` com os originais da V04 em `antes/`. A câmera e o hatch são iguais. Luz ambiente, reflexos, vegetação e edifícios vizinhos mudaram.
 
 ### Geometria e limites
 
@@ -80,42 +80,42 @@ O céu, a luz direta e a sonda da padaria compõem os reflexos. A sonda ampla da
 A opção `--bakery` abre a cena [bakery.tscn](bakery.tscn), que mantém o quarteirão e abre dois vãos do térreo à direita de quem chega pela avenida. Para avaliar a escala, comece na câmera 1 e compare com a 3. Use P para chegar até a vitrine. De dentro, a tecla B volta à vista de rua antes de mudar o expediente. Na loja aberta a folha de vidro fica à direita. No encerramento a folha fecha, as mesas saem, a persiana direita baixa e a luz diminui. Fechada, a loja fica com três persianas baixas e iluminação de segurança. As mudanças são instantâneas.
 
 ```powershell
-python design/visual/lab/run.py --bakery --view shop --shop closing
-python design/visual/lab/run.py --bakery --capture --view coffee
-python design/visual/lab/run.py --bakery --capture --view front --shop closed
-python design/visual/lab/run.py --bakery --smoke
+python art/lab/run.py --bakery --view shop --shop closing
+python art/lab/run.py --bakery --capture --view coffee
+python art/lab/run.py --bakery --capture --view front --shop closed
+python art/lab/run.py --bakery --smoke
 ```
 
 Use `--shop open`, `closing` ou `closed` com uma vista numérica pelo nome ou um detalhe (`front`, `window`, `coffee`, `bread`, `awning`). A captura avulsa acrescenta `-closing` ou `-closed` ao nome antes dos sufixos do piso e do SSR. A câmera do café fica fora da porta se a loja estiver fechando ou fechada.
 
-**Revisão.** O comando `python design/visual/lab/run.py --bakery --review` reúne 13 imagens numa única janela pequena. Grava em `gerado/lab/rodadas/V04/depois/` quatro vistas do quarteirão, cinco detalhes e as vistas da rua e da fachada nas duas etapas de fechamento. Reserve a GPU em [coordenação](../../../brain/coordenacao.md). Para também gravar o passeio, execute a sequência abaixo uma única vez. O Blender 5.3 codifica os 360 quadros do Godot em `gerado/lab/rodadas/V04/passeio.mp4`, a 30 quadros/s, sem áudio.
+**Revisão.** O comando `python art/lab/run.py --bakery --review` reúne 13 imagens numa única janela pequena. Grava em `generated/lab/rodadas/V04/depois/` quatro vistas do quarteirão, cinco detalhes e as vistas da rua e da fachada nas duas etapas de fechamento. Reserve a GPU em [coordenação](../../ag/coordenacao.md). Para também gravar o passeio, execute a sequência abaixo uma única vez. O Blender 5.3 codifica os 360 quadros do Godot em `generated/lab/rodadas/V04/passeio.mp4`, a 30 quadros/s, sem áudio.
 
 ```powershell
-python design/visual/lab/run.py --bakery --review --frames
-blender -b --factory-startup --python-exit-code 1 -P design/visual/lab/encode.py -- --bakery
+python art/lab/run.py --bakery --review --frames
+blender -b --factory-startup --python-exit-code 1 -P art/lab/encode.py -- --bakery
 ```
 
-O comparador local `gerado/lab/rodadas/V04/comparar.html` reúne quatro pares V03/V04. Foi montado à parte com `comparar-3d.mjs` do kit de frontend. O vídeo e as imagens usam chuva, SSR desligado e resolução interna de 1920 × 1080. O vidro combina uma sonda local e uma projeção aproximada da rua oposta. As gotas sob o toldo são ocultadas e o piso recebe menos água. Falta medir o custo desta cena.
+O comparador local `generated/lab/rodadas/V04/comparar.html` reúne quatro pares V03/V04. Foi montado à parte com `comparar-3d.mjs` do kit de frontend. O vídeo e as imagens usam chuva, SSR desligado e resolução interna de 1920 × 1080. O vidro combina uma sonda local e uma projeção aproximada da rua oposta. As gotas sob o toldo são ocultadas e o piso recebe menos água. Falta medir o custo desta cena.
 
-**Escala e teste.** A loja ocupa 8 m entre Z −16 e −8, com 4,52 m do vidro em X 9,68 até a parede de fundo. Soleira em Y 0,16 e centro do vão em Z −11,40. O teste sem janela confere o acesso aberto numa faixa de 1,36 m por 2,10 m, a posição dos móveis, a porta e as persianas, as três intensidades dos reflexos da loja, a malha das xícaras, as cinco vistas de detalhe e a interrupção do passeio. As medidas do quarteirão ficam em `gerado/lab/rodadas/V04/medidas.json`. A planta permanece na V03. A verificação geométrica cobre objetos da loja em repouso. Colisões e circulação de personagens ficam para a integração.
+**Escala e teste.** A loja ocupa 8 m entre Z −16 e −8, com 4,52 m do vidro em X 9,68 até a parede de fundo. Soleira em Y 0,16 e centro do vão em Z −11,40. O teste sem janela confere o acesso aberto numa faixa de 1,36 m por 2,10 m, a posição dos móveis, a porta e as persianas, as três intensidades dos reflexos da loja, a malha das xícaras, as cinco vistas de detalhe e a interrupção do passeio. As medidas do quarteirão ficam em `generated/lab/rodadas/V04/medidas.json`. A planta permanece na V03. A verificação geométrica cobre objetos da loja em repouso. Colisões e circulação de personagens ficam para a integração.
 
 ## Quarteirão V03
 
-A opção `--block` abre [block.tscn](block.tscn). Estende a [base V02](lab.tscn) usada pela bancada de desempenho. Os dois testes abaixo rodam sem janela. A opção `--review` usa uma janela de 640 × 360 para a série inteira e renderiza internamente a 1920 × 1080. Confira a [coordenação](../../../brain/coordenacao.md) antes de reservar a GPU.
+A opção `--block` abre [block.tscn](block.tscn). Estende a [base V02](lab.tscn) usada pela bancada de desempenho. Os dois testes abaixo rodam sem janela. A opção `--review` usa uma janela de 640 × 360 para a série inteira e renderiza internamente a 1920 × 1080. Confira a [coordenação](../../ag/coordenacao.md) antes de reservar a GPU.
 
 ```powershell
-python design/visual/lab/run.py --baseline --smoke
-python design/visual/lab/run.py --block --smoke
-python design/visual/lab/run.py --block --review
+python art/lab/run.py --baseline --smoke
+python art/lab/run.py --block --smoke
+python art/lab/run.py --block --review
 ```
 
-- O teste da V03 produz `gerado/lab/rodadas/V03/medidas.json` com caixas de prédios em [X, Z, largura, profundidade, altura] e contatos em [X, Z, Y]. A [planta](plan.py) combina esses dados da cena com as cotas nominais de projeto. O recorte do SVG vai de Z −47,5 a +5,5. Dois veículos distantes ficam fora dele.
+- O teste da V03 produz `generated/lab/rodadas/V03/medidas.json` com caixas de prédios em [X, Z, largura, profundidade, altura] e contatos em [X, Z, Y]. A [planta](plan.py) combina esses dados da cena com as cotas nominais de projeto. O recorte do SVG vai de Z −47,5 a +5,5. Dois veículos distantes ficam fora dele.
 - A [verificação](check_block.gd) projeta segmentos verticais sobre as faces da pista e do passeio. Testa as quatro curvas em uma grade de 5 cm, o perfil de cada rampa, as transições da ladeira, a faixa do jogador e a base de quatro pneus de cada instância do GLB. Também confere as caixas estáticas do térreo antes de agrupá-las. É uma amostragem geométrica em repouso. A cena não simula colisão, aderência, esterço nem suspensão.
-- A revisão grava nove vistas fixas e quatro pontos do trajeto em `gerado/lab/rodadas/V03/depois/`. A opção `--frames` inclui 360 quadros do mesmo percurso em `quadros/`. Execute a variante abaixo **no lugar** da última linha se quiser o vídeo. O Blender 5.3 só codifica as imagens do Godot em MP4. O giroflex fica constante, a chuva continua em movimento e o vídeo não tem áudio. Os 30 quadros por segundo são a taxa de reprodução escolhida.
+- A revisão grava nove vistas fixas e quatro pontos do trajeto em `generated/lab/rodadas/V03/depois/`. A opção `--frames` inclui 360 quadros do mesmo percurso em `quadros/`. Execute a variante abaixo **no lugar** da última linha se quiser o vídeo. O Blender 5.3 só codifica as imagens do Godot em MP4. O giroflex fica constante, a chuva continua em movimento e o vídeo não tem áudio. Os 30 quadros por segundo são a taxa de reprodução escolhida.
 
 ```powershell
-python design/visual/lab/run.py --block --review --frames
-blender -b --factory-startup --python-exit-code 1 -P design/visual/lab/encode.py -- --block
+python art/lab/run.py --block --review --frames
+blender -b --factory-startup --python-exit-code 1 -P art/lab/encode.py -- --block
 ```
 
 ### Medidas e integração com o Claude
@@ -137,7 +137,7 @@ O adaptador de C1 pode manter seus quatro arquivos da V02. Para medir a V03 em o
 
 ### Diagnóstico da bancada
 
-O adaptador pode acrescentar as chaves abaixo depois de `--` e da vista nos argumentos do Godot. Nenhuma vem ligada. No lançador interativo ou no teste use, por exemplo, `python design/visual/lab/run.py --smoke --diagnostic no-drops`. Para isolar custos, varie uma chave por rodada.
+O adaptador pode acrescentar as chaves abaixo depois de `--` e da vista nos argumentos do Godot. Nenhuma vem ligada. No lançador interativo ou no teste use, por exemplo, `python art/lab/run.py --smoke --diagnostic no-drops`. Para isolar custos, varie uma chave por rodada.
 
 | Chave | Efeito |
 |---|---|
@@ -152,15 +152,15 @@ O adaptador pode acrescentar as chaves abaixo depois de `--` e da vista nos argu
 ## Capturas avulsas
 
 ```powershell
-python design/visual/lab/run.py --smoke
-python design/visual/lab/run.py --capture --view chase
-python design/visual/lab/run.py --capture --view street
-python design/visual/lab/run.py --capture --view shop
+python art/lab/run.py --smoke
+python art/lab/run.py --capture --view chase
+python art/lab/run.py --capture --view street
+python art/lab/run.py --capture --view shop
 ```
 
-A captura grava `chase.png`, `street.png` ou `shop.png` em `gerado/lab/`. Cada execução substitui a vista homônima. Guarde as anteriores em uma pasta com o número da rodada antes de comparar. A captura usa uma janela gráfica com viewport de 1920 × 1080 e passo de tempo fixo. A V05 espera 3,5 segundos iniciais e a V04 espera 3,2 segundos iniciais e 42 quadros por vista fixa. A V03 reserva três segundos iniciais para o material da calçada e as versões anteriores esperam 36 quadros por vista. Luzes de emergência e partículas ficam congeladas. O passo fixo não mede FPS. A semente 34 fixa a disposição da geometria. Driver, GPU e efeitos temporais podem alterar pixels.
+A captura grava `chase.png`, `street.png` ou `shop.png` em `generated/lab/`. Cada execução substitui a vista homônima. Guarde as anteriores em uma pasta com o número da rodada antes de comparar. A captura usa uma janela gráfica com viewport de 1920 × 1080 e passo de tempo fixo. A V05 espera 3,5 segundos iniciais e a V04 espera 3,2 segundos iniciais e 42 quadros por vista fixa. A V03 reserva três segundos iniciais para o material da calçada e as versões anteriores esperam 36 quadros por vista. Luzes de emergência e partículas ficam congeladas. O passo fixo não mede FPS. A semente 34 fixa a disposição da geometria. Driver, GPU e efeitos temporais podem alterar pixels.
 
-O teste sem janela usa entradas simuladas no manipulador da cena, verifica trocas de vista, estado da chuva e do material, movimento e retorno. Não valida teclado físico, tela cheia, F12 nem desempenho. Para registrar o custo ver [protocolo do Claude](../../../brain/claude-demo.md).
+O teste sem janela usa entradas simuladas no manipulador da cena, verifica trocas de vista, estado da chuva e do material, movimento e retorno. Não valida teclado físico, tela cheia, F12 nem desempenho. Para registrar o custo ver [protocolo do Claude](../../ag/claude-demo.md).
 
 ## O que rever
 
@@ -173,12 +173,12 @@ O teste sem janela usa entradas simuladas no manipulador da cena, verifica troca
 ## Provas de piso V02
 
 ```powershell
-python design/visual/lab/run.py --baseline --capture --view near
-python design/visual/lab/run.py --baseline --capture --view far
-python design/visual/lab/run.py --baseline --capture --view junction
-python design/visual/lab/run.py --baseline --capture --surface dry
-python design/visual/lab/run.py --baseline --capture --surface damp
-python design/visual/lab/run.py --baseline --capture --view shop --ssr
+python art/lab/run.py --baseline --capture --view near
+python art/lab/run.py --baseline --capture --view far
+python art/lab/run.py --baseline --capture --view junction
+python art/lab/run.py --baseline --capture --surface dry
+python art/lab/run.py --baseline --capture --surface damp
+python art/lab/run.py --baseline --capture --view shop --ssr
 ```
 
-O padrão é `wet` com SSR desligado. Outros estados acrescentam `-dry`, `-damp` e/ou `-ssr` antes de `.png` ou `-manual.png`. A bancada escolhe um estado instantâneo. Os pares da primeira revisão ficam em `gerado/lab/rodadas/V02/comparar.html`. As capturas são locais e não entram no Git.
+O padrão é `wet` com SSR desligado. Outros estados acrescentam `-dry`, `-damp` e/ou `-ssr` antes de `.png` ou `-manual.png`. A bancada escolhe um estado instantâneo. Os pares da primeira revisão ficam em `generated/lab/rodadas/V02/comparar.html`. As capturas são locais e não entram no Git.

@@ -4,8 +4,8 @@
 
 Em 20/12/2026, o dono gostou do **Hatch 03** e pediu evolução gradual ([D-028](decisoes.md)). O que fica aprovado é a direção visual do exterior. A dianteira com lentes contínuas, grade baixa e para-choque pintado, o perfil de cinco portas e a placa no para-choque traseiro são os detalhes que queremos preservar quando simplificarmos o carro.
 
-- A [ficha do estudo](../design/direcoes/teste-modelo-forte/hatch-v3/README.md) contém fotos de referência por vista, origem e comandos de reprodução. O veículo do jogo segue fictício, sem sinais de montadoras reais (D-014).
-- O [gerador do Hatch 03](../design/direcoes/teste-modelo-forte/hatch-v3/hatch.js) é a fonte da geometria usada no estudo. O [protótipo web](../prototipos/hatch-web/car.js) é anterior. O futuro gerador de produção em Rust deve aproveitar os aprendizados dos dois.
+- A [ficha do estudo](../art/cars/hatch-v3/README.md) contém fotos de referência por vista, origem e comandos de reprodução. O veículo do jogo segue fictício, sem sinais de montadoras reais (D-014).
+- O [gerador do Hatch 03](../art/cars/hatch-v3/hatch.js) é a fonte da geometria usada no estudo. O [protótipo web](../art/cars/hatch-web/car.js) é anterior. O futuro gerador de produção em Rust deve aproveitar os aprendizados dos dois.
 - Para ver a evolução, abra localmente **revisao-03.html** na pasta do estudo. As imagens e o GLB são saídas regeneráveis. A seção de reprodução abaixo recria a comparação.
 - A malha de estúdio tem 440.566 triângulos e 24 grupos por material. O GLB abriu no Blender. Esse agrupamento não garante que as quatro rodas possam girar separadamente. Importação no Godot, colisões, direção, interior e desempenho ainda precisam de prova.
 
@@ -44,15 +44,15 @@ Escolher uma mudança observável por rodada. Para um carro novo, começar por s
 | Prova técnica | Versão do gerador, semente quando houver, contagem de triângulos, materiais, escala e testes executados |
 | Resultado | O que melhorou, o que falta e qual versão vira a próxima referência após a escolha do dono |
 
-Uma revisão do veículo preserva as decisões de interface que não fazem parte do pedido. A escolha entre Vão, Plantão e Lastro continua aberta.
+Uma revisão do veículo preserva as decisões de interface que não fazem parte do pedido. A interface dos estudos segue a direção Vão (D-029).
 
 ## Reproduzir a comparação com o kit-frontend
 
-Na raiz do jogo, com o kit ao lado e os renders do [estudo](../design/direcoes/teste-modelo-forte/hatch-v3/README.md) disponíveis, rode em PowerShell. O comando cria um arquivo novo. Se o arquivo já existir, abra-o ou escolha outro nome para uma nova rodada.
+Na raiz do jogo, com o kit ao lado e os renders do [estudo](../art/cars/hatch-v3/README.md) disponíveis, rode em PowerShell. O comando cria um arquivo novo. Se o arquivo já existir, abra-o ou escolha outro nome para uma nova rodada.
 
 ```powershell
 $kit = (Resolve-Path '../kit-frontend/bin/kit.mjs').Path
-Push-Location 'design/direcoes/teste-modelo-forte/hatch-v3'
+Push-Location 'art/cars/hatch-v3'
 try {
     node $kit comparar-3d revisao-03.html Frente old-frente.png frente.png 'Três quartos' old-perspectiva.png perspectiva.png
 } finally {

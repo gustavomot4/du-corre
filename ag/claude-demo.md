@@ -1,6 +1,6 @@
 # Frente paralela para o Claude | Medição e integração
 
-**Estado em 20/12/2026** — C1 entregue e C2 parcial. A ferramenta está em [tools/visual-bench/](../tools/visual-bench/README.md) e a primeira rodada real foi aceita. Ver [devolutiva](#devolutiva-c1-e-c2--20122026). A primeira entrega é independente da evolução visual. [Plano do Codex](plano-visual.md) · [Como rodar a cena](../design/visual/lab/README.md).
+**Estado em 20/12/2026** — C1 entregue e C2 parcial. A ferramenta está em [tools/visual-bench/](../tools/visual-bench/README.md) e a primeira rodada real foi aceita. Ver [devolutiva](#devolutiva-c1-e-c2--20122026). A primeira entrega é independente da evolução visual. [Plano do Codex](plano-visual.md) · [Como rodar a cena](../art/lab/README.md).
 
 ## Atribuição do Claude
 
@@ -8,9 +8,9 @@
 
 ## Limites e interface
 
-- Claude mantém medição, integração Rust, física e carregamento. Codex mantém `design/visual/lab/`, `design/visual/paulista.py`, materiais, GLB, iluminação, câmeras e imagens. Cada um mantém sua ficha de trabalho. Ao atualizar arquivos comuns, releia o trecho atual e acrescente somente o próprio avanço.
-- Pode executar `python design/visual/lab/run.py --prepare` e `--smoke`. O cache local é `gerado/lab/`. Não editar esse cache como fonte. Resultados técnicos vão para `gerado/visual-bench/<rodada>/`.
-- Projeto independente Godot padrão 4.8 em `design/visual/lab/`, cena `res://lab.tscn`. Vistas `chase`, `street`, `shop`. Chuva ligada inicialmente. Não usar capturas fixas, modo headless ou tempo total de abertura como benchmark.
+- Claude mantém medição, integração Rust, física e carregamento. Codex mantém `art/lab/`, `art/blender/paulista.py`, materiais, GLB, iluminação, câmeras e imagens. Cada um mantém sua ficha de trabalho. Ao atualizar arquivos comuns, releia o trecho atual e acrescente somente o próprio avanço.
+- Pode executar `python art/lab/run.py --prepare` e `--smoke`. O cache local é `generated/lab/`. Não editar esse cache como fonte. Resultados técnicos vão para `generated/visual-bench/<rodada>/`.
+- Projeto independente Godot padrão 4.8 em `art/lab/`, cena `res://lab.tscn`. Vistas `chase`, `street`, `shop`. Chuva ligada inicialmente. Não usar capturas fixas, modo headless ou tempo total de abertura como benchmark.
 - Se precisar de um ponto de acesso, documentar a interface mínima e usar um adaptador só no projeto temporário de teste. Não modificar a câmera normal para fazer o teste passar. Criar o projeto temporário na mesma profundidade e resolver o cache por caminho explícito. Não copiar automaticamente segredos ou o repositório inteiro.
 
 ## Devolutiva C1 e C2 · 20/12/2026
@@ -20,7 +20,7 @@
 - Comando: `python tools/visual-bench/bench.py --rodada c1-20261220 --scenarios chase-rain,tour-rain,tour-dry,chase-dry,chase-rain-s75,chase-rain-s50`.
 - Hardware: RX 6600 com driver 32.0.21030.2001 e Vulkan 1.4.315, Ryzen 5 5500, 16 GB, Windows 11, Godot 4.8-stable oficial em Forward+.
 - Janela sem borda de 1920 × 1080, VSync desligado e sem limite de quadros. O cache de shaders já estava aquecido. Cada rodada teve 10 s de aquecimento e 60 s de medição, 3 vezes por cenário, em processos separados e intercalados.
-- Resultados brutos locais em `gerado/visual-bench/c1-20261220/` (`report.md`, `summary.json` e os CSVs).
+- Resultados brutos locais em `generated/visual-bench/c1-20261220/` (`report.md`, `summary.json` e os CSVs).
 - As **18 rodadas foram aceitas**. Uma tentativa anterior foi recusada por perda de foco e refeita.
 
 | Cenário | Mediana (ms) | p99 (ms) | 1% low (FPS) | FPS efetivo | GPU mediana (ms) | Render CPU (ms) | Chamadas de desenho | Δ quadro vs base |
@@ -36,7 +36,7 @@ Os valores são as medianas das três rodadas. Nas medianas de quadro e de GPU, 
 
 **Leitura.**
 - **Gargalo: GPU.** O quadro é o tempo da GPU mais cerca de 0,5 ms em todos os cenários. O preparo do desenho na CPU fica entre 0,7 e 1,6 ms.
-- **A cena estática usa 49 % do quadro de 60 FPS.** Sobram cerca de 8,5 ms para cidade, trânsito, física e áudio. A bancada ainda não é o preset "alto" de [graficos.md](graficos.md): SSR e SDFGI estão desligados.
+- **A cena estática usa 49 % do quadro de 60 FPS.** Sobram cerca de 8,5 ms para cidade, trânsito, física e áudio. A bancada ainda não é o preset "alto" de [graficos.md](../docs/graficos.md): SSR e SDFGI estão desligados.
 - **Custo por pixel.** As três escalas seguem GPU ≈ 3,41 + 4,16 · s² ms, onde s é a escala de resolução. Com s = 0,75 o modelo prevê 5,75 ms e o medido foi 5,75 ms. Em resolução nativa, cerca de 55 % da GPU depende da quantidade de pixels e cerca de 3,4 ms não dependem.
 - **Carregamento e compilação ficam separados do custo contínuo.** O motor leva cerca de 0,85 s até o adaptador e a cena leva cerca de 1,3 s para montar. Com cache aquecido, o primeiro quadro sai em 0,25 s. Num teste rápido com cache frio, saiu em 1,9 s. Cada rodada tem um quadro de 38 a 62 ms no aquecimento e nenhum depois dele.
 - **O passeio de 5 s não é o pior caso.** Ele mal difere da vista parada (−0,09 ms). O benchmark de pior caso precisa de um percurso que olhe ao longo da avenida.
@@ -75,7 +75,7 @@ Comparar um fator por vez, com o mesmo percurso. Começar com chuva e resoluçã
 
 ## C3 — Fundação e veículo, depois da compatibilidade
 
-Seguir o [roadmap](roadmap.md) nas fases 0 e 1. Preparar contrato de transformação em metros, Y para cima, frente local -Z, eixos, pivôs, rodas, estado de freio e luzes. Codex entrega malha leve separada e lista de materiais. Claude valida a orientação com um marcador de frente, aplica direção, suspensão e colisões, liga câmera de perseguição e transfere o percurso de teste para o carro dirigível. Manter a bancada estática para regressões.
+Seguir o [roadmap](../docs/roadmap.md) nas fases 0 e 1. Preparar contrato de transformação em metros, Y para cima, frente local -Z, eixos, pivôs, rodas, estado de freio e luzes. Codex entrega malha leve separada e lista de materiais. Claude valida a orientação com um marcador de frente, aplica direção, suspensão e colisões, liga câmera de perseguição e transfere o percurso de teste para o carro dirigível. Manter a bancada estática para regressões.
 
 ## C4 — Cidade, fases 2 em diante
 

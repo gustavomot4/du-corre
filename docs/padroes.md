@@ -7,7 +7,7 @@
 | O quê | Idioma |
 |---|---|
 | Código, identificadores, nomes de arquivo de código, commits, ramos | inglês |
-| Documentação (`brain/`, `README`, comentários de design), textos do jogo | português do Brasil |
+| Documentação (`docs/`, `README`, comentários de design), textos do jogo | português do Brasil |
 | Nomes próprios do jogo (marcas e modelos fictícios, bairros, personagens) | como são, em português, também no código quando viram ID |
 
 Os conceitos do jogo têm tradução fixa no [glossário](glossario.md#domínio-do-jogo-português--código). Não invente sinônimo: se `part` é peça, nunca use `piece`, `component` ou `item` para peça.
@@ -52,19 +52,19 @@ Um escopo por commit, da lista abaixo. Crate ou área nova: acrescente aqui e no
 
 | Escopo | Área |
 |---|---|
-| `core` | `crates/dc-core`: tempo, eventos, salvamento, matemática |
-| `vehicle` | `crates/dc-vehicle`: física do carro |
+| `core` | `game/crates/dc-core`: tempo, eventos, salvamento, matemática |
+| `vehicle` | `game/crates/dc-vehicle`: física do carro |
 | `tuning` | peças e encaixes |
 | `career` | dinheiro, reputação, missões |
 | `traffic` | trânsito |
 | `world` | mapa, blocos, carregamento |
-| `bridge` | `crates/dc-bridge`: ponte gdext |
+| `bridge` | `game/crates/dc-bridge`: ponte gdext |
 | `godot` | projeto Godot: cenas, interface, shaders |
 | `tools` | ferramentas de pipeline (`tools/`) |
 | `data` | `dados/` |
-| `design` | `design/`, `DESIGN.md`, `MARCA.md` |
-| `brain` | `brain/` e as instruções de agente (`AGENTS.md`, `CLAUDE.md`) |
-| `prototypes` | `prototipos/` |
+| `art` | `art/`: marca, carros, laboratório visual e Blender |
+| `docs` | `docs/`: o jogo (visão, arquitetura, decisões, roadmap) |
+| `ag` | `ag/` e as instruções de agente (`AGENTS.md`, `.claude/`, `.agents/`) |
 | `repo` | arquivos da raiz: `README`, `.gitignore`, `.gitattributes`, `LICENSE`, hooks |
 | `deps` | atualização de dependências |
 | `ci` | `.github/` |
@@ -76,13 +76,13 @@ feat(vehicle): add five-speed gearbox with clutch slip
 fix(bridge): apply wheel forces in physics step, not in process
 data(tuning): add sport exhaust for the hatch
 art(godot): add wet asphalt material
-docs(brain): record decision D-031 on naming
+docs(docs): record decision D-031 on naming
 refactor(core)!: store money as integer cents
 ```
 
 ## Integração direta na main (D-038)
 
-1. Leia os [recados](coordenacao.md) e confira `git status -sb`, `git diff --cached` e `git fetch origin main`. Confirme que está na `main` deste repositório. Quando estiver só atrás e for seguro, avance com `git merge --ff-only origin/main`.
+1. Leia os [recados](../ag/coordenacao.md) e confira `git status -sb`, `git diff --cached` e `git fetch origin main`. Confirme que está na `main` deste repositório. Quando estiver só atrás e for seguro, avance com `git merge --ff-only origin/main`.
 2. Trabalhe em entregas pequenas. Um responsável por arquivo durante a edição. Se Claude e Codex dividirem o checkout, releia os arquivos comuns e o índice antes de cada commit. Combine a vez de publicar. Não use `git add .`, stash geral ou reset para lidar com alterações do outro.
 3. Execute os testes pertinentes e confira o diff e os caminhos. Selecione apenas os arquivos prontos com `git add -- <caminhos>` e revise `git diff --cached --check -- <caminhos>`. Para arquivos inteiros sob seu controle, `git commit --only -m "tipo(escopo): resumo" -- <caminhos>` evita incluir arquivos já preparados por outra pessoa. Essa opção usa a cópia de trabalho inteira de cada caminho. Não a use para misturar trechos de autores diferentes no mesmo arquivo.
 4. Confira todos os commits em `git log --oneline origin/main..HEAD`. Envie cada entrega validada com `git push origin main` sem pedir confirmação. Confirme com `git fetch origin main` e `git merge-base --is-ancestor <commit> origin/main`. Registre o que o outro agente precisa saber.
@@ -117,7 +117,7 @@ refactor(core)!: store money as integer cents
 | Propriedade exportada | snake_case | `paint_color`, `max_speed_mps` |
 | Grupo | snake_case, plural | `cars`, `police_units` |
 
-Pastas por **funcionalidade**, não por tipo: `godot/garage/` guarda a cena, o script e os recursos da garagem juntos, como pasta de componente no frontend. Só o que é de todos vai para `godot/shared/`.
+Pastas por **funcionalidade**, não por tipo: `game/godot/garage/` guarda a cena, o script e os recursos da garagem juntos, como pasta de componente no frontend. Só o que é de todos vai para `game/godot/shared/`.
 
 ### Dados (TOML)
 
@@ -153,4 +153,4 @@ Antes de criar algo, procure no [catálogo de componentes](componentes.md). Regr
 ## Decisões e correções
 
 - Decisão: `D-NNN` em [decisoes.md](decisoes.md), com data e motivo. Mudar uma decisão é uma decisão nova que cita a antiga.
-- Reprovação ou escolha do dono sobre visual: [design/correcoes.md](../design/correcoes.md), nas palavras dele.
+- Reprovação ou escolha do dono sobre visual: [correcoes.md](../art/correcoes.md), nas palavras dele.

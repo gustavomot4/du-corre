@@ -1,2 +1,2 @@
-@AGENTS.md
-@brain/coordenacao.md
+@../AGENTS.md
+@../ag/coordenacao.md

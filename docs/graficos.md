@@ -7,8 +7,8 @@
 - **Realista, não cartunesco.** O dono pediu nas palavras dele: "não é cartunesco, é algo mais pro realista". Nada de contorno, cor chapada, proporção exagerada ou textura pintada à mão.
 - **Não é ultrarrealista.** A referência é a *sensação* dos jogos de corrida em cidade aberta de meados dos anos 2000: noite com asfalto molhado refletindo luz, brilho forte de farol e letreiro, sombra marcada, névoa. Pegar o clima e o tipo de luz, nunca copiar cena, carro, interface ou marca de outro jogo.
 - **O que não pode faltar:** sombras, iluminação dinâmica (dia e noite), climas dinâmicos (garoa, chuva, neblina, céu nublado).
-- **Combina com a marca:** a noite paulista sombria do [DESIGN.md](../DESIGN.md), com luz de giroflex, poste e letreiro.
-- **Tratamento de cor:** **Noite Paulista** (D-034). Sombras frias, luz de LED, garoa e reflexos localizados. Luz quente de lojas e postes antigos varia por região. Preservar as cores naturais de dia. A luz da viatura só aparece quando ela está na cena. Ver [prévia em câmera de perseguição](../design/visual/README.md).
+- **Combina com a marca:** a noite paulista sombria do [DESIGN.md](../art/brand/DESIGN.md), com luz de giroflex, poste e letreiro.
+- **Tratamento de cor:** **Noite Paulista** (D-034). Sombras frias, luz de LED, garoa e reflexos localizados. Luz quente de lojas e postes antigos varia por região. Preservar as cores naturais de dia. A luz da viatura só aparece quando ela está na cena. Ver [prévia em câmera de perseguição](../art/blender/README.md).
 
 ## Recursos do Godot para isso
 
@@ -78,4 +78,4 @@ Só se descobre medindo: rodar o benchmark no preset "baixo" em máquinas mais f
 
 ## Prova de imagem no motor
 
-[Plano do Codex](plano-visual.md) e [protocolo de medição do Claude](claude-demo.md). A V01 usa uma sonda de reflexão e SSR desligado. O defeito em faixas foi visível perto da vitrine. Esse ajuste é local à demo.
+[Plano do Codex](../ag/plano-visual.md) e [protocolo de medição do Claude](../ag/claude-demo.md). A V01 usa uma sonda de reflexão e SSR desligado. O defeito em faixas foi visível perto da vitrine. Esse ajuste é local à demo.

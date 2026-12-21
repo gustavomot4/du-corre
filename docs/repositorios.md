@@ -98,9 +98,9 @@ Versões no dia do levantamento: **Godot 4.8-stable** (10/12/2026) e **gdext v0.
 
 | Fonte | Licença | Verificação e escopo | Estado |
 |---|---|---|---|
-| NumPy e Pillow | BSD-3-Clause com avisos adicionais e MIT-CMU | Disponíveis no ambiente. Uso local em `design/visual/tratar.py` para a prancha do Blender. Ver [créditos](../CREDITOS.md) | usar nos estudos |
+| NumPy e Pillow | BSD-3-Clause com avisos adicionais e MIT-CMU | Disponíveis no ambiente. Uso local em `art/blender/tratar.py` para a prancha do Blender. Ver [créditos](../CREDITOS.md) | usar nos estudos |
 | [Godot Builds 4.8](https://github.com/godotengine/godot-builds/releases/tag/4.8-stable) | [MIT e avisos de terceiros](https://godotengine.org/license/) | Binário oficial padrão em cache local. ZIP conferido com o SHA-512 da versão. Executado na RX 6600. Sem redistribuição | usar no laboratório |
 | [Poly Haven](https://polyhaven.com/license) | CC0 para os ativos | Páginas e arquivos disponíveis em 20/12/2026. Nove mapas 2K conferidos com os metadados da fonte e SHA-256 local. Somente os arquivos de textura entram na cena | usar |
 | [ambientCG](https://docs.ambientcg.com/license/) | CC0 para os ativos | Página de licença disponível na revisão. Conferir o ativo individual, custo de memória e escala antes de usar | estudar para V03 a V06 |
 
-A lista exata de arquivos está em [materials.json](../design/visual/lab/materials.json). O lançador usa links dos ativos e biblioteca padrão do Python. Sky3D, Terrain3D e Road Generator continuam para as respectivas provas de integração, sem instalação no laboratório nesta rodada.
+A lista exata de arquivos está em [materials.json](../art/lab/materials.json). O lançador usa links dos ativos e biblioteca padrão do Python. Sky3D, Terrain3D e Road Generator continuam para as respectivas provas de integração, sem instalação no laboratório nesta rodada.

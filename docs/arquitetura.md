@@ -49,14 +49,14 @@ No Godot, a cena (`.tscn`) é o componente, com o mesmo papel de um componente d
 | Componente | Cena: `wheel.tscn`, `menu_list.tscn` |
 | Props | Propriedades exportadas |
 | Eventos (`emit`) | Sinais |
-| Design tokens | Tema gerado do `DESIGN.md` |
+| Design tokens | Tema gerado do `art/brand/DESIGN.md` |
 | Página montada pelo CMS | Conteúdo montado a partir de `dados/` |
 
 Nomes, commits e siglas seguem [padroes.md](padroes.md).
 
 ## Workspace Rust
 
-Versões fixadas (D-039): Rust 1.100.1 em `rust-toolchain.toml`, edição 2024, Godot 4.8-stable e gdext 0.5.6. O gdext 0.5.6 não tem a opção `api-4-8`; sem opção, ele compila contra a API 4.6 e o Godot 4.8 carrega a biblioteca pela compatibilidade para a frente do GDExtension (`compatibility_minimum = "4.7"` em `godot/dc.gdextension`). Funções novas do 4.7 e do 4.8 só ficam disponíveis quando o gdext publicar a opção correspondente. As regras `unwrap_used` e `expect_used` do clippy estão como erro no workspace.
+Versões fixadas (D-039): Rust 1.100.1 em `game/rust-toolchain.toml`, edição 2024, Godot 4.8-stable e gdext 0.5.6. O gdext 0.5.6 não tem a opção `api-4-8`; sem opção, ele compila contra a API 4.6 e o Godot 4.8 carrega a biblioteca pela compatibilidade para a frente do GDExtension (`compatibility_minimum = "4.7"` em `game/godot/dc.gdextension`). Funções novas do 4.7 e do 4.8 só ficam disponíveis quando o gdext publicar a opção correspondente. As regras `unwrap_used` e `expect_used` do clippy estão como erro no workspace.
 
 | Crate | Papel | Depende de |
 |---|---|---|
@@ -116,7 +116,7 @@ O núcleo fica como função pura (entrada → forças), testável sem o Godot, 
 
 ## Mundo e carregamento em blocos
 
-- O mapa é dividido em **blocos de 256 × 256 m**, gerados pelo `tools/osm-import` e guardados em `gerado/`.
+- O mapa é dividido em **blocos de 256 × 256 m**, gerados pelo `tools/osm-import` e guardados em `generated/`.
 - Anéis de detalhe em volta do jogador: perto, completo com física; médio, só visual; longe, versão simplificada (HLOD).
 - O carregamento roda em threads de trabalho, nunca na thread principal. Orçamento de memória fixo; os blocos mais distantes saem primeiro.
 - **Origem flutuante:** quando o jogador se afasta uns 2 km da origem, o mundo inteiro é deslocado de volta. Assim usamos o Godot padrão (precisão simples) em qualquer tamanho de mapa, sem compilar o motor.
@@ -161,7 +161,7 @@ Metas para a máquina de referência, a revisar quando houver medições:
 
 ## Pipeline de conteúdo
 
-| Entrada | Ferramenta | Saída (em `gerado/`) |
+| Entrada | Ferramenta | Saída (em `generated/`) |
 |---|---|---|
 | OpenStreetMap (recorte da área) | `osm-import` | Ruas como malhas e curvas, calçadas, prédios por contorno e altura, grafo de trânsito |
 | Modelo de elevação (SRTM/Copernicus) | `osm-import` | Relevo por bloco |

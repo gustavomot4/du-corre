@@ -14,11 +14,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-LAB = ROOT / "design/visual/lab"
-CACHE = ROOT / "gerado/lab"
-BENCH_ROOT = ROOT / "gerado/visual-bench"
-# Same depth as design/visual/lab so the lab's own relative cache path still resolves.
-PROJECT = BENCH_ROOT / "projeto"
+LAB = ROOT / "art/lab"
+CACHE = ROOT / "generated/lab"
+BENCH_ROOT = ROOT / "generated/visual-bench"
+# Deeper than art/lab, so the lab's own relative cache path does not resolve here;
+# the adapter always passes the absolute cache= argument instead.
+PROJECT = BENCH_ROOT / "project"
 USERDIR_NOTE = BENCH_ROOT / "userdir.txt"
 LAB_FILES = ("lab.gd", "lab.tscn", "wet.gdshader", "drainage.gd")
 ADAPTER_FILES = ("bench.gd", "bench.tscn")
@@ -307,8 +308,8 @@ def main():
     args.duration = duration if args.duration is None else args.duration
     if args.rounds < 1 or args.warmup < 0 or args.duration <= 0:
         parser.error("Use --rounds >= 1, --warmup >= 0 e --duration > 0.")
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.rodada) or args.rodada == "projeto":
-        parser.error("Nome de rodada inválido ou reservado ('projeto').")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.rodada) or args.rodada == "project":
+        parser.error("Nome de rodada inválido ou reservado ('project').")
     scenarios = [s.strip() for s in args.scenarios.split(",") if s.strip()]
     try:
         for s in scenarios:

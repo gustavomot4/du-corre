@@ -4,7 +4,7 @@
 
 O hatch de cinco portas usa como referência de proporções o Corsa brasileiro 2009/2010. A carroceria é uma interpretação original, com suspensão mais baixa, rodas de dez raios, lanternas junto ao vidro traseiro e faróis de dois refletores. O protótipo anterior e os logos continuam intactos. O cenário usa as mesmas sementes de antes.
 
-O gerador final é hatch.js, derivado de prototipos/hatch-web/car.js. Rodar nesta pasta com Node, Blender 5.3 e as bibliotecas Python descritas na pasta superior.
+O gerador final é hatch.js, derivado de art/cars/hatch-web/car.js. Rodar nesta pasta com Node, Blender 5.3 e as bibliotecas Python descritas na pasta superior.
 
 ```
 node build.cjs

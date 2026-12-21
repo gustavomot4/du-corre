@@ -1,6 +1,6 @@
 # Projeto Godot do Du Corre
 
-Projeto principal do jogo em Godot 4.8 (Forward+). A lógica fica em Rust, em `crates/`. Esta pasta guarda cenas, shaders e interface. A biblioteca Rust entra pelo [dc.gdextension](dc.gdextension), que aponta para `../target/debug` ou `../target/release` (D-039).
+Projeto principal do jogo em Godot 4.8 (Forward+). A lógica fica em Rust, em `game/crates/`. Esta pasta guarda cenas, shaders e interface. A biblioteca Rust entra pelo [dc.gdextension](dc.gdextension), que aponta para `../target/debug` ou `../target/release` (D-039).
 
 ## Estado: fase 0
 
@@ -29,5 +29,5 @@ O `--import` só é necessário no primeiro uso de cada cópia do repositório: 
 ## Limites conhecidos
 
 - O gdext 0.5.6 compila contra a API do Godot 4.6. O 4.8 carrega a biblioteca pela compatibilidade para a frente, então funções novas do 4.7 e do 4.8 ainda não estão disponíveis em Rust.
-- Só o Windows foi testado localmente. Linux e macOS são conferidos pelo [CI](../.github/workflows/ci.yml). No macOS, o CI compila só para arm64. O binário universal fica para quando houver distribuição.
+- Só o Windows foi testado localmente. Linux e macOS são conferidos pelo [CI](../../.github/workflows/ci.yml). No macOS, o CI compila só para arm64. O binário universal fica para quando houver distribuição.
 - O áudio pode falhar ao iniciar numa máquina sem saída de som (`WASAPI: init_output_device error`). O Godot cai para o driver mudo, e o teste continua valendo.

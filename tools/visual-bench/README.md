@@ -1,11 +1,11 @@
 # Bancada de medição | Noite Paulista
 
-Mede o tempo de cada quadro da [bancada visual](../../design/visual/lab/README.md) numa janela real e gera um relatório com recusas explícitas. Faz parte da frente técnica do Claude ([C1 e C2](../../brain/claude-demo.md)). A arte fica com o Codex (D-035): esta pasta não altera `design/visual/lab/`.
+Mede o tempo de cada quadro da [bancada visual](../../art/lab/README.md) numa janela real e gera um relatório com recusas explícitas. Faz parte da frente técnica do Claude ([C1 e C2](../../ag/claude-demo.md)). A arte fica com o Codex (D-035): esta pasta não altera `art/lab/`.
 
 ## Como funciona
 
-1. `bench.py` chama `python design/visual/lab/run.py --prepare` para conferir o Godot 4.8 e os mapas em `gerado/lab/`.
-2. Monta um projeto temporário em `gerado/visual-bench/projeto/`, na mesma profundidade da bancada. Copia `lab.gd`, `lab.tscn`, `wet.gdshader` e `drainage.gd` sem alterar nada e grava o SHA-256 de cada um. O `project.godot` gerado repete as opções `[rendering]` e `[display]` da bancada, com quatro exceções: nome próprio, cena principal `bench.tscn`, VSync desligado e janela sem borda. As configurações normais do Godot não mudam.
+1. `bench.py` chama `python art/lab/run.py --prepare` para conferir o Godot 4.8 e os mapas em `generated/lab/`.
+2. Monta um projeto temporário em `generated/visual-bench/project/`. Ele fica um nível abaixo do laboratório, então o cache vai sempre por caminho absoluto (`cache=`). Copia `lab.gd`, `lab.tscn`, `wet.gdshader` e `drainage.gd` sem alterar nada e grava o SHA-256 de cada um. O `project.godot` gerado repete as opções `[rendering]` e `[display]` da bancada, com quatro exceções: nome próprio, cena principal `bench.tscn`, VSync desligado e janela sem borda. As configurações normais do Godot não mudam.
 3. O [adaptador](adapter/bench.gd) instancia a cena da bancada, passa o cache por caminho explícito e aciona chuva e passeio pelas mesmas teclas simuladas do teste da bancada. A câmera não é alterada.
 4. Cada rodada é um processo do Godot com janela 1920 × 1080 sem borda, `--disable-vsync --max-fps 0 --delta-smoothing disable` e sem passo fixo. Primeiro vem o aquecimento, depois a janela de medição. Os quadros ficam na memória e só vão para o disco no fim.
 5. `report.py` valida tudo, calcula as estatísticas e grava `report.md` e `summary.json` na pasta da rodada.
@@ -27,7 +27,7 @@ python tools/visual-bench/bench.py --rodada c1-AAAAMMDD --scenarios chase-rain,t
 ```
 
 ```powershell
-python tools/visual-bench/report.py gerado/visual-bench/c1-AAAAMMDD
+python tools/visual-bench/report.py generated/visual-bench/c1-AAAAMMDD
 ```
 
 | Opção | Efeito |
@@ -37,7 +37,7 @@ python tools/visual-bench/report.py gerado/visual-bench/c1-AAAAMMDD
 | `--scenarios a,b` | Lista de cenários. O primeiro é a base das comparações |
 | `--rounds`, `--warmup`, `--duration` | Trocam os padrões do modo |
 | `--shader-cache cold` | Apaga só o cache de shaders e de pipelines do projeto temporário antes de cada rodada |
-| `--force` | Sobrescreve uma rodada existente. `projeto` é nome reservado |
+| `--force` | Sobrescreve uma rodada existente. `project` é nome reservado |
 
 Cenário = `<câmera>-<clima>[-s<pct>]`. Câmera: `chase`, `street`, `shop` ou `tour` (vista traseira com o passeio de 5 s repetido). Clima: `rain` ou `dry`. `-s75` desenha o 3D a 75 % e entrega em 1920 × 1080.
 
@@ -47,7 +47,7 @@ As rodadas são intercaladas: primeiro a rodada 1 de cada cenário, depois a 2. 
 
 ## Saída
 
-Em `gerado/visual-bench/<rodada>/`, fora do git:
+Em `generated/visual-bench/<rodada>/`, fora do git:
 
 | Arquivo | Conteúdo |
 |---|---|

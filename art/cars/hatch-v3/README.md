@@ -2,7 +2,7 @@
 
 [Antes e depois](dianteira.png) · [Estúdio](estudio.png) · [Três menus](comparacao.png)
 
-O exterior é a base visual aceita em 20/12/2026 (D-028). Veja [como evoluir e comparar os carros](../../../../brain/carros.md). O arquivo local `revisao-03.html` permite sobrepor a versão anterior a esta.
+O exterior é a base visual aceita em 20/12/2026 (D-028). Veja [como evoluir e comparar os carros](../../../docs/carros.md). O arquivo local `revisao-03.html` permite sobrepor a versão anterior a esta.
 
 Referência principal de acabamento, Corsa Hatch Maxx brasileiro de cinco portas. Estudo de exterior por comparação visual, com emblemas omitidos conforme D-014. As fotos foram consultadas no navegador e não integram o modelo.
 

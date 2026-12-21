@@ -4,19 +4,19 @@
 
 A direção principal vem do estudo conceitual 02 com giroflex. A letra B da prancha antiga identifica outro teste de cor. O script monta a avenida em 3D e usa o Hatch 03 em câmera de perseguição. O trânsito e a viatura reutilizam a mesma malha provisoriamente.
 
-Em um clone novo, gere o GLB com `node build.cjs` em [hatch-v3](../direcoes/teste-modelo-forte/hatch-v3/README.md). Para a placa opcional, veja as dependências de [gerar.py](../marca/gerar.py). O tratamento dos estudos antigos usa NumPy e Pillow (`python -m pip install numpy pillow` em um ambiente virtual). O [laboratório Godot](lab/README.md) funciona sem esses pacotes.
+Em um clone novo, gere o GLB com `node build.cjs` em [hatch-v3](../cars/hatch-v3/README.md). Para a placa opcional, veja as dependências de [gerar.py](../brand/gerar.py). O tratamento dos estudos antigos usa NumPy e Pillow (`python -m pip install numpy pillow` em um ambiente virtual). O [laboratório Godot](../lab/README.md) funciona sem esses pacotes.
 
 Com o Blender 5.3 e o GLB, execute na raiz do jogo.
 
 ```powershell
-& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup --python-exit-code 1 -P design/visual/paulista.py
+& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup --python-exit-code 1 -P art/blender/paulista.py
 ```
 
-A saída é `gerado/visual/paulista.png` em 1920 × 1080. Acrescente `-- teste` para gerar `paulista-teste.png` em 960 × 540. O EEVEE gera uma imagem estática. O desempenho no Godot ainda precisa ser medido. Para a placa, gere a fonte com `python design/marca/gerar.py`.
+A saída é `generated/visual/paulista.png` em 1920 × 1080. Acrescente `-- teste` para gerar `paulista-teste.png` em 960 × 540. O EEVEE gera uma imagem estática. O desempenho no Godot ainda precisa ser medido. Para a placa, gere a fonte com `python art/brand/gerar.py`.
 
 ## Estudos anteriores
 
-Imagens para comparar o visual do Du Corre (D-032). Regras e metas em [brain/graficos.md](../../brain/graficos.md).
+Imagens para comparar o visual do Du Corre (D-032). Regras e metas em [graficos.md](../../docs/graficos.md).
 
 ## O que as imagens são
 
@@ -34,19 +34,19 @@ Imagens para comparar o visual do Du Corre (D-032). Regras e metas em [brain/gra
 
 ## Como gerar
 
-Na raiz do projeto, com o Blender 5.3 e o `hatch.glb` do [Hatch 03](../direcoes/teste-modelo-forte/hatch-v3/README.md):
+Na raiz do projeto, com o Blender 5.3 e o `hatch.glb` do [Hatch 03](../cars/hatch-v3/README.md):
 
 ```powershell
-& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup -P design/visual/cena.py -- noite tarde garoa
-python design/visual/tratar.py
+& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup -P art/blender/cena.py -- noite tarde garoa
+python art/blender/tratar.py
 ```
 
-Saída em `gerado/visual/` (fora do git): os renders brutos, uma imagem por tratamento e `prancha.png`. A cena tem semente fixa. Os três renders levam menos de um minuto numa RX 6600.
+Saída em `generated/visual/` (fora do git): os renders brutos, uma imagem por tratamento e `prancha.png`. A cena tem semente fixa. Os três renders levam menos de um minuto numa RX 6600.
 
 ## Escolha do dono
 
-Noite Paulista aprovada como direção principal (D-034). Ver [histórico](../correcoes.md) e [metas](../../brain/graficos.md).
+Noite Paulista aprovada como direção principal (D-034). Ver [histórico](../correcoes.md) e [metas](../../docs/graficos.md).
 
 ## Execução no motor
 
-A [bancada Godot](lab/README.md) é a prova atual. As imagens do Blender permanecem como histórico.
+A [bancada Godot](../lab/README.md) é a prova atual. As imagens do Blender permanecem como histórico.

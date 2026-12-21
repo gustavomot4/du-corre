@@ -10,33 +10,33 @@ Fase 0 em código. O que já existe:
 
 | Componente | Onde | O que faz | Estado |
 |---|---|---|---|
-| `frame` | `crates/dc-core/src/frame.rs` | Contrato de eixos e unidades: `Vec3`, `UP` (+Y), `FORWARD` (−Z), `RIGHT` (+X), metros. Todo transform do jogo segue isto | pronto |
-| `TestDrive` | `crates/dc-core/src/test_drive.rs` | Movimento cinemático de teste: acelerador e direção limitados a ±1, direção positiva vira à esquerda, erro tipado para passo de tempo inválido. Substituído pelo `Vehicle` na fase 1 | protótipo |
-| `DcTestCube` | `crates/dc-bridge/src/lib.rs` | Nó `Node3D` em Rust que dirige com as setas; `drive(dt, acelerador, direção)` para testes | protótipo |
-| Teste da ponte | `godot/tests/smoke.gd` | Carrega a extensão sem janela e confere frente, curva e recusa de passo inválido; usado pelo CI | pronto |
+| `frame` | `game/crates/dc-core/src/frame.rs` | Contrato de eixos e unidades: `Vec3`, `UP` (+Y), `FORWARD` (−Z), `RIGHT` (+X), metros. Todo transform do jogo segue isto | pronto |
+| `TestDrive` | `game/crates/dc-core/src/test_drive.rs` | Movimento cinemático de teste: acelerador e direção limitados a ±1, direção positiva vira à esquerda, erro tipado para passo de tempo inválido. Substituído pelo `Vehicle` na fase 1 | protótipo |
+| `DcTestCube` | `game/crates/dc-bridge/src/lib.rs` | Nó `Node3D` em Rust que dirige com as setas; `drive(dt, acelerador, direção)` para testes | protótipo |
+| Teste da ponte | `game/godot/tests/smoke.gd` | Carrega a extensão sem janela e confere frente, curva e recusa de passo inválido; usado pelo CI | pronto |
 
 Os componentes previstos, para que ninguém crie um segundo com outro nome:
 
 | Componente | Onde vai ficar | O que faz | Estado |
 |---|---|---|---|
-| `Vehicle` | `crates/dc-vehicle` | Um modelo de carro para todos: jogador, trânsito e polícia | planejado (fase 1) |
-| `Driver` | `crates/dc-vehicle` | Quem dirige o carro: entrada do jogador, IA de trânsito ou de perseguição. Troca o piloto, o carro é o mesmo | planejado (fase 1) |
-| `DcCar` | `crates/dc-bridge` | Nó do Godot que liga um `Vehicle` à cena e à física | planejado (fase 1) |
-| `car.tscn` | `godot/vehicle/` | Cena base de qualquer carro: corpo, quatro `wheel.tscn`, luzes, som | planejado (fase 1) |
-| `wheel.tscn` | `godot/vehicle/` | Uma roda com raycast e malha; reusada quatro vezes por carro | planejado (fase 1) |
-| Tema do Godot | `godot/shared/theme/` | Cores, letras e tamanhos da interface, gerados do `DESIGN.md` | planejado (fase 0) |
-| `menu_list.tscn` | `godot/shared/ui/` | Lista de menu navegável por controle e teclado, com a faixa de seleção da marca | planejado |
+| `Vehicle` | `game/crates/dc-vehicle` | Um modelo de carro para todos: jogador, trânsito e polícia | planejado (fase 1) |
+| `Driver` | `game/crates/dc-vehicle` | Quem dirige o carro: entrada do jogador, IA de trânsito ou de perseguição. Troca o piloto, o carro é o mesmo | planejado (fase 1) |
+| `DcCar` | `game/crates/dc-bridge` | Nó do Godot que liga um `Vehicle` à cena e à física | planejado (fase 1) |
+| `car.tscn` | `game/godot/vehicle/` | Cena base de qualquer carro: corpo, quatro `wheel.tscn`, luzes, som | planejado (fase 1) |
+| `wheel.tscn` | `game/godot/vehicle/` | Uma roda com raycast e malha; reusada quatro vezes por carro | planejado (fase 1) |
+| Tema do Godot | `game/godot/shared/theme/` | Cores, letras e tamanhos da interface, gerados do `art/brand/DESIGN.md` | planejado (fase 0) |
+| `menu_list.tscn` | `game/godot/shared/ui/` | Lista de menu navegável por controle e teclado, com a faixa de seleção da marca | planejado |
 | Peça | `dados/parts/*.toml` | Uma peça é dado, não código: encaixe, modificadores, visual | planejado (fase 3) |
 
 ## Ferramentas e pipeline
 
 | Componente | Onde | O que faz | Como usar | Estado |
 |---|---|---|---|---|
-| Gerador da marca | [design/marca/gerar.py](../design/marca/gerar.py) | Fonte Du Corre Vão (TTF e WOFF2), logos, símbolo e ícone (PNG e ICO) | `python design/marca/gerar.py` | pronto |
-| Tokens da marca | [DESIGN.md](../DESIGN.md) | Cores de noite e dia, letras, cantos e espaçamento, com contraste calculado | Fonte única para o tema do Godot e qualquer página | pronto |
-| Hatch 03 | [hatch-v3/hatch.js](../design/direcoes/teste-modelo-forte/hatch-v3/hatch.js) | Hatch de cinco portas por código, exporta GLB. Referência visual aceita (D-028) | Ver o [README do Hatch 03](../design/direcoes/teste-modelo-forte/hatch-v3/README.md) | protótipo |
-| Hatch web | [prototipos/hatch-web/car.js](../prototipos/hatch-web/car.js) | Primeiro hatch procedural, em Three.js, com versões básico, completo e esportivo | Abrir `prototipos/hatch-web/index.html` | protótipo |
-| Render de carro | [design/direcoes/carro/render.html](../design/direcoes/carro/render.html) | Um quadro do hatch com cor, versão, luz e câmera por parâmetro na URL | `render.html?cor=%23hex&v=esportivo&luz=giroflex&cam=x,y,z` no Chrome sem janela | protótipo |
+| Gerador da marca | [gerar.py](../art/brand/gerar.py) | Fonte Du Corre Vão (TTF e WOFF2), logos, símbolo e ícone (PNG e ICO) | `python art/brand/gerar.py` | pronto |
+| Tokens da marca | [DESIGN.md](../art/brand/DESIGN.md) | Cores de noite e dia, letras, cantos e espaçamento, com contraste calculado | Fonte única para o tema do Godot e qualquer página | pronto |
+| Hatch 03 | [hatch-v3/hatch.js](../art/cars/hatch-v3/hatch.js) | Hatch de cinco portas por código, exporta GLB. Referência visual aceita (D-028) | Ver o [README do Hatch 03](../art/cars/hatch-v3/README.md) | protótipo |
+| Hatch web | [car.js](../art/cars/hatch-web/car.js) | Primeiro hatch procedural, em Three.js, com versões básico, completo e esportivo | Abrir `art/cars/hatch-web/index.html` | protótipo |
+| Render de carro | [render.html](../art/cars/render.html) | Um quadro do hatch com cor, versão, luz e câmera por parâmetro na URL | `render.html?cor=%23hex&v=esportivo&luz=giroflex&cam=x,y,z` no Chrome sem janela | protótipo |
 | Bancada de medição | [tools/visual-bench/](../tools/visual-bench/README.md) | Tempo de cada quadro, GPU e chamadas de desenho da bancada visual numa janela real; relatório com mediana, p95, p99, 1% low, comparação com a base e recusas | `python tools/visual-bench/bench.py --rodada NOME --scenarios chase-rain,tour-dry` | pronto (C1) |
 | Relatório de quadros | [tools/visual-bench/report.py](../tools/visual-bench/report.py) | Estatísticas e validação de qualquer CSV `index,time_ms,frame_ms,gpu_ms,render_cpu_ms,draw_calls`; reaproveitar no benchmark da fase 1 | `python tools/visual-bench/report.py gerado/visual-bench/NOME` | pronto |
 
@@ -56,14 +56,14 @@ Antes de escrever algo, veja se uma biblioteca já adotada resolve: a tabela com
 
 ## Laboratório de arte (D-035)
 
-- [Cena e controles](../design/visual/lab/lab.gd) montam a rua com MultiMesh e instanciam o GLB original. Uso experimental separado da ponte.
-- [Piso molhado](../design/visual/lab/wet.gdshader) recebe os três mapas do asfalto e umidade. Candidato a recurso compartilhado após V02.
-- [Lançador](../design/visual/lab/run.py) verifica ferramentas e mapas e executa a cena. O medidor do Claude pode chamar `--prepare` para reutilizar o cache.
+- [Cena e controles](../art/lab/lab.gd) montam a rua com MultiMesh e instanciam o GLB original. Uso experimental separado da ponte.
+- [Piso molhado](../art/lab/wet.gdshader) recebe os três mapas do asfalto e umidade. Candidato a recurso compartilhado após V02.
+- [Lançador](../art/lab/run.py) verifica ferramentas e mapas e executa a cena. O medidor do Claude pode chamar `--prepare` para reutilizar o cache.
 
-- [Drenagem da bancada](../design/visual/lab/drainage.gd) instancia tampas, aberturas e grelhas com as mesmas unidades da pista. A sarjeta é um material de superfície do shader.
-- [Quarteirão V03](../design/visual/lab/block.gd) estende a cena V02. A [calçada](../design/visual/lab/sidewalk.gd) gera guia, curva, passeio, piso tátil e rebaixos. O [material](../design/visual/lab/walk.gdshader) reaproveita os mapas do concreto.
-- [Inspeção da malha](../design/visual/lab/check_block.gd) e [planta](../design/visual/lab/plan.py) conferem cotas e contatos. [Instruções e volumes](../design/visual/lab/README.md#medidas-e-integração-com-o-claude).
-- [Padaria V04](../design/visual/lab/bakery.gd) coordena expediente, passeio, luz na pista e chuva. O [montador](../design/visual/lab/bakehouse.gd) agrupa caixas por material e separa porta, persianas e mesas. Os [acabamentos](../design/visual/lab/bakery_surface.gdshader), o [vidro](../design/visual/lab/bakery_glass.gdshader) e a [máscara de chuva](../design/visual/lab/sheltered_rain.gdshader) usam a escala da loja em metros.
-- [Vitrine](../design/visual/lab/pastries.gd) com [casca dos pães](../design/visual/lab/crust.gdshader), [balcão e louça](../design/visual/lab/backbar.gd) e [móveis da calçada](../design/visual/lab/terrace.gd) geram as malhas de detalhe na montagem da cena.
-- [Avenida V05](../design/visual/lab/district.gd) distribui lotes em metros. O [montador de fachadas](../design/visual/lab/frontage.gd) transforma e agrupa as peças. [Térreo](../design/visual/lab/street_level.gd), [vitrines](../design/visual/lab/storefronts.gd) e [moradias](../design/visual/lab/housing.gd) compartilham [revestimentos](../design/visual/lab/rendered_wall.gdshader) e [janelas com profundidade aparente](../design/visual/lab/rooms.gdshader).
-- [Bar](../design/visual/lab/snack_bar.gd), [borracharia](../design/visual/lab/workshop.gd) e [mural de esquina](../design/visual/lab/viaduct.gdshader) são os módulos especiais da V05. O bar reaproveita os perfis de revolução da louça da padaria. [Teclas e capturas](../design/visual/lab/README.md#arquitetura-v05).
+- [Drenagem da bancada](../art/lab/drainage.gd) instancia tampas, aberturas e grelhas com as mesmas unidades da pista. A sarjeta é um material de superfície do shader.
+- [Quarteirão V03](../art/lab/block.gd) estende a cena V02. A [calçada](../art/lab/sidewalk.gd) gera guia, curva, passeio, piso tátil e rebaixos. O [material](../art/lab/walk.gdshader) reaproveita os mapas do concreto.
+- [Inspeção da malha](../art/lab/check_block.gd) e [planta](../art/lab/plan.py) conferem cotas e contatos. [Instruções e volumes](../art/lab/README.md#medidas-e-integração-com-o-claude).
+- [Padaria V04](../art/lab/bakery.gd) coordena expediente, passeio, luz na pista e chuva. O [montador](../art/lab/bakehouse.gd) agrupa caixas por material e separa porta, persianas e mesas. Os [acabamentos](../art/lab/bakery_surface.gdshader), o [vidro](../art/lab/bakery_glass.gdshader) e a [máscara de chuva](../art/lab/sheltered_rain.gdshader) usam a escala da loja em metros.
+- [Vitrine](../art/lab/pastries.gd) com [casca dos pães](../art/lab/crust.gdshader), [balcão e louça](../art/lab/backbar.gd) e [móveis da calçada](../art/lab/terrace.gd) geram as malhas de detalhe na montagem da cena.
+- [Avenida V05](../art/lab/district.gd) distribui lotes em metros. O [montador de fachadas](../art/lab/frontage.gd) transforma e agrupa as peças. [Térreo](../art/lab/street_level.gd), [vitrines](../art/lab/storefronts.gd) e [moradias](../art/lab/housing.gd) compartilham [revestimentos](../art/lab/rendered_wall.gdshader) e [janelas com profundidade aparente](../art/lab/rooms.gdshader).
+- [Bar](../art/lab/snack_bar.gd), [borracharia](../art/lab/workshop.gd) e [mural de esquina](../art/lab/viaduct.gdshader) são os módulos especiais da V05. O bar reaproveita os perfis de revolução da louça da padaria. [Teclas e capturas](../art/lab/README.md#arquitetura-v05).

@@ -42,7 +42,7 @@ Isso dá uns 3 × 3 km, cerca de 12 × 12 blocos de 256 m.
 | Ruas, calçadas, prédios (contorno, altura, andares) | OpenStreetMap (extração do recorte ou arquivo do estado de SP) | ODbL: "© colaboradores do OpenStreetMap" |
 | Relevo | SRTM ou Copernicus DEM (30 m) | Domínio público / crédito Copernicus |
 
-O arquivo bruto do OSM (`.osm`/`.osm.pbf`) fica fora do git; o `osm-import` baixa ou lê o recorte e gera os blocos em `gerado/`.
+O arquivo bruto do OSM (`.osm`/`.osm.pbf`) fica fora do git; o `osm-import` baixa ou lê o recorte e gera os blocos em `generated/`.
 
 ## Limitações esperadas
 

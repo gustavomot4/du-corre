@@ -16,13 +16,17 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  # Keep in sync with brain/decisoes.md (D-039) and godot/project.godot.
+  # Keep in sync with docs/decisoes.md (D-039) and game/godot/project.godot.
   GODOT_VERSION: "4.8.0" # setup-godot format; resolves to 4.8-stable
 
 jobs:
   rust:
     name: Rust (fmt, clippy, test)
     runs-on: ubuntu-latest
+    # The Rust workspace and the Godot project live in game/ (D-040).
+    defaults:
+      run:
+        working-directory: game
     steps:
       - uses: actions/checkout@v7
       # Installs the channel and components pinned in rust-toolchain.toml
@@ -30,6 +34,8 @@ jobs:
       - name: Install toolchain
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: game
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
@@ -44,8 +50,8 @@ jobs:
           python-version: "3.12"
       - name: Install gdtoolkit
         run: python -m pip install "gdtoolkit==4.8.0"
-      - run: gdformat --check godot
-      - run: gdlint godot
+      - run: gdformat --check game/godot
+      - run: gdlint game/godot
 
   godot:
     name: Godot smoke (${{ matrix.os }})
@@ -57,11 +63,14 @@ jobs:
     defaults:
       run:
         shell: bash
+        working-directory: game
     steps:
       - uses: actions/checkout@v7
       - name: Install toolchain
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: game
       # Native target only (macOS runner is arm64). A universal x86_64+arm64
       # library is a later step, needed for release builds, not for CI.
       - name: Build GDExtension (debug)

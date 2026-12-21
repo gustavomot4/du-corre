@@ -4,7 +4,7 @@ Versão 1 · 20/12/2026 · Responsável pela arte e pela demonstração visual: 
 
 **Objetivo.** Fazer a rua parecer São Paulo pela escala, pelos materiais, pelo uso e pela luz. A referência principal é a Noite Paulista do estudo 02, com câmera atrás do Hatch 03. O resultado precisa continuar convincente quando a câmera anda, a chuva para, a viatura vai embora e o dia amanhece.
 
-[Rodar a demo](../design/visual/lab/README.md) · [Trabalho do Claude](claude-demo.md) · [Decisões](decisoes.md) · [Gráficos](graficos.md) · [Carros](carros.md) · [Fases do jogo](roadmap.md)
+[Rodar a demo](../art/lab/README.md) · [Trabalho do Claude](claude-demo.md) · [Decisões](../docs/decisoes.md) · [Gráficos](../docs/graficos.md) · [Carros](../docs/carros.md) · [Fases do jogo](../docs/roadmap.md)
 
 ## Estado e próximo trabalho
 
@@ -14,9 +14,9 @@ Versão 1 · 20/12/2026 · Responsável pela arte e pela demonstração visual: 
 | V00 e V01 | Primeira versão executada | Godot 4.8, Vulkan Forward+, RX 6600. Três vistas Full HD e teste de controles |
 | V02 | Primeira rodada para avaliação | Três níveis de umidade, desgaste, reparos, drenagem e travessias. Pendente custo e revisão em movimento |
 | C1 e C2 | Claude concluiu C1 sobre V02. C2 em andamento | As oito opções de diagnóstico estão disponíveis. Medir V03 em rodada separada |
-| V03 | Primeira versão para avaliação | Quatro curvas, oito rebaixos, duas garagens, piso e ladeira. [Planta, passeio e testes](../design/visual/lab/README.md) |
-| V04 | Aprovada pelo dono | [Padaria](../design/visual/lab/README.md#padaria-v04) com três estados, cinco detalhes e visita até o balcão. Medição pendente |
-| V05 | Primeira versão para avaliação | [Arquitetura e comércio](../design/visual/lab/README.md#arquitetura-v05) com 32 lotes e revisão de dia e à noite. Medição pendente |
+| V03 | Primeira versão para avaliação | Quatro curvas, oito rebaixos, duas garagens, piso e ladeira. [Planta, passeio e testes](../art/lab/README.md) |
+| V04 | Aprovada pelo dono | [Padaria](../art/lab/README.md#padaria-v04) com três estados, cinco detalhes e visita até o balcão. Medição pendente |
+| V05 | Primeira versão para avaliação | [Arquitetura e comércio](../art/lab/README.md#arquitetura-v05) com 32 lotes e revisão de dia e à noite. Medição pendente |
 | V06 a V16 | Planejadas | Dependem das entregas indicadas abaixo |
 
 A demonstração atual testa uma rua fictícia de cerca de 200 m. O quadro frontal cobre o trecho de maior detalhe. Os veículos ficam parados. A fundação do jogo já passou no CI em Windows, Linux e macOS. A demo visual avança em paralelo e não substitui as provas de física, cidade ou desempenho.
@@ -25,8 +25,8 @@ A demonstração atual testa uma rua fictícia de cerca de 200 m. O quadro front
 
 1. Abrir o handoff, conferir o estado local e escolher a primeira linha pendente que possa ser testada de forma independente. Não alterar uma aprovação antiga só para facilitar a nova tarefa.
 2. Registrar a hipótese e a variável que muda. Exemplo: as áreas de água estão grandes demais porque a máscara acompanha o ruído de alta frequência do asfalto.
-3. Copiar as três imagens atuais para `gerado/lab/rodadas/Vnn/antes/` antes de gerar novas. Guardar comando, versão do motor e parâmetros da rodada. A fonte da verdade fica nos arquivos de texto.
-4. Fazer a menor alteração útil. Quando o trabalho virar um conjunto de objetos, criar um recurso reutilizável com escala, origem, materiais e limites definidos. Consultar [componentes](componentes.md) antes.
+3. Copiar as três imagens atuais para `generated/lab/rodadas/Vnn/antes/` antes de gerar novas. Guardar comando, versão do motor e parâmetros da rodada. A fonte da verdade fica nos arquivos de texto.
+4. Fazer a menor alteração útil. Quando o trabalho virar um conjunto de objetos, criar um recurso reutilizável com escala, origem, materiais e limites definidos. Consultar [componentes](../docs/componentes.md) antes.
 5. Executar o teste funcional, refazer as três vistas e guardar `depois/`. Rever em tamanho real e reduzido. Observar o passeio em movimento quando a mudança afetar reflexo, transparência ou distância.
 6. Apresentar uma comparação direta, a alteração que mais ajudou, um defeito residual e o próximo passo. Usar o comparador do kit para pares de mesma resolução. Não pedir ao dono que avalie dez assuntos de uma vez.
 7. Registrar resultado, pendências e regressões. Distinguir feito, verificado, aprovado pelo dono e medido. Aceitação de imagem não prova desempenho. Atualizar este plano quando uma hipótese cair e registrar decisões de projeto em decisoes.md.
@@ -38,7 +38,7 @@ A demonstração atual testa uma rua fictícia de cerca de 200 m. O quadro front
 - **Cidade.** Referências reais orientam escala e desgaste. Nenhuma marca real, publicidade copiada ou fotografia sem permissão entra como textura.
 - **Movimento.** Procurar brilho instável, reflexo que desaparece abruptamente, transparência ordenada errado, repetição e troca de malha perceptível. Testar em ambos os sentidos.
 - **Orçamento.** Meta do jogo em 1080p no alto, 60 FPS na RX 6600 8 GB com Ryzen 5 5500 e 16 GB. A referência temporal é 16,67 ms por quadro. Comparar p95 e p99 e registrar travadas. A bancada estática precisa deixar margem para física, áudio e tráfego. Definir a margem com C1.
-- **Reprodução.** Metros, eixo Y para cima, transformações explícitas e semente documentada. Downloads e derivados em gerado/. Código, manifestos, cenas, materiais e decisões em texto. Não carregar caminhos pessoais no código do jogo.
+- **Reprodução.** Metros, eixo Y para cima, transformações explícitas e semente documentada. Downloads e derivados em generated/. Código, manifestos, cenas, materiais e decisões em texto. Não carregar caminhos pessoais no código do jogo.
 
 ## Ferramentas e fontes
 
@@ -53,7 +53,7 @@ A demonstração atual testa uma rua fictícia de cerca de 200 m. O quadro front
 | glTF Transform e meshoptimizer | Candidatos para redução de malha e verificação de LOD | Preservar pivôs, materiais e a versão de estúdio |
 | osm2streets, geo, rstar, Tracy | Integração no fluxo do Claude | Não duplicar importador nem profiler na arte |
 
-As fontes e respectivas licenças ficam em [Créditos](../CREDITOS.md) e [repositórios](repositorios.md). Para cada material novo guardar a página do ativo, autoria, licença, resolução, tamanho real coberto, canais e hash dos arquivos. Cor usa sRGB, relevo e rugosidade usam dados lineares. Verificar que a normal é OpenGL. Antes de comprar detalhe com mais resolução, comparar no enquadramento de jogo.
+As fontes e respectivas licenças ficam em [Créditos](../CREDITOS.md) e [repositórios](../docs/repositorios.md). Para cada material novo guardar a página do ativo, autoria, licença, resolução, tamanho real coberto, canais e hash dos arquivos. Cor usa sRGB, relevo e rugosidade usam dados lineares. Verificar que a normal é OpenGL. Antes de comprar detalhe com mais resolução, comparar no enquadramento de jogo.
 
 ## Roteiro de entregas
 
@@ -89,7 +89,7 @@ As fontes e respectivas licenças ficam em [Créditos](../CREDITOS.md) e [reposi
 
 **Rodada de 20/12/2026.** A guia reta cortava a travessia, a grade atravessava uma entrada e faltava ligação com a transversal. Recuamos quatro prédios e reposicionamos postes e árvores. As cotas são de estudo. A faixa de alerta e as juntas agora têm geometria. O shader reaproveita concreto e varia piso de pedra, abrigo, marcas de roda e umidade.
 
-**Evidência local.** Em `gerado/lab/rodadas/V03/`, consulte `planta.svg`, `passeio.mp4`, `comparar.html` e as 13 vistas em `depois/`. Godot 4.8 Forward+ na RX 6600, 1920 × 1080, semente 34, chuva ligada e SSR desligado. As quatro comparações mantêm câmera, exposição e carro. A posição de dois postes mudou e as garagens ganharam luz local. A primeira captura de uma revisão saiu sem o piso lateral. A espera inicial resolveu na repetição local. A viatura recebeu sombra aproximada e o fundo da ladeira ganhou volumes de referência.
+**Evidência local.** Em `generated/lab/rodadas/V03/`, consulte `planta.svg`, `passeio.mp4`, `comparar.html` e as 13 vistas em `depois/`. Godot 4.8 Forward+ na RX 6600, 1920 × 1080, semente 34, chuva ligada e SSR desligado. As quatro comparações mantêm câmera, exposição e carro. A posição de dois postes mudou e as garagens ganharam luz local. A primeira captura de uma revisão saiu sem o piso lateral. A espera inicial resolveu na repetição local. A viatura recebeu sombra aproximada e o fundo da ladeira ganhou volumes de referência.
 
 **Limites.** O teste cobriu 40.409 pontos da malha, incluindo 20 contatos. O percurso baixo contorna as duas esquinas de aproximação. Inspeção por vistas e amostras do vídeo, sem teste dirigindo. Ainda há repetição nas janelas, pouca variação nos muros e luz simplificada. Custo da V03 pendente com o Claude.
 
@@ -102,7 +102,7 @@ As fontes e respectivas licenças ficam em [Créditos](../CREDITOS.md) e [reposi
 
 **V04 · 21/12/2026.** O térreo agora tem 8 m de frente e 4,52 m de profundidade útil atrás do vidro. A luz quente da vitrine separa o pão do fundo e contrasta com a calçada molhada. A pastilha verde, o latão, a espiga iluminada e o toldo identificam a loja nas vistas 1 a 3. A porta, as três persianas, as mesas, o letreiro e os reflexos da loja na pista seguem o expediente. A câmera V percorre a rua, a vitrine e a entrada em 12 segundos.
 
-**Evidência local.** Em `gerado/lab/rodadas/V04/`, 13 vistas em `depois/`, quatro pares com V03 em `comparar.html` e 360 quadros em `passeio.mp4`. Inspeção das vistas e de amostras das três tomadas no Godot 4.8 Forward+ na RX 6600, Full HD, chuva ligada e SSR desligado. O teste confirma a faixa livre de 1,36 m com a porta aberta e cobre os três estados. A malha das xícaras foi corrigida antes da captura final. A projeção da fachada oposta no vidro é aproximada. A troca de expediente é instantânea. Aprovada pelo dono. Medição do custo da V04 pendente com o Claude.
+**Evidência local.** Em `generated/lab/rodadas/V04/`, 13 vistas em `depois/`, quatro pares com V03 em `comparar.html` e 360 quadros em `passeio.mp4`. Inspeção das vistas e de amostras das três tomadas no Godot 4.8 Forward+ na RX 6600, Full HD, chuva ligada e SSR desligado. O teste confirma a faixa livre de 1,36 m com a porta aberta e cobre os três estados. A malha das xícaras foi corrigida antes da captura final. A projeção da fachada oposta no vidro é aproximada. A troca de expediente é instantânea. Aprovada pelo dono. Medição do custo da V04 pendente com o Claude.
 
 ### V05 · Arquitetura e sinais de uso
 
@@ -113,7 +113,7 @@ As fontes e respectivas licenças ficam em [Créditos](../CREDITOS.md) e [reposi
 
 **V05 · 21/12/2026.** O desenho dos lotes passou a alternar sobrados, edifícios residenciais e térreos comerciais. Foram usadas como referências de tipologia a [fachada de uso misto na Mooca](https://www.chavesnamao.com.br/imovel/casa-comercial-a-venda-1-sala-sp-sao-paulo-mooca-RS1200000/id-22281241/) e as [sacadas e lojas de esquina na região de Santa Cecília](https://www.quintoandar.com.br/condominio/sao-luiz-republica-sao-paulo-rp0gs2o00k). Nenhuma fotografia ou marca desses locais entra na cena. A fachada do bar, o box da borracharia e o mural da esquina marcam três pontos de orientação. Ao fundo, janelas com cortinas e iluminação independente usam uma projeção de interior. O material dos prédios reaproveita o concreto da bancada.
 
-**Evidência.** Godot 4.8 Forward+ na RX 6600, Full HD, SSR desligado. A pasta local `gerado/lab/rodadas/V05/` reúne 30 imagens, comparador com a V04, passeio de 12 segundos e cotas. As quatro câmeras comuns mantêm enquadramento e carro. Mudaram iluminação ambiente, sondas e posição de árvores e de um poste. Compare aparência geral. Para medir custo por componente, use diagnósticos separados. Foram conferidas as seis variantes residenciais e os 32 lotes até Z −210, os dois sentidos, as fachadas em cinza, a inspeção diurna e amostras do passeio.
+**Evidência.** Godot 4.8 Forward+ na RX 6600, Full HD, SSR desligado. A pasta local `generated/lab/rodadas/V05/` reúne 30 imagens, comparador com a V04, passeio de 12 segundos e cotas. As quatro câmeras comuns mantêm enquadramento e carro. Mudaram iluminação ambiente, sondas e posição de árvores e de um poste. Compare aparência geral. Para medir custo por componente, use diagnósticos separados. Foram conferidas as seis variantes residenciais e os 32 lotes até Z −210, os dois sentidos, as fachadas em cinza, a inspeção diurna e amostras do passeio.
 
 **Limites.** Uma gravação gerou superfícies pretas e halos brancos no alcance da sonda da avenida. Desativamos essa sonda na V05, mantivemos a da padaria e passamos a testar amostras dos pixels extremos nas capturas. A nova gravação passou. O fundo ainda repete janelas, as copas são angulosas e a rua não tem pessoas. O modo diurno é uma luz de inspeção, com os estabelecimentos ativos. Custo e aprovação do dono pendentes.
 
@@ -216,6 +216,6 @@ Se o custo exceder a meta, atacar primeiro o que o relatório apontar. Se a cena
 
 **V01 · 20/12/2026.** Executada na RX 6600 em Vulkan Forward+. Teste funcional concluído. A primeira tentativa de captura teve a janela reduzida pelo Windows. O viewport interno fixo resolveu as três saídas. Reflexos em faixas na vitrine motivaram a retirada temporária de SSR. Três conjuntos PBR ativos. Sem medição formal de desempenho ou aprovação final da cena. Próxima rodada V02a.
 
-**V02 · 20/12/2026.** V01 aprovada. Swarm nativo com GPT-6.3 Astra para o shader, GPT-6.2 Astra para a geometria de drenagem e GPT-6.1 Terra para revisão visual da base. O coordenador integrou as partes, câmeras e reflexos das luminárias, rodou a prova e registrou as limitações. Mesmas luzes principais, carro e enquadramentos da V01. Em `gerado/lab/rodadas/V02/`, antes e depois em PNG e cinco pares no comparador offline. As vistas novas da V01 foram reproduzidas com o código anterior e as câmeras de inspeção.
+**V02 · 20/12/2026.** V01 aprovada. Swarm nativo com GPT-6.3 Astra para o shader, GPT-6.2 Astra para a geometria de drenagem e GPT-6.1 Terra para revisão visual da base. O coordenador integrou as partes, câmeras e reflexos das luminárias, rodou a prova e registrou as limitações. Mesmas luzes principais, carro e enquadramentos da V01. Em `generated/lab/rodadas/V02/`, antes e depois em PNG e cinco pares no comparador offline. As vistas novas da V01 foram reproduzidas com o código anterior e as câmeras de inspeção.
 
 A transversal fictícia tem três faixas no sentido −X. O shader usa uma aproximação do reflexo de 14 fontes em função da câmera, do relevo e da água. Funciona com SSR desligado. A máscara de sombra sob o hatch assume posição fixa. A versão dirigível exige posição atualizada, controle de oclusão e medição do custo. SSR opcional ainda pode criar faixas. A cobertura do toldo sobre a calçada e a secagem ao longo do tempo dependem dos materiais de calçada e do clima de V03/V09. Pendente inspeção de estabilidade em movimento e aprovação visual.

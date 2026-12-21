@@ -1,11 +1,12 @@
 #!/bin/sh
-# Confere a mensagem de commit contra o padrão de brain/padroes.md (D-031).
+# Confere a mensagem de commit contra o padrão de docs/padroes.md (D-031).
 # Ative uma vez por clone: git config core.hooksPath .githooks
 # Roda no sh do Git, igual em Windows (Git Bash), Linux e macOS.
 
-# Tipos e escopos: mantenha igual às tabelas de brain/padroes.md.
+# Tipos e escopos: mantenha igual às tabelas de docs/padroes.md.
+# design, brain e prototypes são os nomes antigos de art, ag/docs e art; aceitos até todos migrarem.
 TYPES='feat|fix|refactor|perf|test|docs|data|art|build|ci|chore|revert'
-SCOPES='core|vehicle|tuning|career|traffic|world|bridge|godot|tools|data|design|brain|prototypes|repo|deps|ci'
+SCOPES='core|vehicle|tuning|career|traffic|world|bridge|godot|tools|data|art|docs|ag|repo|deps|ci|design|brain|prototypes'
 
 subject=$(sed -n '/^[[:space:]]*#/d; /^[[:space:]]*$/d; p; q' "$1")
 
@@ -20,7 +21,7 @@ fail() {
   echo "  formato:  tipo(escopo): resumo no imperativo" >&2
   echo "  tipos:    $(echo "$TYPES" | tr '|' ' ')" >&2
   echo "  escopos:  $(echo "$SCOPES" | tr '|' ' ')" >&2
-  echo "  veja brain/padroes.md" >&2
+  echo "  veja docs/padroes.md" >&2
   exit 1
 }
 

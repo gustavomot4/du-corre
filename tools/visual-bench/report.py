@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline report for the visual-bench frame-time rounds (Python stdlib only).
 
-Reads gerado/visual-bench/<rodada>/ (manifest, per-round meta + CSVs), applies
+Reads generated/visual-bench/<rodada>/ (manifest, per-round meta + CSVs), applies
 the refusal rules, computes the statistics and writes report.md + summary.json.
 """
 import argparse
