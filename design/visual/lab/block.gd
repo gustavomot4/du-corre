@@ -53,6 +53,10 @@ func _cross_road(side: int, start: float, end: float, width: float, grade := 0.)
 	add_child(ground)
 
 
+func return_bays() -> int:
+	return 4
+
+
 # Empenas na volta da quadra e muros em degraus no trecho em declive.
 func _returns(side: int, wall: StandardMaterial3D):
 	var sill := material(Color("585c5d"))
@@ -62,7 +66,7 @@ func _returns(side: int, wall: StandardMaterial3D):
 	var led := material(COLD, 6.)
 	for end in [-1, 1]:
 		var z: float = -30. + 10.*end
-		for bay in 4:
+		for bay in return_bays():
 			var x := side*(12.95+2.75*bay)
 			box(trim, x, 1.44, z-.02*end, 1.95, 1.6, .08)
 			for column in 9:
@@ -88,6 +92,10 @@ func _returns(side: int, wall: StandardMaterial3D):
 
 
 # Silhuetas fora da área de teste fecham a linha de visão no topo da ladeira.
+func backdrop_window(pane: Material, _side: int, x: float, y: float, z: float):
+	box(pane,x,y,z,.07,1.35,1.48)
+
+
 func _backdrop(side: int, wall: Material):
 	var skyline := RandomNumberGenerator.new()
 	skyline.seed = 710+side
@@ -107,7 +115,7 @@ func _backdrop(side: int, wall: Material):
 				var pane := dark
 				if skyline.randf() < .22:
 					pane = amber if skyline.randf() < .8 else cool
-				box(pane,x-4.52*side,1.45+3.*level,z-3.6+window*2.4,.07,1.35,1.48)
+				backdrop_window(pane,side,x-4.52*side,1.45+3.*level,z-3.6+window*2.4)
 	# Uma rua transversal ao fundo, recuada para fora dos 47 m do laboratório.
 	box(dark,54.*side,-.67,-30.,14.,.34,68.)
 	for end in [-1,1]:
@@ -274,13 +282,21 @@ func _expose(suffix := ""):
 	save_capture(REVIEW_DIR, suffix)
 
 
+func lot_layout() -> Array:
+	return []
+
+
+func lot_count() -> int:
+	return 34
+
+
 func assemble():
 	if not traffic_centers.is_empty():
 		road.set_shader_parameter("parked",traffic_centers)
 		road.set_shader_parameter("parked_contact",true)
 	if OS.get_cmdline_user_args().has("smoke"):
 		inspection = preload("res://check_block.gd").new()
-		inspection.read_layout(groups)
+		inspection.read_layout(groups,lot_layout())
 	super.assemble()
 
 

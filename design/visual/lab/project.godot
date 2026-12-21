@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Du Corre | Noite Paulista"
-run/main_scene="res://bakery.tscn"
+run/main_scene="res://district.tscn"
 
 [display]
 window/size/viewport_width=1920

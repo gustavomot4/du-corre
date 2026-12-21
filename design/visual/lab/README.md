@@ -1,4 +1,4 @@
-# Noite Paulista | Laboratório visual 04
+# Noite Paulista | Laboratório visual 05
 
 Cena de inspeção em Godot 4.8, separada de `godot/`. A avenida é inventada. O carro está parado. Chuva, giroflex e passeio usam recursos do motor. O script monta a cena e liga os controles, sem simulação por quadro. [Plano de arte](../../../brain/plano-visual.md) · [Frente do Claude](../../../brain/claude-demo.md).
 
@@ -21,8 +21,12 @@ O programa busca os nove mapas listados em [materials.json](materials.json) e ve
 | Espaço | Passeio de câmera de cinco segundos com retorno |
 | 4, 5 | Alvos no chão a 3 e 30 m horizontais da mesma câmera |
 | 6 | Vista elevada do cruzamento |
-| 7, 8, 9 | Esquinas direita, esquerda e entrada da garagem direita (V03 e V04) |
-| C | Percorre as duas esquinas a 68 cm da pista em 12 s e volta ao carro (V03 e V04) |
+| 7, 8, 9 | Esquinas direita, esquerda e entrada da garagem direita (a partir da V03) |
+| C | Percorre as duas esquinas a 68 cm da pista em 12 s e volta ao carro (a partir da V03) |
+| A | Percorre as 13 vistas de arquitetura da V05 |
+| D | Alterna a luz de inspeção diurna e a noite, preservando o estado da chuva |
+| G | Alterna cores e escala de cinza |
+| T | Passeio de 12 s pelo bar, pela borracharia e pelos sobrados do lado da padaria |
 | B | Alterna entre aberta, encerrando e fechada. Interrompe o passeio e afasta a câmera do balcão antes de fechar a porta |
 | P | Percorre fachada, vitrine em diagonal, café, pães e toldo |
 | V | Abre a loja e visita a padaria em três tomadas de quatro segundos |
@@ -35,24 +39,60 @@ O programa busca os nove mapas listados em [materials.json](materials.json) e ve
 
 A vista numérica interrompe os passeios. O giroflex alterna luzes. Para ver sem pulsação, use as capturas. A chuva pode demorar um instante para sumir depois de desligada.
 
-## Padaria V04
+## Arquitetura V05
 
-A cena padrão [bakery.tscn](bakery.tscn) mantém o quarteirão e abre dois vãos do térreo à direita de quem chega pela avenida. Para avaliar a escala, comece na câmera 1 e compare com a 3. Use P para chegar até a vitrine. De dentro, a tecla B volta à vista de rua antes de mudar o expediente. Na loja aberta a folha de vidro fica à direita. No encerramento a folha fecha, as mesas saem, a persiana direita baixa e a luz diminui. Fechada, a loja fica com três persianas baixas e iluminação de segurança. As mudanças são instantâneas.
+A cena padrão [district.tscn](district.tscn) estende a V04 com 32 lotes nos dois lados da avenida. À esquerda há o Bar e Lanches Duas Bicas e um sobrado de esquina com um mural na rua transversal. À direita ficam a padaria e, depois do cruzamento, a Borracharia do Viaduto. As marcas e a rua são fictícias. A distribuição de lojas, torres, sobrados e horários de funcionamento é um estudo visual.
 
 ```powershell
-python design/visual/lab/run.py --view shop --shop closing
-python design/visual/lab/run.py --capture --view coffee
-python design/visual/lab/run.py --capture --view front --shop closed
+python design/visual/lab/run.py --view bar
+python design/visual/lab/run.py --view residential --day --surface dry
+python design/visual/lab/run.py --capture --view crossing --gray
 python design/visual/lab/run.py --smoke
 ```
 
-Use `--shop open`, `closing` ou `closed` com uma vista numérica pelo nome ou um detalhe (`front`, `window`, `coffee`, `bread`, `awning`). A captura avulsa acrescenta `-closing` ou `-closed` ao nome antes dos sufixos do piso e do SSR. A câmera do café fica fora da porta se a loja estiver fechando ou fechada.
+| Grupo | Vistas de `--view` |
+|---|---|
+| Rua e horizonte | `avenue`, `crossing`, `skyline`, `return`, `farther` |
+| Comércio | `bar`, `counter`, `workshop`, `tires` |
+| Arquitetura | `residential`, `townhouses`, `corner`, `mural` |
 
-**Revisão.** O comando `python design/visual/lab/run.py --review` reúne 13 imagens numa única janela pequena. Grava em `gerado/lab/rodadas/V04/depois/` quatro vistas do quarteirão, cinco detalhes e as vistas da rua e da fachada nas duas etapas de fechamento. Reserve a GPU em [coordenação](../../../brain/coordenacao.md). Para também gravar o passeio, execute a sequência abaixo uma única vez. O Blender 5.3 codifica os 360 quadros do Godot em `gerado/lab/rodadas/V04/passeio.mp4`, a 30 quadros/s, sem áudio.
+As vistas da padaria também continuam disponíveis. As capturas avulsas usam o nome da vista em `gerado/lab/` com os sufixos `-day`, `-gray`, expediente, piso e SSR quando aplicáveis. A tecla D ajusta sol, céu, luz ambiente, postes e janelas. O giroflex e o expediente das lojas são independentes dessa tecla. Use R para desligar a chuva. A vista diurna serve para conferir volumes, rejuntes e marcas de água. O sistema de horário ainda é futuro.
+
+### Capturar a V05
+
+Reserve a GPU em [coordenação](../../../brain/coordenacao.md). Use `--review` para as imagens. Se também quiser o vídeo, execute apenas a sequência abaixo. No Windows substitua `blender` por `& "$env:ProgramFiles/Blender Foundation/Blender 5.3/blender.exe"` caso esteja instalado na pasta padrão mas fora do PATH.
 
 ```powershell
 python design/visual/lab/run.py --review --frames
 blender -b --factory-startup --python-exit-code 1 -P design/visual/lab/encode.py
+```
+
+O Godot usa uma janela de 640 × 360 e gera 30 vistas em 1920 × 1080 numa sessão. São quatro vistas comuns com a V04, 13 novas à noite, duas em cinza e 11 de dia com piso seco. O Blender codifica 360 quadros em 12 s de vídeo H.264 sem som. O tempo de reprodução é fixo. Na pasta local `gerado/lab/rodadas/V05/` ficam `depois/`, `quadros/` e `passeio.mp4`. O comparador `comparar.html` foi montado à parte com o script `comparar-3d.mjs` do kit. Para reproduzi-lo, use os pares de `chase`, `street`, `shop` e `garage` com os originais da V04 em `antes/`. A câmera e o hatch são iguais. Luz ambiente, reflexos, vegetação e edifícios vizinhos mudaram.
+
+### Geometria e limites
+
+Os lotes cobrem Z +12 a −20 e −40 a −210 em cada margem. O plano frontal local usa +Z para fora do imóvel e X para a direita de quem olha da calçada. Em Y 4 m os sobrados e as torres recebem o primeiro andar acima da loja. O relatório de `--smoke` usa `medidas.json` da V05. A caixa nominal de cada lote exclui sacadas, toldos e volumes cenográficos de fundo. O teste de ocupação examina as caixas transformadas em coordenadas da rua. Há verificações de continuidade, alternância de tipos na mesma quadra, seis variantes residenciais, acessos, controles e percurso. O teste base de piso continua ativo.
+
+O céu, a luz direta e a sonda da padaria compõem os reflexos. A sonda ampla da V02 foi desativada só na V05 após aparecerem áreas pretas com halos nas gravações. Um teste amostra pixels extremos em cada imagem antes da gravação. As janelas simulam a profundidade em um plano. Os interiores de bar, oficina e padaria têm geometria. Os demais são de fachada. Os prédios distantes e os dois extremos da avenida só fecham o horizonte. A validação da bancada visual foi feita no Windows. O custo de GPU depende de medição separada.
+
+## Padaria V04
+
+A opção `--bakery` abre a cena [bakery.tscn](bakery.tscn), que mantém o quarteirão e abre dois vãos do térreo à direita de quem chega pela avenida. Para avaliar a escala, comece na câmera 1 e compare com a 3. Use P para chegar até a vitrine. De dentro, a tecla B volta à vista de rua antes de mudar o expediente. Na loja aberta a folha de vidro fica à direita. No encerramento a folha fecha, as mesas saem, a persiana direita baixa e a luz diminui. Fechada, a loja fica com três persianas baixas e iluminação de segurança. As mudanças são instantâneas.
+
+```powershell
+python design/visual/lab/run.py --bakery --view shop --shop closing
+python design/visual/lab/run.py --bakery --capture --view coffee
+python design/visual/lab/run.py --bakery --capture --view front --shop closed
+python design/visual/lab/run.py --bakery --smoke
+```
+
+Use `--shop open`, `closing` ou `closed` com uma vista numérica pelo nome ou um detalhe (`front`, `window`, `coffee`, `bread`, `awning`). A captura avulsa acrescenta `-closing` ou `-closed` ao nome antes dos sufixos do piso e do SSR. A câmera do café fica fora da porta se a loja estiver fechando ou fechada.
+
+**Revisão.** O comando `python design/visual/lab/run.py --bakery --review` reúne 13 imagens numa única janela pequena. Grava em `gerado/lab/rodadas/V04/depois/` quatro vistas do quarteirão, cinco detalhes e as vistas da rua e da fachada nas duas etapas de fechamento. Reserve a GPU em [coordenação](../../../brain/coordenacao.md). Para também gravar o passeio, execute a sequência abaixo uma única vez. O Blender 5.3 codifica os 360 quadros do Godot em `gerado/lab/rodadas/V04/passeio.mp4`, a 30 quadros/s, sem áudio.
+
+```powershell
+python design/visual/lab/run.py --bakery --review --frames
+blender -b --factory-startup --python-exit-code 1 -P design/visual/lab/encode.py -- --bakery
 ```
 
 O comparador local `gerado/lab/rodadas/V04/comparar.html` reúne quatro pares V03/V04. Foi montado à parte com `comparar-3d.mjs` do kit de frontend. O vídeo e as imagens usam chuva, SSR desligado e resolução interna de 1920 × 1080. O vidro combina uma sonda local e uma projeção aproximada da rua oposta. As gotas sob o toldo são ocultadas e o piso recebe menos água. Falta medir o custo desta cena.
@@ -118,7 +158,7 @@ python design/visual/lab/run.py --capture --view street
 python design/visual/lab/run.py --capture --view shop
 ```
 
-A captura grava `chase.png`, `street.png` ou `shop.png` em `gerado/lab/`. Cada execução substitui a vista homônima. Guarde as anteriores em uma pasta com o número da rodada antes de comparar. A captura usa uma janela gráfica com viewport de 1920 × 1080 e passo de tempo fixo. A V04 espera 3,2 segundos iniciais e 42 quadros por vista fixa. A V03 reserva três segundos iniciais para o material da calçada e as versões anteriores esperam 36 quadros por vista. Luzes de emergência e partículas ficam congeladas. O passo fixo não mede FPS. A semente 34 fixa a disposição da geometria. Driver, GPU e efeitos temporais podem alterar pixels.
+A captura grava `chase.png`, `street.png` ou `shop.png` em `gerado/lab/`. Cada execução substitui a vista homônima. Guarde as anteriores em uma pasta com o número da rodada antes de comparar. A captura usa uma janela gráfica com viewport de 1920 × 1080 e passo de tempo fixo. A V05 espera 3,5 segundos iniciais e a V04 espera 3,2 segundos iniciais e 42 quadros por vista fixa. A V03 reserva três segundos iniciais para o material da calçada e as versões anteriores esperam 36 quadros por vista. Luzes de emergência e partículas ficam congeladas. O passo fixo não mede FPS. A semente 34 fixa a disposição da geometria. Driver, GPU e efeitos temporais podem alterar pixels.
 
 O teste sem janela usa entradas simuladas no manipulador da cena, verifica trocas de vista, estado da chuva e do material, movimento e retorno. Não valida teclado físico, tela cheia, F12 nem desempenho. Para registrar o custo ver [protocolo do Claude](../../../brain/claude-demo.md).
 
@@ -127,7 +167,7 @@ O teste sem janela usa entradas simuladas no manipulador da cena, verifica troca
 - A V02 mistura três amostras dos mesmos mapas em escala de 3 m. A transversal de mão única segue −X. O shader inclui desgaste, trilhas, cortes, sarjetas e película de água. As tampas e grelhas estão em drainage.gd.
 - A sonda, a rugosidade e os reflexos aproximados das 14 fontes sustentam os brilhos. A máscara sob o hatch está fixa nesta bancada. SSR ficou desligado após produzir faixas na vista da padaria. Comparar de novo em movimento.
 - Há cópias do carro de estúdio no trânsito, inclusive na viatura. Não há rodas independentes, física, colisões nem navegação.
-- A rua é um cenário de estudo. A copa das árvores e os módulos de fachada vizinhos da padaria precisam de acabamento de perto. As luzes distantes têm sombras simplificadas.
+- A rua é um cenário de estudo. A copa das árvores e os prédios distantes ainda têm geometria simplificada. As luzes distantes têm sombras simplificadas.
 - A interface, as colisões e os controles de condução pertencem ao projeto principal. Evitar copiar este montador inteiro para o jogo.
 
 ## Provas de piso V02

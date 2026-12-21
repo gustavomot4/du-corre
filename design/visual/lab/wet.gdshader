@@ -9,6 +9,7 @@ uniform float pulse_a = 1.0;
 uniform float pulse_b = 1.0;
 // Distância da esquina até o eixo dos rebaixos. A V02 conserva o valor original.
 uniform float crossing_offset = 2.05;
+uniform bool retail = false;
 uniform bool parked_contact = false;
 uniform vec2 parked[4];
 varying vec3 world;
@@ -182,6 +183,17 @@ void fragment() {
             float lobe = spread/(spread + error);
             float pulse = i == 12 ? pulse_a : (i == 13 ? pulse_b : 1.);
             reflected += radiance[i] * pulse * lobe*lobe;
+        }
+        if (retail) {
+            // Marquise do bar e boca da oficina. A chuva alarga a imagem na direção do olhar.
+            for (int i=0; i<2; i++) {
+                vec3 from = i==0 ? vec3(-9.60,2.79,-8.) : vec3(11.69,3.51,-44.87);
+                vec3 tint = i==0 ? vec3(.54,.30,.14) : vec3(.24,.38,.37);
+                vec3 diff = normalize(from-world)-ray;
+                float d=dot(diff.xz,diff.xz)+.17*diff.y*diff.y;
+                float lobe=spread*2.1/(spread*2.1+d);
+                reflected+=tint*lobe*lobe;
+            }
         }
         // O próprio hatch bloqueia a contribuição dos postes junto às rodas.
         float clearance = max(abs(p.x-1.75)-.83, abs(p.y)-1.94);

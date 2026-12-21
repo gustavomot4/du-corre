@@ -154,6 +154,13 @@ func signal_offset() -> float:
 func storefront(side: int, z: float) -> bool:
 	return false
 
+# As versões antigas conservam o percurso do gerador e os lotes de C1.
+func custom_fronts(_side: int, _concrete: StandardMaterial3D) -> bool:
+	return false
+
+func use_avenue_probe() -> bool:
+	return true
+
 func street():
 	road.shader = preload("res://wet.gdshader")
 	for key in {"diffuse_map":"diff", "rough_map":"rough", "bump_map":"nor_gl"}:
@@ -165,11 +172,12 @@ func street():
 	ground.mesh = surface
 	ground.position.z = -100
 	add_child(ground)
-	var probe := ReflectionProbe.new()
-	probe.position = Vector3(1.75,2.35,0)
-	probe.size = Vector3(22,12,30)
-	probe.box_projection = true
-	add_child(probe)
+	if use_avenue_probe():
+		var probe := ReflectionProbe.new()
+		probe.position = Vector3(1.75,2.35,0)
+		probe.size = Vector3(22,12,30)
+		probe.box_projection = true
+		add_child(probe)
 	var wall := masonry("concrete_wall_004",2.)
 	build_pavement(wall)
 	var iron := material(Color("232934"))
@@ -179,7 +187,8 @@ func street():
 	var led := material(COLD,9.)
 	var lit := [material(Color("ffd697"),1.4),material(COLD,.72),material(WARM,.46)]
 	for s in [-1,1]:
-		for section in [[-12,24],[36,210]]:
+		var sections := [] if custom_fronts(s,wall) else [[-12,24],[36,210]]
+		for section in sections:
 			var start: int = section[0]
 			var end: int = section[1]
 			for k in range(start,end-10,12):
@@ -547,12 +556,18 @@ func smoke_test():
 	print("OK: ", views.size(), " vistas, piso seco, úmido, chuva, SSR e passeio")
 	get_tree().quit()
 
+func valid_frame(_image: Image) -> bool:
+	return true
+
 func save_capture(folder := "", tag := ""):
 	var frame := get_viewport().get_texture().get_image()
 	var suffix := "" if condition == "wet" else "-" + condition
 	if environment_settings.ssr_enabled:
 		suffix += "-ssr"
 	var path: String = cache+folder+views[view]+tag+suffix+(".png" if capturing else "-manual.png")
+	if not valid_frame(frame):
+		push_error("Imagem saturada ou escura demais em "+path)
+		return
 	if frame.save_png(path) != OK:
 		push_error("Falha ao gravar a imagem.")
 	print("Captura ",path," ",frame.get_size())

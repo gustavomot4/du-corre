@@ -75,15 +75,17 @@ func _tires(node: MeshInstance3D) -> void:
 
 # O renderizador sem janela não retém os transforms no MultiMesh.
 # Medir as caixas finais antes de entregar os lotes à GPU.
-func read_layout(groups: Dictionary) -> void:
+func read_layout(groups: Dictionary, lots := []) -> void:
+	buildings = lots.duplicate()
 	for batch in groups.values():
 		for instances in batch.values():
 			for t: Transform3D in instances:
-				var size := t.basis.get_scale()
+				# A caixa local pode estar de lado ou inclinada em relação à avenida.
+				var size := (t * AABB(-Vector3.ONE*.5,Vector3.ONE)).size
 				var pos := t.origin
-				if absf(pos.x)-size.x*.5 >= 47.:
+				if absf(pos.x)-size.x*.5 >= 47. or pos.z-size.z*.5 >= 18. or pos.z+size.z*.5 <= -218.:
 					continue
-				if is_equal_approx(size.x,12.) and size.y >= 12.:
+				if lots.is_empty() and is_equal_approx(size.x,12.) and size.y >= 12.:
 					assert(absf(pos.z+30.)-size.z*.5 >= 10.)
 					buildings.append([pos.x, pos.z, size.x, size.z, size.y])
 				if pos.y-size.y*.5 > 2. or pos.y+size.y*.5 < .25:
@@ -96,7 +98,7 @@ func read_layout(groups: Dictionary) -> void:
 
 
 func _write_layout(lab) -> void:
-	assert(buildings.size() == 34)
+	assert(buildings.size() == lab.lot_count())
 	var tires := []
 	for p in contacts:
 		tires.append([p.x, p.z, p.y])

@@ -5,7 +5,7 @@ import sys
 import bpy
 
 
-version = "V03" if "--block" in sys.argv else "V04"
+version = "V03" if "--block" in sys.argv else "V04" if "--bakery" in sys.argv else "V05"
 folder = Path(__file__).resolve().parents[3] / "gerado/lab/rodadas" / version
 frames = [folder / "quadros" / f"{i:03}.jpg" for i in range(360)]
 if not all(frame.is_file() for frame in frames):

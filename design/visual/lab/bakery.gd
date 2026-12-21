@@ -117,20 +117,27 @@ func _shot(shot: int,t: float) -> Transform3D:
 
 
 func _record_tour():
-	var folder := cache+"rodadas/V04/quadros/"
+	await _record_sequence("rodadas/V04/",_cut,_shot)
+
+
+func _record_sequence(version: String, cut: Callable, path_at: Callable):
+	var folder := cache+version+"quadros/"
 	DirAccess.make_dir_recursive_absolute(folder)
 	weather.speed_scale = 1.
 	set_service("open")
 	set_view(2)
 	for shot in 3:
-		_cut(shot)
+		cut.call(shot)
 		for i in 36:
 			await RenderingServer.frame_post_draw
 		for i in 120:
-			camera.transform = _shot(shot,.5-.5*cos(PI*i/119.))
+			camera.transform = path_at.call(shot,.5-.5*cos(PI*i/119.))
 			await RenderingServer.frame_post_draw
 			var image := get_viewport().get_texture().get_image()
 			var path := folder+"%03d.jpg"%(120*shot+i)
+			if not valid_frame(image):
+				push_error("Imagem saturada ou escura demais em "+path)
+				return
 			if image.save_jpg(path,.97) != OK:
 				push_error("Falha ao salvar " + path)
 				return

@@ -54,6 +54,7 @@ def engine():
 SWITCHES = ("no-drops", "dry-floor", "no-volfog", "no-shadows", "no-trees", "no-traffic", "no-ssao", "no-glow")
 VIEWS = ("chase", "street", "shop", "near", "far", "junction", "right", "left", "garage")
 DETAILS = ("front", "window", "coffee", "bread", "awning")
+ANGLES = ("avenue", "bar", "counter", "workshop", "tires", "residential", "townhouses", "crossing", "skyline", "return", "farther", "mural", "corner")
 ROUND = CACHE / "rodadas"
 
 
@@ -66,19 +67,27 @@ def main():
     modes.add_argument("--review", action="store_true", help="Capturar a rodada em uma única janela pequena.")
     parser.add_argument("--frames", action="store_true", help="Incluir o passeio da cena a 30 quadros/s em --review.")
     scenes = parser.add_mutually_exclusive_group()
+    scenes.add_argument("--bakery", action="store_true", help="Usar a padaria V04.")
+    parser.add_argument("--day", action="store_true")
+    parser.add_argument("--gray", action="store_true")
     scenes.add_argument("--block", action="store_true", help="Usar o quarteirão V03.")
     scenes.add_argument("--baseline", action="store_true", help="Usar a cena de referência V02.")
     parser.add_argument("--shop", choices=("open", "closing", "closed"), default="open")
-    parser.add_argument("--view", choices=VIEWS + DETAILS, default="chase")
+    parser.add_argument("--view", choices=VIEWS + DETAILS + ANGLES, default="chase")
     parser.add_argument("--surface", choices=("dry", "damp", "wet"), default="wet")
     parser.add_argument("--ssr", action="store_true")
     parser.add_argument("--diagnostic", action="append", choices=SWITCHES, default=[])
     args = parser.parse_args()
     bakery = not (args.block or args.baseline)
+    district = bakery and not args.bakery
+    if not district and (args.view in ANGLES or args.day or args.gray):
+        parser.error("As vistas de arquitetura e os modos dia e cinza exigem a V05.")
+    if (args.day or args.gray) and (args.smoke or args.review):
+        parser.error("A revisão da V05 já inclui vistas de dia e em cinza.")
     if not bakery and (args.view in DETAILS or args.shop != "open"):
-        parser.error("Detalhes e expediente da padaria só estão disponíveis na V04.")
+        parser.error("Detalhes e expediente da padaria estão disponíveis a partir da V04.")
     if (args.smoke or args.review) and args.shop != "open":
-        parser.error("Os testes e a revisão já percorrem os três estados da padaria.")
+        parser.error("Use --shop open na revisão ou nos testes. A revisão da V04 inclui os três expedientes.")
     if args.diagnostic and (args.review or args.capture or args.prepare):
         parser.error("Use --diagnostic na cena interativa ou com --smoke.")
     if args.frames and not args.review:
@@ -103,14 +112,20 @@ def main():
         options.append("res://lab.tscn")
     elif args.block:
         options.append("res://block.tscn")
+    if args.bakery:
+        options.append("res://bakery.tscn")
     if args.smoke:
         options.extend(["--headless", "--fixed-fps", "60", "--quit-after", "1500"])
     else:
         options.extend(["--resolution", "640x360" if args.review or args.capture else "1280x720"])
     if args.capture or args.review:
-        limit = 3000 if args.frames else 2250 if args.review else 1750
+        limit = 4200 if args.frames else 3200 if args.review else 1750
         options.extend(["--fixed-fps", "30" if args.frames else "60", "--quit-after", str(limit)])
     options.extend(["--", args.view, args.surface, *args.diagnostic])
+    if args.day:
+        options.append("day")
+    if args.gray:
+        options.append("gray")
     if args.shop != "open":
         options.append(args.shop)
     if args.ssr:
@@ -123,9 +138,12 @@ def main():
         options.append("review")
         if args.frames:
             options.append("frames")
-        review = ROUND / ("V04" if bakery else "V03") / "depois"
+        review = ROUND / ("V05" if district else "V04" if bakery else "V03") / "depois"
         review.mkdir(parents=True, exist_ok=True)
-        if bakery:
+        if district:
+            names = ["chase", "street", "shop", "garage", *ANGLES, "residential-gray", "townhouses-gray"]
+            names.extend(f"{view}-day-dry" for view in ANGLES if view not in ("counter", "tires"))
+        elif bakery:
             names = ["chase", "street", "shop", "garage", *DETAILS]
             names.extend(f"{view}-{mode}" for mode in ("closing", "closed") for view in ("shop", "front"))
         else:
@@ -133,7 +151,9 @@ def main():
             names.extend(f"{side}-{tag}" for side in ("right", "left") for tag in ("curve", "grade"))
         results = [review / f"{name}.png" for name in names]
     elif args.capture:
-        suffix = "" if args.shop == "open" else "-" + args.shop
+        suffix = ("-day" if args.day else "") + ("-gray" if args.gray else "")
+        if args.shop != "open":
+            suffix += "-" + args.shop
         if args.surface != "wet":
             suffix += "-" + args.surface
         results = [CACHE / (args.view + suffix + ("-ssr" if args.ssr else "") + ".png")]
