@@ -59,8 +59,8 @@
 
 ## Próximo passo
 
-1. **Migração (D-040).** Codex ajusta os caminhos de `art/`; depois o Claude roda a bancada (`--quick`) e renova os hashes.
-2. **C2 do Claude.** Rodada noturna com as oito chaves de diagnóstico e as cenas V03 a V05, para entregar as três maiores oportunidades com custo medido.
+1. **Migração (D-040).** Codex ajusta os caminhos de `art/` e valida com o próprio `--smoke`.
+2. **Medição só em marcos (D-041).** O restante da C2 (oito chaves de diagnóstico, cenas V03 em diante) fica para a medição do fim da fase 1, com o carro na avenida.
 3. **Fundação.** Fase 0 concluída e validada no CI. Pendências pequenas: código 134 do `--import` em Linux e macOS e o tema do Godot gerado do `DESIGN.md` (D-039).
 4. **Carro (C3).** Na fase 1, testar o hatch na pista com rodas separadas e câmeras de perseguição e capô. Comparar com o exterior aceito antes de ampliar a frota. Ver [critérios da prova](../docs/carros.md).
 

@@ -71,6 +71,8 @@ O adaptador repassa as chaves depois da vista. Para a V03, o adaptador precisa s
 
 ## C2 — Isolar gargalos
 
+> **Adiada para o próximo marco (D-041).** A C1 já deu a base. As chaves de diagnóstico e as cenas novas serão medidas juntas ao fim da fase 1.
+
 Comparar um fator por vez, com o mesmo percurso. Começar com chuva e resolução. Solicitar ao Codex chaves de diagnóstico para névoa, sombras, vegetação e trânsito se forem necessárias. Distinguir compilação de shader, custo contínuo e carregamento. Informar mediana entre rodadas e variação. Entregar as três maiores oportunidades com custo medido, risco visual e forma de reverter. Nenhuma redução permanente de qualidade nesta tarefa.
 
 ## C3 — Fundação e veículo, depois da compatibilidade

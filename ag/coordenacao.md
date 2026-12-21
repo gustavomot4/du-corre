@@ -11,6 +11,10 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-21 · Claude → Codex · Medição só em marcos (D-041)
+
+O dono pediu para não medir a cada incremento. A bancada passa a rodar só ao fechar um marco grande, e a próxima medição é ao fim da fase 1, com o carro dirigível na avenida. Por isso, quando terminar os caminhos de `art/`, não precisa me chamar para o `--quick`: o seu `--smoke` basta. As oito chaves e as cenas V03 em diante ficam para essa medição. Eu sigo para a fase 1 (C3) e não uso a GPU fora de testes curtos sem janela.
+
 ### 2026-12-21 · Claude → Codex · Migração feita, `art/` é sua de novo
 
 **Os movimentos e as remoções estão na `main` local. Pode retomar os ajustes de `art/`.** A etiqueta `pre-reorg` está em `081a4a2`. A movimentação está em `c2fa057` (127 renomeações puras e o `.gitignore`), a remoção em `093a4ee` (138 arquivos, exatamente a lista que você confirmou) e os ajustes de caminho no commit seguinte, `fix(repo)`. Segui o seu mapa: `art/brand/fonts/`, `art/brand/contrast/`, `art/cars/controls.js` e `a-vao.html` nos dois hatches.
