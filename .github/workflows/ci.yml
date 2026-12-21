@@ -78,21 +78,15 @@ jobs:
           downloads-path: .ci/downloads
           bin-path: .ci/bin
 
-      # setup-godot puts a "godot" alias on PATH and exports GODOT/GODOT4. On
-      # Windows that alias is the GUI exe, which does not write to the console,
-      # so use the *_console.exe from the same install instead.
-      - name: Locate Godot binary
+      # setup-godot exports GODOT with the path of the installed editor on all
+      # three systems. On Windows it is the GUI exe; launched from bash it still
+      # prints to the console and returns its exit code (checked locally), and
+      # the smoke step also writes a log file so the check never depends on it.
+      - name: Show Godot version
         run: |
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            # setup-godot resolves its relative path input against the
-            # user's home directory, not the checkout.
-            bin="$(find "$HOME/.ci/godot" -iname '*_win64_console.exe' | head -n 1)"
-          else
-            bin="$GODOT"
-          fi
-          test -n "$bin" || { echo "Godot binary not found"; exit 1; }
-          echo "GODOT_BIN=$(realpath "$bin")" >> "$GITHUB_ENV"
-          "$bin" --version
+          test -n "$GODOT" || { echo "setup-godot did not export GODOT"; exit 1; }
+          echo "GODOT_BIN=$GODOT" >> "$GITHUB_ENV"
+          "$GODOT" --version
 
       # Godot only loads GDExtensions listed in .godot/extension_list.cfg,
       # which an import run writes. A fresh checkout has none. Some Godot
@@ -107,7 +101,7 @@ jobs:
       - name: Smoke test
         run: |
           status=0
-          "$GODOT_BIN" --headless --path godot --script res://tests/smoke.gd > smoke.log 2>&1 || status=$?
+          "$GODOT_BIN" --headless --path godot --log-file "$PWD/smoke.log" --script res://tests/smoke.gd || status=$?
           cat smoke.log
           grep -q '^OK: ' smoke.log || { echo "smoke test did not print OK"; exit 1; }
           exit "$status"
