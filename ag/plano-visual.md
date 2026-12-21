@@ -18,7 +18,8 @@ Versão 1 · 20/12/2026 · Responsável pela arte e pela demonstração visual: 
 | V04 | Aprovada pelo dono | [Padaria](../art/lab/README.md#padaria-v04) com três estados, cinco detalhes e visita até o balcão. Medição pendente |
 | V05 | Primeira versão para avaliação | [Arquitetura e comércio](../art/lab/README.md#arquitetura-v05) com 32 lotes e revisão de dia e à noite. Medição pendente |
 | V05.1 | Concluída em 21/12 | [Biblioteca de referências](references/README.md) com 18 clones em seis grupos e instruções para o Swarm (D-042) |
-| V06 a V16 | Planejadas | Dependem das entregas indicadas abaixo |
+| V06 | Primeira versão para avaliação | [Mobiliário e vegetação](../art/lab/README.md#mobiliário-e-vegetação-v06) em 24 vistas com passeio de 12 s. Custo pendente |
+| V07 a V16 | Planejadas | Dependem das entregas indicadas abaixo |
 
 A demonstração atual testa uma rua fictícia de cerca de 200 m. O quadro frontal cobre o trecho de maior detalhe. Os veículos ficam parados. A fundação do jogo já passou no CI em Windows, Linux e macOS. A demo visual avança em paralelo e não substitui as provas de física, cidade ou desempenho.
 
@@ -124,12 +125,15 @@ As revisões fixadas no [manifesto](../tools/references/sources.toml) foram conf
 
 ### V06 · Mobiliário e vegetação
 
-Começar pela [ficha da avenida](references/avenida.md). Na V05, o último poste de cada lado inicia cabos para um apoio ausente. Na nova cena, conferir 108 vãos internos entre os dez postes de cada lado, com as duas pontas a até 1 mm dos apoios. Qualquer continuação externa exige um apoio adicional. Na poda, verificar que as outras cinco árvores mantêm as coordenadas. Estas provas ainda estão pendentes.
+**Rodada de 21/12/2026.** A hipótese era que copas mais abertas junto aos cabos e espaço livre diante das portas melhorariam a leitura da rua sem deslocar fachadas. Na vista `avenue`, a nova poda deixa visível o acesso ao Duas Bicas. O gradil saiu da passagem em frente ao bar. As medidas da V05 e da V06 coincidem byte a byte.
 
-- Produzir postes diferenciados, transformador, caixas de conexão, isoladores, cabos com flecha, lixeira, placa, abrigo e gradil. Conferir a ligação física de cada fio.
-- Substituir folhas geométricas por galhos e recortes próprios ou compatíveis. Criar pelo menos duas copas e uma versão distante. Variar altura, rotação e poda conforme a fiação.
-- Testar sombra, vento de baixa amplitude, reflexo no piso e custo da sobreposição de folhas. Reduzir a transparência onde não se vê detalhe.
-- **Aceite.** De baixo não se veem planos retangulares. Não há galhos invadindo veículos. A copa conserva volume nas trocas de distância.
+- A [rede](../art/lab/power_grid.gd) usa 20 postes, quatro transformadores, caixas, isoladores e 120 pontos para seis fios por lado. Os 108 vãos internos seguem a diferença de altura e a flecha. O maior desvio entre peças ou nas extremidades foi de 0,00769 mm para tolerância de 1 mm. Nenhum fio segue para um apoio inexistente.
+- Na Praça do Regato, a cobertura protege o banco, o mapa e a calçada da chuva. A faixa iluminada reflete na pista. O teste conferiu o abrigo e quatro unidades de cada tipo de peça (lixeiras, placas e gradis) contra os acessos e canteiros reservados.
+- Seis árvores usam duas podas e mantêm os galhos afastados dos carros e fios. Mudar uma poda preservou os outros cinco exemplares. A 32 m, os recortes de folhas passam de 10.126 para 3.373. A área estimada de folhas no nível base passa de 1.272 para 1.136 m². Essa soma inclui sobreposições. O custo em pixels depende da câmera e fica para a D-041.
+
+**Revisão.** Em `generated/lab/rounds/V06/`, abra `comparar.html` para quatro pares V05/V06 e dez pares dia/noite. Os originais estão em `before/` e `after/`. A V05 veio da RX 6600 e a V06 foi capturada na Iris Xe com Godot 4.8 Forward+. O [comando da rodada](../art/lab/README.md#mobiliário-e-vegetação-v06) guarda 360 quadros em `frames/`. Nesta rodada o FFmpeg codificou `passeio.mp4` a 30 quadros por segundo. Foram revistas nove amostras do passeio e as 24 fotos, incluindo a correção da borda que cobria o letreiro.
+
+**Limites.** Na vista de baixo, os recortes escondem os retângulos das folhas. De perto ainda se percebe repetição dos ramos. A prova geométrica mede o volume nas duas distâncias. A transição aos 32 m merece nova revisão com o carro em movimento. Pendente avaliação do dono.
 
 ### V07 · Assinatura da Noite Paulista
 
