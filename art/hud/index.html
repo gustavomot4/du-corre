@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Du Corre · propostas de HUD</title>
+<style>
+/*FONTS*/
+* { box-sizing: border-box; margin: 0 }
+html { color-scheme: dark; background: #111419; color: #e4e8ef; font: 500 18px/1.4 Archivo, sans-serif }
+body { min-height: 100vh; display: grid; grid-template-rows: auto 1fr }
+header { display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: center; padding: 12px 24px }
+.group { display: flex; flex-wrap: wrap; gap: 4px }
+button { min-height: 48px; padding: 0 20px; border: 0; background: none; color: #9da5b1; font: 28px/1 "Du Corre Vao"; letter-spacing: .03em; cursor: pointer; position: relative; z-index: 0 }
+button::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-12deg) }
+button[aria-pressed=true] { color: #0c121a }
+button[aria-pressed=true]::before { background: #6298ee }
+@media (hover: hover) and (pointer: fine) { button[aria-pressed=false]:hover { color: #e4e8ef } }
+button:focus-visible { outline: 3px solid #e4e8ef; outline-offset: 2px }
+#stage { position: relative; width: min(100%, calc((100vh - 72px) * 16 / 9)); aspect-ratio: 16/9; margin: 0 auto; align-self: start; overflow: hidden; background: #000 }
+#stage > * { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
+#stage > [hidden] { display: none }
+.still header { display: none }
+.still #stage { width: 1920px; height: 1080px }
+</style>
+<header>
+  <div class="group" role="group" aria-label="Proposta">
+    <button data-hud="a">A Lâmina</button><button data-hud="b">B Copo</button><button data-hud="c">C Cerco</button>
+  </div>
+  <div class="group" role="group" aria-label="Horário">
+    <button data-time="night">Noite</button><button data-time="day">Dia</button>
+  </div>
+  <button id="pause" aria-pressed="false">Pausar</button>
+</header>
+<main id="stage">
+  <video id="night" muted loop playsinline></video>
+  <video id="day" muted loop playsinline hidden></video>
+  <canvas id="hud" width="1920" height="1080" role="img" aria-label="HUD sobre a avenida"></canvas>
+</main>
+<script>/*DATA*/</script>
+<script>/*SCRIPTS*/</script>
+<script>
+const START = { night: 12, day: 412 }, END = { night: 399, day: 529 };
+const query = new URLSearchParams(location.search);
+const canvas = document.getElementById("hud"), ctx = canvas.getContext("2d");
+let hud = query.get("hud") || "a", time = query.get("time") || "night";
+
+// Telemetry rows: segment, km/h, rpm, gear, throttle, brake, x, z, yaw.
+function stateAt(frame, segment) {
+  const f = clamp(frame, START[segment], END[segment]), i = Math.floor(f), u = f - i;
+  const a = TELEMETRY[i], b = TELEMETRY[Math.min(i + 1, END[segment])];
+  const mix = (k) => lerp(a[k], b[k], u);
+  let last = i;
+  while (last > START[segment] && TELEMETRY[last - 1][3] === a[3]) last--;
+  const sinceShift = last === START[segment] ? 9 : (f - last) / 30;
+  return { kmh: mix(1), rpm: mix(2), gear: a[3], throttle: mix(4), brake: mix(5), x: mix(6), z: mix(7), yaw: mix(8), auto: !query.has("manual"), sinceShift };
+}
+function paint(frame) {
+  ctx.clearRect(0, 0, 1920, 1080);
+  HUDS[hud].draw(ctx, stateAt(frame, time));
+}
+function sync() {
+  document.querySelectorAll("[data-hud]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.hud === hud));
+  document.querySelectorAll("[data-time]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.time === time));
+}
+const videos = { night: document.getElementById("night"), day: document.getElementById("day") };
+let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function show() {
+  for (const k in videos) {
+    videos[k].hidden = k !== time;
+    k === time && !paused ? videos[k].play() : videos[k].pause();
+  }
+  document.getElementById("pause").setAttribute("aria-pressed", paused);
+  sync();
+}
+function loop() {
+  paint(START[time] + videos[time].currentTime * 30);
+  requestAnimationFrame(loop);
+}
+document.fonts.load('20px "Du Corre Vao"').then(() => {
+  if (query.has("still")) {
+    document.body.classList.add("still");
+    const f = +query.get("still"), img = new Image();
+    time = f >= START.day ? "day" : "night";
+    img.onload = () => { document.getElementById("stage").prepend(img); paint(f); };
+    img.src = query.get("bg");
+    return;
+  }
+  for (const k in videos) videos[k].src = VIDEO[k];
+  document.querySelectorAll("[data-hud]").forEach((b) => (b.onclick = () => { hud = b.dataset.hud; sync(); }));
+  document.querySelectorAll("[data-time]").forEach((b) => (b.onclick = () => { time = b.dataset.time; show(); }));
+  document.getElementById("pause").onclick = () => { paused = !paused; show(); };
+  addEventListener("keydown", (e) => { if ("123".includes(e.key)) { hud = "abc"[e.key - 1]; sync(); } });
+  show();
+  loop();
+});
+</script>

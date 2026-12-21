@@ -11,6 +11,8 @@
 
 ## Última sessão
 
+- **Claude · Três propostas de HUD aguardando escolha, 21/12.** [Lâmina, Copo e Cerco](../art/hud/README.md), em movimento sobre a V07 com a telemetria real do hatch. Página em `generated/hud-study/propostas-hud.html`. Contraste medido em cinco quadros (corte, faixa de pedestres, troca de marcha, frenagem e dia): o menor valor é 6,3:1. A medição achou o saldo em 2,4:1 sobre fachada clara, já corrigido. Captura repetida com telemetria idêntica. Escolha sem juízo externo (a avaliação cega do kit não foi feita). Falta testar em 4K, em tela ultralarga, com texto a 200 % e com simulação de daltonismo. **Referências (D-042):** kit-frontend 3.7.0, `DESIGN.md` e `tools/avenue-drive/`; o catálogo não tem referência de HUD, e o desenho é próprio.
+
 - **Claude · Carro dirigível na avenida, 21/12.** Retomado o trabalho iniciado no Antigravity. `python tools/avenue-drive/run.py` abre a V07 com o `DcCar` ([controles e opções](../tools/avenue-drive/README.md)). O projeto é montado em `generated/avenue-drive/project/` e nada em `art/` muda. Aderência conforme a chuva, colisores da rua, calçadas, prédios, postes, árvores, carros parados e viatura. F1 a F6 mudam clima e luz.
   - **Corrigido ao retomar:** V02 a V04 davam erro a cada quadro por não terem a propriedade `day`; o README trocava X e Y do controle; a luz da lanterna deixava a traseira toda vermelha na frenagem (o carro agora fica em camada própria, fora dessa luz).
   - **Testes:** `--smoke` passa nas seis cenas (V02 a V07): desvio dos carros parados com 2,69 m entre centros, 50 km/h de máxima e conversão na transversal. Passam também os seis testes do lançador. Revisão visual de quadros da V07 com chuva. O dia e as teclas F1 a F6 não foram vistos em janela. `game/` não mudou. Sem medição (D-041).
@@ -103,7 +105,7 @@
 
 ## Em aberto
 
-- **HUD definitivo.** Desenhar a proposta e levá-la ao dono antes de implementar no Godot. O painel de [driving_hud.tscn](../game/godot/hud/driving_hud.tscn) foi reprovado.
+- **HUD definitivo.** O dono escolhe entre as [três propostas](../art/hud/README.md), ou uma mistura, antes da implementação no Godot. O painel de [driving_hud.tscn](../game/godot/hud/driving_hud.tscn) foi reprovado.
 - Validar visibilidade das faixas e do tráfego em movimento quando o hatch dirigível entrar na avenida.
 - As cinco propostas da fase 0 foram aprovadas (D-039).
 - As decisões D-020 a D-023 estão confirmadas. Repositório público (D-025), código GPL-3.0-or-later e identidade reservada (D-026).

@@ -56,7 +56,7 @@ As regras completas estão em [padroes.md](docs/padroes.md) e os nomes dos conce
 | Pasta | Conteúdo | Estado |
 |---|---|---|
 | `game/` | Workspace Rust (`crates/dc-core`, `dc-vehicle`, `dc-bridge`), [projeto Godot 4.8](game/godot/README.md) com o circuito e a pista plana, [ficha do hatch](game/data/cars/hatch.toml) | fase 1 em andamento |
-| `art/` | Frente visual do Codex (D-035): marca (`brand/`, com `MARCA.md`, `DESIGN.md`, logos, fontes e o gerador), carros (`cars/`: hatches e protótipo web), laboratório Godot (`lab/`), cenas do Blender (`blender/`) e as correções do dono (`correcoes.md`) | existe |
+| `art/` | Frente visual do Codex (D-035): propostas de HUD (`hud/`, do Claude), marca (`brand/`, com `MARCA.md`, `DESIGN.md`, logos, fontes e o gerador), carros (`cars/`: hatches e protótipo web), laboratório Godot (`lab/`), cenas do Blender (`blender/`) e as correções do dono (`correcoes.md`) | existe |
 | `tools/` | Bancada de medição (`visual-bench/`), avenida dirigível (`avenue-drive/`), biblioteca de consulta (`references/`) e ferramentas de pipeline previstas | existe |
 | `docs/` | O jogo em texto: visão, arquitetura, decisões, roadmap, padrões, componentes, glossário | existe |
 | `ag/` | Operação dos agentes: handoff, roteador, quadro de coordenação, fichas de tarefa e planos | existe |
