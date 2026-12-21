@@ -1,6 +1,6 @@
-# Noite Paulista | Laboratório visual 06
+# Noite Paulista | Laboratório visual 07
 
-Cena de inspeção em Godot 4.8, separada de `game/godot/`. A avenida é inventada. O carro está parado. Chuva, giroflex e passeio usam recursos do motor. O script monta a cena e liga os controles, sem simulação por quadro. [Plano de arte](../../ag/plano-visual.md) · [Frente do Claude](../../ag/claude-demo.md).
+Cena de inspeção em Godot 4.8, separada de `game/godot/`. A avenida é inventada. O carro está parado. Chuva, giroflex e passeio usam recursos do motor. Na V07, o passeio anima a travessia de um pedestre de teste. A simulação do carro continua separada. [Plano de arte](../../ag/plano-visual.md) · [Frente do Claude](../../ag/claude-demo.md).
 
 ## Abrir
 
@@ -26,8 +26,13 @@ O programa busca os nove mapas listados em [materials.json](materials.json) e ve
 | A | Percorre as 13 vistas de arquitetura da V05 |
 | D | Alterna a luz de inspeção diurna e a noite, preservando o estado da chuva |
 | G | Alterna cores e escala de cinza |
+| N | Percorre as oito vistas noturnas da V07 |
+| L | Alterna LED, sódio e a combinação das duas luzes na V07 |
+| I | Apaga ou religa só a iluminação da padaria na V07 |
+| O | Oculta ou mostra a viatura com suas luzes e sombra de contato na V07 |
+| H | Fixa a luz do giroflex ou retoma a pulsação lenta na V07 |
 | M | Percorre as dez vistas de mobiliário, fiação e vegetação da V06 |
-| T | Passeio de 12 s pelo bar, oficina e sobrados na V05 ou pelo abrigo, transformador e avenida na V06 |
+| T | Passeio de 12 s pelo bar, oficina e sobrados na V05, pelo abrigo, transformador e avenida na V06 ou pela travessia e viatura na V07 |
 | B | Alterna entre aberta, encerrando e fechada. Interrompe o passeio e afasta a câmera do balcão antes de fechar a porta |
 | P | Percorre fachada, vitrine em diagonal, café, pães e toldo |
 | V | Abre a loja e visita a padaria em três tomadas de quatro segundos |
@@ -39,6 +44,30 @@ O programa busca os nove mapas listados em [materials.json](materials.json) e ve
 | Esc | Sai |
 
 A vista numérica interrompe os passeios. O giroflex alterna luzes. Para ver sem pulsação, use as capturas. A chuva pode demorar um instante para sumir depois de desligada.
+
+## Noite Paulista V07
+
+Abra `iniciar-v07.cmd` ou use `python art/lab/run.py --night`. A luz mista é a inicial. Para evitar pulsação, abra com `--steady`. Durante o uso, H liga e desliga a alternância suave do giroflex e O retira a viatura inteira. Em `--diagnostic no-traffic` saem também os outros carros de teste. O pedestre cruza a rua nas duas primeiras tomadas de T e volta à pose inicial quando se sai do passeio. A opção de piso seco o retira da faixa.
+
+```powershell
+python art/lab/run.py --night --smoke
+python art/lab/run.py --night --lamps led --no-patrol --unlit
+python art/lab/run.py --night --capture --view driver --lamps sodium
+python art/lab/run.py --night --review --frames
+blender -b --factory-startup --python-exit-code 1 -P art/lab/encode.py -- --night
+```
+
+| Estudo | Valores de `--view` |
+|---|---|
+| Pista e visibilidade | `driver`, `graphite`, `turn` |
+| Travessia, guarda-chuva e garoa | `walker`, `zebra`, `drizzle` |
+| Vidro, carroceria, poças e luz na oficina | `patrol`, `reflection` |
+
+A revisão começa com as três opções de `--lamps` (`led`, `sodium`, `mixed`) em exposição 1,08, padaria apagada e viatura ausente. A seguir acende a padaria e só então acrescenta a viatura. A perspectiva é sempre a de `chase`. A posição da porta e das mesas não muda. O par `driver-quiet` e `driver` repete o teste da viatura com a câmera baixa. Em `patrol-red` e `patrol-blue` cada cor chega ao máximo em uma foto separada. As amostras de luz têm vento e giroflex congelados. O vídeo usa alternância suave.
+
+A pasta local `generated/lab/rounds/V07/` guarda `medidas.json`, as fotos avulsas e a revisão de 32 originais Full HD em `after/`. Omita `--frames` para gravar só as imagens. Com essa opção o Godot produz 360 quadros em `frames/`. O Blender do comando acima ou o FFmpeg podem codificar a sequência a 30 quadros por segundo. Nesta rodada montamos `comparar.html` à parte com o modelo do kit, oito imagens da V06 em `before/`, os arquivos de `after/` e `passeio.mp4`. Preserve as pastas relativas ao HTML.
+
+As vistas de diagnóstico desligam um efeito de cada vez. Em `chase`, variam brilho, oclusão ambiente, sombras dos quatro postes próximos e névoa volumétrica. Em `shop`, variam a sonda da padaria. Em `street`, variam SSR. A revisão inclui ainda cinza e dia seco. A exposição fixa se aplica às vistas noturnas. Capturas e testes sem janela não medem o custo da iluminação indireta (D-041).
 
 ## Mobiliário e vegetação V06
 

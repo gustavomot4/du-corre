@@ -372,6 +372,9 @@ func trees():
 		tree.multimesh = canopy
 		add_child(tree)
 
+func flasher_lens(m: StandardMaterial3D, side: int):
+	box(m,5.2,1.54,-30+side*.34,.3,.13,.64)
+
 func vehicles():
 	var file := GLTFDocument.new()
 	var state := GLTFState.new()
@@ -416,7 +419,7 @@ func vehicles():
 		if not switches.has("no-traffic"):
 			var color := BLUE if side>0 else RED
 			var m := material(color,11.)
-			box(m,5.2,1.54,-30+side*.34,.3,.13,.64)
+			flasher_lens(m,side)
 			flashers.append(light(Vector3(5.18+side*.59,1.79,-30+side*.54),color,14.,9.))
 		light(Vector3(1.75+side*.65,.88,2.12),RED,.08,1.36)
 		reflector(Vector3(1.75+side*.65,.88,1.92),RED,.24)
@@ -513,15 +516,18 @@ func _ready():
 	else:
 		if args.has("smoke"):
 			call_deferred("smoke_test")
-		for index in flashers.size():
-			var blink := create_tween().set_loops()
-			var name_id := "pulse_b" if index else "pulse_a"
-			road.set_shader_parameter(name_id,1.)
-			var param := "shader_parameter/" + name_id
-			blink.tween_property(flashers[index],"light_energy",.2 if index else 23.,.18)
-			blink.parallel().tween_property(road,param,.02 if index else 1.6,.18)
-			blink.tween_property(flashers[index],"light_energy",23. if index else .2,.18)
-			blink.parallel().tween_property(road,param,1.6 if index else .02,.18)
+		start_flashers()
+
+func start_flashers():
+	for index in flashers.size():
+		var blink := create_tween().set_loops()
+		var name_id := "pulse_b" if index else "pulse_a"
+		road.set_shader_parameter(name_id,1.)
+		var param := "shader_parameter/" + name_id
+		blink.tween_property(flashers[index],"light_energy",.2 if index else 23.,.18)
+		blink.parallel().tween_property(road,param,.02 if index else 1.6,.18)
+		blink.tween_property(flashers[index],"light_energy",23. if index else .2,.18)
+		blink.parallel().tween_property(road,param,1.6 if index else .02,.18)
 
 func is_canopy(node: Node) -> bool:
 	return node is MultiMeshInstance3D and node.multimesh.instance_count == 18000

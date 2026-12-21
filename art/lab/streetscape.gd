@@ -23,6 +23,10 @@ func measurements_dir() -> String:
 	return ROUND_DIR
 
 
+func lamp_lens(_side: int, _index: int, fallback: Material) -> Material:
+	return fallback
+
+
 func power_line(side: int, wall: Material, iron: Material, led: Material):
 	grid.build_side(self,side,wall,iron,led)
 

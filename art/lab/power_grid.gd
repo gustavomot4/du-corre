@@ -225,7 +225,7 @@ func build_side(lab, s: int, wall: Material, iron: Material, led: Material) -> v
 		_collar(.245,.164,DARK,.219)
 		_collar(.391,.157,OXIDE if n%4==0 else STEEL)
 		_collar(8.058,.111,STEEL,.068)
-		_head(lab,n,led)
+		_head(lab,n,lab.lamp_lens(side,n,led))
 		var anchors := _rack(n)
 		if n%5 == (0 if side<0 else 2):
 			_transformer(anchors,tanks)

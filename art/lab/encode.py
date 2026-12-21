@@ -6,7 +6,9 @@ import bpy
 
 
 version = "V03" if "--block" in sys.argv else "V04" if "--bakery" in sys.argv else "V05"
-if "--streetscape" in sys.argv:
+if "--night" in sys.argv:
+    version = "V07"
+elif "--streetscape" in sys.argv:
     version = "V06"
 folder = Path(__file__).resolve().parents[2] / "generated/lab/rounds" / version
 frames = [folder / "frames" / f"{i:03}.jpg" for i in range(360)]

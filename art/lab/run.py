@@ -57,6 +57,12 @@ DETAILS = ("front", "window", "coffee", "bread", "awning")
 ANGLES = ("avenue", "bar", "counter", "workshop", "tires", "residential", "townhouses", "crossing", "skyline", "return", "farther", "mural", "corner")
 STREET_VIEWS = ("stop", "route", "line", "transformer", "span", "understory", "pruning", "rail", "boulevard", "commute")
 STREET_BASE = ("chase", "street", "avenue", "return")
+NIGHT_VIEWS = ("driver", "walker", "patrol", "turn", "drizzle", "graphite", "zebra", "reflection")
+NIGHT_STILLS = (*STREET_BASE, "stop", "commute", "line", "boulevard", *NIGHT_VIEWS,
+                "chase-led", "chase-sodium", "chase-mixed", "chase-quiet",
+                "driver-quiet", "patrol-red", "patrol-blue", "driver-gray",
+                "chase-no-glow", "chase-no-ssao", "chase-no-shadows", "chase-no-volfog",
+                "shop", "shop-no-probe", "street-ssr", "driver-day-dry")
 ROUND = CACHE / "rounds"
 
 
@@ -69,6 +75,11 @@ def main():
     modes.add_argument("--review", action="store_true", help="Capturar a rodada em uma única janela pequena.")
     parser.add_argument("--frames", action="store_true", help="Incluir o passeio da cena a 30 frames/s em --review.")
     scenes = parser.add_mutually_exclusive_group()
+    scenes.add_argument("--night", action="store_true", help="Abrir a Noite Paulista V07.")
+    parser.add_argument("--lamps", choices=("led", "sodium", "mixed"), default="mixed")
+    parser.add_argument("--no-patrol", action="store_true", help="Ocultar só a viatura na V07.")
+    parser.add_argument("--unlit", action="store_true", help="Apagar as luzes da padaria na V07.")
+    parser.add_argument("--steady", action="store_true", help="Manter fixa a luz da viatura na V07.")
     scenes.add_argument("--streetscape", action="store_true", help="Mobiliário, fiação e vegetação da V06.")
     scenes.add_argument("--bakery", action="store_true", help="Usar a padaria V04.")
     parser.add_argument("--day", action="store_true")
@@ -76,17 +87,22 @@ def main():
     scenes.add_argument("--block", action="store_true", help="Usar o quarteirão V03.")
     scenes.add_argument("--baseline", action="store_true", help="Usar a cena de referência V02.")
     parser.add_argument("--shop", choices=("open", "closing", "closed"), default="open")
-    parser.add_argument("--view", choices=VIEWS + DETAILS + ANGLES + STREET_VIEWS, default="chase")
+    parser.add_argument("--view", choices=VIEWS + DETAILS + ANGLES + STREET_VIEWS + NIGHT_VIEWS, default="chase")
     parser.add_argument("--surface", choices=("dry", "damp", "wet"), default="wet")
     parser.add_argument("--ssr", action="store_true")
     parser.add_argument("--diagnostic", action="append", choices=SWITCHES, default=[])
     args = parser.parse_args()
     bakery = not (args.block or args.baseline)
     district = bakery and not args.bakery
-    if args.view in STREET_VIEWS and not args.streetscape:
-        parser.error("As vistas de mobiliário e vegetação exigem --streetscape.")
+    lighting = args.lamps != "mixed" or args.no_patrol or args.unlit or args.steady
+    if (args.view in NIGHT_VIEWS or lighting) and not args.night:
+        parser.error("Os ajustes de iluminação noturna e as vistas da V07 exigem --night.")
+    if lighting and (args.smoke or args.review or args.prepare):
+        parser.error("Escolha a iluminação na cena interativa ou em uma captura avulsa.")
+    if args.view in STREET_VIEWS and not (args.streetscape or args.night):
+        parser.error("As vistas de mobiliário e vegetação exigem --streetscape ou --night.")
     if not district and (args.view in ANGLES or args.day or args.gray):
-        parser.error("As vistas de arquitetura e os modos dia e cinza exigem V05 ou V06.")
+        parser.error("As vistas de arquitetura e os modos dia e cinza exigem V05 ou posterior.")
     if (args.day or args.gray) and (args.smoke or args.review):
         parser.error("Os modos --day e --gray são para uma vista individual.")
     if not bakery and (args.view in DETAILS or args.shop != "open"):
@@ -113,7 +129,9 @@ def main():
     if args.prepare:
         return
     options = [binary, "--path", str(HERE)]
-    if args.streetscape:
+    if args.night:
+        options.append("res://night.tscn")
+    elif args.streetscape:
         options.append("res://streetscape.tscn")
     elif args.baseline:
         options.append("res://lab.tscn")
@@ -129,6 +147,11 @@ def main():
         limit = 4200 if args.frames else 3200 if args.review else 1750
         options.extend(["--fixed-fps", "30" if args.frames else "60", "--quit-after", str(limit)])
     options.extend(["--", args.view, args.surface, *args.diagnostic])
+    if args.night:
+        options.append("lamps-" + args.lamps)
+        for active, flag in ((args.no_patrol, "no-patrol"), (args.unlit, "unlit"), (args.steady, "steady")):
+            if active:
+                options.append(flag)
     if args.day:
         options.append("day")
     if args.gray:
@@ -145,10 +168,12 @@ def main():
         options.append("review")
         if args.frames:
             options.append("frames")
-        version = "V06" if args.streetscape else "V05" if district else "V04" if bakery else "V03"
+        version = "V07" if args.night else "V06" if args.streetscape else "V05" if district else "V04" if bakery else "V03"
         review = ROUND / version / "after"
         review.mkdir(parents=True, exist_ok=True)
-        if args.streetscape:
+        if args.night:
+            names = NIGHT_STILLS
+        elif args.streetscape:
             names = [*STREET_BASE, *STREET_VIEWS]
             names.extend(f"{view}-day-dry" for view in STREET_VIEWS)
         elif district:
@@ -167,7 +192,7 @@ def main():
             suffix += "-" + args.shop
         if args.surface != "wet":
             suffix += "-" + args.surface
-        folder = ROUND / "V06" if args.streetscape else CACHE
+        folder = ROUND / "V07" if args.night else ROUND / "V06" if args.streetscape else CACHE
         folder.mkdir(parents=True, exist_ok=True)
         results = [folder / (args.view + suffix + ("-ssr" if args.ssr else "") + ".png")]
     else:

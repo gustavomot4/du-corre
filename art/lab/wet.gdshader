@@ -7,6 +7,8 @@ uniform vec3 sources[14];
 uniform vec3 radiance[14];
 uniform float pulse_a = 1.0;
 uniform float pulse_b = 1.0;
+uniform bool local_patrol = false;
+uniform float night_glints = 0.0;
 // Distância da esquina até o eixo dos rebaixos. A V02 conserva o valor original.
 uniform float crossing_offset = 2.05;
 uniform bool retail = false;
@@ -184,6 +186,9 @@ void fragment() {
             float error = dot(diff.xz,diff.xz) + diff.y*diff.y*.17;
             float lobe = spread/(spread + error);
             float pulse = i == 12 ? pulse_a : (i == 13 ? pulse_b : 1.);
+            if (local_patrol && i >= 12) {
+                pulse *= 1.0 - smoothstep(11.,21.,length(delta.xz));
+            }
             reflected += radiance[i] * pulse * lobe*lobe;
         }
         if (retail) {
@@ -206,6 +211,15 @@ void fragment() {
             float lobe = 1.9*spread / (1.9*spread + d);
             float fade = 1. - smoothstep(14.,22.,abs(world.z-stop_light.z));
             reflected += vec3(.72,.46,.22) * stop_light.w * lobe*lobe * fade;
+        }
+        if (night_glints > 0.) {
+            // Imagem da faixa iluminada do bar. Projetar no plano da fachada
+            // impede que a cor acompanhe a câmera ou cubra toda a avenida.
+            vec3 hit = world + ray * ((-9.52 - world.x) / min(-.025,ray.x));
+            float band = 1. - smoothstep(2.45,3.83,abs(hit.z + 8.));
+            float dh = (hit.y - 3.37) / (1.18 - .66 * pool);
+            float sign_glint = band * (1. - smoothstep(-.24,.0,ray.x)) / (1.+dh*dh);
+            reflected += vec3(.40,.024,.012) * sign_glint * night_glints;
         }
         // O próprio hatch bloqueia a contribuição dos postes junto às rodas.
         float clearance = max(abs(p.x-1.75)-.83, abs(p.y)-1.94);
