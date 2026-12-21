@@ -62,16 +62,16 @@ As regras completas estão em [brain/padroes.md](brain/padroes.md) e os nomes do
 | `design/visual/` | Referência visual do jogo: cena de teste no Blender (EEVEE) e tratamentos de cor | existe |
 | `brain/` | Cérebro do projeto: visão, arquitetura, decisões, roadmap, handoff | existe |
 | `prototipos/` | Experimentos que não entram no jogo | existe |
-| `crates/` | Workspace Rust, crates `dc-*`: núcleo, veículo, mundo, ponte com o Godot | planejado |
+| `crates/` | Workspace Rust, crates `dc-*`: `dc-core`, `dc-vehicle` e `dc-bridge` (ponte gdext) | existe (fase 0) |
 | `tools/` | Ferramentas de pipeline em Rust (OpenStreetMap → mapa, gerador de carros) | planejado |
-| `godot/` | Projeto Godot: cenas, shaders, interface | planejado |
+| `godot/` | Projeto Godot 4.8: cenas, shaders, interface; hoje o cubo da fase 0 e o teste `tests/smoke.gd` | existe (fase 0) |
 | `dados/` | Definições de carros, peças, missões (TOML) | planejado |
 | `gerado/` | Saída dos geradores (ignorada pelo git) | existe para fontes |
 | `.githooks/` | Hook que confere a mensagem de commit | existe |
 
 ## Comandos
 
-Ainda não há comando para executar o jogo. Uma vez por clone: `git config core.hooksPath .githooks`. `python design/marca/gerar.py` gera a fonte Du Corre Vão, os logos e o ícone (PNG e ICO em `gerado/marca/`). Os [comandos do estudo do hatch](design/direcoes/teste-modelo-forte/hatch-v3/README.md) reproduzem a malha e as imagens. Para comparar duas rodadas, veja [brain/carros.md](brain/carros.md).
+Fase 0 (no Windows, rode no PowerShell, porque o Git Bash troca o `link.exe` do MSVC pelo `link` do coreutils; exige a carga "Desenvolvimento para desktop com C++" do Visual Studio): `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `cargo build -p dc-bridge`, depois `godot --headless --path godot --import` e `godot --headless --path godot --script res://tests/smoke.gd` (imprime `OK: ...`). Para ver o cubo, abra `godot/` no Godot 4.8 e rode a cena principal; as setas dirigem. O [ci.yml](.github/workflows/ci.yml) repete esses passos em Windows, Linux e macOS. Uma vez por clone: `git config core.hooksPath .githooks`. `python design/marca/gerar.py` gera a fonte Du Corre Vão, os logos e o ícone (PNG e ICO em `gerado/marca/`). Os [comandos do estudo do hatch](design/direcoes/teste-modelo-forte/hatch-v3/README.md) reproduzem a malha e as imagens. Para comparar duas rodadas, veja [brain/carros.md](brain/carros.md).
 
 A [prévia da Noite Paulista](design/visual/README.md) usa `blender -b --factory-startup -P design/visual/paulista.py`.
 

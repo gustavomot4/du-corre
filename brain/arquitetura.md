@@ -1,6 +1,6 @@
 # Arquitetura
 
-> Proposta inicial, ainda sem código. Os nomes de crates e pastas viram definitivos na fase 0.
+> Fase 0 em código: `dc-core`, `dc-vehicle` e `dc-bridge` existem (D-039). As outras crates da tabela continuam propostas e entram na sua fase.
 
 ## Visão geral em camadas
 
@@ -54,7 +54,9 @@ No Godot, a cena (`.tscn`) é o componente, com o mesmo papel de um componente d
 
 Nomes, commits e siglas seguem [padroes.md](padroes.md).
 
-## Workspace Rust (planejado)
+## Workspace Rust
+
+Versões fixadas (D-039): Rust 1.100.1 em `rust-toolchain.toml`, edição 2024, Godot 4.8-stable e gdext 0.5.6. O gdext 0.5.6 não tem a opção `api-4-8`; sem opção, ele compila contra a API 4.6 e o Godot 4.8 carrega a biblioteca pela compatibilidade para a frente do GDExtension (`compatibility_minimum = "4.7"` em `godot/dc.gdextension`). Funções novas do 4.7 e do 4.8 só ficam disponíveis quando o gdext publicar a opção correspondente. As regras `unwrap_used` e `expect_used` do clippy estão como erro no workspace.
 
 | Crate | Papel | Depende de |
 |---|---|---|

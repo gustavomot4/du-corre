@@ -42,8 +42,8 @@ Uma linha por decisão. Para mudar uma decisão, adicione uma nova que substitui
 | D-036 | 2026-12-20 | Swarm como padrão. O coordenador escolhe agente e modelo entre os disponíveis por tarefa, com especialidades, arquivos e validação integrados conforme AGENTS.md | Pedido do dono após aprovação da V01. Separar material, geometria e revisão sem interferir na frente do Claude | ativa |
 | D-037 | 2026-12-20 | Formalizar a D-036 na [skill Swarm](../.agents/skills/swarm/SKILL.md). O orquestrador escolhe também o esforço de raciocínio dos subagentes por tarefa, dentro das opções disponíveis | Pedido do dono. Ajustar o esforço à dificuldade e ao custo de erro, sem depender de um modelo fixo | ativa |
 | D-038 | 2026-12-20 | Claude e Codex trabalham só na `main`, coordenam alterações pelo [quadro compartilhado](coordenacao.md) e fazem commit e push de cada entrega validada para `origin/main` sem confirmação adicional | Pedido do dono. Substitui a orientação de ramos e PRs em padrões e as restrições anteriores de publicação desta frente. Mantém o formato de commits da D-031 | ativa |
+| D-039 | 2026-12-20 | Fase 0: workspace começa só com `dc-core`, `dc-vehicle` e `dc-bridge`; sem ECS até a fase 6 (trânsito); gerador de carros continua em JavaScript até a fase 3; tema do Godot gerado do `DESIGN.md`; versões fixadas em **Godot 4.8-stable** e **gdext 0.5.6** (API 4.7, carregada no 4.8 pela compatibilidade para a frente do GDExtension), se a prova da fase 0 confirmar | O dono aprovou as cinco propostas. Fundação pequena; cada item pode ser revisto numa decisão nova | ativa |
 
 ## Em aberto
 
 - Ao distribuir o mapa gerado: oferecer os dados derivados do OpenStreetMap sob a ODbL.
-- Versão do Godot 4 a fixar na fase 0 (a estável mais recente na época).

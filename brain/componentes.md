@@ -6,7 +6,16 @@ Formato de cada linha: nome, onde está, o que faz, como usar, estado (`pronto`,
 
 ## Jogo
 
-O jogo ainda não tem código (fase 0). Os componentes previstos, para que ninguém crie um segundo com outro nome:
+Fase 0 em código. O que já existe:
+
+| Componente | Onde | O que faz | Estado |
+|---|---|---|---|
+| `frame` | `crates/dc-core/src/frame.rs` | Contrato de eixos e unidades: `Vec3`, `UP` (+Y), `FORWARD` (−Z), `RIGHT` (+X), metros. Todo transform do jogo segue isto | pronto |
+| `TestDrive` | `crates/dc-core/src/test_drive.rs` | Movimento cinemático de teste: acelerador e direção limitados a ±1, direção positiva vira à esquerda, erro tipado para passo de tempo inválido. Substituído pelo `Vehicle` na fase 1 | protótipo |
+| `DcTestCube` | `crates/dc-bridge/src/lib.rs` | Nó `Node3D` em Rust que dirige com as setas; `drive(dt, acelerador, direção)` para testes | protótipo |
+| Teste da ponte | `godot/tests/smoke.gd` | Carrega a extensão sem janela e confere frente, curva e recusa de passo inválido; usado pelo CI | pronto |
+
+Os componentes previstos, para que ninguém crie um segundo com outro nome:
 
 | Componente | Onde vai ficar | O que faz | Estado |
 |---|---|---|---|
