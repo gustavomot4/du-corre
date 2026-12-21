@@ -4,14 +4,18 @@
 
 ## Estado atual (2026-12-21)
 
-- **Fase 0.** Fundação Rust e Godot validada em Windows, Linux e macOS pelo CI. O laboratório visual segue em paralelo, com a padaria V04 para avaliação.
+- **Fase 0.** Fundação Rust e Godot validada em Windows, Linux e macOS pelo CI. O laboratório visual segue em paralelo, com a arquitetura V05 para avaliação.
 - **Repositório:** público no GitHub (D-025). Imagens de estudo em `design/direcoes/` ficam fora do git: são saída de script.
 - **Pasta:** `C:\Users\gusta\Desktop\game`, local, fora do OneDrive (D-024). Repositório git ligado a https://github.com/gustavomot4/du-corre (público, ramo `main`).
 - **Existe:** o cérebro (`brain/`), `AGENTS.md`, `CLAUDE.md`, `README.md`, `LICENSE` (GPL-3.0), `.gitignore`, o protótipo web do hatch em `prototipos/hatch-web/`, a fundação em `crates/` e `godot/`, a bancada em `tools/visual-bench/` e o laboratório em `design/visual/lab/`.
 
 ## Última sessão
 
-- **Codex · Padaria V04 para avaliação, 21/12.** [Laboratório visual](../design/visual/lab/README.md#padaria-v04) em `1789515`. Abra com `python design/visual/lab/run.py --view shop`. P percorre os detalhes, B troca o expediente e V entra pela porta até o café. Há 13 capturas em `gerado/lab/rodadas/V04/depois/`, vídeo `passeio.mp4`, quatro pares em `comparar.html` e `medidas.json` na pasta da rodada. Vistas inspecionadas e amostras do vídeo conferidas. Os testes sem janela passaram nas três versões e em cada chave de diagnóstico da V04. A GPU está livre. Custo e aprovação visual pendentes. Próxima frente de arte prevista na V05, arquitetura e sinais de uso.
+- **Codex · Arquitetura V05 para avaliação, 21/12.** [Abrir a avenida](../design/visual/lab/README.md#arquitetura-v05) em `3d9489c`. O comando `python design/visual/lab/run.py` abre a câmera do hatch. A percorre 13 vistas, D alterna a luz de dia, G alterna a escala de cinza e T percorre três trechos. Em `gerado/lab/rodadas/V05/` há 30 imagens em `depois/`, quatro pares no `comparar.html`, vídeo de 12 s em `passeio.mp4` e `medidas.json`. As imagens foram inspecionadas, assim como amostras das três tomadas. Os testes da V02 à V05 e os oito diagnósticos da V05 passaram sem janela. A sonda ampla gerou halos e superfícies pretas numa gravação. A versão revista usa o céu e a sonda da loja. Pendentes a avaliação do dono e o custo na bancada do Claude. A GPU está livre. Próximo passo visual previsto na V06, mobiliário e vegetação.
+- **Swarm da V05.** GPT-6.3 Astra nos sobrados, torres e vitrines, outra frente com GPT-6.3 Astra no bar e GPT-6.2 Astra na borracharia. As três frentes usaram esforço alto. O coordenador montou os lotes, os térreos, o mural, os materiais, as luzes, as vistas e os testes. A segunda rodada tratou a repetição de portas, a falta de detalhes no interior e as obstruções nos letreiros.
+- **CI da fase 0.** Primeira execução passou em Linux e macOS, Rust e GDScript. [Falha de localização do Godot no Windows](coordenacao.md#recados-de-integração) encaminhada ao Claude. A fase 0 continua validada localmente no Windows.
+- **Codex · Padaria V04 aprovada.** [Laboratório visual](../design/visual/lab/README.md#padaria-v04) em `1789515`. Use `--bakery --view shop` para reproduzir a V04. P, B e V também funcionam na V05. As capturas da V04 continuam em `gerado/lab/rodadas/V04/`.
+
 - **Swarm da V04.** GPT-6.3 Astra na vitrine e nos pães, GPT-6.2 Astra no balcão e em outra frente nos móveis externos. Esforço alto nas três tarefas. O coordenador construiu a loja e os materiais de fachada, integrou as partes, corrigiu a malha das xícaras e validou os estados, o acesso e o passeio no Godot.
 - **Codex · V03.** O [quarteirão](../design/visual/lab/README.md#quarteirão-v03) continua em `block.tscn` com `--block`. Teclas 7 a 9 e C para as esquinas e garagem. Vídeo de 12 s, comparador e planta em `gerado/lab/rodadas/V03/`. A V02 continua em `lab.tscn` com `--baseline`. Ver [recado](coordenacao.md) antes de medir cada cena.
 

@@ -15,8 +15,9 @@ Versão 1 · 20/12/2026 · Responsável pela arte e pela demonstração visual: 
 | V02 | Primeira rodada para avaliação | Três níveis de umidade, desgaste, reparos, drenagem e travessias. Pendente custo e revisão em movimento |
 | C1 e C2 | Claude concluiu C1 sobre V02. C2 em andamento | As oito opções de diagnóstico estão disponíveis. Medir V03 em rodada separada |
 | V03 | Primeira versão para avaliação | Quatro curvas, oito rebaixos, duas garagens, piso e ladeira. [Planta, passeio e testes](../design/visual/lab/README.md) |
-| V04 | Primeira versão para avaliação | [Padaria](../design/visual/lab/README.md#padaria-v04) com três estados, cinco detalhes e visita até o balcão. Medição pendente |
-| V05 a V16 | Planejadas | Dependem das entregas indicadas abaixo |
+| V04 | Aprovada pelo dono | [Padaria](../design/visual/lab/README.md#padaria-v04) com três estados, cinco detalhes e visita até o balcão. Medição pendente |
+| V05 | Primeira versão para avaliação | [Arquitetura e comércio](../design/visual/lab/README.md#arquitetura-v05) com 32 lotes e revisão de dia e à noite. Medição pendente |
+| V06 a V16 | Planejadas | Dependem das entregas indicadas abaixo |
 
 A demonstração atual testa uma rua fictícia de cerca de 200 m. O quadro frontal cobre o trecho de maior detalhe. Os veículos ficam parados. A fundação do jogo já roda no Windows. A demo visual avança em paralelo e não substitui as provas de física, cidade ou desempenho.
 
@@ -101,7 +102,7 @@ As fontes e respectivas licenças ficam em [Créditos](../CREDITOS.md) e [reposi
 
 **V04 · 21/12/2026.** O térreo agora tem 8 m de frente e 4,52 m de profundidade útil atrás do vidro. A luz quente da vitrine separa o pão do fundo e contrasta com a calçada molhada. A pastilha verde, o latão, a espiga iluminada e o toldo identificam a loja nas vistas 1 a 3. A porta, as três persianas, as mesas, o letreiro e os reflexos da loja na pista seguem o expediente. A câmera V percorre a rua, a vitrine e a entrada em 12 segundos.
 
-**Evidência local.** Em `gerado/lab/rodadas/V04/`, 13 vistas em `depois/`, quatro pares com V03 em `comparar.html` e 360 quadros em `passeio.mp4`. Inspeção das vistas e de amostras das três tomadas no Godot 4.8 Forward+ na RX 6600, Full HD, chuva ligada e SSR desligado. O teste confirma a faixa livre de 1,36 m com a porta aberta e cobre os três estados. A malha das xícaras foi corrigida antes da captura final. A projeção da fachada oposta no vidro é aproximada. A troca de expediente é instantânea. Faltam avaliação do dono e medição do custo da V04 com o Claude.
+**Evidência local.** Em `gerado/lab/rodadas/V04/`, 13 vistas em `depois/`, quatro pares com V03 em `comparar.html` e 360 quadros em `passeio.mp4`. Inspeção das vistas e de amostras das três tomadas no Godot 4.8 Forward+ na RX 6600, Full HD, chuva ligada e SSR desligado. O teste confirma a faixa livre de 1,36 m com a porta aberta e cobre os três estados. A malha das xícaras foi corrigida antes da captura final. A projeção da fachada oposta no vidro é aproximada. A troca de expediente é instantânea. Aprovada pelo dono. Medição do custo da V04 pendente com o Claude.
 
 ### V05 · Arquitetura e sinais de uso
 
@@ -109,6 +110,12 @@ As fontes e respectivas licenças ficam em [Créditos](../CREDITOS.md) e [reposi
 - Distribuir medidores, tubos de queda, grades, condensadoras e marcas de umidade com regras físicas. Infiltração parte de juntas ou escoamento. Sujeira aumenta perto do chão.
 - Gerar interiores distantes com planos e iluminação por unidade. Compartilhar materiais. Alternar módulos e conferir repetições ao longo dos 200 m.
 - **Aceite.** Os dois lados são reconhecíveis pelo desenho, mesmo em cinza. Nenhuma sequência de fachada idêntica domina a vista. Conferir também de dia.
+
+**V05 · 21/12/2026.** O desenho dos lotes passou a alternar sobrados, edifícios residenciais e térreos comerciais. Foram usadas como referências de tipologia a [fachada de uso misto na Mooca](https://www.chavesnamao.com.br/imovel/casa-comercial-a-venda-1-sala-sp-sao-paulo-mooca-RS1200000/id-22281241/) e as [sacadas e lojas de esquina na região de Santa Cecília](https://www.quintoandar.com.br/condominio/sao-luiz-republica-sao-paulo-rp0gs2o00k). Nenhuma fotografia ou marca desses locais entra na cena. A fachada do bar, o box da borracharia e o mural da esquina marcam três pontos de orientação. Ao fundo, janelas com cortinas e iluminação independente usam uma projeção de interior. O material dos prédios reaproveita o concreto da bancada.
+
+**Evidência.** Godot 4.8 Forward+ na RX 6600, Full HD, SSR desligado. A pasta local `gerado/lab/rodadas/V05/` reúne 30 imagens, comparador com a V04, passeio de 12 segundos e cotas. As quatro câmeras comuns mantêm enquadramento e carro. Mudaram iluminação ambiente, sondas e posição de árvores e de um poste. Compare aparência geral. Para medir custo por componente, use diagnósticos separados. Foram conferidas as seis variantes residenciais e os 32 lotes até Z −210, os dois sentidos, as fachadas em cinza, a inspeção diurna e amostras do passeio.
+
+**Limites.** Uma gravação gerou superfícies pretas e halos brancos no alcance da sonda da avenida. Desativamos essa sonda na V05, mantivemos a da padaria e passamos a testar amostras dos pixels extremos nas capturas. A nova gravação passou. O fundo ainda repete janelas, as copas são angulosas e a rua não tem pessoas. O modo diurno é uma luz de inspeção, com os estabelecimentos ativos. Custo e aprovação do dono pendentes.
 
 ### V06 · Mobiliário e vegetação
 
