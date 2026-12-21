@@ -27,6 +27,12 @@ const BUMP_STOP_FACTOR: f32 = 10.0;
 /// gear's redline (about 50 km/h) in three seconds, too much for manoeuvring.
 const REVERSE_THROTTLE: f32 = 0.5;
 
+/// Envelope rates for progressive pedal onset and quick release, 1/s.
+const THROTTLE_APPLY_RATE: f32 = 6.2;
+const THROTTLE_RELEASE_RATE: f32 = 14.0;
+const BRAKE_APPLY_RATE: f32 = 8.0;
+const BRAKE_RELEASE_RATE: f32 = 16.0;
+
 /// Ray cast down from `origin` (car frame) along -Y, `length` metres.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WheelRay {
@@ -96,6 +102,10 @@ pub struct Telemetry {
     pub steer: f32,
     pub pedals_throttle: f32,
     pub pedals_brake: f32,
+    /// Brake lamp intensity, 0..=1.
+    pub brake_light: f32,
+    /// True when reverse gear is engaged.
+    pub reverse_light: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -123,6 +133,8 @@ pub struct Vehicle {
     wheels: [WheelSetup; WHEEL_COUNT],
     assists_enabled: bool,
     steer: f32,
+    throttle_pedal: f32,
+    brake_pedal: f32,
     omega: [f32; WHEEL_COUNT],
     tires: [TireState; WHEEL_COUNT],
     gearbox: Gearbox,
@@ -140,6 +152,8 @@ impl Vehicle {
             wheels,
             assists_enabled: true,
             steer: 0.0,
+            throttle_pedal: 0.0,
+            brake_pedal: 0.0,
             omega: [0.0; WHEEL_COUNT],
             tires: [TireState::default(); WHEEL_COUNT],
             gearbox: Gearbox::default(),
@@ -162,6 +176,8 @@ impl Vehicle {
     pub fn reset(&mut self) {
         let mode = self.gearbox.mode;
         self.steer = 0.0;
+        self.throttle_pedal = 0.0;
+        self.brake_pedal = 0.0;
         self.omega = [0.0; WHEEL_COUNT];
         self.tires = [TireState::default(); WHEEL_COUNT];
         self.gearbox = Gearbox::with_mode(mode);
@@ -225,7 +241,7 @@ impl Vehicle {
         let controls = controls.sanitized();
         let forward_speed = body_velocity.dot(FORWARD);
 
-        let pedals = {
+        let raw_pedals = {
             // Shift on road speed, not wheel spin: a spinning front wheel at
             // launch would otherwise make the automatic upshift too early and
             // then hunt between gears.
@@ -241,14 +257,7 @@ impl Vehicle {
             )
         };
 
-        let pedals = if self.gearbox.gear < 0 {
-            Pedals {
-                throttle: pedals.throttle * REVERSE_THROTTLE,
-                ..pedals
-            }
-        } else {
-            pedals
-        };
+        let (pedals, brake_light) = self.shape_pedals(raw_pedals, &controls, forward_speed, dt_s);
         let steer_angle =
             self.update_steering(controls.steer, forward_speed, body_velocity, contacts, dt_s);
         let loads = self.suspension(contacts);
@@ -315,17 +324,102 @@ impl Vehicle {
             point: Vec3::new(com.x, com.y, if downforce > 0.0 { aero_z } else { com.z }),
         };
 
+        let prev_rpm = self.telemetry.rpm.max(self.spec.engine.idle_rpm);
+        let rpm_alpha = 1.0 - (-dt_s / 0.035).exp();
+        let display_rpm = if self.gearbox.is_shifting() && self.gearbox.gear > 0 {
+            let road_rad_s = forward_speed.max(0.0) / self.driven_radius();
+            let target_rpm = self
+                .gearbox
+                .wheel_rpm(&self.spec.gearbox, road_rad_s)
+                .clamp(self.spec.engine.idle_rpm, self.spec.engine.redline_rpm);
+            prev_rpm + (target_rpm - prev_rpm) * rpm_alpha
+        } else {
+            rpm
+        };
+
         self.telemetry = Telemetry {
             forward_speed,
-            rpm,
+            rpm: display_rpm,
             gear: self.gearbox.gear,
             mode: self.gearbox.mode,
             shifting: self.gearbox.is_shifting(),
             steer: self.steer,
             pedals_throttle: pedals.throttle,
             pedals_brake: pedals.brake,
+            brake_light,
+            reverse_light: self.gearbox.gear < 0,
         };
         Ok(output)
+    }
+
+    /// Applies progressive ease-in pedal curves ("soft at the start, stronger
+    /// towards the end") and trims overlapping engine power when braking at
+    /// speed so the engine and front ABS never fight each other.
+    fn shape_pedals(
+        &mut self,
+        raw: Pedals,
+        controls: &Controls,
+        forward_speed: f32,
+        dt_s: f32,
+    ) -> (Pedals, f32) {
+        let a = &self.spec.assists;
+        let curve = if self.assists_enabled {
+            a.pedal_curve
+        } else {
+            0.0
+        };
+        let override_strength = if self.assists_enabled {
+            a.brake_override
+        } else {
+            0.0
+        };
+
+        if curve > 0.0 {
+            self.throttle_pedal = slew(
+                self.throttle_pedal,
+                raw.throttle,
+                THROTTLE_APPLY_RATE,
+                THROTTLE_RELEASE_RATE,
+                dt_s,
+            );
+            self.brake_pedal = slew(
+                self.brake_pedal,
+                raw.brake,
+                BRAKE_APPLY_RATE,
+                BRAKE_RELEASE_RATE,
+                dt_s,
+            );
+        } else {
+            self.throttle_pedal = raw.throttle;
+            self.brake_pedal = raw.brake;
+        }
+
+        let mut throttle = ease_in_pedal(self.throttle_pedal, curve);
+        let brake = ease_in_pedal(self.brake_pedal, curve);
+
+        if self.gearbox.gear >= 0 && override_strength > 0.0 && brake > 0.0 {
+            let speed_fade = ((forward_speed - 2.5) / 5.5).clamp(0.0, 1.0);
+            let cut = (override_strength * brake * 1.15).clamp(0.0, 1.0);
+            throttle *= 1.0 - speed_fade * cut;
+        }
+        if self.gearbox.gear < 0 {
+            throttle *= REVERSE_THROTTLE;
+        }
+
+        // Brake lamps respond to whichever pedal slows the car (foot brake in
+        // forward/stopped, throttle pedal when braking in automatic reverse).
+        let lamp_source = if self.gearbox.gear < 0 {
+            raw.brake
+        } else {
+            raw.brake.max(if forward_speed.abs() < 1.0 {
+                controls.brake
+            } else {
+                0.0
+            })
+        };
+        let brake_light = ((lamp_source - 0.02) / 0.25).clamp(0.0, 1.0);
+
+        (Pedals { throttle, brake }, brake_light)
     }
 
     fn driven_radius(&self) -> f32 {
@@ -627,6 +721,21 @@ impl Vehicle {
         }
         (long_sum.map(|v| v / n), lat_sum.map(|v| v / n), rpm)
     }
+}
+
+fn slew(current: f32, target: f32, apply_rate: f32, release_rate: f32, dt_s: f32) -> f32 {
+    let rate = if target > current {
+        apply_rate
+    } else {
+        release_rate
+    };
+    let step = rate * dt_s;
+    current + (target - current).clamp(-step, step)
+}
+
+fn ease_in_pedal(x: f32, curve: f32) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    x * ((1.0 - curve) + curve * x)
 }
 
 #[cfg(test)]
@@ -1019,5 +1128,65 @@ mod tests {
             yaw_torque(&out_assisted),
             yaw_torque(&out_raw)
         );
+    }
+
+    #[test]
+    fn pedal_curve_is_gentle_on_light_trigger_pulls_and_builds_faster_at_the_end() {
+        let settle_pedal = |trigger: f32| -> f32 {
+            let mut vehicle = hatch();
+            let v = FORWARD * 15.0;
+            let contacts = level_contacts(&vehicle, v);
+            let c = Controls {
+                throttle: trigger,
+                ..Controls::default()
+            };
+            for _ in 0..40 {
+                let _ = vehicle.step(&c, v, &contacts, DT);
+            }
+            vehicle.telemetry().pedals_throttle
+        };
+        let t25 = settle_pedal(0.25);
+        let t50 = settle_pedal(0.50);
+        let t75 = settle_pedal(0.75);
+        let t100 = settle_pedal(1.00);
+        // Gentle start: 25% trigger delivers well under 25% torque, and each
+        // equal quarter of trigger travel adds more torque than the previous one.
+        assert!(t25 < 0.16, "25% trigger too aggressive: {t25:.3}");
+        let d1 = t25;
+        let d2 = t50 - t25;
+        let d3 = t75 - t50;
+        let d4 = t100 - t75;
+        assert!(
+            d1 < d2 && d2 < d3 && d3 < d4,
+            "expected increasing slope: {d1:.3} < {d2:.3} < {d3:.3} < {d4:.3}"
+        );
+        assert!(
+            (t100 - 1.0).abs() < 1e-3,
+            "full trigger must reach 1.0, got {t100}"
+        );
+    }
+
+    #[test]
+    fn high_speed_brake_and_throttle_overlap_cuts_engine_fight_and_lights_lamps() {
+        let mut vehicle = hatch();
+        let fast_v = FORWARD * 35.0;
+        let contacts = level_contacts(&vehicle, fast_v);
+        let both = Controls {
+            throttle: 1.0,
+            brake: 1.0,
+            ..Controls::default()
+        };
+        for _ in 0..40 {
+            let _ = vehicle.step(&both, fast_v, &contacts, DT);
+        }
+        let tel = *vehicle.telemetry();
+        assert!(
+            tel.pedals_throttle < 0.05,
+            "full brake at 126 km/h should override overlapping throttle, got {:.3}",
+            tel.pedals_throttle
+        );
+        assert!(tel.pedals_brake > 0.95, "{tel:?}");
+        assert!(tel.brake_light > 0.95, "{tel:?}");
+        assert!(!tel.reverse_light, "{tel:?}");
     }
 }

@@ -327,6 +327,31 @@ impl DcCar {
         f64::from(self.feel.roughness)
     }
 
+    /// Effective throttle after trigger shaping and brake override, 0..1.
+    #[func]
+    fn throttle_pedal(&self) -> f64 {
+        self.telemetry()
+            .map_or(0.0, |t| f64::from(t.pedals_throttle))
+    }
+
+    /// Effective foot brake after trigger shaping, 0..1.
+    #[func]
+    fn brake_pedal(&self) -> f64 {
+        self.telemetry().map_or(0.0, |t| f64::from(t.pedals_brake))
+    }
+
+    /// Brake light intensity, 0..1.
+    #[func]
+    fn brake_light(&self) -> f64 {
+        self.telemetry().map_or(0.0, |t| f64::from(t.brake_light))
+    }
+
+    /// True while reverse gear is engaged.
+    #[func]
+    fn reverse_light(&self) -> bool {
+        self.telemetry().is_some_and(|t| t.reverse_light)
+    }
+
     /// True once the vehicle data loaded and the car is simulating.
     #[func]
     fn is_ready_to_drive(&self) -> bool {
@@ -531,7 +556,12 @@ impl Feel {
         }
         let k = 1.0 - (-dt_s / ACCEL_SMOOTHING_S).exp();
         self.smooth += (raw - self.smooth) * k;
-        self.jolt = (raw - self.smooth).length();
+        let diff = raw - self.smooth;
+        // Road impacts act mostly along Y (kerbs, bumps, landings) or sharp
+        // collisions; normal pedal transitions along Z on smooth tarmac must
+        // not register as road jolts.
+        let weighted = Vector3::new(diff.x * 0.45, diff.y, diff.z * 0.25);
+        self.jolt = weighted.length();
     }
 }
 

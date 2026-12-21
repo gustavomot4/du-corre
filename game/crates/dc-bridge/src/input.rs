@@ -25,8 +25,11 @@ pub const LOOK_UP: &str = "dc_look_up";
 pub const LOOK_DOWN: &str = "dc_look_down";
 pub const LOOK_BACK: &str = "dc_look_back";
 
-/// Stick dead zone for analogue actions.
-const DEADZONE: f32 = 0.15;
+/// Stick dead zone for analogue thumbsticks.
+const STICK_DEADZONE: f32 = 0.15;
+
+/// Trigger dead zone: small so light feather pulls on LT/RT register smoothly.
+const TRIGGER_DEADZONE: f32 = 0.05;
 
 enum Binding {
     Key(Key),
@@ -74,7 +77,12 @@ pub fn ensure_actions() {
         if map.has_action(action) {
             continue;
         }
-        map.add_action_ex(action).deadzone(DEADZONE).done();
+        let deadzone = if matches!(action, THROTTLE | BRAKE) {
+            TRIGGER_DEADZONE
+        } else {
+            STICK_DEADZONE
+        };
+        map.add_action_ex(action).deadzone(deadzone).done();
         for binding in bindings {
             let event: Gd<InputEvent> = match binding {
                 K(key) => {

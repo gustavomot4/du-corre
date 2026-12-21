@@ -204,7 +204,10 @@ impl Gearbox {
                 } else if self.gear == 0 && wants_forward {
                     self.shift_to(1, spec);
                 } else if self.gear > 0 && self.cooldown <= 0.0 && !self.is_shifting() {
-                    self.auto_shift(spec, controls.throttle, wheel_rpm);
+                    // Holding the brake alongside the throttle must not ask
+                    // for an aggressive kickdown mid-braking.
+                    let net_throttle = (controls.throttle * (1.0 - controls.brake)).max(0.0);
+                    self.auto_shift(spec, net_throttle, wheel_rpm);
                 }
                 if self.gear < 0 {
                     // Reverse: the brake pedal drives, the throttle brakes.

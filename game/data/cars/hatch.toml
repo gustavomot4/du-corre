@@ -79,6 +79,10 @@ traction_control = 0.72
 downforce_area_m2 = 0.55
 downforce_rear_share = 0.56
 roll_center_ratio = 0.50
+# Resposta progressiva dos gatilhos/pedais (suave no início do curso, forte no
+# fim) e corte suave de motor ao frear e acelerar juntos em velocidade.
+pedal_curve = 0.72
+brake_override = 0.90
 
 [front]
 half_track_m = 0.70

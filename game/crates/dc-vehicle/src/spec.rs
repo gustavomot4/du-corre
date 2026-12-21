@@ -101,6 +101,11 @@ pub struct AssistsSpec {
     pub downforce_rear_share: f32,
     /// Fraction of CoM height above the road where horizontal tyre forces act (0..=1).
     pub roll_center_ratio: f32,
+    /// Progressive ease-in curve on throttle and brake pedals (0 linear .. 1 quadratic):
+    /// soft at the start of the trigger pull and stronger towards full travel.
+    pub pedal_curve: f32,
+    /// How strongly braking trims overlapping throttle once moving forward (0..=1).
+    pub brake_override: f32,
 }
 
 impl Default for AssistsSpec {
@@ -114,6 +119,8 @@ impl Default for AssistsSpec {
             downforce_area_m2: 0.0,
             downforce_rear_share: 0.5,
             roll_center_ratio: 0.0,
+            pedal_curve: 0.0,
+            brake_override: 0.0,
         }
     }
 }
@@ -289,6 +296,8 @@ impl VehicleSpec {
         non_negative("assists.downforce_area_m2", a.downforce_area_m2)?;
         unit_interval("assists.downforce_rear_share", a.downforce_rear_share)?;
         unit_interval("assists.roll_center_ratio", a.roll_center_ratio)?;
+        unit_interval("assists.pedal_curve", a.pedal_curve)?;
+        unit_interval("assists.brake_override", a.brake_override)?;
 
         for (name, axle) in [("front", &self.front), ("rear", &self.rear)] {
             positive(&format!("{name}.half_track_m"), axle.half_track_m)?;

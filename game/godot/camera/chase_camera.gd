@@ -9,7 +9,8 @@ extends Camera3D
 
 const G := 9.81
 const DYNAMICS_RATE := 5.0
-const ACCEL_FOR_FULL_LAG := 0.4 * G
+const DIVE_OMEGA := 6.2
+const ACCEL_FOR_FULL_LAG := 0.54 * G
 const SHAKE_FROM_KMH := 90.0
 const SHAKE_FULL_KMH := 180.0
 const SPEED_SHAKE_M := 0.012
@@ -71,8 +72,10 @@ var _yaw := 0.0
 var _pitch := 0.0
 var _cam_y := 0.0
 var _dive := 0.0
+var _dive_vel := 0.0
 var _height_dip := 0.0
 var _fov_kick := 0.0
+var _fov_vel := 0.0
 var _lean := 0.0
 var _jolt_shake := 0.0
 var _look_yaw := 0.0
@@ -198,17 +201,31 @@ func _update_look(delta: float) -> void:
 			_look_pitch = lerpf(_look_pitch, 0.0, k)
 
 
-# Blends the car's acceleration into dive, lean and FOV, and returns this
-# frame's shake offset in the camera's own axes (x right, y up, z roll).
+# Blends the car's acceleration into dive, lean and FOV with an ease-in G curve
+# and a critically-damped second-order spring (zero initial snap, faster mid
+# travel, no overshoot), and returns this frame's shake offset in camera axes.
 func _update_dynamics(delta: float, kmh: float) -> Vector3:
 	var accel: Vector3 = _car.call("acceleration")
 	var forward := -accel.z
-	var braking := clampf(-forward / G, 0.0, 1.2)
-	var pushing := clampf(forward / ACCEL_FOR_FULL_LAG, 0.0, 1.0)
+	var raw_brake := clampf(-forward / G, 0.0, 1.2)
+	var raw_push := clampf(forward / ACCEL_FOR_FULL_LAG, 0.0, 1.0)
+	var braking := raw_brake * (0.35 + 0.65 * minf(raw_brake, 1.0))
+	var pushing := raw_push * (0.30 + 0.70 * raw_push)
+
+	var dive_step := _spring_step(
+		_dive, _dive_vel, accel_lag_m * pushing - brake_dive_m * braking, DIVE_OMEGA, delta
+	)
+	_dive = dive_step.x
+	_dive_vel = dive_step.y
+
+	var fov_step := _spring_step(
+		_fov_kick, _fov_vel, accel_fov_deg * pushing - brake_fov_deg * braking, DIVE_OMEGA, delta
+	)
+	_fov_kick = fov_step.x
+	_fov_vel = fov_step.y
+
 	var k := 1.0 - exp(-DYNAMICS_RATE * delta)
-	_dive = lerpf(_dive, accel_lag_m * pushing - brake_dive_m * braking, k)
 	_height_dip = lerpf(_height_dip, -0.15 * braking, k)
-	_fov_kick = lerpf(_fov_kick, accel_fov_deg * pushing - brake_fov_deg * braking, k)
 	_lean = lerpf(_lean, clampf(accel.x / G, -1.0, 1.0), k)
 
 	var jolt := float(_car.call("jolt"))
@@ -289,6 +306,13 @@ func _heading(car_transform: Transform3D) -> float:
 func _slope(car_transform: Transform3D) -> float:
 	var forward := -car_transform.basis.z
 	return asin(clampf(forward.y, -0.5, 0.5))
+
+
+func _spring_step(current: float, vel: float, target: float, omega: float, dt: float) -> Vector2:
+	var decay := exp(-omega * dt)
+	var err := current - target
+	var temp := (vel + omega * err) * dt
+	return Vector2(target + (err + temp) * decay, (vel - omega * temp) * decay)
 
 
 func _pressed(action: String) -> bool:
