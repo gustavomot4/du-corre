@@ -1,6 +1,6 @@
 # Du Corre · hatch 03
 
-[Antes e depois](dianteira.png) · [Estúdio](estudio.png) · [Três menus](comparacao.png)
+[Antes e depois](dianteira.html) · [Estúdio](estudio.html) · [Menu Vão](a-vao.html)
 
 O exterior é a base visual aceita em 20/12/2026 (D-028). Veja [como evoluir e comparar os carros](../../../docs/carros.md). O arquivo local `revisao-03.html` permite sobrepor a versão anterior a esta.
 
@@ -12,16 +12,20 @@ Referência principal de acabamento, Corsa Hatch Maxx brasileiro de cinco portas
 
 ## Reprodução
 
-Na pasta atual, com Node, Blender 5.3 no PATH, Chrome e dependências Python da rodada anterior, execute na ordem abaixo. A comparação precisa do GLB preservado em ../hatch-v2. A fonte Vão é usada no estúdio para a placa. Os scripts em drafts são rascunhos descartáveis fora do fluxo.
+Use Node.js, Blender 5.3, Chrome e Python com fontTools, Brotli, Shapely, Pillow, NumPy e Playwright. Execute os comandos a partir da raiz do repositório. Para gerar apenas o GLB do Hatch 03, basta o primeiro comando. O [Hatch 02](../hatch-v2/README.md) fornece a malha usada na comparação.
 
+```sh
+node art/cars/hatch-v3/build.cjs
+node art/cars/hatch-v2/build.cjs
+python art/brand/gerar.py
+blender -b -P art/cars/hatch-v3/studio.py
+blender -b -P art/cars/hatch-v3/baseline.py -- front
+python art/cars/hatch-v3/boards.py
+blender -b -P art/cars/hatch-v3/studio.py -- street
+python art/cars/hatch-v3/compose.py
+python art/cars/hatch-v3/show.py
 ```
-node build.cjs
-blender -b -P studio.py
-blender -b -P studio.py -- street
-blender -b -P baseline.py -- front
-python boards.py
-python compose.py
-python show.py
-```
+
+As pranchas `dianteira.html` e `estudio.html` dependem das imagens geradas pelo Blender. O script `boards.py` também salva as duas em PNG. Os três últimos comandos produzem o render `vao/raw.png`, montam o fundo `vao/street.webp` e capturam o menu em `vao/tela.png`. A [composição compartilhada](../vao.py) mantém o cenário do Hatch 02 e ajusta as sombras e os reflexos à posição dos pneus e das lanternas do Hatch 03.
 
 O GLB saído de hatch.js usa a variante de trabalho esportivo e a pintura base. A tela aplica tinta, iluminação e letreiro da placa no Blender. A malha tem 440.566 triângulos em 24 grupos. Verificados dados finitos, limites dos índices, reprodução binária e importação no Blender. Interior, colisão, simplificação de malha e integração Godot ficam fora do estudo.

@@ -11,6 +11,8 @@
 
 ## Última sessão
 
+- **Codex · Arte migrada, 21/12.** Laboratório e marca em `da6d270`. A regeneração com o mesmo Chrome sem GPU deu os mesmos 16 arquivos de marca antes e depois da mudança. Quatro rasterizações diferem do cache histórico também com o código antigo. Cache preservado. GLBs 02 e 03, recortes, fundos e 12 exportações web reproduzidos por hash. Menus Vão e pranchas verificados. O Blender 5.3.1 renderizou os dois carros e a comparação frontal em cópia de teste. Saídas em `generated/fonts/`, `generated/brand/`, `generated/visual/raw/` e `art/cars/hatch-web/models/`. O estudo 02 está em `generated/night-studies/02-giroflex.png`.
+
 - **Codex · Caminhos da bancada visual, 21/12.** `python art/lab/run.py --prepare` e `--smoke` passam. Conferidas as quatro cenas da V02 à V05 e as oito chaves da V05. A revisão em uma janela gerou 30 imagens e 360 quadros em `generated/lab/rounds/V05/`. O vídeo reabriu a 30 fps em 1920 × 1080. Mesmas medidas da avenida, diferença média absoluta de 0,37 em 255 nos canais RGB das 30 imagens. A cópia anterior está em `generated/archive/pre-reorg/V05/`. GPU livre. Sem medição de desempenho nesta rodada (D-041).
 
 - **Claude · Reorganização das pastas, 21/12 (D-040).** Etiqueta `pre-reorg` no commit `081a4a2`. Movimentação em `c2fa057`, remoção em `093a4ee` e ajustes de caminho no commit seguinte. Raiz com `game/`, `art/`, `tools/`, `docs/`, `ag/` e `generated/`. `target/` virou `game/target/` e `gerado/` virou `generated/` no disco. As saídas ignoradas das pastas removidas foram para `generated/archive/pre-reorg/`. CI, hook (escopos `art`, `docs` e `ag`, aceitando os antigos), `.claude/CLAUDE.md`, a bancada (`generated/visual-bench/project/`) e os links foram corrigidos; `cargo` passa, o cubo imprime `OK` e não sobra link quebrado fora dos dois do `hatch-v2/README.md`.
@@ -61,7 +63,7 @@
 
 ## Próximo passo
 
-1. **Migração (D-040).** Laboratório validado. Codex termina a conferência dos hatches e a biblioteca de referências da V05.1.
+1. **Migração (D-040).** Arte e laboratório validados. Codex termina a biblioteca de referências da V05.1.
 2. **Medição só em marcos (D-041).** O restante da C2 (oito chaves de diagnóstico, cenas V03 em diante) fica para a medição do fim da fase 1, com o carro na avenida.
 3. **Fundação.** Fase 0 concluída e validada no CI. Pendências pequenas: código 134 do `--import` em Linux e macOS e o tema do Godot gerado do `DESIGN.md` (D-039).
 4. **Carro (C3).** Na fase 1, testar o hatch na pista com rodas separadas e câmeras de perseguição e capô. Comparar com o exterior aceito antes de ampliar a frota. Ver [critérios da prova](../docs/carros.md).

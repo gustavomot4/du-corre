@@ -10,7 +10,6 @@ export_presets.cfg
 
 # Conteúdo gerado pelos pipelines (é recriado a partir do código)
 /generated/
-/art/cars/hatch-web/modelos/
 /art/cars/hatch-web/models/
 *.osm.pbf
 *.osm

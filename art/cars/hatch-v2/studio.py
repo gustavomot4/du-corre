@@ -1,6 +1,10 @@
 import bpy,sys,math
 from mathutils import Vector
 from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+FONT = HERE.parents[2] / "generated/fonts/dc-vao.ttf"
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
 scene.render.engine='CYCLES'
@@ -16,7 +20,7 @@ scene.view_settings.view_transform='AgX'
 scene.view_settings.look='AgX - Medium High Contrast'
 scene.world=bpy.data.worlds.new('City')
 scene.world.color=(.22,.24,.29)
-bpy.ops.import_scene.gltf(filepath=str(Path('hatch.glb').resolve()))
+bpy.ops.import_scene.gltf(filepath=str(HERE / 'hatch.glb'))
 def material(name):
  return next(n for n in bpy.data.materials[name].node_tree.nodes if n.type=='BSDF_PRINCIPLED').inputs
 for m in ['pintura','pinturaDet']:
@@ -38,7 +42,7 @@ material('vidroEscuro')['Specular IOR Level'].default_value=.15
 for sign in (1,-1):
  bpy.ops.object.text_add(location=(1.969*sign,0,.393 if sign==1 else .629),rotation=(math.pi/2,0,math.pi/2*sign))
  txt=bpy.context.object
- txt.data.font=bpy.data.fonts.load(str(Path('../../../../gerado/fontes/dc-vao.ttf').resolve()))
+ txt.data.font=bpy.data.fonts.load(str(FONT))
  txt.data.body='DU CORRE'
  txt.data.size=.076
  txt.data.align_x='CENTER';txt.data.align_y='CENTER'
@@ -63,16 +67,12 @@ front=lamp((3,-2,2.4),4,.42,255,(0,.3,1))
 bpy.ops.object.camera_add()
 cam=bpy.context.object;scene.camera=cam
 cam.data.lens=52
-for i,(n,pos,paint,c1,c2) in enumerate([
- ('vao',(-5.25,-5.15,1.37),(.105,.122,.175),(1,.008,.021),(.03,.19,1)),
- ('plantao',(.28,-6.58,1.31),(.007,.245,.181),(.86,.55,.23),(.06,1,.76)),
- ('lastro',(5.55,4.55,1.24),(.74,.090,.008),(1,.03,.008),(1,.46,.12))]):
- if 'test' in sys.argv and i==1:continue
- cam.location=pos;aim(cam,(0,0,.73))
- back.color=c1;front.color=c2
- for m in ['pintura','pinturaDet']:material(m)['Base Color'].default_value=(*paint,1)
- Path(n).mkdir(exist_ok=True)
- scene.render.filepath=str(Path(n,'raw.png').resolve())
- bpy.ops.render.render(write_still=True)
-
-
+cam.location=(-5.25,-5.15,1.37)
+aim(cam,(0,0,.73))
+back.color=(1,.008,.021)
+front.color=(.03,.19,1)
+for m in ['pintura','pinturaDet']:
+ material(m)['Base Color'].default_value=(.105,.122,.175,1)
+(HERE / 'vao').mkdir(exist_ok=True)
+scene.render.filepath=str(HERE / 'vao' / 'raw.png')
+bpy.ops.render.render(write_still=True)

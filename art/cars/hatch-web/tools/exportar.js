@@ -1,7 +1,7 @@
 // Gera os arquivos dos modelos: node tools/exportar.js
 const fs = require('fs'), path = require('path');
 const C = require('../car.js');
-const dir = path.join(__dirname, '..', 'modelos');
+const dir = path.join(__dirname, '..', 'models');
 fs.mkdirSync(dir, { recursive: true });
 for (const v of Object.keys(C.VARIANTS)) {
   const res = C.build(v), base = 'hatch-' + v + '-' + C.VARIANTS[v].cor;
