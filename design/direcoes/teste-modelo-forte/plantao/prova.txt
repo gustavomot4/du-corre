@@ -1,2 +1,0 @@
-  aviso icone.svg: Fundo quadrado: serve para ícone de aplicativo e de aba. Na barra, no cabeçalho e em uma cor, use o símbolo sem fundo, senão vira um bloco (G17).
-6 SVG(s) em C:\Users\gusta\Desktop\game\design\direcoes\teste-modelo-forte\plantao\marca\prancha-marca.html e C:\Users\gusta\Desktop\game\design\direcoes\teste-modelo-forte\plantao\marca\prancha-marca.png. Abra a imagem e olhe cada tamanho antes de mostrar ao dono.
