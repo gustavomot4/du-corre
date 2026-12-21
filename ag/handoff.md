@@ -11,17 +11,25 @@
 
 ## Última sessão
 
+- **Claude · HUD de direção no jogo, com ajustes do jogador, 21/12.** O dono escolheu o Copo como padrão, no velocímetro e no mapa. Lâmina e Cerco ficam nos ajustes (D-043). O painel provisório saiu.
+  - **O que entrou:** [HUD](../game/godot/hud/driving_hud.tscn), [menu de pausa](../game/godot/menu/pause_menu.tscn) no Esc ou Start, ajustes salvos em `user://settings.cfg`, tamanho Grande (130 %) e lista de comandos. O mapa usa as ruas e os prédios que cada pista tem de verdade. O saldo não aparece, porque ainda não há economia. Na ponte, `DcCar.redline_rpm()`, a ação `dc_pause` e os botões A e B nos menus, que o Godot 4.8 não liga por padrão.
+  - **Testes:** 48 em Rust, os cinco sem janela do Godot (o novo é [hud.gd](../game/godot/tests/hud.gd), já no CI), as seis cenas da avenida e a V08. Imagens conferidas em 1080p, 3440 × 1440 e 4K, de dia e de noite, com corte de giro, câmbio manual e simulação de protanopia e deuteranopia. Contraste medido em 18 amostras: o menor é 4,6:1, no número grande do Lâmina sobre a zebra branca do circuito. No Copo, o menor é 7,9:1.
+  - **Corrigido na revisão:** no Grande, os números sumiam, porque o Godot não desenha um controle cujo retângulo fica fora da tela. O teste agora cobre isso.
+  - **Não testado:** controle físico (só eventos simulados) e o custo por quadro, que fica para a medição do fim da fase 1 (D-041). A pista plana não tem mapa, porque não tem ruas.
+  - **Referências (D-042):** estudo em [art/hud/](../art/hud/README.md), `DESIGN.md` e componentes do projeto. O catálogo não tem referência de HUD. Desenho e código próprios.
+  - **Próximo passo:** o dono dirigir e dizer o que ajustar no Copo. Depois, avaliar o curso de 48 mm da V08 e levar o Hatch 03 para o jogo (C3).
+
 - **Codex · Hatch 03 na avenida V08, 21/12.** [Rodar a bancada](../art/lab/README.md#hatch-03-na-avenida-v08) de `bdec506` com `python art/lab/motor/run.py`. [Contrato e fontes D-042](references/carro.md#montagem-v08). Malha de pista com 89.758 triângulos e 1.807.596 bytes. O GLB de estúdio permaneceu idêntico por SHA-256. A geometria confirma contato aos 80 mm. Só a montagem gerada usa os centros novos e 48 mm de compressão. Avaliar o curso antes de levar a C3.
 - **Swarm.** Três especialistas com modelo herdado e esforço alto cuidaram de malha e pivôs, acabamentos e prova de folga. O coordenador integrou a ponte, a cena, os testes, as imagens e o vídeo. A direção com a malha leve e a original passou a 120 Hz, com 50,1 km/h de pico, 2,69 m entre centros no desvio e desnível de 0,27 m na transversal. Passaram a V07 sem janela, seis testes do adaptador e nove da biblioteca.
 - **Evidência.** Windows, Godot 4.8 Forward+ e Iris Xe. Uma tentativa com uma variante do céu encerrou no driver Intel. A revisão com fundo de cor fixa passou inteira. Em `generated/lab/rounds/V08/`, há 19 PNG Full HD, comparação, relatório e 12 s de passeio sem áudio. Conferimos as imagens e 15 amostras do vídeo. A decodificação leu os 360 quadros. Os 30 quadros por segundo são do arquivo. A medição de desempenho segue a D-041.
 
-- **Claude · Três propostas de HUD aguardando escolha, 21/12.** [Lâmina, Copo e Cerco](../art/hud/README.md), em movimento sobre a V07 com a telemetria real do hatch. Página em `generated/hud-study/propostas-hud.html`. Contraste medido em cinco quadros (corte, faixa de pedestres, troca de marcha, frenagem e dia): o menor valor é 6,3:1. A medição achou o saldo em 2,4:1 sobre fachada clara, já corrigido. Captura repetida com telemetria idêntica. Escolha sem juízo externo (a avaliação cega do kit não foi feita). Falta testar em 4K, em tela ultralarga, com texto a 200 % e com simulação de daltonismo. **Referências (D-042):** kit-frontend 3.7.0, `DESIGN.md` e `tools/avenue-drive/`; o catálogo não tem referência de HUD, e o desenho é próprio.
+- **Claude · Três propostas de HUD, 21/12.** [Lâmina, Copo e Cerco](../art/hud/README.md), em movimento sobre a V07 com a telemetria real do hatch. O dono escolheu o Copo (D-043). Escolha sem avaliação cega.
 
 - **Claude · Carro dirigível na avenida, 21/12.** Retomado o trabalho iniciado no Antigravity. `python tools/avenue-drive/run.py` abre a V07 com o `DcCar` ([controles e opções](../tools/avenue-drive/README.md)). O projeto é montado em `generated/avenue-drive/project/` e nada em `art/` muda. Aderência conforme a chuva, colisores da rua, calçadas, prédios, postes, árvores, carros parados e viatura. F1 a F6 mudam clima e luz.
   - **Corrigido ao retomar:** V02 a V04 davam erro a cada quadro por não terem a propriedade `day`; o README trocava X e Y do controle; a luz da lanterna deixava a traseira toda vermelha na frenagem (o carro agora fica em camada própria, fora dessa luz).
   - **Testes:** `--smoke` passa nas seis cenas (V02 a V07): desvio dos carros parados com 2,69 m entre centros, 50 km/h de máxima e conversão na transversal. Passam também os seis testes do lançador. Revisão visual de quadros da V07 com chuva. O dia e as teclas F1 a F6 não foram vistos em janela. `game/` não mudou. Sem medição (D-041).
   - **Referências (D-042):** reaproveita o formato de projeto temporário de `tools/visual-bench/` e os componentes de `game/godot/`. Colisores próprios, porque são lidos das medidas das cenas de `art/lab/`. Nenhum código externo.
-  - **O dono achou o HUD muito feio.** O painel atual é provisório, de diagnóstico, e não deve ser tratado como aprovado.
+  - O dono achou o HUD provisório muito feio. Substituído no mesmo dia (D-043).
 
 - **Claude · Gatilhos progressivos, sobreposição freio+acelerador, luzes de freio/ré e tema Vão no HUD, 21/12.** O dono notou estranheza ao sobrepor acelerador e freio em alta velocidade e pediu progressão suave no começo e mais rápida ao fim, respeitando os níveis de pressão dos gatilhos do controle. Ajustes entregues:
   - **Gatilhos e pedais (`dc-vehicle` e `dc-bridge`):** zona morta dos gatilhos `LT`/`RT` reduzida para `0,05` em [input.rs](../game/crates/dc-bridge/src/input.rs) (mantendo `0,15` nos analógicos); envelope progressivo de ataque/soltura e curva *ease-in* (`pedal_curve = 0,72` em [hatch.toml](../game/data/cars/hatch.toml): 25 % de gatilho entrega ~10 % de força, crescendo cada vez mais rápido até 100 % no fim do curso); `brake_override = 0,90` corta suavemente o torque do motor quando o freio entra em velocidade e impede *kickdown* no meio da frenagem (eliminando a briga entre motor e ABS dianteiro e o salto de giro na redução).
@@ -109,7 +117,6 @@
 
 ## Em aberto
 
-- **HUD definitivo.** O dono escolhe entre as [três propostas](../art/hud/README.md), ou uma mistura, antes da implementação no Godot. O painel de [driving_hud.tscn](../game/godot/hud/driving_hud.tscn) foi reprovado.
 - Validar visibilidade das faixas e do tráfego em movimento quando o hatch dirigível entrar na avenida.
 - As cinco propostas da fase 0 foram aprovadas (D-039).
 - As decisões D-020 a D-023 estão confirmadas. Repositório público (D-025), código GPL-3.0-or-later e identidade reservada (D-026).
