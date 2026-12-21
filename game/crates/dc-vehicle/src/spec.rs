@@ -30,6 +30,8 @@ pub struct VehicleSpec {
     pub gearbox: GearboxSpec,
     pub steering: SteeringSpec,
     pub tire: TireSpec,
+    #[serde(default)]
+    pub assists: AssistsSpec,
     pub front: AxleSpec,
     pub rear: AxleSpec,
 }
@@ -78,6 +80,48 @@ pub struct TireSpec {
     pub relaxation_length_m: f32,
 }
 
+/// Optional simcade driving layers (docs/arquitetura.md, "Física do carro").
+/// All zero reproduces the unassisted tyre and chassis model.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct AssistsSpec {
+    /// Caps excess front slip angle when steering into a turn at speed (0..=1).
+    pub steer_limit: f32,
+    /// Aligns front wheels towards the velocity vector during a slide (0..=1).
+    pub counter_steer: f32,
+    /// Damps excess oversteer yaw rate when off the handbrake (0..=1).
+    pub stability: f32,
+    /// Modulates foot-brake slip so the car keeps steering under braking (0..=1).
+    pub abs: f32,
+    /// Trims driven-wheel spin excess on launch and tight exits (0..=1).
+    pub traction_control: f32,
+    /// Aerodynamic downforce factor (`Cl × area`, m²).
+    pub downforce_area_m2: f32,
+    /// Fraction of downforce over the rear axle (0..=1).
+    pub downforce_rear_share: f32,
+    /// Fraction of CoM height above the road where horizontal tyre forces act (0..=1).
+    pub roll_center_ratio: f32,
+}
+
+impl Default for AssistsSpec {
+    fn default() -> Self {
+        Self {
+            steer_limit: 0.0,
+            counter_steer: 0.0,
+            stability: 0.0,
+            abs: 0.0,
+            traction_control: 0.0,
+            downforce_area_m2: 0.0,
+            downforce_rear_share: 0.5,
+            roll_center_ratio: 0.0,
+        }
+    }
+}
+
+fn default_one() -> f32 {
+    1.0
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AxleSpec {
@@ -87,6 +131,8 @@ pub struct AxleSpec {
     pub wheel_inertia_kg_m2: f32,
     pub driven: bool,
     pub steered: bool,
+    #[serde(default = "default_one")]
+    pub grip_scale: f32,
     pub brake_nm: f32,
     pub handbrake_nm: f32,
     pub ride_frequency_hz: f32,
@@ -128,6 +174,7 @@ pub struct WheelSetup {
     pub inertia: f32,
     pub driven: bool,
     pub steered: bool,
+    pub grip_scale: f32,
     pub brake_nm: f32,
     pub handbrake_nm: f32,
     /// Spring rate, N/m.
@@ -233,6 +280,16 @@ impl VehicleSpec {
         }
         positive("tire.relaxation_length_m", t.relaxation_length_m)?;
 
+        let a = &self.assists;
+        unit_interval("assists.steer_limit", a.steer_limit)?;
+        unit_interval("assists.counter_steer", a.counter_steer)?;
+        unit_interval("assists.stability", a.stability)?;
+        unit_interval("assists.abs", a.abs)?;
+        unit_interval("assists.traction_control", a.traction_control)?;
+        non_negative("assists.downforce_area_m2", a.downforce_area_m2)?;
+        unit_interval("assists.downforce_rear_share", a.downforce_rear_share)?;
+        unit_interval("assists.roll_center_ratio", a.roll_center_ratio)?;
+
         for (name, axle) in [("front", &self.front), ("rear", &self.rear)] {
             positive(&format!("{name}.half_track_m"), axle.half_track_m)?;
             positive(&format!("{name}.radius_m"), axle.radius_m)?;
@@ -240,6 +297,7 @@ impl VehicleSpec {
                 &format!("{name}.wheel_inertia_kg_m2"),
                 axle.wheel_inertia_kg_m2,
             )?;
+            positive(&format!("{name}.grip_scale"), axle.grip_scale)?;
             non_negative(&format!("{name}.brake_nm"), axle.brake_nm)?;
             non_negative(&format!("{name}.handbrake_nm"), axle.handbrake_nm)?;
             positive(&format!("{name}.ride_frequency_hz"), axle.ride_frequency_hz)?;
@@ -296,6 +354,7 @@ impl VehicleSpec {
                 inertia: axle.wheel_inertia_kg_m2,
                 driven: axle.driven,
                 steered: axle.steered,
+                grip_scale: axle.grip_scale,
                 brake_nm: axle.brake_nm,
                 handbrake_nm: axle.handbrake_nm,
                 spring,
@@ -337,6 +396,16 @@ fn non_negative(name: &str, value: f32) -> Result<(), SpecError> {
     } else {
         Err(SpecError::Invalid(format!(
             "{name} must be zero or more, got {value}"
+        )))
+    }
+}
+
+fn unit_interval(name: &str, value: f32) -> Result<(), SpecError> {
+    if value.is_finite() && (0.0..=1.0).contains(&value) {
+        Ok(())
+    } else {
+        Err(SpecError::Invalid(format!(
+            "{name} must be in [0, 1], got {value}"
         )))
     }
 }

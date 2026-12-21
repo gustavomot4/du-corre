@@ -12,7 +12,7 @@ pub mod vehicle;
 
 pub use dc_core::frame;
 pub use powertrain::{Controls, ShiftMode};
-pub use spec::{SpecError, VehicleSpec, WHEEL_COUNT};
+pub use spec::{AssistsSpec, SpecError, VehicleSpec, WHEEL_COUNT};
 pub use vehicle::{
     AppliedForce, StepError, StepOutput, Telemetry, Vehicle, WheelContact, WheelPose, WheelRay,
 };

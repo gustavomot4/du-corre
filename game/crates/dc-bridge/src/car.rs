@@ -33,6 +33,10 @@ pub struct DcCar {
     #[export]
     #[init(val = true)]
     player_controlled: bool,
+    /// Enables the simcade driving assists configured in the car's TOML.
+    #[export]
+    #[init(val = true)]
+    assists_enabled: bool,
     /// Vehicle TOML (`res://` or absolute path). Empty uses the built-in
     /// hatch.
     #[export]
@@ -60,7 +64,8 @@ impl IRigidBody3D for DcCar {
             }
         };
         self.configure_body(&spec);
-        let vehicle = Vehicle::new(spec);
+        let mut vehicle = Vehicle::new(spec);
+        vehicle.set_assists_enabled(self.assists_enabled);
         let base = self.base().clone();
         for (slot, name) in self.wheels.iter_mut().zip(WHEEL_NODES) {
             *slot = base
@@ -77,6 +82,9 @@ impl IRigidBody3D for DcCar {
     fn physics_process(&mut self, delta: f64) {
         if self.vehicle.is_none() {
             return;
+        }
+        if let Some(vehicle) = self.vehicle.as_mut() {
+            vehicle.set_assists_enabled(self.assists_enabled);
         }
         let controls = if self.player_controlled {
             let pad = Input::singleton();

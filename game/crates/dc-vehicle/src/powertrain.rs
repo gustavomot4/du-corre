@@ -15,7 +15,7 @@ const RAD_S_TO_RPM: f32 = 60.0 / core::f32::consts::TAU;
 const THROTTLE_OFF: f32 = 0.02;
 
 /// Minimum time between two automatic shifts, s.
-const AUTO_SHIFT_COOLDOWN_S: f32 = 0.6;
+const AUTO_SHIFT_COOLDOWN_S: f32 = 0.35;
 
 /// Below this speed the car counts as stopped for the automatic reverse, m/s.
 const STOPPED_MPS: f32 = 0.6;
@@ -23,7 +23,7 @@ const STOPPED_MPS: f32 = 0.6;
 /// How long the car must sit stopped with the brake held before the
 /// automatic engages reverse, s. Without it, stopping at a light with the
 /// brake (all-or-nothing on a keyboard) would start reversing at once.
-const REVERSE_HOLD_S: f32 = 0.4;
+const REVERSE_HOLD_S: f32 = 0.25;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ShiftMode {

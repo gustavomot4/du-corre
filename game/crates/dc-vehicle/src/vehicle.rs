@@ -121,6 +121,7 @@ impl std::error::Error for StepError {}
 pub struct Vehicle {
     spec: VehicleSpec,
     wheels: [WheelSetup; WHEEL_COUNT],
+    assists_enabled: bool,
     steer: f32,
     omega: [f32; WHEEL_COUNT],
     tires: [TireState; WHEEL_COUNT],
@@ -137,6 +138,7 @@ impl Vehicle {
         let mut vehicle = Self {
             spec,
             wheels,
+            assists_enabled: true,
             steer: 0.0,
             omega: [0.0; WHEEL_COUNT],
             tires: [TireState::default(); WHEEL_COUNT],
@@ -146,6 +148,14 @@ impl Vehicle {
         };
         vehicle.reset();
         vehicle
+    }
+
+    pub fn assists_enabled(&self) -> bool {
+        self.assists_enabled
+    }
+
+    pub fn set_assists_enabled(&mut self, enabled: bool) {
+        self.assists_enabled = enabled;
     }
 
     /// Back to rest: wheels stopped, first gear, mode kept.
@@ -239,12 +249,21 @@ impl Vehicle {
         } else {
             pedals
         };
-        let steer_angle = self.update_steering(controls.steer, forward_speed, dt_s);
+        let steer_angle =
+            self.update_steering(controls.steer, forward_speed, body_velocity, contacts, dt_s);
         let loads = self.suspension(contacts);
 
         let mut output = StepOutput::default();
         let (long, lat, rpm) =
             self.tire_substeps(&pedals, &controls, contacts, &loads, steer_angle, dt_s);
+        let stab_force =
+            self.stability_couple(&controls, forward_speed, steer_angle, contacts, &loads);
+        let com = self.spec.center_of_mass();
+        let roll_ratio = if self.assists_enabled {
+            self.spec.assists.roll_center_ratio
+        } else {
+            0.0
+        };
 
         for i in 0..WHEEL_COUNT {
             let wheel = &self.wheels[i];
@@ -268,17 +287,32 @@ impl Vehicle {
             if in_contact {
                 let forward = FORWARD.rotated_y(steer);
                 let right = RIGHT.rotated_y(steer);
+                let yaw_assist = if i < 2 { stab_force } else { -stab_force };
+                let contact_point = center - UP * wheel.radius;
+                // Raising the horizontal force application point towards the
+                // virtual roll centre trims roll and pitch dive without
+                // changing total linear force or yaw authority.
+                let force_point = contact_point + UP * ((com.y - contact_point.y) * roll_ratio);
                 output.wheels[i] = AppliedForce {
-                    force: UP * loads[i] + forward * long[i] + right * lat[i],
-                    point: center - UP * wheel.radius,
+                    force: UP * loads[i] + forward * long[i] + right * lat[i] + RIGHT * yaw_assist,
+                    point: force_point,
                 };
             }
         }
 
         let drag_k = 0.5 * AIR_DENSITY * self.spec.drag_area_m2;
+        let downforce_area = if self.assists_enabled {
+            self.spec.assists.downforce_area_m2
+        } else {
+            0.0
+        };
+        let v_fwd = forward_speed.max(0.0);
+        let downforce = 0.5 * AIR_DENSITY * downforce_area * v_fwd * v_fwd;
+        let aero_z = self.spec.front.z_m
+            + (self.spec.rear.z_m - self.spec.front.z_m) * self.spec.assists.downforce_rear_share;
         output.drag = AppliedForce {
-            force: body_velocity * (-drag_k * body_velocity.length()),
-            point: self.spec.center_of_mass(),
+            force: body_velocity * (-drag_k * body_velocity.length()) - UP * downforce,
+            point: Vec3::new(com.x, com.y, if downforce > 0.0 { aero_z } else { com.z }),
         };
 
         self.telemetry = Telemetry {
@@ -312,17 +346,147 @@ impl Vehicle {
     }
 
     /// Smooths the driver's steer and returns the wheel angle, radians.
-    fn update_steering(&mut self, target: f32, forward_speed: f32, dt_s: f32) -> f32 {
+    ///
+    /// With steering assists active at speed, full stick requests peak tyre
+    /// cornering slip instead of saturating into terminal understeer, while
+    /// preserving full rack lock for low-speed turns and counter-steering.
+    fn update_steering(
+        &mut self,
+        target: f32,
+        forward_speed: f32,
+        body_velocity: Vec3,
+        contacts: &[WheelContact; WHEEL_COUNT],
+        dt_s: f32,
+    ) -> f32 {
         let s = &self.spec.steering;
+        let kmh = forward_speed.abs() * 3.6;
+        let speed_t = (kmh / s.high_speed_kmh).clamp(0.0, 1.0);
         let returning = target.abs() < self.steer.abs() || target * self.steer < 0.0;
-        let rate = if returning { s.return_rate } else { s.rate };
+        let turn_rate = if self.assists_enabled {
+            s.rate * (1.0 - 0.58 * speed_t)
+        } else {
+            s.rate
+        };
+        let rate = if returning { s.return_rate } else { turn_rate };
         let max_change = rate * dt_s;
         self.steer += (target - self.steer).clamp(-max_change, max_change);
 
-        let kmh = forward_speed.abs() * 3.6;
-        let t = (kmh / s.high_speed_kmh).clamp(0.0, 1.0);
-        let max_deg = s.max_angle_deg + (s.high_speed_angle_deg - s.max_angle_deg) * t;
-        self.steer * max_deg.to_radians()
+        let max_rad = s.max_angle_deg.to_radians();
+        let high_rad = s.high_speed_angle_deg.to_radians();
+        let raw_angle = self.steer * (max_rad + (high_rad - max_rad) * speed_t);
+
+        let a = &self.spec.assists;
+        if !self.assists_enabled || (a.steer_limit <= 0.0 && a.counter_steer <= 0.0) {
+            return raw_angle;
+        }
+
+        let (front_v, front_grip) = self.axle_motion(0..2, body_velocity, contacts);
+        let v_fwd = front_v.dot(FORWARD);
+        let fade = ((v_fwd - 3.0) / 5.0).clamp(0.0, 1.0);
+        if fade <= 0.0 {
+            return raw_angle;
+        }
+
+        let align_angle = (-front_v.dot(RIGHT)).atan2(v_fwd.max(1.0));
+        let peak_lat_rad = self.spec.tire.peak_slip_angle_deg.to_radians();
+        let grip_factor = front_grip.clamp(0.55, 1.15);
+        let window_mult = 1.32 - 0.28 * speed_t;
+        let grip_window = peak_lat_rad * window_mult * grip_factor;
+
+        // Progressive soft-knee at high speed: short keyboard taps place the
+        // car gently, while holding the key still reaches full cornering grip.
+        let fine_blend = 0.55 * speed_t * a.steer_limit;
+        let shaped_steer =
+            self.steer * (1.0 - fine_blend) + self.steer * self.steer.abs() * fine_blend;
+
+        // Interpolates smoothly from `counter_steer * align_angle` at neutral
+        // stick to `align_angle ± grip_window` at full stick.
+        let neutral = align_angle * a.counter_steer;
+        let assisted = (neutral
+            + shaped_steer * grip_window
+            + (1.0 - a.counter_steer) * align_angle * shaped_steer.abs())
+        .clamp(-max_rad, max_rad);
+        let blend = fade * a.steer_limit.max(a.counter_steer);
+        raw_angle + (assisted - raw_angle) * blend
+    }
+
+    fn axle_motion(
+        &self,
+        indices: core::ops::Range<usize>,
+        fallback_velocity: Vec3,
+        contacts: &[WheelContact; WHEEL_COUNT],
+    ) -> (Vec3, f32) {
+        let mut vel_sum = Vec3::ZERO;
+        let mut grip_sum = 0.0f32;
+        let mut count = 0u32;
+        for i in indices {
+            let c = &contacts[i];
+            if c.hit && c.distance <= self.wheels[i].ray_length {
+                vel_sum += c.velocity;
+                grip_sum += c.grip;
+                count += 1;
+            }
+        }
+        if count == 0 {
+            (fallback_velocity, 1.0)
+        } else {
+            let inv = 1.0 / count as f32;
+            (vel_sum * inv, grip_sum * inv)
+        }
+    }
+
+    /// Stabilising lateral force per wheel (`+` on front, `-` on rear: zero net
+    /// side force, pure yaw couple) that damps excess oversteer yaw rate at
+    /// speed while staying silent during initial turn-in and handbrake slides.
+    fn stability_couple(
+        &self,
+        controls: &Controls,
+        forward_speed: f32,
+        steer_angle: f32,
+        contacts: &[WheelContact; WHEEL_COUNT],
+        loads: &[f32; WHEEL_COUNT],
+    ) -> f32 {
+        let stab = self.spec.assists.stability;
+        if !self.assists_enabled || stab <= 0.0 || forward_speed < 6.0 {
+            return 0.0;
+        }
+        let handbrake_fade = (1.0 - controls.handbrake * 2.5).clamp(0.0, 1.0);
+        if handbrake_fade <= 0.0 {
+            return 0.0;
+        }
+        let front_grounded =
+            (0..2).any(|i| contacts[i].hit && contacts[i].distance <= self.wheels[i].ray_length);
+        let rear_grounded =
+            (2..4).any(|i| contacts[i].hit && contacts[i].distance <= self.wheels[i].ray_length);
+        if !front_grounded || !rear_grounded {
+            return 0.0;
+        }
+        let (front_v, front_grip) = self.axle_motion(0..2, Vec3::ZERO, contacts);
+        let (rear_v, rear_grip) = self.axle_motion(2..4, Vec3::ZERO, contacts);
+        let wheelbase = (self.spec.rear.z_m - self.spec.front.z_m).max(0.5);
+        let actual_yaw = (rear_v.dot(RIGHT) - front_v.dot(RIGHT)) / wheelbase;
+
+        let max_lat_g = self.spec.tire.friction * front_grip.min(rear_grip) * 1.25;
+        let max_yaw = max_lat_g * crate::spec::GRAVITY / forward_speed;
+        let desired_yaw =
+            ((forward_speed / wheelbase) * steer_angle.tan()).clamp(-max_yaw, max_yaw);
+        let yaw_error = actual_yaw - desired_yaw;
+
+        // Only intervene when the car rotates past the requested yaw rate or
+        // swings the wrong way (pendulum / lift-off oversteer), never resisting
+        // initial turn-in.
+        let over_rotating =
+            actual_yaw * desired_yaw < 0.0 || actual_yaw.abs() > desired_yaw.abs() + 0.06;
+        if !over_rotating {
+            return 0.0;
+        }
+
+        let speed_fade = ((forward_speed - 6.0) / 8.0).clamp(0.0, 1.0);
+        let axle_force = yaw_error * stab * 3800.0 * speed_fade * handbrake_fade;
+        let front_cap = (loads[0] + loads[1]) * self.spec.tire.friction * front_grip * 0.28;
+        let rear_cap = (loads[2] + loads[3]) * self.spec.tire.friction * rear_grip * 0.28;
+        let cap = front_cap.min(rear_cap);
+        axle_force.clamp(-cap, cap) * 0.5
     }
 
     /// Spring, damper, bump stop and anti-roll bars. Returns each wheel's
@@ -397,15 +561,16 @@ impl Vehicle {
                 let forward = FORWARD.rotated_y(steer);
                 let right = RIGHT.rotated_y(steer);
                 let v_long = contact.velocity.dot(forward);
+                let wheel_speed = self.omega[i] * wheel.radius;
                 let force = self.tires[i].step(
                     &self.spec.tire,
                     &TireInput {
                         v_long,
                         v_lat: contact.velocity.dot(right),
-                        wheel_speed: self.omega[i] * wheel.radius,
+                        wheel_speed,
                         load: loads[i],
                         nominal_load: wheel.static_load,
-                        grip: contact.grip,
+                        grip: contact.grip * wheel.grip_scale,
                         spin_mass: wheel.inertia / (wheel.radius * wheel.radius),
                     },
                     h,
@@ -416,12 +581,37 @@ impl Vehicle {
                 lat_sum[i] += force.lat;
                 slip_max[i] = slip_max[i].max(force.slip);
 
-                let drive = if wheel.driven {
+                let mut drive = if wheel.driven {
                     engine.axle_torque / driven_count
                 } else {
                     0.0
                 };
-                let brake = pedals.brake * wheel.brake_nm + controls.handbrake * wheel.handbrake_nm;
+                let mut foot_brake = pedals.brake * wheel.brake_nm;
+                if self.assists_enabled {
+                    let a = &self.spec.assists;
+                    let peak_slip = self.spec.tire.peak_slip_ratio;
+                    if a.traction_control > 0.0 && self.gearbox.gear > 0 && drive > 0.0 {
+                        let ref_v = v_long.abs().max(3.5);
+                        let spin_slip = (wheel_speed - v_long.max(0.0)) / ref_v;
+                        let threshold = peak_slip * 1.25;
+                        if spin_slip > threshold {
+                            let excess =
+                                ((spin_slip - threshold) / (peak_slip * 1.6)).clamp(0.0, 1.0);
+                            drive *= 1.0 - a.traction_control * 0.85 * excess;
+                        }
+                    }
+                    if a.abs > 0.0 && foot_brake > 0.0 && v_long.abs() > 2.5 {
+                        let brake_slip =
+                            ((v_long.abs() - wheel_speed.abs()) / v_long.abs()).max(0.0);
+                        let threshold = peak_slip * 0.95;
+                        if brake_slip > threshold {
+                            let excess =
+                                ((brake_slip - threshold) / (peak_slip * 0.75)).clamp(0.0, 1.0);
+                            foot_brake *= 1.0 - a.abs * excess;
+                        }
+                    }
+                }
+                let brake = foot_brake + controls.handbrake * wheel.handbrake_nm;
                 let free = self.omega[i] + h * (drive - force.long * wheel.radius) / wheel.inertia;
                 let brake_change = h * brake / wheel.inertia;
                 self.omega[i] = if free.abs() <= brake_change {
@@ -719,5 +909,115 @@ mod tests {
             VehicleSpec::from_toml(&typo),
             Err(crate::spec::SpecError::Parse(_))
         ));
+    }
+
+    #[test]
+    fn steering_assist_countersteers_into_a_slide_and_limits_high_speed_plow() {
+        let mut vehicle = hatch();
+        // Sliding sideways to the right (+X) at 25 m/s: hands-off steering
+        // should automatically counter-steer right (negative angle).
+        let slide_v = FORWARD * 25.0 + RIGHT * 8.0;
+        let contacts = level_contacts(&vehicle, slide_v);
+        let _ = vehicle.step(&Controls::default(), slide_v, &contacts, DT);
+        let counter = vehicle.wheel_poses()[0].steer_rad;
+        assert!(
+            counter < -0.10,
+            "expected right counter-steer into a right slide, got {counter:.3} rad"
+        );
+
+        // Straight at 30 m/s with full left keyboard lock: assisted wheel angle
+        // stays near the tyre grip window instead of saturating to 35 deg.
+        let mut assisted_car = hatch();
+        let mut raw_car = hatch();
+        raw_car.set_assists_enabled(false);
+        let fast_v = FORWARD * 30.0;
+        let fast_contacts = level_contacts(&assisted_car, fast_v);
+        let full_left = Controls {
+            steer: 1.0,
+            ..Controls::default()
+        };
+        for _ in 0..120 {
+            let _ = assisted_car.step(&full_left, fast_v, &fast_contacts, DT);
+            let _ = raw_car.step(&full_left, fast_v, &fast_contacts, DT);
+        }
+        let assisted_deg = assisted_car.wheel_poses()[0].steer_rad.to_degrees();
+        assert!(
+            (8.0..15.0).contains(&assisted_deg),
+            "assisted high-speed steer {assisted_deg:.1} deg should sit near peak grip"
+        );
+    }
+
+    #[test]
+    fn abs_keeps_wheels_rolling_under_foot_brake_while_handbrake_locks_rear() {
+        let mut vehicle = hatch();
+        let fast_v = FORWARD * 28.0;
+        let contacts = level_contacts(&vehicle, fast_v);
+        // Prime wheel spin to match road speed first.
+        for _ in 0..60 {
+            let _ = vehicle.step(&Controls::default(), fast_v, &contacts, DT);
+        }
+        // Full foot brake: ABS keeps front wheels spinning above 70% of road speed.
+        let slam_brake = Controls {
+            brake: 1.0,
+            ..Controls::default()
+        };
+        for _ in 0..30 {
+            let _ = vehicle.step(&slam_brake, fast_v, &contacts, DT);
+        }
+        let front_wheel_v = vehicle.omega[0] * vehicle.wheel_setups()[0].radius;
+        assert!(
+            front_wheel_v > 19.0,
+            "ABS should prevent front lockup at 28 m/s, wheel speed was {front_wheel_v:.1} m/s"
+        );
+
+        // Full handbrake: bypasses ABS and locks the rear wheels for slides.
+        let pull_handbrake = Controls {
+            handbrake: 1.0,
+            ..Controls::default()
+        };
+        for _ in 0..30 {
+            let _ = vehicle.step(&pull_handbrake, fast_v, &contacts, DT);
+        }
+        assert!(
+            vehicle.omega[2].abs() < 1.0,
+            "handbrake should lock rear wheel, omega was {:.2}",
+            vehicle.omega[2]
+        );
+    }
+
+    #[test]
+    fn stability_assist_opposes_excess_oversteer_yaw() {
+        let mut assisted = hatch();
+        let mut raw = hatch();
+        raw.set_assists_enabled(false);
+        let speed_v = FORWARD * 32.0;
+        // Front sweeping left (-X), rear swinging out right (+X): left oversteer spin.
+        let mut contacts = level_contacts(&assisted, speed_v);
+        contacts[0].velocity = speed_v - RIGHT * 1.5;
+        contacts[1].velocity = speed_v - RIGHT * 1.5;
+        contacts[2].velocity = speed_v + RIGHT * 2.5;
+        contacts[3].velocity = speed_v + RIGHT * 2.5;
+
+        let out_assisted = match assisted.step(&Controls::default(), speed_v, &contacts, DT) {
+            Ok(out) => out,
+            Err(error) => panic!("{error}"),
+        };
+        let out_raw = match raw.step(&Controls::default(), speed_v, &contacts, DT) {
+            Ok(out) => out,
+            Err(error) => panic!("{error}"),
+        };
+        let yaw_torque = |out: &StepOutput| -> f32 {
+            out.wheels
+                .iter()
+                .map(|w| w.point.cross(w.force).dot(UP))
+                .sum()
+        };
+        // Restoring clockwise (-Y) yaw moment must be more negative with assists on.
+        assert!(
+            yaw_torque(&out_assisted) < yaw_torque(&out_raw) - 1000.0,
+            "assisted yaw torque {:.0} vs raw {:.0}",
+            yaw_torque(&out_assisted),
+            yaw_torque(&out_raw)
+        );
     }
 }

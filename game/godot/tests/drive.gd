@@ -15,6 +15,8 @@ var _failures: Array[String] = []
 var _report: Array[String] = []
 var _start_position := Vector3.ZERO
 var _start_heading := 0.0
+var _last_heading := 0.0
+var _turned_rad := 0.0
 var _min_up := 1.0
 
 
@@ -98,6 +100,8 @@ func _corner_entry() -> void:
 	_car.call("set_controls", throttle, 0.0, 0.0, 0.0)
 	if float(_car.call("speed_kmh")) >= 50.0:
 		_start_heading = _heading()
+		_last_heading = _start_heading
+		_turned_rad = 0.0
 		_next("corner")
 	elif _phase_time > 15.0:
 		_finish("never reached 50 km/h for the corner")
@@ -105,8 +109,11 @@ func _corner_entry() -> void:
 
 func _corner() -> void:
 	_car.call("set_controls", 0.25, 0.0, 0.5, 0.0)
+	var now_heading := _heading()
+	_turned_rad += angle_difference(_last_heading, now_heading)
+	_last_heading = now_heading
 	if _phase_time >= 4.0:
-		var turned := rad_to_deg(angle_difference(_start_heading, _heading()))
+		var turned := rad_to_deg(_turned_rad)
 		var speed := float(_car.call("speed_kmh"))
 		_report.append("curva à esquerda por 4 s: %.0f graus a %.0f km/h" % [turned, speed])
 		_expect(turned > 45.0, "positive steer should turn left, turned %.1f degrees" % turned)
