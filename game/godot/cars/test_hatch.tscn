@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://cars/car_lights.gd" id="1_lights"]
+
 [sub_resource type="BoxShape3D" id="Shape_body"]
 size = Vector3(1.62, 0.78, 3.72)
 
@@ -54,6 +56,16 @@ size = Vector3(0.42, 0.12, 0.04)
 material = SubResource("Mat_tail")
 size = Vector3(0.3, 0.14, 0.04)
 
+[sub_resource type="StandardMaterial3D" id="Mat_reverse"]
+albedo_color = Color(0.24, 0.25, 0.27, 1)
+emission_enabled = true
+emission = Color(0.95, 0.96, 1, 1)
+emission_energy_multiplier = 0.0
+
+[sub_resource type="BoxMesh" id="Mesh_reverse"]
+material = SubResource("Mat_reverse")
+size = Vector3(0.12, 0.08, 0.04)
+
 [sub_resource type="CylinderMesh" id="Mesh_tyre"]
 material = SubResource("Mat_tyre")
 top_radius = 0.288
@@ -73,6 +85,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.76, 0)
 shape = SubResource("Shape_body")
 
 [node name="Body" type="Node3D" parent="."]
+script = ExtResource("1_lights")
 
 [node name="Lower" type="MeshInstance3D" parent="Body"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.68, 0)
@@ -101,6 +114,14 @@ mesh = SubResource("Mesh_taillight")
 [node name="TaillightR" type="MeshInstance3D" parent="Body"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 0.82, 1.86)
 mesh = SubResource("Mesh_taillight")
+
+[node name="ReverseLightL" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.38, 0.8, 1.862)
+mesh = SubResource("Mesh_reverse")
+
+[node name="ReverseLightR" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.38, 0.8, 1.862)
+mesh = SubResource("Mesh_reverse")
 
 [node name="WheelFL" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0.288, -1.235)

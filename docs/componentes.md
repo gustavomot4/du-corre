@@ -17,11 +17,13 @@ Fase 0 em código. O que já existe:
 | `VehicleSpec` | `game/crates/dc-vehicle/src/spec.rs` e `game/data/cars/*.toml` | Ficha do carro em TOML (incluindo `[assists]` e `grip_scale` por eixo), validada ao carregar; deriva molas, amortecedores e cargas por roda da frequência e do centro de massa | existe (fase 1) |
 | Pneu | `game/crates/dc-vehicle/src/tire.rs` | Fórmula mágica simplificada com escorregamento combinado e comprimento de relaxação (o carro parado fica parado sem caso especial) | existe (fase 1) |
 | Motor e câmbio | `game/crates/dc-vehicle/src/powertrain.rs` | Curva de torque, freio-motor, embreagem automática na saída, câmbio automático pela velocidade da rua ou manual, ré pelo freio com o carro parado | existe (fase 1) |
-| `DcCar` | `game/crates/dc-bridge/src/car.rs` | `RigidBody3D` em Rust: raio por roda, aplica as forças no Jolt, posiciona `WheelFL`…`WheelRR`; `set_controls`, `speed_kmh`, `rpm`, `gear_label`, `reset_car` | existe (fase 1) |
-| Comandos de direção | `game/crates/dc-bridge/src/input.rs` | Ações `dc_*` de teclado e controle, criadas só se o projeto não as tiver | existe (fase 1) |
+| `DcCar` | `game/crates/dc-bridge/src/car.rs` | `RigidBody3D` em Rust: raio por roda, aplica as forças no Jolt, posiciona `WheelFL`…`WheelRR`; `set_controls`, `speed_kmh`, `rpm`, `gear_label`, `throttle_pedal`, `brake_pedal`, `brake_light`, `reverse_light`, `reset_car` | existe (fase 1) |
+| Luzes do carro | `game/godot/cars/car_lights.gd` | Acende lanternas de freio (`TaillightL`/`R`) e luzes de ré (`ReverseLightL`/`R`) a partir dos sinais por passo do `DcCar` | existe (fase 1) |
+| Comandos de direção | `game/crates/dc-bridge/src/input.rs` | Ações `dc_*` de teclado e controle (zona morta curta de 5 % nos gatilhos `LT`/`RT` e 15 % nos analógicos), criadas só se o projeto não as tiver | existe (fase 1) |
 | Pista de teste | `game/godot/tracks/test_track.tscn` | Piso plano de 3 km com grade de 1 e 10 m, reta e círculo de 60 m em shader, usado nas provas de calibração | existe (fase 1) |
 | Circuito de teste | `game/godot/tracks/circuit.tscn` e `circuit_builder.gd` | Circuito fechado de 1,6 km gerado na carga (asfalto, zebras, taludes e colisão única), com subida a 15 m, descida, curva inclinada a 8°, grampo, "S", grama (`0.55`), paralelepípedo (`0.85`), trecho molhado (`0.60`), lombadas e pátio com slalom de cones e rampa | existe (fase 1) |
-| Painel de direção | `game/godot/hud/driving_hud.tscn` e `driving_hud.gd` | Velocidade, marcha, modo de câmbio, barra de giro e comandos; instanciado nas pistas | existe (fase 1) |
+| Painel de direção | `game/godot/hud/driving_hud.tscn` e `driving_hud.gd` | Velocidade e marcha com a fonte Du Corre Vão (quando gerada), modo de câmbio, barra de giro com alerta de corte e barras dos gatilhos/pedais; instanciado nas pistas | existe (fase 1) |
+| Tema do Godot | `game/godot/shared/theme/vao_theme.tres` | Superfícies, bordas, barra primária e cantos da direção Vão gerados a partir de `art/brand/DESIGN.md` (D-039) | existe (fase 1) |
 | Câmera de perseguição | `game/godot/camera/chase_camera.gd` | Segue a trajetória (vetor velocidade) nas derrapagens e acompanha rampas. Três distâncias e o capô (`dc_camera`), olhar em volta com o analógico direito ou o mouse e volta sozinha, olhar para trás (`dc_look_back`). Dinâmica: aproxima na frenagem forte, recua na aceleração, abre o campo de visão com a velocidade, inclina nas curvas e treme em alta, no piso áspero e nos trancos (`shake_scale = 0` desliga) | existe (fase 1) |
 | Vibração do controle | `game/godot/feedback/rumble.gd` | Motor leve com o pneu escorregando e o piso áspero, motor forte nos trancos (lombada, zebra, pouso, batida). `enabled` e `strength` para o futuro menu | existe (fase 1) |
 | Sensações do carro | `game/crates/dc-bridge/src/car.rs` (`Feel`) | Aceleração do corpo suavizada, tranco e aspereza média do piso sob as rodas, calculados a cada passo em Rust para a câmera e a vibração. A aspereza vem do metadado `dc_roughness` (0 a 1) do colisor | existe (fase 1) |
@@ -38,7 +40,6 @@ Os componentes previstos, para que ninguém crie um segundo com outro nome:
 | Componente | Onde vai ficar | O que faz | Estado |
 |---|---|---|---|
 | `car.tscn` | `game/godot/cars/` | Cena base de qualquer carro: corpo, quatro rodas, luzes, som. Hoje há só o [hatch de teste](../game/godot/cars/test_hatch.tscn) | planejado (fase 1) |
-| Tema do Godot | `game/godot/shared/theme/` | Cores, letras e tamanhos da interface, gerados do `art/brand/DESIGN.md` | planejado (fase 0) |
 | `menu_list.tscn` | `game/godot/shared/ui/` | Lista de menu navegável por controle e teclado, com a faixa de seleção da marca | planejado |
 | Peça | `dados/parts/*.toml` | Uma peça é dado, não código: encaixe, modificadores, visual | planejado (fase 3) |
 

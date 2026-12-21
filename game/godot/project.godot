@@ -14,6 +14,10 @@ config/name="Du Corre"
 run/main_scene="res://tracks/circuit.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
+[gui]
+
+theme/custom="res://shared/theme/vao_theme.tres"
+
 [physics]
 
 common/physics_ticks_per_second=120
