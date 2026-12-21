@@ -19,6 +19,7 @@ pub const SHIFT_DOWN: &str = "dc_shift_down";
 pub const SHIFT_MODE: &str = "dc_shift_mode";
 pub const CAMERA: &str = "dc_camera";
 pub const RESET: &str = "dc_reset";
+pub const PAUSE: &str = "dc_pause";
 pub const LOOK_LEFT: &str = "dc_look_left";
 pub const LOOK_RIGHT: &str = "dc_look_right";
 pub const LOOK_UP: &str = "dc_look_up";
@@ -39,7 +40,7 @@ enum Binding {
 
 pub fn ensure_actions() {
     use Binding::{Axis, Button, Key as K};
-    let table: [(&str, Vec<Binding>); 15] = [
+    let table: [(&str, Vec<Binding>); 16] = [
         (
             THROTTLE,
             vec![K(Key::W), K(Key::UP), Axis(JoyAxis::TRIGGER_RIGHT, 1.0)],
@@ -65,6 +66,7 @@ pub fn ensure_actions() {
         (SHIFT_MODE, vec![K(Key::M), Button(JoyButton::X)]),
         (CAMERA, vec![K(Key::C), Button(JoyButton::Y)]),
         (RESET, vec![K(Key::R), Button(JoyButton::BACK)]),
+        (PAUSE, vec![K(Key::ESCAPE), Button(JoyButton::START)]),
         // The mouse orbits with the right button held (chase camera script).
         (LOOK_LEFT, vec![Axis(JoyAxis::RIGHT_X, -1.0)]),
         (LOOK_RIGHT, vec![Axis(JoyAxis::RIGHT_X, 1.0)]),
@@ -102,6 +104,19 @@ pub fn ensure_actions() {
                     event.upcast()
                 }
             };
+            map.action_add_event(action, &event);
+        }
+    }
+    ensure_menu_buttons(&mut map);
+}
+
+/// Godot moves the focus with a controller but binds no button to confirm or
+/// go back, which would leave a controller player stuck in any menu.
+fn ensure_menu_buttons(map: &mut Gd<InputMap>) {
+    for (action, button) in [("ui_accept", JoyButton::A), ("ui_cancel", JoyButton::B)] {
+        let mut event = InputEventJoypadButton::new_gd();
+        event.set_button_index(button);
+        if map.has_action(action) && !map.action_has_event(action, &event) {
             map.action_add_event(action, &event);
         }
     }

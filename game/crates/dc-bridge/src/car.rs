@@ -269,6 +269,15 @@ impl DcCar {
         self.telemetry().map_or(0.0, |t| f64::from(t.rpm))
     }
 
+    /// Engine speed where the limiter cuts, from the car's spec. 0 before the
+    /// spec is loaded.
+    #[func]
+    fn redline_rpm(&self) -> f64 {
+        self.vehicle
+            .as_ref()
+            .map_or(0.0, |v| f64::from(v.spec().engine.redline_rpm))
+    }
+
     /// Current gear: -1 reverse, 0 neutral, 1.. forward.
     #[func]
     fn gear(&self) -> i64 {
