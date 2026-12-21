@@ -134,3 +134,12 @@ jobs:
           cat lap.log
           grep -q '^OK: ' lap.log || { echo "lap test did not print OK"; exit 1; }
           exit "$status"
+
+      # Chase camera: braking dive, look back, right-stick orbit, view cycle.
+      - name: Camera test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/camera.log" --script res://tests/camera.gd || status=$?
+          cat camera.log
+          grep -q '^OK: ' camera.log || { echo "camera test did not print OK"; exit 1; }
+          exit "$status"

@@ -18,7 +18,9 @@ A carroceria é provisória (caixas e cilindros), só para conferir frente, roda
 | Freio de mão | Espaço | A |
 | Marcha acima e abaixo | E e Q | RB e LB |
 | Câmbio manual ou automático | M | X |
-| Câmera de perseguição ou de capô | C | Y |
+| Trocar a câmera: perto, média, longe e capô | C | Y |
+| Olhar em volta (volta sozinha ao soltar) | botão direito do mouse segurado | analógico direito |
+| Olhar para trás | B | clicar o analógico direito |
 | Endireitar o carro | R | Back |
 
 As ações se chamam `dc_*` e são criadas pela ponte só se o projeto ainda não as definir, então uma troca de teclas no `project.godot` prevalece.

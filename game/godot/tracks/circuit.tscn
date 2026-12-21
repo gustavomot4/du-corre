@@ -10,6 +10,7 @@
 [ext_resource type="Shader" path="res://tracks/grass.gdshader" id="8_grass"]
 [ext_resource type="Shader" path="res://tracks/cobble.gdshader" id="9_cobble"]
 [ext_resource type="Shader" path="res://tracks/wet.gdshader" id="10_wet"]
+[ext_resource type="Script" path="res://feedback/rumble.gd" id="99_rumble"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_mat"]
 sky_top_color = Color(0.36, 0.5, 0.68, 1)
@@ -122,6 +123,7 @@ directional_shadow_max_distance = 150.0
 
 [node name="Ground" type="StaticBody3D" parent="."]
 metadata/dc_grip = 0.55
+metadata/dc_roughness = 0.5
 
 [node name="Collision" type="CollisionShape3D" parent="Ground"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
@@ -145,6 +147,7 @@ mesh = SubResource("Mesh_start_line")
 [node name="Cobblestone" type="StaticBody3D" parent="Surfaces"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -77.5)
 metadata/dc_grip = 0.85
+metadata/dc_roughness = 0.7
 
 [node name="Collision" type="CollisionShape3D" parent="Surfaces/Cobblestone"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
@@ -242,4 +245,8 @@ script = ExtResource("4_camera")
 target_path = NodePath("../Car")
 
 [node name="Hud" parent="." instance=ExtResource("5_hud")]
+car_path = NodePath("../Car")
+
+[node name="Rumble" type="Node" parent="."]
+script = ExtResource("99_rumble")
 car_path = NodePath("../Car")

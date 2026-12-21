@@ -19,6 +19,11 @@ pub const SHIFT_DOWN: &str = "dc_shift_down";
 pub const SHIFT_MODE: &str = "dc_shift_mode";
 pub const CAMERA: &str = "dc_camera";
 pub const RESET: &str = "dc_reset";
+pub const LOOK_LEFT: &str = "dc_look_left";
+pub const LOOK_RIGHT: &str = "dc_look_right";
+pub const LOOK_UP: &str = "dc_look_up";
+pub const LOOK_DOWN: &str = "dc_look_down";
+pub const LOOK_BACK: &str = "dc_look_back";
 
 /// Stick dead zone for analogue actions.
 const DEADZONE: f32 = 0.15;
@@ -31,7 +36,7 @@ enum Binding {
 
 pub fn ensure_actions() {
     use Binding::{Axis, Button, Key as K};
-    let table: [(&str, Vec<Binding>); 10] = [
+    let table: [(&str, Vec<Binding>); 15] = [
         (
             THROTTLE,
             vec![K(Key::W), K(Key::UP), Axis(JoyAxis::TRIGGER_RIGHT, 1.0)],
@@ -57,6 +62,12 @@ pub fn ensure_actions() {
         (SHIFT_MODE, vec![K(Key::M), Button(JoyButton::X)]),
         (CAMERA, vec![K(Key::C), Button(JoyButton::Y)]),
         (RESET, vec![K(Key::R), Button(JoyButton::BACK)]),
+        // The mouse orbits with the right button held (chase camera script).
+        (LOOK_LEFT, vec![Axis(JoyAxis::RIGHT_X, -1.0)]),
+        (LOOK_RIGHT, vec![Axis(JoyAxis::RIGHT_X, 1.0)]),
+        (LOOK_UP, vec![Axis(JoyAxis::RIGHT_Y, -1.0)]),
+        (LOOK_DOWN, vec![Axis(JoyAxis::RIGHT_Y, 1.0)]),
+        (LOOK_BACK, vec![K(Key::B), Button(JoyButton::RIGHT_STICK)]),
     ];
     let mut map = InputMap::singleton();
     for (action, bindings) in table {

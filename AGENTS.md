@@ -86,9 +86,10 @@ godot --headless --path godot --import
 godot --headless --path godot --script res://tests/smoke.gd
 godot --headless --path godot --fixed-fps 120 --script res://tests/drive.gd
 godot --headless --path godot --fixed-fps 120 --script res://tests/lap.gd
+godot --headless --path godot --fixed-fps 120 --script res://tests/camera.gd
 ```
 
-Na primeira importação, confira se `godot/.godot/extension_list.cfg` contém `res://dc.gdextension`. Se o editor sair com erro, examine o log e repita a importação. Os três scripts devem imprimir `OK:` e sair com código zero, como no [CI](.github/workflows/ci.yml). O primeiro verifica a ponte com o cubo e provoca uma única rejeição de intervalo negativo (`-1 s`) de propósito. Os outros testam o hatch na pista plana e uma volta no circuito. Para dirigir, abra `game/godot/` no editor e rode a [cena principal](game/godot/tracks/circuit.tscn).
+Na primeira importação, confira se `godot/.godot/extension_list.cfg` contém `res://dc.gdextension`. Se o editor sair com erro, examine o log e repita a importação. Os quatro scripts devem imprimir `OK:` e sair com código zero, como no [CI](.github/workflows/ci.yml). O primeiro verifica a ponte com o cubo e provoca uma única rejeição de intervalo negativo (`-1 s`) de propósito. Os outros testam o hatch na pista plana, uma volta no circuito e a câmera. Para dirigir, abra `game/godot/` no editor e rode a [cena principal](game/godot/tracks/circuit.tscn).
 
 ### Arte e laboratório
 

@@ -1,12 +1,29 @@
-# Chase camera with a hood view toggle (action dc_camera).
-# Presentation only: it reads the car's interpolated transform and velocity,
-# follows the travel vector during slides so drift angles read clearly on
-# screen, and never feeds anything back into the simulation.
+# Chase camera: three distances plus the hood view (action dc_camera), free
+# look with the right stick or the mouse (right button held), look back
+# (dc_look_back), and a dynamic follow that dives in under hard braking, pulls
+# back under acceleration, leans into corners and shakes on rough ground.
+# Presentation only: it reads the car and never feeds anything back into the
+# simulation. The per-step signals (acceleration, jolt, roughness) come from
+# DcCar in Rust; this script only blends them.
 extends Camera3D
 
+const G := 9.81
+const DYNAMICS_RATE := 5.0
+const ACCEL_FOR_FULL_LAG := 0.4 * G
+const SHAKE_FROM_KMH := 90.0
+const SHAKE_FULL_KMH := 180.0
+const SPEED_SHAKE_M := 0.012
+const ROUGH_SHAKE_M := 0.03
+const JOLT_SHAKE_M := 0.05
+const JOLT_FOR_FULL_SHAKE := 40.0
+const JOLT_DECAY := 6.0
+const SHAKE_HZ := 9.0
+
 @export var target_path: NodePath
-@export var distance := 5.2
-@export var height := 1.85
+## Distance and height of each chase view, in the order dc_camera cycles
+## them; the hood camera comes after the last one.
+@export var views: Array[Vector2] = [Vector2(4.4, 1.55), Vector2(5.4, 1.9), Vector2(7.2, 2.5)]
+@export var start_view := 1
 @export var look_height := 0.88
 ## How fast the camera swings behind the car's trajectory, 1/s.
 @export var yaw_rate := 6.5
@@ -21,13 +38,50 @@ extends Camera3D
 @export var fov_per_kmh := 0.10
 @export var max_extra_fov := 16.0
 
+@export_group("Free look")
+## Stick fully to one side turns the view this far, degrees.
+@export var stick_yaw_deg := 120.0
+## Orbit height limits: below 0 the camera drops towards the road, above 0
+## it climbs to look down on the car, degrees.
+@export var look_pitch_min_deg := -10.0
+@export var look_pitch_max_deg := 40.0
+@export var mouse_deg_per_px := 0.25
+## After the mouse lets go, the view waits this long, then swings back, s.
+@export var look_return_delay := 1.2
+@export var look_return_rate := 3.0
+
+@export_group("Dynamics")
+## How much closer the camera gets at 1 g of braking, m.
+@export var brake_dive_m := 1.2
+## How much further it falls back at 0.4 g of acceleration, m.
+@export var accel_lag_m := 0.9
+## Field of view added at full acceleration and removed at 1 g of braking.
+@export var accel_fov_deg := 3.0
+@export var brake_fov_deg := 2.0
+## Roll into the corner at 1 g of sideways acceleration, degrees.
+@export var corner_lean_deg := 2.5
+## Overall shake; 0 turns it off for players who feel motion sick.
+@export var shake_scale := 1.0
+
 var _car: Node3D
 var _hood: Camera3D
+var _hood_rest := Transform3D.IDENTITY
+var _view := 0
 var _yaw := 0.0
 var _pitch := 0.0
 var _cam_y := 0.0
-var _surge := 0.0
-var _last_speed := 0.0
+var _dive := 0.0
+var _height_dip := 0.0
+var _fov_kick := 0.0
+var _lean := 0.0
+var _jolt_shake := 0.0
+var _look_yaw := 0.0
+var _look_pitch := 0.0
+var _mouse_look := false
+var _mouse_idle := 0.0
+var _looking_back := false
+var _time := 0.0
+var _noise := FastNoiseLite.new()
 
 
 func _ready() -> void:
@@ -39,37 +93,151 @@ func _ready() -> void:
 		set_process(false)
 		return
 	_hood = _car.get_node_or_null("HoodCamera") as Camera3D
+	if _hood != null:
+		_hood_rest = _hood.transform
+	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_noise.frequency = 1.0
 	_yaw = _heading(_car.global_transform)
 	_pitch = _slope(_car.global_transform)
-	_cam_y = _car.global_transform.origin.y + height
-	_place(_car.global_transform, 1.0)
+	_view = clampi(start_view, 0, views.size() - 1)
+	_cam_y = _car.global_transform.origin.y + views[_view].y
+	_place(_car.global_transform, 1.0, Vector3.ZERO)
 	make_current()
 
 
-func _process(delta: float) -> void:
-	if InputMap.has_action("dc_camera") and Input.is_action_just_pressed("dc_camera"):
-		_toggle_view()
-	var car_transform := _car.get_global_transform_interpolated()
-	var kmh := float(_car.call("speed_kmh"))
-	var accel := (kmh - _last_speed) / maxf(delta, 0.001)
-	_last_speed = kmh
-	var target_surge := clampf(accel * 0.006, -0.25, 0.35)
-	_surge = lerpf(_surge, target_surge, 1.0 - exp(-8.0 * delta))
-
-	var target_yaw := _target_yaw(car_transform, kmh)
-	_yaw = lerp_angle(_yaw, target_yaw, 1.0 - exp(-yaw_rate * delta))
-	_pitch = lerpf(_pitch, _slope(car_transform), 1.0 - exp(-pitch_rate * delta))
-	_place(car_transform, 1.0 - exp(-vertical_rate * delta))
-	fov = base_fov + minf(absf(kmh) * fov_per_kmh, max_extra_fov)
+## Number of views dc_camera cycles through: the chase distances, then hood.
+func view_count() -> int:
+	return views.size() + (1 if _hood != null else 0)
 
 
-func _toggle_view() -> void:
-	if _hood == null:
-		return
-	if current:
+func current_view() -> int:
+	return _view
+
+
+func set_view(index: int) -> void:
+	_view = posmod(index, view_count())
+	if _view >= views.size():
 		_hood.make_current()
 	else:
 		make_current()
+
+
+func is_hood_view() -> bool:
+	return _view >= views.size()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var button := event as InputEventMouseButton
+	if button != null and button.button_index == MOUSE_BUTTON_RIGHT:
+		_mouse_look = button.pressed
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if button.pressed else Input.MOUSE_MODE_VISIBLE
+		_mouse_idle = 0.0
+		return
+	var motion := event as InputEventMouseMotion
+	if motion != null and _mouse_look:
+		_look_yaw -= deg_to_rad(motion.relative.x * mouse_deg_per_px)
+		# Mouse up lowers the camera to look up, as in most games.
+		_look_pitch = clampf(
+			_look_pitch + deg_to_rad(motion.relative.y * mouse_deg_per_px),
+			deg_to_rad(look_pitch_min_deg),
+			deg_to_rad(look_pitch_max_deg)
+		)
+		_look_yaw = wrapf(_look_yaw, -PI, PI)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	if _pressed("dc_camera"):
+		set_view(_view + 1)
+	_update_look(delta)
+
+	var car_transform := _car.get_global_transform_interpolated()
+	var kmh := float(_car.call("speed_kmh"))
+	var shake := _update_dynamics(delta, kmh)
+
+	if is_hood_view() and not _looking_back:
+		_pose_hood(shake)
+		return
+	var target_yaw := _target_yaw(car_transform, kmh)
+	_yaw = lerp_angle(_yaw, target_yaw, 1.0 - exp(-yaw_rate * delta))
+	_pitch = lerpf(_pitch, _slope(car_transform), 1.0 - exp(-pitch_rate * delta))
+	_place(car_transform, 1.0 - exp(-vertical_rate * delta), shake)
+	fov = base_fov + minf(absf(kmh) * fov_per_kmh, max_extra_fov) + _fov_kick
+
+
+func _update_look(delta: float) -> void:
+	var back := _held("dc_look_back")
+	if back != _looking_back:
+		_looking_back = back
+		# Looking back from the hood borrows the chase camera.
+		if is_hood_view():
+			if back:
+				make_current()
+			else:
+				_hood.make_current()
+	var stick := Vector2(
+		_axis("dc_look_left", "dc_look_right"), _axis("dc_look_up", "dc_look_down")
+	)
+	if stick.length() > 0.05:
+		var pitch_limit := look_pitch_max_deg if stick.y > 0.0 else -look_pitch_min_deg
+		var target := Vector2(
+			-stick.x * deg_to_rad(stick_yaw_deg), stick.y * deg_to_rad(pitch_limit)
+		)
+		var k := 1.0 - exp(-12.0 * delta)
+		_look_yaw = lerpf(_look_yaw, target.x, k)
+		_look_pitch = lerpf(_look_pitch, target.y, k)
+		_mouse_idle = look_return_delay
+	elif _mouse_look:
+		_mouse_idle = 0.0
+	else:
+		_mouse_idle += delta
+		var stick_released := _mouse_idle >= look_return_delay
+		if stick_released:
+			var k := 1.0 - exp(-look_return_rate * delta)
+			_look_yaw = lerp_angle(_look_yaw, 0.0, k)
+			_look_pitch = lerpf(_look_pitch, 0.0, k)
+
+
+# Blends the car's acceleration into dive, lean and FOV, and returns this
+# frame's shake offset in the camera's own axes (x right, y up, z roll).
+func _update_dynamics(delta: float, kmh: float) -> Vector3:
+	var accel: Vector3 = _car.call("acceleration")
+	var forward := -accel.z
+	var braking := clampf(-forward / G, 0.0, 1.2)
+	var pushing := clampf(forward / ACCEL_FOR_FULL_LAG, 0.0, 1.0)
+	var k := 1.0 - exp(-DYNAMICS_RATE * delta)
+	_dive = lerpf(_dive, accel_lag_m * pushing - brake_dive_m * braking, k)
+	_height_dip = lerpf(_height_dip, -0.15 * braking, k)
+	_fov_kick = lerpf(_fov_kick, accel_fov_deg * pushing - brake_fov_deg * braking, k)
+	_lean = lerpf(_lean, clampf(accel.x / G, -1.0, 1.0), k)
+
+	var jolt := float(_car.call("jolt"))
+	_jolt_shake = maxf(
+		_jolt_shake * exp(-JOLT_DECAY * delta), clampf(jolt / JOLT_FOR_FULL_SHAKE, 0.0, 1.0)
+	)
+	if shake_scale <= 0.0:
+		return Vector3.ZERO
+	var speed_t := clampf(
+		(absf(kmh) - SHAKE_FROM_KMH) / (SHAKE_FULL_KMH - SHAKE_FROM_KMH), 0.0, 1.0
+	)
+	var rolling := clampf(absf(kmh) / 60.0, 0.0, 1.0)
+	var rough := float(_car.call("surface_roughness")) * rolling
+	var amplitude := (
+		(SPEED_SHAKE_M * speed_t + ROUGH_SHAKE_M * rough + JOLT_SHAKE_M * _jolt_shake) * shake_scale
+	)
+	var t := _time * SHAKE_HZ
+	return Vector3(
+		_noise.get_noise_2d(t, 0.0) * amplitude,
+		_noise.get_noise_2d(0.0, t) * amplitude,
+		_noise.get_noise_2d(t, 37.0) * amplitude * 0.6
+	)
+
+
+func _pose_hood(shake: Vector3) -> void:
+	var basis := Basis.from_euler(Vector3(-_look_pitch, clampf(_look_yaw, -1.75, 1.75), 0.0))
+	_hood.transform = Transform3D(
+		_hood_rest.basis * basis, _hood_rest.origin + Vector3(shake.x, shake.y, 0.0) * 0.5
+	)
 
 
 func _target_yaw(car_transform: Transform3D, kmh: float) -> float:
@@ -86,21 +254,30 @@ func _target_yaw(car_transform: Transform3D, kmh: float) -> float:
 	return lerp_angle(nose_yaw, vel_yaw, blend)
 
 
-func _place(car_transform: Transform3D, y_weight: float) -> void:
-	var back := Vector3(sin(_yaw), 0.0, cos(_yaw))
+func _place(car_transform: Transform3D, y_weight: float, shake: Vector3) -> void:
+	var view: Vector2 = views[_view] if _view < views.size() else views[views.size() - 1]
+	var distance := view.x
+	var yaw := _yaw + (PI if _looking_back else _look_yaw)
+	var pitch_offset := 0.0 if _looking_back else _look_pitch
+	var back := Vector3(sin(yaw), 0.0, cos(yaw))
 	var slope_lift := -sin(_pitch) * distance * 0.65
-	var desired_y := car_transform.origin.y + height + slope_lift
+	var desired_y := car_transform.origin.y + view.y + slope_lift + _height_dip
 	_cam_y = lerpf(_cam_y, desired_y, y_weight)
-	var dist := distance + _surge
+	# The dive and lag only make sense looking along the car.
+	var dist := distance + (0.0 if _looking_back else _dive)
+	var orbit_lift := sin(pitch_offset) * dist
 	global_position = Vector3(
-		car_transform.origin.x + back.x * dist,
-		_cam_y,
-		car_transform.origin.z + back.z * dist,
+		car_transform.origin.x + back.x * dist * cos(pitch_offset),
+		_cam_y + orbit_lift,
+		car_transform.origin.z + back.z * dist * cos(pitch_offset),
 	)
 	var look_target := (
 		car_transform.origin + Vector3.UP * (look_height + sin(_pitch) * 0.8) - back * 2.2
 	)
 	look_at(look_target, Vector3.UP)
+	# Positive lateral acceleration points right; roll the top towards it.
+	rotate_object_local(Vector3.BACK, -deg_to_rad(corner_lean_deg) * _lean + shake.z * 0.5)
+	global_position += global_basis.x * shake.x + global_basis.y * shake.y
 
 
 # Heading of the car's forward (-Z) around +Y, in radians.
@@ -112,3 +289,17 @@ func _heading(car_transform: Transform3D) -> float:
 func _slope(car_transform: Transform3D) -> float:
 	var forward := -car_transform.basis.z
 	return asin(clampf(forward.y, -0.5, 0.5))
+
+
+func _pressed(action: String) -> bool:
+	return InputMap.has_action(action) and Input.is_action_just_pressed(action)
+
+
+func _held(action: String) -> bool:
+	return InputMap.has_action(action) and Input.is_action_pressed(action)
+
+
+func _axis(negative: String, positive: String) -> float:
+	if not (InputMap.has_action(negative) and InputMap.has_action(positive)):
+		return 0.0
+	return Input.get_axis(negative, positive)

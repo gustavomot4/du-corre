@@ -28,6 +28,15 @@ const WHEEL_NODES: [&str; WHEEL_COUNT] = ["WheelFL", "WheelFR", "WheelRL", "Whee
 /// Collider metadata key for surface grip (1 = dry asphalt).
 const GRIP_META: &str = "dc_grip";
 
+/// Collider metadata key for how rough a surface feels, 0 (smooth asphalt)
+/// to 1 (dirt track). Only presentation reads it: camera shake and rumble.
+const ROUGHNESS_META: &str = "dc_roughness";
+
+/// Time constant of the smoothed body acceleration, s. Long enough to hide
+/// the contact noise of a single physics step, short enough for a braking
+/// dive to show at once.
+const ACCEL_SMOOTHING_S: f32 = 0.08;
+
 #[derive(GodotClass)]
 #[class(init, base = RigidBody3D)]
 pub struct DcCar {
@@ -48,6 +57,7 @@ pub struct DcCar {
     controls: Controls,
     autopilot: Option<Autopilot>,
     last_view: Option<DriverView>,
+    feel: Feel,
     wheels: [Option<Gd<Node3D>>; WHEEL_COUNT],
     base: Base<RigidBody3D>,
 }
@@ -243,6 +253,8 @@ impl DcCar {
         if let Some(vehicle) = self.vehicle.as_mut() {
             vehicle.reset();
         }
+        // The teleport's jump in velocity is not something the driver felt.
+        self.feel = Feel::default();
     }
 
     /// Forward speed in km/h, negative when reversing.
@@ -293,6 +305,26 @@ impl DcCar {
         self.vehicle.as_ref().map_or(0.0, |v| {
             f64::from(v.wheel_poses().iter().map(|p| p.slip).fold(0.0, f32::max))
         })
+    }
+
+    /// Body acceleration in the car's frame (x right, y up, z back), m/s²,
+    /// smoothed over a few steps. Hard braking reads as positive z.
+    #[func]
+    fn acceleration(&self) -> Vector3 {
+        self.feel.smooth
+    }
+
+    /// How much the body's acceleration jumps away from the smoothed value,
+    /// m/s²: kerbs, bumps, landings and hits.
+    #[func]
+    fn jolt(&self) -> f64 {
+        f64::from(self.feel.jolt)
+    }
+
+    /// Mean roughness of the surfaces under the grounded wheels, 0..1.
+    #[func]
+    fn surface_roughness(&self) -> f64 {
+        f64::from(self.feel.roughness)
     }
 
     /// True once the vehicle data loaded and the car is simulating.
@@ -367,6 +399,7 @@ impl DcCar {
 
         let down = -basis.col_b();
         let mut contacts = [WheelContact::AIRBORNE; WHEEL_COUNT];
+        let mut roughness = (0.0, 0.0);
         for (contact, ray) in contacts.iter_mut().zip(rays) {
             let from = transform * to_godot(ray.origin);
             let to = from + down * ray.length;
@@ -380,16 +413,31 @@ impl DcCar {
                 continue;
             };
             let point_velocity = linear + angular.cross(position - com_global);
+            let collider = hit
+                .get("collider")
+                .and_then(|v| v.try_to::<Gd<Object>>().ok());
+            roughness.0 += collider
+                .as_ref()
+                .map_or(0.0, |c| meta_f32(c, ROUGHNESS_META, 0.0));
+            roughness.1 += 1.0;
             *contact = WheelContact {
                 hit: true,
                 distance: (position - from).length(),
                 velocity: to_core(to_local * point_velocity),
-                grip: hit
-                    .get("collider")
-                    .and_then(|v| v.try_to::<Gd<Object>>().ok())
-                    .map_or(1.0, |collider| surface_grip(&collider)),
+                grip: collider
+                    .as_ref()
+                    .map_or(1.0, |c| meta_f32(c, GRIP_META, 1.0)),
             };
         }
+        self.feel.update(
+            to_local * linear,
+            if roughness.1 > 0.0 {
+                roughness.0 / roughness.1
+            } else {
+                0.0
+            },
+            dt_s,
+        );
 
         let body_velocity = to_core(to_local * linear);
         let Some(vehicle) = self.vehicle.as_mut() else {
@@ -449,11 +497,41 @@ fn read_player_controls() -> Controls {
     }
 }
 
-fn surface_grip(collider: &Gd<Object>) -> f32 {
-    if collider.has_meta(GRIP_META) {
-        collider.get_meta(GRIP_META).try_to::<f32>().unwrap_or(1.0)
+fn meta_f32(collider: &Gd<Object>, key: &str, default: f32) -> f32 {
+    if collider.has_meta(key) {
+        collider.get_meta(key).try_to::<f32>().unwrap_or(default)
     } else {
-        1.0
+        default
+    }
+}
+
+/// What the driver feels through the seat, for the camera and the rumble.
+/// Derived from the body's velocity, so gravity at rest reads as zero.
+#[derive(Default)]
+struct Feel {
+    last_velocity: Option<Vector3>,
+    smooth: Vector3,
+    jolt: f32,
+    roughness: f32,
+}
+
+impl Feel {
+    /// `velocity` is the body velocity in the car's frame.
+    fn update(&mut self, velocity: Vector3, roughness: f32, dt_s: f32) {
+        self.roughness = roughness;
+        let Some(last) = self.last_velocity.replace(velocity) else {
+            return;
+        };
+        if dt_s <= 0.0 {
+            return;
+        }
+        let raw = (velocity - last) / dt_s;
+        if !raw.is_finite() {
+            return;
+        }
+        let k = 1.0 - (-dt_s / ACCEL_SMOOTHING_S).exp();
+        self.smooth += (raw - self.smooth) * k;
+        self.jolt = (raw - self.smooth).length();
     }
 }
 
