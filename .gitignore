@@ -9,8 +9,9 @@ export_presets.cfg
 /builds/
 
 # Conteúdo gerado pelos pipelines (é recriado a partir do código)
-/gerado/
-/prototipos/**/modelos/
+/generated/
+/art/cars/hatch-web/modelos/
+/art/cars/hatch-web/models/
 *.osm.pbf
 *.osm
 
@@ -26,10 +27,9 @@ desktop.ini
 .env
 .env.*
 
-# Estudos de design: capturas, renders e pranchas são saída de script (recriáveis)
-/design/direcoes/**/*.png
-/design/direcoes/**/comparar-direcoes.html
-/design/direcoes/**/prancha-marca.html
+# Estudos dos carros: capturas e renders são saída de script (recriáveis)
+/art/cars/**/*.png
+/art/cars/**/*.webp
 
 # Python e Node
 __pycache__/
