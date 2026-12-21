@@ -1,0 +1,350 @@
+//! Vehicle data, read from TOML (`game/data/cars/*.toml`).
+//!
+//! The spec holds what a designer tunes. Everything the simulation derives
+//! from it (spring rates, wheel positions, static loads) is computed once in
+//! [`VehicleSpec::validate`] so a bad file fails at load time, never mid-drive.
+
+// `!(a > b)` is deliberate below: it also rejects NaN, which `a <= b` would let through.
+#![allow(clippy::neg_cmp_op_on_partial_ord)]
+
+use dc_core::frame::{UP, Vec3};
+use serde::Deserialize;
+
+/// Standard gravity, m/s².
+pub const GRAVITY: f32 = 9.81;
+
+/// Wheel order used everywhere in the crate: front left, front right, rear
+/// left, rear right.
+pub const WHEEL_COUNT: usize = 4;
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VehicleSpec {
+    pub name: String,
+    pub mass_kg: f32,
+    pub center_of_mass: [f32; 3],
+    pub inertia_kg_m2: [f32; 3],
+    pub drag_area_m2: f32,
+    pub rolling_resistance: f32,
+    pub engine: EngineSpec,
+    pub gearbox: GearboxSpec,
+    pub steering: SteeringSpec,
+    pub tire: TireSpec,
+    pub front: AxleSpec,
+    pub rear: AxleSpec,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EngineSpec {
+    pub idle_rpm: f32,
+    pub redline_rpm: f32,
+    pub launch_rpm: f32,
+    pub torque_curve: Vec<[f32; 2]>,
+    pub engine_brake_nm: f32,
+    pub engine_brake_nm_per_krpm: f32,
+    pub driveline_efficiency: f32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GearboxSpec {
+    pub ratios: Vec<f32>,
+    pub reverse: f32,
+    pub final_drive: f32,
+    pub shift_time_s: f32,
+    pub auto_up_rpm: [f32; 2],
+    pub auto_down_rpm: [f32; 2],
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SteeringSpec {
+    pub max_angle_deg: f32,
+    pub high_speed_angle_deg: f32,
+    pub high_speed_kmh: f32,
+    pub rate: f32,
+    pub return_rate: f32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TireSpec {
+    pub friction: f32,
+    pub peak_slip_ratio: f32,
+    pub peak_slip_angle_deg: f32,
+    pub shape: f32,
+    pub load_sensitivity: f32,
+    pub relaxation_length_m: f32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AxleSpec {
+    pub half_track_m: f32,
+    pub z_m: f32,
+    pub radius_m: f32,
+    pub wheel_inertia_kg_m2: f32,
+    pub driven: bool,
+    pub steered: bool,
+    pub brake_nm: f32,
+    pub handbrake_nm: f32,
+    pub ride_frequency_hz: f32,
+    pub damping_bump: f32,
+    pub damping_rebound: f32,
+    pub bump_travel_m: f32,
+    pub anti_roll_n_per_m: f32,
+}
+
+/// Why a spec was refused. The message names the field, so a designer can fix
+/// the TOML without reading code.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SpecError {
+    Parse(String),
+    Invalid(String),
+}
+
+impl core::fmt::Display for SpecError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Parse(message) => write!(f, "TOML could not be read: {message}"),
+            Self::Invalid(message) => write!(f, "invalid vehicle data: {message}"),
+        }
+    }
+}
+
+impl std::error::Error for SpecError {}
+
+/// One wheel with everything the step needs, derived from its axle.
+#[derive(Debug, Clone, Copy)]
+pub struct WheelSetup {
+    /// Wheel centre at static ride height, car frame.
+    pub rest_center: Vec3,
+    /// Top of the suspension ray: wheel centre at full bump.
+    pub ray_origin: Vec3,
+    /// Ray length from `ray_origin` down to the tyre bottom at full droop.
+    pub ray_length: f32,
+    pub radius: f32,
+    pub inertia: f32,
+    pub driven: bool,
+    pub steered: bool,
+    pub brake_nm: f32,
+    pub handbrake_nm: f32,
+    /// Spring rate, N/m.
+    pub spring: f32,
+    /// Spring compression at static load, m. The spring is unloaded at full
+    /// droop, so this is also the droop travel below static.
+    pub static_compression: f32,
+    pub bump_travel: f32,
+    /// Damper rates, N·s/m.
+    pub damper_bump: f32,
+    pub damper_rebound: f32,
+    pub anti_roll: f32,
+    /// Static load on this wheel, N.
+    pub static_load: f32,
+    pub is_left: bool,
+}
+
+impl VehicleSpec {
+    pub fn from_toml(text: &str) -> Result<Self, SpecError> {
+        let spec: Self = toml::from_str(text).map_err(|e| SpecError::Parse(e.to_string()))?;
+        spec.validate()?;
+        Ok(spec)
+    }
+
+    pub fn center_of_mass(&self) -> Vec3 {
+        let [x, y, z] = self.center_of_mass;
+        Vec3::new(x, y, z)
+    }
+
+    /// Checks every number a designer can get wrong. Called by `from_toml`;
+    /// call it again after editing a spec in code.
+    pub fn validate(&self) -> Result<(), SpecError> {
+        positive("mass_kg", self.mass_kg)?;
+        for (i, value) in self.inertia_kg_m2.iter().enumerate() {
+            positive(&format!("inertia_kg_m2[{i}]"), *value)?;
+        }
+        finite_all("center_of_mass", &self.center_of_mass)?;
+        non_negative("drag_area_m2", self.drag_area_m2)?;
+        non_negative("rolling_resistance", self.rolling_resistance)?;
+
+        let e = &self.engine;
+        positive("engine.idle_rpm", e.idle_rpm)?;
+        if !(e.redline_rpm > e.idle_rpm) {
+            return invalid("engine.redline_rpm must be above idle_rpm");
+        }
+        if !(e.launch_rpm >= e.idle_rpm && e.launch_rpm < e.redline_rpm) {
+            return invalid("engine.launch_rpm must be between idle_rpm and redline_rpm");
+        }
+        if e.torque_curve.len() < 2 {
+            return invalid("engine.torque_curve needs at least two [rpm, torque] points");
+        }
+        for pair in e.torque_curve.windows(2) {
+            if !(pair[1][0] > pair[0][0]) {
+                return invalid("engine.torque_curve rpm values must increase");
+            }
+        }
+        for point in &e.torque_curve {
+            non_negative("engine.torque_curve torque", point[1])?;
+        }
+        non_negative("engine.engine_brake_nm", e.engine_brake_nm)?;
+        non_negative(
+            "engine.engine_brake_nm_per_krpm",
+            e.engine_brake_nm_per_krpm,
+        )?;
+        if !(e.driveline_efficiency > 0.0 && e.driveline_efficiency <= 1.0) {
+            return invalid("engine.driveline_efficiency must be in (0, 1]");
+        }
+
+        let g = &self.gearbox;
+        if g.ratios.is_empty() {
+            return invalid("gearbox.ratios needs at least one gear");
+        }
+        for ratio in &g.ratios {
+            positive("gearbox.ratios", *ratio)?;
+        }
+        positive("gearbox.reverse", g.reverse)?;
+        positive("gearbox.final_drive", g.final_drive)?;
+        non_negative("gearbox.shift_time_s", g.shift_time_s)?;
+        for i in 0..2 {
+            if !(g.auto_down_rpm[i] < g.auto_up_rpm[i]) {
+                return invalid("gearbox.auto_down_rpm must stay below auto_up_rpm");
+            }
+        }
+
+        let s = &self.steering;
+        positive("steering.max_angle_deg", s.max_angle_deg)?;
+        positive("steering.high_speed_angle_deg", s.high_speed_angle_deg)?;
+        positive("steering.high_speed_kmh", s.high_speed_kmh)?;
+        positive("steering.rate", s.rate)?;
+        positive("steering.return_rate", s.return_rate)?;
+
+        let t = &self.tire;
+        positive("tire.friction", t.friction)?;
+        positive("tire.peak_slip_ratio", t.peak_slip_ratio)?;
+        if !(t.peak_slip_angle_deg > 0.0 && t.peak_slip_angle_deg < 45.0) {
+            return invalid("tire.peak_slip_angle_deg must be in (0, 45)");
+        }
+        if !(t.shape > 1.0 && t.shape < 2.0) {
+            return invalid("tire.shape must be in (1, 2)");
+        }
+        if !(t.load_sensitivity >= 0.0 && t.load_sensitivity < 1.0) {
+            return invalid("tire.load_sensitivity must be in [0, 1)");
+        }
+        positive("tire.relaxation_length_m", t.relaxation_length_m)?;
+
+        for (name, axle) in [("front", &self.front), ("rear", &self.rear)] {
+            positive(&format!("{name}.half_track_m"), axle.half_track_m)?;
+            positive(&format!("{name}.radius_m"), axle.radius_m)?;
+            positive(
+                &format!("{name}.wheel_inertia_kg_m2"),
+                axle.wheel_inertia_kg_m2,
+            )?;
+            non_negative(&format!("{name}.brake_nm"), axle.brake_nm)?;
+            non_negative(&format!("{name}.handbrake_nm"), axle.handbrake_nm)?;
+            positive(&format!("{name}.ride_frequency_hz"), axle.ride_frequency_hz)?;
+            non_negative(&format!("{name}.damping_bump"), axle.damping_bump)?;
+            non_negative(&format!("{name}.damping_rebound"), axle.damping_rebound)?;
+            positive(&format!("{name}.bump_travel_m"), axle.bump_travel_m)?;
+            non_negative(&format!("{name}.anti_roll_n_per_m"), axle.anti_roll_n_per_m)?;
+            finite_all(&format!("{name}.z_m"), &[axle.z_m])?;
+        }
+        if !(self.front.z_m < self.rear.z_m) {
+            return invalid("front.z_m must be ahead (more negative) than rear.z_m");
+        }
+        let com_z = self.center_of_mass[2];
+        if !(com_z > self.front.z_m && com_z < self.rear.z_m) {
+            return invalid("center_of_mass z must sit between the axles");
+        }
+        if !(self.front.driven || self.rear.driven) {
+            return invalid("at least one axle must be driven");
+        }
+        Ok(())
+    }
+
+    /// Static load on one wheel of each axle, N: (front, rear).
+    pub fn static_wheel_loads(&self) -> (f32, f32) {
+        let wheelbase = self.rear.z_m - self.front.z_m;
+        let front_share = (self.rear.z_m - self.center_of_mass[2]) / wheelbase;
+        let weight = self.mass_kg * GRAVITY;
+        (
+            weight * front_share * 0.5,
+            weight * (1.0 - front_share) * 0.5,
+        )
+    }
+
+    /// The four wheels, in [`WHEEL_COUNT`] order.
+    pub fn wheels(&self) -> [WheelSetup; WHEEL_COUNT] {
+        let (front_load, rear_load) = self.static_wheel_loads();
+        let make = |axle: &AxleSpec, load: f32, is_left: bool| {
+            let corner_mass = load / GRAVITY;
+            let omega = core::f32::consts::TAU * axle.ride_frequency_hz;
+            let spring = corner_mass * omega * omega;
+            let static_compression = load / spring;
+            let critical = 2.0 * (spring * corner_mass).sqrt();
+            let x = if is_left {
+                -axle.half_track_m
+            } else {
+                axle.half_track_m
+            };
+            let rest_center = Vec3::new(x, axle.radius_m, axle.z_m);
+            WheelSetup {
+                rest_center,
+                ray_origin: rest_center + UP * axle.bump_travel_m,
+                ray_length: axle.bump_travel_m + static_compression + axle.radius_m,
+                radius: axle.radius_m,
+                inertia: axle.wheel_inertia_kg_m2,
+                driven: axle.driven,
+                steered: axle.steered,
+                brake_nm: axle.brake_nm,
+                handbrake_nm: axle.handbrake_nm,
+                spring,
+                static_compression,
+                bump_travel: axle.bump_travel_m,
+                damper_bump: critical * axle.damping_bump,
+                damper_rebound: critical * axle.damping_rebound,
+                anti_roll: axle.anti_roll_n_per_m,
+                static_load: load,
+                is_left,
+            }
+        };
+        [
+            make(&self.front, front_load, true),
+            make(&self.front, front_load, false),
+            make(&self.rear, rear_load, true),
+            make(&self.rear, rear_load, false),
+        ]
+    }
+}
+
+fn invalid(message: &str) -> Result<(), SpecError> {
+    Err(SpecError::Invalid(message.to_owned()))
+}
+
+fn positive(name: &str, value: f32) -> Result<(), SpecError> {
+    if value.is_finite() && value > 0.0 {
+        Ok(())
+    } else {
+        Err(SpecError::Invalid(format!(
+            "{name} must be a positive number, got {value}"
+        )))
+    }
+}
+
+fn non_negative(name: &str, value: f32) -> Result<(), SpecError> {
+    if value.is_finite() && value >= 0.0 {
+        Ok(())
+    } else {
+        Err(SpecError::Invalid(format!(
+            "{name} must be zero or more, got {value}"
+        )))
+    }
+}
+
+fn finite_all(name: &str, values: &[f32]) -> Result<(), SpecError> {
+    if values.iter().all(|v| v.is_finite()) {
+        Ok(())
+    } else {
+        Err(SpecError::Invalid(format!("{name} must be finite numbers")))
+    }
+}

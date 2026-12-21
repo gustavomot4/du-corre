@@ -3,6 +3,11 @@
 //! This is the only crate that knows about Godot. It converts engine types to
 //! core types and back, and keeps game logic out of the engine side.
 
+mod car;
+mod input;
+
+pub use car::DcCar;
+
 use dc_core::frame::Vec3;
 use dc_core::test_drive::{StepError, TestDrive};
 use godot::classes::Input;

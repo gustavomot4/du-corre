@@ -114,3 +114,13 @@ jobs:
           cat smoke.log
           grep -q '^OK: ' smoke.log || { echo "smoke test did not print OK"; exit 1; }
           exit "$status"
+
+      # Drives the hatch on the test track through Jolt and the Rust model.
+      # --fixed-fps runs one physics step per frame, faster than real time.
+      - name: Drive test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/drive.log" --script res://tests/drive.gd || status=$?
+          cat drive.log
+          grep -q '^OK: ' drive.log || { echo "drive test did not print OK"; exit 1; }
+          exit "$status"

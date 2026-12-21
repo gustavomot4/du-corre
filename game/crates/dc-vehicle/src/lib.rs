@@ -1,15 +1,18 @@
-//! Vehicle model of Du Corre.
+//! Vehicle model of Du Corre: engine, gearbox, brakes, suspension and tyres.
 //!
-//! The real model (engine, gearbox, tyres, suspension) arrives in phase 1.
-//! The crate exists now so the workspace layout and the dependency on
-//! `dc-core` are fixed before any vehicle code depends on them.
+//! The model is a pure step function (controls and wheel contacts in, forces
+//! out), so it runs and is tested without Godot. Collision and the rigid body
+//! stay with the engine's physics (Jolt); `dc-bridge` casts the wheel rays and
+//! applies the forces. See `docs/arquitetura.md`, "Física do carro".
+
+pub mod powertrain;
+pub mod spec;
+pub mod tire;
+pub mod vehicle;
 
 pub use dc_core::frame;
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn shares_the_core_frame() {
-        assert_eq!(super::frame::FORWARD.z, -1.0);
-    }
-}
+pub use powertrain::{Controls, ShiftMode};
+pub use spec::{SpecError, VehicleSpec, WHEEL_COUNT};
+pub use vehicle::{
+    AppliedForce, StepError, StepOutput, Telemetry, Vehicle, WheelContact, WheelPose, WheelRay,
+};

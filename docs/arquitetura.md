@@ -1,6 +1,6 @@
 # Arquitetura
 
-> Fase 0 em código: `dc-core`, `dc-vehicle` e `dc-bridge` existem (D-039). As outras crates da tabela continuam propostas e entram na sua fase.
+> Em código: `dc-core`, `dc-vehicle` (modelo do carro da fase 1) e `dc-bridge` (D-039). As outras crates da tabela continuam propostas e entram na sua fase.
 
 ## Visão geral em camadas
 
@@ -78,11 +78,11 @@ Escrever menos código é usar o que já existe e é bom. Cada biblioteca entra 
 |---|---|---|---|
 | `dc-bridge` | gdext | Ponte com o Godot 4 | 0 |
 | Godot | Jolt (embutido) | Colisão e corpos rígidos | 1 |
-| Godot | G.U.I.D.E | Controle, teclado e troca de teclas | 1 |
-| Godot | gdUnit4 | Testes de cena | 1 |
-| Godot | godot-road-generator | Pista de teste | 1 |
+| Godot | G.U.I.D.E | Troca de teclas no menu | quando houver menu de controles; a fase 1 usa o `InputMap` do Godot |
+| Godot | gdUnit4 | Testes de cena | adiado; a fase 1 testa por scripts sem janela (`tests/*.gd`) |
+| Godot | godot-road-generator | Pistas com curvas | adiado; a pista da fase 1 é plana, desenhada em shader |
 | Godot | Sky3D | Dia, noite e atmosfera | 2 |
-| `dc-core` | serde, toml | Ler `dados/` e salvar o jogo | 1 |
+| `dc-vehicle` (depois `dc-core`) | serde, toml | Ler `game/data/` e, depois, salvar o jogo | 1 |
 | `dc-core` | tracy (rust_tracy_client) | Medir cada passo no benchmark | 1 |
 | `tools/osm-import` | osmpbf, osm2streets, geo, rstar | Ler o OpenStreetMap, gerar ruas, recortar e indexar por bloco | 2 |
 | `tools/osm-import` | meshopt-rs, gltf | Gerar LOD e HLOD dos blocos e gravar em glTF | 2 |
@@ -106,6 +106,8 @@ Escrever menos código é usar o que já existe e é bom. Cada biblioteca entra 
 - Ajudas (ABS, controle de tração, estabilidade) são camadas opcionais sobre os comandos.
 
 O núcleo fica como função pura (entrada → forças), testável sem o Godot, enquanto colisão com o mundo fica com o Jolt, que já é bom nisso.
+
+Como está na fase 1: o raio de cada roda sai do topo do curso da suspensão; a mola fica solta no fim do curso e tem a carga estática no meio dele; a força vertical age ao longo do eixo +Y do carro e as do pneu no plano da roda, no ponto de contato. O pneu guarda a deformação da carcaça (comprimento de relaxação de 0,30 m), o que mantém o carro parado sem atrito artificial. O motor não tem inércia própria: com a embreagem fechada, o giro sai das rodas motrizes. O câmbio automático decide pela velocidade do carro, não pelo giro das rodas, para não trocar de marcha quando a roda patina. O amortecimento padrão do Godot fica zerado no `DcCar`, porque o modelo já tem arrasto e resistência ao rolamento.
 
 ## Peças e modificação
 

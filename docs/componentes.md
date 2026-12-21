@@ -13,17 +13,23 @@ Fase 0 em código. O que já existe:
 | `frame` | `game/crates/dc-core/src/frame.rs` | Contrato de eixos e unidades: `Vec3`, `UP` (+Y), `FORWARD` (−Z), `RIGHT` (+X), metros. Todo transform do jogo segue isto | pronto |
 | `TestDrive` | `game/crates/dc-core/src/test_drive.rs` | Movimento cinemático de teste: acelerador e direção limitados a ±1, direção positiva vira à esquerda, erro tipado para passo de tempo inválido. Substituído pelo `Vehicle` na fase 1 | protótipo |
 | `DcTestCube` | `game/crates/dc-bridge/src/lib.rs` | Nó `Node3D` em Rust que dirige com as setas; `drive(dt, acelerador, direção)` para testes | protótipo |
+| `Vehicle` | `game/crates/dc-vehicle/src/vehicle.rs` | Um modelo de carro para todos: comandos e contatos das rodas entram, forças no referencial do carro saem. Suspensão com barra estabilizadora, pneus e transmissão em 4 subpassos (480 Hz) | existe (fase 1) |
+| `VehicleSpec` | `game/crates/dc-vehicle/src/spec.rs` e `game/data/cars/*.toml` | Ficha do carro em TOML, validada ao carregar; deriva molas, amortecedores e cargas por roda da frequência e do centro de massa | existe (fase 1) |
+| Pneu | `game/crates/dc-vehicle/src/tire.rs` | Fórmula mágica simplificada com escorregamento combinado e comprimento de relaxação (o carro parado fica parado sem caso especial) | existe (fase 1) |
+| Motor e câmbio | `game/crates/dc-vehicle/src/powertrain.rs` | Curva de torque, freio-motor, embreagem automática na saída, câmbio automático pela velocidade da rua ou manual, ré pelo freio com o carro parado | existe (fase 1) |
+| `DcCar` | `game/crates/dc-bridge/src/car.rs` | `RigidBody3D` em Rust: raio por roda, aplica as forças no Jolt, posiciona `WheelFL`…`WheelRR`; `set_controls`, `speed_kmh`, `rpm`, `gear_label`, `reset_car` | existe (fase 1) |
+| Comandos de direção | `game/crates/dc-bridge/src/input.rs` | Ações `dc_*` de teclado e controle, criadas só se o projeto não as tiver | existe (fase 1) |
+| Pista de teste | `game/godot/tracks/test_track.tscn` | Piso de 3 km com grade de 1 e 10 m, reta e círculo de 60 m em shader | existe (fase 1) |
+| Câmera de perseguição | `game/godot/camera/chase_camera.gd` | Segue a transformação interpolada do carro, abre o campo de visão com a velocidade e troca para a `HoodCamera` | existe (fase 1) |
+| Teste de direção | `game/godot/tests/drive.gd` | Dirige o hatch sem janela e confere repouso, 0 a 100, frenagem reta e curva | existe (fase 1) |
 | Teste da ponte | `game/godot/tests/smoke.gd` | Carrega a extensão sem janela e confere frente, curva e recusa de passo inválido; usado pelo CI | pronto |
 
 Os componentes previstos, para que ninguém crie um segundo com outro nome:
 
 | Componente | Onde vai ficar | O que faz | Estado |
 |---|---|---|---|
-| `Vehicle` | `game/crates/dc-vehicle` | Um modelo de carro para todos: jogador, trânsito e polícia | planejado (fase 1) |
-| `Driver` | `game/crates/dc-vehicle` | Quem dirige o carro: entrada do jogador, IA de trânsito ou de perseguição. Troca o piloto, o carro é o mesmo | planejado (fase 1) |
-| `DcCar` | `game/crates/dc-bridge` | Nó do Godot que liga um `Vehicle` à cena e à física | planejado (fase 1) |
-| `car.tscn` | `game/godot/vehicle/` | Cena base de qualquer carro: corpo, quatro `wheel.tscn`, luzes, som | planejado (fase 1) |
-| `wheel.tscn` | `game/godot/vehicle/` | Uma roda com raycast e malha; reusada quatro vezes por carro | planejado (fase 1) |
+| `Driver` | `game/crates/dc-vehicle` | Quem dirige o carro: entrada do jogador, IA de trânsito ou de perseguição. Troca o piloto, o carro é o mesmo. Hoje o `DcCar` lê o teclado ou recebe `set_controls` | planejado (fase 1) |
+| `car.tscn` | `game/godot/cars/` | Cena base de qualquer carro: corpo, quatro rodas, luzes, som. Hoje há só o [hatch de teste](../game/godot/cars/test_hatch.tscn) | planejado (fase 1) |
 | Tema do Godot | `game/godot/shared/theme/` | Cores, letras e tamanhos da interface, gerados do `art/brand/DESIGN.md` | planejado (fase 0) |
 | `menu_list.tscn` | `game/godot/shared/ui/` | Lista de menu navegável por controle e teclado, com a faixa de seleção da marca | planejado |
 | Peça | `dados/parts/*.toml` | Uma peça é dado, não código: encaixe, modificadores, visual | planejado (fase 3) |

@@ -1,0 +1,349 @@
+//! `DcCar`: a Godot rigid body driven by the `dc-vehicle` model.
+//!
+//! Each physics step the node casts one ray per wheel, hands the contacts and
+//! the body velocity to the model, applies the forces it returns and poses
+//! the wheel nodes. Jolt keeps collisions and the rigid body; the car's
+//! behaviour lives in Rust (docs/arquitetura.md, "Física do carro").
+
+use dc_core::frame::Vec3;
+use dc_vehicle::{Controls, ShiftMode, Vehicle, VehicleSpec, WHEEL_COUNT, WheelContact};
+use godot::classes::rigid_body_3d::{CenterOfMassMode, DampMode};
+use godot::classes::{
+    FileAccess, IRigidBody3D, Input, Node3D, Object, PhysicsRayQueryParameters3D, RigidBody3D,
+};
+use godot::prelude::*;
+
+use crate::input;
+
+/// Built-in car, so the game and the CI run without reading files outside
+/// the Godot project.
+const DEFAULT_SPEC: &str = include_str!("../../../data/cars/hatch.toml");
+
+/// Wheel nodes the car looks for among its children, in model order.
+const WHEEL_NODES: [&str; WHEEL_COUNT] = ["WheelFL", "WheelFR", "WheelRL", "WheelRR"];
+
+/// Collider metadata key for surface grip (1 = dry asphalt).
+const GRIP_META: &str = "dc_grip";
+
+#[derive(GodotClass)]
+#[class(init, base = RigidBody3D)]
+pub struct DcCar {
+    /// Reads the keyboard and controller. Turn off for AI or tests, which
+    /// call `set_controls` instead.
+    #[export]
+    #[init(val = true)]
+    player_controlled: bool,
+    /// Vehicle TOML (`res://` or absolute path). Empty uses the built-in
+    /// hatch.
+    #[export]
+    spec_path: GString,
+    vehicle: Option<Vehicle>,
+    controls: Controls,
+    wheels: [Option<Gd<Node3D>>; WHEEL_COUNT],
+    base: Base<RigidBody3D>,
+}
+
+#[godot_api]
+impl IRigidBody3D for DcCar {
+    fn ready(&mut self) {
+        input::ensure_actions();
+        let text = if self.spec_path.is_empty() {
+            GString::from(DEFAULT_SPEC)
+        } else {
+            FileAccess::get_file_as_string(&self.spec_path)
+        };
+        let spec = match VehicleSpec::from_toml(&text.to_string()) {
+            Ok(spec) => spec,
+            Err(error) => {
+                godot_error!("DcCar: {}: {error}", self.describe_spec());
+                return;
+            }
+        };
+        self.configure_body(&spec);
+        let vehicle = Vehicle::new(spec);
+        let base = self.base().clone();
+        for (slot, name) in self.wheels.iter_mut().zip(WHEEL_NODES) {
+            *slot = base
+                .get_node_or_null(name)
+                .and_then(|n| n.try_cast::<Node3D>().ok());
+        }
+        if self.wheels.iter().any(Option::is_none) {
+            godot_warn!("DcCar: missing wheel nodes; expected children {WHEEL_NODES:?}");
+        }
+        self.vehicle = Some(vehicle);
+        self.pose_wheels();
+    }
+
+    fn physics_process(&mut self, delta: f64) {
+        if self.vehicle.is_none() {
+            return;
+        }
+        let controls = if self.player_controlled {
+            let pad = Input::singleton();
+            if pad.is_action_just_pressed(input::RESET) {
+                self.reset_car();
+                return;
+            }
+            read_player_controls()
+        } else {
+            self.controls
+        };
+        self.step(&controls, delta as f32);
+        // One-shot buttons from `set_controls` count for a single step.
+        self.controls.shift_up = false;
+        self.controls.shift_down = false;
+        self.controls.toggle_shift_mode = false;
+    }
+}
+
+#[godot_api]
+impl DcCar {
+    /// Controls for AI and tests (ignored while `player_controlled`).
+    #[func]
+    fn set_controls(&mut self, throttle: f64, brake: f64, steer: f64, handbrake: f64) {
+        self.controls = Controls {
+            throttle: throttle as f32,
+            brake: brake as f32,
+            steer: steer as f32,
+            handbrake: handbrake as f32,
+            ..self.controls
+        };
+    }
+
+    /// Requests a gear change on the next step: +1 up, -1 down.
+    #[func]
+    fn shift(&mut self, direction: i64) {
+        self.controls.shift_up = direction > 0;
+        self.controls.shift_down = direction < 0;
+    }
+
+    /// Puts the car back on its wheels where it is, stopped, facing the way it
+    /// was heading.
+    #[func]
+    fn reset_car(&mut self) {
+        let transform = self.base().get_global_transform();
+        let forward = -transform.basis.col_c();
+        let heading = (-forward.x).atan2(-forward.z);
+        let basis = Basis::from_euler(EulerOrder::YXZ, Vector3::new(0.0, heading, 0.0));
+        let origin = transform.origin + Vector3::UP * 0.5;
+        let mut base = self.base_mut();
+        base.set_global_transform(Transform3D::new(basis, origin));
+        base.set_linear_velocity(Vector3::ZERO);
+        base.set_angular_velocity(Vector3::ZERO);
+        // A teleport, not motion: do not blend from the old pose.
+        base.reset_physics_interpolation();
+        drop(base);
+        if let Some(vehicle) = self.vehicle.as_mut() {
+            vehicle.reset();
+        }
+    }
+
+    /// Forward speed in km/h, negative when reversing.
+    #[func]
+    fn speed_kmh(&self) -> f64 {
+        self.telemetry()
+            .map_or(0.0, |t| f64::from(t.forward_speed * 3.6))
+    }
+
+    #[func]
+    fn rpm(&self) -> f64 {
+        self.telemetry().map_or(0.0, |t| f64::from(t.rpm))
+    }
+
+    /// Current gear: -1 reverse, 0 neutral, 1.. forward.
+    #[func]
+    fn gear(&self) -> i64 {
+        self.telemetry().map_or(0, |t| i64::from(t.gear))
+    }
+
+    /// Gear as shown to the player: R, N, 1, 2...
+    #[func]
+    fn gear_label(&self) -> GString {
+        match self.gear() {
+            g if g < 0 => "R".into(),
+            0 => "N".into(),
+            g => GString::from(g.to_string().as_str()),
+        }
+    }
+
+    #[func]
+    fn is_automatic(&self) -> bool {
+        self.telemetry()
+            .is_none_or(|t| t.mode == ShiftMode::Automatic)
+    }
+
+    /// Wheels touching the ground.
+    #[func]
+    fn wheels_in_contact(&self) -> i64 {
+        self.vehicle.as_ref().map_or(0, |v| {
+            v.wheel_poses().iter().filter(|p| p.in_contact).count() as i64
+        })
+    }
+
+    /// Highest tyre slip over the grip peak (above 1 a tyre is sliding).
+    #[func]
+    fn max_slip(&self) -> f64 {
+        self.vehicle.as_ref().map_or(0.0, |v| {
+            f64::from(v.wheel_poses().iter().map(|p| p.slip).fold(0.0, f32::max))
+        })
+    }
+
+    /// True once the vehicle data loaded and the car is simulating.
+    #[func]
+    fn is_ready_to_drive(&self) -> bool {
+        self.vehicle.is_some()
+    }
+}
+
+impl DcCar {
+    fn describe_spec(&self) -> String {
+        if self.spec_path.is_empty() {
+            "built-in hatch".to_owned()
+        } else {
+            self.spec_path.to_string()
+        }
+    }
+
+    fn telemetry(&self) -> Option<&dc_vehicle::Telemetry> {
+        self.vehicle.as_ref().map(Vehicle::telemetry)
+    }
+
+    fn configure_body(&mut self, spec: &VehicleSpec) {
+        let com = to_godot(spec.center_of_mass());
+        let [ix, iy, iz] = spec.inertia_kg_m2;
+        let mut base = self.base_mut();
+        base.set_mass(spec.mass_kg);
+        base.set_center_of_mass_mode(CenterOfMassMode::CUSTOM);
+        base.set_center_of_mass(com);
+        base.set_inertia(Vector3::new(ix, iy, iz));
+        // A parked car must keep reacting to its springs and to hits.
+        base.set_can_sleep(false);
+        // The model already has drag and rolling resistance; Godot's default
+        // damping would act as a hidden brake on top of them.
+        base.set_linear_damp_mode(DampMode::REPLACE);
+        base.set_linear_damp(0.0);
+        base.set_angular_damp_mode(DampMode::REPLACE);
+        base.set_angular_damp(0.0);
+    }
+
+    fn step(&mut self, controls: &Controls, dt_s: f32) {
+        let transform = self.base().get_global_transform();
+        let basis = transform.basis;
+        let to_local = basis.transposed();
+        let linear = self.base().get_linear_velocity();
+        let angular = self.base().get_angular_velocity();
+        let Some(vehicle) = self.vehicle.as_ref() else {
+            return;
+        };
+        let com_global = transform * to_godot(vehicle.spec().center_of_mass());
+        let rays = vehicle.wheel_rays();
+
+        let Some(mut space) = self
+            .base()
+            .get_world_3d()
+            .and_then(|world| world.get_direct_space_state())
+        else {
+            return;
+        };
+        let mut exclude = Array::<Rid>::new();
+        exclude.push(self.base().get_rid());
+
+        let down = -basis.col_b();
+        let mut contacts = [WheelContact::AIRBORNE; WHEEL_COUNT];
+        for (contact, ray) in contacts.iter_mut().zip(rays) {
+            let from = transform * to_godot(ray.origin);
+            let to = from + down * ray.length;
+            let Some(mut query) = PhysicsRayQueryParameters3D::create(from, to) else {
+                continue;
+            };
+            query.set_exclude(&exclude);
+            let hit = space.intersect_ray(&query);
+            let Some(position) = hit.get("position").and_then(|v| v.try_to::<Vector3>().ok())
+            else {
+                continue;
+            };
+            let point_velocity = linear + angular.cross(position - com_global);
+            *contact = WheelContact {
+                hit: true,
+                distance: (position - from).length(),
+                velocity: to_core(to_local * point_velocity),
+                grip: hit
+                    .get("collider")
+                    .and_then(|v| v.try_to::<Gd<Object>>().ok())
+                    .map_or(1.0, |collider| surface_grip(&collider)),
+            };
+        }
+
+        let body_velocity = to_core(to_local * linear);
+        let Some(vehicle) = self.vehicle.as_mut() else {
+            return;
+        };
+        let output = match vehicle.step(controls, body_velocity, &contacts, dt_s) {
+            Ok(output) => output,
+            Err(error) => {
+                godot_error!("DcCar: step rejected: {error}");
+                return;
+            }
+        };
+
+        let mut base = self.base_mut();
+        for applied in output.wheels.iter().chain(std::iter::once(&output.drag)) {
+            if applied.force == Vec3::ZERO {
+                continue;
+            }
+            let force = basis * to_godot(applied.force);
+            let offset = basis * to_godot(applied.point);
+            base.apply_force_ex(force).position(offset).done();
+        }
+        drop(base);
+        self.pose_wheels();
+    }
+
+    fn pose_wheels(&mut self) {
+        let Some(vehicle) = self.vehicle.as_ref() else {
+            return;
+        };
+        let poses = *vehicle.wheel_poses();
+        for (node, pose) in self.wheels.iter_mut().zip(poses) {
+            let Some(node) = node.as_mut() else {
+                continue;
+            };
+            // Spin around the axle (X) first, then steer around Y.
+            let basis = Basis::from_euler(
+                EulerOrder::YXZ,
+                Vector3::new(-pose.spin_rad, pose.steer_rad, 0.0),
+            );
+            node.set_transform(Transform3D::new(basis, to_godot(pose.center)));
+        }
+    }
+}
+
+fn read_player_controls() -> Controls {
+    let pad = Input::singleton();
+    Controls {
+        throttle: pad.get_action_strength(input::THROTTLE),
+        brake: pad.get_action_strength(input::BRAKE),
+        steer: pad.get_action_strength(input::STEER_LEFT)
+            - pad.get_action_strength(input::STEER_RIGHT),
+        handbrake: pad.get_action_strength(input::HANDBRAKE),
+        shift_up: pad.is_action_just_pressed(input::SHIFT_UP),
+        shift_down: pad.is_action_just_pressed(input::SHIFT_DOWN),
+        toggle_shift_mode: pad.is_action_just_pressed(input::SHIFT_MODE),
+    }
+}
+
+fn surface_grip(collider: &Gd<Object>) -> f32 {
+    if collider.has_meta(GRIP_META) {
+        collider.get_meta(GRIP_META).try_to::<f32>().unwrap_or(1.0)
+    } else {
+        1.0
+    }
+}
+
+fn to_godot(v: Vec3) -> Vector3 {
+    Vector3::new(v.x, v.y, v.z)
+}
+
+fn to_core(v: Vector3) -> Vec3 {
+    Vec3::new(v.x, v.y, v.z)
+}

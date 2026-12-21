@@ -1,0 +1,96 @@
+# Hatch de teste da fase 1. Carro fictício (D-014), com números de um hatch
+# 1.6 8V brasileiro dos anos 1990: cerca de 95 cv, 950 kg, tração dianteira.
+#
+# Unidades: metros, quilos, newtons, segundos, rpm. Ângulos em graus só onde o
+# nome termina em _deg. Eixos do carro (dc-core::frame): origem no chão entre
+# os eixos, +Y para cima, -Z para a frente, +X para a direita.
+
+name = "Hatch 03"
+mass_kg = 950.0
+# Centro de massa: 61 % do peso na dianteira, a 0,48 m do chão.
+center_of_mass = [0.0, 0.48, -0.27]
+# Inércia em torno de X (arfagem), Y (guinada) e Z (rolagem).
+inertia_kg_m2 = [1150.0, 1350.0, 380.0]
+# Cd × área frontal (0,34 × 1,9 m²).
+drag_area_m2 = 0.65
+rolling_resistance = 0.012
+
+[engine]
+idle_rpm = 850.0
+redline_rpm = 6300.0
+# Giro que a embreagem automática segura ao sair com o pé no fundo.
+launch_rpm = 2800.0
+# Pares [rpm, torque em N·m] com o acelerador no fundo.
+torque_curve = [
+    [1000.0, 95.0],
+    [2000.0, 118.0],
+    [3000.0, 128.0],
+    [4000.0, 132.0],
+    [5000.0, 128.0],
+    [5600.0, 119.0],
+    [6300.0, 100.0],
+]
+# Freio-motor sem acelerador: N·m fixo mais N·m a cada 1000 rpm.
+engine_brake_nm = 12.0
+engine_brake_nm_per_krpm = 5.0
+driveline_efficiency = 0.9
+
+[gearbox]
+ratios = [3.45, 1.94, 1.29, 0.97, 0.80]
+reverse = 3.33
+final_drive = 4.07
+shift_time_s = 0.22
+# Câmbio automático: giro de troca com o acelerador solto e no fundo.
+auto_up_rpm = [2700.0, 6000.0]
+auto_down_rpm = [1200.0, 3100.0]
+
+[steering]
+max_angle_deg = 33.0
+# Esterço máximo cai até este valor na velocidade abaixo, para o carro não
+# virar de lado com um toque no teclado em alta.
+high_speed_angle_deg = 6.0
+high_speed_kmh = 150.0
+# Unidades de esterço por segundo (1 = batente).
+rate = 2.6
+return_rate = 4.0
+
+[tire]
+friction = 1.05
+peak_slip_ratio = 0.10
+peak_slip_angle_deg = 7.0
+# Forma da curva: maior que 1 faz a força cair depois do pico (derrapagem).
+shape = 1.45
+load_sensitivity = 0.12
+relaxation_length_m = 0.30
+
+[front]
+half_track_m = 0.70
+z_m = -1.235
+radius_m = 0.288
+wheel_inertia_kg_m2 = 1.0
+driven = true
+steered = true
+brake_nm = 1100.0
+handbrake_nm = 0.0
+ride_frequency_hz = 1.7
+damping_bump = 0.30
+damping_rebound = 0.50
+bump_travel_m = 0.08
+anti_roll_n_per_m = 14000.0
+
+[rear]
+half_track_m = 0.69
+z_m = 1.235
+radius_m = 0.288
+wheel_inertia_kg_m2 = 0.9
+driven = false
+steered = false
+# Traseiro fraco de propósito: na frenagem forte o peso vai para a frente e
+# a traseira travaria primeiro.
+brake_nm = 270.0
+handbrake_nm = 1400.0
+ride_frequency_hz = 1.9
+damping_bump = 0.30
+damping_rebound = 0.50
+bump_travel_m = 0.08
+anti_roll_n_per_m = 9000.0

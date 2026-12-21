@@ -11,6 +11,9 @@ repository = "https://github.com/gustavomot4/du-corre"
 [workspace.dependencies]
 godot = "=0.5.6"
 dc-core = { path = "crates/dc-core" }
+dc-vehicle = { path = "crates/dc-vehicle" }
+serde = { version = "1.0.230", features = ["derive"] }
+toml = "1.2.3"
 
 [workspace.lints.clippy]
 unwrap_used = "deny"
