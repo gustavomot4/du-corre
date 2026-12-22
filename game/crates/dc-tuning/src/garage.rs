@@ -1,7 +1,7 @@
 //! The garage as a screen sees it: what is on the car, what could be, and what
 //! would change.
 
-use dc_vehicle::{SpecError, VehicleSpec};
+use dc_vehicle::{Damage, SpecError, VehicleSpec};
 
 use crate::catalog::Catalog;
 use crate::figures::Figures;
@@ -71,6 +71,15 @@ impl Garage {
 
     pub fn set_paint(&mut self, id: &str) {
         self.setup.paint = Paint::find(id).id.to_owned();
+    }
+
+    pub fn damage(&self) -> &Damage {
+        &self.setup.damage
+    }
+
+    /// The car came back like this, or left the workshop like this.
+    pub fn set_damage(&mut self, damage: Damage) {
+        self.setup.damage = damage;
     }
 
     /// The car with everything that is on it.

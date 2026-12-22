@@ -4,11 +4,13 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use dc_tuning::{Paint, Part, Setup};
+use dc_vehicle::Damage;
 use serde::{Deserialize, Serialize};
 
 use crate::chance::{draw, pick};
 use crate::delivery::{Cargo, DeliveryOffer, Receipt, Trip};
 use crate::dispatch::Course;
+use crate::money::round_to_real;
 use crate::race::{RaceOffer, Rival};
 use crate::track_day::{Medal, TrackDay};
 
@@ -41,6 +43,10 @@ const STANDING_MOST: f64 = 0.5;
 const PAINT_CENTS: i64 = 25_000;
 const LOSS_RESPECT: u32 = 4;
 
+/// What the workshop charges to open the bonnet, and for a car in ruins.
+const MECHANIC_CENTS: (f64, f64) = (3_000.0, 45_000.0);
+const PANEL_BEATER_CENTS: (f64, f64) = (2_000.0, 40_000.0);
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CareerError(pub(crate) String);
 
@@ -51,6 +57,15 @@ impl fmt::Display for CareerError {
 }
 
 impl std::error::Error for CareerError {}
+
+/// The two jobs a workshop does on a crashed car.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Repair {
+    /// Engine, steering and suspension.
+    Mechanical,
+    /// Panels, lamps and glass.
+    Bodywork,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Period {
@@ -229,6 +244,23 @@ impl Career {
         done
     }
 
+    /// The price of a repair, in whole reais; zero if there is nothing to do.
+    pub fn repair_cents(damage: &Damage, repair: Repair) -> i64 {
+        let (harm, (least, most)) = match repair {
+            Repair::Mechanical => (damage.mechanical(), MECHANIC_CENTS),
+            Repair::Bodywork => (damage.bodywork(), PANEL_BEATER_CENTS),
+        };
+        if harm <= 0.0 {
+            return 0;
+        }
+        round_to_real(least + (most - least) * f64::from(harm))
+    }
+
+    /// Pays for a repair. Doing it is up to who has the car.
+    pub fn pay_repair(&mut self, damage: &Damage, repair: Repair) -> Purchase {
+        self.pay(Self::repair_cents(damage, repair))
+    }
+
     fn pay(&mut self, cents: i64) -> Purchase {
         if cents > self.balance_cents {
             return Purchase::Short(cents - self.balance_cents);
@@ -401,7 +433,56 @@ fn upgrade(table: &mut toml::Table, steps: &[fn(&mut toml::Table)]) -> Result<()
 
 #[cfg(test)]
 mod tests {
+    use dc_vehicle::Hit;
+    use dc_vehicle::frame::Vec3;
+
     use super::*;
+
+    #[test]
+    fn repairs_cost_what_was_broken() {
+        let mut damage = Damage::default();
+        assert_eq!(Career::repair_cents(&damage, Repair::Bodywork), 0);
+        let mut bump = |speed_mps: f32| {
+            damage.take(
+                &Hit {
+                    point: Vec3::new(0.0, 0.5, -2.05),
+                    half: Vec3::ZERO,
+                    push: Vec3::new(0.0, 0.0, 1.0),
+                    speed_mps,
+                    scrape_mps: 0.0,
+                },
+                false,
+            );
+            [Repair::Mechanical, Repair::Bodywork].map(|r| Career::repair_cents(&damage, r))
+        };
+        let knock = bump(3.0);
+        let crash = bump(14.0);
+        // A knock in the traffic costs less than a delivery pays.
+        assert!(
+            knock.iter().all(|c| (2_000..6_000).contains(c)),
+            "{knock:?}"
+        );
+        assert!(
+            crash[0] > knock[0] * 2 && crash[1] > knock[1] * 2,
+            "{crash:?}"
+        );
+        assert!(crash.iter().all(|c| c % 100 == 0 && *c <= 45_000));
+
+        let mut life = Career::default();
+        assert_eq!(life.balance_cents(), START_CENTS);
+        assert_eq!(
+            life.pay_repair(&damage, Repair::Bodywork),
+            life_after(crash[1])
+        );
+    }
+
+    fn life_after(price: i64) -> Purchase {
+        if price > START_CENTS {
+            Purchase::Short(price - START_CENTS)
+        } else {
+            Purchase::Bought
+        }
+    }
 
     #[test]
     fn older_saves_are_upgraded_one_step_at_a_time() {

@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use dc_vehicle::Damage;
 use serde::{Deserialize, Serialize};
 
 use crate::part::Slot;
@@ -20,6 +21,9 @@ pub struct Setup {
     /// Part id by slot key. A slot that is not here has the original part.
     #[serde(default)]
     pub parts: BTreeMap<String, String>,
+    /// What crashes did to it since the last repair.
+    #[serde(default, skip_serializing_if = "Damage::is_none")]
+    pub damage: Damage,
 }
 
 impl Setup {
@@ -30,6 +34,7 @@ impl Setup {
             car: car.to_owned(),
             paint: Paint::ALL[0].id.to_owned(),
             parts: BTreeMap::new(),
+            damage: Damage::default(),
         }
     }
 

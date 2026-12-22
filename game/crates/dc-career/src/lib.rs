@@ -12,7 +12,7 @@ mod money;
 mod race;
 mod track_day;
 
-pub use career::{Career, CareerError, Period, Purchase, Weather};
+pub use career::{Career, CareerError, Period, Purchase, Repair, Weather};
 pub use delivery::{
     CarState, Cargo, CargoKind, DeliveryEvent, DeliveryOffer, DeliveryRun, Receipt, Trip,
 };

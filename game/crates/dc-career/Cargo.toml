@@ -10,6 +10,7 @@ publish = false
 
 [dependencies]
 dc-tuning.workspace = true
+dc-vehicle.workspace = true
 dc-world.workspace = true
 serde.workspace = true
 toml.workspace = true
