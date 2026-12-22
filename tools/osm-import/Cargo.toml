@@ -1,0 +1,25 @@
+[workspace]
+
+[package]
+name = "osm-import"
+version = "0.1.0"
+description = "Turns OpenStreetMap and an elevation model into the map blocks of Du Corre."
+edition = "2024"
+rust-version = "1.94"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/gustavomot4/du-corre"
+publish = false
+
+[dependencies]
+dc-world = { path = "../../game/crates/dc-world" }
+i_overlay = "9.4.0"
+i_triangle = "0.53.0"
+rayon = "1.12.0"
+roxmltree = "0.21.3"
+thiserror = "2"
+tiff = "0.11.3"
+png = "0.18.1"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

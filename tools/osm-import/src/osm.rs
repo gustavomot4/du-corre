@@ -1,0 +1,294 @@
+//! Reads Overpass or `.osm` XML into plain structures in the world frame.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use crate::error::{ImportError, Result};
+use crate::geo::{P2, Projection, area2};
+
+#[derive(Debug, Clone, Default)]
+pub struct Tags(BTreeMap<String, String>);
+
+impl Tags {
+    pub fn get(&self, key: &str) -> Option<&str> {
+        self.0.get(key).map(String::as_str)
+    }
+
+    pub fn has(&self, key: &str) -> bool {
+        self.0.contains_key(key)
+    }
+
+    pub fn is(&self, key: &str, value: &str) -> bool {
+        self.get(key) == Some(value)
+    }
+
+    pub fn is_any(&self, key: &str, values: &[&str]) -> bool {
+        self.get(key).is_some_and(|v| values.contains(&v))
+    }
+
+    /// Set to anything but "no".
+    pub fn yes(&self, key: &str) -> bool {
+        self.get(key).is_some_and(|v| v != "no")
+    }
+
+    /// Metres. Accepts "12", "12.5 m", "12,5" and feet ("40 ft", "40'").
+    pub fn metres(&self, key: &str) -> Option<f64> {
+        parse_metres(self.get(key)?)
+    }
+
+    pub fn number(&self, key: &str) -> Option<f64> {
+        self.get(key)?
+            .trim()
+            .parse()
+            .ok()
+            .filter(|v: &f64| v.is_finite())
+    }
+
+    pub fn layer(&self) -> i32 {
+        self.number("layer").map_or(0, |v| v.round() as i32)
+    }
+}
+
+fn parse_metres(text: &str) -> Option<f64> {
+    let text = text.trim().replace(',', ".");
+    let split = text
+        .find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-' || c == '+'))
+        .unwrap_or(text.len());
+    let value: f64 = text[..split].parse().ok()?;
+    let unit = match text[split..].trim() {
+        "" | "m" | "metre" | "metres" | "meters" => 1.0,
+        "ft" | "'" | "feet" => 0.3048,
+        _ => return None,
+    };
+    Some(value * unit).filter(|v| v.is_finite())
+}
+
+#[derive(Debug, Clone)]
+pub struct Node {
+    pub id: i64,
+    pub at: P2,
+    pub tags: Tags,
+}
+
+#[derive(Debug, Clone)]
+pub struct Way {
+    pub id: i64,
+    pub nodes: Vec<i64>,
+    pub tags: Tags,
+}
+
+/// A closed way or an assembled multipolygon.
+#[derive(Debug, Clone)]
+pub struct Area {
+    pub id: i64,
+    pub tags: Tags,
+    /// Outer and inner rings together: use the even-odd rule.
+    pub rings: Vec<Vec<P2>>,
+}
+
+#[derive(Debug, Default)]
+pub struct Osm {
+    pub nodes: Vec<Node>,
+    pub ways: Vec<Way>,
+    pub areas: Vec<Area>,
+    by_id: HashMap<i64, usize>,
+}
+
+impl Osm {
+    pub fn node(&self, id: i64) -> Option<&Node> {
+        self.by_id.get(&id).map(|i| &self.nodes[*i])
+    }
+
+    pub fn points(&self, way: &Way) -> Vec<P2> {
+        way.nodes
+            .iter()
+            .filter_map(|id| self.node(*id).map(|n| n.at))
+            .collect()
+    }
+
+    pub fn parse(xml: &str, projection: Projection) -> Result<Self> {
+        let doc = roxmltree::Document::parse_with_options(
+            xml,
+            roxmltree::ParsingOptions {
+                nodes_limit: u32::MAX,
+                ..Default::default()
+            },
+        )?;
+        let root = doc.root_element();
+        if root.tag_name().name() != "osm" {
+            return Err(ImportError::Osm("the root element is not <osm>"));
+        }
+        let mut out = Self::default();
+        // Members of building relations: their outline must not be built twice.
+        let mut relations = Vec::new();
+        let mut seen = HashSet::new();
+        for element in root.children().filter(roxmltree::Node::is_element) {
+            let id: i64 = match element.attribute("id").and_then(|v| v.parse().ok()) {
+                Some(id) => id,
+                None => continue,
+            };
+            let tags = Tags(
+                element
+                    .children()
+                    .filter(|c| c.has_tag_name("tag"))
+                    .filter_map(|c| {
+                        Some((c.attribute("k")?.to_owned(), c.attribute("v")?.to_owned()))
+                    })
+                    .collect(),
+            );
+            match element.tag_name().name() {
+                "node" => {
+                    let coordinate =
+                        |k: &str| element.attribute(k).and_then(|v| v.parse::<f64>().ok());
+                    let (Some(lat), Some(lon)) = (coordinate("lat"), coordinate("lon")) else {
+                        continue;
+                    };
+                    // Overpass repeats a tagged node, bare, among the points of
+                    // its way; the one with tags wins.
+                    if let Some(known) = out.by_id.get(&id) {
+                        if out.nodes[*known].tags.0.is_empty() {
+                            out.nodes[*known].tags = tags;
+                        }
+                        continue;
+                    }
+                    out.by_id.insert(id, out.nodes.len());
+                    out.nodes.push(Node {
+                        id,
+                        at: projection.to_world(lat, lon),
+                        tags,
+                    });
+                }
+                "way" if !seen.insert(id) => {}
+                "way" => out.ways.push(Way {
+                    id,
+                    nodes: element
+                        .children()
+                        .filter(|c| c.has_tag_name("nd"))
+                        .filter_map(|c| c.attribute("ref")?.parse().ok())
+                        .collect(),
+                    tags,
+                }),
+                "relation" if tags.is("type", "multipolygon") => {
+                    let members: Vec<i64> = element
+                        .children()
+                        .filter(|c| c.has_tag_name("member") && c.attribute("type") == Some("way"))
+                        .filter_map(|c| c.attribute("ref")?.parse().ok())
+                        .collect();
+                    relations.push((id, tags, members));
+                }
+                _ => {}
+            }
+        }
+        if out.ways.is_empty() {
+            return Err(ImportError::Osm("no ways in the file"));
+        }
+        out.assemble_areas(relations);
+        Ok(out)
+    }
+
+    fn assemble_areas(&mut self, relations: Vec<(i64, Tags, Vec<i64>)>) {
+        let index: HashMap<i64, usize> = self
+            .ways
+            .iter()
+            .enumerate()
+            .map(|(i, w)| (w.id, i))
+            .collect();
+        let mut absorbed = HashSet::new();
+        let mut areas = Vec::new();
+        for (id, tags, members) in relations {
+            let mut open: Vec<Vec<i64>> = members
+                .iter()
+                .filter_map(|m| index.get(m).map(|i| self.ways[*i].nodes.clone()))
+                .filter(|n| n.len() > 1)
+                .collect();
+            let mut rings = Vec::new();
+            while let Some(mut ring) = open.pop() {
+                while ring.first() != ring.last() {
+                    let end = ring[ring.len() - 1];
+                    let Some(next) = open
+                        .iter()
+                        .position(|w| w[0] == end || w[w.len() - 1] == end)
+                    else {
+                        break;
+                    };
+                    let mut piece = open.swap_remove(next);
+                    if piece[0] != end {
+                        piece.reverse();
+                    }
+                    ring.extend_from_slice(&piece[1..]);
+                }
+                if ring.len() > 3 && ring.first() == ring.last() {
+                    rings.push(self.ring(&ring));
+                }
+            }
+            if rings.is_empty() {
+                continue;
+            }
+            if tags.has("building") || tags.has("building:part") {
+                absorbed.extend(members);
+            }
+            areas.push(Area {
+                // Relations and ways count separately in OpenStreetMap.
+                id: -id,
+                tags,
+                rings,
+            });
+        }
+        for way in &self.ways {
+            if way.nodes.len() > 3
+                && way.nodes.first() == way.nodes.last()
+                && !(way.tags.has("building") && absorbed.contains(&way.id))
+            {
+                let ring = self.ring(&way.nodes);
+                if ring.len() >= 3 && area2(&ring).abs() > 0.5 {
+                    areas.push(Area {
+                        id: way.id,
+                        tags: way.tags.clone(),
+                        rings: vec![ring],
+                    });
+                }
+            }
+        }
+        self.areas = areas;
+    }
+
+    fn ring(&self, ids: &[i64]) -> Vec<P2> {
+        let mut ring: Vec<P2> = ids
+            .iter()
+            .filter_map(|id| self.node(*id).map(|n| n.at))
+            .collect();
+        ring.dedup();
+        if ring.len() > 1 && ring.first() == ring.last() {
+            ring.pop();
+        }
+        ring
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn units_are_parsed_and_nonsense_refused() {
+        assert_eq!(parse_metres("12.5 m"), Some(12.5));
+        assert_eq!(parse_metres("12,5"), Some(12.5));
+        assert_eq!(parse_metres("10 ft"), Some(3.048));
+        assert_eq!(parse_metres("tall"), None);
+        assert_eq!(parse_metres("3 floors"), None);
+    }
+
+    #[test]
+    fn a_multipolygon_joins_its_ways_and_replaces_them() {
+        let xml = r#"<osm>
+            <node id="1" lat="0" lon="0"/><node id="2" lat="0" lon="0.001"/>
+            <node id="3" lat="0.001" lon="0.001"/><node id="4" lat="0.001" lon="0"/>
+            <way id="10"><nd ref="1"/><nd ref="2"/><nd ref="3"/></way>
+            <way id="11"><nd ref="1"/><nd ref="4"/><nd ref="3"/></way>
+            <relation id="5"><member type="way" ref="10" role="outer"/>
+              <member type="way" ref="11" role="outer"/>
+              <tag k="type" v="multipolygon"/><tag k="building" v="yes"/></relation></osm>"#;
+        let osm = Osm::parse(xml, Projection::new(0.0, 0.0)).map_err(|e| e.to_string());
+        let osm = osm.as_ref().map(|o| &o.areas);
+        assert!(matches!(osm, Ok(a) if a.len() == 1 && a[0].rings[0].len() == 4 && a[0].id == -5));
+    }
+}

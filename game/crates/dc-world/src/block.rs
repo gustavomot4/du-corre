@@ -101,11 +101,14 @@ impl Surface {
 /// Triangles of one surface. Positions are relative to the block's corner
 /// (x, z), with y in the world. Front faces wind clockwise, as in Godot.
 ///
-/// UVs are in metres: ground surfaces use the world (x, z); facades use the
-/// distance along the wall and the height above the building's foot.
+/// UVs are in metres. Ground surfaces use the world (x, z). Facades use the
+/// distance along the outline, continuous around corners, and the height above
+/// the pavement on the street side of the building (negative below it).
 /// Facade and roof colours carry data, not a colour: r = random seed of the
-/// building, g = building kind (see `osm-import`), b = floors / 255,
-/// a = 255 on the street-facing ground floor band of shops, else 0.
+/// building, g = building kind (see `osm-import`), b = number of floors,
+/// a = 0 on plain walls and roofs. Every shop front is a quad of its own, with
+/// a = its width in 1/16 m (1..=255), u from 200·K to 200·K + width, where K
+/// counts the fronts of the building, and v above the pavement at its middle.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Mesh {
     pub surface: Surface,

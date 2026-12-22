@@ -1,0 +1,555 @@
+//! Street furniture and trees. Every candidate is tested against the same
+//! polygons the ground is made of, so nothing stands on a carriageway.
+
+use std::collections::{BTreeMap, HashMap};
+
+use dc_world::{Prop, PropKind, StreetClass};
+
+use crate::buildings::Buildings;
+use crate::decks::Decks;
+use crate::geo::{P2, Rect, Region, add, dist, draw, inside, mul, right, sub, unit, yaw_of};
+use crate::ground::{KERB_M, Partition, is_green, sidewalk_width};
+use crate::markings::{Plan, inside_junction};
+use crate::osm::Osm;
+use crate::poly;
+use crate::streets::{Edge, Network};
+use crate::terrain::Terrain;
+
+/// From the kerb to the middle of a post.
+const POST_M: f64 = 0.5;
+/// From the kerb to a trunk; the limit asked for is 1.2 m.
+const TRUNK_M: f64 = 1.3;
+const LIGHT_EVERY_M: f64 = 32.0;
+/// Carriageways at least this wide are lit from both sides.
+const WIDE_M: f64 = 10.5;
+
+struct Cell {
+    road: Vec<Vec<P2>>,
+    grass: Vec<Vec<P2>>,
+}
+
+/// What a candidate is tested against.
+struct Site<'a> {
+    cells: HashMap<(i32, i32), Cell>,
+    map: Rect,
+    houses: &'a Buildings,
+    decks: &'a Decks,
+}
+
+fn block_of(p: P2) -> (i32, i32) {
+    let id = dc_world::BlockId::containing(p[0] as f32, p[1] as f32);
+    (id.x, id.z)
+}
+
+impl Site<'_> {
+    fn on_road(&self, p: P2) -> bool {
+        self.cells
+            .get(&block_of(p))
+            .is_none_or(|c| inside(p, &c.road))
+    }
+
+    fn on_grass(&self, p: P2) -> bool {
+        self.cells
+            .get(&block_of(p))
+            .is_some_and(|c| inside(p, &c.grass))
+    }
+
+    /// Ground with no carriageway within `kerb`, no building within `wall` and
+    /// no bridge above.
+    fn free(&self, p: P2, kerb: f64, wall: f64) -> bool {
+        self.map.grown(-2.0).contains(p)
+            && !self.on_road(p)
+            && (0..16).all(|k| {
+                let (s, c) = (f64::from(k) * std::f64::consts::TAU / 16.0).sin_cos();
+                !self.on_road(add(p, [kerb * c, kerb * s]))
+            })
+            && !self.houses.blocked(p, wall)
+            && !self.decks.covers(p, 2.5)
+    }
+
+    /// Distance from the centreline to the real kerb, which junction corners
+    /// and tapers move away from the nominal width.
+    fn kerb(&self, p: P2, outward: P2, half: f64) -> Option<f64> {
+        let at = |o: f64| add(p, mul(outward, o));
+        let mut o = (half - 0.6).max(0.0);
+        if !self.on_road(at(o)) {
+            return None;
+        }
+        while self.on_road(at(o)) {
+            o += 0.1;
+            if o > half + 3.0 {
+                return None;
+            }
+        }
+        Some(o - 0.05)
+    }
+}
+
+/// Everything placed so far, to keep distances.
+#[derive(Default)]
+struct Placed {
+    props: Vec<(P2, Prop)>,
+    near: HashMap<(i32, i32), Vec<usize>>,
+}
+
+impl Placed {
+    const CELL: f64 = 16.0;
+
+    fn key(p: P2) -> (i32, i32) {
+        (
+            (p[0] / Self::CELL).floor() as i32,
+            (p[1] / Self::CELL).floor() as i32,
+        )
+    }
+
+    /// Whether anything of a kind listed is closer than its distance (≤ 16 m).
+    fn crowded(&self, p: P2, limits: &[(PropKind, f64)]) -> bool {
+        let (i, j) = Self::key(p);
+        (i - 1..=i + 1).any(|i| {
+            (j - 1..=j + 1).any(|j| {
+                self.near.get(&(i, j)).is_some_and(|list| {
+                    list.iter().any(|k| {
+                        let (q, prop) = &self.props[*k];
+                        limits
+                            .iter()
+                            .any(|(kind, d)| *kind == prop.kind && dist(p, *q) < *d)
+                    })
+                })
+            })
+        })
+    }
+
+    fn put(&mut self, kind: PropKind, p: P2, y: f64, facing: P2, scale: f64) {
+        self.near
+            .entry(Self::key(p))
+            .or_default()
+            .push(self.props.len());
+        let prop = Prop {
+            kind,
+            position: [0.0, y as f32, 0.0],
+            yaw: yaw_of(facing),
+            scale: scale as f32,
+        };
+        self.props.push((p, prop));
+    }
+}
+
+/// Everything that is already in place when the props come.
+pub struct Scene<'a> {
+    pub net: &'a Network,
+    pub osm: &'a Osm,
+    pub parts: &'a [Partition],
+    pub region: Region,
+    pub houses: &'a Buildings,
+    pub decks: &'a Decks,
+    pub terrain: &'a Terrain,
+    pub plan: &'a Plan,
+}
+
+/// Props by block, positions relative to its corner.
+pub fn place(scene: &Scene) -> BTreeMap<(i32, i32), Vec<Prop>> {
+    let &Scene {
+        net,
+        osm,
+        parts,
+        region,
+        houses,
+        decks,
+        terrain,
+        plan,
+    } = scene;
+    let rings = |s: &poly::Shapes| s.iter().flat_map(poly::to_rings).collect::<Vec<_>>();
+    let cells = region
+        .blocks()
+        .zip(parts)
+        .map(|(id, part)| {
+            (
+                (id.x, id.z),
+                Cell {
+                    road: rings(&part.road),
+                    grass: rings(&part.grass),
+                },
+            )
+        })
+        .collect();
+    let site = Site {
+        cells,
+        map: region.rect(),
+        houses,
+        decks,
+    };
+    let ground = |p: P2| terrain.height(p) + KERB_M;
+    let mut placed = Placed::default();
+
+    traffic_lights(net, plan, &site, &ground, &mut placed);
+    bus_stops(net, osm, &site, &ground, &mut placed);
+    for (i, e) in net.edges.iter().enumerate() {
+        street_lights(net, i, e, terrain, plan, &site, &mut placed);
+    }
+    mapped_trees(osm, &site, &ground, &mut placed);
+    for (i, e) in net.edges.iter().enumerate().filter(|(_, e)| !e.bridge) {
+        poles(i, e, plan, &site, &ground, &mut placed);
+        street_trees(i, e, plan, &site, &ground, &mut placed);
+    }
+    park_trees(osm, &site, &ground, &mut placed);
+
+    let mut out: BTreeMap<(i32, i32), Vec<Prop>> = BTreeMap::new();
+    for (p, mut prop) in placed.props {
+        let id = dc_world::BlockId::containing(p[0] as f32, p[1] as f32);
+        let (x, z) = id.origin();
+        prop.position[0] = (p[0] - f64::from(x)) as f32;
+        prop.position[2] = (p[1] - f64::from(z)) as f32;
+        out.entry((id.x, id.z)).or_default().push(prop);
+    }
+    out
+}
+
+/// At the stop line, on the right-hand kerb; wide roads get one on each side.
+fn traffic_lights(
+    net: &Network,
+    plan: &Plan,
+    site: &Site,
+    ground: &impl Fn(P2) -> f64,
+    placed: &mut Placed,
+) {
+    for a in plan.approaches.iter().filter(|a| a.signal) {
+        let e = &net.edges[a.edge];
+        let (p, d, half) = e.at(a.at);
+        let travel = if a.forward { d } else { mul(d, -1.0) };
+        let both = e.one_way && 2.0 * half >= 9.0;
+        for (side, wanted) in [(1.0, true), (-1.0, both)] {
+            let outward = mul(right(travel), side);
+            if !wanted {
+                continue;
+            }
+            let Some(kerb) = site.kerb(p, outward, half) else {
+                continue;
+            };
+            let q = add(p, mul(outward, kerb + POST_M));
+            if site.free(q, 0.3, 0.2) && !placed.crowded(q, &[(PropKind::TrafficLight, 5.0)]) {
+                placed.put(PropKind::TrafficLight, q, ground(q), mul(travel, -1.0), 1.0);
+            }
+        }
+    }
+}
+
+fn bus_stops(
+    net: &Network,
+    osm: &Osm,
+    site: &Site,
+    ground: &impl Fn(P2) -> f64,
+    placed: &mut Placed,
+) {
+    for n in &osm.nodes {
+        if !n.tags.is("highway", "bus_stop") || !site.map.contains(n.at) {
+            continue;
+        }
+        let nearest = net
+            .near(n.at, 15.0)
+            .into_iter()
+            .filter(|i| !net.edges[*i].bridge && net.edges[*i].class != StreetClass::Service)
+            .map(|i| {
+                let (s, d) = net.edges[i].nearest(n.at);
+                (d - net.edges[i].at(s).2, i, s)
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((_, i, s)) = nearest else { continue };
+        let (p, d, half) = net.edges[i].at(s);
+        let n_side = right(d);
+        // Mapped on the centreline: people board on the right.
+        let side = if crate::geo::dot(sub(n.at, p), n_side) < -0.3 {
+            -1.0
+        } else {
+            1.0
+        };
+        let outward = mul(n_side, side);
+        let Some(kerb) = site.kerb(p, outward, half) else {
+            continue;
+        };
+        let q = add(p, mul(outward, kerb + 1.3));
+        let limits = [(PropKind::BusStop, 15.0), (PropKind::TrafficLight, 3.0)];
+        if site.free(q, 0.9, 0.3) && !placed.crowded(q, &limits) {
+            placed.put(PropKind::BusStop, q, ground(q), mul(outward, -1.0), 1.0);
+        }
+    }
+}
+
+/// Stations spread over the part of an edge outside junctions.
+fn stations(e: &Edge, every: f64, margin: f64) -> Vec<f64> {
+    let (a, b) = (e.trim[0] + margin, e.length() - e.trim[1] - margin);
+    if b - a < every * 0.4 {
+        return Vec::new();
+    }
+    let n = ((b - a) / every).round().max(1.0);
+    (0..n as usize)
+        .map(|k| a + (k as f64 + 0.5) * (b - a) / n)
+        .collect()
+}
+
+fn in_crossing(plan: &Plan, edge: usize, s: f64, margin: f64) -> bool {
+    plan.clear[edge]
+        .iter()
+        .any(|(a, b)| s > a - margin && s < b + margin)
+}
+
+fn street_lights(
+    net: &Network,
+    i: usize,
+    e: &Edge,
+    terrain: &Terrain,
+    plan: &Plan,
+    site: &Site,
+    placed: &mut Placed,
+) {
+    if inside_junction(net, e) {
+        return;
+    }
+    let wide = e.width() >= WIDE_M;
+    // The first side is a coin toss, and stays the same along the way.
+    let first = usize::from(draw(e.way as u64, 11) < 0.5);
+    for (k, s) in stations(e, LIGHT_EVERY_M, 2.0).into_iter().enumerate() {
+        for (n, side) in [1.0, -1.0].into_iter().enumerate() {
+            if !wide && (k + first) % 2 != n {
+                continue;
+            }
+            // A crossing in the way moves the post a little, not out.
+            for shift in [0.0, 3.0, -3.0, 6.0, -6.0] {
+                let s = s + shift;
+                if s < e.trim[0] + 1.0
+                    || s > e.length() - e.trim[1] - 1.0
+                    || in_crossing(plan, i, s, 0.0)
+                {
+                    continue;
+                }
+                let (p, d, half) = e.at(s);
+                let outward = mul(right(d), side);
+                let limits = [
+                    (PropKind::StreetLight, 9.0),
+                    (PropKind::TrafficLight, 2.5),
+                    (PropKind::BusStop, 3.0),
+                ];
+                if e.bridge {
+                    let deck = s > e.landing(0) + 1.0 && s < e.length() - e.landing(1) - 1.0;
+                    let q = add(p, mul(outward, half + 0.33));
+                    if !deck || !site.map.contains(q) || placed.crowded(q, &limits) {
+                        continue;
+                    }
+                    if let Some(y) = site.decks.strip_height(i, q) {
+                        placed.put(PropKind::StreetLight, q, y, mul(outward, -1.0), 1.0);
+                        break;
+                    }
+                    continue;
+                }
+                let Some(kerb) = site.kerb(p, outward, half) else {
+                    continue;
+                };
+                let q = add(p, mul(outward, kerb + POST_M));
+                if site.free(q, 0.3, 0.3) && !placed.crowded(q, &limits) {
+                    placed.put(
+                        PropKind::StreetLight,
+                        q,
+                        terrain.height(q) + KERB_M,
+                        mul(outward, -1.0),
+                        1.0,
+                    );
+                    break;
+                }
+            }
+        }
+    }
+}
+
+/// Wooden or concrete posts with wires: one side of the quieter streets.
+fn poles(
+    i: usize,
+    e: &Edge,
+    plan: &Plan,
+    site: &Site,
+    ground: &impl Fn(P2) -> f64,
+    placed: &mut Placed,
+) {
+    if e.class != StreetClass::Residential || e.link {
+        return;
+    }
+    let side = if draw(e.way as u64, 12) < 0.5 {
+        1.0
+    } else {
+        -1.0
+    };
+    for s in stations(e, 36.0, 5.0) {
+        let (p, d, half) = e.at(s + 7.0);
+        let outward = mul(right(d), side);
+        if in_crossing(plan, i, s + 7.0, 0.5) {
+            continue;
+        }
+        let Some(kerb) = site.kerb(p, outward, half) else {
+            continue;
+        };
+        let q = add(p, mul(outward, kerb + POST_M));
+        let limits = [
+            (PropKind::StreetLight, 6.0),
+            (PropKind::TrafficLight, 4.0),
+            (PropKind::BusStop, 3.0),
+            (PropKind::Pole, 14.0),
+        ];
+        if site.free(q, 0.3, 0.3) && !placed.crowded(q, &limits) {
+            placed.put(PropKind::Pole, q, ground(q), mul(outward, -1.0), 1.0);
+        }
+    }
+}
+
+const AWAY_FROM_POSTS: [(PropKind, f64); 4] = [
+    (PropKind::StreetLight, 4.0),
+    (PropKind::TrafficLight, 6.0),
+    (PropKind::BusStop, 4.0),
+    (PropKind::Pole, 3.0),
+];
+
+fn tree(
+    q: P2,
+    seed: u64,
+    spacing: f64,
+    site: &Site,
+    ground: &impl Fn(P2) -> f64,
+    placed: &mut Placed,
+) {
+    let mut limits = AWAY_FROM_POSTS.to_vec();
+    limits.push((PropKind::Tree, spacing));
+    if site.free(q, 1.2, 1.2) && !placed.crowded(q, &limits) {
+        let turn = draw(seed, 21) * std::f64::consts::TAU;
+        let facing = [turn.cos(), turn.sin()];
+        placed.put(
+            PropKind::Tree,
+            q,
+            ground(q),
+            facing,
+            0.8 + 0.6 * draw(seed, 22),
+        );
+    }
+}
+
+fn mapped_trees(osm: &Osm, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut Placed) {
+    for n in osm.nodes.iter().filter(|n| n.tags.is("natural", "tree")) {
+        tree(n.at, n.id as u64, 2.5, site, ground, placed);
+    }
+    for w in osm.ways.iter().filter(|w| w.tags.is("natural", "tree_row")) {
+        let points = osm.points(w);
+        for (k, pair) in points.windows(2).enumerate() {
+            let n = (dist(pair[0], pair[1]) / 8.0).round().max(1.0) as usize;
+            for m in 0..n {
+                let q = crate::geo::lerp(pair[0], pair[1], (m as f64 + 0.5) / n as f64);
+                tree(
+                    q,
+                    w.id as u64 ^ ((k * 97 + m) as u64) << 40,
+                    4.0,
+                    site,
+                    ground,
+                    placed,
+                );
+            }
+        }
+    }
+}
+
+fn street_trees(
+    i: usize,
+    e: &Edge,
+    plan: &Plan,
+    site: &Site,
+    ground: &impl Fn(P2) -> f64,
+    placed: &mut Placed,
+) {
+    // How often a spot really has a tree.
+    let share = match e.class {
+        StreetClass::Residential => 0.55,
+        StreetClass::Tertiary | StreetClass::Secondary | StreetClass::Primary => 0.75,
+        StreetClass::Trunk | StreetClass::Service => return,
+    };
+    if e.link || sidewalk_width(e) < 2.5 {
+        return;
+    }
+    for (n, side) in [1.0, -1.0].into_iter().enumerate() {
+        for (k, s) in stations(e, 14.0, 6.0).into_iter().enumerate() {
+            let seed = (e.way as u64) ^ ((i as u64) << 36) ^ ((k * 2 + n) as u64) << 52;
+            if draw(seed, 23) > share {
+                continue;
+            }
+            let s = s + (draw(seed, 24) - 0.5) * 5.0;
+            if in_crossing(plan, i, s, 2.5) {
+                continue;
+            }
+            let (p, d, half) = e.at(s);
+            let outward = mul(right(d), side);
+            let Some(kerb) = site.kerb(p, outward, half) else {
+                continue;
+            };
+            tree(
+                add(p, mul(outward, kerb + TRUNK_M)),
+                seed,
+                8.0,
+                site,
+                ground,
+                placed,
+            );
+        }
+    }
+}
+
+/// A jittered grid over parks, squares and wide medians.
+fn park_trees(osm: &Osm, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut Placed) {
+    const STEP: f64 = 8.0;
+    // Sports grounds are bare; cemeteries have trees between the graves.
+    let of = |test: &dyn Fn(&crate::osm::Area) -> bool| {
+        let areas = osm.areas.iter().filter(|a| test(a));
+        areas
+            .map(|a| (Rect::around(a.rings.iter().flatten()), &a.rings))
+            .collect::<Vec<_>>()
+    };
+    let bare = of(&|a| {
+        a.tags.is_any(
+            "leisure",
+            &["pitch", "track", "playground", "swimming_pool"],
+        )
+    });
+    let dense =
+        of(&|a| is_green(a) && (a.tags.is("natural", "wood") || a.tags.is("leisure", "park")));
+    let graves = of(&|a| a.tags.is("landuse", "cemetery") || a.tags.is("amenity", "grave_yard"));
+    let within = |p: P2, list: &[(Rect, &Vec<Vec<P2>>)]| {
+        list.iter()
+            .any(|(b, rings)| b.contains(p) && inside(p, rings))
+    };
+    let (nx, nz) = (
+        ((site.map.max[0] - site.map.min[0]) / STEP) as u64,
+        ((site.map.max[1] - site.map.min[1]) / STEP) as u64,
+    );
+    for j in 0..nz {
+        for i in 0..nx {
+            let seed = 0x7ee << 48 | j << 24 | i;
+            let q = [
+                site.map.min[0] + (i as f64 + 0.15 + 0.7 * draw(seed, 1)) * STEP,
+                site.map.min[1] + (j as f64 + 0.15 + 0.7 * draw(seed, 2)) * STEP,
+            ];
+            let grass = site.on_grass(q);
+            let share = if grass && within(q, &bare) {
+                0.0
+            } else if grass && within(q, &dense) {
+                0.85
+            } else if grass {
+                0.45
+            } else if within(q, &graves) {
+                0.2
+            } else {
+                0.0
+            };
+            if draw(seed, 3) < share {
+                tree(q, seed, 5.0, site, ground, placed);
+            }
+        }
+    }
+}
+
+/// Unit direction a prop faces: its local -Z.
+pub fn facing(yaw: f32) -> P2 {
+    let (s, c) = f64::from(yaw).sin_cos();
+    unit([-s, -c])
+}

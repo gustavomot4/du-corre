@@ -1,0 +1,58 @@
+//! Blocks for the distance: the same surfaces, coarser and without detail.
+
+use dc_world::Surface;
+
+use crate::geo::{P2, Rect};
+use crate::ground::{KERB_M, Partition, drape, vertex};
+use crate::mesh::{BlockBuilder, WHITE, Wall};
+use crate::poly;
+use crate::terrain::Terrain;
+
+const CELL_M: f64 = 32.0;
+/// Hides the cracks against a neighbour with other detail.
+const SKIRT_M: f64 = 4.0;
+
+pub fn ground(block: &mut BlockBuilder, part: &Partition, bounds: &Rect, terrain: &Terrain) {
+    let road = poly::simplify(&part.road, 0.7);
+    let rest = poly::subtract(&poly::rect(bounds), &road);
+    let green = poly::keep_larger_than(poly::simplify(&part.grass, 2.0), 150.0);
+    let layers = [
+        (Surface::Asphalt, road, 0.0),
+        (Surface::Grass, poly::intersect(&rest, &green), KERB_M),
+        (Surface::Lot, poly::subtract(&rest, &green), KERB_M),
+    ];
+    for (surface, shapes, raise) in &layers {
+        drape(shapes, bounds, CELL_M, |t| {
+            block.draw(*surface, t.map(|p| vertex(terrain, p, *raise)));
+        });
+    }
+    let corners: [P2; 4] = [
+        bounds.min,
+        [bounds.max[0], bounds.min[1]],
+        bounds.max,
+        [bounds.min[0], bounds.max[1]],
+    ];
+    for k in 0..4 {
+        let (a, b) = (corners[k], corners[(k + 1) % 4]);
+        let outward = [[0.0, -1.0], [1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]][k];
+        let steps = 8;
+        for s in 0..steps {
+            let at = |s: usize| crate::geo::lerp(a, b, s as f64 / steps as f64);
+            let (p, q) = (at(s), at(s + 1));
+            let top = [terrain.height(p) + KERB_M, terrain.height(q) + KERB_M];
+            let wall = Wall {
+                a: p,
+                b: q,
+                bottom: top.map(|h| h - SKIRT_M),
+                top,
+                normal: outward,
+                u: [0.0, CELL_M],
+                v0: top,
+                color: WHITE,
+            };
+            for t in wall.triangles() {
+                block.draw(Surface::Lot, t);
+            }
+        }
+    }
+}

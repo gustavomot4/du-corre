@@ -1,0 +1,415 @@
+//! The whole import over a made-up neighbourhood of four blocks: an avenue
+//! that crosses a street on a hillside, a bridge, shops, a tower and a park.
+
+#![allow(clippy::unwrap_used)]
+
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
+use dc_world::{Block, BlockId, PropKind, Surface};
+
+use crate::build::{self, World};
+use crate::dem::Raster;
+use crate::geo::{P2, Projection, Rect, Region, dist};
+use crate::mesh::face_normal;
+use crate::osm::Osm;
+use crate::verify::{Probe, borders};
+use crate::{ground, poly};
+
+const REGION: Region = Region {
+    x0: -1,
+    x1: 0,
+    z0: -1,
+    z1: 0,
+};
+
+fn hillside(p: P2) -> f64 {
+    800.0 + 0.055 * p[1] + 3.0 * (p[0] / 90.0).sin()
+}
+
+fn map() -> (Osm, Raster, Projection) {
+    let projection = Projection::new(build::ORIGIN.0, build::ORIGIN.1);
+    let points: [(i64, P2, &str); 26] = [
+        (1, [-250.0, -20.0], ""),
+        (2, [0.0, -20.0], r#"<tag k="highway" v="traffic_signals"/>"#),
+        (3, [250.0, -20.0], ""),
+        (4, [0.0, -250.0], ""),
+        (5, [0.0, 250.0], ""),
+        // The bridge goes from 7 to 8, over the street from 4 to 5.
+        (6, [-250.0, 120.0], ""),
+        (7, [-70.0, 120.0], ""),
+        (8, [70.0, 120.0], ""),
+        (9, [250.0, 120.0], ""),
+        (10, [9.0, -200.0], ""),
+        (11, [24.0, -200.0], ""),
+        (12, [24.0, -150.0], ""),
+        (13, [9.0, -150.0], ""),
+        (14, [60.0, 20.0], ""),
+        (15, [90.0, 20.0], ""),
+        (16, [90.0, 45.0], ""),
+        (17, [60.0, 45.0], ""),
+        (18, [-200.0, 150.0], ""),
+        (19, [-90.0, 150.0], ""),
+        (20, [-90.0, 240.0], ""),
+        (21, [-200.0, 240.0], ""),
+        // Sticks out over the avenue: has to be cut.
+        (22, [-120.0, -60.0], ""),
+        (23, [-100.0, -60.0], ""),
+        (24, [-100.0, -18.0], ""),
+        (25, [-120.0, -18.0], ""),
+        (26, [-250.0, -100.0], ""),
+    ];
+    let mut xml = String::from("<osm>");
+    for (id, p, tags) in points {
+        let (lat, lon) = projection.to_geographic(p);
+        xml += &format!(r#"<node id="{id}" lat="{lat:.9}" lon="{lon:.9}">{tags}</node>"#);
+    }
+    let mut way = |id: i64, nodes: &[i64], tags: &[(&str, &str)]| {
+        xml += &format!(r#"<way id="{id}">"#);
+        nodes
+            .iter()
+            .for_each(|n| xml += &format!(r#"<nd ref="{n}"/>"#));
+        tags.iter()
+            .for_each(|(k, v)| xml += &format!(r#"<tag k="{k}" v="{v}"/>"#));
+        xml += "</way>";
+    };
+    let haddock = [
+        ("name", "Rua Haddock Lobo"),
+        ("highway", "residential"),
+        ("oneway", "-1"),
+    ];
+    way(
+        100,
+        &[1, 2, 3],
+        &[
+            ("name", "Avenida Paulista"),
+            ("highway", "primary"),
+            ("oneway", "yes"),
+            ("lanes", "3"),
+        ],
+    );
+    way(
+        101,
+        &[4, 2, 5],
+        &[
+            ("name", "Rua Augusta"),
+            ("highway", "tertiary"),
+            ("lanes", "2"),
+        ],
+    );
+    way(102, &[6, 7], &haddock);
+    way(
+        103,
+        &[7, 8],
+        &[
+            haddock[0],
+            haddock[1],
+            haddock[2],
+            ("bridge", "yes"),
+            ("layer", "1"),
+        ],
+    );
+    way(104, &[8, 9], &haddock);
+    way(
+        110,
+        &[10, 11, 12, 13, 10],
+        &[("building", "retail"), ("building:levels", "2")],
+    );
+    way(
+        111,
+        &[14, 15, 16, 17, 14],
+        &[("building", "office"), ("height", "60")],
+    );
+    way(112, &[18, 19, 20, 21, 18], &[("leisure", "park")]);
+    way(
+        113,
+        &[22, 23, 24, 25, 22],
+        &[("building", "commercial"), ("height", "9")],
+    );
+    xml += "</osm>";
+    let osm = Osm::parse(&xml, projection).unwrap();
+    let (origin, n) = ([-600.0, -600.0], 41);
+    let values = (0..n * n)
+        .map(|k| {
+            hillside([
+                origin[0] + 30.0 * (k % n) as f64,
+                origin[1] + 30.0 * (k / n) as f64,
+            ])
+        })
+        .collect();
+    (
+        osm,
+        Raster {
+            origin,
+            step: [30.0, 30.0],
+            nx: n,
+            nz: n,
+            values,
+        },
+        projection,
+    )
+}
+
+fn make() -> World {
+    let (osm, raster, projection) = map();
+    build::assemble_for_tests(&osm, &raster, projection, REGION).unwrap()
+}
+
+static WORLD: LazyLock<World> = LazyLock::new(make);
+
+fn probe() -> Probe {
+    Probe::new(&WORLD.full)
+}
+
+fn inside_map() -> impl Iterator<Item = P2> {
+    (0..4000).map(|k| {
+        [
+            -255.0 + 510.0 * crate::geo::draw(k, 1),
+            -255.0 + 510.0 * crate::geo::draw(k, 2),
+        ]
+    })
+}
+
+#[test]
+fn the_same_input_gives_the_same_bytes() {
+    let (a, b) = (
+        build::files(&WORLD).unwrap(),
+        build::files(&make()).unwrap(),
+    );
+    assert_eq!(a.len(), 2 + 2 * 4);
+    assert!(a == b);
+}
+
+#[test]
+fn the_ground_is_divided_without_gaps_or_overlaps() {
+    let (osm, _, _) = map();
+    let net = crate::streets::Network::build(&osm, &[], &crate::geo::Buckets::default());
+    let area = REGION.rect();
+    let part = ground::partition(&net, &osm, &area, &Vec::new());
+    let layers = part.layers();
+    let sum: f64 = layers.iter().map(|(_, s)| poly::area(s)).sum();
+    let all: poly::Shapes = layers.iter().flat_map(|(_, s)| s.iter().cloned()).collect();
+    assert!((sum - 512.0 * 512.0).abs() < 0.5, "{sum}");
+    assert!((poly::area(&poly::union(&all)) - 512.0 * 512.0).abs() < 0.5);
+}
+
+#[test]
+fn there_is_ground_everywhere_and_blocks_meet() {
+    let probe = probe();
+    assert!(inside_map().all(|p| !probe.floors(p).is_empty()));
+    let probes: HashMap<BlockId, Probe> = WORLD
+        .full
+        .iter()
+        .map(|b| (b.id, Probe::new(std::slice::from_ref(b))))
+        .collect();
+    let (tested, bad, step) = borders(&WORLD.full, &probes);
+    assert_eq!((tested, bad), (4 * 1024, 0));
+    assert!(step < 0.01, "{step}");
+}
+
+#[test]
+fn heights_are_continuous_across_surfaces() {
+    // The only step between surfaces is the kerb.
+    let probe = probe();
+    for p in inside_map().filter(|p| p[1].abs() < 90.0) {
+        let q = [p[0] + 0.02, p[1] + 0.02];
+        let (a, b) = (probe.floors(p)[0], probe.floors(q)[0]);
+        let raised =
+            |s: Surface| f64::from(u8::from(!matches!(s, Surface::Asphalt | Surface::Cobble)));
+        let kerb = ground::KERB_M * (raised(a.1) - raised(b.1));
+        assert!((a.0 - b.0 - kerb).abs() < 0.03, "{p:?}: {a:?} {b:?}");
+    }
+}
+
+#[test]
+fn every_triangle_faces_where_its_normal_points() {
+    for block in WORLD.full.iter().chain(&WORLD.far) {
+        for m in &block.meshes {
+            for t in m.indices.as_chunks::<3>().0 {
+                let at = t.map(|i| m.positions[i as usize].map(f64::from));
+                let n = face_normal(at);
+                let size = n.iter().map(|v| v * v).sum::<f64>().sqrt();
+                let along: f64 = (0..3)
+                    .map(|k| n[k] * f64::from(m.normals[t[0] as usize][k]))
+                    .sum();
+                assert!(along > 0.0 || size < 1e-3, "{:?} {at:?}", m.surface);
+                if matches!(
+                    m.surface,
+                    Surface::Asphalt | Surface::Sidewalk | Surface::Marking
+                ) && size > 1e-3
+                {
+                    assert!(n[1] > 0.0);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn one_way_streets_run_with_the_traffic() {
+    let of = |name: &'static str| WORLD.streets.streets.iter().filter(move |s| s.name == name);
+    assert!(
+        of("Avenida Paulista")
+            .all(|s| s.one_way && s.points[0][0] < s.points[s.points.len() - 1][0])
+    );
+    // Tagged oneway=-1: drawn eastwards, driven westwards.
+    assert!(
+        of("Rua Haddock Lobo")
+            .all(|s| s.one_way && s.points[0][0] > s.points[s.points.len() - 1][0])
+    );
+    assert!(of("Rua Augusta").all(|s| !s.one_way));
+    // The two halves of the avenue share the node where the street crosses.
+    let (mut starts, mut ends) = (Vec::new(), Vec::new());
+    for s in of("Avenida Paulista") {
+        starts.push(s.start_node);
+        ends.push(s.end_node);
+    }
+    assert_eq!(starts.iter().filter(|n| ends.contains(n)).count(), 1);
+}
+
+#[test]
+fn a_bridge_is_a_deck_over_its_own_ground() {
+    let probe = probe();
+    let floors = probe.floors([0.7, 120.3]);
+    assert_eq!(floors.len(), 2, "{floors:?}");
+    assert!(
+        (4.5..7.5).contains(&(floors[1].0 - floors[0].0)),
+        "{floors:?}"
+    );
+    assert!(floors.iter().all(|f| f.1 == Surface::Asphalt));
+    // The graph follows the deck, and driving over it meets no step or wall.
+    let bridge: Vec<_> = WORLD
+        .streets
+        .streets
+        .iter()
+        .filter(|s| s.name == "Rua Haddock Lobo")
+        .collect();
+    let top = bridge
+        .iter()
+        .flat_map(|s| &s.points)
+        .min_by(|a, b| a[0].abs().total_cmp(&b[0].abs()))
+        .unwrap();
+    assert!((f64::from(top[1]) - floors[1].0).abs() < 0.3);
+    let mut last: Option<f64> = None;
+    for k in -2400..2400 {
+        let p = [f64::from(k) * 0.1 + 0.03, 120.0];
+        let near = last.unwrap_or(hillside(p) - 800.0);
+        let h = probe
+            .floors(p)
+            .into_iter()
+            .map(|f| f.0)
+            .min_by(|a, b| (a - near).abs().total_cmp(&(b - near).abs()));
+        let h = h.unwrap();
+        assert!(last.is_none_or(|l| (h - l).abs() < 0.03), "step at {p:?}");
+        assert!(!probe.wall_between([p[0] - 0.1, p[1]], p, h));
+        last = Some(h);
+    }
+}
+
+/// Corners in the world, their UVs and the colour of the triangle.
+type Painted = ([[f64; 3]; 3], [[f32; 2]; 3], [u8; 4]);
+
+fn facades(blocks: &[Block]) -> Vec<Painted> {
+    let mut out = Vec::new();
+    for b in blocks {
+        let (ox, oz) = b.id.origin();
+        for m in b.meshes.iter().filter(|m| m.surface == Surface::Facade) {
+            for t in m.indices.as_chunks::<3>().0 {
+                let at = t.map(|i| {
+                    let p = m.positions[i as usize];
+                    [f64::from(p[0] + ox), f64::from(p[1]), f64::from(p[2] + oz)]
+                });
+                out.push((at, t.map(|i| m.uvs[i as usize]), m.colors[t[0] as usize]));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn each_shop_front_starts_at_its_own_pavement() {
+    let probe = probe();
+    let mut fronts: HashMap<(u8, i32), (Rect, f64, u8)> = HashMap::new();
+    for (at, uv, color) in facades(&WORLD.full).into_iter().filter(|f| f.2[3] > 0) {
+        let k = (uv.iter().map(|u| u[0]).fold(f32::MAX, f32::min) / 200.0).floor() as i32;
+        let sill = at[0][1] - f64::from(uv[0][1]);
+        let f = fronts
+            .entry((color[0], k))
+            .or_insert((Rect::EMPTY, sill, color[3]));
+        assert!((f.1 - sill).abs() < 1e-3);
+        at.iter().for_each(|p| f.0.grow_to([p[0], p[2]]));
+        assert!(
+            uv.iter()
+                .all(|u| u[1] < 4.001 && u[0] - 200.0 * (k as f32) < 11.3)
+        );
+    }
+    assert!(fronts.len() > 6, "{}", fronts.len());
+    for (bounds, sill, width) in fronts.values() {
+        let (a, b) = (bounds.min, bounds.max);
+        assert!((dist(a, b) - f64::from(*width) / 16.0).abs() < 0.05);
+        let middle = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+        let floor = probe.floors(middle)[0].0;
+        assert!((floor - sill).abs() < 0.05, "{floor} {sill}");
+    }
+}
+
+#[test]
+fn walls_stay_whole_above_the_shops() {
+    // Whatever the split, drawn walls cover exactly the solid ones.
+    let area = |t: &[[f64; 3]; 3]| face_normal(*t).iter().map(|v| v * v).sum::<f64>().sqrt() / 2.0;
+    let drawn: f64 = facades(&WORLD.full).iter().map(|f| area(&f.0)).sum();
+    let solid: f64 = WORLD
+        .full
+        .iter()
+        .flat_map(|b| b.colliders.iter().filter(|c| c.surface == Surface::Facade))
+        .flat_map(|c| {
+            c.indices
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .map(|t| t.map(|i| c.positions[i as usize].map(f64::from)))
+        })
+        .map(|t| area(&t))
+        .sum();
+    assert!((drawn / solid - 1.0).abs() < 1e-4, "{drawn} {solid}");
+}
+
+#[test]
+fn no_building_stands_on_a_carriageway() {
+    let probe = probe();
+    // Building 113 was drawn over the avenue.
+    assert_eq!(WORLD.notes.tally.cut, 1);
+    for k in -250..249 {
+        let (p, q) = ([f64::from(k), -20.0], [f64::from(k) + 1.0, -20.0]);
+        assert!(!probe.wall_between(p, q, probe.floors(p)[0].0));
+    }
+}
+
+#[test]
+fn props_stand_clear_and_the_lights_are_seen_from_afar() {
+    let probe = probe();
+    let mut kinds: HashMap<PropKind, usize> = HashMap::new();
+    for (full, far) in WORLD.full.iter().zip(&WORLD.far) {
+        let lit = |k: PropKind| matches!(k, PropKind::StreetLight | PropKind::TrafficLight);
+        assert!(far.colliders.is_empty());
+        assert!(
+            far.props
+                .iter()
+                .eq(full.props.iter().filter(|p| lit(p.kind)))
+        );
+        let (ox, oz) = full.id.origin();
+        for p in &full.props {
+            *kinds.entry(p.kind).or_default() += 1;
+            let at = [f64::from(p.position[0] + ox), f64::from(p.position[2] + oz)];
+            let near = |f: &(f64, Surface)| (f.0 - f64::from(p.position[1])).abs() < 0.03;
+            let floor = probe.floors(at).into_iter().find(near);
+            assert!(floor.is_some_and(|f| f.1 != Surface::Asphalt), "{p:?}");
+        }
+    }
+    assert!(
+        kinds[&PropKind::StreetLight] > 20 && kinds[&PropKind::Tree] > 40,
+        "{kinds:?}"
+    );
+    // Three arms stop at the signal; the wide one-way arm has a light on each side.
+    assert_eq!(kinds[&PropKind::TrafficLight], 4);
+}

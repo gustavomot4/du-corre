@@ -1,0 +1,430 @@
+//! The whole import: from the two raw files to the folder the game reads.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use dc_world::{Block, Manifest, PropKind, StreetGraph, Surface};
+use rayon::prelude::*;
+
+use crate::buildings::{self, Buildings, Tally};
+use crate::decks::Decks;
+use crate::error::{ImportError, Result};
+use crate::geo::{Buckets, Projection, Rect, Region};
+use crate::markings::Plan;
+use crate::mesh::BlockBuilder;
+use crate::osm::{Area, Osm};
+use crate::streets::Network;
+use crate::terrain::Terrain;
+use crate::{dem, far, graph, ground, markings, props, trench};
+
+/// Middle of Avenida Paulista, by MASP.
+pub const ORIGIN: (f64, f64) = (-23.5614, -46.6559);
+/// About -23.5753..-23.5498 and -46.6709..-46.6383.
+pub const REGION: Region = Region {
+    x0: -6,
+    x1: 6,
+    z0: -5,
+    z1: 5,
+};
+
+pub struct Options {
+    pub osm: PathBuf,
+    pub dem: PathBuf,
+    pub out: PathBuf,
+}
+
+pub struct World {
+    pub manifest: Manifest,
+    pub streets: StreetGraph,
+    pub full: Vec<Block>,
+    pub far: Vec<Block>,
+    pub notes: Notes,
+}
+
+#[derive(Debug, Default)]
+pub struct Notes {
+    pub gain: f64,
+    pub bodies: usize,
+    pub tally: Tally,
+    pub decks: usize,
+    /// Metres of street lowered to pass under a bridge.
+    pub dug: usize,
+    /// Bridges with no room to land, turned into crossings at street level.
+    pub flattened: Vec<String>,
+    pub zebras: usize,
+    pub areas: BTreeMap<&'static str, f64>,
+    pub steps: Vec<(&'static str, f64)>,
+}
+
+/// Prints and remembers how long each step took.
+struct Clock(Instant, Vec<(&'static str, f64)>);
+
+impl Clock {
+    fn lap(&mut self, what: &'static str) {
+        self.1.push((what, self.0.elapsed().as_secs_f64()));
+        self.0 = Instant::now();
+    }
+}
+
+fn read(path: &Path) -> Result<String> {
+    std::fs::read_to_string(path).map_err(ImportError::io(path))
+}
+
+pub fn run(options: &Options) -> Result<World> {
+    let mut clock = Clock(Instant::now(), Vec::new());
+    let projection = Projection::new(ORIGIN.0, ORIGIN.1);
+    let osm = Osm::parse(&read(&options.osm)?, projection)?;
+    clock.lap("read OpenStreetMap");
+    let surface = dem::read(&options.dem, projection, &REGION.rect().grown(260.0))?;
+    let world = assemble(&osm, &surface, projection, REGION, &mut clock);
+    world.map(|mut w| {
+        w.notes.steps = clock.1;
+        w
+    })
+}
+
+#[cfg(test)]
+pub fn assemble_for_tests(
+    osm: &Osm,
+    surface: &dem::Raster,
+    projection: Projection,
+    region: Region,
+) -> Result<World> {
+    assemble(
+        osm,
+        surface,
+        projection,
+        region,
+        &mut Clock(Instant::now(), Vec::new()),
+    )
+}
+
+fn assemble(
+    osm: &Osm,
+    surface: &dem::Raster,
+    projection: Projection,
+    region: Region,
+    clock: &mut Clock,
+) -> Result<World> {
+    let map = region.rect();
+    let tagged = buildings::tagged(osm);
+    let heights: Vec<(&Area, f64)> = tagged
+        .iter()
+        .filter(|t| !t.part)
+        .map(|t| (t.area, t.top.unwrap_or(8.0)))
+        .collect();
+    let trees: Vec<&Area> = osm
+        .areas
+        .iter()
+        .filter(|a| a.tags.is("leisure", "park") || a.tags.is("natural", "wood"))
+        .collect();
+    let recovery = dem::ground_under(surface, &heights, &trees);
+    let base = recovery.ground.at([0.0, 0.0]).round();
+    clock.lap("find the ground");
+
+    let footprints: Vec<_> = tagged
+        .iter()
+        .filter(|t| !t.part)
+        .map(|t| t.area.rings.clone())
+        .collect();
+    let mut index = Buckets::default();
+    for (i, rings) in footprints.iter().enumerate() {
+        index.insert(i, &Rect::around(rings.iter().flatten()));
+    }
+    let net = Network::build(osm, &footprints, &index);
+    clock.lap("streets");
+
+    let bare = Terrain::sample(&map, |p| recovery.ground.at(p) - base);
+    let mut terrain = bare.fit_streets(&net);
+    clock.lap("fit the terrain");
+    // Neighbouring cuttings disturb each other a little; the second round
+    // settles what is left.
+    let mut dug = 0;
+    for _ in 0..2 {
+        let needs = Decks::build(&net, &terrain).needs;
+        dug = dug.max(trench::dig(&net, &mut terrain, &needs));
+    }
+    let decks = Decks::build(&net, &terrain);
+    decks.press(&net, &mut terrain);
+    clock.lap("bridges and the streets below them");
+
+    let partition = ground::partition(&net, osm, &map, &decks.mouths(&net));
+    let above = decks.footprint();
+    let parts = partition.by_block(region);
+    clock.lap("divide the ground");
+
+    let houses = Buildings::build(&tagged, &net, &parts, &above, region, &terrain);
+    let by_block = houses.by_block();
+    clock.lap("buildings");
+
+    let plan = Plan::new(&net, osm);
+    let props = props::place(&props::Scene {
+        net: &net,
+        osm,
+        parts: &parts,
+        region,
+        houses: &houses,
+        decks: &decks,
+        terrain: &terrain,
+        plan: &plan,
+    });
+    clock.lap("crossings and props");
+
+    let blocks: Vec<_> = region.blocks().collect();
+    let made: Vec<(Block, Block)> = blocks
+        .par_iter()
+        .zip(&parts)
+        .map(|(id, part)| {
+            let bounds = Region {
+                x0: id.x,
+                x1: id.x,
+                z0: id.z,
+                z1: id.z,
+            }
+            .rect();
+            let mine = by_block.get(&(id.x, id.z)).map_or(&[][..], Vec::as_slice);
+            let mut full = BlockBuilder::new(*id);
+            ground::build(&mut full, part, &bounds, &terrain);
+            for deck in &decks.list {
+                deck.emit(&net, &mut full, &bounds, &terrain, true);
+            }
+            for i in mine {
+                houses.emit(*i, &net, &terrain, &mut full);
+            }
+            markings::paint(
+                &mut full,
+                &plan.within(&bounds, false),
+                &part.road,
+                &bounds,
+                &terrain,
+            );
+            let on_decks = plan.within(&bounds, true);
+            for deck in &decks.list {
+                deck.paint(&mut full, &on_decks, &bounds);
+            }
+            full.props = props.get(&(id.x, id.z)).cloned().unwrap_or_default();
+            let mut distant = BlockBuilder::new(*id);
+            // The city at night is lit from these, near and far alike.
+            distant.props = full
+                .props
+                .iter()
+                .filter(|p| matches!(p.kind, PropKind::StreetLight | PropKind::TrafficLight))
+                .copied()
+                .collect();
+            far::ground(&mut distant, part, &bounds, &terrain);
+            for deck in &decks.list {
+                deck.emit(&net, &mut distant, &bounds, &terrain, false);
+            }
+            for i in mine {
+                houses.emit_far(*i, &net, &terrain, &mut distant);
+            }
+            (full.finish(), distant.finish())
+        })
+        .collect();
+    let (full, far) = made.into_iter().unzip();
+    clock.lap("blocks");
+
+    let streets = graph::streets(&net, &map, &terrain, &decks);
+    let spawns = graph::spawns(&net, &terrain)?;
+    clock.lap("street graph");
+
+    let areas = partition
+        .layers()
+        .into_iter()
+        .map(|(s, shapes)| (surface_name(s), crate::poly::area(shapes)))
+        .collect();
+    Ok(World {
+        manifest: Manifest {
+            name: "Paulista".to_owned(),
+            attribution: vec![
+                "© colaboradores do OpenStreetMap (ODbL)".to_owned(),
+                "Relevo: Copernicus DEM GLO-30. © DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido no âmbito do Copernicus pela União Europeia e pela ESA; todos os direitos reservados".to_owned(),
+            ],
+            origin_lat: projection.lat0,
+            origin_lon: projection.lon0,
+            base_altitude_m: base as f32,
+            blocks: blocks.iter().map(|b| [b.x, b.z]).collect(),
+            spawns,
+        },
+        streets,
+        full,
+        far,
+        notes: Notes {
+            gain: recovery.gain,
+            bodies: houses.bodies.len(),
+            tally: houses.tally,
+            areas,
+            decks: decks.list.len(),
+            dug,
+            flattened: net
+                .flattened
+                .iter()
+                .map(|i| {
+                    let e = &net.edges[*i];
+                    let [x, z] = e.at(e.length() / 2.0).0;
+                    format!("{} ({x:.0}, {z:.0})", e.name)
+                })
+                .collect(),
+            zebras: plan.zebras,
+            steps: Vec::new(),
+        },
+    })
+}
+
+pub fn surface_name(s: Surface) -> &'static str {
+    match s {
+        Surface::Asphalt => "asphalt",
+        Surface::Cobble => "cobble",
+        Surface::Sidewalk => "sidewalk",
+        Surface::Kerb => "kerb",
+        Surface::Lot => "lot",
+        Surface::Grass => "grass",
+        Surface::Water => "water",
+        Surface::Marking => "marking",
+        Surface::Facade => "facade",
+        Surface::Roof => "roof",
+        Surface::Concrete => "concrete",
+    }
+}
+
+/// Every file of the output with its bytes, in a fixed order.
+pub fn files(world: &World) -> Result<Vec<(String, Vec<u8>)>> {
+    let mut out = vec![
+        (
+            "world.toml".to_owned(),
+            world.manifest.to_toml()?.into_bytes(),
+        ),
+        ("streets.bin".to_owned(), world.streets.encode()),
+    ];
+    for (folder, blocks) in [("blocks", &world.full), ("far", &world.far)] {
+        let bytes: Vec<_> = blocks
+            .par_iter()
+            .map(|b| (format!("{folder}/{}.dcb", b.id.name()), b.encode()))
+            .collect();
+        out.extend(bytes);
+    }
+    Ok(out)
+}
+
+pub fn write(files: &[(String, Vec<u8>)], out: &Path) -> Result<()> {
+    for folder in ["blocks", "far"] {
+        let path = out.join(folder);
+        std::fs::create_dir_all(&path).map_err(ImportError::io(&path))?;
+    }
+    files.par_iter().try_for_each(|(name, bytes)| {
+        let path = out.join(name);
+        std::fs::write(&path, bytes).map_err(ImportError::io(&path))
+    })
+}
+
+/// Compares with what is on disk: the files that differ or are missing.
+pub fn differences(files: &[(String, Vec<u8>)], out: &Path) -> Vec<String> {
+    files
+        .par_iter()
+        .filter(|(name, bytes)| std::fs::read(out.join(name)).ok().as_deref() != Some(bytes))
+        .map(|(name, _)| name.clone())
+        .collect()
+}
+
+fn triangles(b: &Block) -> usize {
+    b.meshes.iter().map(|m| m.indices.len() / 3).sum()
+}
+
+pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
+    use std::fmt::Write;
+    let mut s = String::new();
+    let n = &world.notes;
+    let count = |blocks: &[Block]| {
+        let mut t: Vec<usize> = blocks.iter().map(triangles).collect();
+        t.sort_unstable();
+        let pick = |i: usize| t.get(i).copied().unwrap_or(0);
+        (
+            t.iter().sum::<usize>(),
+            pick(t.len() / 2),
+            pick(t.len().saturating_sub(1)),
+        )
+    };
+    let _ = writeln!(s, "blocks: {}", world.full.len());
+    for (what, blocks) in [("full", &world.full), ("far", &world.far)] {
+        let (sum, median, worst) = count(blocks);
+        let _ = writeln!(
+            s,
+            "{what}: {sum} triangles, median {median}, worst {worst} per block"
+        );
+    }
+    let mut by_surface: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut solid: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut props: BTreeMap<String, usize> = BTreeMap::new();
+    for b in &world.full {
+        for m in &b.meshes {
+            *by_surface.entry(surface_name(m.surface)).or_default() += m.indices.len() / 3;
+        }
+        for c in &b.colliders {
+            *solid.entry(surface_name(c.surface)).or_default() += c.indices.len() / 3;
+        }
+        for p in &b.props {
+            *props.entry(format!("{:?}", p.kind)).or_default() += 1;
+        }
+    }
+    let _ = writeln!(s, "drawn triangles: {by_surface:?}");
+    let _ = writeln!(s, "solid triangles: {solid:?}");
+    let _ = writeln!(s, "props: {props:?}; {} zebra crossings", n.zebras);
+    let km = |v: f64| v / 1000.0;
+    let length: f64 = world
+        .streets
+        .streets
+        .iter()
+        .flat_map(|e| e.points.windows(2))
+        .map(|w| f64::from((w[1][0] - w[0][0]).hypot(w[1][2] - w[0][2])))
+        .sum();
+    let _ = writeln!(
+        s,
+        "streets: {} stretches, {:.1} km",
+        world.streets.streets.len(),
+        km(length)
+    );
+    let _ = writeln!(
+        s,
+        "buildings: {} volumes, {} cut by the street, {} dropped, {} with guessed height",
+        n.bodies, n.tally.cut, n.tally.dropped, n.tally.guessed
+    );
+    let fronts: usize = world
+        .full
+        .iter()
+        .flat_map(|b| b.meshes.iter().filter(|m| m.surface == Surface::Facade))
+        .map(|m| {
+            let corners = m.indices.iter().filter(|i| m.colors[**i as usize][3] > 0);
+            corners.count() / 6
+        })
+        .sum();
+    let _ = writeln!(s, "shop fronts: {fronts}");
+    let _ = writeln!(
+        s,
+        "bridges: {} decks, {} m of street lowered under them; at street level instead: {}",
+        n.decks,
+        n.dug,
+        n.flattened.join(", ")
+    );
+    let areas: Vec<String> = n
+        .areas
+        .iter()
+        .map(|(k, v)| format!("{k} {:.3}", v / 1e6))
+        .collect();
+    let _ = writeln!(s, "areas (km2): {}", areas.join(", "));
+    let _ = writeln!(
+        s,
+        "building height seen by the radar: {:.0} %",
+        n.gain * 100.0
+    );
+    let total: usize = files.iter().map(|(_, b)| b.len()).sum();
+    let _ = writeln!(
+        s,
+        "output: {} files, {:.1} MB",
+        files.len(),
+        total as f64 / 1e6
+    );
+    let steps: Vec<String> = n.steps.iter().map(|(k, v)| format!("{k} {v:.1}")).collect();
+    let _ = writeln!(s, "seconds: {}", steps.join(", "));
+    s
+}

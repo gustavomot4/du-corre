@@ -1,0 +1,676 @@
+//! Drives over the finished files the way the game will: colliders, borders,
+//! street graph. Knows nothing about how they were made.
+
+use std::collections::{BTreeMap, HashMap};
+use std::path::Path;
+
+use dc_world::{
+    BLOCK_SIZE_M, Block, BlockId, Manifest, Prop, PropKind, Street, StreetGraph, Surface,
+};
+use rayon::prelude::*;
+
+use crate::error::{ImportError, Result};
+use crate::geo::{P2, dist, dot, draw, lerp, sub, unit};
+
+const CELL_M: f64 = 4.0;
+
+/// One solid triangle in the world frame.
+type Triangle = ([[f64; 3]; 3], Surface);
+
+/// Vertical and horizontal probes into the colliders.
+pub struct Probe {
+    floors: HashMap<(i32, i32), Vec<Triangle>>,
+    walls: HashMap<(i32, i32), Vec<[[f64; 3]; 3]>>,
+}
+
+fn is_floor(s: Surface) -> bool {
+    !matches!(s, Surface::Facade | Surface::Concrete | Surface::Roof)
+}
+
+impl Probe {
+    pub fn new(blocks: &[Block]) -> Self {
+        let mut out = Self {
+            floors: HashMap::new(),
+            walls: HashMap::new(),
+        };
+        for block in blocks {
+            let (ox, oz) = block.id.origin();
+            for c in &block.colliders {
+                for t in c.indices.as_chunks::<3>().0 {
+                    let v = t.map(|i| {
+                        let p = c.positions[i as usize];
+                        [f64::from(p[0] + ox), f64::from(p[1]), f64::from(p[2] + oz)]
+                    });
+                    let cell = |k: usize| {
+                        let lo = v[0][k].min(v[1][k]).min(v[2][k]);
+                        let hi = v[0][k].max(v[1][k]).max(v[2][k]);
+                        (lo / CELL_M).floor() as i32..=(hi / CELL_M).floor() as i32
+                    };
+                    for z in cell(2) {
+                        for x in cell(0) {
+                            if is_floor(c.surface) {
+                                out.floors.entry((x, z)).or_default().push((v, c.surface));
+                            } else {
+                                out.walls.entry((x, z)).or_default().push(v);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// Heights of every floor above and below a point of the plan.
+    pub fn floors(&self, p: P2) -> Vec<(f64, Surface)> {
+        let cell = (
+            (p[0] / CELL_M).floor() as i32,
+            (p[1] / CELL_M).floor() as i32,
+        );
+        let mut out: Vec<(f64, Surface)> = Vec::new();
+        for (t, surface) in self.floors.get(&cell).into_iter().flatten() {
+            let q = |k: usize| [t[k][0], t[k][2]];
+            let (a, b, c) = (q(0), q(1), q(2));
+            let area = crate::geo::cross(sub(b, a), sub(c, a));
+            if area.abs() < 1e-9 {
+                continue;
+            }
+            let wb = crate::geo::cross(sub(p, a), sub(c, a)) / area;
+            let wc = crate::geo::cross(sub(b, a), sub(p, a)) / area;
+            let wa = 1.0 - wb - wc;
+            const SLACK: f64 = -1e-7;
+            if wa >= SLACK && wb >= SLACK && wc >= SLACK {
+                out.push((wa * t[0][1] + wb * t[1][1] + wc * t[2][1], *surface));
+            }
+        }
+        out.sort_by(|a, b| a.0.total_cmp(&b.0));
+        out
+    }
+
+    /// The floor nearest to an expected height.
+    fn floor(&self, p: P2, expected: f64) -> Option<(f64, Surface)> {
+        self.floors(p)
+            .into_iter()
+            .min_by(|a, b| (a.0 - expected).abs().total_cmp(&(b.0 - expected).abs()))
+    }
+
+    /// Whether something solid stands between two points, 0.3 to 1.5 m up.
+    pub fn wall_between(&self, a: P2, b: P2, y: f64) -> bool {
+        let cell = |p: P2| {
+            (
+                (p[0] / CELL_M).floor() as i32,
+                (p[1] / CELL_M).floor() as i32,
+            )
+        };
+        let mut cells = vec![cell(a), cell(b)];
+        cells.dedup();
+        cells
+            .iter()
+            .filter_map(|c| self.walls.get(c))
+            .flatten()
+            .any(|t| {
+                // Moller-Trumbore at three heights.
+                [0.3, 0.9, 1.5].iter().any(|up| {
+                    let o = [a[0], y + up, a[1]];
+                    let d = [b[0] - a[0], 0.0, b[1] - a[1]];
+                    let e = |k: usize| [t[k][0] - t[0][0], t[k][1] - t[0][1], t[k][2] - t[0][2]];
+                    let x = |a: [f64; 3], b: [f64; 3]| {
+                        [
+                            a[1] * b[2] - a[2] * b[1],
+                            a[2] * b[0] - a[0] * b[2],
+                            a[0] * b[1] - a[1] * b[0],
+                        ]
+                    };
+                    let i = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+                    let (e1, e2) = (e(1), e(2));
+                    let h = x(d, e2);
+                    let det = i(e1, h);
+                    if det.abs() < 1e-12 {
+                        return false;
+                    }
+                    let s = [o[0] - t[0][0], o[1] - t[0][1], o[2] - t[0][2]];
+                    let u = i(s, h) / det;
+                    let q = x(s, e1);
+                    let v = i(d, q) / det;
+                    let k = i(e2, q) / det;
+                    u >= 0.0 && v >= 0.0 && u + v <= 1.0 && (0.0..=1.0).contains(&k)
+                })
+            })
+    }
+}
+
+/// Highest floor under a point, for placing a preview camera.
+pub fn ground_at(blocks: &[Block], p: [f32; 2]) -> Option<(f32, Surface)> {
+    let id = BlockId::containing(p[0], p[1]);
+    let block = blocks.iter().find(|b| b.id == id)?;
+    let floors = Probe::new(std::slice::from_ref(block)).floors(p.map(f64::from));
+    floors.last().map(|(h, s)| (*h as f32, *s))
+}
+
+/// Streets of one name in driving order from the one nearest to `from`.
+pub fn chain(graph: &StreetGraph, name: &str, from: P2, toward: P2) -> Vec<Vec<[f32; 3]>> {
+    let flat = |p: &[f32; 3]| [f64::from(p[0]), f64::from(p[2])];
+    let run = |s: &Street| unit(sub(flat(&s.points[s.points.len() - 1]), flat(&s.points[0])));
+    // Every way to drive every stretch.
+    let mut legs: Vec<(u32, u32, Vec<[f32; 3]>, P2)> = Vec::new();
+    for s in graph.streets.iter().filter(|s| s.name == name) {
+        legs.push((s.start_node, s.end_node, s.points.clone(), run(s)));
+        if !s.one_way {
+            let mut back = s.points.clone();
+            back.reverse();
+            legs.push((
+                s.end_node,
+                s.start_node,
+                back,
+                crate::geo::mul(run(s), -1.0),
+            ));
+        }
+    }
+    let gap = |points: &[[f32; 3]]| {
+        points
+            .windows(2)
+            .map(|w| crate::geo::project(from, flat(&w[0]), flat(&w[1])).1)
+            .fold(f64::MAX, f64::min)
+    };
+    let first = legs
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| dot(l.3, toward) > 0.0)
+        .min_by(|a, b| gap(&a.1.2).total_cmp(&gap(&b.1.2)))
+        .map(|(i, _)| i);
+    let Some(mut at) = first else {
+        return Vec::new();
+    };
+    let mut used = vec![false; legs.len()];
+    let mut out = Vec::new();
+    loop {
+        used[at] = true;
+        out.push(legs[at].2.clone());
+        let (node, points) = (legs[at].1, &legs[at].2);
+        let n = points.len();
+        let heading = unit(sub(flat(&points[n - 1]), flat(&points[n - 2])));
+        let next = legs
+            .iter()
+            .enumerate()
+            .filter(|(i, l)| !used[*i] && l.0 == node)
+            .map(|(i, l)| (i, dot(heading, unit(sub(flat(&l.2[1]), flat(&l.2[0]))))))
+            .filter(|(_, straight)| *straight > 0.0)
+            .max_by(|a, b| a.1.total_cmp(&b.1));
+        match next {
+            Some((i, _)) => at = i,
+            None => return out,
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+struct Ride {
+    metres: usize,
+    missing: usize,
+    walls: usize,
+    off_road: usize,
+    step: f64,
+    step_at: P2,
+    bend: f64,
+    bend_at: P2,
+    /// How many second differences are above the target.
+    rough: usize,
+    /// Where ground was missing, a wall stood and the carriageway was missed.
+    trouble: [P2; 3],
+    /// Least height between the street and a deck above it, road to road.
+    headroom: f64,
+    headroom_at: P2,
+    steepest: f64,
+    first: f64,
+    last: f64,
+    low: f64,
+    high: f64,
+}
+
+/// A point every metre along the legs, `side` metres to the right.
+fn ride(probe: &Probe, legs: &[Vec<[f32; 3]>], side: f64) -> Ride {
+    let mut line: Vec<[f32; 3]> = Vec::new();
+    for p in legs.iter().flatten() {
+        if line.last() != Some(p) {
+            line.push(*p);
+        }
+    }
+    let mut points: Vec<(P2, f64)> = Vec::new();
+    let mut carry = 0.0;
+    for w in line.windows(2) {
+        let flat = |p: &[f32; 3]| [f64::from(p[0]), f64::from(p[2])];
+        let (a, b) = (flat(&w[0]), flat(&w[1]));
+        let length = dist(a, b);
+        let across = crate::geo::mul(crate::geo::right(unit(sub(b, a))), side);
+        let mut s = carry;
+        while s < length {
+            let t = s / length;
+            let y = f64::from(w[0][1]) + t * f64::from(w[1][1] - w[0][1]);
+            points.push((crate::geo::add(lerp(a, b, t), across), y));
+            s += 1.0;
+        }
+        carry = s - length;
+    }
+    let mut r = Ride {
+        metres: points.len(),
+        low: f64::MAX,
+        high: f64::MIN,
+        headroom: f64::MAX,
+        ..Ride::default()
+    };
+    let mut before: Vec<f64> = Vec::new();
+    for (i, (p, y)) in points.iter().enumerate() {
+        let Some((h, surface)) = probe.floor(*p, *y) else {
+            r.missing += 1;
+            r.trouble[0] = *p;
+            before.clear();
+            continue;
+        };
+        let above = probe
+            .floors(*p)
+            .into_iter()
+            .map(|f| f.0 - h)
+            .find(|up| *up > 0.3);
+        if above.is_some_and(|up| up < r.headroom) {
+            (r.headroom, r.headroom_at) = (above.unwrap_or(f64::MAX), *p);
+        }
+        if !matches!(surface, Surface::Asphalt | Surface::Cobble) {
+            r.off_road += 1;
+            r.trouble[2] = *p;
+        }
+        if i > 0 && probe.wall_between(points[i - 1].0, *p, h) {
+            r.walls += 1;
+            r.trouble[1] = *p;
+        }
+        if before.is_empty() && r.low == f64::MAX {
+            r.first = h;
+        }
+        r.last = h;
+        (r.low, r.high) = (r.low.min(h), r.high.max(h));
+        if let Some(last) = before.last() {
+            let d = (h - last).abs();
+            if d > r.step {
+                (r.step, r.step_at) = (d, *p);
+            }
+            if before.len() >= 2 {
+                let bend = (h - 2.0 * last + before[before.len() - 2]).abs();
+                if bend > r.bend {
+                    (r.bend, r.bend_at) = (bend, *p);
+                }
+                r.rough += usize::from(bend > 0.03);
+            }
+        }
+        before.push(h);
+        if before.len() > 20 {
+            let grade = (h - before[before.len() - 21]) / 20.0;
+            if grade.abs() > r.steepest.abs() {
+                r.steepest = grade;
+            }
+        }
+    }
+    r
+}
+
+struct Report {
+    failed: usize,
+}
+
+impl Report {
+    fn check(&mut self, ok: bool, what: &str) {
+        println!("{} {what}", if ok { "OK  " } else { "FAIL" });
+        self.failed += usize::from(!ok);
+    }
+}
+
+/// Compares both sides of every border: points, mismatches, largest step.
+pub fn borders(blocks: &[Block], probes: &HashMap<BlockId, Probe>) -> (usize, usize, f64) {
+    const NUDGE: f64 = 0.004;
+    let size = f64::from(BLOCK_SIZE_M);
+    let results: Vec<(usize, usize, f64)> = blocks
+        .par_iter()
+        .map(|b| {
+            let mut out = (0, 0, 0.0f64);
+            let (ox, oz) = b.id.origin();
+            let (ox, oz) = (f64::from(ox), f64::from(oz));
+            for (dx, dz) in [(1, 0), (0, 1)] {
+                let Some(other) = probes.get(&BlockId {
+                    x: b.id.x + dx,
+                    z: b.id.z + dz,
+                }) else {
+                    continue;
+                };
+                let own = &probes[&b.id];
+                for k in 0..1024 {
+                    let s = (f64::from(k) + 0.37) * size / 1024.0;
+                    let (p, q) = if dx == 1 {
+                        ([ox + size - NUDGE, oz + s], [ox + size + NUDGE, oz + s])
+                    } else {
+                        ([ox + s, oz + size - NUDGE], [ox + s, oz + size + NUDGE])
+                    };
+                    let (a, c) = (own.floors(p), other.floors(q));
+                    out.0 += 1;
+                    let (Some(a), Some(c)) = (a.first(), c.first()) else {
+                        out.1 += 1;
+                        continue;
+                    };
+                    if a.1 == c.1 {
+                        out.2 = out.2.max((a.0 - c.0).abs());
+                        out.1 += usize::from((a.0 - c.0).abs() > 0.01);
+                    }
+                }
+            }
+            out
+        })
+        .collect();
+    results
+        .into_iter()
+        .fold((0, 0, 0.0), |a, b| (a.0 + b.0, a.1 + b.1, a.2.max(b.2)))
+}
+
+/// Props stand on something that is not a carriageway, and face what they serve.
+fn props(blocks: &[Block], probe: &Probe, report: &mut Report) {
+    #[derive(Default)]
+    struct Count {
+        all: usize,
+        on_road: usize,
+        floating: usize,
+        near_kerb: usize,
+        turned: usize,
+        in_wall: usize,
+    }
+    let road = |p: P2, y: f64| {
+        probe.floor(p, y).is_some_and(|f| {
+            (f.0 - y).abs() < 1.5 && matches!(f.1, Surface::Asphalt | Surface::Cobble)
+        })
+    };
+    let mut counts: BTreeMap<u8, Count> = BTreeMap::new();
+    for b in blocks {
+        let (ox, oz) = b.id.origin();
+        for prop in &b.props {
+            let c = counts.entry(prop.kind as u8).or_default();
+            let y = f64::from(prop.position[1]);
+            let p = [
+                f64::from(prop.position[0] + ox),
+                f64::from(prop.position[2] + oz),
+            ];
+            let ring = |r: f64| {
+                (0..12).map(move |k| {
+                    let (s, c) = (f64::from(k) * std::f64::consts::TAU / 12.0).sin_cos();
+                    [p[0] + r * c, p[1] + r * s]
+                })
+            };
+            c.all += 1;
+            c.on_road += usize::from(road(p, y));
+            c.floating += usize::from(probe.floor(p, y).is_none_or(|f| (f.0 - y).abs() > 0.03));
+            let ahead = crate::geo::add(p, crate::geo::mul(crate::props::facing(prop.yaw), 1.5));
+            match prop.kind {
+                PropKind::Tree => c.near_kerb += usize::from(ring(1.15).any(|q| road(q, y))),
+                PropKind::StreetLight | PropKind::Pole => c.turned += usize::from(!road(ahead, y)),
+                PropKind::TrafficLight | PropKind::BusStop => {}
+            }
+            if ring(0.2).any(|q| probe.wall_between(p, q, y)) {
+                c.in_wall += 1;
+                println!(
+                    "     {:?} against a wall at ({:.1}, {:.1})",
+                    prop.kind, p[0], p[1]
+                );
+            }
+        }
+    }
+    for (kind, c) in counts {
+        report.check(
+            c.on_road + c.floating + c.near_kerb + c.turned + c.in_wall == 0,
+            &format!(
+                "{} {:?}: {} on a carriageway, {} off the ground, {} too close to the kerb, {} not facing the road, {} in a wall",
+                c.all, PropKind::ALL[usize::from(kind)], c.on_road, c.floating, c.near_kerb, c.turned, c.in_wall
+            ),
+        );
+    }
+}
+
+pub fn run(out: &Path) -> Result<()> {
+    let manifest: Manifest = crate::manifest(out)?;
+    let ids: Vec<BlockId> = manifest.block_ids().collect();
+    let blocks = crate::load(out, "blocks", &ids)?;
+    let far = crate::load(out, "far", &ids)?;
+    let path = out.join("streets.bin");
+    let bytes = std::fs::read(&path).map_err(ImportError::io(&path))?;
+    let graph =
+        StreetGraph::decode(&bytes).map_err(|source| ImportError::Decode { path, source })?;
+    let mut report = Report { failed: 0 };
+    println!(
+        "{} full and {} far blocks, {} street stretches decoded; y = 0 at {} m",
+        blocks.len(),
+        far.len(),
+        graph.streets.len(),
+        manifest.base_altitude_m
+    );
+    let worst = |b: &[Block]| {
+        b.iter()
+            .map(|b| b.meshes.iter().map(|m| m.indices.len() / 3).sum::<usize>())
+            .max()
+            .unwrap_or(0)
+    };
+    report.check(
+        worst(&blocks) < 150_000,
+        &format!("worst full block has {} triangles", worst(&blocks)),
+    );
+    report.check(
+        worst(&far) < 6_000,
+        &format!("worst far block has {} triangles", worst(&far)),
+    );
+    let lit = |p: &&Prop| matches!(p.kind, PropKind::StreetLight | PropKind::TrafficLight);
+    let same = far
+        .iter()
+        .zip(&blocks)
+        .all(|(f, b)| f.colliders.is_empty() && f.props.iter().eq(b.props.iter().filter(lit)));
+    report.check(
+        same,
+        "far blocks have no colliders and exactly the lights of the full ones",
+    );
+
+    let probe = Probe::new(&blocks);
+    let altitude = |p: P2| {
+        probe
+            .floors(p)
+            .first()
+            .map(|f| f.0 + f64::from(manifest.base_altitude_m))
+    };
+
+    props(&blocks, &probe, &mut report);
+
+    let map = |p: P2| ids.contains(&BlockId::containing(p[0] as f32, p[1] as f32));
+    let size = f64::from(BLOCK_SIZE_M);
+    let (mut asked, mut holes, mut doubled) = (0, 0, 0);
+    for (n, id) in ids.iter().enumerate() {
+        let (ox, oz) = id.origin();
+        for k in 0..400 {
+            let seed = (n as u64) << 20 | k;
+            let p = [
+                f64::from(ox) + draw(seed, 1) * size,
+                f64::from(oz) + draw(seed, 2) * size,
+            ];
+            let f = probe.floors(p);
+            asked += 1;
+            holes += usize::from(f.is_empty());
+            // Two floors at the same level would fight; a deck above is fine.
+            doubled += usize::from(
+                f.windows(2)
+                    .any(|w| w[1].0 - w[0].0 < 2.0 && w[1].0 - w[0].0 > 1e-4),
+            );
+        }
+    }
+    report.check(
+        holes == 0,
+        &format!("{asked} random points: {holes} without ground"),
+    );
+    println!("     {doubled} of them have two floors less than 2 m apart (bridge landings)");
+
+    let probes: HashMap<BlockId, Probe> = blocks
+        .par_iter()
+        .map(|b| (b.id, Probe::new(std::slice::from_ref(b))))
+        .collect();
+    let (tested, bad, gap) = borders(&blocks, &probes);
+    report.check(
+        bad == 0,
+        &format!(
+            "{tested} border points: {bad} mismatched, largest step {:.1} mm",
+            gap * 1000.0
+        ),
+    );
+
+    let routes: [(&str, P2, P2, f64); 5] = [
+        ("Avenida Paulista", [-560.0, -470.0], [0.72, 0.69], 2300.0),
+        ("Avenida Paulista", [1150.0, 1070.0], [-0.72, -0.69], 2300.0),
+        ("Rua Augusta", [-300.0, -330.0], [0.6, -0.8], 700.0),
+        ("Rua Augusta", [-900.0, 200.0], [0.6, -0.8], 700.0),
+        ("Rua Haddock Lobo", [-700.0, -230.0], [-0.7, 0.7], 300.0),
+    ];
+    for (name, from, toward, least) in routes {
+        let legs = chain(&graph, name, from, toward);
+        let r = ride(&probe, &legs, 0.0);
+        let lanes = [ride(&probe, &legs, -2.5), ride(&probe, &legs, 2.5)];
+        let place = |p: P2| format!("({:.0}, {:.0})", p[0], p[1]);
+        println!(
+            "{name} heading ({:.1}, {:.1}): {} stretches, {} m, altitude {:.0} to {:.0} m (range {:.0}..{:.0}), steepest {:.1} % over 20 m",
+            toward[0],
+            toward[1],
+            legs.len(),
+            r.metres,
+            r.first + f64::from(manifest.base_altitude_m),
+            r.last + f64::from(manifest.base_altitude_m),
+            r.low + f64::from(manifest.base_altitude_m),
+            r.high + f64::from(manifest.base_altitude_m),
+            r.steepest * 100.0
+        );
+        report.check(
+            r.metres as f64 >= least,
+            &format!("chain of at least {least} m"),
+        );
+        for (which, r) in [
+            ("centre", &r),
+            ("left lane", &lanes[0]),
+            ("right lane", &lanes[1]),
+        ] {
+            report.check(
+                r.missing == 0 && r.walls == 0 && r.step < 0.20 && r.off_road == 0,
+                &format!(
+                    "{which}: {} without ground, {} walls, {} off the carriageway; largest step {:.3} m at {}; largest bend {:.3} at {}, {} m above 0.03",
+                    r.missing, r.walls, r.off_road, r.step, place(r.step_at), r.bend, place(r.bend_at), r.rough
+                ),
+            );
+        }
+    }
+
+    // Every carriageway of the graph, not only the famous ones.
+    let all: Vec<(usize, Ride)> = graph
+        .streets
+        .par_iter()
+        .enumerate()
+        .map(|(i, s)| (i, ride(&probe, std::slice::from_ref(&s.points), 0.0)))
+        .collect();
+    let sum = |f: &dyn Fn(&Ride) -> usize| all.iter().map(|(_, r)| f(r)).sum::<usize>();
+    let metres = sum(&|r| r.metres);
+    println!("whole network: {metres} m sampled");
+    let (missing, walls, off) = (sum(&|r| r.missing), sum(&|r| r.walls), sum(&|r| r.off_road));
+    report.check(missing == 0, &format!("{missing} m without ground"));
+    report.check(walls == 0, &format!("{walls} m with a wall across"));
+    report.check(
+        off * 1000 < metres,
+        &format!("{off} m of centreline off the carriageway"),
+    );
+    for (what, count) in [("no ground", 0), ("wall", 1), ("off", 2)] {
+        let of = |r: &Ride| [r.missing, r.walls, r.off_road][count];
+        let mut list: Vec<_> = all.iter().filter(|(_, r)| of(r) > 0).collect();
+        list.sort_by_key(|(_, r)| std::cmp::Reverse(of(r)));
+        for (i, r) in list.into_iter().take(6) {
+            let p = r.trouble[count];
+            println!(
+                "     {what}: {} m near ({:.0}, {:.0}) {}",
+                of(r),
+                p[0],
+                p[1],
+                graph.streets[*i].name
+            );
+        }
+    }
+    let mut low: Vec<_> = all.iter().filter(|(_, r)| r.headroom < 4.5).collect();
+    low.sort_by(|a, b| a.1.headroom.total_cmp(&b.1.headroom));
+    println!(
+        "     {} stretches pass less than 4.5 m below a deck (road to road); the lowest:",
+        low.len()
+    );
+    for (i, r) in low.iter().take(12) {
+        let (p, name) = (r.headroom_at, &graph.streets[*i].name);
+        println!(
+            "     {:.1} m at ({:.0}, {:.0}) {name}",
+            r.headroom, p[0], p[1]
+        );
+    }
+    let mut worst: Vec<&(usize, Ride)> = all.iter().collect();
+    worst.sort_by(|a, b| b.1.bend.total_cmp(&a.1.bend));
+    println!(
+        "     {} m bend more than 0.03; the worst:",
+        sum(&|r| r.rough)
+    );
+    for (i, r) in worst.iter().take(6) {
+        println!(
+            "     {:.3} at ({:.0}, {:.0}) {}",
+            r.bend, r.bend_at[0], r.bend_at[1], graph.streets[*i].name
+        );
+    }
+    worst.sort_by(|a, b| b.1.steepest.abs().total_cmp(&a.1.steepest.abs()));
+    let steep = |limit: f64| all.iter().filter(|(_, r)| r.steepest.abs() > limit).count();
+    println!(
+        "     stretches steeper than 15 %: {}, than 20 %: {}; the worst:",
+        steep(0.15),
+        steep(0.20)
+    );
+    for (i, r) in worst.iter().take(6) {
+        let p = graph.streets[*i].points[0];
+        println!(
+            "     {:.1} % from ({:.0}, {:.0}) {}",
+            r.steepest * 100.0,
+            p[0],
+            p[2],
+            graph.streets[*i].name
+        );
+    }
+
+    println!("altitudes:");
+    for (what, p) in [
+        ("Paulista, MASP", [0.0, 60.0]),
+        ("Paulista x Consolacao", [-700.0, -620.0]),
+        ("Paulista x Brigadeiro", [700.0, 690.0]),
+        ("Paraiso", [1190.0, 1095.0]),
+        ("Trianon to Nove de Julho, north portal", [260.0, -110.0]),
+        ("Augusta x Dona Antonia de Queiros", [250.0, -760.0]),
+        ("Jardins, Oscar Freire x Augusta", [-840.0, 40.0]),
+    ] {
+        if map(p) {
+            println!("     {what} {:.1}", altitude(p).unwrap_or(f64::NAN));
+        }
+    }
+    let mut spawns = BTreeMap::new();
+    for s in &manifest.spawns {
+        let p = [f64::from(s.position[0]), f64::from(s.position[2])];
+        let floor = probe.floor(p, f64::from(s.position[1]));
+        let ok = floor.is_some_and(|(h, on)| {
+            (h - f64::from(s.position[1])).abs() < 0.01
+                && matches!(on, Surface::Asphalt | Surface::Cobble)
+        });
+        spawns.insert(s.name.clone(), ok);
+        report.check(
+            ok,
+            &format!(
+                "spawn {} on the road, yaw {:.0} degrees",
+                s.name,
+                s.yaw.to_degrees()
+            ),
+        );
+    }
+    match report.failed {
+        0 => Ok(()),
+        n => Err(ImportError::Failed(n)),
+    }
+}
