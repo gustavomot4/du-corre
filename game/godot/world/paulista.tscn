@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://world/rain.gd" id="8_rain"]
 [ext_resource type="Shader" path="res://world/sky.gdshader" id="9_sky"]
 [ext_resource type="Script" path="res://world/traffic_sound.gd" id="10_sound"]
+[ext_resource type="Script" path="res://cars/player_car.gd" id="11_player"]
 
 [sub_resource type="ShaderMaterial" id="Mat_sky"]
 shader = ExtResource("9_sky")
@@ -56,6 +57,11 @@ script = ExtResource("10_sound")
 traffic_path = NodePath("../Traffic")
 
 [node name="Car" parent="." instance=ExtResource("2_car")]
+
+[node name="PlayerCar" type="Node" parent="."]
+script = ExtResource("11_player")
+car_path = NodePath("../Car")
+returns_to_spot = false
 
 [node name="StreetLights" type="Node3D" parent="."]
 script = ExtResource("6_lights")

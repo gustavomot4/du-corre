@@ -50,6 +50,7 @@ func _ready() -> void:
 		push_error("driving_hud: car_path does not point at the car")
 		set_process(false)
 		return
+	$PauseMenu.set("car", _car)
 	_settings = GameSettings.shared()
 	_settings.connect("changed", _on_setting_changed)
 	_notice = Vao.layer(_frame, _paint_notice)
@@ -61,7 +62,7 @@ func _ready() -> void:
 			_finder = Callable(source, "street_at")
 	_rebuild()
 	get_viewport().size_changed.connect(_place)
-	notify("ESC OU START: AJUSTES")
+	notify("ESC OU START: PAUSA")
 
 
 func _process(delta: float) -> void:

@@ -6,6 +6,7 @@
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/car_model.gd
 extends SceneTree
 
+const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const CIRCUIT := "res://tracks/circuit.tscn"
 const HATCH := "res://cars/test_hatch.tscn"
 const TICK := 1.0 / 120.0
@@ -20,6 +21,7 @@ var _failures: Array[String] = []
 
 
 func _initialize() -> void:
+	PlayerGarage.use(PlayerGarage.new(""))
 	if not ClassDB.class_exists("DcCar"):
 		_failures.append("class DcCar is not registered; was the extension built and imported?")
 		_finish()

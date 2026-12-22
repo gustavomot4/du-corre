@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://tracks/circuit_builder.gd" id="2_builder"]
 [ext_resource type="PackedScene" path="res://tracks/cone.tscn" id="3_cone"]
 [ext_resource type="Script" path="res://camera/chase_camera.gd" id="4_camera"]
+[ext_resource type="Script" path="res://cars/player_car.gd" id="12_player"]
 [ext_resource type="PackedScene" path="res://hud/driving_hud.tscn" id="5_hud"]
 [ext_resource type="Shader" path="res://tracks/road.gdshader" id="6_road"]
 [ext_resource type="Shader" path="res://tracks/kerb.gdshader" id="7_kerb"]
@@ -240,6 +241,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0.045, -105)
 
 [node name="Car" parent="." instance=ExtResource("1_car")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 30)
+
+[node name="PlayerCar" type="Node" parent="."]
+script = ExtResource("12_player")
+car_path = NodePath("../Car")
 
 [node name="ChaseCamera" type="Camera3D" parent="."]
 script = ExtResource("4_camera")

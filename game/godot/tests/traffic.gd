@@ -5,6 +5,7 @@
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/traffic.gd -- map=<folder>
 extends SceneTree
 
+const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const CITY := "res://world/paulista.tscn"
 const TICK := 1.0 / 120.0
 const OPEN_S := 60.0
@@ -33,6 +34,7 @@ var _failures: Array[String] = []
 
 
 func _initialize() -> void:
+	PlayerGarage.use(PlayerGarage.new(""))
 	_city = (load(CITY) as PackedScene).instantiate()
 	_world = _city.get_node("World")
 	_traffic = _city.get_node("Traffic")

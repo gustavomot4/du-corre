@@ -23,21 +23,36 @@ const FONT_PATHS := [
 	"res://../../fonts/dc-vao.ttf",
 ]
 
+## Running text (SIL OFL, art/brand/fonts), never the display font.
+const BODY_PATHS := [
+	"res://../../art/brand/fonts/archivo-latin-standard-normal.woff2",
+	"res://../../../art/brand/fonts/archivo-latin-standard-normal.woff2",
+]
+
 static var _font: Font
+static var _body: Font
 static var _glow: GradientTexture2D
 
 
 static func font() -> Font:
-	if _font != null:
-		return _font
-	for path: String in FONT_PATHS:
+	if _font == null:
+		_font = _first_font(FONT_PATHS)
+	return _font
+
+
+static func body() -> Font:
+	if _body == null:
+		_body = _first_font(BODY_PATHS)
+	return _body
+
+
+static func _first_font(paths: Array) -> Font:
+	for path: String in paths:
 		var file := FontFile.new()
 		var full := ProjectSettings.globalize_path(path)
 		if FileAccess.file_exists(full) and file.load_dynamic_font(full) == OK:
-			_font = file
-			return _font
-	_font = ThemeDB.fallback_font
-	return _font
+			return file
+	return ThemeDB.fallback_font
 
 
 static func width(value: String, size: int) -> float:
@@ -73,6 +88,15 @@ static func text(
 				font(), start, value, left, -1, size, int(ring.x), tone, 3, 0, 0, sharp
 			)
 	on.draw_string(font(), start, value, left, -1, size, color, 3, 0, 0, sharp)
+
+
+## Running text in lines no wider than `wide`. `at` is the top left corner.
+static func paragraph(
+	on: CanvasItem, value: String, at: Vector2, wide: float, size: int, color: Color
+) -> void:
+	var start := at + Vector2(0, body().get_ascent(size))
+	var left := HORIZONTAL_ALIGNMENT_LEFT
+	on.draw_multiline_string(body(), start, value, left, wide, size, -1, color)
 
 
 ## Filled polygon with a soft one-pixel edge.

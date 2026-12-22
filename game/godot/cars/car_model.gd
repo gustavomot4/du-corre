@@ -5,10 +5,15 @@
 extends Node3D
 
 const Finish := preload("res://cars/finish/car_finish.gd")
+const PartMeshes := preload("res://cars/part_meshes.gd")
 const CONTACT_SHADER := preload("res://cars/finish/contact.gdshader")
 # The shader works in metres on a quad of this size.
 const CONTACT_SIZE := Vector2(3.1, 5.2)
 const WHEELS := ["WheelFL", "WheelFR", "WheelRL", "WheelRR"]
+# What another wheel replaces; the tyre and the brake disc stay.
+const WHEEL_FACE := ["rim_", "bolt_", "aroLiga_"]
+# Mouth of the pipe under the rear bumper, exZ in hatch.js.
+const PIPE := Vector3(-0.45, 0.248, 1.845)
 const PLATE_TEXT := "DU CORRE"
 const PLATE_FRONT := Vector3(0.0, 0.35, -2.069)
 const PLATE_REAR := Vector3(0.0, 0.368, 1.877)
@@ -27,6 +32,10 @@ const PLATE_COLOR := Color("ebf2fb")
 var _car: Node3D
 var _finish: Finish
 var _lamp_state := []
+var _wetness := 0.0
+var _dirt := 0.0
+var _wheel_style := ""
+var _exhaust: MeshInstance3D
 
 
 func _ready() -> void:
@@ -54,8 +63,36 @@ func has_model() -> bool:
 
 ## `wetness` and `dirt` go from 0 to 1.
 func set_weather(wetness: float, dirt: float) -> void:
+	_wetness = wetness
+	_dirt = dirt
 	if _finish != null:
 		_finish.paint(color, wetness, dirt)
+
+
+## Shows the paint and the parts of a `DcGarage.look()`.
+func dress(look: Dictionary) -> void:
+	color = look.get("color", color)
+	set_weather(_wetness, _dirt)
+	if _finish == null:
+		return
+	_set_wheels(look.get("wheels", ""))
+	_exhaust.mesh = PartMeshes.exhaust(look.get("exhaust", ""))
+
+
+func _set_wheels(style: String) -> void:
+	if style == _wheel_style:
+		return
+	_wheel_style = style
+	var mesh := PartMeshes.wheel(style)
+	for wheel: String in WHEELS:
+		var holder := _car.get_node_or_null(wheel)
+		if holder == null:
+			continue
+		for part in holder.get_children():
+			var is_face := func(prefix: String) -> bool: return part.name.begins_with(prefix)
+			if WHEEL_FACE.any(is_face):
+				(part as Node3D).visible = mesh == null
+		(holder.get_node("PlayerWheel") as MeshInstance3D).mesh = mesh
 
 
 func _load_model() -> Node3D:
@@ -88,6 +125,15 @@ func _wear(model: Node3D) -> void:
 		var holder := _car.get_node_or_null(wheel)
 		if holder != null:
 			_replace_children(holder, model.get_node(wheel))
+			var other := MeshInstance3D.new()
+			other.name = "PlayerWheel"
+			# They are drawn for the right side.
+			other.rotation.y = PI if wheel.ends_with("L") else 0.0
+			holder.add_child(other)
+	_exhaust = MeshInstance3D.new()
+	_exhaust.name = "PlayerExhaust"
+	_exhaust.position = PIPE
+	add_child(_exhaust)
 	_add_plate(PLATE_FRONT, PI)
 	_add_plate(PLATE_REAR, 0.0)
 	_add_contact_shadow()

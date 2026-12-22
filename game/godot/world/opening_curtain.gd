@@ -52,7 +52,7 @@ func _paint() -> void:
 	_panel.draw_rect(Rect2(Vector2.ZERO, full), Vao.SHADE)
 	Vao.text(_panel, title.to_upper(), Vector2(96, 560) * unit, int(92 * unit), Vao.INK)
 	_panel.draw_rect(Rect2(Vector2(98, 596) * unit, Vector2(180, 6) * unit), Vao.PRIMARY)
-	var font := ThemeDB.fallback_font
+	var font := Vao.body()
 	var points := maxi(int(19 * unit), 11)
 	var y := full.y - 64.0 * unit
 	for i in range(credits.size() - 1, -1, -1):

@@ -10,6 +10,7 @@ const OpeningCurtain := preload("res://world/opening_curtain.gd")
 const TrafficCars := preload("res://world/traffic_cars.gd")
 const PeopleMesh := preload("res://world/people_mesh.gd")
 const TrafficSigns := preload("res://world/traffic_signs.gd")
+const Trip := preload("res://shared/trip.gd")
 const FALLBACK := "res://tracks/circuit.tscn"
 const WEATHERS := ["wet", "damp", "dry"]
 const WEATHER_NAMES := {"wet": "CHUVA", "damp": "ASFALTO ÚMIDO", "dry": "SECO"}
@@ -23,6 +24,8 @@ const FALL_M := 25.0
 @export var night := true
 @export_enum("wet", "damp", "dry") var weather := "damp"
 
+## What the opening curtain says; the name of the street when empty.
+var curtain_title := ""
 var materials := CityMaterials.new()
 var props: RefCounted
 var traffic_cars := TrafficCars.new()
@@ -47,10 +50,7 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred(FALLBACK)
 		return
 	_read_arguments()
-	var curtain := OpeningCurtain.new()
-	curtain.title = start_name
-	curtain.credits = world.call("attribution")
-	add_child(curtain)
+	_draw_curtain(curtain_title if not curtain_title.is_empty() else start_name)
 	props = PropMeshes.new()
 	materials.adopt(props.get("leaves"))
 	materials.adopt(props.get("bark"))
@@ -64,10 +64,46 @@ func _ready() -> void:
 	_open_traffic()
 	_start = _spawn(start_name)
 	apply_look()
-	world.call("load_around", _start.origin)
-	place_car(_start)
+	var left: Variant = Trip.take_spot(scene_file_path)
+	var at := _start if left == null else _upright(left)
+	world.call("load_around", at.origin)
+	place_car(at)
 	world.call("follow", car)
 	traffic.call("follow", car)
+
+
+## Names of the places a drive can start from.
+func start_names() -> PackedStringArray:
+	var names := PackedStringArray()
+	for spot: Dictionary in world.call("spawns"):
+		names.append(spot["name"])
+	return names
+
+
+## Starts again from another street.
+func start_at(place: String) -> void:
+	start_name = place
+	_start = _spawn(place)
+	_draw_curtain(place)
+	restart()
+
+
+func restart() -> void:
+	world.call("load_around", _start.origin)
+	place_car(_start)
+	traffic.call("reset")
+
+
+func _draw_curtain(title: String) -> void:
+	var curtain := OpeningCurtain.new()
+	curtain.title = title
+	curtain.credits = world.call("attribution")
+	add_child(curtain)
+
+
+func _upright(at: Transform3D) -> Transform3D:
+	var back := at.basis.z
+	return Transform3D(Basis(Vector3.UP, atan2(back.x, back.z)), at.origin)
 
 
 func _open_traffic() -> void:
@@ -128,9 +164,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			apply_look()
 			hud.call("notify", "NOITE" if night else "DIA")
 		KEY_HOME:
-			world.call("load_around", _start.origin)
-			place_car(_start)
-			traffic.call("reset")
+			restart()
 		KEY_F11:
 			var window := get_window()
 			var full := window.mode == Window.MODE_FULLSCREEN

@@ -204,6 +204,24 @@ jobs:
           grep -q '^OK: ' traffic.log || { echo "traffic test did not print OK"; exit 1; }
           exit "$status"
 
+      # The garage: parts change the car, on screen and on the road.
+      - name: Garage test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/garage.log" --script res://tests/garage.gd || status=$?
+          cat garage.log
+          grep -q '^OK: ' garage.log || { echo "garage test did not print OK"; exit 1; }
+          exit "$status"
+
+      # The way in: title screen, start of a drive, garage and back.
+      - name: Title screen test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/title.log" --script res://tests/title.gd || status=$?
+          cat title.log
+          grep -q '^OK: ' title.log || { echo "title test did not print OK"; exit 1; }
+          exit "$status"
+
       # Car body: generated mesh or placeholder, wheel arches, calipers, lamps.
       - name: Car model test
         run: |

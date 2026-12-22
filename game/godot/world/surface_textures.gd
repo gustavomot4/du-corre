@@ -1,4 +1,4 @@
-# The asphalt photographs the lab already uses (Poly Haven, CC0, credited in
+# The photographs of ground and walls the lab already uses (Poly Haven, CC0, credited in
 # CREDITOS.md), when `python art/lab/run.py --prepare` has fetched them. The
 # materials work without them, only plainer.
 extends RefCounted
@@ -8,9 +8,9 @@ const FOLDERS: Array[String] = [
 	"res://../../lab/materials/",
 ]
 const FILES := {
-	&"stone_map": "asphalt_02_diff_2k.jpg",
-	&"rough_map": "asphalt_02_rough_2k.jpg",
-	&"bump_map": "asphalt_02_nor_gl_2k.jpg",
+	&"stone_map": "%s_diff_2k.jpg",
+	&"rough_map": "%s_rough_2k.jpg",
+	&"bump_map": "%s_nor_gl_2k.jpg",
 }
 
 var _images: Array[Image] = []
@@ -18,12 +18,13 @@ var _paths: Array[String] = []
 
 
 ## Shader parameter → texture. Empty when a file is missing.
-func load_all() -> Dictionary[StringName, Texture2D]:
+## The other sets are "concrete_wall_004" and "pavement_02".
+func load_all(stem := "asphalt_02") -> Dictionary[StringName, Texture2D]:
 	var found: Dictionary[StringName, Texture2D] = {}
 	for folder in FOLDERS:
 		_paths.clear()
 		for file: String in FILES.values():
-			_paths.append(ProjectSettings.globalize_path(folder + file))
+			_paths.append(ProjectSettings.globalize_path(folder + file % stem))
 		if _paths.all(FileAccess.file_exists):
 			break
 		_paths.clear()

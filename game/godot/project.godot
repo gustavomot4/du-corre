@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Du Corre"
-run/main_scene="res://tracks/circuit.tscn"
+run/main_scene="res://menu/title.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
 [gui]

@@ -1,72 +1,60 @@
-# Pause screen with the HUD and sound settings. The game stops behind it and the HUD
-# stays in sight, so every change shows at once on the real thing.
+# Pause screen, with the way to the garage and to the title. The game stops
+# behind it, and on the settings page the HUD stays in sight, so every change
+# shows at once on the real thing.
 extends CanvasLayer
 
 signal toggled(open: bool)
 
 const Vao := preload("res://shared/ui/vao.gd")
 const MenuList := preload("res://shared/ui/menu_list.gd")
-const GameSettings := preload("res://shared/settings/game_settings.gd")
-const NAMES := {
-	GameSettings.SPEEDOMETER: {"cup": "COPO", "blade": "LÂMINA", "closing": "CERCO"},
-	GameSettings.MAP: {"cup": "COPO", "blade": "LÂMINA", "closing": "CERCO"},
-	GameSettings.SIZE: {"normal": "NORMAL", "large": "GRANDE"},
-	GameSettings.VOLUME:
-	{"0": "MUDO", "20": "20 %", "40": "40 %", "60": "60 %", "80": "80 %", "100": "100 %"},
-}
-## Command, keyboard, controller. The bindings live in dc-bridge/src/input.rs.
-const COMMANDS := [
-	["ACELERAR", "W", "RT"],
-	["FREAR E DAR RÉ", "S", "LT"],
-	["VIRAR", "A / D", "ANALÓGICO ESQ."],
-	["FREIO DE MÃO", "ESPAÇO", "A"],
-	["MARCHAS", "Q / E", "LB / RB"],
-	["CÂMBIO MANUAL", "M", "X"],
-	["CÂMERA", "C", "Y"],
-	["OLHAR EM VOLTA", "BOTÃO DIR. DO MOUSE", "ANALÓGICO DIR."],
-	["OLHAR PARA TRÁS", "B", "CLIQUE DO ANALÓGICO"],
-	["DESVIRAR O CARRO", "R", "BACK"],
-]
+const SettingsRows := preload("res://menu/settings_rows.gd")
+const CommandsPage := preload("res://menu/commands_page.gd")
+const Trip := preload("res://shared/trip.gd")
+const TITLES := {"main": "PAUSA", "settings": "AJUSTES", "commands": "COMANDOS"}
+const LIST_AT := Vector2(96, 196)
 
 ## Rows a track adds to the commands page, in the same three columns.
 var extra_commands: Array = []
+## The car being driven, to come back to the same spot from the garage.
+var car: Node3D
 
-var _settings: RefCounted
 var _panel: Control
-var _list: MenuList
-var _back: MenuList
-var _commands_open := false
+var _lists: Dictionary[String, MenuList] = {}
+var _page := "main"
 
 
 func _ready() -> void:
-	_settings = GameSettings.shared()
 	_panel = Vao.layer(self, _paint_panel)
-	_list = MenuList.new()
-	_list.position = Vector2(96, 196)
-	_panel.add_child(_list)
-	_list.add_action("VOLTAR PRO CORRE", close)
-	_add_setting("VELOCÍMETRO", GameSettings.SPEEDOMETER)
-	_add_setting("MAPA", GameSettings.MAP)
-	_add_setting("TAMANHO", GameSettings.SIZE)
-	_add_setting("VOLUME", GameSettings.VOLUME)
-	_list.add_action("COMANDOS", _show_commands.bind(true))
-	_list.add_action("SAIR DO JOGO", func() -> void: get_tree().quit())
-	_back = MenuList.new()
-	_back.position = Vector2(96, 196)
-	_back.add_action("VOLTAR", _show_commands.bind(false))
-	_panel.add_child(_back)
+	for page: String in TITLES:
+		_lists[page] = MenuList.new()
+		_lists[page].position = LIST_AT
+		_panel.add_child(_lists[page])
+	var main := _lists["main"]
+	main.add_action("VOLTAR PRO CORRE", close)
+	# Tools that borrow the HUD do not carry the other scenes along.
+	var whole_game := Trip.can_open(Trip.GARAGE)
+	if whole_game:
+		main.add_action("GARAGEM", func() -> void: Trip.to_garage(get_tree(), car))
+	main.add_action("AJUSTES", _show.bind("settings"))
+	main.add_action("COMANDOS", _show.bind("commands"))
+	if whole_game:
+		main.add_action("TELA INICIAL", func() -> void: Trip.to_title(get_tree()))
+	main.add_action("SAIR DO JOGO", func() -> void: get_tree().quit())
+	SettingsRows.fill(_lists["settings"])
+	for page: String in ["settings", "commands"]:
+		_lists[page].add_action("VOLTAR", _show.bind("main"))
 	get_viewport().size_changed.connect(_fit)
 	_fit()
-	_show_commands(false)
+	_show("main")
 
 
 func _input(event: InputEvent) -> void:
 	var pause := InputMap.has_action("dc_pause") and event.is_action_pressed("dc_pause")
 	if pause and not visible:
 		open()
-	elif visible and event.is_action_pressed("ui_cancel") and _commands_open:
+	elif visible and event.is_action_pressed("ui_cancel") and _page != "main":
 		# Esc also pauses, but inside a page it means one step back.
-		_show_commands(false)
+		_show("main")
 	elif visible and (pause or event.is_action_pressed("ui_cancel")):
 		close()
 	else:
@@ -78,8 +66,8 @@ func open() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = true
 	visible = true
-	_list.refresh()
-	_show_commands(false)
+	_lists["settings"].refresh()
+	_show("main")
 	toggled.emit(true)
 
 
@@ -89,22 +77,23 @@ func close() -> void:
 	toggled.emit(false)
 
 
-func _add_setting(title: String, key: String) -> void:
-	var names: Dictionary = NAMES[key]
-	_list.add_choice(
-		title,
-		func() -> String: return names[_settings.call("value", key)],
-		func(direction: int) -> void: _settings.call("step", key, direction)
-	)
+## Page in sight: "main", "settings" or "commands".
+func page() -> String:
+	return _page
 
 
-func _show_commands(on: bool) -> void:
-	_commands_open = on
-	_list.visible = not on
-	_back.visible = on
+func _show(page: String) -> void:
+	var came_from := _page
+	_page = page
+	for key in _lists:
+		_lists[key].visible = key == page
 	_panel.queue_redraw()
-	if visible:
-		(_back if on else _list).focus_first()
+	if not visible:
+		return
+	if page == "main" and came_from != "main":
+		_lists[page].focus_title(TITLES[came_from])
+	else:
+		_lists[page].focus_first()
 
 
 func _fit() -> void:
@@ -116,22 +105,13 @@ func _fit() -> void:
 
 func _paint_panel(on: Control) -> void:
 	# Stops above the map, which has to stay in sight while it is being picked.
-	var low := 1080.0 if _commands_open else 668.0
-	var wide := 1240.0 if _commands_open else 900.0
+	var commands := _page == "commands"
+	var low := 1080.0 if commands else 668.0
+	var wide := 1240.0 if commands else 900.0
 	var shape := PackedVector2Array(
 		[Vector2.ZERO, Vector2(wide, 0), Vector2(wide - low * Vao.SLANT, low), Vector2(0, low)]
 	)
 	Vao.fill(on, shape, Color(Vao.NIGHT, 0.95))
-	Vao.text(on, "COMANDOS" if _commands_open else "PAUSA", Vector2(124, 150), 76, Vao.INK)
-	if not _commands_open:
-		return
-	var rows: Array = COMMANDS + extra_commands
-	var y := 322.0
-	var step := minf(46.0, 700.0 / rows.size())
-	Vao.text(on, "TECLADO", Vector2(500, y), 24, Vao.MUTED)
-	Vao.text(on, "CONTROLE", Vector2(810, y), 24, Vao.MUTED)
-	for row: Array in rows:
-		y += step
-		Vao.text(on, row[0], Vector2(124, y), 28, Vao.INK)
-		Vao.text(on, row[1], Vector2(500, y), 28, Vao.INK)
-		Vao.text(on, row[2], Vector2(810, y), 28, Vao.INK)
+	Vao.text(on, TITLES[_page], Vector2(124, 150), 76, Vao.INK)
+	if commands:
+		CommandsPage.paint(on, extra_commands, 322.0)

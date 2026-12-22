@@ -1,0 +1,51 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://garage/garage.gd" id="1_garage"]
+[ext_resource type="Script" path="res://garage/workshop.gd" id="2_workshop"]
+[ext_resource type="PackedScene" path="res://cars/test_hatch.tscn" id="3_car"]
+[ext_resource type="Script" path="res://garage/orbit_camera.gd" id="4_camera"]
+
+[sub_resource type="Environment" id="Env_garage"]
+background_mode = 1
+background_color = Color(0.004, 0.005, 0.008, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.55, 0.62, 0.74, 1)
+ambient_light_energy = 0.16
+tonemap_mode = 3
+tonemap_exposure = 1.05
+ssr_enabled = true
+ssr_max_steps = 48
+ssao_enabled = true
+ssao_radius = 0.9
+ssao_intensity = 2.4
+glow_enabled = true
+glow_intensity = 0.5
+glow_hdr_threshold = 1.1
+adjustment_enabled = true
+adjustment_contrast = 1.04
+adjustment_saturation = 1.08
+
+[node name="Garage" type="Node3D"]
+script = ExtResource("1_garage")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_garage")
+
+[node name="Workshop" type="Node3D" parent="."]
+script = ExtResource("2_workshop")
+
+[node name="Car" parent="." instance=ExtResource("3_car")]
+player_controlled = false
+
+[node name="Sound" type="DcCarSound" parent="."]
+car_path = NodePath("../Car")
+
+[node name="Camera" type="Camera3D" parent="."]
+physics_interpolation_mode = 2
+current = true
+fov = 42.0
+near = 0.08
+far = 60.0
+script = ExtResource("4_camera")
+
+[node name="Screen" type="CanvasLayer" parent="."]

@@ -8,6 +8,7 @@
 # at the first start.
 extends SceneTree
 
+const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const CITY := "res://world/paulista.tscn"
 const TICK := 1.0 / 120.0
 const SETTLE_S := 1.0
@@ -33,6 +34,7 @@ var _failures: Array[String] = []
 
 
 func _initialize() -> void:
+	PlayerGarage.use(PlayerGarage.new(""))
 	var folder := ""
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("map="):

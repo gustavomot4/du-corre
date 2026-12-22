@@ -7,6 +7,7 @@ extends SceneTree
 const TRACK := "res://tracks/circuit.tscn"
 const FILE := "user://hud_test_settings.cfg"
 const GameSettings := preload("res://shared/settings/game_settings.gd")
+const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 
 var _car: RigidBody3D
 var _hud: CanvasLayer
@@ -23,6 +24,7 @@ func _initialize() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(FILE))
 	_settings = GameSettings.new(FILE)
 	GameSettings.use(_settings)
+	PlayerGarage.use(PlayerGarage.new(""))
 	var track := (load(TRACK) as PackedScene).instantiate()
 	_car = track.get_node("Car") as RigidBody3D
 	_car.set("player_controlled", false)
@@ -85,7 +87,8 @@ func _check_menu() -> void:
 	_expect(not _menu.visible and not paused, "Start should also close it")
 	await _press_key(KEY_ESCAPE)
 	_expect(_menu.visible and paused, "Esc should open the menu and stop the game")
-	await _press("ui_down")
+	await _choose("Ajustes")
+	_expect(_menu.call("page") == "settings", "the settings should open")
 	await _press("ui_right")
 	_expect(_gauge_is("blade"), "right on the second row should pick the next speedometer")
 	await _press("ui_left")
@@ -104,13 +107,25 @@ func _check_menu() -> void:
 	_expect(AudioServer.is_bus_mute(0), "volume zero should mute the game")
 	await _press("ui_right")
 	_expect(not AudioServer.is_bus_mute(0), "raising the volume should bring the sound back")
+	await _press_key(KEY_ESCAPE)
+	_expect(_menu.visible and _menu.call("page") == "main", "Esc should leave only the page")
 	await _press("ui_down")
 	await _press_joypad(JOY_BUTTON_A)
-	_expect(_menu.get("_commands_open"), "A should open the commands page")
+	_expect(_menu.call("page") == "commands", "A should open the page under the settings")
 	await _press_key(KEY_ESCAPE)
-	_expect(_menu.visible and not _menu.get("_commands_open"), "Esc should leave only the page")
 	await _press_joypad(JOY_BUTTON_B)
 	_expect(not _menu.visible and not paused, "B should go back to driving")
+
+
+# Goes down the open page to a row and confirms it.
+func _choose(row: String) -> void:
+	for _i in 12:
+		var focused := root.gui_get_focus_owner()
+		if focused != null and str(focused.name).begins_with(row):
+			await _press("ui_accept")
+			return
+		await _press("ui_down")
+	_expect(false, "no row called %s" % row)
 
 
 func _check_windows() -> void:

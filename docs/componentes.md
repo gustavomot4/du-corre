@@ -31,8 +31,8 @@ Fase 0 em código. O que já existe:
 | Velocímetros | `game/godot/hud/gauges/` | `cup_gauge` (Copo, padrão), `blade_gauge` (Lâmina) e `closing_gauge` (Cerco), todos sobre `gauge.gd`. Leem só o `DriveState` e redesenham só o que mudou. Um novo entra em `GAUGES` e em `GameSettings.OPTIONS` | existe (fase 1) |
 | Mapa do HUD | `game/godot/hud/map/` | `street_map.gd` nos três visuais. `street_mesh.gd` transforma ruas e prédios reais em uma malha montada uma vez; o shader `streets.gdshader` a posiciona pelo carro. Serve para as ruas do OpenStreetMap | existe (fase 1) |
 | `GameSettings` | `game/godot/shared/settings/game_settings.gd` | Ajustes do jogador em `user://settings.cfg`, com opções válidas, padrão e sinal `changed`. `use()` troca o arquivo nos testes | existe (fase 1) |
-| Menu de pausa | `game/godot/menu/pause_menu.tscn` | Esc ou Start. Pausa, troca velocímetro, mapa, tamanho e volume com o HUD à vista e lista os comandos (`extra_commands` por pista) | existe (fase 1) |
-| `MenuList` | `game/godot/shared/ui/menu_list.gd` | Lista de menu por teclado, controle e mouse, com a faixa de seleção da marca: `add_action` e `add_choice` | existe (fase 1) |
+| Menu de pausa | `game/godot/menu/pause_menu.tscn` | Esc ou Start. Pausa, com as páginas de ajustes e de comandos (`extra_commands` por pista), a garagem e a volta à tela inicial. Os dois últimos somem na avenida do laboratório, que não leva essas cenas | existe (fase 1) |
+| `MenuList` | `game/godot/shared/ui/menu_list.gd` | Lista de menu por teclado, controle e mouse, com a faixa de seleção da marca: `add_action`, `add_choice` e `add_entry`, que aceita um texto ou uma cor à direita | existe (fase 1) |
 | Desenho Vão | `game/godot/shared/ui/vao.gd` | Cores da noite, fonte `dc-vao` com reserva para o CI, texto com contorno escuro, brilho e camadas para telas desenhadas por código | existe (fase 1) |
 | Teste do HUD | `game/godot/tests/hud.gd` | Confere sem janela o padrão Copo, os nove pares, o tamanho e a margem das peças, o menu por teclado e controle, o arquivo de ajustes e as peças dentro da tela | existe (fase 1) |
 | Tema do Godot | `game/godot/shared/theme/vao_theme.tres` | Superfícies, bordas, barra primária e cantos da direção Vão gerados a partir de `art/brand/DESIGN.md` (D-039) | existe (fase 1) |
@@ -51,6 +51,18 @@ Fase 0 em código. O que já existe:
 | Cena da cidade | `game/godot/world/paulista.tscn` | A Paulista gerada, com noite, chuva, postes, faróis e HUD. Sem o mapa em `generated/world/paulista/`, volta para o circuito. `F1` clima, `F2` dia e noite, `Home` início | existe (fase 2) |
 | Materiais da cidade | `game/godot/world/city_materials.gd` | Um material por `Surface`, desenhado a partir da posição no mundo, com chuva, luz dos postes e reflexo no molhado. As fachadas leem os dados do prédio na cor do vértice (`facade.gdshader`) e mostram cômodos atrás das janelas acesas. Pilares e vigas usam a cor do mapa (`paint.gdshaderinc`), e o museu suspenso tem o próprio vidro | existe (fase 2) |
 | Objetos de rua | `game/godot/world/prop_meshes.gd` | Árvores, postes, semáforos com ciclo, postes de fiação e pontos de ônibus, feitos no carregamento e desenhados em lote por bloco | existe (fase 2) |
+| Letreiros | `game/godot/world/shop_signs.gd` | Nomes das lojas em um atlas só, desenhado na carga com a fonte da marca. Cada fachada pega o seu recorte | existe (fase 2) |
+| Abertura | `game/godot/world/opening_curtain.gd` | Cobre a tela enquanto a cidade carrega, com o nome da rua e os créditos do OpenStreetMap e do Copernicus | existe (fase 2) |
+| Peças do carro | `game/crates/dc-tuning/` e `game/data/parts/` | Lê as peças (`Catalog`), monta o carro (`install`), calcula os números da tela (`Figures`) e guarda a montagem (`Setup`, com versão). Peça nova é um TOML novo na pasta do encaixe. `cargo run -p dc-tuning --example figures` imprime a tabela de equilíbrio | existe (fase 3) |
+| `DcGarage` | `game/crates/dc-bridge/src/garage.rs` | O ViewModel da garagem: encaixes, prateleira, números com e sem a peça, pintura e o sinal `changed`. `DcCar.wear(garagem)` veste o carro e `try_on` prova uma peça sem instalar | existe (fase 3) |
+| Garagem do jogador | `game/godot/shared/garage/player_garage.gd` | A única garagem da partida, salva em `user://garage.toml`. `dress(carro)` aplica física, som e visual. Testes usam `PlayerGarage.use(PlayerGarage.new(""))` para não tocar no arquivo do jogador | existe (fase 3) |
+| Carro do jogador | `game/godot/cars/player_car.gd` | Nó que veste o carro da cena com a garagem do jogador e acompanha as trocas | existe (fase 3) |
+| Visual das peças | `game/godot/cars/part_meshes.gd` | Rodas (ferro, estrela, colmeia, turbina) e ponteiras (larga, dupla, reta) feitas na carga, no tamanho da roda do carro | existe (fase 3) |
+| Tela da garagem | `game/godot/garage/garage.tscn` | Encaixes, prateleira, pintura e números com a diferença ao lado. A câmera (`orbit_camera.gd`) vai até a peça e desconta os painéis do enquadramento. O cenário sai de `workshop.gd`. `W` ou `RT` acelera o motor parado | existe (fase 3) |
+| `Trip` | `game/godot/shared/trip.gd` | Troca de cena: cidade, circuito, tela inicial e garagem. Lembra a cena e o ponto do carro para voltar | existe (fase 3) |
+| Tela inicial | `game/godot/menu/title.tscn` | Cena principal do jogo. Usa a cidade ou o circuito como palco, com a câmera em volta do carro, e desliza para a câmera de direção no BORA | existe (fase 3) |
+| Páginas de menu | `game/godot/menu/settings_rows.gd` e `commands_page.gd` | Ajustes e lista de comandos, iguais na tela inicial e na pausa | existe (fase 3) |
+| Testes da garagem e da tela inicial | `game/godot/tests/garage.gd` e `title.gd` | O primeiro instala e prova peças, mede a arrancada e confere altura, rodas e arquivo salvo. O segundo abre a tela, começa a dirigir, vai à garagem e volta | existe |
 | Teste dos efeitos | `game/godot/tests/feedback.gd` | Confere sem janela que rodar não deixa rastro, que a derrapagem solta fumaça, borrifo ou poeira conforme o piso e que o som acompanha | existe (fase 1) |
 | Vibração do controle | `game/godot/feedback/rumble.gd` | Motor leve com o pneu escorregando e o piso áspero, motor forte nos trancos (lombada, zebra, pouso, batida). `enabled` e `strength` para o futuro menu | existe (fase 1) |
 | Sensações do carro | `game/crates/dc-bridge/src/car.rs` (`Feel`) | Aceleração do corpo suavizada, tranco e aspereza média do piso sob as rodas, calculados a cada passo em Rust para a câmera e a vibração. A aspereza vem do metadado `dc_roughness` (0 a 1) do colisor | existe (fase 1) |
@@ -67,7 +79,6 @@ Os componentes previstos, para que ninguém crie um segundo com outro nome:
 | Componente | Onde vai ficar | O que faz | Estado |
 |---|---|---|---|
 | `car.tscn` | `game/godot/cars/` | Cena base de qualquer carro: corpo, quatro rodas, luzes, som. Hoje há só o [hatch de teste](../game/godot/cars/test_hatch.tscn) | planejado (fase 1) |
-| Peça | `dados/parts/*.toml` | Uma peça é dado, não código: encaixe, modificadores, visual | planejado (fase 3) |
 
 ## Ferramentas e pipeline
 
