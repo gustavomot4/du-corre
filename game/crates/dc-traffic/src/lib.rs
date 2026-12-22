@@ -9,13 +9,15 @@ mod kinds;
 mod lanes;
 mod parking;
 mod people;
+mod rules;
 mod sim;
 mod wreck;
 
 pub use geometry::{Point, Pose};
-pub use kinds::{KINDS, Kind};
+pub use kinds::{KINDS, Kind, PATROL};
 pub use lanes::{Lane, LaneNet, Light, Signal, signal};
 pub use parking::Spots;
 pub use people::{Act, CrowdSettings, People, PersonView};
+pub use rules::Verdict;
 pub use sim::{Body, CarView, Doing, Settings, Traffic};
 pub use wreck::{Patch, Wreck};

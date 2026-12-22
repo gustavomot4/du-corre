@@ -34,18 +34,23 @@ const SEDAN: Kind = Kind {
     bus: false,
 };
 
-pub const KINDS: [Kind; 6] = [
-    Kind {
-        name: "hatch",
-        axles_m: 2.42,
-        nose_m: 0.72,
-        tail_m: 3.06,
-        half_width_m: 0.81,
-        height_m: 1.43,
-        mass_kg: 940.0,
-        share: 34.0,
-        ..SEDAN
-    },
+const HATCH: Kind = Kind {
+    name: "hatch",
+    axles_m: 2.42,
+    nose_m: 0.72,
+    tail_m: 3.06,
+    half_width_m: 0.81,
+    height_m: 1.43,
+    mass_kg: 940.0,
+    share: 34.0,
+    ..SEDAN
+};
+
+/// Index of the police patrol in `KINDS`.
+pub const PATROL: usize = 6;
+
+pub const KINDS: [Kind; 7] = [
+    HATCH,
     SEDAN,
     Kind {
         name: "van",
@@ -87,5 +92,12 @@ pub const KINDS: [Kind; 6] = [
         share: 9.0,
         pace: 0.8,
         bus: true,
+    },
+    // A couple of them around the player at any time.
+    Kind {
+        name: "patrol",
+        share: 2.4,
+        pace: 0.92,
+        ..HATCH
     },
 ];
