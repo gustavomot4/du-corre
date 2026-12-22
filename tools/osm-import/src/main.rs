@@ -20,6 +20,7 @@ mod paving;
 mod poly;
 mod preview;
 mod props;
+mod signals;
 mod streets;
 mod style;
 mod terrain;

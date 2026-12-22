@@ -187,7 +187,7 @@ impl Placed {
             position: [0.0, y as f32, 0.0],
             yaw: yaw_of(facing),
             scale: scale as f32,
-            second: false,
+            phase: None,
         };
         self.props.push((p, prop));
     }
@@ -272,7 +272,7 @@ fn traffic_lights(
     ground: &impl Fn(P2) -> f64,
     placed: &mut Placed,
 ) {
-    for a in plan.approaches.iter().filter(|a| a.signal) {
+    for a in plan.approaches.iter().filter(|a| a.phase.is_some()) {
         let e = &net.edges[a.edge];
         let (p, d, half) = e.at(a.at);
         let travel = if a.forward { d } else { mul(d, -1.0) };
@@ -289,7 +289,7 @@ fn traffic_lights(
             if site.free(q, 0.3, 0.2) && !placed.crowded(q, &[(PropKind::TrafficLight, 5.0)]) {
                 placed.put(PropKind::TrafficLight, q, ground(q), mul(travel, -1.0), 1.0);
                 if let Some((_, light)) = placed.props.last_mut() {
-                    light.second = a.second;
+                    light.phase = a.phase;
                 }
             }
         }

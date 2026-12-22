@@ -810,20 +810,22 @@ fn scatter([x, _, z]: [f32; 3]) -> u32 {
 }
 
 /// The instance colour tells the material what is special about each one:
-/// r is random; g is 1 for sodium lamps, and for traffic lights 0 or 1 for the
-/// two crossing directions.
+/// r is random; g is 1 for sodium lamps. When a traffic light turns goes in its
+/// custom values.
 fn place(mesh: &Gd<godot::classes::Mesh>, props: &[Prop], id: BlockId) -> Gd<MultiMeshInstance3D> {
     let corner = id.origin();
     let mut many = MultiMesh::new_gd();
     many.set_transform_format(TransformFormat::TRANSFORM_3D);
     many.set_use_colors(true);
+    let lights = props.iter().any(|p| p.phase.is_some());
+    many.set_use_custom_data(lights);
     many.set_mesh(mesh);
     many.set_instance_count(props.len() as i32);
     for (i, prop) in props.iter().enumerate() {
         let i = i as i32;
         many.set_instance_transform(i, stand(prop));
         let special = match prop.kind {
-            PropKind::TrafficLight => prop.second,
+            PropKind::TrafficLight => false,
             _ => lamps::light_of(prop, corner).is_some_and(|(_, color)| color == lamps::SODIUM),
         };
         let random = (scatter(prop.position) >> 8 & 0xFF) as f32 / 255.0;
@@ -834,6 +836,10 @@ fn place(mesh: &Gd<godot::classes::Mesh>, props: &[Prop], id: BlockId) -> Gd<Mul
             Color::from_rgb(random, f32::from(u8::from(special)), 0.0)
         };
         many.set_instance_color(i, color);
+        if let Some(phase) = &prop.phase {
+            let [r, g, b, a] = phase.for_lens();
+            many.set_instance_custom_data(i, Color::from_rgba(r, g, b, a));
+        }
     }
     let mut instance = MultiMeshInstance3D::new_alloc();
     instance.set_multimesh(&many);

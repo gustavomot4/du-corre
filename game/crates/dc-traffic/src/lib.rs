@@ -4,6 +4,7 @@
 //! hit.
 
 mod chance;
+mod errands;
 mod geometry;
 mod kinds;
 mod lanes;
@@ -11,11 +12,13 @@ mod parking;
 mod people;
 mod rules;
 mod sim;
+mod temper;
 mod wreck;
 
+pub use errands::Places;
 pub use geometry::{Point, Pose};
 pub use kinds::{KINDS, Kind, PATROL};
-pub use lanes::{Lane, LaneNet, Light, Signal, signal};
+pub use lanes::{Lane, LaneNet, Light};
 pub use parking::Spots;
 pub use people::{Act, CrowdSettings, People, PersonView};
 pub use rules::Verdict;

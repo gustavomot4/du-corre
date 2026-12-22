@@ -4,11 +4,11 @@
 
 use std::collections::HashMap;
 
+use dc_world::signals::small_hours;
 use dc_world::{Crossing, WalkMap};
 
 use crate::chance::Chance;
 use crate::geometry::{Line, Point, direction, distance, dot, lerp, right};
-use crate::lanes::red_left;
 use crate::sim::{Body, CarView};
 
 /// Length of the pieces the lines are cut into to choose where people appear, m.
@@ -173,6 +173,8 @@ pub struct People {
     around: Vec<(u32, f32)>,
     around_at: Option<Point>,
     filled: bool,
+    /// The small hours, when some traffic lights sleep.
+    late: bool,
     people: Vec<Person>,
     next_id: u32,
 }
@@ -312,6 +314,7 @@ impl People {
             around: Vec::new(),
             around_at: None,
             filled: false,
+            late: false,
             people: Vec::new(),
             next_id: 0,
             lines,
@@ -343,7 +346,11 @@ impl People {
         self.around_at = None;
     }
 
-    /// `clock` is the one of the traffic lights.
+    /// Hour of the day, 0..24.
+    pub fn set_hour(&mut self, hour: f32) {
+        self.late = small_hours(hour);
+    }
+
     /// Something crashed at `at`: those close to it freeze, others look, and
     /// some take the phone out. Nobody stops in the middle of a crossing.
     pub fn startle(&mut self, at: Point) {
@@ -366,7 +373,7 @@ impl People {
         }
     }
 
-    /// `loose` are the cars physics has, each heading where it slides.
+    /// `clock` is the one of the traffic lights. `loose` are the cars physics has, each heading where it slides.
     pub fn update(&mut self, dt: f32, clock: f64, player: &Body, loose: &[Body], cars: &[CarView]) {
         let dt = dt.clamp(0.0, 0.1);
         self.look_around(player);
@@ -656,8 +663,10 @@ impl People {
         let needed = length / (person.pace * 1.12) + 1.0;
         // Everyone starts at their own time.
         let slow = (person.style >> 6 & 15) as f32 * 0.09;
-        if let Some(second) = c.cars_second {
-            let left = red_left(clock, second);
+        // Blinking lights are no lights.
+        let light = c.cars.filter(|p| !(self.late && p.timing.sleeps));
+        if let Some(phase) = light {
+            let left = phase.red_left(clock, false);
             return left > needed && person.waited_s > 0.3 + slow;
         }
         let middle = lerp(c.ends[0], c.ends[1], 0.5);
@@ -752,10 +761,11 @@ fn land(map: &WalkMap, finder: &Finder, own: usize, c: &Crossing, end: usize) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lanes::tests::phase;
     use dc_world::Walk;
 
     /// Two sidewalks along x with a crossing between them at x = 0.
-    fn street(cars_second: Option<bool>) -> WalkMap {
+    fn street(light: Option<bool>) -> WalkMap {
         let line = |z: f32, kerb_m| Walk {
             points: (-10..=10).map(|k| [k as f32 * 10.0, 0.15, z]).collect(),
             kerb_m,
@@ -765,7 +775,7 @@ mod tests {
             crossings: vec![Crossing {
                 ends: [[0.0, 0.15, -6.9], [0.0, 0.15, 6.9]],
                 half_width_m: 2.0,
-                cars_second,
+                cars: light.map(phase),
             }],
             lively: Vec::new(),
         }
@@ -813,7 +823,10 @@ mod tests {
                 assert!(!on_road || one.crossing, "{one:?} strolls on the road");
                 if on_road {
                     crossed += 1;
-                    assert!(red_left(clock, false) > 0.0, "{one:?} at {clock:.1} s");
+                    assert!(
+                        phase(false).red_left(clock, false) > 0.0,
+                        "{one:?} at {clock:.1} s"
+                    );
                 }
             }
         });
@@ -908,12 +921,12 @@ mod tests {
             Crossing {
                 ends: [[0.0, 0.15, -6.9], [0.0, 0.15, -1.0]],
                 half_width_m: 2.0,
-                cars_second: Some(true),
+                cars: Some(phase(true)),
             },
             Crossing {
                 ends: [[1.0, 0.15, 1.0], [1.0, 0.15, 6.9]],
                 half_width_m: 2.0,
-                cars_second: Some(true),
+                cars: Some(phase(true)),
             },
         ];
         let people = People::new(&map, CrowdSettings::default());

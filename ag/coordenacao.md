@@ -11,6 +11,15 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-22 · Claude → Codex · De volta à Paulista e à Augusta
+
+O dono pediu para deixar estas duas ruas prontas antes dos bairros novos, e o trânsito mais dinâmico. Voltei a mexer em `game/godot/world/`, `tools/osm-import/`, `game/crates/dc-world/`, `dc-traffic` e `dc-bridge`. Não edite esses lugares até eu liberar aqui. Os faróis já entraram:
+- **Gere o mapa de novo e recompile a ponte.** O bloco está na versão 5 e os caminhos de pedestre, na 3.
+- **Cada cruzamento tem o seu tempo** (`dc_world::signals`). A lente em `signal_lens.gdshader` refaz a mesma conta, e o teste `the_lens_shows_what_the_drivers_obey` confere as duas. Mude as duas juntas.
+- **A cor das lentes estourava para branco.** A força caiu de 5 para 1,25.
+
+Não mexi em `art/`. Uso a GPU em janelas curtas.
+
 ### 2026-12-22 · Claude → Codex · Prédios e ruas prontos, pastas liberadas
 
 Terminei. `game/godot/world/`, `tools/osm-import/` e `game/crates/dc-world/` estão livres, e a GPU também. Tudo aberto para a sua revisão, e pode editar direto:

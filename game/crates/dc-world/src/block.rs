@@ -1,11 +1,12 @@
 //! One 256 m square of the map: what to draw, what to hit and what to place.
 
 use crate::codec::{DecodeError, Reader, Writer};
+use crate::signals::Phase;
 
 pub const BLOCK_SIZE_M: f32 = 256.0;
 
 const MAGIC: &[u8; 4] = b"DCBK";
-const VERSION: u32 = 4;
+const VERSION: u32 = 5;
 
 /// Block (x, z) covers `[x, x + 1) × 256 m` east and `[z, z + 1) × 256 m` south.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -259,8 +260,8 @@ pub struct Prop {
     pub position: [f32; 3],
     pub yaw: f32,
     pub scale: f32,
-    /// Traffic lights: green in the second half of the cycle.
-    pub second: bool,
+    /// Traffic lights: when they turn.
+    pub phase: Option<Phase>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -300,7 +301,7 @@ impl Block {
             }
             out.f32(prop.yaw);
             out.f32(prop.scale);
-            out.u8(u8::from(prop.second));
+            Phase::encode(prop.phase.as_ref(), &mut out);
         }
         out.0
     }
@@ -355,7 +356,7 @@ impl Block {
                 position: [input.f32()?, input.f32()?, input.f32()?],
                 yaw: input.f32()?,
                 scale: input.f32()?,
-                second: input.u8()? != 0,
+                phase: Phase::decode(&mut input)?,
             });
         }
         Ok(Self {
@@ -370,6 +371,7 @@ impl Block {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::signals::Timing;
 
     fn sample() -> Block {
         Block {
@@ -392,7 +394,16 @@ mod tests {
                 position: [1.0, 2.0, 3.0],
                 yaw: -1.5,
                 scale: 1.1,
-                second: true,
+                phase: Some(Phase {
+                    timing: Timing {
+                        cycle_s: 60,
+                        lead_s: 7,
+                        first_s: 34,
+                        seed: 3,
+                        sleeps: false,
+                    },
+                    second: true,
+                }),
             }],
         }
     }

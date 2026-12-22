@@ -88,6 +88,11 @@ pub(crate) struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
+    #[cfg(test)]
+    pub fn raw(bytes: &'a [u8]) -> Self {
+        Self { bytes }
+    }
+
     pub fn new(bytes: &'a [u8], magic: &[u8; 4], version: u32) -> Result<Self, DecodeError> {
         let mut reader = Self { bytes };
         if reader.take(4)? != magic {

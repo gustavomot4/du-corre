@@ -11,9 +11,10 @@ use std::sync::mpsc::{Receiver, channel};
 use std::thread::JoinHandle;
 
 use dc_traffic::{
-    Body, CarView, CrowdSettings, Doing, KINDS, Light, PATROL, People, Pose, Settings, Spots,
-    Traffic, Verdict, Wreck,
+    Body, CarView, CrowdSettings, Doing, KINDS, Light, PATROL, People, Places, Pose, Settings,
+    Spots, Traffic, Verdict, Wreck,
 };
+use dc_world::signals::small_hours;
 use dc_world::{Block, Manifest, StreetGraph, WalkMap};
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::node::PhysicsInterpolationMode;
@@ -150,6 +151,10 @@ pub struct DcTraffic {
     solid: bool,
     #[export]
     lights_on: bool,
+    /// Hour of the day, 0..24: how much traffic there is.
+    #[export]
+    #[init(val = 18.0)]
+    hour: f32,
     player: Option<Gd<RigidBody3D>>,
     /// Other cars with a driver of their own: the police in a hurry.
     sirens: Vec<Gd<RigidBody3D>>,
@@ -198,12 +203,27 @@ impl INode3D for DcTraffic {
             let cars = streets.traffic.cars().collect();
             let mut loose = sliding(&self.solids);
             loose.extend(&sirens);
+            crowd.people.set_hour(self.hour);
             crowd.update(delta as f32, clock, &around, &loose, cars);
             let afoot = crowd.people.people().filter(|p| p.crossing);
             streets.traffic.watch_out_for(afoot.map(|p| p.at));
         }
+        streets.traffic.set_hour(self.hour, self.lights_on);
         streets.traffic.make_way_for(sirens.into_iter());
         streets.traffic.update(delta as f32, &around);
+        // A car that was hit, or that physics has, stays where it is.
+        let kept = |spot: u32| {
+            let key = Key::Parked(spot);
+            let has = |s: &Solid| s.loose && s.held.is_some_and(|h| h.0 == key);
+            self.hurt.contains_key(&key) || self.solids.iter().any(has)
+        };
+        let (traffic, spots) = (&mut streets.traffic, &mut streets.spots);
+        if !traffic
+            .park_and_leave(delta as f32, &around, spots, kept)
+            .is_empty()
+        {
+            self.parked_at = None;
+        }
         self.ahead_s = 0.0;
         self.complain(delta as f32);
         self.react(delta as f32);
@@ -335,6 +355,12 @@ impl DcTraffic {
     #[func]
     fn clock(&self) -> f64 {
         self.streets.as_ref().map_or(0.0, |s| s.traffic.clock())
+    }
+
+    /// Whether it is so late that some traffic lights only blink.
+    #[func]
+    fn is_late(&self) -> bool {
+        small_hours(self.hour)
     }
 
     /// What drives around: `{name, axles, nose, tail, half_width, height}`, m.
@@ -626,6 +652,7 @@ impl DcTraffic {
                     (Doing::Loose, _) => BLINK_LEFT | BLINK_RIGHT,
                     (_, 1) => BLINK_RIGHT,
                     (_, -1) => BLINK_LEFT,
+                    (_, 2) => BLINK_LEFT | BLINK_RIGHT,
                     _ => 0,
                 };
             }
@@ -645,9 +672,9 @@ impl DcTraffic {
                 stand(&streets.spots.all[*index as usize], self.level.get(&key))
             });
             if seen(at.origin, 3.0) {
-                let style = scramble(*index);
+                let (kind, style) = streets.spots.look(*index);
                 all.push(Drawn {
-                    kind: parked_kind(style),
+                    kind,
                     at,
                     style,
                     rolled: 0.0,
@@ -774,7 +801,7 @@ impl DcTraffic {
         for index in &self.parked {
             let away = distance(vector(streets.spots.all[*index as usize].middle()));
             if away < BODY_REACH_M {
-                wanted.push((away, Key::Parked(*index), parked_kind(scramble(*index))));
+                wanted.push((away, Key::Parked(*index), streets.spots.look(*index).0));
             }
         }
         wanted.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -944,7 +971,8 @@ impl DcTraffic {
                         hurt.honk_in = Some(0.5 + (id % 8) as f32 * 0.12);
                     }
                     Key::Parked(index) if hurt.alarm_s <= 0.0 => {
-                        let style = scramble(index) >> 9;
+                        let look = self.streets.as_ref().map(|s| s.spots.look(index));
+                        let style = look.map_or(index, |(_, style)| style) >> 9;
                         if style % 100 < ALARMED {
                             hurt.alarm_s = ALARM_S;
                             alarms.push((at, (style & 0xFFFF) as i32));
@@ -1070,18 +1098,21 @@ fn read_streets(
     let manifest = Manifest::from_toml(&text).map_err(|e| e.to_string())?;
     let graph = StreetGraph::decode(&read("streets.bin")?).map_err(|e| e.to_string())?;
     let mut lights = Vec::new();
+    let mut places = Places::default();
     for id in manifest.block_ids() {
         // A block can be missing; its streets simply have no lights.
         if let Ok(bytes) = read(&format!("blocks/{}.dcb", id.name())) {
             let block = Block::decode(&bytes).map_err(|e| format!("{}: {e}", id.name()))?;
             lights.extend(Light::of_block(&block));
+            places.add_block(&block);
         }
     }
     // Without it there are only cars.
     let walks = read("walks.bin").unwrap_or_default();
     let walks = WalkMap::decode(&walks).unwrap_or_default();
+    places.lively.clone_from(&walks.lively);
     Ok(Streets {
-        traffic: Traffic::new(&graph, &lights, settings),
+        traffic: Traffic::new(&graph, &lights, settings).with_places(&places),
         spots: Spots::build(&graph, share),
         people: Some(People::new(&walks, crowd)),
     })
@@ -1154,22 +1185,6 @@ fn write(buffer: &mut Vec<f32>, car: &Drawn, at: Transform3D) {
         (car.lights | (car.style >> 8 & SHARE_STEPS) << SHARE_SHIFT) as f32,
         car.wreck as f32,
     ]);
-}
-
-fn scramble(index: u32) -> u32 {
-    let h = index.wrapping_mul(0x9E37_79B1);
-    let h = (h ^ (h >> 15)).wrapping_mul(0x85EB_CA77);
-    h ^ (h >> 13)
-}
-
-/// Hatches and sedans mostly, some pickups and vans; no taxi and no bus.
-fn parked_kind(style: u32) -> usize {
-    match style % 20 {
-        0..=9 => 0,
-        10..=16 => 1,
-        17..=18 => 3,
-        _ => 2,
-    }
 }
 
 /// Paint in linear light. White, silver, grey and black fill São Paulo.

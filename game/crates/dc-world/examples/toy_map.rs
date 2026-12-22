@@ -8,8 +8,8 @@ use std::error::Error;
 use std::path::PathBuf;
 
 use dc_world::{
-    BLOCK_SIZE_M, Block, BlockId, Collider, Crossing, Manifest, Mesh, Prop, PropKind, Spawn,
-    Street, StreetClass, StreetGraph, Surface, Walk, WalkMap,
+    BLOCK_SIZE_M, Block, BlockId, Collider, Crossing, Manifest, Mesh, Phase, Prop, PropKind, Spawn,
+    Street, StreetClass, StreetGraph, Surface, Timing, Walk, WalkMap,
 };
 
 const HALF_BLOCKS: i32 = 4;
@@ -20,6 +20,18 @@ const CELL_M: f32 = 8.0;
 /// The long street runs along z here, clear of the block borders.
 const STREET_X: f32 = 100.0;
 const CROSS_Z: f32 = 60.0;
+
+/// The lights of the crossing; only the long street has them.
+const LIGHTS: Phase = Phase {
+    timing: Timing {
+        cycle_s: 44,
+        lead_s: 0,
+        first_s: 22,
+        seed: 1,
+        sleeps: false,
+    },
+    second: false,
+};
 
 /// The ground rolls 3 m up and down.
 fn height(x: f32, z: f32) -> f32 {
@@ -145,7 +157,7 @@ fn block(id: BlockId, far: bool) -> Block {
                     position: [p[0] + side * aside, p[1], p[2]],
                     yaw,
                     scale: 1.0,
-                    second: false,
+                    phase: (kind == PropKind::TrafficLight).then_some(LIGHTS),
                 });
             };
             if (z[0] / 32.0).fract() == 0.5 {
@@ -281,7 +293,7 @@ fn walks() -> WalkMap {
         Crossing {
             ends: [on(STREET_X - reach, z), on(STREET_X + reach, z)],
             half_width_m: 1.5,
-            cars_second: Some(false),
+            cars: Some(LIGHTS),
         }
     };
     WalkMap {

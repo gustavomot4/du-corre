@@ -1,12 +1,13 @@
 //! Drives over the finished files the way the game will: colliders, borders,
 //! street graph. Knows nothing about how they were made.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
 use dc_world::{
     BLOCK_SIZE_M, Block, BlockId, Manifest, Prop, PropKind, Street, StreetGraph, Surface, WalkMap,
 };
+use dc_world::{Phase, Signal};
 use rayon::prelude::*;
 
 use crate::error::{ImportError, Result};
@@ -476,28 +477,44 @@ fn on_foot(map: &WalkMap, probe: &Probe, report: &mut Report) {
 
 /// Streets that cross must not be green together.
 fn lights(blocks: &[Block], report: &mut Report) {
-    let all: Vec<(P2, P2, bool)> = blocks
+    let all: Vec<(P2, P2, Phase)> = blocks
         .iter()
         .flat_map(|b| {
             let (x, z) = b.id.origin();
             b.props
                 .iter()
                 .filter(|p| p.kind == PropKind::TrafficLight)
-                .map(move |p| {
+                .filter_map(move |p| {
                     let at = [f64::from(p.position[0] + x), f64::from(p.position[2] + z)];
-                    (at, crate::props::facing(p.yaw), p.second)
+                    Some((at, crate::props::facing(p.yaw), p.phase?))
                 })
         })
         .collect();
+    // The plans differ from cycle to cycle, so a few of them are played through.
+    let open = |a: &Phase, b: &Phase| {
+        (0..600).any(|t| {
+            [a, b]
+                .iter()
+                .all(|p| p.signal(f64::from(t), false) != Signal::Stop)
+        })
+    };
     let (mut pairs, mut clash) = (0, 0);
     for (i, a) in all.iter().enumerate() {
         for b in &all[i + 1..] {
             if crate::geo::dist(a.0, b.0) < 25.0 && crate::geo::dot(a.1, b.1).abs() < 0.5 {
                 pairs += 1;
-                clash += usize::from(a.2 == b.2);
+                clash += usize::from(open(&a.2, &b.2));
             }
         }
     }
+    let plans: BTreeSet<_> = all
+        .iter()
+        .map(|(.., p)| (p.timing.cycle_s, p.timing.lead_s, p.timing.seed))
+        .collect();
+    report.check(
+        plans.len() * 6 > all.len(),
+        &format!("{} plans among {} traffic lights", plans.len(), all.len()),
+    );
     report.check(
         clash * 20 < pairs.max(1),
         &format!(

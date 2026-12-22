@@ -506,7 +506,7 @@ fn walks_stay_on_the_pavement_and_crossings_join_two_sides() {
         assert!(floor.is_some_and(|f| f.1 == Surface::Sidewalk), "{p:?}");
     }
     assert_eq!(walks.crossings.len(), WORLD.notes.zebras);
-    assert!(walks.crossings.iter().any(|c| c.cars_second.is_some()));
+    assert!(walks.crossings.iter().any(|c| c.cars.is_some()));
 }
 
 #[test]

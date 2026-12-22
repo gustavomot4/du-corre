@@ -2,9 +2,10 @@
 //! join them.
 
 use crate::codec::{DecodeError, Reader, Writer};
+use crate::signals::Phase;
 
 const MAGIC: &[u8; 4] = b"DCWK";
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 /// A line with half a metre of clear pavement on each side.
 #[derive(Debug, Clone, PartialEq)]
@@ -22,9 +23,8 @@ pub struct Crossing {
     pub ends: [[f32; 3]; 2],
     /// Half the length of the bars, m.
     pub half_width_m: f32,
-    /// With traffic lights, the half of their cycle in which cars go: false
-    /// is the first.
-    pub cars_second: Option<bool>,
+    /// With traffic lights, the one the cars have.
+    pub cars: Option<Phase>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -49,11 +49,7 @@ impl WalkMap {
                 out.f32(*v);
             }
             out.f32(crossing.half_width_m);
-            out.u8(match crossing.cars_second {
-                None => 0,
-                Some(false) => 1,
-                Some(true) => 2,
-            });
+            Phase::encode(crossing.cars.as_ref(), &mut out);
         }
         out.floats(&self.lively);
         out.0
@@ -78,12 +74,7 @@ impl WalkMap {
             map.crossings.push(Crossing {
                 ends,
                 half_width_m: input.f32()?,
-                cars_second: match input.u8()? {
-                    0 => None,
-                    1 => Some(false),
-                    2 => Some(true),
-                    _ => return Err(DecodeError::Invalid("crossing")),
-                },
+                cars: Phase::decode(&mut input)?,
             });
         }
         map.lively = input.floats::<2>()?;
@@ -94,20 +85,35 @@ impl WalkMap {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::signals::Timing;
 
     #[test]
     fn survives_a_round_trip() {
-        let crossing = |cars_second| Crossing {
+        let light = |second| Phase {
+            timing: Timing {
+                cycle_s: 44,
+                lead_s: 0,
+                first_s: 22,
+                seed: 1,
+                sleeps: true,
+            },
+            second,
+        };
+        let crossing = |cars| Crossing {
             ends: [[0.0, 1.0, 2.0], [9.0, 1.5, 2.0]],
             half_width_m: 2.0,
-            cars_second,
+            cars,
         };
         let map = WalkMap {
             walks: vec![Walk {
                 points: vec![[0.0, 1.0, 2.0], [3.0, 4.0, 5.0], [0.0, 1.0, 2.0]],
                 kerb_m: 2.05,
             }],
-            crossings: vec![crossing(None), crossing(Some(false)), crossing(Some(true))],
+            crossings: vec![
+                crossing(None),
+                crossing(Some(light(false))),
+                crossing(Some(light(true))),
+            ],
             lively: vec![[4.0, 5.0], [6.0, 7.0]],
         };
         assert_eq!(WalkMap::decode(&map.encode()), Ok(map.clone()));

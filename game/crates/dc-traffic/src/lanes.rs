@@ -6,15 +6,13 @@
 
 use std::collections::BTreeMap;
 
-use dc_world::{Block, PropKind, Street, StreetClass, StreetGraph};
+use dc_world::{Block, Phase, PropKind, Street, StreetClass, StreetGraph};
 
 use crate::geometry::{Line, Point, curve, direction, distance, dot};
 
 const LANE_M: f32 = 2.6;
 /// Two turns whose middles come closer than this cannot be used together, m.
 const CONFLICT_M: f32 = 2.1;
-/// The cycle of the traffic lights, s. `signal_lens.gdshader` shows the same.
-const CYCLE_S: f64 = 44.0;
 
 /// A traffic light on the kerb: it governs who drives against `facing`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -22,8 +20,7 @@ pub struct Light {
     pub at: Point,
     /// Unit vector on the ground, (x, z).
     pub facing: [f32; 2],
-    /// Which half of the cycle it is green in.
-    pub second: bool,
+    pub phase: Phase,
 }
 
 impl Light {
@@ -34,42 +31,14 @@ impl Light {
             .props
             .iter()
             .filter(|p| p.kind == PropKind::TrafficLight)
-            .map(move |p| Self {
-                at: [x + p.position[0], p.position[1], z + p.position[2]],
-                facing: [-p.yaw.sin(), -p.yaw.cos()],
-                second: p.second,
+            .filter_map(move |p| {
+                Some(Self {
+                    at: [x + p.position[0], p.position[1], z + p.position[2]],
+                    facing: [-p.yaw.sin(), -p.yaw.cos()],
+                    phase: p.phase?,
+                })
             })
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Signal {
-    Go,
-    Hurry,
-    Stop,
-}
-
-/// What a light shows at `clock` seconds.
-pub fn signal(clock: f64, second: bool) -> Signal {
-    let shift = if second { 0.5 } else { 0.0 };
-    let t = (clock / CYCLE_S + shift).rem_euclid(1.0) * CYCLE_S;
-    let half = CYCLE_S * 0.5;
-    if t < half - 5.0 {
-        Signal::Go
-    } else if t < half - 1.5 {
-        Signal::Hurry
-    } else {
-        Signal::Stop
-    }
-}
-
-/// How much longer cars will be held at `clock`, s; 0 while they may go.
-pub fn red_left(clock: f64, second: bool) -> f32 {
-    if signal(clock, second) != Signal::Stop {
-        return 0.0;
-    }
-    let shift = if second { 0.5 } else { 0.0 };
-    ((1.0 - (clock / CYCLE_S + shift).rem_euclid(1.0)) * CYCLE_S) as f32
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -80,8 +49,12 @@ pub struct Lane {
     pub class: StreetClass,
     /// Lanes that can follow: turns after a street, one street after a turn.
     pub next: Vec<u32>,
-    /// Stop lines with a light: how far along, and its half of the cycle.
-    pub stops: Vec<(f32, bool)>,
+    /// Stop lines with a light, and how far along.
+    pub stops: Vec<(f32, Phase)>,
+    /// Bus stops on its kerb, and how far along.
+    pub halts: Vec<f32>,
+    /// Along the bars.
+    pub lively: bool,
     /// Inside a junction.
     pub turn: bool,
     /// For turns: the others that cross or join it.
@@ -191,6 +164,8 @@ impl LaneNet {
                 class: street.class,
                 next: Vec::new(),
                 stops: Vec::new(),
+                halts: Vec::new(),
+                lively: false,
                 turn: false,
                 conflicts: Vec::new(),
                 straight: 1.0,
@@ -298,6 +273,8 @@ impl LaneNet {
             class,
             next: vec![to],
             stops: Vec::new(),
+            halts: Vec::new(),
+            lively: false,
             turn: true,
             conflicts: Vec::new(),
             straight,
@@ -345,7 +322,7 @@ impl LaneNet {
                     continue;
                 }
                 if lane.stops.iter().all(|(s, _)| (s - near.along).abs() > 6.0) {
-                    lane.stops.push((near.along, light.second));
+                    lane.stops.push((near.along, light.phase));
                 }
             }
             lane.stops.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -395,6 +372,21 @@ fn trim(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use dc_world::Timing;
+
+    /// A light that has half of a cycle of 44 s, give or take.
+    pub fn phase(second: bool) -> Phase {
+        Phase {
+            timing: Timing {
+                cycle_s: 44,
+                lead_s: 0,
+                first_s: 22,
+                seed: 1,
+                sleeps: true,
+            },
+            second,
+        }
+    }
 
     pub fn street(
         class: StreetClass,
@@ -491,7 +483,7 @@ pub(crate) mod tests {
         let light = Light {
             at: [-10.0, 0.0, 4.0],
             facing: [-1.0, 0.0],
-            second: true,
+            phase: phase(true),
         };
         let net = LaneNet::build(&cross(), &[light]);
         let stopped: Vec<&Lane> = net.lanes.iter().filter(|l| !l.stops.is_empty()).collect();
@@ -499,18 +491,6 @@ pub(crate) mod tests {
         assert_eq!(stopped[0].line.heading(1.0), [1.0, 0.0]);
         let p = stopped[0].line.at(stopped[0].stops[0].0);
         assert!((p[0] + 10.0).abs() < 0.1);
-        assert!(stopped[0].stops[0].1);
-    }
-
-    #[test]
-    fn crossing_lights_are_never_green_together() {
-        for k in 0..4400 {
-            let t = f64::from(k) * 0.01;
-            let (a, b) = (signal(t, false), signal(t, true));
-            assert!(a == Signal::Stop || b == Signal::Stop, "{t}: {a:?} {b:?}");
-        }
-        assert_eq!(signal(3.0, false), Signal::Go);
-        assert_eq!(signal(18.0, false), Signal::Hurry);
-        assert_eq!(signal(30.0, false), Signal::Stop);
+        assert!(stopped[0].stops[0].1.second);
     }
 }

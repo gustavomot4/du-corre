@@ -3,13 +3,14 @@
 
 use std::collections::BTreeMap;
 
-use dc_world::{StreetClass, Surface};
+use dc_world::{Phase, StreetClass, Surface, Timing};
 
 use crate::geo::{P2, Rect, add, dot, mul, right, unit};
 use crate::ground::{drape, vertex};
 use crate::mesh::{BlockBuilder, Vertex};
 use crate::osm::{Node, Osm};
 use crate::poly::{self, Shape, Shapes};
+use crate::signals::{self, Site};
 use crate::streets::{Edge, Network};
 use crate::terrain::{CELL_M, Terrain};
 
@@ -34,9 +35,8 @@ pub struct Approach {
     pub at: f64,
     /// Travelling from the start of the edge to its end.
     pub forward: bool,
-    pub signal: bool,
-    /// Goes in the second half of the cycle.
-    pub second: bool,
+    /// With traffic lights, when it goes.
+    pub phase: Option<Phase>,
 }
 
 #[derive(Debug)]
@@ -63,9 +63,8 @@ pub struct Crosswalk {
     /// Station of its middle.
     pub at: f64,
     pub long: f64,
-    pub signal: bool,
-    /// The traffic it cuts goes in the second half of the cycle.
-    pub second: bool,
+    /// With traffic lights, when the traffic it cuts goes.
+    pub phase: Option<Phase>,
 }
 
 struct Zebra {
@@ -112,20 +111,62 @@ fn groups(net: &Network) -> Vec<usize> {
     }
 }
 
-/// The direction that goes first at each group of junction nodes: the busiest
-/// street's, so that an avenue is green from end to end at the same time.
-fn first_ways(net: &Network, group: &[usize]) -> Vec<Option<P2>> {
-    let mut best: Vec<Option<((StreetClass, f64), P2)>> = vec![None; group.len()];
-    for e in net.edges.iter().filter(|e| e.length() >= INNER_M) {
+/// The street that goes first at each group of junction nodes, the busiest one:
+/// an edge of it and its direction there.
+fn first_ways(net: &Network, group: &[usize]) -> Vec<Option<(usize, P2)>> {
+    type Best = ((StreetClass, f64), (usize, P2));
+    let mut best: Vec<Option<Best>> = vec![None; group.len()];
+    for (i, e) in net.edges.iter().enumerate() {
+        if e.length() < INNER_M {
+            continue;
+        }
         for (node, s) in [(e.start, 0.0), (e.end, e.length())] {
             let slot = &mut best[group[node]];
             let rank = (e.class, -e.width());
             if slot.is_none_or(|(r, _)| rank.partial_cmp(&r).is_some_and(|o| o.is_lt())) {
-                *slot = Some((rank, e.at(s).1));
+                *slot = Some((rank, (i, e.at(s).1)));
             }
         }
     }
     best.into_iter().map(|b| b.map(|(_, d)| d)).collect()
+}
+
+/// The junctions with lights, by group, for `signals` to plan.
+fn sites(
+    net: &Network,
+    group: &[usize],
+    first: &[Option<(usize, P2)>],
+    signalled: &[bool],
+) -> BTreeMap<usize, Site> {
+    let mut nodes: BTreeMap<usize, Vec<P2>> = BTreeMap::new();
+    for (node, g) in group.iter().enumerate().filter(|(_, g)| signalled[**g]) {
+        nodes.entry(*g).or_default().push(net.nodes[node].at);
+    }
+    let mut out = BTreeMap::new();
+    for (g, nodes) in nodes {
+        if let Some((main, _)) = first[g] {
+            let sum = nodes.iter().fold([0.0; 2], |s, p| add(s, *p));
+            out.insert(
+                g,
+                Site {
+                    main,
+                    at: mul(sum, 1.0 / nodes.len() as f64),
+                    across: None,
+                },
+            );
+        }
+    }
+    for e in net.edges.iter().filter(|e| e.length() >= INNER_M) {
+        for (node, s) in [(e.start, 0.0), (e.end, e.length())] {
+            let g = group[node];
+            if let (Some(site), Some((_, way))) = (out.get_mut(&g), first[g])
+                && dot(way, e.at(s).1).abs() < 0.707
+            {
+                site.across = Some(site.across.map_or(e.class, |c| c.min(e.class)));
+            }
+        }
+    }
+    out
 }
 
 /// A few metres between the carriageways of a larger junction.
@@ -170,21 +211,51 @@ impl Plan {
             clear: vec![Vec::new(); net.edges.len()],
             ..Self::default()
         };
+        let zebras: Vec<(usize, Zebra)> = net
+            .edges
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.class != StreetClass::Service)
+            .flat_map(|(i, e)| {
+                let lights = [e.start, e.end].map(|n| signalled[group[n]]);
+                zebras(net, osm, e, lights).into_iter().map(move |z| (i, z))
+            })
+            .collect();
+        // Junctions first, then the crossings that have lights to themselves.
+        let junctions = sites(net, &group, &first, &signalled);
+        let mut all: Vec<Site> = junctions.values().copied().collect();
+        let lonely = |z: &Zebra| z.slot.is_none() && z.signal;
+        for (i, z) in zebras.iter().filter(|(_, z)| lonely(z)) {
+            all.push(Site {
+                main: *i,
+                at: net.edges[*i].at(z.at).0,
+                across: None,
+            });
+        }
+        let timings = signals::timings(net, &all);
+        let by_group: BTreeMap<usize, Timing> = junctions
+            .keys()
+            .copied()
+            .zip(timings.iter().copied())
+            .collect();
+        let mut own = timings.iter().skip(junctions.len());
+        for (i, z) in &zebras {
+            let e = &net.edges[*i];
+            let phase = match z.slot.map(|slot| group[[e.start, e.end][slot]]) {
+                _ if !z.signal => None,
+                None => own.next().map(|t| (*t, false)),
+                Some(g) => by_group.get(&g).map(|t| {
+                    let way = first[g].map(|(_, d)| d);
+                    let across = way.is_some_and(|w| dot(w, e.at(z.at).1).abs() < 0.707);
+                    (*t, across)
+                }),
+            };
+            let phase = phase.map(|(timing, second)| Phase { timing, second });
+            plan.zebra(net, *i, e, z, phase);
+        }
         for (i, e) in net.edges.iter().enumerate() {
             if e.class == StreetClass::Service {
                 continue;
-            }
-            let zebras = zebras(
-                net,
-                osm,
-                e,
-                [signalled[group[e.start]], signalled[group[e.end]]],
-            );
-            for z in &zebras {
-                let node = z.slot.map(|slot| [e.start, e.end][slot]);
-                let way = node.and_then(|n| first[group[n]]);
-                let second = way.is_some_and(|w| dot(w, e.at(z.at).1).abs() < 0.707);
-                plan.zebra(net, i, e, z, second);
             }
             if !inside_junction(net, e) {
                 plan.lanes(i, e);
@@ -193,7 +264,7 @@ impl Plan {
         plan
     }
 
-    fn zebra(&mut self, net: &Network, i: usize, e: &Edge, z: &Zebra, second: bool) {
+    fn zebra(&mut self, net: &Network, i: usize, e: &Edge, z: &Zebra, phase: Option<Phase>) {
         let reach = z.long / 2.0;
         let (mut from, mut to) = (z.at - reach - 0.6, z.at + reach + 0.6);
         if z.long > 0.0 {
@@ -201,8 +272,7 @@ impl Plan {
                 edge: i,
                 at: z.at,
                 long: z.long,
-                signal: z.signal,
-                second,
+                phase,
             });
             // Bars lie along the traffic, evenly over the width.
             let (p, d, half) = e.at(z.at);
@@ -243,8 +313,7 @@ impl Plan {
                 edge: i,
                 at,
                 forward,
-                signal: z.signal,
-                second,
+                phase,
             });
             (from, to) = (from.min(at - STOP_M), to.max(at + STOP_M));
         }

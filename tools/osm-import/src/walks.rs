@@ -216,7 +216,7 @@ fn crossings(scene: &Scene, site: &Site) -> Vec<Crossing> {
             Some(Crossing {
                 ends: [end(-1.0)?, end(1.0)?],
                 half_width_m: (z.long / 2.0) as f32,
-                cars_second: z.signal.then_some(z.second),
+                cars: z.phase,
             })
         })
         .collect()

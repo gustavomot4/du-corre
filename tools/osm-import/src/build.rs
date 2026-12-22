@@ -439,7 +439,7 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
             .walks
             .crossings
             .iter()
-            .filter(|c| c.cars_second.is_some())
+            .filter(|c| c.cars.is_some())
             .count()
     );
     let _ = writeln!(

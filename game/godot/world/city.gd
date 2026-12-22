@@ -227,7 +227,9 @@ func _process(delta: float) -> void:
 		_drift = minf(_drift + delta / DRIFT_S, 1.0)
 		_show_sky(_blend(_sky_before, _wanted_sky(), _drift))
 	if props != null and bool(traffic.call("is_open")):
-		(props.get("lens") as ShaderMaterial).set_shader_parameter("clock_s", traffic.call("clock"))
+		var lens: ShaderMaterial = props.get("lens")
+		lens.set_shader_parameter("clock_s", traffic.call("clock"))
+		lens.set_shader_parameter("late", traffic.call("is_late"))
 
 
 func _read_arguments() -> void:
@@ -338,6 +340,7 @@ func _show_sky(sky: Dictionary) -> void:
 	_beams.set("lit", dark > LAMPS_ON.x)
 	_patrol.call("set_look", dark > LAMPS_ON.x, wet, sky["grip"])
 	traffic.set("lights_on", dark > LAMPS_ON.x)
+	traffic.set("hour", fposmod(sky["hour"], 24.0))
 	traffic_cars.set_look(dark, wet)
 	people.set_look(dark, wet)
 	_rain.emitting = sky["rain"] > 0.02

@@ -1,8 +1,10 @@
 //! What the rules of the road say about somebody who is not traffic. Traffic
 //! obeys them by itself; the player is judged from outside, by whoever watches.
 
+use dc_world::Signal;
+
 use crate::geometry::{Point, distance, dot};
-use crate::lanes::{LaneNet, Signal, signal};
+use crate::lanes::LaneNet;
 
 /// Within this of the middle of a lane a car is in it, m.
 const IN_LANE_M: f32 = 2.0;
@@ -23,8 +25,14 @@ pub struct Verdict {
 }
 
 /// Judges a car whose nose went from `was` to `now`, heading along `heading`
-/// (x, z), at `clock` seconds of traffic light time.
-pub fn judge(net: &LaneNet, clock: f64, was: Point, now: Point, heading: [f32; 2]) -> Verdict {
+/// (x, z), at `clock` seconds of traffic light time; `late` in the small hours.
+pub fn judge(
+    net: &LaneNet,
+    (clock, late): (f64, bool),
+    was: Point,
+    now: Point,
+    heading: [f32; 2],
+) -> Verdict {
     let mut verdict = Verdict::default();
     let (mut along, mut against, mut crossing) = (false, false, false);
     for lane in &net.lanes {
@@ -61,8 +69,8 @@ pub fn judge(net: &LaneNet, clock: f64, was: Point, now: Point, heading: [f32; 2
         let Some(before) = lane.line.nearest(was, 0.0) else {
             continue;
         };
-        verdict.ran_light |= lane.stops.iter().any(|(at, second)| {
-            before.along < *at && near.along >= *at && signal(clock, *second) == Signal::Stop
+        verdict.ran_light |= lane.stops.iter().any(|(at, phase)| {
+            before.along < *at && near.along >= *at && phase.signal(clock, late) == Signal::Stop
         });
     }
     verdict.wrong_way = against && !along && !crossing;
@@ -73,7 +81,7 @@ pub fn judge(net: &LaneNet, clock: f64, was: Point, now: Point, heading: [f32; 2
 mod tests {
     use super::*;
     use crate::lanes::Light;
-    use crate::lanes::tests::cross;
+    use crate::lanes::tests::{cross, phase};
 
     const EAST: [f32; 2] = [1.0, 0.0];
 
@@ -81,7 +89,7 @@ mod tests {
         let light = Light {
             at: [-9.0, 0.0, 4.0],
             facing: [-1.0, 0.0],
-            second: false,
+            phase: phase(false),
         };
         LaneNet::build(&cross(), &[light])
     }
@@ -90,7 +98,7 @@ mod tests {
     fn when(wanted: Signal) -> f64 {
         (0..600)
             .map(|i| f64::from(i) * 0.25)
-            .find(|t| signal(*t, false) == wanted)
+            .find(|t| phase(false).signal(*t, false) == wanted)
             .unwrap_or(0.0)
     }
 
@@ -110,7 +118,7 @@ mod tests {
         let net = net();
         let (own, _) = sides(&net);
         let at = |x: f32| [x, 0.0, own];
-        let ran = |clock, from, to| judge(&net, clock, at(from), at(to), EAST).ran_light;
+        let ran = |clock, from, to| judge(&net, (clock, false), at(from), at(to), EAST).ran_light;
         let lane = net.lanes.iter().find(|l| !l.stops.is_empty());
         let line = lane.map_or(0.0, |l| l.line.at(l.stops[0].0)[0]);
         assert!(ran(when(Signal::Stop), line - 0.5, line + 0.5));
@@ -124,7 +132,15 @@ mod tests {
     fn the_wrong_side_of_the_street_is_the_wrong_way() {
         let net = net();
         let (own, other) = sides(&net);
-        let verdict = |z, heading| judge(&net, 0.0, [-60.0, 0.0, z], [-59.5, 0.0, z], heading);
+        let verdict = |z, heading| {
+            judge(
+                &net,
+                (0.0, false),
+                [-60.0, 0.0, z],
+                [-59.5, 0.0, z],
+                heading,
+            )
+        };
         assert!(!verdict(own, EAST).wrong_way);
         assert!(verdict(other, EAST).wrong_way);
         assert!(!verdict(other, [-1.0, 0.0]).wrong_way);
@@ -135,7 +151,13 @@ mod tests {
         assert!(verdict(own, EAST).limit_mps > 5.0);
         assert_eq!(verdict(40.0, EAST), Verdict::default());
         // In the middle of the junction nobody can tell.
-        let middle = judge(&net, 0.0, [-1.0, 0.0, other], [0.0, 0.0, other], EAST);
+        let middle = judge(
+            &net,
+            (0.0, false),
+            [-1.0, 0.0, other],
+            [0.0, 0.0, other],
+            EAST,
+        );
         assert!(!middle.wrong_way);
     }
 }

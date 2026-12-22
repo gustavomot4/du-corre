@@ -17,10 +17,15 @@ const AXLES_M: f32 = 2.49;
 const BEND_REACH_M: f32 = 9.0;
 const BEND: f32 = 0.94;
 
-/// Every place with a car in it, found by where it is.
+/// The places at the kerb, found by where they are.
 #[derive(Debug, Default)]
 pub struct Spots {
     pub all: Vec<Pose>,
+    taken: Vec<bool>,
+    /// The place behind and the one ahead, for whoever stands there.
+    beside: Vec<[Option<u32>; 2]>,
+    /// Kind and style of the cars that came later.
+    guests: HashMap<u32, (usize, u32)>,
     cells: HashMap<(i32, i32), Vec<u32>>,
 }
 
@@ -45,19 +50,19 @@ impl Spots {
             let mut chance = Chance::new(0x9A2C ^ (i as u64) << 20);
             let count = (room / SPOT_M) as usize;
             for side in 0..sides {
+                let mut before: Option<u32> = None;
                 for k in 0..count {
-                    if chance.share() > share {
-                        continue;
-                    }
+                    let taken = chance.share() <= share;
                     let s = CORNER_M
                         + (k as f32 + 0.5) * room / count as f32
                         + chance.between(-0.35, 0.35);
-                    let before = line.heading((s - BEND_REACH_M).max(0.0));
-                    let after = line.heading((s + BEND_REACH_M).min(line.length()));
-                    if dot(before, after) < BEND {
+                    let back = line.heading((s - BEND_REACH_M).max(0.0));
+                    let ahead = line.heading((s + BEND_REACH_M).min(line.length()));
+                    let aside = street.width_m * 0.5 - 1.02 + chance.between(-0.08, 0.1);
+                    if dot(back, ahead) < BEND {
+                        before = None;
                         continue;
                     }
-                    let aside = street.width_m * 0.5 - 1.02 + chance.between(-0.08, 0.1);
                     let aside = if side == 0 { aside } else { -aside };
                     let axle = |ahead: f32| line.stretch(s + ahead, s + ahead + 0.01, aside)[0];
                     let (a, b) = (axle(AXLES_M * 0.5), axle(-AXLES_M * 0.5));
@@ -69,15 +74,72 @@ impl Spots {
                         .entry(cell(a))
                         .or_default()
                         .push(spots.all.len() as u32);
+                    let own = spots.all.len() as u32;
                     spots.all.push(Pose { front, rear });
+                    spots.taken.push(taken);
+                    // Ahead is where they face, whichever way the street runs.
+                    let (behind, ahead) = if turned { (1, 0) } else { (0, 1) };
+                    spots.beside.push([None; 2]);
+                    if let Some(other) = before {
+                        spots.beside[own as usize][behind] = Some(other);
+                        spots.beside[other as usize][ahead] = Some(own);
+                    }
+                    before = Some(own);
                 }
             }
         }
         spots
     }
 
-    /// Indices of the places closer than `reach` to `p`.
+    pub fn is_taken(&self, spot: u32) -> bool {
+        self.taken[spot as usize]
+    }
+
+    /// Whether there is room to drive in over the place behind, or out over the
+    /// one ahead. At the end of a row there always is.
+    pub fn is_free_behind(&self, spot: u32) -> bool {
+        self.beside[spot as usize][0].is_none_or(|s| !self.is_taken(s))
+    }
+
+    pub fn is_free_ahead(&self, spot: u32) -> bool {
+        self.ahead(spot).is_none_or(|s| !self.is_taken(s))
+    }
+
+    /// The next place in the row, the way they face.
+    pub(crate) fn ahead(&self, spot: u32) -> Option<u32> {
+        self.beside[spot as usize][1]
+    }
+
+    /// Kind (index in `KINDS`) and style of the car in a place.
+    pub fn look(&self, spot: u32) -> (usize, u32) {
+        self.guests.get(&spot).copied().unwrap_or_else(|| {
+            let style = scramble(spot);
+            (parked_kind(style), style)
+        })
+    }
+
+    /// Its car drove off.
+    pub fn empty(&mut self, spot: u32) {
+        self.taken[spot as usize] = false;
+        self.guests.remove(&spot);
+    }
+
+    /// A car came to stand there, more or less straight.
+    pub fn take(&mut self, spot: u32, pose: Pose, kind: usize, style: u32) {
+        self.taken[spot as usize] = true;
+        self.all[spot as usize] = pose;
+        self.guests.insert(spot, (kind, style));
+    }
+
+    /// Indices of the cars closer than `reach` to `p`.
     pub fn near(&self, p: Point, reach: f32) -> Vec<u32> {
+        let mut all = self.around(p, reach);
+        all.retain(|i| self.is_taken(*i));
+        all
+    }
+
+    /// Indices of the places closer than `reach` to `p`, taken or not.
+    pub fn around(&self, p: Point, reach: f32) -> Vec<u32> {
         let low = cell([p[0] - reach, 0.0, p[2] - reach]);
         let high = cell([p[0] + reach, 0.0, p[2] + reach]);
         let mut out = Vec::new();
@@ -92,6 +154,22 @@ impl Spots {
             }
         }
         out
+    }
+}
+
+fn scramble(index: u32) -> u32 {
+    let h = index.wrapping_mul(0x9E37_79B1);
+    let h = (h ^ (h >> 15)).wrapping_mul(0x85EB_CA77);
+    h ^ (h >> 13)
+}
+
+/// Hatches and sedans mostly, some pickups and vans; no taxi and no bus.
+fn parked_kind(style: u32) -> usize {
+    match style % 20 {
+        0..=9 => 0,
+        10..=16 => 1,
+        17..=18 => 3,
+        _ => 2,
     }
 }
 

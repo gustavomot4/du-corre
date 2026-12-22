@@ -13,6 +13,7 @@ pub mod manifest;
 mod path;
 mod reach;
 pub mod ring;
+pub mod signals;
 pub mod streets;
 pub mod walks;
 
@@ -25,5 +26,6 @@ pub use loader::{LoadError, Loaded, Loader};
 pub use manifest::{Manifest, ManifestError, Spawn};
 pub use reach::{Drive, Reach, Stop};
 pub use ring::{Detail, Ring, Step};
+pub use signals::{Phase, Signal, Timing};
 pub use streets::{PARKED_M, Street, StreetClass, StreetGraph};
 pub use walks::{Crossing, Walk, WalkMap};
