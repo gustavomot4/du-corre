@@ -17,6 +17,10 @@ pub const GRAVITY: f32 = 9.81;
 /// left, rear right.
 pub const WHEEL_COUNT: usize = 4;
 
+const MAX_LOWERING_M: f32 = 0.08;
+/// A wheel always moves a little on screen, m.
+const MIN_CLEARANCE_M: f32 = 0.004;
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VehicleSpec {
@@ -26,6 +30,10 @@ pub struct VehicleSpec {
     pub inertia_kg_m2: [f32; 3],
     pub drag_area_m2: f32,
     pub rolling_resistance: f32,
+    /// How much closer to the road the body sits than drawn, m. Negative
+    /// raises it.
+    #[serde(default)]
+    pub lowering_m: f32,
     pub engine: EngineSpec,
     pub gearbox: GearboxSpec,
     pub steering: SteeringSpec,
@@ -78,6 +86,9 @@ pub struct TireSpec {
     pub shape: f32,
     pub load_sensitivity: f32,
     pub relaxation_length_m: f32,
+    /// Grip on a soaked road over what the surface alone would leave.
+    #[serde(default = "default_one")]
+    pub wet_grip: f32,
 }
 
 /// Optional simcade driving layers (docs/arquitetura.md, "Física do carro").
@@ -241,6 +252,9 @@ impl VehicleSpec {
         finite_all("center_of_mass", &self.center_of_mass)?;
         non_negative("drag_area_m2", self.drag_area_m2)?;
         non_negative("rolling_resistance", self.rolling_resistance)?;
+        if !(self.lowering_m.abs() <= MAX_LOWERING_M) {
+            return invalid("lowering_m would put the body through the road or the wheels");
+        }
 
         let e = &self.engine;
         positive("engine.idle_rpm", e.idle_rpm)?;
@@ -306,6 +320,7 @@ impl VehicleSpec {
             return invalid("tire.load_sensitivity must be in [0, 1)");
         }
         positive("tire.relaxation_length_m", t.relaxation_length_m)?;
+        positive("tire.wet_grip", t.wet_grip)?;
 
         let a = &self.assists;
         unit_interval("assists.steer_limit", a.steer_limit)?;
@@ -379,7 +394,10 @@ impl VehicleSpec {
             } else {
                 axle.half_track_m
             };
-            let rest_center = Vec3::new(x, axle.radius_m, axle.z_m);
+            // The car frame moves with the body, so a lower body has its wheels
+            // higher up in it, with less room left in the arches.
+            let rest_center = Vec3::new(x, axle.radius_m + self.lowering_m, axle.z_m);
+            let arch_clearance = (axle.arch_clearance_m - self.lowering_m).max(MIN_CLEARANCE_M);
             WheelSetup {
                 rest_center,
                 ray_origin: rest_center + UP * axle.bump_travel_m,
@@ -394,7 +412,7 @@ impl VehicleSpec {
                 spring,
                 static_compression,
                 bump_travel: axle.bump_travel_m,
-                arch_clearance: axle.arch_clearance_m,
+                arch_clearance,
                 damper_bump: critical * axle.damping_bump,
                 damper_rebound: critical * axle.damping_rebound,
                 anti_roll: axle.anti_roll_n_per_m,

@@ -85,6 +85,8 @@ pub struct WheelContact {
     pub velocity: Vec3,
     /// Surface grip (1 = dry asphalt).
     pub grip: f32,
+    /// Water on it, 0..=1: how much of the tyre's own wet grip counts.
+    pub wet: f32,
 }
 
 impl WheelContact {
@@ -93,6 +95,7 @@ impl WheelContact {
         distance: 0.0,
         velocity: Vec3::ZERO,
         grip: 1.0,
+        wet: 0.0,
     };
 }
 
@@ -250,6 +253,12 @@ impl Vehicle {
         };
     }
 
+    /// Neutral, in the driver's hands: the engine revs and the car stays.
+    pub fn park(&mut self) {
+        self.gearbox = Gearbox::with_mode(ShiftMode::Manual);
+        self.gearbox.gear = 0;
+    }
+
     pub fn spec(&self) -> &VehicleSpec {
         &self.spec
     }
@@ -287,12 +296,17 @@ impl Vehicle {
             return Err(StepError::InvalidTimeStep(dt_s));
         }
         if !body_velocity.is_finite()
-            || contacts
-                .iter()
-                .any(|c| !c.velocity.is_finite() || !c.distance.is_finite() || !c.grip.is_finite())
+            || contacts.iter().any(|c| {
+                !c.velocity.is_finite()
+                    || ![c.distance, c.grip, c.wet].iter().all(|v| v.is_finite())
+            })
         {
             return Err(StepError::NonFiniteInput);
         }
+        let contacts = &contacts.map(|c| WheelContact {
+            grip: c.grip * (1.0 + (self.spec.tire.wet_grip - 1.0) * c.wet.clamp(0.0, 1.0)),
+            ..c
+        });
         let controls = controls.sanitized();
         let forward_speed = body_velocity.dot(FORWARD);
 
@@ -961,7 +975,7 @@ mod tests {
             hit: true,
             distance: w.bump_travel + w.radius,
             velocity,
-            grip: 1.0,
+            ..WheelContact::AIRBORNE
         })
     }
 
@@ -1494,6 +1508,64 @@ mod tests {
         sliding.drive(0.5, &HANDBRAKE_LEFT);
         let [_, _, left, right] = rubbing(&sliding);
         assert!(left > 3.0 && right > 3.0, "{left} {right}");
+    }
+
+    #[test]
+    fn a_wet_road_tells_a_good_tyre_from_a_bad_one() {
+        let side_force = |wet_grip: f32, wet: f32| {
+            let mut spec = hatch().spec().clone();
+            spec.tire.wet_grip = wet_grip;
+            let mut vehicle = Vehicle::new(spec);
+            // Sliding sideways enough to use all the grip there is.
+            let velocity = FORWARD * 20.0 + Vec3::new(8.0, 0.0, 0.0);
+            let contacts = level_contacts(&vehicle, velocity).map(|c| WheelContact {
+                grip: 0.7,
+                wet,
+                ..c
+            });
+            let mut force = 0.0;
+            for _ in 0..60 {
+                force = match vehicle.step(&Controls::default(), velocity, &contacts, DT) {
+                    Ok(out) => out.wheels.iter().map(|w| w.force.x.abs()).sum(),
+                    Err(error) => panic!("step failed: {error}"),
+                };
+            }
+            force
+        };
+        let stock = side_force(1.0, 1.0);
+        assert!(side_force(1.2, 1.0) > stock * 1.1);
+        assert!(side_force(0.75, 1.0) < stock * 0.85);
+        assert!(
+            (side_force(1.2, 0.0) - stock).abs() < 1.0,
+            "the road is dry"
+        );
+    }
+
+    #[test]
+    fn a_lowered_body_moves_down_around_the_same_wheels() {
+        let stock = hatch();
+        let mut spec = stock.spec().clone();
+        spec.lowering_m = 0.03;
+        let low = Vehicle::new(spec);
+        for (a, b) in stock.wheel_setups().iter().zip(low.wheel_setups()) {
+            assert!((b.rest_center.y - a.rest_center.y - 0.03).abs() < 1e-5);
+            assert!((a.arch_clearance - b.arch_clearance - 0.03).abs() < 1e-5);
+        }
+        let mut spec = stock.spec().clone();
+        spec.lowering_m = 0.2;
+        assert!(spec.validate().is_err());
+    }
+
+    #[test]
+    fn a_parked_car_revs_without_moving() {
+        let mut run = Run::new();
+        run.vehicle.park();
+        for _ in 0..240 {
+            run.tick(&full_throttle());
+        }
+        assert!(run.speed.abs() < 0.01, "{}", run.speed);
+        assert!(run.vehicle.telemetry().rpm > 5000.0);
+        assert_eq!(run.vehicle.telemetry().gear, 0);
     }
 
     #[test]

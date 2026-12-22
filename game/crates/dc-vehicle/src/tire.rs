@@ -176,6 +176,7 @@ mod tests {
             shape: 1.45,
             load_sensitivity: 0.1,
             relaxation_length_m: 0.3,
+            wet_grip: 1.0,
         }
     }
 
