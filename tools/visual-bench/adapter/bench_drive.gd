@@ -32,6 +32,18 @@ func _ready() -> void:
 	_start_lap()
 
 
+func before_scene() -> void:
+	pass
+
+
+func wetness() -> Variant:
+	return host.lab.road.get_shader_parameter("wetness")
+
+
+func raining() -> bool:
+	return host.lab.weather.emitting
+
+
 func _physics_process(delta: float) -> void:
 	_lap_s += delta
 	if _slide_s >= 0.0:

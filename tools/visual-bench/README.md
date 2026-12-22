@@ -37,14 +37,20 @@ python tools/visual-bench/report.py generated/visual-bench/c1-AAAAMMDD
 | `--scenarios a,b` | Lista de cenários. O primeiro é a base das comparações |
 | `--rounds`, `--warmup`, `--duration` | Trocam os padrões do modo |
 | `--shader-cache cold` | Apaga só o cache de shaders e de pipelines do projeto temporário antes de cada rodada |
-| `--force` | Sobrescreve uma rodada existente. `project` é nome reservado |
+| `--force` | Sobrescreve uma rodada existente. `project`, `drive` e `city` são nomes reservados |
 
-Cenário = `<câmera>-<clima>[-s<pct>]`. Câmera: `chase`, `street`, `shop`, `tour` (vista traseira com o passeio de 5 s repetido) ou `drive`. Clima: `rain` ou `dry`. `-s75` desenha o 3D a 75 % e entrega em 1920 × 1080.
+Cenário = `<câmera>-<clima>[-s<pct>]`. Câmera: `chase`, `street`, `shop`, `tour` (vista traseira com o passeio de 5 s repetido), `drive`, `paulista` ou `augusta`. Clima: `rain` ou `dry`. `-s75` desenha o 3D a 75 % e entrega em 1920 × 1080.
 
 **`drive` mede o jogo, não a cena parada.** Monta em `generated/visual-bench/drive/` a avenida V07 com o Hatch 03, como em [tools/avenue-drive](../avenue-drive/README.md), e compila a ponte otimizada. O piloto automático faz o desvio dos carros parados, puxa o freio de mão e recomeça, sempre com HUD, física a 120 Hz, fumaça, marcas e som. O campo `tour_starts` conta as voltas. Não compare com `chase`: são cenas diferentes.
 
 ```powershell
 python tools/visual-bench/bench.py --rodada fase1-AAAAMMDD --scenarios drive-rain,drive-dry
+```
+
+**`paulista` e `augusta` medem a cidade gerada.** Montam em `generated/visual-bench/city/` uma cópia do jogo com a ponte otimizada e percorrem a rua do mapa em `generated/world/paulista/` a 100 km/h, então carregar blocos entra na conta. Cada rodada anda os mesmos metros. Para cobrir a rua inteira, meça por 110 s:
+
+```powershell
+python tools/visual-bench/bench.py --rodada fase2-AAAAMMDD --scenarios paulista-rain,augusta-rain --duration 110
 ```
 
 As rodadas são intercaladas: primeiro a rodada 1 de cada cenário, depois a 2. Assim, o aquecimento da placa e as variações de relógio se espalham entre os cenários.

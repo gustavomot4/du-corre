@@ -28,9 +28,16 @@ ADAPTER_FILES = ("bench.gd", "bench.tscn")
 DRIVE_PROJECT = BENCH_ROOT / "drive"
 DRIVE_FILES = (*ADAPTER_FILES, "bench_drive.gd")
 DRIVE_SCENE = "res://night.tscn"
+# The generated city is the game itself, opened by the bench.
+CITY_PROJECT = BENCH_ROOT / "city"
+CITY_FILES = (*ADAPTER_FILES, "bench_city.gd")
+CITY_MAP = ROOT / "generated/world/paulista"
+CITY_STREETS = {"paulista": "Avenida Paulista", "augusta": "Rua Augusta"}
+GAME = ROOT / "game"
+RESERVED = ("project", "drive", "city")
 PROJECT_NAME = "Du Corre | visual-bench"
 WIDTH, HEIGHT = 1920, 1080
-SCENARIO = re.compile(r"^(chase|street|shop|tour|drive)-(rain|dry)(?:-s(\d{1,3}))?$")
+SCENARIO = re.compile(r"^(chase|street|shop|tour|drive|paulista|augusta)-(rain|dry)(?:-s(\d{1,3}))?$")
 DEFAULTS = {"quick": (2.0, 1, 8.0), "real": (10.0, 3, 60.0)}
 OBSERVED_KEYS = ("display_driver", "rendering_driver", "rendering_method", "adapter_name",
                  "adapter_vendor", "api_version", "godot_version", "window_size", "viewport_size",
@@ -58,7 +65,8 @@ def godot_binary():
 def parse_scenario(name):
     m = SCENARIO.match(name)
     if not m:
-        raise ValueError(f"Cenário inválido: {name!r}. Use <chase|street|shop|tour|drive>-<rain|dry>[-s<pct>].")
+        raise ValueError(f"Cenário inválido: {name!r}. Use "
+                         "<chase|street|shop|tour|drive|paulista|augusta>-<rain|dry>[-s<pct>].")
     camera, weather, pct = m.groups()
     scale = 1.0
     if pct is not None:
@@ -66,7 +74,7 @@ def parse_scenario(name):
         if not 0.25 <= scale <= 2.0:
             raise ValueError(f"Escala fora do intervalo 25..200 em {name!r}.")
     return {"view": "chase" if camera == "tour" else camera, "tour": camera == "tour",
-            "drive": camera == "drive",
+            "project": "drive" if camera == "drive" else "city" if camera in CITY_STREETS else "lab",
             "rain": weather == "rain", "scale_3d": scale}
 
 
@@ -115,6 +123,14 @@ def build_project():
     return copied
 
 
+def import_project(project):
+    """The very first import of a project with the bridge may crash on the way
+    out; the second one tells whether something is really wrong."""
+    command = [godot_binary(), "--headless", "--path", project.as_posix(), "--import"]
+    if subprocess.run(command, capture_output=True, timeout=180).returncode != 0:
+        subprocess.run(command, check=True, capture_output=True, timeout=180)
+
+
 def build_drive_project():
     """The avenue as `tools/avenue-drive` builds it, opened by the bench instead.
     The bridge is the optimised one: a debug build would measure rustc, not the game."""
@@ -141,8 +157,43 @@ def build_drive_project():
     for name in (*names, "project.godot", "dc.gdextension"):
         copied[name] = sha256(DRIVE_PROJECT / name)
     copied["dc-bridge (release)"] = sha256(avenue.bridge_library("release"))
-    subprocess.run([godot_binary(), "--headless", "--path", DRIVE_PROJECT.as_posix(), "--import"],
-                   check=True, capture_output=True, timeout=180)
+    import_project(DRIVE_PROJECT)
+    return copied
+
+
+def build_city_project():
+    """The game as it is, with the optimised bridge and the bench as main scene."""
+    if not (CITY_MAP / "world.toml").is_file():
+        raise SystemExit(f"Falta o mapa em {CITY_MAP}. Gere com tools/osm-import.")
+    subprocess.run(["cargo", "build", "--release", "-p", "dc-bridge"], cwd=GAME, check=True)
+    CITY_PROJECT.mkdir(parents=True, exist_ok=True)
+    # Keep .godot/ so a warm run really reuses the import and shader caches.
+    for entry in CITY_PROJECT.iterdir():
+        if entry.name == ".godot":
+            continue
+        if entry.is_dir():
+            shutil.rmtree(entry)
+        else:
+            entry.unlink()
+    shutil.copytree(GAME / "godot", CITY_PROJECT, dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns(".godot", "tests"))
+    for name in CITY_FILES:
+        shutil.copyfile(HERE / "adapter" / name, CITY_PROJECT / name)
+    library = CITY_PROJECT / "dc.gdextension"
+    text = library.read_text(encoding="utf-8").replace("/debug/", "/release/")
+    library.write_text(text.replace("res://../target", "res://../../../game/target"),
+                       encoding="utf-8", newline="\n")
+    settings = CITY_PROJECT / "project.godot"
+    text = settings.read_text(encoding="utf-8")
+    text = re.sub(r'^config/name=.*$', f'config/name="{PROJECT_NAME}"', text, flags=re.M)
+    text = re.sub(r'^run/main_scene=.*$', 'run/main_scene="res://bench.tscn"', text, flags=re.M)
+    text += "\n[display]\n\nwindow/vsync/vsync_mode=0\nwindow/size/borderless=true\n"
+    settings.write_text(text, encoding="utf-8", newline="\n")
+    copied = {p.relative_to(CITY_PROJECT).as_posix(): sha256(p)
+              for p in sorted(CITY_PROJECT.rglob("*")) if p.is_file() and ".godot" not in p.parts}
+    copied["mapa: world.toml"] = sha256(CITY_MAP / "world.toml")
+    copied["mapa: streets.bin"] = sha256(CITY_MAP / "streets.bin")
+    import_project(CITY_PROJECT)
     return copied
 
 
@@ -272,16 +323,20 @@ def run_round(binary, rodada_dir, scenario, rnd, args, mode, host, git, copied):
     adapter_json = rodada_dir / f"{tag}-adapter.json"
     if adapter_json.exists():
         adapter_json.unlink()
-    project = DRIVE_PROJECT if spec["drive"] else PROJECT
+    project = {"lab": PROJECT, "drive": DRIVE_PROJECT, "city": CITY_PROJECT}[spec["project"]]
     command = [binary, "--path", project.as_posix(), "--resolution", f"{WIDTH}x{HEIGHT}",
                "--position", "0,0", "--disable-vsync", "--max-fps", "0",
                "--delta-smoothing", "disable", "--log-file", (rodada_dir / f"{tag}-godot.log").as_posix(),
                "--", spec["view"], f"out={rodada_dir.as_posix()}", f"tag={tag}",
                f"cache={CACHE.as_posix()}/", f"warmup={args.warmup:g}", f"duration={args.duration:g}",
                f"rain={int(spec['rain'])}", f"tour={int(spec['tour'])}", f"scale={spec['scale_3d']:g}"]
-    if spec["drive"]:
-        command += ["drive=res://avenue_drive.tscn", f"scene={DRIVE_SCENE}", "version=night",
-                    f"surface={'wet' if spec['rain'] else 'dry'}"]
+    if spec["project"] == "drive":
+        command += ["drive=res://avenue_drive.tscn", "driver=res://bench_drive.gd", f"scene={DRIVE_SCENE}",
+                    "version=night", f"surface={'wet' if spec['rain'] else 'dry'}"]
+    elif spec["project"] == "city":
+        command += ["drive=res://world/paulista.tscn", "driver=res://bench_city.gd",
+                    f"map={CITY_MAP.as_posix()}", f"route={CITY_STREETS[scenario.split('-')[0]]}",
+                    f"weather={'wet' if spec['rain'] else 'dry'}"]
     print(f"[{tag}] Godot em execução ({args.warmup:g} s de aquecimento + {args.duration:g} s)...", flush=True)
     errors = []
     try:
@@ -349,8 +404,8 @@ def main():
     args.duration = duration if args.duration is None else args.duration
     if args.rounds < 1 or args.warmup < 0 or args.duration <= 0:
         parser.error("Use --rounds >= 1, --warmup >= 0 e --duration > 0.")
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.rodada) or args.rodada in ("project", "drive"):
-        parser.error("Nome de rodada inválido ou reservado ('project' e 'drive').")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.rodada) or args.rodada in RESERVED:
+        parser.error("Nome de rodada inválido ou reservado (project, drive e city).")
     scenarios = [s.strip() for s in args.scenarios.split(",") if s.strip()]
     try:
         for s in scenarios:
@@ -369,8 +424,8 @@ def main():
 
     subprocess.run([sys.executable, str(LAB / "run.py"), "--prepare"], check=True)
     binary = godot_binary()
-    kinds = {parse_scenario(s)["drive"] for s in scenarios}
-    copies = {drive: build_drive_project() if drive else build_project() for drive in kinds}
+    builders = {"lab": build_project, "drive": build_drive_project, "city": build_city_project}
+    copies = {kind: builders[kind]() for kind in sorted({parse_scenario(s)["project"] for s in scenarios})}
     host = host_info()
     git = git_info()
     manifest = {"schema": 1, "rodada": args.rodada, "mode": mode, "scenarios": scenarios,
@@ -383,7 +438,7 @@ def main():
     # Rounds outermost so a slow thermal or background drift spreads across scenarios.
     for rnd in range(1, args.rounds + 1):
         for scenario in scenarios:
-            copied = copies[parse_scenario(scenario)["drive"]]
+            copied = copies[parse_scenario(scenario)["project"]]
             ok = run_round(binary, rodada_dir, scenario, rnd, args, mode, host, git, copied) and ok
 
     report = HERE / "report.py"

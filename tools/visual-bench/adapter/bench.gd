@@ -13,8 +13,9 @@ var duration_s := 60.0
 var rain := true
 var tour_enabled := false
 var scale_3d := 1.0
-# Set for the drivable avenue: the lab scene lives inside it, with its own cache.
+# Set for the scenes with a car in them, and the script that drives it.
 var drive_scene := ""
+var driver_script := ""
 var driver: Node
 
 var lab: Node
@@ -114,14 +115,15 @@ func _parse_args() -> void:
 			"tour": tour_enabled = value == "1"
 			"scale": scale_3d = value.to_float()
 			"drive": drive_scene = value
+			"driver": driver_script = value
 
 
 func _mount_drive() -> void:
-	var avenue: Node3D = (load(drive_scene) as PackedScene).instantiate()
-	add_child(avenue)
-	lab = avenue.lab
-	driver = (load("res://bench_drive.gd") as GDScript).new()
-	driver.host = avenue
+	var host: Node3D = (load(drive_scene) as PackedScene).instantiate()
+	driver = (load(driver_script) as GDScript).new()
+	driver.host = host
+	driver.before_scene()
+	add_child(host)
 	add_child(driver)
 
 
@@ -275,7 +277,7 @@ func _finish() -> void:
 
 	var window_size := DisplayServer.window_get_size()
 	var target_size := get_viewport().get_texture().get_size()
-	var wet = lab.road.get_shader_parameter("wetness")
+	var wet = lab.road.get_shader_parameter("wetness") if driver == null else driver.wetness()
 	var observed := {
 		"display_driver": _or_unavailable(DisplayServer.get_name()),
 		"rendering_driver": _or_unavailable(RenderingServer.get_current_rendering_driver_name()),
@@ -290,7 +292,7 @@ func _finish() -> void:
 		"vsync_mode": _vsync_name(DisplayServer.window_get_vsync_mode()),
 		"scale_3d": get_viewport().scaling_3d_scale,
 		"focus_lost_count": focus_lost_count,
-		"rain_emitting": lab.weather.emitting,
+		"rain_emitting": lab.weather.emitting if driver == null else driver.raining(),
 		"wetness": float(wet) if wet != null else null,
 		"tour_starts": tour_starts if driver == null else driver.laps,
 	}
