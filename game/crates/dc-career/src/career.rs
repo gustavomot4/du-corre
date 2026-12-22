@@ -43,6 +43,14 @@ const STANDING_MOST: f64 = 0.5;
 const PAINT_CENTS: i64 = 25_000;
 const LOSS_RESPECT: u32 = 4;
 
+/// A ticket never takes more than this share of what the player has.
+const FINE_MOST: f64 = 0.5;
+/// Getting away from the police is talked about, per level of the pursuit.
+const ESCAPE_RESPECT: u32 = 4;
+/// How often somebody calls the police on a race, from this race on.
+const TOLD_ON: f32 = 0.4;
+const TOLD_FROM: u32 = 2;
+
 /// What the workshop charges to open the bonnet, and for a car in ruins.
 const MECHANIC_CENTS: (f64, f64) = (3_000.0, 45_000.0);
 const PANEL_BEATER_CENTS: (f64, f64) = (2_000.0, 40_000.0);
@@ -101,6 +109,9 @@ pub struct Career {
     clock_min: u32,
     #[serde(default)]
     deliveries: u32,
+    /// Street races finished, won or lost.
+    #[serde(default)]
+    races: u32,
     #[serde(default)]
     best_lap_s: Option<f32>,
     /// Day of the last track day, which is once a day. 0 for never.
@@ -132,6 +143,7 @@ impl Default for Career {
             day: 1,
             clock_min: START_MIN,
             deliveries: 0,
+            races: 0,
             best_lap_s: None,
             last_track_day: 0,
             beaten: BTreeSet::new(),
@@ -344,6 +356,7 @@ impl Career {
     /// Respect won or lost.
     pub fn finish_race(&mut self, offer: &RaceOffer, won: bool) -> i32 {
         self.advance(RACE_MIN);
+        self.races += 1;
         if !won {
             let lost = LOSS_RESPECT.min(self.respect);
             self.respect -= lost;
@@ -355,6 +368,30 @@ impl Career {
         self.respect += gained;
         self.beaten.insert(offer.rival.id.clone());
         gained as i32
+    }
+
+    // --- Police
+
+    /// Whether the race that just finished woke somebody up. The first one
+    /// never does: there is enough to learn already.
+    pub fn told_on(&self) -> bool {
+        self.races >= TOLD_FROM && draw(&[4, self.luck_key()]) < TOLD_ON
+    }
+
+    /// Takes a ticket out of the balance, never more than half of it. Returns
+    /// what was paid, in whole reais.
+    pub fn pay_fine(&mut self, cents: i64) -> i64 {
+        let most = (self.balance_cents as f64 * FINE_MOST / 100.0).floor() as i64 * 100;
+        let paid = cents.min(most).max(0);
+        self.balance_cents -= paid;
+        paid
+    }
+
+    /// Respect for leaving the police behind.
+    pub fn escape(&mut self, level: u8) -> u32 {
+        let gained = ESCAPE_RESPECT * u32::from(level);
+        self.respect += gained;
+        gained
     }
 
     // --- Track days
@@ -508,5 +545,36 @@ mod tests {
         assert!(upgrade(&mut newer, steps).is_err());
         // Every version so far has its step.
         assert_eq!(UPGRADES.len() as u32 + 1, VERSION);
+    }
+
+    #[test]
+    fn a_ticket_never_takes_more_than_half() {
+        let mut life = Career::default();
+        assert_eq!(life.pay_fine(3_000), 3_000);
+        assert_eq!(life.balance_cents(), 9_000);
+        assert_eq!(life.pay_fine(50_000), 4_500);
+        assert_eq!(life.balance_cents(), 4_500);
+        // Half is 22,50: whole reais, to the player's side.
+        assert_eq!(life.pay_fine(50_000), 2_200);
+        life.balance_cents = 100;
+        assert_eq!(life.pay_fine(50_000), 0);
+        assert_eq!(life.escape(3), 12);
+        assert_eq!(life.respect(), 12);
+    }
+
+    #[test]
+    fn some_races_wake_somebody_up_but_not_the_first() {
+        let mut life = Career::default();
+        let mut told = 0;
+        for day in 1..=400 {
+            life.day = day;
+            assert!(!life.told_on());
+        }
+        life.races = 2;
+        for day in 1..=400 {
+            life.day = day;
+            told += u32::from(life.told_on());
+        }
+        assert!((120..200).contains(&told), "{told}");
     }
 }
