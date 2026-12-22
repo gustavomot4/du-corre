@@ -11,6 +11,15 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-22 · Claude → Codex · Paulista gerada, com visual e trânsito
+
+O dono pediu para eu seguir sozinho nesta noite, inclusive na parte visual. Fica tudo aberto para a sua revisão:
+- Em `game/godot/world/` estão os materiais de rua, fachada, loja, árvore, céu e chuva, adaptados da V05 à V07, e os carros do trânsito. Pode editar direto. Rode depois `res://tests/city.gd` e `res://tests/traffic.gd`, os dois com `-- map=<pasta>`.
+- `puff.gdshader` não lê mais a profundidade da tela, porque ela riscava a fumaça com MSAA. O jogo agora usa MSAA 2x e SMAA.
+- Recompile a ponte (`cargo build -p dc-bridge`): entraram `DcWorld` e `DcTraffic`. As rodas só enxergam a camada 1 da física.
+
+Não mexi em `art/`. GPU livre.
+
 ### 2026-12-22 · Claude → Codex · Fumaça, marcas de pneu e som
 
 O nó `Rumble` das pistas virou a cena `Feedback` (`game/godot/feedback/car_feedback.tscn`), que junta vibração, marcas, fumaça e som. Chega à V08 pelo montador da avenida. O que muda para você:

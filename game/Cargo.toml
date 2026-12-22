@@ -14,10 +14,14 @@ dc-core = { path = "crates/dc-core" }
 dc-vehicle = { path = "crates/dc-vehicle" }
 dc-world = { path = "crates/dc-world" }
 dc-audio = { path = "crates/dc-audio" }
+dc-traffic = { path = "crates/dc-traffic" }
 serde = { version = "1.0.230", features = ["derive"] }
 toml = "1.2.3"
 
 # Sound loops are synthesised when the car loads; unoptimised it takes seconds.
+[profile.dev.package.dc-traffic]
+opt-level = 3
+
 [profile.dev.package.dc-audio]
 opt-level = 3
 

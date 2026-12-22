@@ -7,6 +7,8 @@ const CityMaterials := preload("res://world/city_materials.gd")
 const PropMeshes := preload("res://world/prop_meshes.gd")
 const ShopSigns := preload("res://world/shop_signs.gd")
 const OpeningCurtain := preload("res://world/opening_curtain.gd")
+const TrafficCars := preload("res://world/traffic_cars.gd")
+const TrafficSigns := preload("res://world/traffic_signs.gd")
 const FALLBACK := "res://tracks/circuit.tscn"
 const WEATHERS := ["wet", "damp", "dry"]
 const WEATHER_NAMES := {"wet": "CHUVA", "damp": "ASFALTO ÚMIDO", "dry": "SECO"}
@@ -22,6 +24,7 @@ const FALL_M := 25.0
 
 var materials := CityMaterials.new()
 var props: RefCounted
+var traffic_cars := TrafficCars.new()
 
 var _start := Transform3D.IDENTITY
 var _floor := 0.0
@@ -29,6 +32,7 @@ var _floor := 0.0
 @onready var world: Node3D = $World
 @onready var car: RigidBody3D = $Car
 @onready var hud: CanvasLayer = $Hud
+@onready var traffic: Node3D = $Traffic
 @onready var _lights: Node3D = $StreetLights
 @onready var _beams: Node3D = $CarBeams
 @onready var _rain: GPUParticles3D = $Rain
@@ -55,11 +59,27 @@ func _ready() -> void:
 	world.set("prop_meshes", props.call("all"))
 	world.set("prop_variants", PropMeshes.VARIANTS)
 	_lights.set("materials", materials)
+	_open_traffic()
 	_start = _spawn(start_name)
 	apply_look()
 	world.call("load_around", _start.origin)
 	place_car(_start)
 	world.call("follow", car)
+	traffic.call("follow", car)
+
+
+func _open_traffic() -> void:
+	traffic.set("meshes", traffic_cars.all(traffic.call("kinds")))
+	traffic.set("ground_mesh", traffic_cars.ground())
+	var signs := TrafficSigns.new()
+	signs.drawn.connect(traffic_cars.set_signs)
+	add_child(signs)
+	traffic.call("open", world.get("folder"))
+
+
+func _process(_delta: float) -> void:
+	if props != null and bool(traffic.call("is_open")):
+		(props.get("lens") as ShaderMaterial).set_shader_parameter("clock_s", traffic.call("clock"))
 
 
 func _read_arguments() -> void:
@@ -107,6 +127,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_HOME:
 			world.call("load_around", _start.origin)
 			place_car(_start)
+			traffic.call("reset")
 		KEY_F11:
 			var window := get_window()
 			var full := window.mode == Window.MODE_FULLSCREEN
@@ -133,6 +154,8 @@ func apply_look() -> void:
 	_lights.set("lit", night)
 	_lights.call("refresh")
 	_beams.set("lit", night)
+	traffic.set("lights_on", night)
+	traffic_cars.set_look(night, wet)
 	_rain.emitting = weather == "wet"
 	_rain.visible = _rain.emitting
 	if props != null:

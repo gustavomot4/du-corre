@@ -4,6 +4,8 @@ shader_type spatial;
 
 uniform float cycle_s = 44.0;
 uniform float power = 5.0;
+// The clock the traffic obeys; without traffic it is the shader's own time.
+uniform float clock_s = -1.0;
 
 varying flat float turn;
 
@@ -12,7 +14,8 @@ void vertex() {
 }
 
 void fragment() {
-	float t = fract(TIME / cycle_s + turn * 0.5) * cycle_s;
+	float now = clock_s < 0.0 ? TIME : clock_s;
+	float t = fract(now / cycle_s + turn * 0.5) * cycle_s;
 	float half_cycle = cycle_s * 0.5;
 	// Green, 3.5 s of yellow, then red with 1.5 s in which nobody goes.
 	float state = t < half_cycle - 5.0 ? 2.0 : (t < half_cycle - 1.5 ? 1.0 : 0.0);

@@ -12,19 +12,19 @@ const SPRIGS := 300
 var leaves := ShaderMaterial.new()
 var glass := ShaderMaterial.new()
 var bark := ShaderMaterial.new()
+var lens := ShaderMaterial.new()
 
 var _soil := StandardMaterial3D.new()
 var _steel := StandardMaterial3D.new()
 var _concrete := StandardMaterial3D.new()
 var _dark := StandardMaterial3D.new()
-var _lens := ShaderMaterial.new()
 
 
 func _init() -> void:
 	leaves.shader = preload("res://world/leaves.gdshader")
 	leaves.set_shader_parameter("sprig", _sprig())
 	glass.shader = preload("res://world/lamp_glass.gdshader")
-	_lens.shader = preload("res://world/signal_lens.gdshader")
+	lens.shader = preload("res://world/signal_lens.gdshader")
 	bark.shader = preload("res://world/bark.gdshader")
 	_soil.albedo_color = Color(0.14, 0.105, 0.075)
 	_soil.roughness = 1.0
@@ -139,7 +139,7 @@ func _traffic_light() -> Mesh:
 	var mesh := ArrayMesh.new()
 	_add(mesh, post, _steel)
 	_add(mesh, cases, _dark)
-	_add(mesh, lenses, _lens)
+	_add(mesh, lenses, lens)
 	return mesh
 
 

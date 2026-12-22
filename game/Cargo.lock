@@ -12,6 +12,7 @@ version = "0.1.0"
 dependencies = [
  "dc-audio",
  "dc-core",
+ "dc-traffic",
  "dc-vehicle",
  "dc-world",
  "godot",
@@ -20,6 +21,13 @@ dependencies = [
 [[package]]
 name = "dc-core"
 version = "0.1.0"
+
+[[package]]
+name = "dc-traffic"
+version = "0.1.0"
+dependencies = [
+ "dc-world",
+]
 
 [[package]]
 name = "dc-vehicle"

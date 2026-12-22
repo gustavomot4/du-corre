@@ -1,0 +1,15 @@
+[package]
+name = "dc-traffic"
+version = "0.1.0"
+description = "Lanes, junctions and the simple drivers that fill the streets of Du Corre."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+dc-world.workspace = true
+
+[lints]
+workspace = true

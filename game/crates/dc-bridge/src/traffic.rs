@@ -1,0 +1,864 @@
+//! `DcTraffic`: draws what `dc_traffic` decides and gives a body to the cars
+//! close enough to be hit.
+//!
+//! Every car on the streets is an instance of a few meshes, written in one go
+//! per frame. Around the player some of them also get a rigid body, held still
+//! by the simulation until something touches it; from then on physics has it.
+
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, channel};
+use std::thread::JoinHandle;
+
+use dc_traffic::{Body, CarView, Doing, KINDS, Light, Pose, Settings, Spots, Traffic};
+use dc_world::{Block, Manifest, StreetGraph};
+use godot::classes::multi_mesh::TransformFormat;
+use godot::classes::node::PhysicsInterpolationMode;
+use godot::classes::rigid_body_3d::FreezeMode;
+use godot::classes::{
+    CollisionShape3D, ConvexPolygonShape3D, INode3D, Mesh, MultiMesh, MultiMeshInstance3D, Node3D,
+    PhysicsMaterial, PhysicsRayQueryParameters3D, ProjectSettings, RigidBody3D,
+    geometry_instance_3d::ShadowCastingSetting,
+};
+use godot::prelude::*;
+
+/// The layer of the ground, and the one of other cars: wheels must not climb
+/// on them, so the suspension only looks at the first.
+pub const GROUND_LAYER: u32 = 1;
+const CARS_LAYER: u32 = 2;
+
+/// Floats per instance: a 3×4 transform, a colour and four of our own.
+const STRIDE: usize = 20;
+/// How many cars can have a body at once, and how close they have to be, m.
+const BODIES: usize = 30;
+const BODY_REACH_M: f32 = 48.0;
+/// Wrecks and parked cars keep their body up to here, m.
+const BODY_KEEP_M: f32 = 120.0;
+const PARKED_REACH_M: f32 = 170.0;
+/// Cars this close stand on the ground as it really is, m.
+const LEVEL_REACH_M: f32 = 95.0;
+const HONK_AFTER_S: f32 = 3.5;
+
+/// Bits of the third custom value, read by `traffic_car.gdshader`.
+const LIT: u32 = 1;
+const BRAKING: u32 = 2;
+const BLINK_RIGHT: u32 = 4;
+const BLINK_LEFT: u32 = 8;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Key {
+    Moving(u32),
+    Parked(u32),
+}
+
+struct Solid {
+    body: Gd<RigidBody3D>,
+    shape: Gd<CollisionShape3D>,
+    held: Option<(Key, usize)>,
+    /// Physics has it.
+    loose: bool,
+}
+
+/// The thread that reads the map, and where its result arrives.
+type Reading = (Receiver<Result<Streets, String>>, JoinHandle<()>);
+
+struct Streets {
+    traffic: Traffic,
+    spots: Spots,
+}
+
+/// One car as it will be drawn.
+struct Drawn {
+    kind: usize,
+    at: Transform3D,
+    style: u32,
+    rolled: f32,
+    steer: f32,
+    lights: u32,
+}
+
+/// Fills the streets around the player with cars, moving and parked.
+#[derive(GodotClass)]
+#[class(init, base = Node3D)]
+pub struct DcTraffic {
+    /// One per entry of `kinds()`.
+    #[export]
+    meshes: Array<Option<Gd<Mesh>>>,
+    /// Shadow and headlight pool, lying on the ground around the car.
+    #[export]
+    ground_mesh: Option<Gd<Mesh>>,
+    /// Never more moving cars than this. 0 leaves only the parked ones.
+    #[export]
+    #[init(val = 110)]
+    most: i32,
+    /// Part of the parking places that is taken.
+    #[export]
+    #[init(val = 0.62)]
+    parked_share: f32,
+    /// Whether cars can be hit. Without it the player goes through them.
+    #[export]
+    #[init(val = true)]
+    solid: bool,
+    #[export]
+    lights_on: bool,
+    player: Option<Gd<RigidBody3D>>,
+    reading: Option<Reading>,
+    streets: Option<Streets>,
+    drawers: Vec<Gd<MultiMesh>>,
+    solids: Vec<Solid>,
+    shapes: Vec<Gd<ConvexPolygonShape3D>>,
+    /// How far the ground is from where the street graph says, at each axle.
+    level: HashMap<Key, [f32; 2]>,
+    parked: Vec<u32>,
+    parked_at: Option<Vector3>,
+    honked: HashMap<u32, f32>,
+    ticks: u32,
+    base: Base<Node3D>,
+}
+
+#[godot_api]
+impl INode3D for DcTraffic {
+    fn ready(&mut self) {
+        self.base_mut()
+            .set_physics_interpolation_mode(PhysicsInterpolationMode::OFF);
+    }
+
+    fn process(&mut self, delta: f64) {
+        self.receive();
+        let Some(player) = self.player.clone().filter(Gd::is_instance_valid) else {
+            return;
+        };
+        let around = player_body(&player);
+        let Some(streets) = &mut self.streets else {
+            return;
+        };
+        streets.traffic.update(delta as f32, &around);
+        self.complain(delta as f32);
+        self.draw();
+    }
+
+    fn physics_process(&mut self, delta: f64) {
+        let Some(player) = self.player.clone().filter(Gd::is_instance_valid) else {
+            return;
+        };
+        if self.streets.is_none() {
+            return;
+        }
+        self.ticks = self.ticks.wrapping_add(1);
+        if self.ticks.is_multiple_of(6) {
+            self.level_cars(player.get_global_position());
+            if self.solid {
+                self.hand_out_bodies(player.get_global_position());
+            }
+        }
+        self.move_bodies();
+        self.feel_contacts(&player, delta as f32);
+    }
+
+    fn exit_tree(&mut self) {
+        // The reader runs code of this library; it has to finish first.
+        if let Some((_, reader)) = self.reading.take() {
+            let _ = reader.join();
+        }
+    }
+}
+
+#[godot_api]
+impl DcTraffic {
+    /// Somebody lost their patience with the player.
+    #[signal]
+    fn honked(position: Vector3, style: i32);
+
+    /// Starts reading the streets of a map folder, the same one as `DcWorld`'s.
+    /// Cars appear when it is done.
+    #[func]
+    fn open(&mut self, folder: GString) {
+        if self.reading.is_some() || self.streets.is_some() {
+            return;
+        }
+        let folder = ProjectSettings::singleton().globalize_path(&folder);
+        let folder = PathBuf::from(folder.to_string());
+        let settings = Settings {
+            most: self.most.max(0) as usize,
+            ..Settings::default()
+        };
+        let share = self.parked_share;
+        let (send, receive) = channel();
+        // Every block is read for its traffic lights, which takes a while.
+        let reader = std::thread::spawn(move || {
+            let _ = send.send(read_streets(&folder, settings, share));
+        });
+        self.reading = Some((receive, reader));
+    }
+
+    /// Whose surroundings are kept busy.
+    #[func]
+    fn follow(&mut self, player: Option<Gd<RigidBody3D>>) {
+        if let Some(mut car) = player.clone() {
+            let mask = car.get_collision_mask();
+            car.set_collision_mask(mask | CARS_LAYER);
+        }
+        self.player = player;
+    }
+
+    /// Empties the streets, for when the player jumps across the map.
+    #[func]
+    fn reset(&mut self) {
+        if let Some(streets) = &mut self.streets {
+            streets.traffic.clear();
+        }
+        for solid in &mut self.solids {
+            solid.release();
+        }
+        self.level.clear();
+        self.parked_at = None;
+    }
+
+    /// Whether the streets were read and cars can appear.
+    #[func]
+    fn is_open(&self) -> bool {
+        self.streets.is_some()
+    }
+
+    /// Time shown by the traffic lights, s.
+    #[func]
+    fn clock(&self) -> f64 {
+        self.streets.as_ref().map_or(0.0, |s| s.traffic.clock())
+    }
+
+    /// What drives around: `{name, axles, nose, tail, half_width, height}`, m.
+    /// `nose` and `tail` are measured from the front axle.
+    #[func]
+    fn kinds() -> Array<VarDictionary> {
+        KINDS
+            .iter()
+            .map(|k| {
+                vdict! {
+                    "name" => k.name,
+                    "axles" => k.axles_m,
+                    "nose" => k.nose_m,
+                    "tail" => k.tail_m,
+                    "half_width" => k.half_width_m,
+                    "height" => k.height_m,
+                }
+            })
+            .collect()
+    }
+
+    /// The cars being driven: `{position: Vector3, speed: float, kind: int,
+    /// loose: bool}`, nearest first, at most `count`.
+    #[func]
+    fn nearest(&self, position: Vector3, count: i32) -> Array<VarDictionary> {
+        let Some(streets) = &self.streets else {
+            return Array::new();
+        };
+        let mut cars: Vec<(f32, CarView)> = streets
+            .traffic
+            .cars()
+            .map(|c| (vector(c.pose.middle()).distance_to(position), c))
+            .collect();
+        cars.sort_by(|a, b| a.0.total_cmp(&b.0));
+        cars.iter()
+            .take(count.max(0) as usize)
+            .map(|(_, car)| {
+                vdict! {
+                    "position" => vector(car.pose.middle()),
+                    "speed" => car.speed,
+                    "kind" => car.kind as i32,
+                    "loose" => car.doing == Doing::Loose,
+                }
+            })
+            .collect()
+    }
+
+    #[func]
+    fn count(&self) -> i32 {
+        self.streets
+            .as_ref()
+            .map_or(0, |s| s.traffic.cars().count() as i32)
+    }
+
+    fn receive(&mut self) {
+        let Some((receiver, _)) = &self.reading else {
+            return;
+        };
+        let Ok(result) = receiver.try_recv() else {
+            return;
+        };
+        if let Some((_, reader)) = self.reading.take() {
+            let _ = reader.join();
+        }
+        match result {
+            Ok(streets) => {
+                self.streets = Some(streets);
+                self.prepare();
+            }
+            Err(why) => godot_warn!("DcTraffic: no traffic: {why}"),
+        }
+    }
+
+    fn prepare(&mut self) {
+        let meshes = self.meshes.iter_shared().chain([self.ground_mesh.clone()]);
+        for mesh in meshes.collect::<Vec<_>>() {
+            let mut many = MultiMesh::new_gd();
+            many.set_transform_format(TransformFormat::TRANSFORM_3D);
+            many.set_use_colors(true);
+            many.set_use_custom_data(true);
+            if let Some(mesh) = &mesh {
+                many.set_mesh(mesh);
+            }
+            let mut node = MultiMeshInstance3D::new_alloc();
+            node.set_multimesh(&many);
+            node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+            // What is out of sight is not even written.
+            let everywhere = Vector3::splat(1e5);
+            node.set_custom_aabb(Aabb::new(-everywhere, everywhere * 2.0));
+            self.base_mut().add_child(&node);
+            self.drawers.push(many);
+        }
+        self.shapes = KINDS
+            .iter()
+            .map(|k| hull(k.axles_m, k.nose_m, k.tail_m, k.half_width_m, k.height_m))
+            .collect();
+        let mut rubber = PhysicsMaterial::new_gd();
+        rubber.set_friction(0.55);
+        rubber.set_bounce(0.05);
+        for _ in 0..BODIES {
+            let mut body = RigidBody3D::new_alloc();
+            body.set_freeze_mode(FreezeMode::KINEMATIC);
+            body.set_freeze_enabled(true);
+            body.set_collision_layer(0);
+            body.set_collision_mask(0);
+            body.set_physics_material_override(&rubber);
+            body.set_physics_interpolation_mode(PhysicsInterpolationMode::ON);
+            body.set_position(Vector3::new(0.0, -500.0, 0.0));
+            let shape = CollisionShape3D::new_alloc();
+            body.add_child(&shape);
+            self.base_mut().add_child(&body);
+            self.solids.push(Solid {
+                body,
+                shape,
+                held: None,
+                loose: false,
+            });
+        }
+    }
+
+    // --- drawing ---
+
+    fn draw(&mut self) {
+        let camera = self.base().get_viewport().and_then(|v| v.get_camera_3d());
+        let frustum: Vec<Plane> = camera
+            .map(|c| c.get_frustum().iter_shared().collect())
+            .unwrap_or_default();
+        let seen = |p: Vector3, r: f32| frustum.iter().all(|plane| plane.distance_to(p) < r);
+        let Some(streets) = &self.streets else {
+            return;
+        };
+        let lit = if self.lights_on { LIT } else { 0 };
+        let now = streets.traffic.clock();
+        let mut loose: HashMap<Key, Transform3D> = HashMap::new();
+        for solid in self.solids.iter_mut().filter(|s| s.loose) {
+            if let Some((key, _)) = solid.held {
+                loose.insert(key, solid.body.get_global_transform_interpolated());
+            }
+        }
+        let mut all: Vec<Drawn> = Vec::with_capacity(200);
+        for car in streets.traffic.cars() {
+            let key = Key::Moving(car.id);
+            let at = loose
+                .get(&key)
+                .copied()
+                .unwrap_or_else(|| stand(&car.pose, self.level.get(&key)));
+            if !seen(at.origin, if KINDS[car.kind].bus { 8.0 } else { 20.0 }) {
+                continue;
+            }
+            let flash = (now * 1.5 + f64::from(car.style % 97) * 0.13).fract() < 0.5;
+            let mut lights = lit;
+            if car.braking {
+                lights |= BRAKING;
+            }
+            if flash {
+                lights |= match (car.doing, car.blink) {
+                    (Doing::Loose, _) => BLINK_LEFT | BLINK_RIGHT,
+                    (_, 1) => BLINK_RIGHT,
+                    (_, -1) => BLINK_LEFT,
+                    _ => 0,
+                };
+            }
+            all.push(Drawn {
+                kind: car.kind,
+                at,
+                style: car.style,
+                rolled: car.driven_m,
+                steer: car.steer,
+                lights,
+            });
+        }
+        for index in &self.parked {
+            let key = Key::Parked(*index);
+            let at = loose.get(&key).copied().unwrap_or_else(|| {
+                stand(&streets.spots.all[*index as usize], self.level.get(&key))
+            });
+            if seen(at.origin, 3.0) {
+                let style = scramble(*index);
+                all.push(Drawn {
+                    kind: parked_kind(style),
+                    at,
+                    style,
+                    rolled: 0.0,
+                    steer: 0.0,
+                    lights: if loose.contains_key(&key) && now.fract() < 0.5 {
+                        BLINK_LEFT | BLINK_RIGHT
+                    } else {
+                        0
+                    },
+                });
+            }
+        }
+        let mut buffers = vec![Vec::new(); KINDS.len() + 1];
+        for car in &all {
+            write(&mut buffers[car.kind], car, car.at);
+            let k = &KINDS[car.kind];
+            // The ground mesh is made for a car of 1 × 1 m.
+            let long = k.nose_m + k.tail_m;
+            let middle = long * 0.5 - k.nose_m - k.axles_m * 0.5;
+            let mut at = car.at.translated_local(Vector3::new(0.0, 0.0, middle));
+            at.basis = at.basis * Basis::from_scale(Vector3::new(k.half_width_m * 2.0, 1.0, long));
+            if car.at.basis.col_b().y > 0.8 {
+                write(&mut buffers[KINDS.len()], car, at);
+            }
+        }
+        for (many, mut data) in self.drawers.iter_mut().zip(buffers) {
+            let count = data.len() / STRIDE;
+            let room = many.get_instance_count() as usize;
+            if count > room || room == 0 {
+                many.set_instance_count(count.next_multiple_of(32).max(32) as i32);
+            }
+            data.resize(many.get_instance_count() as usize * STRIDE, 0.0);
+            many.set_buffer(&PackedFloat32Array::from(data));
+            many.set_visible_instance_count(count as i32);
+        }
+    }
+
+    // --- bodies ---
+
+    /// The street graph gives one height for the whole width of the road; near
+    /// the player the tyres have to touch the ground.
+    fn level_cars(&mut self, near: Vector3) {
+        let Some(streets) = &self.streets else {
+            return;
+        };
+        if self.parked_at.is_none_or(|at| at.distance_to(near) > 15.0) {
+            self.parked = streets.spots.near([near.x, near.y, near.z], PARKED_REACH_M);
+            self.parked_at = Some(near);
+        }
+        let Some(mut space) = self
+            .base()
+            .get_world_3d()
+            .and_then(|w| w.get_direct_space_state())
+        else {
+            return;
+        };
+        let mut height = |p: [f32; 3]| {
+            let from = vector(p) + Vector3::UP * 1.6;
+            let mut query = PhysicsRayQueryParameters3D::create(from, from - Vector3::UP * 4.0)?;
+            query.set_collision_mask(GROUND_LAYER);
+            let hit = space.intersect_ray(&query);
+            let at = hit.get("position")?.try_to::<Vector3>().ok()?;
+            Some((at.y - p[1]).clamp(-0.6, 0.6))
+        };
+        let mut fresh = HashMap::with_capacity(self.level.len());
+        for car in streets.traffic.cars().filter(|c| c.doing == Doing::Driving) {
+            let pose = car.pose;
+            if vector(pose.front).distance_to(near) > LEVEL_REACH_M {
+                continue;
+            }
+            let key = Key::Moving(car.id);
+            let before = self.level.get(&key);
+            let mut level = [height(pose.front), height(pose.rear)].map(|h| h.unwrap_or(0.0));
+            if let Some(before) = before {
+                for (now, old) in level.iter_mut().zip(before) {
+                    *now = old + (*now - old) * 0.45;
+                }
+            }
+            fresh.insert(key, level);
+        }
+        for index in &self.parked {
+            let key = Key::Parked(*index);
+            // They do not move: once is enough, when the ground is there.
+            if let Some(level) = self.level.get(&key) {
+                fresh.insert(key, *level);
+                continue;
+            }
+            let pose = streets.spots.all[*index as usize];
+            if vector(pose.front).distance_to(near) < LEVEL_REACH_M
+                && let (Some(front), Some(rear)) = (height(pose.front), height(pose.rear))
+            {
+                fresh.insert(key, [front, rear]);
+            }
+        }
+        self.level = fresh;
+    }
+
+    fn hand_out_bodies(&mut self, near: Vector3) {
+        let Some(streets) = &self.streets else {
+            return;
+        };
+        let mut wanted: Vec<(f32, Key, usize)> = Vec::new();
+        let mut alive: HashSet<u32> = HashSet::new();
+        for car in streets.traffic.cars() {
+            alive.insert(car.id);
+            let away = vector(car.pose.middle()).distance_to(near);
+            if away < BODY_REACH_M && car.doing == Doing::Driving {
+                wanted.push((away, Key::Moving(car.id), car.kind));
+            }
+        }
+        for index in &self.parked {
+            let away = vector(streets.spots.all[*index as usize].middle()).distance_to(near);
+            if away < BODY_REACH_M {
+                wanted.push((away, Key::Parked(*index), parked_kind(scramble(*index))));
+            }
+        }
+        wanted.sort_by(|a, b| a.0.total_cmp(&b.0));
+        wanted.truncate(BODIES);
+        let keep: HashSet<Key> = wanted.iter().map(|w| w.1).collect();
+        let mut held = HashSet::new();
+        for solid in &mut self.solids {
+            let Some((key, _)) = solid.held else {
+                continue;
+            };
+            let stays = if solid.loose {
+                let away = solid.body.get_global_position().distance_to(near);
+                away < BODY_KEEP_M && !matches!(key, Key::Moving(id) if !alive.contains(&id))
+            } else {
+                keep.contains(&key)
+            };
+            if stays {
+                held.insert(key);
+            } else {
+                solid.release();
+            }
+        }
+        let mut free = self.solids.iter_mut().filter(|s| s.held.is_none());
+        for (_, key, kind) in wanted.into_iter().filter(|w| !held.contains(&w.1)) {
+            let Some(solid) = free.next() else {
+                break;
+            };
+            solid.held = Some((key, kind));
+            solid.shape.set_shape(&self.shapes[kind]);
+            solid.body.set_mass(KINDS[kind].mass_kg);
+            solid.body.set_collision_layer(CARS_LAYER);
+            solid.body.set_collision_mask(GROUND_LAYER | CARS_LAYER);
+            if let Key::Parked(index) = key {
+                let pose = streets.spots.all[index as usize];
+                let at = stand(&pose, self.level.get(&key));
+                solid.body.set_global_transform(at);
+                solid.body.reset_physics_interpolation();
+            }
+        }
+    }
+
+    fn move_bodies(&mut self) {
+        let Some(streets) = &mut self.streets else {
+            return;
+        };
+        let poses: HashMap<u32, CarView> = streets.traffic.cars().map(|c| (c.id, c)).collect();
+        for solid in &mut self.solids {
+            let Some((Key::Moving(id), kind)) = solid.held else {
+                continue;
+            };
+            if solid.loose {
+                let at = solid.body.get_global_transform();
+                let ahead = -at.basis.col_c() * (KINDS[kind].axles_m * 0.5);
+                let pose = Pose {
+                    front: point(at.origin + ahead),
+                    rear: point(at.origin - ahead),
+                };
+                let speed = solid.body.get_linear_velocity().length();
+                streets.traffic.place(id, pose, speed);
+            } else if let Some(car) = poses.get(&id) {
+                let at = stand(&car.pose, self.level.get(&Key::Moving(id)));
+                solid.body.set_global_transform(at);
+            }
+        }
+    }
+
+    /// Lets go of every held car that something is about to run into.
+    fn feel_contacts(&mut self, player: &Gd<RigidBody3D>, delta: f32) {
+        let Some(streets) = &mut self.streets else {
+            return;
+        };
+        let car = player.get_global_transform();
+        let mut movers = vec![(
+            Footprint::new(&car, 1.95, 1.95, 0.83),
+            player.get_linear_velocity(),
+        )];
+        for solid in self.solids.iter().filter(|s| s.loose) {
+            let velocity = solid.body.get_linear_velocity();
+            if let Some((_, kind)) = solid.held.filter(|_| velocity.length() > 1.5) {
+                movers.push((
+                    footprint(&solid.body.get_global_transform(), kind),
+                    velocity,
+                ));
+            }
+        }
+        let speeds: HashMap<u32, f32> = streets.traffic.cars().map(|c| (c.id, c.speed)).collect();
+        for solid in self.solids.iter_mut().filter(|s| !s.loose) {
+            let Some((key, kind)) = solid.held else {
+                continue;
+            };
+            let at = solid.body.get_global_transform();
+            let speed = match key {
+                Key::Moving(id) => speeds.get(&id).copied().unwrap_or(0.0),
+                Key::Parked(_) => 0.0,
+            };
+            let velocity = -at.basis.col_c() * speed;
+            let own = footprint(&at, kind);
+            let hit = movers.iter().any(|(other, theirs)| {
+                let margin = 0.04 + (*theirs - velocity).length() * delta * 1.6;
+                own.touches(other, margin)
+            });
+            if hit {
+                solid.loose = true;
+                solid.body.set_freeze_enabled(false);
+                solid.body.set_linear_velocity(velocity);
+                solid.body.set_angular_velocity(Vector3::ZERO);
+                if let Key::Moving(id) = key {
+                    streets.traffic.loosen(id);
+                }
+            }
+        }
+    }
+
+    fn complain(&mut self, delta: f32) {
+        let Some(streets) = &self.streets else {
+            return;
+        };
+        let mut honks = Vec::new();
+        let mut waiting = HashMap::new();
+        for car in streets
+            .traffic
+            .cars()
+            .filter(|c| c.held_up_s > HONK_AFTER_S)
+        {
+            let patience = 2.5 + (car.style % 50) as f32 * 0.12;
+            let since = self.honked.get(&car.id).copied().unwrap_or(patience);
+            if since + delta > patience {
+                honks.push((vector(car.pose.front), (car.style & 0xFFFF) as i32));
+                waiting.insert(car.id, 0.0);
+            } else {
+                waiting.insert(car.id, since + delta);
+            }
+        }
+        self.honked = waiting;
+        for (at, style) in honks {
+            self.signals().honked().emit(at, style);
+        }
+    }
+}
+
+impl Solid {
+    fn release(&mut self) {
+        self.held = None;
+        self.loose = false;
+        self.body.set_freeze_enabled(true);
+        self.body.set_collision_layer(0);
+        self.body.set_collision_mask(0);
+        self.body
+            .set_global_position(Vector3::new(0.0, -500.0, 0.0));
+        self.body.reset_physics_interpolation();
+    }
+}
+
+fn read_streets(
+    folder: &std::path::Path,
+    settings: Settings,
+    share: f32,
+) -> Result<Streets, String> {
+    let read = |name: &str| std::fs::read(folder.join(name)).map_err(|e| format!("{name}: {e}"));
+    let text = String::from_utf8(read("world.toml")?).map_err(|e| e.to_string())?;
+    let manifest = Manifest::from_toml(&text).map_err(|e| e.to_string())?;
+    let graph = StreetGraph::decode(&read("streets.bin")?).map_err(|e| e.to_string())?;
+    let mut lights = Vec::new();
+    for id in manifest.block_ids() {
+        // A block can be missing; its streets simply have no lights.
+        if let Ok(bytes) = read(&format!("blocks/{}.dcb", id.name())) {
+            let block = Block::decode(&bytes).map_err(|e| format!("{}: {e}", id.name()))?;
+            lights.extend(Light::of_block(&block));
+        }
+    }
+    Ok(Streets {
+        traffic: Traffic::new(&graph, &lights, settings),
+        spots: Spots::build(&graph, share),
+    })
+}
+
+fn vector([x, y, z]: [f32; 3]) -> Vector3 {
+    Vector3::new(x, y, z)
+}
+
+fn point(v: Vector3) -> [f32; 3] {
+    [v.x, v.y, v.z]
+}
+
+fn player_body(car: &Gd<RigidBody3D>) -> Body {
+    let at = car.get_global_transform();
+    let ahead = -at.basis.col_c();
+    let flat = ahead.x.hypot(ahead.z).max(1e-3);
+    Body {
+        at: point(at.origin),
+        heading: [ahead.x / flat, ahead.z / flat],
+        speed: car.get_linear_velocity().dot(ahead),
+    }
+}
+
+/// The transform of a car with its axles on the road: origin on the ground
+/// between them, front towards -Z.
+fn stand(pose: &Pose, level: Option<&[f32; 2]>) -> Transform3D {
+    let [front, rear] = level.copied().unwrap_or_default();
+    let front = vector(pose.front) + Vector3::UP * front;
+    let rear = vector(pose.rear) + Vector3::UP * rear;
+    let ahead = (front - rear).normalized_or_zero();
+    let right = ahead.cross(Vector3::UP).normalized_or_zero();
+    let basis = Basis::from_cols(right, right.cross(ahead), -ahead);
+    Transform3D::new(basis, (front + rear) * 0.5)
+}
+
+fn write(buffer: &mut Vec<f32>, car: &Drawn, at: Transform3D) {
+    let (a, b, c, o) = (
+        at.basis.col_a(),
+        at.basis.col_b(),
+        at.basis.col_c(),
+        at.origin,
+    );
+    let paint = paint(car.kind, car.style);
+    buffer.extend([a.x, b.x, c.x, o.x, a.y, b.y, c.y, o.y, a.z, b.z, c.z, o.z]);
+    buffer.extend([paint[0], paint[1], paint[2], 1.0]);
+    buffer.extend([
+        car.rolled,
+        car.steer,
+        car.lights as f32,
+        (car.style >> 8 & 0xFFF) as f32 / 4096.0,
+    ]);
+}
+
+fn scramble(index: u32) -> u32 {
+    let h = index.wrapping_mul(0x9E37_79B1);
+    let h = (h ^ (h >> 15)).wrapping_mul(0x85EB_CA77);
+    h ^ (h >> 13)
+}
+
+/// Hatches and sedans mostly, some pickups and vans; no taxi and no bus.
+fn parked_kind(style: u32) -> usize {
+    match style % 20 {
+        0..=9 => 0,
+        10..=16 => 1,
+        17..=18 => 3,
+        _ => 2,
+    }
+}
+
+/// Paint in linear light. White, silver, grey and black fill São Paulo.
+fn paint(kind: usize, style: u32) -> [f32; 3] {
+    const PAINTS: [[f32; 3]; 12] = [
+        [0.62, 0.62, 0.60],
+        [0.62, 0.62, 0.60],
+        [0.36, 0.37, 0.38],
+        [0.36, 0.37, 0.38],
+        [0.36, 0.37, 0.38],
+        [0.11, 0.115, 0.125],
+        [0.012, 0.012, 0.014],
+        [0.012, 0.012, 0.014],
+        [0.30, 0.018, 0.014],
+        [0.018, 0.045, 0.16],
+        [0.20, 0.16, 0.10],
+        [0.022, 0.085, 0.05],
+    ];
+    match KINDS[kind].name {
+        "taxi" => [0.70, 0.70, 0.68],
+        // The colours of the city's bus areas, in tones of our own.
+        "bus" => [
+            [0.02, 0.10, 0.34],
+            [0.36, 0.03, 0.02],
+            [0.02, 0.20, 0.07],
+            [0.42, 0.19, 0.01],
+        ][(style % 4) as usize],
+        _ => PAINTS[(style % 12) as usize],
+    }
+}
+
+/// A closed shape around the car that rests on the ground, with the corners
+/// cut so that it does not catch on kerbs.
+fn hull(axles: f32, nose: f32, tail: f32, half: f32, height: f32) -> Gd<ConvexPolygonShape3D> {
+    let front = -(axles * 0.5 + nose);
+    let back = tail - axles * 0.5;
+    let bus = height > 2.5;
+    let belt = if bus { height * 0.95 } else { height * 0.62 };
+    let mut points = PackedVector3Array::new();
+    for x in [-1.0, 1.0] {
+        let mut add = |w: f32, y: f32, z: f32| points.push(Vector3::new(x * w, y, z));
+        add(half * 0.8, 0.02, -axles * 0.5);
+        add(half * 0.8, 0.02, axles * 0.5);
+        for z in [front, back] {
+            add(half * 0.82, 0.3, z);
+            add(half * 0.82, belt * 0.8, z);
+        }
+        for z in [front + 0.35, back - 0.35] {
+            add(half, 0.3, z);
+            add(half, belt, z);
+        }
+        add(half * 0.72, height, front * 0.1);
+        add(half * 0.72, height, back * 0.6);
+    }
+    let mut shape = ConvexPolygonShape3D::new_gd();
+    shape.set_points(&points);
+    shape
+}
+
+/// A car seen from above.
+struct Footprint {
+    middle: Vector3,
+    ahead: Vector2,
+    half: Vector2,
+}
+
+fn footprint(at: &Transform3D, kind: usize) -> Footprint {
+    let k = &KINDS[kind];
+    Footprint::new(
+        at,
+        k.axles_m * 0.5 + k.nose_m,
+        k.tail_m - k.axles_m * 0.5,
+        k.half_width_m,
+    )
+}
+
+impl Footprint {
+    fn new(at: &Transform3D, front: f32, back: f32, half_width: f32) -> Self {
+        let ahead = -at.basis.col_c();
+        Self {
+            middle: at.origin + ahead * ((front - back) * 0.5),
+            ahead: Vector2::new(ahead.x, ahead.z).normalized_or_zero(),
+            half: Vector2::new((front + back) * 0.5, half_width),
+        }
+    }
+
+    /// Whether they overlap when one of them is `margin` larger all around.
+    fn touches(&self, other: &Self, margin: f32) -> bool {
+        let gap = other.middle - self.middle;
+        if gap.y.abs() > 2.2 {
+            return false;
+        }
+        let gap = Vector2::new(gap.x, gap.z);
+        let side = |d: Vector2| Vector2::new(-d.y, d.x);
+        // The separating axis is one of the four sides.
+        [self.ahead, side(self.ahead), other.ahead, side(other.ahead)]
+            .into_iter()
+            .all(|axis| {
+                let reach = |f: &Self| {
+                    f.half.x * f.ahead.dot(axis).abs() + f.half.y * side(f.ahead).dot(axis).abs()
+                };
+                gap.dot(axis).abs() < reach(self) + reach(other) + margin
+            })
+    }
+}

@@ -92,6 +92,8 @@ godot --headless --path godot --fixed-fps 120 --script res://tests/car_model.gd
 godot --headless --path godot --fixed-fps 120 --script res://tests/feedback.gd
 ```
 
+O mapa da cidade sai de `tools/osm-import` ([comandos](tools/osm-import/README.md)). Com ele em `generated/world/paulista`, rode também `res://tests/city.gd` e `res://tests/traffic.gd`, os dois com `-- map=<pasta absoluta>`. A cena é `res://world/paulista.tscn`.
+
 Na primeira importação, confira se `godot/.godot/extension_list.cfg` contém `res://dc.gdextension`. Se o editor sair com erro, examine o log e repita a importação. Os sete scripts devem imprimir `OK:` e sair com código zero, como no [CI](.github/workflows/ci.yml). O primeiro verifica a ponte com o cubo e provoca uma única rejeição de intervalo negativo (`-1 s`) de propósito. Os outros testam o hatch na pista plana, uma volta no circuito, a câmera, o HUD com o menu de ajustes, a carroceria e os efeitos dos pneus. A malha do Hatch 03 é gerada na raiz com `node art/cars/hatch-v3/road.cjs`. Sem ela, o carro abre com caixas provisórias. Para dirigir, abra `game/godot/` no editor e rode a [cena principal](game/godot/tracks/circuit.tscn).
 
 Para dirigir na avenida do laboratório, na raiz, rode `python tools/avenue-drive/run.py`. Com `--smoke`, a prova roda sem janela. [Controles e opções](tools/avenue-drive/README.md).

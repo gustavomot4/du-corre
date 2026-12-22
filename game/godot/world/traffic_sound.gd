@@ -1,0 +1,134 @@
+# What the traffic sounds like: horns of whoever is stuck behind the player and
+# the rush of the nearest cars going by. The sounds are made here, from noise
+# and two notes, when the city opens.
+extends Node3D
+
+const RATE := 22050
+const PASSERS := 4
+const HORNS := 3
+
+@export var traffic_path: NodePath
+
+var _passers: Array[AudioStreamPlayer3D] = []
+var _horns: Array[AudioStreamPlayer3D] = []
+
+@onready var _traffic: Node3D = get_node(traffic_path)
+
+
+func _ready() -> void:
+	var rush := _rush()
+	for i in PASSERS:
+		var player := _player(rush, 5.0, 55.0)
+		player.volume_db = -80.0
+		_passers.append(player)
+		# Out of step, or the loops would beat together.
+		player.play(rush.get_length() * i / PASSERS)
+	var horn := _horn()
+	for i in HORNS:
+		_horns.append(_player(horn, 9.0, 120.0))
+	_traffic.connect("honked", _honk)
+
+
+func _player(stream: AudioStream, size: float, reach: float) -> AudioStreamPlayer3D:
+	var player := AudioStreamPlayer3D.new()
+	player.stream = stream
+	player.unit_size = size
+	player.max_distance = reach
+	player.attenuation_filter_cutoff_hz = 9000.0
+	add_child(player)
+	return player
+
+
+func _process(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var near: Array = _traffic.call("nearest", camera.global_position, PASSERS)
+	for i in PASSERS:
+		var player := _passers[i]
+		var loud := 0.0
+		if i < near.size():
+			var car: Dictionary = near[i]
+			# Whoever is nearest changes; the swap is hidden by fading.
+			if (
+				player.global_position.distance_to(car["position"]) > 6.0
+				and player.volume_db > -55.0
+			):
+				loud = 0.0
+			else:
+				player.global_position = car["position"]
+				loud = clampf(float(car["speed"]) / 16.0, 0.0, 1.0)
+				var heavy: bool = car["kind"] == 5
+				player.pitch_scale = lerpf(0.7, 1.15, loud) * (0.75 if heavy else 1.0)
+				loud *= 1.4 if heavy else 0.8
+		var wanted := maxf(linear_to_db(maxf(loud, 1e-4)), -60.0)
+		player.volume_db = move_toward(player.volume_db, wanted, delta * 160.0)
+
+
+func _honk(at: Vector3, style: int) -> void:
+	for player in _horns:
+		if not player.playing:
+			player.global_position = at
+			player.pitch_scale = 0.84 + (style % 7) * 0.055
+			player.volume_db = -5.0
+			player.play()
+			return
+
+
+func _sound(samples: PackedFloat32Array, looped: bool) -> AudioStreamWAV:
+	var bytes := PackedByteArray()
+	bytes.resize(samples.size() * 2)
+	for i in samples.size():
+		bytes.encode_s16(i * 2, int(clampf(samples[i], -1.0, 1.0) * 32000.0))
+	var out := AudioStreamWAV.new()
+	out.format = AudioStreamWAV.FORMAT_16_BITS
+	out.mix_rate = RATE
+	out.data = bytes
+	if looped:
+		out.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		out.loop_end = samples.size()
+	return out
+
+
+# Two reeds a third apart, short-long.
+func _horn() -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	samples.resize(int(RATE * 0.85))
+	for i in samples.size():
+		var t := float(i) / RATE
+		var on := 1.0 if t < 0.16 or t > 0.25 else 0.0
+		var edge := minf(minf(t, absf(t - 0.16)), minf(absf(t - 0.25), 0.85 - t))
+		var tone := 0.0
+		for note: float in [412.0, 518.0]:
+			for harmonic in range(1, 8):
+				tone += sin(TAU * note * harmonic * t) / harmonic * (1.0 if harmonic < 5 else 0.6)
+		samples[i] = tanh(tone * 0.9) * 0.55 * on * clampf(edge * 120.0, 0.0, 1.0)
+	return _sound(samples, false)
+
+
+# Tyres and air: noise with the highs taken out, over a low hum.
+func _rush() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var count := RATE * 2
+	var fade := RATE / 5
+	var noise := PackedFloat32Array()
+	noise.resize(count + fade)
+	var low := 0.0
+	var lower := 0.0
+	for i in noise.size():
+		var white := rng.randf_range(-1.0, 1.0)
+		low += (white - low) * 0.16
+		lower += (white - lower) * 0.02
+		noise[i] = low * 0.55 + lower * 1.5
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+	for i in count:
+		# The end runs into the beginning.
+		var mixed := noise[i]
+		if i < fade:
+			mixed = lerpf(noise[count + i], noise[i], float(i) / fade)
+		var t := float(i) / RATE
+		var hum := sin(TAU * 62.0 * t) * 0.10 + sin(TAU * 124.0 * t) * 0.06
+		samples[i] = mixed * 0.8 + hum
+	return _sound(samples, true)

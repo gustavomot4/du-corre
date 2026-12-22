@@ -15,6 +15,7 @@ crate-type = ["cdylib"]
 godot.workspace = true
 dc-audio.workspace = true
 dc-core.workspace = true
+dc-traffic.workspace = true
 dc-vehicle.workspace = true
 dc-world.workspace = true
 

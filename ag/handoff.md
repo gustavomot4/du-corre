@@ -4,12 +4,21 @@
 
 ## Estado atual (2026-12-21)
 
-- **Fase 1 em andamento.** A fundação passou nos três sistemas. O Hatch 03 já roda no [circuito](../game/godot/tracks/circuit.tscn). No laboratório, as versões V05 a V08 aguardam avaliação visual. A malha leve da V08 já está no jogo (D-044). A biblioteca V05.1 está pronta.
+- **Fase 2 adiantada, fase 1 à espera da medição.** A Paulista gerada do OpenStreetMap já se dirige, com trânsito. A fundação passou nos três sistemas. O Hatch 03 já roda no [circuito](../game/godot/tracks/circuit.tscn). No laboratório, as versões V05 a V08 aguardam avaliação visual. A malha leve da V08 já está no jogo (D-044). A biblioteca V05.1 está pronta.
 - **Repositório:** público no GitHub (D-025). Imagens de estudo dos carros em `art/cars/` ficam fora do git: são saída de script.
 - **Pasta:** `C:\Users\gusta\Desktop\game`, local, fora do OneDrive (D-024). Repositório git ligado a https://github.com/gustavomot4/du-corre (público, ramo `main`).
 - **Existe:** o cérebro (`docs/`), `AGENTS.md`, `.claude/CLAUDE.md`, `README.md`, `LICENSE` (GPL-3.0), `.gitignore`, o protótipo web do hatch em `art/cars/hatch-web/`, a fundação em `game/crates/` e `game/godot/`, a bancada em `tools/visual-bench/` e o laboratório em `art/lab/`.
 
 ## Última sessão
+
+- **Claude · A Paulista real com trânsito, 22/12 (madrugada).** O dono aprovou a direção e pediu todo o resto da lista. A sessão parou no limite de uso, com a medição por fazer.
+  - **Cidade:** [osm-import](../tools/osm-import/README.md) gera 143 blocos em torno da Paulista, com relevo, 17.100 volumes de prédio, lojas, árvores, postes e semáforos. A cena [paulista.tscn](../game/godot/world/paulista.tscn) carrega os blocos em volta do carro, com noite, chuva, letreiros e a abertura com os créditos do mapa. Sem mapa, ela volta ao circuito.
+  - **Trânsito (D-047):** até 110 carros em volta do jogador, mais os estacionados. Param no semáforo, dão a vez, desviam e buzinam. Quem é atingido vira corpo físico.
+  - **Referências (D-042):** Intelligent Driver Model (Treiber, Hennecke e Helbing, 2000), só a fórmula. `osm2streets` `fc119c47dac5`, Apache-2.0, `osm2lanes/src/algorithm.rs`, lido para larguras de faixa. Nenhum código copiado. As do mapa estão no README do importador.
+  - **Testes:** Rust, os sete do Godot, `city.gd` no mapa inventado e o novo [traffic.gd](../game/godot/tests/traffic.gd) no mapa real. O `traffic.gd` falha no mapa inventado, por não haver carro parado perto, e por isso está fora do CI.
+  - **Ensaio da bancada, antes do trânsito e sem valor de medição:** perto de 150 quadros por segundo na Paulista com chuva, em 1080p.
+  - **Falta:** percorrer Paulista e Augusta inteiras com o mapa final (`city.gd` com `streets=`), medir (`drive-rain,drive-dry` e `paulista-rain,augusta-rain --duration 110`) com o PC livre e fechar a fase 1. O cenário da cidade não foi rodado depois que o trânsito entrou. Também falta rodar a V08 e `tools/avenue-drive/test_run.py` com a ponte nova, porque o jogo aberto do dono prendia a biblioteca.
+  - **Limites:** ninguém ouviu buzina e carros passando. Os motoristas não reagem a carro batido no cruzamento além de parar atrás dele.
 
 - **Claude · Fumaça, marcas de pneu e som, 22/12.** O dono dirigiu e gostou, o que cumpre o "dirigir é gostoso" da fase 1. Pediu para seguir com o resto da lista: efeitos, som, medição e a Paulista real.
   - **Efeitos:** o `DcCar` informa por roda quanto a borracha raspa, a carga, a água e a terra. Disso saem [fumaça, borrifo e poeira](../game/godot/feedback/tyre_smoke.gd) e as [marcas](../game/crates/dc-bridge/src/tyre_marks.rs). Tudo entra pela cena `Feedback`, no circuito, na pista plana e na avenida.

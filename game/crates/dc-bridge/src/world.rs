@@ -696,7 +696,7 @@ fn place(mesh: &Gd<godot::classes::Mesh>, props: &[Prop], id: BlockId) -> Gd<Mul
                 let (x, z) = lamps::head(left + x, top + z, prop.yaw);
                 lamps::is_sodium(x, z)
             }
-            PropKind::TrafficLight => (prop.yaw * 2.0).sin() > 0.0,
+            PropKind::TrafficLight => dc_traffic::takes_second_half(prop.yaw),
             _ => false,
         };
         let random = (scatter(prop.position) >> 8 & 0xFF) as f32 / 255.0;

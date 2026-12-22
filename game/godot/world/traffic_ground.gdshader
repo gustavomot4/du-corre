@@ -1,0 +1,101 @@
+// What the lamps of a car of the traffic do around it, on flat sheets: the
+// shadow below, the pool of its headlights, the glare of each lamp in the air
+// and, when wet, the streaks they draw on the road towards whoever looks. Real lights for all of them would cost
+// more than the whole street.
+shader_type spatial;
+render_mode unshaded, blend_premul_alpha, depth_draw_never, shadows_disabled, fog_disabled;
+
+uniform float night = 1.0;
+uniform float wet = 0.5;
+
+const float POOL_LENGTH = 13.0;
+const float POOL_WIDTH = 6.4;
+
+varying flat float what;
+varying flat float power;
+varying vec2 place;
+varying flat float glare;
+
+void vertex() {
+	what = COLOR.r;
+	place = UV;
+	glare = COLOR.b;
+	int bits = int(INSTANCE_CUSTOM.z + 0.5);
+	float lit = float(bits & 1) * night;
+	float braking = float((bits >> 1) & 1);
+	// The instance is stretched to the size of the car.
+	vec2 size = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[2].xyz));
+	vec3 right = MODEL_MATRIX[0].xyz / size.x;
+	vec3 back = MODEL_MATRIX[2].xyz / size.y;
+	vec3 up = normalize(MODEL_MATRIX[1].xyz);
+	vec3 middle = MODEL_MATRIX[3].xyz;
+	vec3 spot;
+	float rear = step(0.6, what);
+	float height = size.x > 2.2 ? 0.75 : (rear > 0.5 ? 0.76 : 0.60);
+	if (COLOR.b > 0.5) {
+		// Glare: always faces the eye and never gets smaller than a few pixels.
+		vec3 lamp = middle + right * (COLOR.g - 0.5) * size.x * 0.66 + back * (rear - 0.5) * (size.y + 0.1) + up * height;
+		vec3 to_eye = CAMERA_POSITION_WORLD - lamp;
+		float away = length(to_eye);
+		to_eye /= max(away, 0.1);
+		vec3 across = normalize(cross(vec3(0.0, 1.0, 0.0), to_eye));
+		vec3 above = cross(to_eye, across);
+		float wide = (rear > 0.5 ? 0.16 : 0.24) + away * 0.0055;
+		spot = lamp + to_eye * 0.25 + (across * (UV.x - 0.5) + above * (UV.y - 0.5)) * 2.0 * wide;
+		float facing = dot(to_eye, back) * (rear * 2.0 - 1.0);
+		power = smoothstep(0.15, 1.0, facing) * (rear > 0.5 ? 0.30 * lit + 0.7 * braking : 1.7 * lit * mix(0.3, 1.0, facing * facing * facing));
+	} else if (what < 0.1) {
+		power = 1.0;
+		spot = middle + right * (UV.x - 0.5) * (size.x + 0.7) + back * (UV.y - 0.5) * (size.y + 0.7) + up * 0.02;
+	} else if (what < 0.4) {
+		power = lit;
+		spot = middle + right * (UV.x - 0.5) * POOL_WIDTH - back * (size.y * 0.5 + (1.0 - UV.y) * POOL_LENGTH) + up * 0.05;
+	} else {
+		vec3 lamp = middle + right * (COLOR.g - 0.5) * size.x * 0.68 + back * (rear - 0.5) * size.y;
+		vec3 to_eye = CAMERA_POSITION_WORLD - lamp;
+		float high = max(dot(to_eye, up), 0.3);
+		vec3 level = to_eye - up * dot(to_eye, up);
+		float away = length(level);
+		vec3 toward = level / max(away, 0.1);
+		// Where a mirror would show the lamp, smeared both ways by the texture.
+		float mirror = away * height / (height + high);
+		float reach = min(mirror * 1.9 + 0.5, away * 0.9);
+		float wide = 0.2 + 0.012 * away;
+		vec3 across = normalize(cross(up, toward));
+		spot = lamp + toward * UV.y * reach + across * (UV.x - 0.5) * 2.0 * wide + up * 0.045;
+		float facing = dot(toward, back) * (rear * 2.0 - 1.0);
+		power = smoothstep(0.1, 0.8, facing) * wet * lit * (rear > 0.5 ? 0.16 + braking * 0.75 : 0.95);
+		power *= 1.0 - smoothstep(70.0, 120.0, away);
+	}
+	if (power < 0.004) {
+		spot = middle;
+	}
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(spot, 1.0);
+}
+
+void fragment() {
+	vec2 q = place * 2.0 - 1.0;
+	vec3 light = vec3(0.0);
+	float dark = 0.0;
+	vec3 tint = what > 0.6 ? vec3(1.0, 0.045, 0.02) : vec3(1.0, 0.86, 0.66);
+	if (glare > 0.5) {
+		float r = min(length(q), 1.0);
+		light = tint * power * (exp(-r * r * 9.0) * 0.5 + 0.09 * (1.0 - r) * (1.0 - r));
+	} else if (what < 0.1) {
+		vec2 soft = smoothstep(vec2(1.0), vec2(0.62, 0.84), abs(q));
+		dark = 0.82 * soft.x * soft.y;
+	} else if (what < 0.4) {
+		float ahead = 1.0 - place.y;
+		float spread = mix(0.34, 0.95, ahead);
+		float off = q.x / spread;
+		float side = exp(-off * off * 3.2);
+		float reach = smoothstep(0.0, 0.12, ahead) * pow(max(1.0 - ahead, 0.0), 1.5);
+		light = vec3(1.0, 0.86, 0.66) * side * reach * 0.085 * power * smoothstep(1.0, 0.8, abs(q.x));
+	} else {
+		float across = exp(-q.x * q.x * 5.0);
+		float along = smoothstep(0.0, 0.25, place.y) * smoothstep(1.0, 0.45, place.y);
+		light = tint * across * along * power * 0.55;
+	}
+	ALBEDO = light;
+	ALPHA = dark;
+}

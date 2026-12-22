@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://world/car_beams.gd" id="7_beams"]
 [ext_resource type="Script" path="res://world/rain.gd" id="8_rain"]
 [ext_resource type="Shader" path="res://world/sky.gdshader" id="9_sky"]
+[ext_resource type="Script" path="res://world/traffic_sound.gd" id="10_sound"]
 
 [sub_resource type="ShaderMaterial" id="Mat_sky"]
 shader = ExtResource("9_sky")
@@ -47,6 +48,12 @@ shadow_enabled = true
 directional_shadow_max_distance = 180.0
 
 [node name="World" type="DcWorld" parent="."]
+
+[node name="Traffic" type="DcTraffic" parent="."]
+
+[node name="TrafficSound" type="Node3D" parent="."]
+script = ExtResource("10_sound")
+traffic_path = NodePath("../Traffic")
 
 [node name="Car" parent="." instance=ExtResource("2_car")]
 

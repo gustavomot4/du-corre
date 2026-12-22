@@ -30,6 +30,8 @@ func raining() -> bool:
 func _ready() -> void:
 	var world := host.get_node("World")
 	var car := host.get_node("Car")
+	# The autopilot does not swerve: the traffic is drawn but lets it through.
+	host.get_node("Traffic").set("solid", false)
 	car.set("player_controlled", false)
 	var route := PackedVector3Array()
 	for turn in 4:

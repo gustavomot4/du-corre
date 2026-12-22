@@ -579,6 +579,8 @@ impl DcCar {
                 continue;
             };
             query.set_exclude(&exclude);
+            // Wheels roll on the ground, not up the bonnet of another car.
+            query.set_collision_mask(crate::traffic::GROUND_LAYER);
             let hit = space.intersect_ray(&query);
             let Some(position) = hit.get("position").and_then(|v| v.try_to::<Vector3>().ok())
             else {
