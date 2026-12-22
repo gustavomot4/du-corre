@@ -326,6 +326,8 @@ def run_round(binary, rodada_dir, scenario, rnd, args, mode, host, git, copied):
     project = {"lab": PROJECT, "drive": DRIVE_PROJECT, "city": CITY_PROJECT}[spec["project"]]
     command = [binary, "--path", project.as_posix(), "--resolution", f"{WIDTH}x{HEIGHT}",
                "--position", "0,0", "--disable-vsync", "--max-fps", "0",
+               # Sound is mixed as usual but goes nowhere, so rounds can run at night.
+               "--audio-driver", "Dummy",
                "--delta-smoothing", "disable", "--log-file", (rodada_dir / f"{tag}-godot.log").as_posix(),
                "--", spec["view"], f"out={rodada_dir.as_posix()}", f"tag={tag}",
                f"cache={CACHE.as_posix()}/", f"warmup={args.warmup:g}", f"duration={args.duration:g}",

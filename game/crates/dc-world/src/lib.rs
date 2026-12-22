@@ -13,6 +13,7 @@ pub mod manifest;
 mod path;
 pub mod ring;
 pub mod streets;
+pub mod walks;
 
 pub use block::{BLOCK_SIZE_M, Block, BlockId, Collider, Mesh, Prop, PropKind, Surface};
 pub use codec::DecodeError;
@@ -21,3 +22,4 @@ pub use loader::{LoadError, Loaded, Loader};
 pub use manifest::{Manifest, ManifestError, Spawn};
 pub use ring::{Detail, Ring, Step};
 pub use streets::{Street, StreetClass, StreetGraph};
+pub use walks::{Crossing, Walk, WalkMap};

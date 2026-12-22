@@ -40,15 +40,9 @@ impl Light {
             .map(move |p| Self {
                 at: [x + p.position[0], p.position[1], z + p.position[2]],
                 facing: [-p.yaw.sin(), -p.yaw.cos()],
-                second: takes_second_half(p.yaw),
+                second: p.second,
             })
     }
-}
-
-/// Crossing streets take turns: who runs closer to north-south goes second.
-pub fn takes_second_half(yaw: f32) -> bool {
-    // PLACEHOLDER
-    yaw.cos().abs() > yaw.sin().abs()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,6 +64,15 @@ pub fn signal(clock: f64, second: bool) -> Signal {
     } else {
         Signal::Stop
     }
+}
+
+/// How much longer cars will be held at `clock`, s; 0 while they may go.
+pub fn red_left(clock: f64, second: bool) -> f32 {
+    if signal(clock, second) != Signal::Stop {
+        return 0.0;
+    }
+    let shift = if second { 0.5 } else { 0.0 };
+    ((1.0 - (clock / CYCLE_S + shift).rem_euclid(1.0)) * CYCLE_S) as f32
 }
 
 #[derive(Debug, Clone, PartialEq)]

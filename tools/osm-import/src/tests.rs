@@ -176,7 +176,7 @@ fn the_same_input_gives_the_same_bytes() {
         build::files(&WORLD).unwrap(),
         build::files(&make()).unwrap(),
     );
-    assert_eq!(a.len(), 2 + 2 * 4);
+    assert_eq!(a.len(), 3 + 2 * 4);
     assert!(a == b);
 }
 
@@ -383,6 +383,23 @@ fn no_building_stands_on_a_carriageway() {
         let (p, q) = ([f64::from(k), -20.0], [f64::from(k) + 1.0, -20.0]);
         assert!(!probe.wall_between(p, q, probe.floors(p)[0].0));
     }
+}
+
+#[test]
+fn walks_stay_on_the_pavement_and_crossings_join_two_sides() {
+    let probe = probe();
+    let walks = &WORLD.walks;
+    assert!(walks.walks.len() > 4, "{}", walks.walks.len());
+    for p in walks.walks.iter().flat_map(|w| &w.points) {
+        let at = [f64::from(p[0]), f64::from(p[2])];
+        let floor = probe
+            .floors(at)
+            .into_iter()
+            .find(|f| (f.0 - f64::from(p[1])).abs() < 0.03);
+        assert!(floor.is_some_and(|f| f.1 == Surface::Sidewalk), "{p:?}");
+    }
+    assert_eq!(walks.crossings.len(), WORLD.notes.zebras);
+    assert!(walks.crossings.iter().any(|c| c.cars_second.is_some()));
 }
 
 #[test]

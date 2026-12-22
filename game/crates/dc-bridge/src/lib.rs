@@ -5,6 +5,7 @@
 
 mod car;
 mod car_sound;
+mod crowd;
 mod input;
 mod traffic;
 mod tyre_marks;

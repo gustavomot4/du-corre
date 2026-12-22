@@ -195,6 +195,15 @@ jobs:
           grep -q '^OK: ' city.log || { echo "city test did not print OK"; exit 1; }
           exit "$status"
 
+      # Cars and people on the same made-up map.
+      - name: Traffic test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/traffic.log" --script res://tests/traffic.gd -- "map=res://../../generated/world/toy" || status=$?
+          cat traffic.log
+          grep -q '^OK: ' traffic.log || { echo "traffic test did not print OK"; exit 1; }
+          exit "$status"
+
       # Car body: generated mesh or placeholder, wheel arches, calipers, lamps.
       - name: Car model test
         run: |

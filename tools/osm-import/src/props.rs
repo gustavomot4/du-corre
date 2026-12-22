@@ -26,10 +26,11 @@ const WIDE_M: f64 = 10.5;
 struct Cell {
     road: Vec<Vec<P2>>,
     grass: Vec<Vec<P2>>,
+    pavement: Vec<Vec<P2>>,
 }
 
 /// What a candidate is tested against.
-struct Site<'a> {
+pub struct Site<'a> {
     cells: HashMap<(i32, i32), Cell>,
     map: Rect,
     houses: &'a Buildings,
@@ -41,7 +42,47 @@ fn block_of(p: P2) -> (i32, i32) {
     (id.x, id.z)
 }
 
-impl Site<'_> {
+impl<'a> Site<'a> {
+    pub fn new(
+        parts: &[Partition],
+        region: Region,
+        houses: &'a Buildings,
+        decks: &'a Decks,
+    ) -> Self {
+        let rings = |s: &poly::Shapes| s.iter().flat_map(poly::to_rings).collect::<Vec<_>>();
+        let cells = region
+            .blocks()
+            .zip(parts)
+            .map(|(id, part)| {
+                (
+                    (id.x, id.z),
+                    Cell {
+                        road: rings(&part.road),
+                        grass: rings(&part.grass),
+                        pavement: rings(&part.pavement),
+                    },
+                )
+            })
+            .collect();
+        Self {
+            cells,
+            map: region.rect(),
+            houses,
+            decks,
+        }
+    }
+
+    /// Sidewalk with nothing solid within `margin`.
+    pub fn walkable(&self, p: P2, margin: f64) -> bool {
+        self.map.grown(-3.0).contains(p)
+            && self
+                .cells
+                .get(&block_of(p))
+                .is_some_and(|c| inside(p, &c.pavement))
+            && !self.houses.blocked(p, margin)
+            && !self.decks.covers(p, margin + 0.5)
+    }
+
     fn on_road(&self, p: P2) -> bool {
         self.cells
             .get(&block_of(p))
@@ -69,7 +110,7 @@ impl Site<'_> {
 
     /// Distance from the centreline to the real kerb, which junction corners
     /// and tapers move away from the nominal width.
-    fn kerb(&self, p: P2, outward: P2, half: f64) -> Option<f64> {
+    pub fn kerb(&self, p: P2, outward: P2, half: f64) -> Option<f64> {
         let at = |o: f64| add(p, mul(outward, o));
         let mut o = (half - 0.6).max(0.0);
         if !self.on_road(at(o)) {
@@ -129,6 +170,7 @@ impl Placed {
             position: [0.0, y as f32, 0.0],
             yaw: yaw_of(facing),
             scale: scale as f32,
+            second: false,
         };
         self.props.push((p, prop));
     }
@@ -158,26 +200,7 @@ pub fn place(scene: &Scene) -> BTreeMap<(i32, i32), Vec<Prop>> {
         terrain,
         plan,
     } = scene;
-    let rings = |s: &poly::Shapes| s.iter().flat_map(poly::to_rings).collect::<Vec<_>>();
-    let cells = region
-        .blocks()
-        .zip(parts)
-        .map(|(id, part)| {
-            (
-                (id.x, id.z),
-                Cell {
-                    road: rings(&part.road),
-                    grass: rings(&part.grass),
-                },
-            )
-        })
-        .collect();
-    let site = Site {
-        cells,
-        map: region.rect(),
-        houses,
-        decks,
-    };
+    let site = Site::new(parts, region, houses, decks);
     let ground = |p: P2| terrain.height(p) + KERB_M;
     let mut placed = Placed::default();
 
@@ -228,6 +251,9 @@ fn traffic_lights(
             let q = add(p, mul(outward, kerb + POST_M));
             if site.free(q, 0.3, 0.2) && !placed.crowded(q, &[(PropKind::TrafficLight, 5.0)]) {
                 placed.put(PropKind::TrafficLight, q, ground(q), mul(travel, -1.0), 1.0);
+                if let Some((_, light)) = placed.props.last_mut() {
+                    light.second = a.second;
+                }
             }
         }
     }

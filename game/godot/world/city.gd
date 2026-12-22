@@ -8,6 +8,7 @@ const PropMeshes := preload("res://world/prop_meshes.gd")
 const ShopSigns := preload("res://world/shop_signs.gd")
 const OpeningCurtain := preload("res://world/opening_curtain.gd")
 const TrafficCars := preload("res://world/traffic_cars.gd")
+const PeopleMesh := preload("res://world/people_mesh.gd")
 const TrafficSigns := preload("res://world/traffic_signs.gd")
 const FALLBACK := "res://tracks/circuit.tscn"
 const WEATHERS := ["wet", "damp", "dry"]
@@ -25,6 +26,7 @@ const FALL_M := 25.0
 var materials := CityMaterials.new()
 var props: RefCounted
 var traffic_cars := TrafficCars.new()
+var people := PeopleMesh.new()
 
 var _start := Transform3D.IDENTITY
 var _floor := 0.0
@@ -71,6 +73,7 @@ func _ready() -> void:
 func _open_traffic() -> void:
 	traffic.set("meshes", traffic_cars.all(traffic.call("kinds")))
 	traffic.set("ground_mesh", traffic_cars.ground())
+	traffic.set("person_mesh", people.build())
 	var signs := TrafficSigns.new()
 	signs.drawn.connect(traffic_cars.set_signs)
 	add_child(signs)
@@ -156,6 +159,7 @@ func apply_look() -> void:
 	_beams.set("lit", night)
 	traffic.set("lights_on", night)
 	traffic_cars.set_look(night, wet)
+	people.set_look(night, wet)
 	_rain.emitting = weather == "wet"
 	_rain.visible = _rain.emitting
 	if props != null:

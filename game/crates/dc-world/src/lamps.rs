@@ -111,6 +111,7 @@ mod tests {
                 position: [x, 0.0, z],
                 yaw: 0.0,
                 scale: 1.0,
+                second: false,
             }],
         }
     }

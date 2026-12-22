@@ -55,7 +55,7 @@ python tools/visual-bench/bench.py --rodada fase2-AAAAMMDD --scenarios paulista-
 
 As rodadas são intercaladas: primeiro a rodada 1 de cada cenário, depois a 2. Assim, o aquecimento da placa e as variações de relógio se espalham entre os cenários.
 
-**Durante a medição não use o computador.** A janela cobre a tela. Qualquer perda de foco recusa a rodada.
+**Durante a medição não use o computador.** A janela cobre a tela e o som não sai: ele é calculado e misturado, mas vai para o driver mudo do Godot. Qualquer perda de foco recusa a rodada.
 
 ## Saída
 

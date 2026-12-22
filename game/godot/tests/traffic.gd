@@ -1,5 +1,6 @@
 # Headless traffic test: opens a map and watches the streets fill, the cars
-# move on the ground and one that waits be knocked away when the player hits it.
+# move on the ground and one of them be knocked away when the player hits it.
+# People have to be on the sidewalks, or on a crossing, and never under a car.
 # Who yields to whom is tested in the dc-traffic crate.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/traffic.gd -- map=<folder>
 extends SceneTree
@@ -9,6 +10,9 @@ const TICK := 1.0 / 120.0
 const OPEN_S := 60.0
 const FLOW_S := 12.0
 const RAM_MPS := 13.0
+const RUN_UP_M := 6.0
+const AIM_S := 0.2
+const BUS := 5
 
 var _city: Node3D
 var _car: RigidBody3D
@@ -20,7 +24,11 @@ var _frames := 0
 var _moving := 0.0
 var _seen := 0
 var _worst_lift := 0.0
+var _most_people := 0
+var _strays := 0
+var _crossed := 0
 var _loose := 0
+var _target: Dictionary = {}
 var _failures: Array[String] = []
 
 
@@ -48,8 +56,8 @@ func _physics_process(_delta: float) -> bool:
 				_finish("no car showed up")
 		"flow":
 			_watch_flow()
-		"wait":
-			_ram()
+		"aim":
+			_aim()
 		"ram":
 			_watch_ram()
 	return false
@@ -74,12 +82,28 @@ func _watch_flow() -> void:
 		var at: Vector3 = car["position"]
 		if at.distance_to(_car.global_position) < 80.0:
 			_worst_lift = maxf(_worst_lift, absf(_height_above_road(at)))
+	_watch_people()
 	if _time > FLOW_S:
+		if _most_people < 5:
+			_failures.append("the sidewalks are empty")
+		if _strays > 0:
+			_failures.append("%d times someone strolled off the pavement" % _strays)
 		if _seen == 0 or _moving / _seen < 1.0:
 			_failures.append("the traffic does not move")
 		if _worst_lift > 0.35:
 			_failures.append("a car stood %.2f m off the road" % _worst_lift)
-		_go("wait")
+		_go("aim")
+
+
+func _watch_people() -> void:
+	var people: Array = _traffic.call("people")
+	_most_people = maxi(_most_people, people.size())
+	for one: Dictionary in people:
+		var at: Vector3 = one["position"]
+		if one["crossing"]:
+			_crossed += 1
+		elif at.distance_to(_car.global_position) < 80.0 and absf(_height_above_road(at)) > 0.3:
+			_strays += 1
 
 
 func _height_above_road(at: Vector3) -> float:
@@ -89,22 +113,34 @@ func _height_above_road(at: Vector3) -> float:
 	return at.y - (hit["position"] as Vector3).y if hit.has("position") else 0.0
 
 
-# Into the side of whoever is nearest, from a few metres away.
-func _ram() -> void:
-	var target: Dictionary = {}
-	for car: Dictionary in _cars(20):
-		if float(car["speed"]) < 0.5 and int(car["kind"]) != 5:
-			target = car
-			break
-	if target.is_empty():
+# Picks whoever is nearest, sees where it goes and comes at its side.
+func _aim() -> void:
+	if _target.is_empty():
+		for car: Dictionary in _cars(20):
+			if int(car["kind"]) != BUS and not bool(car["loose"]):
+				_target = car
+				_time = 0.0
+				return
 		if _time > 60.0:
-			_finish("nobody waits near the player")
+			_finish("nobody comes near the player")
 		return
-	var at: Vector3 = target["position"]
+	if _time < AIM_S:
+		return
+	var before: Vector3 = _target["position"]
+	var at := before
+	var best := INF
+	for car: Dictionary in _cars(40):
+		var moved := (car["position"] as Vector3).distance_to(before)
+		if car["kind"] == _target["kind"] and moved < best:
+			best = moved
+			at = car["position"]
+	var pace := (at - before) / _time
 	var side := (_car.global_position - at).slide(Vector3.UP).normalized()
-	var start := at + side * 7.0
+	if pace.length() > 0.5:
+		side = pace.normalized().cross(Vector3.UP)
+	var meeting := at + pace * RUN_UP_M / RAM_MPS
 	var facing := Basis.looking_at(-side, Vector3.UP)
-	_car.global_transform = Transform3D(facing, start + Vector3.UP * 0.4)
+	_car.global_transform = Transform3D(facing, meeting + side * RUN_UP_M + Vector3.UP * 0.4)
 	_car.linear_velocity = -side * RAM_MPS
 	_car.angular_velocity = Vector3.ZERO
 	_go("ram")
@@ -126,12 +162,18 @@ func _finish(problem := "") -> void:
 		_failures.append(problem)
 	print(
 		(
-			"  %d cars, %.1f km/h on average, %.2f m off the road at most"
-			% [_traffic.call("count"), 3.6 * _moving / maxi(_seen, 1), _worst_lift]
+			"  %d cars, %.1f km/h on average, %.2f m off the road at most; %d people, %s"
+			% [
+				_traffic.call("count"),
+				3.6 * _moving / maxi(_seen, 1),
+				_worst_lift,
+				_most_people,
+				"some crossing" if _crossed > 0 else "none crossing"
+			]
 		)
 	)
 	for failure in _failures:
 		push_error("traffic: " + failure)
 	if _failures.is_empty():
-		print("OK: traffic fills the streets, waits and can be hit")
+		print("OK: cars and people fill the streets, and a car can be hit")
 	quit(0 if _failures.is_empty() else 1)

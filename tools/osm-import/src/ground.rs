@@ -29,6 +29,8 @@ pub struct Partition {
     pub lot: Shapes,
     /// Asphalt and cobble together, whose outline is the kerb.
     pub road: Shapes,
+    /// The sidewalks along the city blocks: medians and refuges left out.
+    pub pavement: Shapes,
 }
 
 impl Partition {
@@ -52,6 +54,7 @@ impl Partition {
             water: f(&self.water),
             lot: f(&self.lot),
             road: f(&self.road),
+            pavement: f(&self.pavement),
         }
     }
 
@@ -306,10 +309,8 @@ pub fn partition(net: &Network, osm: &Osm, area: &Rect, mouths: &Shapes) -> Part
         .collect();
     let islands = poly::subtract(&off_road, &blocks);
     let island_green = poly::keep_larger_than(poly::intersect(&islands, &green), 12.0);
-    let sidewalk = poly::join(
-        &poly::subtract(&poly::intersect(&blocks, &walks), &water),
-        &poly::subtract(&islands, &island_green),
-    );
+    let pavement = poly::subtract(&poly::intersect(&blocks, &walks), &water);
+    let sidewalk = poly::join(&pavement, &poly::subtract(&islands, &island_green));
     let rest = poly::subtract(&off_road, &sidewalk);
     let water = poly::intersect(&rest, &water);
     let rest = poly::subtract(&rest, &water);
@@ -323,6 +324,7 @@ pub fn partition(net: &Network, osm: &Osm, area: &Rect, mouths: &Shapes) -> Part
         water,
         lot,
         road,
+        pavement,
     }
 }
 

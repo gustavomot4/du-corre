@@ -22,6 +22,7 @@ mod terrain;
 mod tests;
 mod trench;
 mod verify;
+mod walks;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

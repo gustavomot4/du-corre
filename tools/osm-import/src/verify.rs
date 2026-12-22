@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 use dc_world::{
-    BLOCK_SIZE_M, Block, BlockId, Manifest, Prop, PropKind, Street, StreetGraph, Surface,
+    BLOCK_SIZE_M, Block, BlockId, Manifest, Prop, PropKind, Street, StreetGraph, Surface, WalkMap,
 };
 use rayon::prelude::*;
 
@@ -428,6 +428,76 @@ fn props(blocks: &[Block], probe: &Probe, report: &mut Report) {
     }
 }
 
+fn on_foot(map: &WalkMap, probe: &Probe, report: &mut Report) {
+    let mut steps = 0;
+    let (mut off, mut walls) = (0, 0);
+    for line in &map.walks {
+        for w in line.points.windows(2) {
+            let [a, b] = [w[0], w[1]].map(|p| [f64::from(p[0]), f64::from(p[2])]);
+            let y = f64::from(w[0][1]);
+            steps += 1;
+            walls += usize::from(probe.wall_between(a, b, y + 0.5));
+            off += usize::from(
+                probe
+                    .floor(a, y)
+                    .is_none_or(|f| f.1 != Surface::Sidewalk || (f.0 - y).abs() > 0.05),
+            );
+        }
+    }
+    report.check(
+        off * 1000 < steps && walls * 1000 < steps,
+        &format!(
+            "{} walks, {steps} steps: {off} off the pavement, {walls} through a wall",
+            map.walks.len()
+        ),
+    );
+    let wet = |p: &[f32; 3]| {
+        let at = [f64::from(p[0]), f64::from(p[2])];
+        probe
+            .floor(at, f64::from(p[1]))
+            .is_none_or(|f| f.1 == Surface::Asphalt || (f.0 - f64::from(p[1])).abs() > 0.3)
+    };
+    let bad = map.crossings.iter().filter(|c| c.ends.iter().any(wet));
+    let bad = bad.count();
+    report.check(
+        bad * 50 < map.crossings.len(),
+        &format!("{} crossings: {bad} end on the road", map.crossings.len()),
+    );
+}
+
+/// Streets that cross must not be green together.
+fn lights(blocks: &[Block], report: &mut Report) {
+    let all: Vec<(P2, P2, bool)> = blocks
+        .iter()
+        .flat_map(|b| {
+            let (x, z) = b.id.origin();
+            b.props
+                .iter()
+                .filter(|p| p.kind == PropKind::TrafficLight)
+                .map(move |p| {
+                    let at = [f64::from(p.position[0] + x), f64::from(p.position[2] + z)];
+                    (at, crate::props::facing(p.yaw), p.second)
+                })
+        })
+        .collect();
+    let (mut pairs, mut clash) = (0, 0);
+    for (i, a) in all.iter().enumerate() {
+        for b in &all[i + 1..] {
+            if crate::geo::dist(a.0, b.0) < 25.0 && crate::geo::dot(a.1, b.1).abs() < 0.5 {
+                pairs += 1;
+                clash += usize::from(a.2 == b.2);
+            }
+        }
+    }
+    report.check(
+        clash * 20 < pairs.max(1),
+        &format!(
+            "{} traffic lights: of {pairs} pairs across each other, {clash} are green together",
+            all.len()
+        ),
+    );
+}
+
 pub fn run(out: &Path) -> Result<()> {
     let manifest: Manifest = crate::manifest(out)?;
     let ids: Vec<BlockId> = manifest.block_ids().collect();
@@ -478,6 +548,11 @@ pub fn run(out: &Path) -> Result<()> {
     };
 
     props(&blocks, &probe, &mut report);
+    let path = out.join("walks.bin");
+    let bytes = std::fs::read(&path).map_err(ImportError::io(&path))?;
+    let walks = WalkMap::decode(&bytes).map_err(|source| ImportError::Decode { path, source })?;
+    on_foot(&walks, &probe, &mut report);
+    lights(&blocks, &mut report);
 
     let map = |p: P2| ids.contains(&BlockId::containing(p[0] as f32, p[1] as f32));
     let size = f64::from(BLOCK_SIZE_M);

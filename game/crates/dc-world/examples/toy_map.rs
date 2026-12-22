@@ -8,8 +8,8 @@ use std::error::Error;
 use std::path::PathBuf;
 
 use dc_world::{
-    BLOCK_SIZE_M, Block, BlockId, Collider, Manifest, Mesh, Prop, PropKind, Spawn, Street,
-    StreetClass, StreetGraph, Surface,
+    BLOCK_SIZE_M, Block, BlockId, Collider, Crossing, Manifest, Mesh, Prop, PropKind, Spawn,
+    Street, StreetClass, StreetGraph, Surface, Walk, WalkMap,
 };
 
 const HALF_BLOCKS: i32 = 4;
@@ -139,6 +139,7 @@ fn block(id: BlockId, far: bool) -> Block {
                     position: [p[0] + side * aside, p[1], p[2]],
                     yaw,
                     scale: 1.0,
+                    second: false,
                 });
             };
             if (z[0] / 32.0).fract() == 0.5 {
@@ -225,6 +226,51 @@ fn streets() -> StreetGraph {
     }
 }
 
+/// Around each of the four corners, and over the long street on both sides of
+/// the crossing.
+fn walks() -> WalkMap {
+    const KERB_TO_WALK_M: f32 = 2.7;
+    let end = HALF_BLOCKS as f32 * BLOCK_SIZE_M - 20.0;
+    let on = |x: f32, z: f32| [x, height(x, z) + KERB_M, z];
+    let walk = |sx: f32, sz: f32| {
+        let corner = [
+            STREET_X + sx * (ROAD_HALF_M + KERB_TO_WALK_M),
+            CROSS_Z + sz * (ROAD_HALF_M + KERB_TO_WALK_M),
+        ];
+        let toward =
+            |from: f32, to: f32| (0..=100).map(move |i| from + (to - from) * i as f32 / 100.0);
+        Walk {
+            points: toward(sz * end, corner[1])
+                .map(|z| on(corner[0], z))
+                .chain(
+                    toward(corner[0], sx * end)
+                        .skip(1)
+                        .map(|x| on(x, corner[1])),
+                )
+                .collect(),
+            kerb_m: KERB_TO_WALK_M,
+        }
+    };
+    let crossing = |side: f32| {
+        let z = CROSS_Z + side * (ROAD_HALF_M + 5.0);
+        let reach = ROAD_HALF_M + 0.9;
+        Crossing {
+            ends: [on(STREET_X - reach, z), on(STREET_X + reach, z)],
+            half_width_m: 1.5,
+            cars_second: Some(false),
+        }
+    };
+    WalkMap {
+        walks: vec![
+            walk(-1.0, -1.0),
+            walk(-1.0, 1.0),
+            walk(1.0, -1.0),
+            walk(1.0, 1.0),
+        ],
+        crossings: vec![crossing(-1.0), crossing(1.0)],
+    }
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let folder: PathBuf = std::env::args()
         .nth(1)
@@ -242,6 +288,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     }
     std::fs::write(folder.join("streets.bin"), streets().encode())?;
+    std::fs::write(folder.join("walks.bin"), walks().encode())?;
     let start_z = HALF_BLOCKS as f32 * BLOCK_SIZE_M - 40.0;
     let x = STREET_X + ROAD_HALF_M * 0.5;
     let manifest = Manifest {

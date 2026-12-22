@@ -33,6 +33,8 @@ pub struct Approach {
     /// Travelling from the start of the edge to its end.
     pub forward: bool,
     pub signal: bool,
+    /// Goes in the second half of the cycle.
+    pub second: bool,
 }
 
 #[derive(Debug)]
@@ -49,13 +51,27 @@ pub struct Plan {
     pub approaches: Vec<Approach>,
     /// Stretches of each edge taken by a crossing and its stop lines.
     pub clear: Vec<Vec<(f64, f64)>>,
-    pub zebras: usize,
+    pub zebras: Vec<Crosswalk>,
+}
+
+/// A painted crossing over the whole width of an edge.
+#[derive(Debug, Clone, Copy)]
+pub struct Crosswalk {
+    pub edge: usize,
+    /// Station of its middle.
+    pub at: f64,
+    pub long: f64,
+    pub signal: bool,
+    /// The traffic it cuts goes in the second half of the cycle.
+    pub second: bool,
 }
 
 struct Zebra {
     at: f64,
     long: f64,
     signal: bool,
+    /// The junction it belongs to: at the start or at the end of the edge.
+    slot: Option<usize>,
     /// Which directions have to stop: along the edge, against it.
     stops: [bool; 2],
 }
@@ -94,6 +110,22 @@ fn groups(net: &Network) -> Vec<usize> {
     }
 }
 
+/// The direction that goes first at each group of junction nodes: the busiest
+/// street's, so that an avenue is green from end to end at the same time.
+fn first_ways(net: &Network, group: &[usize]) -> Vec<Option<P2>> {
+    let mut best: Vec<Option<((StreetClass, f64), P2)>> = vec![None; group.len()];
+    for e in net.edges.iter().filter(|e| e.length() >= INNER_M) {
+        for (node, s) in [(e.start, 0.0), (e.end, e.length())] {
+            let slot = &mut best[group[node]];
+            let rank = (e.class, -e.width());
+            if slot.is_none_or(|(r, _)| rank.partial_cmp(&r).is_some_and(|o| o.is_lt())) {
+                *slot = Some((rank, e.at(s).1));
+            }
+        }
+    }
+    best.into_iter().map(|b| b.map(|(_, d)| d)).collect()
+}
+
 /// A few metres between the carriageways of a larger junction.
 pub fn inside_junction(net: &Network, e: &Edge) -> bool {
     e.length() < INNER_M
@@ -117,6 +149,7 @@ fn elsewhere(net: &Network, edge: usize, p: P2) -> bool {
 impl Plan {
     pub fn new(net: &Network, osm: &Osm) -> Self {
         let group = groups(net);
+        let first = first_ways(net, &group);
         let mut signalled = vec![false; net.nodes.len()];
         for e in &net.edges {
             for (id, s) in &e.nodes {
@@ -146,7 +179,10 @@ impl Plan {
                 [signalled[group[e.start]], signalled[group[e.end]]],
             );
             for z in &zebras {
-                plan.zebra(net, i, e, z);
+                let node = z.slot.map(|slot| [e.start, e.end][slot]);
+                let way = node.and_then(|n| first[group[n]]);
+                let second = way.is_some_and(|w| dot(w, e.at(z.at).1).abs() < 0.707);
+                plan.zebra(net, i, e, z, second);
             }
             if !inside_junction(net, e) {
                 plan.lanes(i, e);
@@ -155,11 +191,17 @@ impl Plan {
         plan
     }
 
-    fn zebra(&mut self, net: &Network, i: usize, e: &Edge, z: &Zebra) {
+    fn zebra(&mut self, net: &Network, i: usize, e: &Edge, z: &Zebra, second: bool) {
         let reach = z.long / 2.0;
         let (mut from, mut to) = (z.at - reach - 0.6, z.at + reach + 0.6);
         if z.long > 0.0 {
-            self.zebras += 1;
+            self.zebras.push(Crosswalk {
+                edge: i,
+                at: z.at,
+                long: z.long,
+                signal: z.signal,
+                second,
+            });
             // Bars lie along the traffic, evenly over the width.
             let (p, d, half) = e.at(z.at);
             let n = right(d);
@@ -200,6 +242,7 @@ impl Plan {
                 at,
                 forward,
                 signal: z.signal,
+                second,
             });
             (from, to) = (from.min(at - STOP_M), to.max(at + STOP_M));
         }
@@ -397,6 +440,7 @@ fn zebras(net: &Network, osm: &Osm, e: &Edge, signals: [bool; 2]) -> Vec<Zebra> 
                 at,
                 long,
                 signal: signals[slot],
+                slot: Some(slot),
                 stops,
             });
         }
@@ -408,6 +452,7 @@ fn zebras(net: &Network, osm: &Osm, e: &Edge, signals: [bool; 2]) -> Vec<Zebra> 
                 at: *s,
                 long,
                 signal,
+                slot: None,
                 stops: [true, !e.one_way],
             });
         }

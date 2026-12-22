@@ -1,6 +1,6 @@
 # Importador do mapa (`osm-import`)
 
-Transforma o OpenStreetMap e o relevo do Copernicus nos blocos de mapa do jogo. Hoje cobre a Avenida Paulista e o entorno: 143 blocos de 256 m (x de −6 a 6, z de −5 a 5), com origem perto do MASP. O formato de saída é o de [`dc-world`](../../game/crates/dc-world/src/block.rs).
+Transforma o OpenStreetMap e o relevo do Copernicus nos blocos de mapa do jogo, nas ruas para o trânsito (`streets.bin`) e nos caminhos de pedestre (`walks.bin`). Hoje cobre a Avenida Paulista e o entorno: 143 blocos de 256 m (x de −6 a 6, z de −5 a 5), com origem perto do MASP. O formato de saída é o de [`dc-world`](../../game/crates/dc-world/src/block.rs).
 
 ## Comandos
 

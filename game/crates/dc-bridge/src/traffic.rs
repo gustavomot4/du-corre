@@ -1,5 +1,5 @@
-//! `DcTraffic`: draws what `dc_traffic` decides and gives a body to the cars
-//! close enough to be hit.
+//! `DcTraffic`: draws the cars and the people `dc_traffic` moves and gives a
+//! body to the cars close enough to be hit.
 //!
 //! Every car on the streets is an instance of a few meshes, written in one go
 //! per frame. Around the player some of them also get a rigid body, held still
@@ -10,8 +10,10 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 use std::thread::JoinHandle;
 
-use dc_traffic::{Body, CarView, Doing, KINDS, Light, Pose, Settings, Spots, Traffic};
-use dc_world::{Block, Manifest, StreetGraph};
+use dc_traffic::{
+    Body, CarView, CrowdSettings, Doing, KINDS, Light, People, Pose, Settings, Spots, Traffic,
+};
+use dc_world::{Block, Manifest, StreetGraph, WalkMap};
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::node::PhysicsInterpolationMode;
 use godot::classes::rigid_body_3d::FreezeMode;
@@ -21,6 +23,8 @@ use godot::classes::{
     geometry_instance_3d::ShadowCastingSetting,
 };
 use godot::prelude::*;
+
+use crate::crowd::Crowd;
 
 /// The layer of the ground, and the one of other cars: wheels must not climb
 /// on them, so the suspension only looks at the first.
@@ -65,6 +69,8 @@ type Reading = (Receiver<Result<Streets, String>>, JoinHandle<()>);
 struct Streets {
     traffic: Traffic,
     spots: Spots,
+    /// Until there is something to draw them with.
+    people: Option<People>,
 }
 
 /// One car as it will be drawn.
@@ -87,6 +93,13 @@ pub struct DcTraffic {
     /// Shadow and headlight pool, lying on the ground around the car.
     #[export]
     ground_mesh: Option<Gd<Mesh>>,
+    /// Whoever walks; without it the sidewalks stay empty.
+    #[export]
+    person_mesh: Option<Gd<Mesh>>,
+    /// Never more people than this.
+    #[export]
+    #[init(val = 240)]
+    most_people: i32,
     /// Never more moving cars than this. 0 leaves only the parked ones.
     #[export]
     #[init(val = 110)]
@@ -105,6 +118,7 @@ pub struct DcTraffic {
     reading: Option<Reading>,
     streets: Option<Streets>,
     drawers: Vec<Gd<MultiMesh>>,
+    crowd: Option<Crowd>,
     solids: Vec<Solid>,
     shapes: Vec<Gd<ConvexPolygonShape3D>>,
     /// How far the ground is from where the street graph says, at each axle.
@@ -132,6 +146,13 @@ impl INode3D for DcTraffic {
         let Some(streets) = &mut self.streets else {
             return;
         };
+        if let Some(crowd) = &mut self.crowd {
+            let clock = streets.traffic.clock();
+            let cars = streets.traffic.cars().collect();
+            crowd.update(delta as f32, clock, &around, cars);
+            let afoot = crowd.people.people().filter(|p| p.crossing);
+            streets.traffic.watch_out_for(afoot.map(|p| p.at));
+        }
         streets.traffic.update(delta as f32, &around);
         self.complain(delta as f32);
         self.draw();
@@ -182,11 +203,15 @@ impl DcTraffic {
             most: self.most.max(0) as usize,
             ..Settings::default()
         };
+        let crowd = CrowdSettings {
+            most: self.most_people.max(0) as usize,
+            ..CrowdSettings::default()
+        };
         let share = self.parked_share;
         let (send, receive) = channel();
         // Every block is read for its traffic lights, which takes a while.
         let reader = std::thread::spawn(move || {
-            let _ = send.send(read_streets(&folder, settings, share));
+            let _ = send.send(read_streets(&folder, settings, crowd, share));
         });
         self.reading = Some((receive, reader));
     }
@@ -206,6 +231,9 @@ impl DcTraffic {
     fn reset(&mut self) {
         if let Some(streets) = &mut self.streets {
             streets.traffic.clear();
+        }
+        if let Some(crowd) = &mut self.crowd {
+            crowd.people.clear();
         }
         for solid in &mut self.solids {
             solid.release();
@@ -278,6 +306,24 @@ impl DcTraffic {
             .map_or(0, |s| s.traffic.cars().count() as i32)
     }
 
+    /// The people around: `{position: Vector3, speed: float, doing: String,
+    /// crossing: bool}`, in no order.
+    #[func]
+    fn people(&self) -> Array<VarDictionary> {
+        self.crowd
+            .iter()
+            .flat_map(|c| c.people.people())
+            .map(|p| {
+                vdict! {
+                    "position" => vector(p.at),
+                    "speed" => p.speed,
+                    "doing" => format!("{:?}", p.act),
+                    "crossing" => p.crossing,
+                }
+            })
+            .collect()
+    }
+
     fn receive(&mut self) {
         let Some((receiver, _)) = &self.reading else {
             return;
@@ -316,6 +362,12 @@ impl DcTraffic {
             self.base_mut().add_child(&node);
             self.drawers.push(many);
         }
+        let people = self.streets.as_mut().and_then(|s| s.people.take());
+        if let (Some(people), Some(mesh)) = (people, self.person_mesh.clone()) {
+            let (crowd, node) = Crowd::new(people, &mesh);
+            self.base_mut().add_child(&node);
+            self.crowd = Some(crowd);
+        }
         self.shapes = KINDS
             .iter()
             .map(|k| hull(k.axles_m, k.nose_m, k.tail_m, k.half_width_m, k.height_m))
@@ -352,6 +404,9 @@ impl DcTraffic {
             .map(|c| c.get_frustum().iter_shared().collect())
             .unwrap_or_default();
         let seen = |p: Vector3, r: f32| frustum.iter().all(|plane| plane.distance_to(p) < r);
+        if let Some(crowd) = &mut self.crowd {
+            crowd.draw(seen);
+        }
         let Some(streets) = &self.streets else {
             return;
         };
@@ -674,6 +729,7 @@ impl Solid {
 fn read_streets(
     folder: &std::path::Path,
     settings: Settings,
+    crowd: CrowdSettings,
     share: f32,
 ) -> Result<Streets, String> {
     let read = |name: &str| std::fs::read(folder.join(name)).map_err(|e| format!("{name}: {e}"));
@@ -688,9 +744,13 @@ fn read_streets(
             lights.extend(Light::of_block(&block));
         }
     }
+    // Without it there are only cars.
+    let walks = read("walks.bin").unwrap_or_default();
+    let walks = WalkMap::decode(&walks).unwrap_or_default();
     Ok(Streets {
         traffic: Traffic::new(&graph, &lights, settings),
         spots: Spots::build(&graph, share),
+        people: Some(People::new(&walks, crowd)),
     })
 }
 

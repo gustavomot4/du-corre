@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use dc_world::{Block, Manifest, PropKind, StreetGraph, Surface};
+use dc_world::{Block, Manifest, PropKind, StreetGraph, Surface, WalkMap};
 use rayon::prelude::*;
 
 use crate::buildings::{self, Buildings, Tally};
@@ -16,7 +16,7 @@ use crate::mesh::BlockBuilder;
 use crate::osm::{Area, Osm};
 use crate::streets::Network;
 use crate::terrain::Terrain;
-use crate::{dem, far, graph, ground, markings, props, trench};
+use crate::{dem, far, graph, ground, markings, props, trench, walks};
 
 /// Middle of Avenida Paulista, by MASP.
 pub const ORIGIN: (f64, f64) = (-23.5614, -46.6559);
@@ -37,6 +37,7 @@ pub struct Options {
 pub struct World {
     pub manifest: Manifest,
     pub streets: StreetGraph,
+    pub walks: WalkMap,
     pub full: Vec<Block>,
     pub far: Vec<Block>,
     pub notes: Notes,
@@ -159,7 +160,7 @@ fn assemble(
     clock.lap("buildings");
 
     let plan = Plan::new(&net, osm);
-    let props = props::place(&props::Scene {
+    let scene = props::Scene {
         net: &net,
         osm,
         parts: &parts,
@@ -168,8 +169,11 @@ fn assemble(
         decks: &decks,
         terrain: &terrain,
         plan: &plan,
-    });
+    };
+    let props = props::place(&scene);
     clock.lap("crossings and props");
+    let walks = walks::build(&scene, &partition.road, &props);
+    clock.lap("walks");
 
     let blocks: Vec<_> = region.blocks().collect();
     let made: Vec<(Block, Block)> = blocks
@@ -248,6 +252,7 @@ fn assemble(
             spawns,
         },
         streets,
+        walks,
         full,
         far,
         notes: Notes {
@@ -266,7 +271,7 @@ fn assemble(
                     format!("{} ({x:.0}, {z:.0})", e.name)
                 })
                 .collect(),
-            zebras: plan.zebras,
+            zebras: plan.zebras.len(),
             steps: Vec::new(),
         },
     })
@@ -296,6 +301,7 @@ pub fn files(world: &World) -> Result<Vec<(String, Vec<u8>)>> {
             world.manifest.to_toml()?.into_bytes(),
         ),
         ("streets.bin".to_owned(), world.streets.encode()),
+        ("walks.bin".to_owned(), world.walks.encode()),
     ];
     for (folder, blocks) in [("blocks", &world.full), ("far", &world.far)] {
         let bytes: Vec<_> = blocks
@@ -383,6 +389,26 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
         "streets: {} stretches, {:.1} km",
         world.streets.streets.len(),
         km(length)
+    );
+    let paths: f64 = world
+        .walks
+        .walks
+        .iter()
+        .flat_map(|w| w.points.windows(2))
+        .map(|w| f64::from((w[1][0] - w[0][0]).hypot(w[1][2] - w[0][2])))
+        .sum();
+    let _ = writeln!(
+        s,
+        "walks: {} lines, {:.1} km; {} crossings, {} with lights",
+        world.walks.walks.len(),
+        km(paths),
+        world.walks.crossings.len(),
+        world
+            .walks
+            .crossings
+            .iter()
+            .filter(|c| c.cars_second.is_some())
+            .count()
     );
     let _ = writeln!(
         s,

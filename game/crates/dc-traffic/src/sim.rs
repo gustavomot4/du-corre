@@ -133,6 +133,7 @@ enum Because {
     Nothing,
     Car,
     Player,
+    Person,
     Line,
 }
 
@@ -155,6 +156,8 @@ pub struct Traffic {
     around: Vec<(u32, f32)>,
     around_at: Option<Point>,
     filled: bool,
+    /// People on the carriageway.
+    afoot: Vec<Point>,
 }
 
 /// How busy a kind of street is.
@@ -194,6 +197,7 @@ impl Traffic {
             around: Vec::new(),
             around_at: None,
             filled: false,
+            afoot: Vec::new(),
         }
     }
 
@@ -301,6 +305,12 @@ impl Traffic {
         self.cars.clear();
         self.filled = false;
         self.around_at = None;
+    }
+
+    /// Who is crossing on foot, for the drivers to stop.
+    pub fn watch_out_for(&mut self, afoot: impl Iterator<Item = Point>) {
+        self.afoot.clear();
+        self.afoot.extend(afoot);
     }
 
     pub fn update(&mut self, dt: f32, player: &Body) {
@@ -615,6 +625,19 @@ impl Traffic {
                     }
                 }
             }
+            for p in &self.afoot {
+                if distance(*p, car.front) > 32.0 {
+                    continue;
+                }
+                let Some(near) = lane.line.nearest(*p, from) else {
+                    continue;
+                };
+                let room = start + near.along - nose - 0.4;
+                let level = (lane.line.at(near.along)[1] - p[1]).abs() < 2.0;
+                if level && near.distance < car.kind().half_width_m + 1.1 && room > -0.2 {
+                    hurdles.push((room, 0.0, Because::Person));
+                }
+            }
             for other in self.cars.iter().filter(|c| c.doing == Doing::Loose) {
                 if distance(other.front, car.front) > 40.0 {
                     continue;
@@ -674,6 +697,7 @@ impl Traffic {
             let gap = match because {
                 Because::Line => 0.7,
                 Because::Player => WIDE_GAP_M,
+                Because::Person => 1.6,
                 _ if ahead < 0.2 => GAP_M + 0.4,
                 _ => GAP_M,
             };
