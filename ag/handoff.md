@@ -4,12 +4,20 @@
 
 ## Estado atual (2026-12-22)
 
-- **Fases 1 e 2 prontas (D-049), fase 3 em teste.** O jogo abre na [tela inicial](../game/godot/menu/title.tscn), sobre a Paulista gerada do OpenStreetMap, com trânsito e pedestres. A [garagem](../game/godot/garage/garage.tscn) troca peças e pintura. Falta o dono provar a garagem. No laboratório, as versões V05 a V08 aguardam avaliação visual. A malha leve da V08 já está no jogo (D-044). A biblioteca V05.1 está pronta.
+- **Fases 1 e 2 prontas (D-049), fases 3 e 4 em teste.** O jogo abre na [tela inicial](../game/godot/menu/title.tscn), sobre a Paulista gerada do OpenStreetMap, com trânsito e pedestres. A [garagem](../game/godot/garage/garage.tscn) troca peças e pintura. A câmera de dentro (tecla C, última vista) mostra o interior do carro. Falta o dono provar a garagem e o interior. No laboratório, as versões V05 a V08 aguardam avaliação visual. A malha leve da V08 já está no jogo (D-044). A biblioteca V05.1 está pronta.
 - **Repositório:** público no GitHub (D-025). Imagens de estudo dos carros em `art/cars/` ficam fora do git: são saída de script.
 - **Pasta:** `C:\Users\gusta\Desktop\game`, local, fora do OneDrive (D-024). Repositório git ligado a https://github.com/gustavomot4/du-corre (público, ramo `main`).
 - **Existe:** o cérebro (`docs/`), `AGENTS.md`, `.claude/CLAUDE.md`, `README.md`, `LICENSE` (GPL-3.0), `.gitignore`, o protótipo web do hatch em `art/cars/hatch-web/`, o jogo em `game/crates/` e `game/godot/`, a bancada em `tools/visual-bench/` e o laboratório em `art/lab/`.
 
 ## Última sessão
+
+- **Claude · Interior e câmera de dentro, 22/12 (madrugada).** Fase 4, seguindo o roteiro enquanto o dono dorme.
+  - **O que entrou:** [cabin.cjs](../art/cars/hatch-v3/cabin.cjs) gera painel, volante, bancos, portas, colunas e espelhos nas medidas do Hatch 03 (D-054). No jogo, [cabin.gd](../game/godot/cars/cabin/cabin.gd) faz funcionar velocímetro, conta-giros, marcha, hodômetro, luz do freio de mão, volante, alavancas, limpadores e os três retrovisores. A luz dos postes entra pelas janelas (D-055).
+  - **Chuva:** gotas no vidro, limpadores que limpam de verdade e, pela primeira vez, som de chuva, na rua e no teto. Dentro do carro, tudo soa abafado.
+  - **Custo em 1080p, noite com chuva, carro parado:** 6,8 ms por quadro, contra 5,8 ms no capô e 6,0 ms por fora. Ensaio curto, sem valor de medição.
+  - **Testes:** [cabin.gd](../game/godot/tests/cabin.gd) novo, também no CI. Passaram os dez do Godot, os dois da cidade e as seis cenas da avenida. O montador da avenida passou a copiar `.gdshaderinc`.
+  - **Limites:** ninguém ouviu a chuva nem dirigiu por dentro com controle físico. A luz pelas janelas usa as medidas deste carro. O carro não projeta sombra no chão quando visto de dentro.
+  - **Próximo passo:** o dono dirigir a Paulista só pela vista de dentro. Se aprovar, a fase 4 fecha.
 
 - **Claude · Medição, pedestres, tela inicial e garagem, 22/12 (noite).** O dono foi dormir e pediu para seguir sozinho pelo caminho recomendado, com a parte visual junto.
   - **Medição (D-049):** as fases 1 e 2 fecharam. Paulista a 164 quadros por segundo e Augusta a 183, com chuva, trânsito e gente, sem nenhum quadro acima de 16,7 ms. As duas ruas foram percorridas inteiras pelo piloto automático. Dados em `generated/visual-bench/fase1-20261222` e `fase2-20261222`.
@@ -18,7 +26,6 @@
   - **Medido:** de 0 a 80 km/h, 5,7 s com o carro original e 3,7 s preparado. O pneu de garoa segura 1,11 g no molhado, contra 0,94 g do original, e perde um pouco no seco.
   - **Referências (D-042):** o catálogo e os clones de veículos não têm um sistema de peças para reaproveitar, por isso o `dc-tuning` é próprio. Ele só altera a ficha do `dc-vehicle`, que segue os modelos já registrados.
   - **Limites:** ninguém provou a garagem com controle físico nem ouviu os roncos novos. Toda peça está liberada, porque preço e estoque dependem da carreira. Peças de freio e pneu não mudam na tela.
-  - **Próximo passo:** o dono testar a garagem. Depois, a fase 4 (interior e câmera de dentro).
 
 - **Claude · A Paulista real com trânsito, 22/12 (madrugada).** O dono aprovou a direção e pediu todo o resto da lista. A medição ficou para a sessão seguinte.
   - **Cidade:** [osm-import](../tools/osm-import/README.md) gera 143 blocos em torno da Paulista, com relevo, 17.100 volumes de prédio, lojas, árvores, postes e semáforos. A cena [paulista.tscn](../game/godot/world/paulista.tscn) carrega os blocos em volta do carro, com noite, chuva, letreiros e a abertura com os créditos do mapa. Sem mapa, ela volta ao circuito.

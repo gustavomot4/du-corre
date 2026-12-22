@@ -115,6 +115,12 @@ Como está na fase 1: o raio de cada roda sai do topo do curso da suspensão; a 
 - O motor é um conjunto de laços em rotações fixas, cada um com e sem carga. O `DcCarSound`, na ponte, mistura os dois mais próximos e ajusta o tom pela rotação. Os laços começam e mudam de velocidade entre os mesmos dois passos do misturador (`AudioServer.lock`), porque fora de fase um cancela o outro e a nota perde até 10 dB.
 - Pneu, piso e vento vêm do que cada roda informa (`TyreTrace`): quanto a borracha raspa, a carga, a água, a terra e a aspereza. A fumaça e as marcas leem os mesmos números, então imagem e som nunca discordam.
 
+## Interior do carro
+
+- O mesmo gerador escreve a carroceria e o interior. O interior parte dos pontos finais dos vidros, por isso acompanha qualquer mudança na lataria. Só existe na memória depois que uma câmera pede (D-054).
+- Quem decide se o jogador está dentro é a câmera atual. O nó `Cabin` percebe a troca, esconde a carroceria e avisa o resto: som abafado, chuva no teto, velocímetro da tela apagado. O núcleo não sabe de nada disso.
+- As peças móveis giram no nó e informam o giro ao material, porque a luz é calculada no espaço do carro. Cada luz da rua segue um raio até a janela por onde entra (D-055).
+
 ## Peças e modificação
 
 - Cada carro é um **chassi com encaixes**: motor, admissão, escape, câmbio, embreagem, diferencial, suspensão, freios, rodas, pneus, carroceria, pintura.
