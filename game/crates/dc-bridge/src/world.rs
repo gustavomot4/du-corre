@@ -18,12 +18,14 @@ use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::{
     ArrayMesh, CollisionShape3D, ConcavePolygonShape3D, INode3D, Image, ImageTexture, Material,
-    MeshInstance3D, MultiMesh, MultiMeshInstance3D, Node3D, ProjectSettings, ShaderMaterial,
-    StaticBody3D,
+    MeshInstance3D, MultiMesh, MultiMeshInstance3D, Node3D, ProjectSettings, RigidBody3D,
+    ShaderMaterial, StaticBody3D,
 };
 use godot::prelude::*;
 
 use crate::car::{GRIP_META, ROUGHNESS_META};
+use crate::street_things::{Striker, Thing, posts};
+use crate::traffic::CARS_LAYER;
 
 /// Threads reading and decoding blocks.
 const READERS: usize = 2;
@@ -36,12 +38,17 @@ const NAME_REACH_M: f32 = 5.0;
 /// A jump longer than this between frames is a respawn, not driving, m.
 const JUMP_M: f32 = 60.0;
 
+/// Cars only meet things of blocks this close, m.
+const NEAR_BLOCK_M: f32 = 6.0;
+
 /// The collider's own grip, before the weather.
 const DRY_GRIP_META: &str = "dc_dry_grip";
 
 /// Something still to be handed to the engine.
 enum Job {
     Collide(Collider),
+    /// What stops a car on the sidewalk.
+    Posts(Vec<Prop>),
     Draw(Mesh),
     /// Index in `prop_meshes`, and where.
     Place(usize, Vec<Prop>),
@@ -54,6 +61,8 @@ enum Job {
 struct Standing {
     node: Option<Gd<Node3D>>,
     ready: bool,
+    /// What a car can still knock over.
+    things: Vec<Thing>,
 }
 
 /// Loads the map in blocks around the node it follows.
@@ -78,6 +87,10 @@ pub struct DcWorld {
     #[export]
     #[init(val = 420.0)]
     prop_reach_m: f32,
+    /// The same for what a car can knock over, which is small, m.
+    #[export]
+    #[init(val = 150.0)]
+    thing_reach_m: f32,
     /// Main thread time for new pieces per frame, ms.
     #[export]
     #[init(val = 1.5)]
@@ -102,6 +115,7 @@ pub struct DcWorld {
     last_plan: Option<Vector3>,
     last_position: Option<Vector3>,
     velocity: Vector3,
+    strikers: Vec<Striker>,
     worst_ms: f64,
     worst_job_ms: f64,
     base: Base<Node3D>,
@@ -125,6 +139,10 @@ impl INode3D for DcWorld {
         self.worst_ms = self.worst_ms.max(start.elapsed().as_secs_f64() * 1e3);
     }
 
+    fn physics_process(&mut self, _delta: f64) {
+        self.knock();
+    }
+
     fn exit_tree(&mut self) {
         // The readers live in this library; wait for them before it can go.
         self.loader = None;
@@ -133,6 +151,39 @@ impl INode3D for DcWorld {
 
 #[godot_api]
 impl DcWorld {
+    /// A car hit something light, now off the sidewalk: `kind` as in
+    /// `dc_world::PropKind`, its mesh and place, and `size` with radius, height
+    /// and mass.
+    #[signal]
+    fn knocked(
+        kind: i64,
+        mesh: Gd<godot::classes::Mesh>,
+        at: Transform3D,
+        size: Vector3,
+        by: Gd<RigidBody3D>,
+    );
+
+    /// From now on posts stop this car and light things fly from it.
+    #[func]
+    fn strikes(&mut self, mut car: Gd<RigidBody3D>) {
+        let mask = car.get_collision_mask();
+        car.set_collision_mask(mask | CARS_LAYER);
+        self.strikers.push(Striker::new(car));
+    }
+
+    /// Light things still standing in the loaded blocks: kind in x, place in
+    /// y, z, w. For tests.
+    #[func]
+    fn things(&self) -> PackedVector4Array {
+        let things = self.standing.values().flat_map(|s| &s.things);
+        things
+            .map(|t| {
+                let at = t.at.origin;
+                Vector4::new(t.kind as i32 as f32, at.x, at.y, at.z)
+            })
+            .collect()
+    }
+
     /// Whether there is a map. It is generated, not in the repository.
     #[func]
     fn is_open(&self) -> bool {
@@ -203,7 +254,10 @@ impl DcWorld {
         self.grip = grip;
         for node in self.standing.values().filter_map(|s| s.node.as_ref()) {
             for child in node.get_children().iter_shared() {
-                if let Ok(mut body) = child.try_cast::<StaticBody3D>() {
+                // Posts have no grip to change: no wheel ever stands on them.
+                if let Ok(mut body) = child.try_cast::<StaticBody3D>()
+                    && body.has_meta(DRY_GRIP_META)
+                {
                     let dry = body.get_meta(DRY_GRIP_META).try_to::<f32>().unwrap_or(1.0);
                     body.set_meta(GRIP_META, &(dry * grip).to_variant());
                 }
@@ -435,8 +489,8 @@ impl DcWorld {
                     self.standing.insert(
                         (id, detail),
                         Standing {
-                            node: None,
                             ready: true,
+                            ..Standing::default()
                         },
                     );
                 }
@@ -455,10 +509,16 @@ impl DcWorld {
             (id, detail),
             Standing {
                 node: Some(node),
-                ready: false,
+                ..Standing::default()
             },
         );
         let mut jobs: Vec<Job> = block.colliders.into_iter().map(Job::Collide).collect();
+        if detail == Detail::Full {
+            let solid = |p: &&Prop| !p.kind.posts().is_empty();
+            jobs.push(Job::Posts(
+                block.props.iter().filter(solid).copied().collect(),
+            ));
+        }
         jobs.extend(block.meshes.into_iter().map(Job::Draw));
         // Far blocks only carry lamps for their light; posts are too thin.
         if detail == Detail::Full {
@@ -485,9 +545,12 @@ impl DcWorld {
         let variants = self.prop_variants.max(1) as usize;
         let mut groups: BTreeMap<usize, Vec<Prop>> = BTreeMap::new();
         for prop in props {
-            let variant = scatter(prop.position) as usize % variants;
+            let first = prop.kind as usize * variants;
+            let index = first + scatter(prop.position) as usize % variants;
+            // Kinds that look all the same are drawn together.
+            let same = self.prop_meshes.get(first) == self.prop_meshes.get(index);
             groups
-                .entry(prop.kind as usize * variants + variant)
+                .entry(if same { first } else { index })
                 .or_default()
                 .push(*prop);
         }
@@ -567,6 +630,11 @@ impl DcWorld {
         let start = Instant::now();
         match job {
             Job::Collide(collider) => node.add_child(&self.body(&collider)),
+            Job::Posts(props) => {
+                if let Some(body) = posts(&props) {
+                    node.add_child(&body);
+                }
+            }
             Job::Draw(mesh) => {
                 let mut instance = MeshInstance3D::new_alloc();
                 instance.set_mesh(&draw(&mesh));
@@ -578,8 +646,16 @@ impl DcWorld {
             Job::Place(index, props) => {
                 if let Some(mesh) = self.prop_meshes.get(index).flatten() {
                     let mut many = place(&mesh, &props, id);
-                    many.set_visibility_range_end(self.prop_reach_m);
+                    let light = props.first().is_some_and(|p| p.kind.loose().is_some());
+                    many.set_visibility_range_end(if light {
+                        self.thing_reach_m
+                    } else {
+                        self.prop_reach_m
+                    });
                     node.add_child(&many);
+                    if light && let Some(standing) = self.standing.get_mut(&(id, detail)) {
+                        standing.things.extend(things(&mesh, &many, &props, id));
+                    }
                 }
             }
             Job::Show => {
@@ -627,6 +703,67 @@ impl DcWorld {
         body.add_child(&holder);
         body
     }
+}
+
+impl DcWorld {
+    /// Takes away what the cars are running over and tells who throws it.
+    fn knock(&mut self) {
+        self.strikers.retain(|s| s.body.is_instance_valid());
+        let mut hit: Vec<(Thing, Gd<RigidBody3D>)> = Vec::new();
+        for striker in &self.strikers {
+            let at = striker.body.get_global_position();
+            for ((id, _), standing) in &mut self.standing {
+                if standing.things.is_empty() || id.distance(at.x, at.z) > NEAR_BLOCK_M {
+                    continue;
+                }
+                // From the last one, so that the places still ahead stay right.
+                for index in striker.meets(standing.things.iter()).into_iter().rev() {
+                    let mut thing = standing.things.swap_remove(index);
+                    thing.hide();
+                    hit.push((thing, striker.body.clone()));
+                }
+            }
+        }
+        for (thing, by) in hit {
+            let size = Vector3::new(thing.size.radius_m, thing.size.height_m, thing.size.mass_kg);
+            self.signals()
+                .knocked()
+                .emit(thing.kind as i64, &thing.mesh, thing.at, size, &by);
+        }
+    }
+}
+
+/// The light things of a block just drawn, each knowing its instance.
+fn things(
+    mesh: &Gd<godot::classes::Mesh>,
+    many: &Gd<MultiMeshInstance3D>,
+    props: &[Prop],
+    id: BlockId,
+) -> Vec<Thing> {
+    let Some(many) = many.get_multimesh() else {
+        return Vec::new();
+    };
+    let (x, z) = id.origin();
+    let whole = props.iter().enumerate();
+    whole
+        .filter_map(|(index, prop)| {
+            let at = stand(prop);
+            Some(Thing {
+                kind: prop.kind,
+                size: prop.kind.loose()?,
+                at: Transform3D::new(at.basis, at.origin + Vector3::new(x, 0.0, z)),
+                many: many.clone(),
+                index: index as i32,
+                mesh: mesh.clone(),
+            })
+        })
+        .collect()
+}
+
+/// Where a prop stands in its block.
+pub fn stand(prop: &Prop) -> Transform3D {
+    let basis = Basis::from_axis_angle(Vector3::UP, prop.yaw).scaled(Vector3::splat(prop.scale));
+    Transform3D::new(basis, vector(prop.position))
 }
 
 fn forget(held: &mut BTreeMap<BlockId, Vec<Detail>>, id: BlockId, detail: Detail) {
@@ -684,18 +821,19 @@ fn place(mesh: &Gd<godot::classes::Mesh>, props: &[Prop], id: BlockId) -> Gd<Mul
     many.set_instance_count(props.len() as i32);
     for (i, prop) in props.iter().enumerate() {
         let i = i as i32;
-        let basis =
-            Basis::from_axis_angle(Vector3::UP, prop.yaw).scaled(Vector3::splat(prop.scale));
-        many.set_instance_transform(i, Transform3D::new(basis, vector(prop.position)));
+        many.set_instance_transform(i, stand(prop));
         let special = match prop.kind {
             PropKind::TrafficLight => prop.second,
             _ => lamps::light_of(prop, corner).is_some_and(|(_, sodium)| sodium),
         };
         let random = (scatter(prop.position) >> 8 & 0xFF) as f32 / 255.0;
-        many.set_instance_color(
-            i,
-            Color::from_rgb(random, f32::from(u8::from(special)), 0.0),
-        );
+        // Light things are painted by their vertices, which this multiplies.
+        let color = if prop.kind.loose().is_some() {
+            Color::WHITE
+        } else {
+            Color::from_rgb(random, f32::from(u8::from(special)), 0.0)
+        };
+        many.set_instance_color(i, color);
     }
     let mut instance = MultiMeshInstance3D::new_alloc();
     instance.set_multimesh(&many);

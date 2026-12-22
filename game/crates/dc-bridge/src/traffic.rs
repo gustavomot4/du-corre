@@ -26,10 +26,10 @@ use godot::prelude::*;
 
 use crate::crowd::Crowd;
 
-/// The layer of the ground, and the one of other cars: wheels must not climb
-/// on them, so the suspension only looks at the first.
+/// The layer of the ground, and the one of other cars and of posts: wheels must
+/// not climb on them, so the suspension only looks at the first.
 pub const GROUND_LAYER: u32 = 1;
-const CARS_LAYER: u32 = 2;
+pub const CARS_LAYER: u32 = 2;
 
 /// Floats per instance: a 3×4 transform, a colour and four of our own.
 const STRIDE: usize = 20;
