@@ -63,7 +63,7 @@ Eixos do Godot: X para leste, Y para cima, Z para sul, em metros. As posições 
 | Frente de loja | 200·K até 200·K + largura; altura sobre a calçada no meio daquela frente | igual, com a = largura em 1/16 m |
 | Telhado | (x, z) do mundo | os mesmos dados da fachada, a = 0 |
 
-Tipos de prédio (`g`): 0 casa, 1 comércio, 2 apartamentos, 3 escritório, 4 público, 5 galpão.
+Tipos de prédio (`g`): 0 casa, 1 comércio, 2 apartamentos, 3 escritório, 4 público, 5 galpão, 6 concreto pintado (a cor do mapa fica em `r`), 7 museu suspenso (`b` e `a` guardam a altura do pé e a do volume, em oitavos de metro).
 
 **Lojas.** Cada frente é um quadro próprio, com 4 m de altura (menos se o prédio for mais baixo). A largura-alvo, sorteada por prédio, vai de 4,2 a 7,5 m. A parede é dividida em partes iguais, então a largura real varia mais, até uns 11 m. K conta as frentes do prédio, então `floor(u / 200)` serve de semente e `u − 200·K` é a posição dentro da frente. O quadro desce até a fundação: abaixo de `v = 0` ele está enterrado. Onde a ladeira cobriria mais de 1,5 m da frente, a parede fica comum.
 

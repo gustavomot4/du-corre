@@ -42,9 +42,7 @@ func all() -> Array[Mesh]:
 	var out: Array[Mesh] = []
 	for i in VARIANTS:
 		out.append(_tree(i))
-	for single: Mesh in [
-		_street_light(), _traffic_light(), _pole(), _bus_stop(), _downlight()
-	]:
+	for single: Mesh in [_street_light(), _traffic_light(), _pole(), _bus_stop(), _downlight()]:
 		for i in VARIANTS:
 			out.append(single)
 	return out
