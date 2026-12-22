@@ -1,12 +1,12 @@
 # O mapa do jogo
 
-> Estado: a lista de lugares e o tamanho reduzido foram escolhidos pelo dono em 22/12/2026 (D-071), e no mesmo dia ele gostou de mais cinco (D-072). O aeroporto de Guarulhos está em avaliação. O desenho das ligações abaixo é proposta e espera o aceite dele. O recorte que já existe está em [mapa-prototipo.md](mapa-prototipo.md).
+> Estado: a lista de lugares e o tamanho reduzido foram escolhidos pelo dono em 22/12/2026 (D-071), e no mesmo dia ele gostou de mais cinco (D-072). Guarulhos ficou de fora por agora. O desenho das ligações abaixo é proposta e espera o aceite dele. O recorte que já existe está em [mapa-prototipo.md](mapa-prototipo.md).
 
 ## A regra da redução
 
 **Os lugares ficam em tamanho real. O que encolhe é o caminho entre eles.** Rua, prédio e carro encolhidos estragam a direção, porque a faixa fica estreita e a curva fecha demais. Por isso o mapa é feito de recortes reais do OpenStreetMap, aproximados uns dos outros e ligados por trechos curtos das avenidas que já os ligam de verdade.
 
-O mapa fica com uns 58 km², seis vezes o de hoje, e com nada a mais de 8 km do meio em cada eixo. Para isso a origem sai do MASP e vai para o centro do mapa novo. Assim a precisão das posições continua boa sem a origem flutuante.
+O mapa fica com uns 68 km², sete vezes o de hoje, contando as faixas estreitas das marginais e da rodovia, e com nada a mais de 8 km do meio em cada eixo. Para isso a origem sai do MASP e vai para o centro do mapa novo. Assim a precisão das posições continua boa sem a origem flutuante.
 
 ## Os lugares
 
@@ -28,7 +28,7 @@ O mapa fica com uns 58 km², seis vezes o de hoje, e com nada a mais de 8 km do 
 
 Detalhes de um ou dois quarteirões, no caminho dos outros: Mercadão, Estação da Luz, o beco dos grafites da Vila Madalena e os galpões da Mooca e do Brás.
 
-**Guarulhos, em avaliação.** Em tamanho real ocupa uns 11 km², mais que o mapa de hoje, com pistas de 3,7 e 3 km. Ficaria a nordeste, depois da Marginal Tietê, a uns 12 km de avenida do MASP.
+**Guarulhos, de fora por agora.** Em tamanho real ocupa uns 11 km², mais que o mapa de hoje, com pistas de 3,7 e 3 km. Ficaria a nordeste, depois da Marginal Tietê, a uns 12 km de avenida do MASP.
 
 O parque é o Ibirapuera, porque quase encosta no mapa de hoje. O Villa-Lobos fica a 7 km, para o outro lado.
 
@@ -36,6 +36,9 @@ O parque é o Ibirapuera, porque quase encosta no mapa de hoje. O Villa-Lobos fi
 
 - **Volta do leste:** Paulista, 23 de Maio, Sé, Radial Leste, estádio, Jacu-Pêssego, Marginal Tietê, Tiradentes e de volta. A Salim Farah Maluf corta a volta no meio.
 - **Volta do oeste:** Paulista, Rebouças, Marginal Pinheiros, ponte estaiada, Roberto Marinho, Ibirapuera, 23 de Maio e de volta. O autódromo fica na ponta sul da marginal.
+- **Vias rápidas:** Marginal Tietê (11,5 km) e Marginal Pinheiros (9 km) se encontram no Cebolão e fazem um corredor só, do autódromo até perto do estádio. A 23 de Maio corta a cidade pelo meio.
+- **Rodovia:** a dos Bandeirantes sai da Marginal Tietê, passa pelo Jaraguá e vai até um retorno, com 5,6 km. É o lugar da velocidade máxima. Proposta, espera o aceite do dono.
+- **Trilhos:** o metrô e o trem correm juntos ao lado da Radial, do estádio ao Brás. Dali o metrô entra debaixo da terra até a Sé, e o trem segue por cima até a Estação da Luz e a Barra Funda. O dono apontou o erro: o primeiro desenho levava os dois para a Sé.
 - **As bordas são coisas da cidade:** rio, muro de trilho, barranco e prédio. Ninguém cai do mapa.
 
 ## Paulista e Augusta
