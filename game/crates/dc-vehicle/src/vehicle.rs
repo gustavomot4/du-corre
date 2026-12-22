@@ -141,6 +141,10 @@ pub struct Telemetry {
     pub shifting: bool,
     /// Driver steer after smoothing, -1..1.
     pub steer: f32,
+    /// Angle of the front wheels, radians, positive to the left.
+    pub steer_rad: f32,
+    /// How far the handbrake lever is up, 0..1.
+    pub handbrake: f32,
     pub pedals_throttle: f32,
     pub pedals_brake: f32,
     /// Brake lamp intensity, 0..=1.
@@ -421,6 +425,8 @@ impl Vehicle {
             mode: self.gearbox.mode,
             shifting: self.gearbox.is_shifting(),
             steer: self.steer,
+            steer_rad: steer_angle,
+            handbrake: controls.handbrake.clamp(0.0, 1.0),
             pedals_throttle: pedals.throttle,
             pedals_brake: pedals.brake,
             brake_light,

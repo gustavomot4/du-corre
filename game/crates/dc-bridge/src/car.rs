@@ -479,6 +479,18 @@ impl DcCar {
         self.telemetry().map_or(0.0, |t| f64::from(t.pedals_brake))
     }
 
+    /// Angle of the front wheels, radians, positive to the left.
+    #[func]
+    fn steer_angle(&self) -> f64 {
+        self.telemetry().map_or(0.0, |t| f64::from(t.steer_rad))
+    }
+
+    /// How far the handbrake lever is up, 0..1.
+    #[func]
+    fn handbrake_lever(&self) -> f64 {
+        self.telemetry().map_or(0.0, |t| f64::from(t.handbrake))
+    }
+
     /// Brake light intensity, 0..1.
     #[func]
     fn brake_light(&self) -> f64 {

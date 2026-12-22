@@ -15,7 +15,7 @@ use godot::prelude::*;
 use crate::car::{DcCar, TyreTrace};
 
 /// Gain that counts as silence, so that the decibels stay finite.
-const SILENCE: f32 = 1.0e-4;
+pub(crate) const SILENCE: f32 = 1.0e-4;
 /// The pedal moves in one step; air and fuel take a moment to follow.
 const LOAD_RISE_S: f32 = 0.045;
 const LOAD_FALL_S: f32 = 0.09;
@@ -480,7 +480,7 @@ impl Players {
     }
 }
 
-fn wav(samples: &[i16], looping: bool) -> Gd<AudioStreamWav> {
+pub(crate) fn wav(samples: &[i16], looping: bool) -> Gd<AudioStreamWav> {
     // The mixer interpolates with the sample after the loop's end. Without the
     // start repeated there, every lap clicks.
     let guard = samples.iter().take(if looping { 4 } else { 0 });

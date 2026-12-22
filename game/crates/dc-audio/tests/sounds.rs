@@ -33,6 +33,8 @@ fn surfaces() -> &'static [(&'static str, Loop)] {
             ("road", dc_audio::road_roll(1)),
             ("cobble", dc_audio::cobble_roll(1)),
             ("wind", dc_audio::wind(1)),
+            ("rain in the street", dc_audio::rain_street(1)),
+            ("rain on the roof", dc_audio::rain_roof(1)),
         ]
     })
 }
@@ -211,7 +213,11 @@ fn loudest_exhaust_still_leaves_headroom() {
 
 #[test]
 fn one_shots_start_and_end_in_silence() {
-    for shot in [dc_audio::shift_clunk(1), dc_audio::impact(1)] {
+    for shot in [
+        dc_audio::shift_clunk(1),
+        dc_audio::impact(1),
+        dc_audio::wiper_stroke(1),
+    ] {
         let peak = f32::from(shot.iter().map(|s| s.unsigned_abs()).max().unwrap_or(0) as i16);
         assert!(f32::from(shot[0]).abs() < 0.05 * peak);
         assert!(
@@ -219,7 +225,7 @@ fn one_shots_start_and_end_in_silence() {
                 .iter()
                 .all(|&s| f32::from(s).abs() < 0.01 * peak)
         );
-        assert!(shot.len() < SAMPLE_RATE as usize / 2);
+        assert!(shot.len() < SAMPLE_RATE as usize * 7 / 10);
     }
 }
 
@@ -335,6 +341,22 @@ fn the_engine_brightens_with_rpm_and_stays_soft_on_top() {
         let harsh = share(&layer.on.samples, 4_000.0, 22_050.0);
         assert!(harsh < 0.01, "{:.0} rpm: {harsh:.4} above 4 kHz", layer.rpm);
     }
+}
+
+#[test]
+fn rain_is_a_hiss_outside_and_a_drumming_inside() {
+    let street = &surface("rain in the street").samples;
+    let roof = &surface("rain on the roof").samples;
+    assert!(centroid(street) > 2.0 * centroid(roof));
+    assert!(share(roof, 100.0, 700.0) > 0.6);
+    // Loudness over 20 ms pieces: rain on metal comes in knocks, never even.
+    let unevenness = |samples: &[i16]| {
+        let pieces: Vec<f32> = samples.chunks(882).map(rms).collect();
+        let mean = pieces.iter().sum::<f32>() / pieces.len() as f32;
+        let spread = pieces.iter().map(|p| (p - mean).powi(2)).sum::<f32>();
+        (spread / pieces.len() as f32).sqrt() / mean
+    };
+    assert!(unevenness(roof) > 2.0 * unevenness(street));
 }
 
 #[test]
