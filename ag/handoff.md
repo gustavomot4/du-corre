@@ -11,6 +11,11 @@
 
 ## Última sessão
 
+- **Claude · HUD menor, 21/12.** O dono achou o mapa e o velocímetro muito grandes. O Normal foi a 55 % do tamanho antigo e o Grande a 75 % (antes 100 % e 130 %), nos três visuais. O mostrador do Copo caiu de 41 % para 23 % da altura da tela, e o mapa, de 31 % para 17 %.
+  - **Junto:** a margem da borda não encolhe com o tamanho, as letras pequenas cresceram em relação à peça (18 px em 1080p), "MANUAL" coube no copo da marcha e o número do Cerco ganhou fundo escuro próprio, porque podia cair em cima da faixa branca (2,1:1, agora 4,3:1).
+  - **Testes:** os seis do Godot, as seis cenas da avenida, os sete do lançador e a V08. O [hud.gd](../game/godot/tests/hud.gd) agora vigia tamanho, margem e letra mínima. Imagens em 1280 × 720, 1080p e 3440 × 1440.
+  - **Próximo passo:** o dono dirigir e dizer se o tamanho e a direção fecham.
+
 - **Claude · Hatch 03 no jogo, 21/12.** O carro de caixas deu lugar à malha de pista do Codex no circuito, na pista plana e na avenida (D-044).
   - **Suspensão:** cortar o curso em 48 mm, como na V08, triplicava o tranco nas lombadas. A física ficou com 80 mm e só a roda desenhada para em 48 mm. [Medidas](references/carro.md#integração-no-jogo-em-2112-claude).
   - **O que entrou:** [car_model.gd](../game/godot/cars/car_model.gd), a paleta em `game/godot/cars/finish/`, pinças e sombra de contato na ponte, colisão com a forma do carro e teto, câmera de capô nova. Na avenida, a pintura molha com a chuva e as luzes acendem à noite.
