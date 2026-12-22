@@ -2,7 +2,7 @@
 //! whole map. A real light per lamp would cost thousands of lights; this costs
 //! one texture read, and real lights are only needed near the camera.
 
-use crate::block::{BLOCK_SIZE_M, Block, BlockId, PropKind};
+use crate::block::{BLOCK_SIZE_M, Block, BlockId, Prop, PropKind};
 
 /// Metres per pixel.
 pub const LAMP_PIXEL_M: f32 = 1.0;
@@ -38,6 +38,21 @@ pub fn head(x: f32, z: f32, yaw: f32) -> (f32, f32) {
     (x - yaw.sin() * LAMP_ARM_M, z - yaw.cos() * LAMP_ARM_M)
 }
 
+/// Where the light of a prop hangs in the world, if it lights the street, and
+/// whether it is a sodium one. `corner` is the origin of its block.
+pub fn light_of(prop: &Prop, corner: (f32, f32)) -> Option<([f32; 3], bool)> {
+    let [x, y, z] = prop.position;
+    let (x, z) = (corner.0 + x, corner.1 + z);
+    match prop.kind {
+        PropKind::StreetLight => {
+            let (x, z) = head(x, z, prop.yaw);
+            Some(([x, y + LAMP_HEIGHT_M, z], is_sodium(x, z)))
+        }
+        PropKind::Downlight => Some(([x, y, z], false)),
+        _ => None,
+    }
+}
+
 impl LampMap {
     /// A dark map covering all these blocks.
     pub fn new(blocks: &[BlockId]) -> Self {
@@ -59,11 +74,9 @@ impl LampMap {
 
     /// Adds the street lights of one block. Their light may cross its border.
     pub fn add(&mut self, block: &Block) {
-        let (left, top) = block.id.origin();
         for prop in &block.props {
-            if prop.kind == PropKind::StreetLight {
-                let (x, z) = head(left + prop.position[0], top + prop.position[2], prop.yaw);
-                self.splat(x, z, usize::from(is_sodium(x, z)));
+            if let Some(([x, _, z], sodium)) = light_of(prop, block.id.origin()) {
+                self.splat(x, z, usize::from(sodium));
             }
         }
     }

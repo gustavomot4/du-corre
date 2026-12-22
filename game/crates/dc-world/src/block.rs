@@ -135,16 +135,27 @@ pub enum PropKind {
     TrafficLight = 2,
     Pole = 3,
     BusStop = 4,
+    /// A lamp in a ceiling: `position` is the light itself.
+    Downlight = 5,
 }
 
 impl PropKind {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Tree,
         Self::StreetLight,
         Self::TrafficLight,
         Self::Pole,
         Self::BusStop,
+        Self::Downlight,
     ];
+
+    /// Seen from afar at night, so distant blocks keep it.
+    pub fn is_light(self) -> bool {
+        matches!(
+            self,
+            Self::StreetLight | Self::TrafficLight | Self::Downlight
+        )
+    }
 }
 
 /// Something repeated many times and drawn as instances. `yaw` turns around +Y

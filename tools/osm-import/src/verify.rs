@@ -401,12 +401,16 @@ fn props(blocks: &[Block], probe: &Probe, report: &mut Report) {
             };
             c.all += 1;
             c.on_road += usize::from(road(p, y));
-            c.floating += usize::from(probe.floor(p, y).is_none_or(|f| (f.0 - y).abs() > 0.03));
+            c.floating += usize::from(match prop.kind {
+                // Hangs well above whoever walks below.
+                PropKind::Downlight => probe.floors(p).iter().any(|f| f.0 > y - 3.0 && f.0 < y),
+                _ => probe.floor(p, y).is_none_or(|f| (f.0 - y).abs() > 0.03),
+            });
             let ahead = crate::geo::add(p, crate::geo::mul(crate::props::facing(prop.yaw), 1.5));
             match prop.kind {
                 PropKind::Tree => c.near_kerb += usize::from(ring(1.15).any(|q| road(q, y))),
                 PropKind::StreetLight | PropKind::Pole => c.turned += usize::from(!road(ahead, y)),
-                PropKind::TrafficLight | PropKind::BusStop => {}
+                PropKind::TrafficLight | PropKind::BusStop | PropKind::Downlight => {}
             }
             if ring(0.2).any(|q| probe.wall_between(p, q, y)) {
                 c.in_wall += 1;
@@ -529,7 +533,7 @@ pub fn run(out: &Path) -> Result<()> {
         worst(&far) < 6_000,
         &format!("worst far block has {} triangles", worst(&far)),
     );
-    let lit = |p: &&Prop| matches!(p.kind, PropKind::StreetLight | PropKind::TrafficLight);
+    let lit = |p: &&Prop| p.kind.is_light();
     let same = far
         .iter()
         .zip(&blocks)

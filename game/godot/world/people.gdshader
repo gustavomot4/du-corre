@@ -103,7 +103,8 @@ void vertex() {
 	cloth_top = TOPS[int(pick(seed, 7.0) * 13.99)] * shade;
 	cloth_legs = LEGS[int(pick(seed, 8.0) * 6.99)] * mix(0.8, 1.2, pick(seed, 9.0));
 	skin = SKINS[int(pick(seed, 10.0) * 5.99)];
-	hair = HAIRS[int(pick(seed, 11.0) * 4.99)];
+	// Grey hair is worn short here: long, it reads as a hood from the car.
+	hair = HAIRS[int(pick(seed, 11.0) * (long_hair ? 3.99 : 4.99))];
 	cloth_bag = made == 6 ? CANOPIES[int(pick(seed, 12.0) * 5.99)] : TOPS[int(pick(seed, 13.0) * 13.99)] * 0.7;
 	pattern = pick(seed, 14.0);
 	bool coat = pick(seed, 15.0) < 0.35 + 0.5 * wet;

@@ -215,6 +215,9 @@ pub fn place(scene: &Scene) -> BTreeMap<(i32, i32), Vec<Prop>> {
         street_trees(i, e, plan, &site, &ground, &mut placed);
     }
     park_trees(osm, &site, &ground, &mut placed);
+    for (p, y) in houses.ceiling_lights() {
+        placed.put(PropKind::Downlight, p, y, [0.0, -1.0], 1.0);
+    }
 
     let mut out: BTreeMap<(i32, i32), Vec<Prop>> = BTreeMap::new();
     for (p, mut prop) in placed.props {

@@ -42,7 +42,9 @@ func all() -> Array[Mesh]:
 	var out: Array[Mesh] = []
 	for i in VARIANTS:
 		out.append(_tree(i))
-	for single: Mesh in [_street_light(), _traffic_light(), _pole(), _bus_stop()]:
+	for single: Mesh in [
+		_street_light(), _traffic_light(), _pole(), _bus_stop(), _downlight()
+	]:
 		for i in VARIANTS:
 			out.append(single)
 	return out
@@ -119,6 +121,19 @@ func _street_light() -> Mesh:
 	_box(lit, top + Vector3(0, 0.02, -LAMP_ARM), Vector3(0.24, 0.03, 0.6))
 	var mesh := ArrayMesh.new()
 	_add(mesh, post, _steel)
+	_add(mesh, lit, glass)
+	return mesh
+
+
+# A round lamp in the ceiling; the origin is where its light comes from.
+func _downlight() -> Mesh:
+	var ring := _tool()
+	var lit := _tool()
+	_tube(ring, Vector3(0, 0.05, 0), Vector3(0, -0.02, 0), 0.34, 0.31, 14)
+	_tube(lit, Vector3(0, -0.01, 0), Vector3(0, -0.03, 0), 0.26, 0.25, 14)
+	_tube(lit, Vector3(0, -0.029, 0), Vector3(0, -0.03, 0), 0.25, 0.0, 14)
+	var mesh := ArrayMesh.new()
+	_add(mesh, ring, _dark)
 	_add(mesh, lit, glass)
 	return mesh
 

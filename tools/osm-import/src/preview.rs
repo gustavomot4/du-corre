@@ -79,6 +79,7 @@ fn stand_in(prop: &Prop) -> Vec<([[f32; 3]; 3], [f32; 3])> {
         PropKind::TrafficLight => ([0.95, 0.1, 0.1], 5.0, 1.2),
         PropKind::Pole => ([0.1, 0.1, 0.1], 9.0, 0.8),
         PropKind::BusStop => ([0.1, 0.3, 0.95], 2.6, 1.0),
+        PropKind::Downlight => ([1.0, 0.95, 0.7], 0.1, 0.2),
     };
     let (s, c) = prop.yaw.sin_cos();
     // Local x to the right, y up, z back.

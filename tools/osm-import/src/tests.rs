@@ -9,6 +9,7 @@ use std::sync::LazyLock;
 use dc_world::{Block, BlockId, PropKind, Surface};
 
 use crate::build::{self, World};
+use crate::buildings::Kind;
 use crate::dem::Raster;
 use crate::geo::{P2, Projection, Rect, Region, dist};
 use crate::mesh::face_normal;
@@ -29,7 +30,7 @@ fn hillside(p: P2) -> f64 {
 
 fn map() -> (Osm, Raster, Projection) {
     let projection = Projection::new(build::ORIGIN.0, build::ORIGIN.1);
-    let points: [(i64, P2, &str); 26] = [
+    let points: [(i64, P2, &str); 33] = [
         (1, [-250.0, -20.0], ""),
         (2, [0.0, -20.0], r#"<tag k="highway" v="traffic_signals"/>"#),
         (3, [250.0, -20.0], ""),
@@ -58,6 +59,14 @@ fn map() -> (Osm, Raster, Projection) {
         (24, [-100.0, -18.0], ""),
         (25, [-120.0, -18.0], ""),
         (26, [-250.0, -100.0], ""),
+        // A museum on columns: the whole at once and one of its columns.
+        (30, [120.0, 20.0], ""),
+        (31, [180.0, 20.0], ""),
+        (32, [180.0, 45.0], ""),
+        (33, [120.0, 45.0], ""),
+        (34, [117.0, 20.0], ""),
+        (35, [120.0, 23.0], ""),
+        (36, [117.0, 23.0], ""),
     ];
     let mut xml = String::from("<osm>");
     for (id, p, tags) in points {
@@ -125,6 +134,32 @@ fn map() -> (Osm, Raster, Projection) {
         113,
         &[22, 23, 24, 25, 22],
         &[("building", "commercial"), ("height", "9")],
+    );
+    let raised = [("height", "22"), ("min_height", "8.4")];
+    way(
+        114,
+        &[30, 31, 32, 33, 30],
+        &[
+            ("building", "yes"),
+            ("tourism", "museum"),
+            ("museum", "art"),
+            raised[0],
+            raised[1],
+        ],
+    );
+    way(
+        115,
+        &[30, 31, 32, 33, 30],
+        &[("building:part", "yes"), raised[0], raised[1]],
+    );
+    way(
+        116,
+        &[34, 30, 35, 36, 34],
+        &[
+            ("building:part", "column"),
+            ("building:colour", "red"),
+            ("height", "25"),
+        ],
     );
     xml += "</osm>";
     let osm = Osm::parse(&xml, projection).unwrap();
@@ -330,7 +365,8 @@ fn facades(blocks: &[Block]) -> Vec<Painted> {
 fn each_shop_front_starts_at_its_own_pavement() {
     let probe = probe();
     let mut fronts: HashMap<(u8, i32), (Rect, f64, u8)> = HashMap::new();
-    for (at, uv, color) in facades(&WORLD.full).into_iter().filter(|f| f.2[3] > 0) {
+    let shop = |c: [u8; 4]| c[1] != Kind::Gallery as u8 && c[3] > 0;
+    for (at, uv, color) in facades(&WORLD.full).into_iter().filter(|f| shop(f.2)) {
         let k = (uv.iter().map(|u| u[0]).fold(f32::MAX, f32::min) / 200.0).floor() as i32;
         let sill = at[0][1] - f64::from(uv[0][1]);
         let f = fronts
@@ -386,6 +422,26 @@ fn no_building_stands_on_a_carriageway() {
 }
 
 #[test]
+fn the_raised_museum_has_glass_paint_and_lights_below() {
+    let drawn = |surface: Surface| {
+        WORLD.full.iter().flat_map(move |b| {
+            b.meshes
+                .iter()
+                .filter(move |m| m.surface == surface)
+                .flat_map(|m| m.colors.iter().copied())
+        })
+    };
+    let of = |kind: Kind| drawn(Surface::Facade).find(|c| c[1] == kind as u8);
+    // Where the glass begins and how tall it is, in eighths of a metre.
+    assert_eq!(of(Kind::Gallery).map(|c| [c[2], c[3]]), Some([67, 109]));
+    let red = of(Kind::Painted).unwrap()[0];
+    assert!(red >> 5 > 4 && red >> 2 & 7 < 2 && red & 3 < 2, "{red:b}");
+    let lights = WORLD.full.iter().flat_map(|b| &b.props);
+    let lights = lights.filter(|p| p.kind == PropKind::Downlight).count();
+    assert_eq!(lights, 5 * 2);
+}
+
+#[test]
 fn walks_stay_on_the_pavement_and_crossings_join_two_sides() {
     let probe = probe();
     let walks = &WORLD.walks;
@@ -407,18 +463,21 @@ fn props_stand_clear_and_the_lights_are_seen_from_afar() {
     let probe = probe();
     let mut kinds: HashMap<PropKind, usize> = HashMap::new();
     for (full, far) in WORLD.full.iter().zip(&WORLD.far) {
-        let lit = |k: PropKind| matches!(k, PropKind::StreetLight | PropKind::TrafficLight);
         assert!(far.colliders.is_empty());
         assert!(
             far.props
                 .iter()
-                .eq(full.props.iter().filter(|p| lit(p.kind)))
+                .eq(full.props.iter().filter(|p| p.kind.is_light()))
         );
         let (ox, oz) = full.id.origin();
         for p in &full.props {
             *kinds.entry(p.kind).or_default() += 1;
             let at = [f64::from(p.position[0] + ox), f64::from(p.position[2] + oz)];
             let near = |f: &(f64, Surface)| (f.0 - f64::from(p.position[1])).abs() < 0.03;
+            if p.kind == PropKind::Downlight {
+                assert!(!probe.floors(at).iter().any(near), "{p:?}");
+                continue;
+            }
             let floor = probe.floors(at).into_iter().find(near);
             assert!(floor.is_some_and(|f| f.1 != Surface::Asphalt), "{p:?}");
         }

@@ -41,7 +41,7 @@ impl Clutter {
         let mut cells: HashMap<_, Vec<_>> = HashMap::new();
         for ((x, z), list) in props {
             let (x, z) = dc_world::BlockId { x: *x, z: *z }.origin();
-            for prop in list {
+            for prop in list.iter().filter(|p| p.kind != PropKind::Downlight) {
                 let p = [
                     f64::from(prop.position[0] + x),
                     f64::from(prop.position[2] + z),

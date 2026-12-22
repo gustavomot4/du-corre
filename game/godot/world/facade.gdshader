@@ -2,9 +2,12 @@
 // street; COLOR carries data written by tools/osm-import: r = seed of the
 // building, g = kind, b = floors, a = width of a shop front in sixteenths of a
 // metre (each front starts at a multiple of 200 m along UV.x), 0 elsewhere.
-// Windows, frames, shops and lights inside come from that, so no two buildings
+// Painted concrete keeps its colour in r; a gallery has the height of its foot
+// and its own in b and a, in eighths of a metre. Windows, frames, shops and lights inside come from that, so no two buildings
 // look the same.
 shader_type spatial;
+
+#include "res://world/paint.gdshaderinc"
 
 const int HOUSE = 0;
 const int SHOP = 1;
@@ -12,6 +15,8 @@ const int APARTMENTS = 2;
 const int OFFICE = 3;
 const int PUBLIC = 4;
 const int INDUSTRIAL = 5;
+const int PAINTED = 6;
+const int GALLERY = 7;
 const float GROUND_FLOOR = 4.0;
 
 /// 0 by day, 1 at night: how many lights are on inside.
@@ -131,6 +136,51 @@ vec3 shop_light(vec3 ray, vec3 out_world, vec3 p, vec3 size, float luck) {
 	return mix(goods, bare, max(step(2.0, q.y), step(0.72, luck))) * depth;
 }
 
+// A picture on its own: a plain ground with two or three shapes over it.
+vec3 picture(vec2 q, float luck) {
+	vec3 ground = 0.20 + 0.15 * cos(6.283 * (luck * 5.3 + vec3(0.0, 0.07, 0.16)));
+	vec3 other = 0.22 + 0.17 * cos(6.283 * (luck * 9.1 + 0.4 + vec3(0.0, 0.18, 0.40)));
+	vec2 middle = vec2(0.3 + 0.4 * fract(luck * 17.0), 0.35 + 0.3 * fract(luck * 29.0));
+	float shape = step(length((q - middle) * vec2(1.0, 1.3)), 0.18 + 0.14 * fract(luck * 41.0));
+	shape = max(shape, step(q.y, 0.2 + 0.25 * fract(luck * 53.0)) * 0.7);
+	return mix(ground, other, shape) * (0.75 + 0.5 * noise(q * 9.0 + luck * 70.0));
+}
+
+// The museum floor behind the glass: no walls, pictures on sheets of glass that
+// stand in rows, each on a concrete block. `p` is where the ray enters.
+vec3 gallery_light(vec3 ray, vec3 out_world, vec2 p, float height, float deep) {
+	vec3 r = vec3(dot(ray, cross(vec3(0.0, 1.0, 0.0), out_world)), ray.y, max(dot(ray, -out_world), 0.05));
+	float up = r.y > 0.0 ? (height - p.y) / r.y : p.y / max(-r.y, 0.0001);
+	float reach = min(up, deep / r.z);
+	for (int k = 0; k < 5; k++) {
+		float d = (2.4 + 4.1 * float(k)) / r.z;
+		if (d > reach) {
+			break;
+		}
+		vec2 h = p + r.xy * d;
+		float row = h.x / 2.9 + float(k) * 0.37;
+		float luck = hash(vec2(floor(row), float(k) + 3.0));
+		vec2 size = vec2(0.75 + 1.15 * fract(luck * 7.0), 0.8 + 0.9 * fract(luck * 13.0));
+		vec2 q = vec2((fract(row) - 0.5) * 2.9, h.y - 1.62);
+		if (luck > 0.14 && abs(q.x) < size.x * 0.5 && abs(q.y) < size.y * 0.5) {
+			return picture(q / size + 0.5, luck) * (1.15 - 0.11 * float(k));
+		}
+		if (luck > 0.14 && abs(q.x) < 0.2 && h.y < 0.36) {
+			return vec3(0.30, 0.29, 0.27);
+		}
+	}
+	vec3 hit = vec3(p, 0.0) + r * reach;
+	if (reach < up) {
+		// The glass on the other side, with the night behind it.
+		return vec3(0.075, 0.08, 0.09) * (0.8 + 0.4 * step(0.06, fract(hit.x / 1.55)));
+	}
+	if (r.y > 0.0) {
+		float track = step(abs(fract(hit.z / 2.6) - 0.5), 0.035) * step(fract(hit.x / 0.9), 0.4);
+		return vec3(0.40, 0.39, 0.36) * (1.0 - 0.012 * hit.z) + 2.6 * track;
+	}
+	return vec3(0.13, 0.125, 0.12) + 0.09 * step(0.82, noise(hit.xz * vec2(0.5, 1.3)));
+}
+
 // One of the 28 names, centred in a front `width` metres wide. Cells are 6 m
 // by 0.75 m and shrink to fit.
 vec2 sign_ink(vec2 p, float width, float luck, vec2 dx, vec2 dy) {
@@ -217,6 +267,36 @@ void fragment() {
 		wall = mix(wall, mix(board, letter, marks) * 0.6, sign_area);
 		float bright = open * night * sign_area;
 		glow += mix(board * boxed * 0.85, letter * mix(2.2, 0.95, boxed), marks) * bright;
+	} else if (kind == PAINTED) {
+		wall = paint(data.r) * (0.80 + 0.28 * stain);
+		shine = 0.6;
+		// Flood lights at the foot pick the coloured ones out of the skyline.
+		float vivid = max(wall.r, max(wall.g, wall.b)) - min(wall.r, min(wall.g, wall.b));
+		float lift = 0.16 + 0.55 * exp(-max(UV.y - 1.0, 0.0) * 0.13) + 0.22 * smoothstep(20.0, 23.0, UV.y);
+		glow = wall * vec3(1.0, 0.86, 0.7) * night * lift * smoothstep(0.08, 0.3, vivid);
+	} else if (kind == GALLERY) {
+		float tall = data.a * 255.0 / 8.0;
+		float y = UV.y - data.b * 255.0 / 8.0;
+		// Two floors of glass from slab to slab between bands of raw concrete.
+		float slab = tall * 0.47;
+		vec2 pane = y < slab ? vec2(0.95, slab - 0.35) : vec2(slab + 0.35, tall - 1.15);
+		float glass = smoothstep(pane.x - aa.y, pane.x + aa.y, y) * (1.0 - smoothstep(pane.y - aa.y, pane.y + aa.y, y));
+		float blur = smoothstep(0.25, 0.8, aa.x / 1.55 * 2.0);
+		float post = 1.0 - smoothstep(0.035, 0.05 + aa.x, abs(fract(UV.x / 1.55 + 0.5) - 0.5) * 1.55);
+		post = mix(post, 0.06, blur);
+		// Boards left their mark on the concrete.
+		vec3 concrete = vec3(0.30, 0.29, 0.27) * (0.72 + 0.42 * stain);
+		concrete *= 1.0 - 0.12 * (1.0 - blur) * step(fract(y / 0.22), 0.07);
+		vec3 view = vec3(0.24, 0.23, 0.22);
+		if (glass > 0.0 && blur < 1.0) {
+			vec3 ray = normalize(at - CAMERA_POSITION_WORLD);
+			vec3 seen = gallery_light(ray, normalize(out_dir), vec2(UV.x, y - pane.x + 0.1), pane.y - pane.x + 0.2, y < slab ? 9.0 : 24.0);
+			view = mix(seen, view, blur);
+		}
+		wall = mix(concrete, mix(vec3(0.02, 0.024, 0.028), vec3(0.05), post), glass);
+		shine = mix(0.85, mix(0.08, 0.5, post), glass);
+		glow = vec3(1.0, 0.93, 0.82) * view * glass * (1.0 - post) * mix(0.12, 1.35, night);
+		glow += concrete * (1.0 - glass) * night * 0.10;
 	} else if (kind == INDUSTRIAL || floors < 1.5 && kind != HOUSE) {
 		// A blind wall: a painted band at the bottom, patches where the plaster
 		// was redone, and whoever passed by with a spray can.

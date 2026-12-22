@@ -25,6 +25,10 @@ pub enum Kind {
     Office = 3,
     Public = 4,
     Industrial = 5,
+    /// Bare concrete or paint without windows: columns and beams.
+    Painted = 6,
+    /// A glass box raised over a square, with pictures inside.
+    Gallery = 7,
 }
 
 /// Height of the street-level band, where shop fronts go.
@@ -34,6 +38,9 @@ const SHOP_U_M: f64 = 200.0;
 /// A front with more ground than this over its sill is a plain wall.
 const BURIED_M: f64 = 1.5;
 const PARAPET_M: f64 = 0.9;
+/// A museum this far above the street has a square below it.
+const RAISED_M: f64 = 4.0;
+const CEILING_LIGHTS_EVERY_M: f64 = 13.0;
 /// Walls keep this far from the kerb.
 const CLEAR_M: f64 = 0.7;
 
@@ -101,6 +108,8 @@ pub fn tagged(osm: &Osm) -> Vec<Tagged<'_>> {
 #[derive(Debug, Clone)]
 pub struct Body {
     pub seed: u64,
+    /// Of painted concrete, in 3, 3 and 2 bits.
+    pub paint: u8,
     pub shape: poly::Shape,
     pub rings: Vec<Vec<P2>>,
     pub bounds: Rect,
@@ -133,6 +142,8 @@ struct Rough<'a> {
     bounds: Rect,
     top: f64,
     kind: Kind,
+    /// The tags name the kind; otherwise it is a guess.
+    sure: bool,
 }
 
 fn bounds_of(shapes: &Shapes) -> Rect {
@@ -169,7 +180,27 @@ fn setting(net: &Network, avenue: &[usize], p: P2) -> Setting {
     }
 }
 
-fn classify(t: &Tagged<'_>, area: f64, seed: u64, place: &Setting) -> (Kind, f64) {
+/// A colour in 3 bits of red, 3 of green and 2 of blue. Concrete without tags.
+fn paint(text: Option<&str>) -> u8 {
+    let [r, g, b] = match text {
+        Some("red") => [200, 20, 16],
+        Some("white") => [235; 3],
+        Some("black") => [20; 3],
+        Some("beige") => [215, 200, 165],
+        Some("blue") => [30, 60, 170],
+        Some(hex) if hex.len() == 7 && hex.starts_with('#') => u32::from_str_radix(&hex[1..], 16)
+            .map_or([140; 3], |v| {
+                let [_, r, g, b] = v.to_be_bytes();
+                [r, g, b]
+            }),
+        _ => [140; 3],
+    };
+    let level = |v: u8, steps: u32| (u32::from(v) * steps + 127) / 255;
+    (level(r, 7) << 5 | level(g, 7) << 2 | level(b, 3)) as u8
+}
+
+/// What stands there, its height, and whether the tags say so.
+fn classify(t: &Tagged<'_>, area: f64, seed: u64, place: &Setting) -> (Kind, f64, bool) {
     let tags = &t.area.tags;
     let busy = place.street.is_some_and(|c| c <= StreetClass::Tertiary);
     let value = tags
@@ -177,6 +208,7 @@ fn classify(t: &Tagged<'_>, area: f64, seed: u64, place: &Setting) -> (Kind, f64
         .or_else(|| tags.get("building:part"))
         .unwrap_or("yes");
     let known = match value {
+        "column" | "beam" | "pillar" | "pylon" => Some(Kind::Painted),
         "house" | "detached" | "semidetached_house" | "terrace" | "bungalow" | "hut" => {
             Some(Kind::House)
         }
@@ -236,8 +268,8 @@ fn classify(t: &Tagged<'_>, area: f64, seed: u64, place: &Setting) -> (Kind, f64
         // from what usually stands on such a lot.
         let floors: f64 = match known {
             Some(Kind::House) => 1.0 + (luck * 2.0).floor(),
-            Some(Kind::Shop | Kind::Industrial) => 1.0 + (luck * 2.0).floor(),
-            Some(Kind::Public) => 3.0 + (luck * 3.0).floor(),
+            Some(Kind::Shop | Kind::Industrial | Kind::Painted) => 1.0 + (luck * 2.0).floor(),
+            Some(Kind::Public | Kind::Gallery) => 3.0 + (luck * 3.0).floor(),
             Some(Kind::Apartments) => 9.0 + (luck * 12.0).floor(),
             Some(Kind::Office) => 8.0 + (luck * 12.0).floor(),
             None if area < 200.0 => 1.0 + (luck * 2.0).floor(),
@@ -247,6 +279,7 @@ fn classify(t: &Tagged<'_>, area: f64, seed: u64, place: &Setting) -> (Kind, f64
         };
         floors * 3.1 + 1.0 + t.base
     });
+    let sure = known.is_some();
     let kind = known.unwrap_or({
         if top < 9.5 {
             match (busy, area < 320.0) {
@@ -273,7 +306,7 @@ fn classify(t: &Tagged<'_>, area: f64, seed: u64, place: &Setting) -> (Kind, f64
             Kind::Apartments
         }
     });
-    (kind, top)
+    (kind, top, sure)
 }
 
 impl Buildings {
@@ -303,13 +336,14 @@ impl Buildings {
                     return None;
                 }
                 let place = setting(net, &avenue, middle);
-                let (kind, top) = classify(t, area, t.area.id as u64, &place);
+                let (kind, top, sure) = classify(t, area, t.area.id as u64, &place);
                 Some(Rough {
                     tagged: *t,
                     bounds,
                     shapes,
                     top,
                     kind,
+                    sure,
                 })
             })
             .collect();
@@ -448,6 +482,31 @@ impl Buildings {
         })
     }
 
+    /// Lights under the raised boxes, over the square below.
+    pub fn ceiling_lights(&self) -> Vec<(P2, f64)> {
+        let mut out = Vec::new();
+        for b in self.bodies.iter().filter(|b| b.kind == Kind::Gallery) {
+            let along = b.longest_side();
+            let across = right(along);
+            let spots = |axis: P2| {
+                let reach = b.rings[0].iter().map(|p| dot(*p, axis));
+                let low = reach.clone().fold(f64::MAX, f64::min);
+                let high = reach.fold(f64::MIN, f64::max);
+                let n = ((high - low) / CEILING_LIGHTS_EVERY_M).round().max(1.0);
+                (0..n as usize).map(move |k| low + (k as f64 + 0.5) * (high - low) / n)
+            };
+            for s in spots(along) {
+                for t in spots(across) {
+                    let p = add(mul(along, s), mul(across, t));
+                    if inside(p, &b.rings) {
+                        out.push((p, b.foot - 0.06));
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// Bodies by the block that holds the middle of their footprint.
     pub fn by_block(&self) -> BTreeMap<(i32, i32), Vec<usize>> {
         let mut out: BTreeMap<(i32, i32), Vec<usize>> = BTreeMap::new();
@@ -518,10 +577,12 @@ impl Buildings {
         if let Some(hip) = hip {
             hip.emit(eaves, b.data(0), block);
         } else {
-            b.slab(b.top, 1.0, b.data(0), &mut |t| block.draw(Surface::Roof, t));
+            b.slab(b.top, 1.0, b.flat_data(), &mut |t| {
+                block.draw(Surface::Roof, t)
+            });
         }
         if b.floating {
-            b.slab(b.foot, -1.0, b.data(0), &mut |t| {
+            b.slab(b.foot, -1.0, b.flat_data(), &mut |t| {
                 block.draw(Surface::Roof, t)
             });
         }
@@ -540,7 +601,9 @@ impl Buildings {
             b.faces(&sides, terrain, b.top, &mut |t| {
                 block.draw(Surface::Facade, t)
             });
-            b.slab(b.top, 1.0, b.data(0), &mut |t| block.draw(Surface::Roof, t));
+            b.slab(b.top, 1.0, b.flat_data(), &mut |t| {
+                block.draw(Surface::Roof, t)
+            });
             return;
         }
         let tolerance = if b.top - b.street > 25.0 { 1.0 } else { 1.8 };
@@ -572,7 +635,9 @@ impl Buildings {
             shape: poly::piece(&ring),
             ..b.clone()
         };
-        far.slab(b.top, 1.0, b.data(0), &mut |t| block.draw(Surface::Roof, t));
+        far.slab(b.top, 1.0, b.flat_data(), &mut |t| {
+            block.draw(Surface::Roof, t)
+        });
     }
 }
 
@@ -595,6 +660,7 @@ fn replace_outlines_by_parts(rough: &mut Vec<Rough>) {
         index.insert(i, &r.bounds);
     }
     let mut left: Vec<Option<Shapes>> = vec![None; rough.len()];
+    let mut heirs: Vec<(usize, Kind)> = Vec::new();
     for (i, r) in rough.iter().enumerate().filter(|(_, r)| !r.tagged.part) {
         let mut parts = Shapes::new();
         for j in index.query(&r.bounds) {
@@ -602,6 +668,9 @@ fn replace_outlines_by_parts(rough: &mut Vec<Rough>) {
             let shared = poly::area(&poly::intersect(&p.shapes, &r.shapes));
             if shared > 0.5 * poly::area(&p.shapes) {
                 parts.extend(p.shapes.iter().cloned());
+                if r.sure && !p.sure {
+                    heirs.push((j, r.kind));
+                }
             }
         }
         if !parts.is_empty() {
@@ -615,6 +684,15 @@ fn replace_outlines_by_parts(rough: &mut Vec<Rough>) {
             r.bounds = bounds_of(&left);
             r.shapes = left;
         }
+    }
+    // Part of a hospital is a hospital, and a raised part of a museum is where
+    // the pictures hang.
+    for (j, kind) in heirs {
+        let raised = rough[j].tagged.base >= RAISED_M;
+        rough[j].kind = match kind {
+            Kind::Public if raised => Kind::Gallery,
+            other => other,
+        };
     }
     rough.retain(|r| !r.shapes.is_empty());
 }
@@ -652,6 +730,7 @@ fn place_body(r: &Rough, shape: poly::Shape, net: &Network, terrain: &Terrain) -
     let floors = ((r.top - r.tagged.base) / 3.1).round().clamp(1.0, 255.0) as u8;
     Body {
         seed: r.tagged.area.id as u64,
+        paint: paint(r.tagged.area.tags.get("building:colour")),
         shape,
         rings,
         bounds,
@@ -713,7 +792,37 @@ impl Hip {
 impl Body {
     /// What the shader needs to know, in the vertex colour.
     fn data(&self, shop: u8) -> [u8; 4] {
-        [hash(self.seed) as u8, self.kind as u8, self.floors, shop]
+        let seed = hash(self.seed) as u8;
+        let eighths = |m: f64| (m * 8.0).round().clamp(0.0, 255.0) as u8;
+        match self.kind {
+            Kind::Painted => [self.paint, self.kind as u8, self.floors, 0],
+            // Where the box begins and how tall it is; its slabs get a heading.
+            Kind::Gallery => [
+                seed,
+                self.kind as u8,
+                eighths(self.foot - self.street),
+                eighths(self.top - self.foot),
+            ],
+            _ => [seed, self.kind as u8, self.floors, shop],
+        }
+    }
+
+    fn longest_side(&self) -> P2 {
+        let ring = &self.rings[0];
+        let sides = (0..ring.len()).map(|k| sub(ring[(k + 1) % ring.len()], ring[k]));
+        let longest = sides.max_by(|a, b| dot(*a, *a).total_cmp(&dot(*b, *b)));
+        unit(longest.unwrap_or([1.0, 0.0]))
+    }
+
+    /// As `data`, for the faces that lie flat.
+    fn flat_data(&self) -> [u8; 4] {
+        let mut out = self.data(0);
+        if self.kind == Kind::Gallery {
+            let [x, z] = self.longest_side();
+            let turn = z.atan2(x).rem_euclid(std::f64::consts::PI) / std::f64::consts::PI;
+            out[2] = (turn * 255.0).round() as u8;
+        }
+        out
     }
 
     /// Part of a side, between two shares of its length and two heights.
@@ -821,7 +930,7 @@ impl Body {
     }
 
     fn shop_front(&self, net: &Network, middle: P2, outward: P2, length: f64) -> bool {
-        if length < 2.5 || matches!(self.kind, Kind::House | Kind::Public | Kind::Industrial) {
+        if length < 2.5 || !matches!(self.kind, Kind::Shop | Kind::Apartments | Kind::Office) {
             return false;
         }
         let ahead = add(middle, mul(outward, 2.0));

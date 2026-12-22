@@ -4,10 +4,10 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use dc_world::{Block, Manifest, PropKind, StreetGraph, Surface, WalkMap};
+use dc_world::{Block, Manifest, StreetGraph, Surface, WalkMap};
 use rayon::prelude::*;
 
-use crate::buildings::{self, Buildings, Tally};
+use crate::buildings::{self, Buildings, Kind, Tally};
 use crate::decks::Decks;
 use crate::error::{ImportError, Result};
 use crate::geo::{Buckets, Projection, Rect, Region};
@@ -213,7 +213,7 @@ fn assemble(
             distant.props = full
                 .props
                 .iter()
-                .filter(|p| matches!(p.kind, PropKind::StreetLight | PropKind::TrafficLight))
+                .filter(|p| p.kind.is_light())
                 .copied()
                 .collect();
             far::ground(&mut distant, part, &bounds, &terrain);
@@ -420,7 +420,10 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
         .iter()
         .flat_map(|b| b.meshes.iter().filter(|m| m.surface == Surface::Facade))
         .map(|m| {
-            let corners = m.indices.iter().filter(|i| m.colors[**i as usize][3] > 0);
+            let corners = m.indices.iter().filter(|i| {
+                let color = m.colors[**i as usize];
+                color[3] > 0 && color[1] != Kind::Gallery as u8
+            });
             corners.count() / 6
         })
         .sum();

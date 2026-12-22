@@ -498,19 +498,12 @@ impl DcWorld {
         if self.lamps.contains_key(&block.id) {
             return;
         }
-        let (left, top) = block.id.origin();
+        let corner = block.id.origin();
         let lamps: Vec<_> = block
             .props
             .iter()
-            .filter(|p| p.kind == PropKind::StreetLight)
-            .map(|p| {
-                let [x, y, z] = p.position;
-                let (x, z) = lamps::head(left + x, top + z, p.yaw);
-                (
-                    Vector3::new(x, y + lamps::LAMP_HEIGHT_M, z),
-                    lamps::is_sodium(x, z),
-                )
-            })
+            .filter_map(|p| lamps::light_of(p, corner))
+            .map(|(at, sodium)| (vector(at), sodium))
             .collect();
         if lamps.is_empty() {
             return;
@@ -679,7 +672,7 @@ fn scatter([x, _, z]: [f32; 3]) -> u32 {
 /// r is random; g is 1 for sodium lamps, and for traffic lights 0 or 1 for the
 /// two crossing directions.
 fn place(mesh: &Gd<godot::classes::Mesh>, props: &[Prop], id: BlockId) -> Gd<MultiMeshInstance3D> {
-    let (left, top) = id.origin();
+    let corner = id.origin();
     let mut many = MultiMesh::new_gd();
     many.set_transform_format(TransformFormat::TRANSFORM_3D);
     many.set_use_colors(true);
@@ -687,17 +680,12 @@ fn place(mesh: &Gd<godot::classes::Mesh>, props: &[Prop], id: BlockId) -> Gd<Mul
     many.set_instance_count(props.len() as i32);
     for (i, prop) in props.iter().enumerate() {
         let i = i as i32;
-        let [x, _, z] = prop.position;
         let basis =
             Basis::from_axis_angle(Vector3::UP, prop.yaw).scaled(Vector3::splat(prop.scale));
         many.set_instance_transform(i, Transform3D::new(basis, vector(prop.position)));
         let special = match prop.kind {
-            PropKind::StreetLight => {
-                let (x, z) = lamps::head(left + x, top + z, prop.yaw);
-                lamps::is_sodium(x, z)
-            }
             PropKind::TrafficLight => prop.second,
-            _ => false,
+            _ => lamps::light_of(prop, corner).is_some_and(|(_, sodium)| sodium),
         };
         let random = (scatter(prop.position) >> 8 & 0xFF) as f32 / 255.0;
         many.set_instance_color(
