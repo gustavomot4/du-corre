@@ -55,7 +55,7 @@ As regras completas estão em [padroes.md](docs/padroes.md) e os nomes dos conce
 
 | Pasta | Conteúdo | Estado |
 |---|---|---|
-| `game/` | Workspace Rust (`game/crates/`), [projeto Godot 4.8](game/godot/README.md) com a tela inicial, a cidade, a carreira, a garagem e as pistas, [ficha do hatch](game/data/cars/hatch.toml), [peças](game/data/parts/) e [corres e rivais](game/data/career/) | fases 1 e 2 prontas, fases 3 a 5 em teste, fase 6 em andamento |
+| `game/` | Workspace Rust (`game/crates/`), [projeto Godot 4.8](game/godot/README.md) com a tela inicial, a cidade, a carreira, a garagem e as pistas, [ficha do hatch](game/data/cars/hatch.toml), [peças](game/data/parts/) e [corres e rivais](game/data/career/) | fases 1 e 2 prontas, fases 3 a 6 em teste, fase 7 em andamento |
 | `art/` | Frente visual do Codex (D-035): propostas de HUD (`hud/`, do Claude), marca (`brand/`, com `MARCA.md`, `DESIGN.md`, logos, fontes e o gerador), carros (`cars/`: hatches e protótipo web), laboratório Godot (`lab/`), cenas do Blender (`blender/`) e as correções do dono (`correcoes.md`) | existe |
 | `tools/` | Bancada de medição (`visual-bench/`), avenida dirigível (`avenue-drive/`), biblioteca de consulta (`references/`) e gerador do mapa (`osm-import/`) | existe |
 | `docs/` | O jogo em texto: visão, arquitetura, decisões, roadmap, padrões, componentes, glossário | existe |

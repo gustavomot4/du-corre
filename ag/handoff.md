@@ -4,12 +4,22 @@
 
 ## Estado atual (2026-12-22)
 
-- **Fases 1 e 2 prontas (D-049), fases 3, 4 e 5 em teste, fase 6 em andamento.** O carro amassa, quebra e se conserta na garagem, e os objetos da calçada voam (D-059 a D-061). O jogo abre na [tela inicial](../game/godot/menu/title.tscn), sobre a Paulista gerada do OpenStreetMap, com trânsito e pedestres. A [garagem](../game/godot/garage/garage.tscn) troca peças e pintura. A câmera de dentro (tecla C, última vista) mostra o interior do carro. A [carreira](../game/godot/career/city_career.gd) é o modo padrão: entregas, rachas, dia de pista e peças pagas (D-056 a D-058). Falta o dono provar a garagem, o interior e a carreira. No laboratório, as versões V05 a V08 aguardam avaliação visual. A malha leve da V08 já está no jogo (D-044). A biblioteca V05.1 está pronta.
+- **Fases 1 e 2 prontas (D-049), fases 3 a 6 em teste, fase 7 em andamento.** O carro amassa, quebra e se conserta na garagem, os objetos da calçada voam, o trânsito amassa e reage, e a luz segue a hora (D-059 a D-065). O jogo abre na [tela inicial](../game/godot/menu/title.tscn), sobre a Paulista gerada do OpenStreetMap, com trânsito e pedestres. A [garagem](../game/godot/garage/garage.tscn) troca peças e pintura. A câmera de dentro (tecla C, última vista) mostra o interior do carro. A [carreira](../game/godot/career/city_career.gd) é o modo padrão: entregas, rachas, dia de pista e peças pagas (D-056 a D-058). Falta o dono provar a garagem, o interior e a carreira. No laboratório, as versões V05 a V08 aguardam avaliação visual. A malha leve da V08 já está no jogo (D-044). A biblioteca V05.1 está pronta.
 - **Repositório:** público no GitHub (D-025). Imagens de estudo dos carros em `art/cars/` ficam fora do git: são saída de script.
 - **Pasta:** `C:\Users\gusta\Desktop\game`, local, fora do OneDrive (D-024). Repositório git ligado a https://github.com/gustavomot4/du-corre (público, ramo `main`).
 - **Existe:** o cérebro (`docs/`), `AGENTS.md`, `.claude/CLAUDE.md`, `README.md`, `LICENSE` (GPL-3.0), `.gitignore`, o protótipo web do hatch em `art/cars/hatch-web/`, o jogo em `game/crates/` e `game/godot/`, a bancada em `tools/visual-bench/` e o laboratório em `art/lab/`.
 
 ## Última sessão
+
+- **Claude · Luz por hora, trânsito que amassa e carga que sofre, 22/12 (noite).** Fecha a lista da fase 6.
+  - **Luz (D-062):** sol, céu, sombras e postes calculados pela hora da carreira, em [daylight.gd](../game/godot/world/daylight.gd). O céu desliza por 26 s depois de cada trabalho. Enquanto desliza, o quadro custa 7,2 ms em 1080p, contra 4,8 ms parado (ensaio curto).
+  - **Trânsito (D-064):** oito amassados por carro em [wreck.rs](../game/crates/dc-traffic/src/wreck.rs), desenhados no shader. O motorista buzina e volta para a faixa se o carro ainda anda. Carro morto solta vapor. Estacionados disparam alarme. Quem está a pé corre, olha e filma.
+  - **Carga (D-065):** a entrega perde pela pancada medida, e a barra mostra a perda. Carga comum só ganha barra depois da primeira batida.
+  - **Corrigido no caminho:** o carro do trânsito era solto um passo depois do choque, e bater por trás às vezes era como bater num muro. O carro parado descia a ladeira sozinho (D-063).
+  - **Testes:** os de Rust, os onze do Godot e os quatro da cidade no mapa inventado. Na Paulista real, batidas por trás a 7, 9, 12 e 16 m/s de diferença, todas com marca. Em 7, 9 e 12 m/s o motorista voltou para a faixa. De frente a 12 m/s, o carro morreu no lugar.
+  - **Referências (D-042):** nenhum projeto do catálogo tem dano em carros desenhados por instância. Desenho próprio, sobre o que já existia em `damage.rs` e no shader do trânsito.
+  - **Limites:** ninguém ouviu o alarme nem as buzinas novas. O carro girado de lado na rua não manobra, fica ali com o alerta até o jogador se afastar.
+  - **Próximo passo:** o dono bater no trânsito e fazer uma entrega frágil. A força do amassado está no topo de `wreck.rs`, e a perda da carga em `CRASH_HARM`, no `delivery.rs`. O trabalho segue para a fase 7, começando pela polícia.
 
 - **Claude · Batidas e objetos da rua, 22/12 (tarde).** Fase 6, seguindo o roteiro enquanto o dono dorme.
   - **Carro:** a lataria amassa e perde tinta onde levou a pancada. Faróis e vidros quebram. Para-choque, placa e retrovisor caem. O motor perde força e solta vapor, a roda perde aderência e o volante puxa. O núcleo está em [damage.rs](../game/crates/dc-vehicle/src/damage.rs).

@@ -82,7 +82,7 @@ Escrever menos código é usar o que já existe e é bom. Cada biblioteca entra 
 | Godot | G.U.I.D.E | Troca de teclas no menu | quando houver menu de controles; a fase 1 usa o `InputMap` do Godot |
 | Godot | gdUnit4 | Testes de cena | adiado; a fase 1 testa por scripts sem janela (`tests/*.gd`) |
 | Godot | godot-road-generator | Pistas com curvas | adiado; o circuito da fase 1 usa um gerador próprio enxuto. O trânsito do plugin anda pela faixa sem física, então o `Autopilot` não o reaproveita; o grafo de faixas fica para estudo na fase 6 |
-| Godot | Sky3D | Dia, noite e atmosfera | adiado para a fase 6; a cidade usa um céu próprio em shader |
+| Godot | Sky3D | Dia, noite e atmosfera | dispensado; a cidade usa um céu próprio em shader, com a luz calculada pela hora (D-062) |
 | `dc-vehicle` (depois `dc-core`) | serde, toml | Ler `game/data/` e, depois, salvar o jogo | 1 |
 | `dc-core` | tracy (rust_tracy_client) | Medir cada passo no benchmark | 1 |
 | `tools/osm-import` | ver o [README](../tools/osm-import/README.md) | Ler o OpenStreetMap e o relevo e montar os blocos. O previsto `osmpbf`, `osm2streets`, `geo`, `meshopt-rs` e `gltf` não foi preciso: o recorte vem em XML e os blocos têm formato próprio | 2 |
@@ -138,13 +138,16 @@ Como está na fase 1: o raio de cada roda sai do topo do curso da suspensão; a 
 - **A malha acompanha em outra thread.** O `DcBodywork` recalcula vértices e normais a partir da malha original e entrega até 9.000 por quadro. No pior quadro isso custa 1,5 ms.
 - **O dano pertence ao carro.** Fica no arquivo da garagem ou da carreira, com o resto da montagem.
 - **Objetos de rua** (D-061). Cada bloco tem um único corpo parado com todos os postes, troncos e colunas, numa camada que as rodas não enxergam. Os leves não têm corpo: o `DcWorld` compara a posição deles com as caixas do carro a cada passo, tira da calçada o que foi atingido e emite `knocked`. O [debris.gd](../game/godot/world/debris.gd) põe no lugar um corpo rígido e devolve ao carro o empurrão.
+- **O trânsito tem um dano próprio, mais simples** (D-064). `Wreck`, na `dc-traffic`, guarda a profundidade de oito pontos em volta do carro. A ponte lê as pancadas com o mesmo código do jogador (`blow.rs`) e manda o estado ao shader dentro dos dados da instância. O `traffic_car.gdshader` dobra a malha, raspa a tinta, trinca o vidro e apaga a lanterna do canto atingido.
+- **Quem apanha reage.** O motorista buzina e, parado há uns segundos, volta para a faixa se o carro anda e há uma faixa no sentido dele ali perto (`Traffic::rejoin`). Quase metade dos carros estacionados tem alarme. Quem está a pé corre de carro desgovernado, para e olha, e alguns ficam filmando (`People::startle`).
+- **Um carro parado pela simulação só vira corpo solto no passo exato do choque.** A ponte compara os dois carros onde eles estarão no fim do passo. Um passo de atraso transforma o carro numa parede.
 
 ## Carreira
 
 - **Todas as regras ficam em `dc-career`**, sem Godot: quanto paga, quanto tempo há, quem aceita racha, que horas são. O `DcCareer` da ponte é o ViewModel. As cenas em `game/godot/career/` só mostram e avisam o que o jogador escolheu (D-056).
 - **Os lugares saem do mapa.** `StreetGraph::stops` lista onde dá para encostar e `StreetGraph::reach` calcula o caminho respeitando a mão das ruas. `Dispatch` combina os dois e propõe corres e rachas a partir de onde o carro está. Nenhum trajeto é escrito à mão.
 - **O sorteio é repetível.** As ofertas dependem do dia e do lugar, então abrir o bipe duas vezes mostra a mesma lista.
-- **O relógio só anda com trabalho feito** (D-057). Dia e noite trocam atrás da cortina de abertura.
+- **O relógio só anda com trabalho feito** (D-057). A luz acompanha: o [daylight.gd](../game/godot/world/daylight.gd) calcula sol, céu e sombra pela hora, e o céu desliza por 26 s depois de cada trabalho (D-062). Só dormir e a largada de um racha usam a cortina.
 - **O rival é outro `DcCar`**, com as peças da ficha dele e o piloto automático com pressa. O chão só é sólido perto do jogador. Longe dali o rival desliza pela rota na velocidade planejada (`glide`) e volta à física quando há chão.
 - **Salvamento:** `user://career.toml` guarda dinheiro, respeito, relógio, peças compradas e a montagem do carro, com número de versão e uma lista de migrações. A gravação passa por um arquivo temporário, e um arquivo ilegível é posto de lado, nunca apagado.
 
