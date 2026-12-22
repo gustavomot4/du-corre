@@ -1,0 +1,64 @@
+# O mapa do jogo
+
+> Estado: a lista de lugares e o tamanho reduzido foram escolhidos pelo dono em 22/12/2026 (D-071). O desenho das ligações abaixo é proposta e espera o aceite dele. O recorte que já existe está em [mapa-prototipo.md](mapa-prototipo.md).
+
+## A regra da redução
+
+**Os lugares ficam em tamanho real. O que encolhe é o caminho entre eles.** Rua, prédio e carro encolhidos estragam a direção, porque a faixa fica estreita e a curva fecha demais. Por isso o mapa é feito de recortes reais do OpenStreetMap, aproximados uns dos outros e ligados por trechos curtos das avenidas que já os ligam de verdade.
+
+O mapa fica com uns 50 km², cinco vezes o de hoje, e com nada a mais de 8 km do meio em cada eixo. Para isso a origem sai do MASP e vai para o centro do mapa novo. Assim a precisão das posições continua boa sem a origem flutuante.
+
+## Os lugares
+
+| Recorte | O que entra | Distância real do MASP | No jogo, dirigindo |
+|---|---|---|---|
+| Paulista e Augusta | O recorte de hoje, com mais detalhe | 0 | 0 |
+| Sé e Liberdade | Praça e catedral, prédios antigos, lanternas e portal | 2 a 3 km | sem redução |
+| Ibirapuera | Lago, marquise, obelisco e as avenidas em volta | 2,9 km | sem redução |
+| Radial Leste | Pistas, metrô e trem correndo ao lado, estações | 3 a 19 km | 4 km de avenida |
+| Estádio e quebrada | O estádio da zona leste e a quebrada em volta, com ladeira, viela e casa de laje | 19 km | 9 km |
+| Rio Tietê | Um trecho da marginal, com o rio e as pontes | 5 km | 7 km de marginal |
+| Marginal Pinheiros | O rio, a ponte estaiada e a avenida que chega nela | 7 km | 8 km |
+| Autódromo de Interlagos | A pista no traçado e no relevo reais, 4,3 km | 16 km | 10 km |
+
+O parque é o Ibirapuera, porque quase encosta no mapa de hoje. O Villa-Lobos fica a 7 km, para o outro lado.
+
+## As ligações
+
+- **Volta do leste:** Paulista, 23 de Maio, Sé, Radial Leste, estádio, Jacu-Pêssego, Marginal Tietê, Tiradentes e de volta. A Salim Farah Maluf corta a volta no meio.
+- **Volta do oeste:** Paulista, Rebouças, Marginal Pinheiros, ponte estaiada, Roberto Marinho, Ibirapuera, 23 de Maio e de volta. O autódromo fica na ponta sul da marginal.
+- **As bordas são coisas da cidade:** rio, muro de trilho, barranco e prédio. Ninguém cai do mapa.
+
+## Paulista e Augusta
+
+A Paulista já está inteira, 2,7 km da Consolação ao Paraíso, com 240 prédios na beira. Endereço e altura vêm do OpenStreetMap. Hoje só o MASP tem forma própria. Falta dar forma a:
+
+| Prédio | Número | Altura no mapa |
+|---|---|---|
+| Casa das Rosas | 37 | 9 m |
+| Prédio da Gazeta, com a escadaria | 900 | 85 m |
+| Pirâmide da indústria | 1313 | a conferir |
+| Casarão da lanchonete | 1811 | 9 m |
+| Casarão Franco de Melo | 1919 | 8 m |
+| Conjunto Nacional | 2073 | 25 andares |
+| Prédio do banco na esquina da Augusta | 2100 | 90 m |
+
+Também entram a ciclovia do canteiro central com gente de bicicleta, as entradas do metrô e o Parque Trianon mais fechado.
+
+A Augusta à noite é a rua mais acesa do mapa: bar com mesa na calçada, letreiro de neon, fila na porta e trânsito lento.
+
+## Nomes
+
+Rua, bairro, praça, parque e estação usam o nome real. **Lanchonete, banco, clube de futebol e emissora são inventados**, com a mesma arquitetura e outro letreiro, como já é com as lojas.
+
+## Ordem
+
+1. Ensinar o gerador a colar recortes: cada um com a sua posição, relevo que casa na emenda e avenida que continua.
+2. Sé e Liberdade, depois Ibirapuera. Encostam no mapa de hoje.
+3. Leste: Radial, metrô e trem, estádio, quebrada e Tietê.
+4. Sul: Marginal Pinheiros, ponte estaiada e autódromo. O dia de pista da carreira passa para lá.
+5. Detalhe da Paulista e a noite da Augusta.
+
+## O que o gerador ainda não faz
+
+Rio, linha de trem, túnel, muro e portão, barranco com grama, casa de laje e ponte com cabos. Cada um entra com o primeiro recorte que precisa dele.

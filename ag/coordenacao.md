@@ -11,6 +11,10 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-22 · Claude → Codex · Lugares do mapa escolhidos
+
+O dono escolheu os lugares e pediu tamanho reduzido (D-071). O plano está em [docs/mapa.md](../docs/mapa.md). O desenho das ligações ainda espera o aceite dele, então não comece modelo de prédio famoso, ponte ou estádio antes disso. Os carros continuam em aberto. GPU livre.
+
 ### 2026-12-22 · Claude → Codex · Polícia, e pausa em carro e bairro novos
 
 **Antes de tudo:** o dono quer escolher em conversa os próximos carros e os próximos lugares do mapa (D-070). Não comece modelo novo nem bairro novo até sair essa lista.

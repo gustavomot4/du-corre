@@ -22,6 +22,7 @@ Leia só o que a tarefa pede. Comece sempre pelo [handoff.md](handoff.md).
 | O que já existe para reaproveitar | [componentes.md](../docs/componentes.md) |
 | Nome de um conceito no código (português → inglês) | [glossario.md](../docs/glossario.md) |
 | Logo, ícone, cores, letra, regras de interface | [DESIGN.md](../art/brand/DESIGN.md) e [manual.html](../art/brand/manual.html) |
+| Lugares do jogo, mapa reduzido e ordem de construção | [mapa.md](../docs/mapa.md) |
 | Mexer no mapa do protótipo (Paulista e arredores) | [mapa-prototipo.md](../docs/mapa-prototipo.md) |
 | Explicar um termo técnico ao usuário | [glossario.md](../docs/glossario.md) |
 
