@@ -4,7 +4,7 @@
 [ext_resource type="Shader" path="res://tracks/ground.gdshader" id="2_ground"]
 [ext_resource type="Script" path="res://camera/chase_camera.gd" id="3_camera"]
 [ext_resource type="PackedScene" path="res://hud/driving_hud.tscn" id="4_hud"]
-[ext_resource type="Script" path="res://feedback/rumble.gd" id="99_rumble"]
+[ext_resource type="PackedScene" path="res://feedback/car_feedback.tscn" id="99_feedback"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_mat"]
 sky_top_color = Color(0.36, 0.5, 0.68, 1)
@@ -64,6 +64,5 @@ target_path = NodePath("../Car")
 [node name="Hud" parent="." instance=ExtResource("4_hud")]
 car_path = NodePath("../Car")
 
-[node name="Rumble" type="Node" parent="."]
-script = ExtResource("99_rumble")
+[node name="Feedback" parent="." instance=ExtResource("99_feedback")]
 car_path = NodePath("../Car")

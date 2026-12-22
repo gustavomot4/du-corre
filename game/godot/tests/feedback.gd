@@ -1,0 +1,115 @@
+# Headless check of what the tyres leave behind:
+#   godot --headless --path godot --fixed-fps 120 --script res://tests/feedback.gd
+# Cruising must leave nothing; a handbrake slide must smoke and mark dry
+# asphalt, throw spray on a wet road and dust on grass.
+extends SceneTree
+
+const SPEED_KMH := 60.0
+# Same metas the tracks use on their colliders.
+const DRY := {"dc_grip": 1.0, "dc_roughness": 0.0}
+const WET := {"dc_grip": 0.6, "dc_roughness": 0.0}
+const GRASS := {"dc_grip": 0.55, "dc_roughness": 0.5}
+
+var _failed := false
+var _car: RigidBody3D
+var _ground: Node
+var _smoke: Node
+var _marks: Node
+
+
+func _initialize() -> void:
+	var track: Node = (load("res://tracks/test_track.tscn") as PackedScene).instantiate()
+	root.add_child(track)
+	_car = track.get_node("Car")
+	_car.set("player_controlled", false)
+	_smoke = track.get_node("Feedback/TyreSmoke")
+	_marks = track.get_node("Feedback/TyreMarks")
+	await _steps(60)
+	_ground = _find_ground(track)
+	if _ground == null:
+		_fail("no collider with dc_grip in the test track")
+		quit(1)
+		return
+
+	await _on(DRY)
+	var before := int(_marks.call("updates"))
+	_car.call("set_controls", 0.3, 0.0, 0.0, 0.0)
+	await _steps(120)
+	_expect(int(_marks.call("updates")) == before, "cruising left tyre marks")
+	_expect(_level("smoke") == 0.0, "cruising smoked")
+
+	var dry := await _slide()
+	_expect(dry["smoke"] > 0.5, "no smoke in a dry slide: %s" % dry)
+	_expect(dry["spray"] == 0.0 and dry["dust"] == 0.0, "dry asphalt splashed: %s" % dry)
+	_expect(int(_marks.call("updates")) > before + 40, "the dry slide left no marks")
+
+	await _on(WET)
+	var wet := await _slide()
+	_expect(wet["spray"] > 0.5, "no spray in a wet slide: %s" % wet)
+	_expect(wet["smoke"] == 0.0, "a wet road smoked: %s" % wet)
+
+	await _on(GRASS)
+	var grass := await _slide()
+	_expect(grass["dust"] > 0.3, "no dust on grass: %s" % grass)
+	_expect(grass["smoke"] == 0.0, "grass smoked: %s" % grass)
+
+	_marks.call("clear")
+	if _failed:
+		quit(1)
+		return
+	print("OK: smoke %.2f, spray %.2f, dust %.2f" % [dry["smoke"], wet["spray"], grass["dust"]])
+	quit(0)
+
+
+# Puts the car back on the start line, rolling, on the given surface.
+func _on(surface: Dictionary) -> void:
+	for key: String in surface:
+		_ground.set_meta(key, surface[key])
+	_car.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.3, 0.0))
+	_car.linear_velocity = Vector3.ZERO
+	_car.angular_velocity = Vector3.ZERO
+	_car.call("reset_car")
+	_car.call("set_controls", 0.0, 0.0, 0.0, 0.0)
+	await _steps(180)
+	_car.linear_velocity = -_car.global_basis.z * SPEED_KMH / 3.6
+	await _steps(30)
+
+
+# Highest level of each effect during a short handbrake turn.
+func _slide() -> Dictionary:
+	var top := {"smoke": 0.0, "spray": 0.0, "dust": 0.0}
+	_car.call("set_controls", 0.0, 0.0, 1.0, 1.0)
+	for i in 72:
+		await physics_frame
+		for kind: String in top:
+			top[kind] = maxf(top[kind], _level(kind))
+	return top
+
+
+func _level(kind: String) -> float:
+	return float(_smoke.call("level", kind))
+
+
+func _find_ground(node: Node) -> Node:
+	if node is StaticBody3D and node.has_meta("dc_grip"):
+		return node
+	for child in node.get_children():
+		var found := _find_ground(child)
+		if found != null:
+			return found
+	return null
+
+
+func _steps(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+
+func _expect(condition: bool, message: String) -> void:
+	if not condition:
+		_fail(message)
+
+
+func _fail(message: String) -> void:
+	_failed = true
+	printerr("FAIL: " + message)

@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://feedback/car_feedback.gd" id="1_feedback"]
+[ext_resource type="Script" path="res://feedback/rumble.gd" id="2_rumble"]
+[ext_resource type="Script" path="res://feedback/tyre_smoke.gd" id="3_smoke"]
+[ext_resource type="Shader" path="res://feedback/tyre_marks.gdshader" id="4_marks"]
+
+[sub_resource type="ShaderMaterial" id="Mat_marks"]
+render_priority = 1
+shader = ExtResource("4_marks")
+
+[node name="CarFeedback" type="Node3D"]
+script = ExtResource("1_feedback")
+
+[node name="Rumble" type="Node" parent="."]
+script = ExtResource("2_rumble")
+
+[node name="TyreMarks" type="DcTyreMarks" parent="."]
+material_override = SubResource("Mat_marks")
+cast_shadow = 0
+
+[node name="TyreSmoke" type="Node3D" parent="."]
+script = ExtResource("3_smoke")

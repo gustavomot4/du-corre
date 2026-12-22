@@ -121,6 +121,9 @@ pub struct WheelPose {
     pub in_contact: bool,
     /// Combined slip over peak slip (above 1 the tyre slides).
     pub slip: f32,
+    /// How fast the tread rubs over the ground, m/s. Zero while it grips: it
+    /// drives smoke, marks and squeal.
+    pub slide_mps: f32,
     /// Normal load, N.
     pub load: f32,
 }
@@ -348,6 +351,7 @@ impl Vehicle {
                 spin_rad: spin,
                 in_contact,
                 slip: self.poses[i].slip,
+                slide_mps: self.poses[i].slide_mps,
                 load: loads[i],
             };
             if in_contact {
@@ -812,6 +816,7 @@ impl Vehicle {
         let mut long_sum = [0.0f32; WHEEL_COUNT];
         let mut lat_sum = [0.0f32; WHEEL_COUNT];
         let mut slip_max = [0.0f32; WHEEL_COUNT];
+        let mut rub_max = [0.0f32; WHEEL_COUNT];
         let mut rpm = self.spec.engine.idle_rpm;
         let slide = self.slide_strength();
         let slide_grip = 1.0 - slide * (1.0 - self.spec.assists.slide_grip);
@@ -838,12 +843,13 @@ impl Vehicle {
                 let forward = FORWARD.rotated_y(steer);
                 let right = RIGHT.rotated_y(steer);
                 let v_long = contact.velocity.dot(forward);
+                let v_lat = contact.velocity.dot(right);
                 let wheel_speed = self.omega[i] * wheel.radius;
                 let force = self.tires[i].step(
                     &self.spec.tire,
                     &TireInput {
                         v_long,
-                        v_lat: contact.velocity.dot(right),
+                        v_lat,
                         wheel_speed,
                         load: loads[i],
                         nominal_load: wheel.static_load,
@@ -859,6 +865,9 @@ impl Vehicle {
                 long_sum[i] += force.long + rolling;
                 lat_sum[i] += force.lat;
                 slip_max[i] = slip_max[i].max(force.slip);
+                // Below the grip peak the slip is the carcass flexing.
+                let rubbing = ((force.slip - 0.9) / 0.4).clamp(0.0, 1.0);
+                rub_max[i] = rub_max[i].max(rubbing * (v_long - wheel_speed).hypot(v_lat));
 
                 let mut drive = if wheel.driven {
                     engine.axle_torque / driven_count
@@ -903,6 +912,7 @@ impl Vehicle {
         let n = SUBSTEPS as f32;
         for i in 0..WHEEL_COUNT {
             self.poses[i].slip = slip_max[i];
+            self.poses[i].slide_mps = rub_max[i];
         }
         (long_sum.map(|v| v / n), lat_sum.map(|v| v / n), rpm)
     }
@@ -1471,6 +1481,19 @@ mod tests {
         let mut parking = Skid::at_kmh(15.0);
         parking.drive(0.5, &HANDBRAKE_LEFT);
         assert_eq!(parking.vehicle.slide_strength(), 0.0);
+    }
+
+    #[test]
+    fn tyres_rub_only_when_they_let_go() {
+        let rubbing = |skid: &Skid| skid.vehicle.wheel_poses().map(|p| p.slide_mps);
+        let mut cruising = Skid::at_kmh(60.0);
+        cruising.drive(0.5, &Controls::default());
+        assert_eq!(rubbing(&cruising), [0.0; WHEEL_COUNT]);
+
+        let mut sliding = Skid::at_kmh(60.0);
+        sliding.drive(0.5, &HANDBRAKE_LEFT);
+        let [_, _, left, right] = rubbing(&sliding);
+        assert!(left > 3.0 && right > 3.0, "{left} {right}");
     }
 
     #[test]

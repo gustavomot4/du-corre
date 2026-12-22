@@ -48,10 +48,35 @@ const GRIP_META: &str = "dc_grip";
 /// to 1 (dirt track). Only presentation reads it: camera shake and rumble.
 const ROUGHNESS_META: &str = "dc_roughness";
 
+/// A smooth surface below this grip holds water; at the second value it streams.
+const WET_FROM_GRIP: f32 = 0.92;
+const WET_FULL_GRIP: f32 = 0.7;
+
+/// Between these roughness values a slippery surface turns from wet to loose
+/// (grass, dirt).
+const LOOSE_FROM_ROUGHNESS: f32 = 0.3;
+const LOOSE_FULL_ROUGHNESS: f32 = 0.5;
+
 /// Time constant of the smoothed body acceleration, s. Long enough to hide
 /// the contact noise of a single physics step, short enough for a braking
 /// dive to show at once.
 const ACCEL_SMOOTHING_S: f32 = 0.08;
+
+/// What a tyre leaves behind: read by the marks, the smoke and the sound.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct TyreTrace {
+    pub touching: bool,
+    /// Contact point in the world.
+    pub point: Vector3,
+    /// How fast the tread rubs over the ground, m/s. Zero while it grips.
+    pub slide_mps: f32,
+    /// Normal load over the static load.
+    pub load: f32,
+    /// Water on the surface, 0..=1.
+    pub wet: f32,
+    /// Grass or dirt, 0..=1.
+    pub loose: f32,
+}
 
 #[derive(GodotClass)]
 #[class(init, base = RigidBody3D)]
@@ -77,6 +102,7 @@ pub struct DcCar {
     wheels: [Option<Gd<Node3D>>; WHEEL_COUNT],
     calipers: [Option<Gd<Node3D>>; WHEEL_COUNT],
     contact_shadow: Option<Gd<Node3D>>,
+    tyres: [TyreTrace; WHEEL_COUNT],
     base: Base<RigidBody3D>,
 }
 
@@ -342,6 +368,43 @@ impl DcCar {
         })
     }
 
+    /// Whether a tyre (0 to 3: front left, front right, rear left, rear right)
+    /// is on the ground.
+    #[func]
+    fn tyre_touching(&self, wheel: i64) -> bool {
+        self.tyre(wheel).touching
+    }
+
+    /// Where the tyre meets the ground, in the world.
+    #[func]
+    fn tyre_point(&self, wheel: i64) -> Vector3 {
+        self.tyre(wheel).point
+    }
+
+    /// How fast the tread rubs over the ground, m/s. Zero while it grips.
+    #[func]
+    fn tyre_slide(&self, wheel: i64) -> f64 {
+        f64::from(self.tyre(wheel).slide_mps)
+    }
+
+    /// Load on the tyre over its load at rest.
+    #[func]
+    fn tyre_load(&self, wheel: i64) -> f64 {
+        f64::from(self.tyre(wheel).load)
+    }
+
+    /// Water under the tyre, 0..1, from the surface's grip.
+    #[func]
+    fn tyre_wet(&self, wheel: i64) -> f64 {
+        f64::from(self.tyre(wheel).wet)
+    }
+
+    /// Grass or dirt under the tyre, 0..1, from the surface's roughness.
+    #[func]
+    fn tyre_loose(&self, wheel: i64) -> f64 {
+        f64::from(self.tyre(wheel).loose)
+    }
+
     /// Body acceleration in the car's frame (x right, y up, z back), m/s²,
     /// smoothed over a few steps. Hard braking reads as positive z.
     #[func]
@@ -395,6 +458,17 @@ impl DcCar {
 }
 
 impl DcCar {
+    pub fn tyres(&self) -> &[TyreTrace; WHEEL_COUNT] {
+        &self.tyres
+    }
+
+    fn tyre(&self, wheel: i64) -> TyreTrace {
+        usize::try_from(wheel)
+            .ok()
+            .and_then(|i| self.tyres.get(i).copied())
+            .unwrap_or_default()
+    }
+
     fn describe_spec(&self) -> String {
         if self.spec_path.is_empty() {
             "built-in hatch".to_owned()
@@ -460,7 +534,8 @@ impl DcCar {
         let down = -basis.col_b();
         let mut contacts = [WheelContact::AIRBORNE; WHEEL_COUNT];
         let mut roughness = (0.0, 0.0);
-        for (contact, ray) in contacts.iter_mut().zip(rays) {
+        let mut tyres = [TyreTrace::default(); WHEEL_COUNT];
+        for ((contact, tyre), ray) in contacts.iter_mut().zip(&mut tyres).zip(rays) {
             let from = transform * to_godot(ray.origin);
             let to = from + down * ray.length;
             let Some(mut query) = PhysicsRayQueryParameters3D::create(from, to) else {
@@ -476,17 +551,20 @@ impl DcCar {
             let collider = hit
                 .get("collider")
                 .and_then(|v| v.try_to::<Gd<Object>>().ok());
-            roughness.0 += collider
+            let rough = collider
                 .as_ref()
                 .map_or(0.0, |c| meta_f32(c, ROUGHNESS_META, 0.0));
+            let grip = collider
+                .as_ref()
+                .map_or(1.0, |c| meta_f32(c, GRIP_META, 1.0));
+            roughness.0 += rough;
             roughness.1 += 1.0;
+            *tyre = TyreTrace::on_ground(position, grip, rough);
             *contact = WheelContact {
                 hit: true,
                 distance: (position - from).length(),
                 velocity: to_core(to_local * point_velocity),
-                grip: collider
-                    .as_ref()
-                    .map_or(1.0, |c| meta_f32(c, GRIP_META, 1.0)),
+                grip,
             };
         }
         self.feel.update(
@@ -510,6 +588,16 @@ impl DcCar {
                 return;
             }
         };
+
+        for ((tyre, pose), wheel) in tyres
+            .iter_mut()
+            .zip(vehicle.wheel_poses())
+            .zip(vehicle.wheel_setups())
+        {
+            tyre.slide_mps = pose.slide_mps;
+            tyre.load = pose.load / wheel.static_load.max(1.0);
+        }
+        self.tyres = tyres;
 
         let mut base = self.base_mut();
         for applied in output.wheels.iter().chain(std::iter::once(&output.drag)) {
@@ -549,6 +637,24 @@ impl DcCar {
             if let Some(ground) = ground {
                 shadow.set_transform(ground);
             }
+        }
+    }
+}
+
+impl TyreTrace {
+    /// Slippery and smooth reads as wet; slippery and rough as loose ground.
+    /// Cobbles are rough but still grip, so they are neither.
+    fn on_ground(point: Vector3, grip: f32, roughness: f32) -> Self {
+        let slippery = ((WET_FROM_GRIP - grip) / (WET_FROM_GRIP - WET_FULL_GRIP)).clamp(0.0, 1.0);
+        let rough = ((roughness - LOOSE_FROM_ROUGHNESS)
+            / (LOOSE_FULL_ROUGHNESS - LOOSE_FROM_ROUGHNESS))
+            .clamp(0.0, 1.0);
+        Self {
+            touching: true,
+            point,
+            wet: slippery * (1.0 - rough),
+            loose: slippery * rough,
+            ..Self::default()
         }
     }
 }

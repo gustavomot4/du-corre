@@ -5,8 +5,10 @@
 
 mod car;
 mod input;
+mod tyre_marks;
 
 pub use car::DcCar;
+pub use tyre_marks::DcTyreMarks;
 
 use dc_core::frame::Vec3;
 use dc_core::test_drive::{StepError, TestDrive};

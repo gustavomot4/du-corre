@@ -158,6 +158,15 @@ jobs:
           grep -q '^OK: ' hud.log || { echo "hud test did not print OK"; exit 1; }
           exit "$status"
 
+      # What the tyres leave behind: smoke, marks, spray and dust.
+      - name: Tyre feedback test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/feedback.log" --script res://tests/feedback.gd || status=$?
+          cat feedback.log
+          grep -q '^OK: ' feedback.log || { echo "feedback test did not print OK"; exit 1; }
+          exit "$status"
+
       # Car body: generated mesh or placeholder, wheel arches, calipers, lamps.
       - name: Car model test
         run: |

@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" path="res://cars/test_hatch.tscn" id="2_car"]
 [ext_resource type="Script" path="res://camera/chase_camera.gd" id="3_camera"]
 [ext_resource type="PackedScene" path="res://hud/driving_hud.tscn" id="4_hud"]
-[ext_resource type="Script" path="res://feedback/rumble.gd" id="5_rumble"]
+[ext_resource type="PackedScene" path="res://feedback/car_feedback.tscn" id="5_feedback"]
 
 [node name="AvenueDrive" type="Node3D"]
 script = ExtResource("1_drive")
@@ -22,6 +22,5 @@ target_path = NodePath("../Car")
 [node name="Hud" parent="." instance=ExtResource("4_hud")]
 car_path = NodePath("../Car")
 
-[node name="Rumble" type="Node" parent="."]
-script = ExtResource("5_rumble")
+[node name="Feedback" parent="." instance=ExtResource("5_feedback")]
 car_path = NodePath("../Car")
