@@ -90,6 +90,11 @@ Um nome por conceito, em todo o código (D-031). Termo novo entra aqui antes de 
 | câmera de perseguição (3ª pessoa) | `chase_camera` | |
 | câmera de capô | `hood_camera` | |
 | câmera de dentro | `cockpit_camera` | |
+| interior do carro, cabine | `cabin` | |
+| painel do carro | `dash` | |
+| volante | `steering_wheel` | |
+| retrovisor | `mirror` | |
+| limpador de para-brisa | `wiper` | |
 | salvamento | `save` | |
 
 ## Siglas permitidas

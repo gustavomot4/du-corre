@@ -74,6 +74,8 @@ car_path = NodePath("../Car")
 [node name="Rain" type="GPUParticles3D" parent="."]
 script = ExtResource("8_rain")
 
+[node name="RainSound" type="DcRainSound" parent="."]
+
 [node name="ChaseCamera" type="Camera3D" parent="."]
 far = 5000.0
 script = ExtResource("3_camera")

@@ -1,10 +1,10 @@
-# Chase camera: three distances plus the hood view (action dc_camera), free
-# look with the right stick or the mouse (right button held), look back
-# (dc_look_back), and a dynamic follow that dives in under hard braking, pulls
-# back under acceleration, leans into corners and shakes on rough ground.
-# Presentation only: it reads the car and never feeds anything back into the
-# simulation. The per-step signals (acceleration, jolt, roughness) come from
-# DcCar in Rust; this script only blends them.
+# Chase camera: three distances plus the views mounted on the car, hood and
+# driver's seat (action dc_camera), free look with the right stick or the mouse
+# (right button held), look back (dc_look_back), and a dynamic follow that dives
+# in under hard braking, pulls back under acceleration, leans into corners and
+# shakes on rough ground. Presentation only: it reads the car and never feeds
+# anything back into the simulation. The per-step signals (acceleration, jolt,
+# roughness) come from DcCar in Rust; this script only blends them.
 extends Camera3D
 
 const G := 9.81
@@ -22,7 +22,7 @@ const SHAKE_HZ := 9.0
 
 @export var target_path: NodePath
 ## Distance and height of each chase view, in the order dc_camera cycles
-## them; the hood camera comes after the last one.
+## them; the hood and the driver's seat come after the last one.
 @export var views: Array[Vector2] = [Vector2(4.4, 1.55), Vector2(5.4, 1.9), Vector2(7.2, 2.5)]
 @export var start_view := 1
 @export var look_height := 0.88
@@ -66,6 +66,9 @@ const SHAKE_HZ := 9.0
 
 var _car: Node3D
 var _hood: Camera3D
+var _cockpit: Camera3D
+## Views that ride on the car, in the order dc_camera cycles them.
+var _mounted: Array[Camera3D] = []
 var _hood_rest := Transform3D.IDENTITY
 var _view := 0
 var _yaw := 0.0
@@ -98,6 +101,11 @@ func _ready() -> void:
 	_hood = _car.get_node_or_null("HoodCamera") as Camera3D
 	if _hood != null:
 		_hood_rest = _hood.transform
+		_mounted.append(_hood)
+	var cabin := _car.get_node_or_null("Cabin")
+	if cabin != null and bool(cabin.call("prepare")):
+		_cockpit = cabin.get("eye")
+		_mounted.append(_cockpit)
 	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_noise.frequency = 1.0
 	_yaw = _heading(_car.global_transform)
@@ -108,9 +116,10 @@ func _ready() -> void:
 	make_current()
 
 
-## Number of views dc_camera cycles through: the chase distances, then hood.
+## Number of views dc_camera cycles through: the chase distances, the hood
+## and the driver's seat.
 func view_count() -> int:
-	return views.size() + (1 if _hood != null else 0)
+	return views.size() + _mounted.size()
 
 
 func current_view() -> int:
@@ -119,14 +128,24 @@ func current_view() -> int:
 
 func set_view(index: int) -> void:
 	_view = posmod(index, view_count())
-	if _view >= views.size():
-		_hood.make_current()
+	var mount := _mount()
+	if mount != null:
+		mount.make_current()
 	else:
 		make_current()
 
 
 func is_hood_view() -> bool:
-	return _view >= views.size()
+	return _hood != null and _mount() == _hood
+
+
+func is_cockpit_view() -> bool:
+	return _cockpit != null and _mount() == _cockpit
+
+
+# The camera on the car that the current view uses, or null when chasing.
+func _mount() -> Camera3D:
+	return _mounted[_view - views.size()] if _view >= views.size() else null
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -158,9 +177,13 @@ func _process(delta: float) -> void:
 	var kmh := float(_car.call("speed_kmh"))
 	var shake := _update_dynamics(delta, kmh)
 
-	if is_hood_view() and not _looking_back:
-		_pose_hood(shake)
-		return
+	if not _looking_back:
+		if is_hood_view():
+			_pose_hood(shake)
+			return
+		if is_cockpit_view():
+			_cockpit.call("pose", _car, Vector2(_look_yaw, _look_pitch), shake, delta)
+			return
 	var target_yaw := _target_yaw(car_transform, kmh)
 	_yaw = lerp_angle(_yaw, target_yaw, 1.0 - exp(-yaw_rate * delta))
 	_pitch = lerpf(_pitch, _slope(car_transform), 1.0 - exp(-pitch_rate * delta))
@@ -172,12 +195,13 @@ func _update_look(delta: float) -> void:
 	var back := _held("dc_look_back")
 	if back != _looking_back:
 		_looking_back = back
-		# Looking back from the hood borrows the chase camera.
-		if is_hood_view():
+		# Looking back from the car borrows the chase camera.
+		var mount := _mount()
+		if mount != null:
 			if back:
 				make_current()
 			else:
-				_hood.make_current()
+				mount.make_current()
 	var stick := Vector2(
 		_axis("dc_look_left", "dc_look_right"), _axis("dc_look_up", "dc_look_down")
 	)

@@ -41,11 +41,15 @@ var _floor := 0.0
 @onready var _lights: Node3D = $StreetLights
 @onready var _beams: Node3D = $CarBeams
 @onready var _rain: GPUParticles3D = $Rain
+@onready var _rain_sound: Node = $RainSound
 @onready var _sun: DirectionalLight3D = $Sun
 @onready var _environment: Environment = $WorldEnvironment.environment
 
 
 func _ready() -> void:
+	var cabin := car.get_node("Cabin")
+	cabin.connect("occupied", func(inside: bool) -> void: _rain_sound.set("inside", inside))
+	cabin.connect("wiped", func() -> void: _rain_sound.call("wipe"))
 	if not bool(world.call("is_open")):
 		get_tree().change_scene_to_file.call_deferred(FALLBACK)
 		return
@@ -196,6 +200,7 @@ func apply_look() -> void:
 	people.set_look(night, wet)
 	_rain.emitting = weather == "wet"
 	_rain.visible = _rain.emitting
+	_rain_sound.set("rain", 1.0 if _rain.emitting else 0.0)
 	if props != null:
 		(props.get("glass") as ShaderMaterial).set_shader_parameter("power", 9.0 if night else 0.0)
 	var body := car.get_node("Body")

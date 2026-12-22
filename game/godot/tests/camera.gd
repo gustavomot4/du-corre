@@ -95,14 +95,15 @@ func _physics_process(_delta: float) -> bool:
 
 func _check_views() -> bool:
 	var count: int = _camera.call("view_count")
-	_camera.call("set_view", count - 1)
+	# The driver's seat, when there is one, comes after the hood: tests/cabin.gd.
+	_camera.call("set_view", 3)
 	var hood_current := _car.get_node("HoodCamera") as Camera3D
 	if not (_camera.call("is_hood_view") and hood_current.current):
-		_fail("the last view should be the hood camera")
+		_fail("the hood should come after the three chase views")
 	_camera.call("set_view", count)
 	if int(_camera.call("current_view")) != 0 or not _camera.current:
 		_fail("dc_camera should wrap back to the first chase view")
-	_report.append("  %d vistas: três distâncias e capô" % count)
+	_report.append("  %d vistas: três distâncias e as que andam no carro" % count)
 	for line in _report:
 		print(line)
 	_finish("")

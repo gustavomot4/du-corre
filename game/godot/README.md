@@ -2,7 +2,7 @@
 
 Projeto principal do jogo em Godot 4.8 (Forward+). A lógica fica em Rust, em `game/crates/`. Esta pasta guarda cenas, shaders e interface. A biblioteca Rust entra pelo [dc.gdextension](dc.gdextension), que aponta para `../target/debug` ou `../target/release` (D-039).
 
-## Estado: fases 1 e 2 prontas, garagem em teste
+## Estado: fases 1 e 2 prontas, garagem e interior em teste
 
 A [cena principal](menu/title.tscn) é a tela inicial. Atrás do menu está a [cidade](world/paulista.tscn), já carregada, com o carro do jogador parado na rua. BORA começa a dirigir ali mesmo. Sem o mapa gerado, o fundo é o circuito. O mapa sai do [osm-import](../../tools/osm-import/README.md).
 
@@ -12,13 +12,13 @@ O [circuito de teste](tracks/circuit.tscn) tem 1,6 km e é montado em tempo de c
 
 O [hatch de teste](cars/test_hatch.tscn) é um `DcCar`, nó em Rust que lança um raio por roda, lê o `dc_grip` e o `dc_roughness` do piso atingido, entrega o contato ao modelo da `dc-vehicle` e aplica as forças no corpo rígido do Jolt a 120 Hz. Pneus, rodas e transmissão rodam em 4 subpassos (480 Hz). Os gatilhos analógicos têm zona morta curta (5 %) e curva progressiva (suave no início, forte ao fim), com corte suave de motor ao sobrepor freio e acelerador em velocidade. A ficha do carro está em [hatch.toml](../data/cars/hatch.toml), o tema visual Vão em [vao_theme.tres](shared/theme/vao_theme.tres) e o painel em [driving_hud.tscn](hud/driving_hud.tscn), com três visuais de velocímetro e de mapa (D-043). O Copo é o padrão.
 
-A carroceria é a malha de pista do Hatch 03 (D-044), montada na carga por [car_model.gd](cars/car_model.gd), que também cuida da pintura e das luzes. A malha é saída de gerador e fica fora do git. Gere uma vez, na raiz do repositório, com Node:
+A carroceria é a malha de pista do Hatch 03 (D-044), montada na carga por [car_model.gd](cars/car_model.gd), que também cuida da pintura e das luzes. A malha é saída de gerador e fica fora do git. O mesmo comando gera o interior, usado por [cabin.gd](cars/cabin/cabin.gd) na câmera de dentro. Gere uma vez, na raiz do repositório, com Node:
 
 ```powershell
 node art/cars/hatch-v3/road.cjs
 ```
 
-Sem ela, o carro abre com uma carroceria provisória de caixas e dirige igual. Os nós `Body`, `WheelFL`, `WheelFR`, `WheelRL`, `WheelRR` e `HoodCamera` são o contrato com a ponte e com a bancada V08.
+Sem ela, o carro abre com uma carroceria provisória de caixas e dirige igual, sem a vista de dentro. Os nós `Body`, `WheelFL`, `WheelFR`, `WheelRL`, `WheelRR` e `HoodCamera` são o contrato com a ponte e com a bancada V08.
 
 | Comando | Teclado | Controle |
 |---|---|---|
@@ -28,7 +28,7 @@ Sem ela, o carro abre com uma carroceria provisória de caixas e dirige igual. O
 | Freio de mão | Espaço | A |
 | Marcha acima e abaixo | E e Q | RB e LB |
 | Câmbio manual ou automático | M | X |
-| Trocar a câmera: perto, média, longe e capô | C | Y |
+| Trocar a câmera: perto, média, longe, capô e dentro | C | Y |
 | Olhar em volta (volta sozinha ao soltar) | botão direito do mouse segurado | analógico direito |
 | Olhar para trás | B | clicar o analógico direito |
 | Endireitar o carro | R | Back |
@@ -70,6 +70,10 @@ godot --headless --path godot --fixed-fps 120 --script res://tests/hud.gd
 
 ```powershell
 godot --headless --path godot --fixed-fps 120 --script res://tests/car_model.gd
+```
+
+```powershell
+godot --headless --path godot --fixed-fps 120 --script res://tests/cabin.gd
 ```
 
 ```powershell

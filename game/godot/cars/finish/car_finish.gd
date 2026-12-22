@@ -41,6 +41,10 @@ func bind(root: Node) -> bool:
 	return _palette.has_all(["pintura", "vidroEscuro", "trim", "pneu"] + LAMPS.keys())
 
 
+func material(key: String) -> Material:
+	return _palette.get(ALIASES.get(key, key))
+
+
 ## `wetness` and `dirt` go from 0 to 1.
 func paint(color: Color, wetness: float, dirt: float) -> void:
 	for key: String in FINISHES:

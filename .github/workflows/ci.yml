@@ -166,6 +166,16 @@ jobs:
           grep -q '^OK: ' camera.log || { echo "camera test did not print OK"; exit 1; }
           exit "$status"
 
+      # The driver's seat: dials, wheel, levers, mirrors and wipers.
+      - name: Cabin test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/cabin.log" --script res://tests/cabin.gd || status=$?
+          cat cabin.log
+          grep -q '^OK: ' cabin.log || { echo "cabin test did not print OK"; exit 1; }
+          grep -q 'limpadores' cabin.log || { echo "the generated cabin was not used"; exit 1; }
+          exit "$status"
+
       # HUD: default look, every gauge and map pair, pause menu, settings file.
       - name: HUD test
         run: |

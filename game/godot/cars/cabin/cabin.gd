@@ -1,0 +1,420 @@
+# The inside of the car, seen from the driver's seat: dials that work, a
+# steering wheel, levers, mirrors and wipers. The mesh is generator output
+# (art/cars/hatch-v3/cabin.cjs), outside git; without it there is simply no
+# inside view. Everything here only shows what DcCar reports.
+#
+# While the driver's eyes are the current camera the painted body is hidden,
+# because it is a closed shell. The mesh brings its own bonnet and mirrors.
+extends Node3D
+
+## The player sat down in the driver's seat or left it.
+signal occupied(inside: bool)
+## The wipers start a stroke, up or down.
+signal wiped
+
+enum Kind { PLASTIC, FABRIC, FELT, SMOOTH, METAL, LAMP, DIAL }
+
+const DashPrints := preload("res://cars/cabin/dash_prints.gd")
+const RearView := preload("res://cars/cabin/rear_view.gd")
+const CockpitCamera := preload("res://cars/cabin/cockpit_camera.gd")
+const Vao := preload("res://shared/ui/vao.gd")
+const SURFACE := preload("res://cars/cabin/cabin.gdshader")
+const GLASS := preload("res://cars/cabin/windshield.gdshader")
+const MIRROR := preload("res://cars/cabin/mirror.gdshader")
+## Only cameras inside the car see this layer; the mirrors leave it out.
+const LAYER := 1 << 4
+
+## Kind of each material the generator names; the colour comes with the mesh.
+const SURFACES := {
+	"dash": Kind.PLASTIC,
+	"panel": Kind.PLASTIC,
+	"trim": Kind.PLASTIC,
+	"vinyl": Kind.PLASTIC,
+	"rubber": Kind.PLASTIC,
+	"leather": Kind.PLASTIC,
+	"fabric": Kind.FABRIC,
+	"strap": Kind.FELT,
+	"lining": Kind.FELT,
+	"carpet": Kind.FELT,
+	"ribbon": Kind.FELT,
+	"black": Kind.SMOOTH,
+	"gloss": Kind.SMOOTH,
+	"chrome": Kind.METAL,
+	"mark": Kind.LAMP,
+	"alert": Kind.LAMP,
+}
+## Shared with the painted body, so the bonnet follows its colour and rain.
+const BODY_FINISH := {"pintura": "pintura", "trimOutside": "trim"}
+const WINDOWS := {"glassFront": 0, "glassSide": 1, "glassRear": 2}
+const MOVING := ["SteeringWheel", "GearLever", "Handbrake", "Ribbon"]
+
+const STEERING_RATIO := 13.0
+const STEERING_SOFT_LIMIT := deg_to_rad(330.0)
+## Where the lever leans in each gear: across and along the car, radians.
+const GATE := Vector2(0.17, 0.2)
+const HANDBRAKE_UP := deg_to_rad(24.0)
+const NEEDLE_RATE := 14.0
+const LEVER_RATE := 11.0
+
+const RIBBON_M := 0.11
+const RIBBON_DAMPING := 1.7
+const GRAVITY := 9.81
+
+const STROKE_S := 0.62
+const STROKE_RAD := 1.72
+## Seconds between wipes in light and in heavy rain.
+const WIPE_EVERY_S := Vector2(5.0, 1.9)
+## Wetness from which water is falling and not only lying on the road.
+const RAIN_FROM := 0.6
+
+## Where to look for the mesh, in order: the game folder and the avenue copy.
+@export var model_paths: PackedStringArray = [
+	"res://../../generated/lab/hatch-cabin.glb",
+	"res://../../lab/hatch-cabin.glb",
+]
+
+## The driver's eyes, or null without the mesh.
+var eye: CockpitCamera
+
+var _car: Node3D
+var _body: Node3D
+var _model: Node3D
+var _surfaces: Array[ShaderMaterial] = []
+var _panes: Array[ShaderMaterial] = []
+var _mirrors: Array[ShaderMaterial] = []
+var _parts := {}
+var _wipers: Array[Node3D] = []
+var _rear_view: RearView
+var _rests := {}
+var _speed_needle: Node3D
+var _rpm_needle: Node3D
+var _gear_text: Label3D
+var _trip_text: Label3D
+var _brake_text: Label3D
+var _inside := false
+var _backlight := -1.0
+var _steer := 0.0
+var _gate := Vector2.ZERO
+var _lever := 0.0
+var _swing := Vector2.ZERO
+var _swing_speed := Vector2.ZERO
+var _clock := 0.0
+var _wipe := 0.0
+var _trip_m := 0.0
+
+
+func _ready() -> void:
+	_car = get_parent() as Node3D
+	_body = _car.get_node_or_null("Body") as Node3D
+	visible = false
+	set_process(false)
+
+
+## Builds the cabin the first time. False when there is no mesh for it.
+func prepare() -> bool:
+	if eye != null:
+		return true
+	_model = _load_model()
+	if _model == null:
+		return false
+	add_child(_model)
+	_dress()
+	_fit_mirrors()
+	_fit_dials()
+	for part: String in MOVING:
+		_loosen(_model.get_node(part))
+	for side: String in ["WiperL", "WiperR"]:
+		var wiper := _model.get_node(side) as Node3D
+		_loosen(wiper)
+		_wipers.append(wiper)
+	eye = CockpitCamera.new()
+	eye.name = "CockpitCamera"
+	eye.position = (_model.get_node("DriverEye") as Node3D).position
+	add_child(eye)
+	set_process(true)
+	return true
+
+
+## True while the player looks out from the driver's seat.
+func is_occupied() -> bool:
+	return _inside
+
+
+func _process(delta: float) -> void:
+	if eye.current != _inside:
+		_set_inside(eye.current)
+	_trip_m += absf(float(_car.call("speed_kmh"))) / 3.6 * delta
+	if not _inside:
+		return
+	_clock = fposmod(_clock + delta, 3600.0)
+	_move_controls(delta)
+	_move_dials(delta)
+	_swing_ribbon(delta)
+	_run_wipers(delta)
+	_light_up()
+	_rear_view.refresh(delta)
+
+
+func _set_inside(value: bool) -> void:
+	_inside = value
+	visible = value
+	if _body != null:
+		_body.visible = not value
+	if not value:
+		_rear_view.stop()
+	occupied.emit(value)
+
+
+func _load_model() -> Node3D:
+	for path in model_paths:
+		var full := ProjectSettings.globalize_path(path)
+		if not FileAccess.file_exists(full):
+			continue
+		var document := GLTFDocument.new()
+		var state := GLTFState.new()
+		if document.append_from_file(full, state) == OK:
+			return document.generate_scene(state) as Node3D
+		push_warning("Cabin: could not read %s" % full)
+	return null
+
+
+func _dress() -> void:
+	var made := {}
+	for mesh: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		mesh.layers = LAYER
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var original := mesh.mesh.surface_get_material(0) as StandardMaterial3D
+		var key := original.resource_name
+		if not made.has(key):
+			made[key] = _material(key, original)
+		mesh.material_override = made[key]
+
+
+func _material(key: String, original: StandardMaterial3D) -> Material:
+	if BODY_FINISH.has(key):
+		var painted: Material = null
+		if _body != null and _body.has_method("finish_material"):
+			painted = _body.call("finish_material", BODY_FINISH[key])
+		return painted if painted != null else original
+	var material := ShaderMaterial.new()
+	if WINDOWS.has(key):
+		material.shader = GLASS
+		material.set_shader_parameter("window", WINDOWS[key])
+		_panes.append(material)
+	elif SURFACES.has(key):
+		_paint(material, SURFACES[key], original.albedo_color)
+	else:
+		return original
+	return material
+
+
+func _paint(material: ShaderMaterial, kind: Kind, color: Color) -> void:
+	material.shader = SURFACE
+	material.set_shader_parameter("kind", kind)
+	material.set_shader_parameter("base", color)
+	_surfaces.append(material)
+
+
+func _fit_mirrors() -> void:
+	_rear_view = RearView.new()
+	_rear_view.hidden_layers = LAYER
+	_rear_view.watch_from(_car)
+	add_child(_rear_view)
+	for mirror: String in ["MirrorInner", "MirrorLeft", "MirrorRight"]:
+		var holder := _model.get_node(mirror) as Node3D
+		var material := ShaderMaterial.new()
+		material.shader = MIRROR
+		material.set_shader_parameter("rear_view", _rear_view.get_texture())
+		material.set_shader_parameter("opening_tan", RearView.opening_tan())
+		material.set_shader_parameter("pivot", holder.position)
+		material.set_shader_parameter("stance", holder.basis)
+		material.set_shader_parameter("inside", mirror == "MirrorInner")
+		for glass: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
+			glass.material_override = material
+		_mirrors.append(material)
+
+
+func _fit_dials() -> void:
+	var cluster := _model.get_node("Cluster") as Node3D
+	var radio := _model.get_node("Radio") as Node3D
+	var face := _print(cluster, DashPrints.FACE, DashPrints.face_region())
+	face.set_shader_parameter("print_arched", true)
+	var display := _print(radio, DashPrints.RADIO, DashPrints.radio_region())
+	var prints := DashPrints.new()
+	prints.drawn.connect(
+		func(picture: Texture2D) -> void:
+			face.set_shader_parameter("print_map", picture)
+			display.set_shader_parameter("print_map", picture)
+	)
+	add_child(prints)
+	_speed_needle = _needle(cluster, DashPrints.SPEED_AT)
+	_rpm_needle = _needle(cluster, DashPrints.RPM_AT)
+	_gear_text = _label(cluster, Vector2(0, 0.012), 72, Vao.INK)
+	_trip_text = _label(cluster, DashPrints.SPEED_AT + Vector2(0, -0.0335), 24, Vao.MUTED)
+	_brake_text = _label(cluster, Vector2(0, -0.026), 34, Vao.HOT)
+	_brake_text.text = "(!)"
+
+
+func _print(holder: Node3D, size: Vector2, region: Vector4) -> ShaderMaterial:
+	var quad := QuadMesh.new()
+	quad.size = size
+	var material := ShaderMaterial.new()
+	_paint(material, Kind.DIAL, Color.BLACK)
+	material.set_shader_parameter("print_region", region)
+	_attach(holder, quad, material, Vector3.ZERO)
+	return material
+
+
+func _needle(cluster: Node3D, at: Vector2) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.position = Vector3(at.x, at.y, 0.003)
+	cluster.add_child(pivot)
+	var blade := PrismMesh.new()
+	blade.size = Vector3(0.0034, 0.05, 0.001)
+	_attach(pivot, blade, _lamp(Vao.HOT, 0.9), Vector3(0, 0.019, 0))
+	var cap := CylinderMesh.new()
+	cap.top_radius = 0.0052
+	cap.bottom_radius = 0.0064
+	cap.height = 0.004
+	cap.radial_segments = 24
+	var knob := ShaderMaterial.new()
+	_paint(knob, Kind.SMOOTH, Color("111214"))
+	_attach(pivot, cap, knob, Vector3(0, 0, 0.002)).rotation.x = PI * 0.5
+	_loosen(pivot)
+	return pivot
+
+
+func _lamp(color: Color, glow: float) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	_paint(material, Kind.LAMP, color)
+	material.set_shader_parameter("glow", glow)
+	return material
+
+
+func _attach(holder: Node3D, mesh: Mesh, material: Material, at: Vector3) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = material
+	node.layers = LAYER
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.position = at
+	holder.add_child(node)
+	return node
+
+
+func _label(holder: Node3D, at: Vector2, size: int, color: Color) -> Label3D:
+	var label := Label3D.new()
+	label.font = Vao.font()
+	label.font_size = size
+	label.pixel_size = 0.00028
+	label.outline_size = 0
+	label.modulate = color
+	label.layers = LAYER
+	label.position = Vector3(at.x, at.y, 0.0012)
+	holder.add_child(label)
+	return label
+
+
+# Moved by hand every frame, so the engine must not smooth it a second time.
+func _loosen(part: Node3D) -> void:
+	part.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_rests[part] = part.transform
+	_parts[String(part.name)] = part
+	_place(part, Basis.IDENTITY)
+
+
+# Turns a part about its own pivot and tells its material where it is.
+func _place(part: Node3D, turn: Basis) -> void:
+	var rest: Transform3D = _rests[part]
+	part.transform = Transform3D(rest.basis * turn, rest.origin)
+	var in_car := part.transform
+	var above := part.get_parent() as Node3D
+	while above != null and above != _model:
+		in_car = above.transform * in_car
+		above = above.get_parent() as Node3D
+	var q := in_car.basis.get_rotation_quaternion()
+	for mesh: Node in part.get_children():
+		if mesh is GeometryInstance3D:
+			var shape := mesh as GeometryInstance3D
+			shape.set_instance_shader_parameter("turn", Vector4(q.x, q.y, q.z, q.w))
+			shape.set_instance_shader_parameter("pivot", in_car.origin)
+
+
+func _move_controls(delta: float) -> void:
+	var wheels := float(_car.call("steer_angle")) * STEERING_RATIO
+	var wanted := STEERING_SOFT_LIMIT * tanh(wheels / STEERING_SOFT_LIMIT)
+	_steer = lerpf(_steer, wanted, 1.0 - exp(-LEVER_RATE * delta))
+	_place(_parts["SteeringWheel"], Basis(Vector3.BACK, _steer))
+
+	var gear := int(_car.call("gear"))
+	var gate := Vector2.ZERO
+	if gear != 0:
+		# 1 and 2 on the left, 5 and reverse on the right, odd gears forward.
+		var slot := 6 if gear < 0 else gear
+		var column := floorf((slot - 1) / 2.0) - 1.0
+		gate = Vector2(column, -1.0 if slot % 2 == 1 else 1.0) * GATE
+	_gate = _gate.lerp(gate, 1.0 - exp(-LEVER_RATE * delta))
+	_place(_parts["GearLever"], Basis.from_euler(Vector3(_gate.y, 0.0, -_gate.x)))
+
+	_lever = lerpf(_lever, float(_car.call("handbrake_lever")), 1.0 - exp(-LEVER_RATE * delta))
+	_place(_parts["Handbrake"], Basis(Vector3.RIGHT, _lever * HANDBRAKE_UP))
+
+
+func _move_dials(delta: float) -> void:
+	var k := 1.0 - exp(-NEEDLE_RATE * delta)
+	var speed := absf(float(_car.call("speed_kmh"))) / DashPrints.TOP_KMH
+	var rpm := maxf(float(_car.call("rpm")), 0.0) / DashPrints.TOP_RPM
+	for pair: Array in [[_speed_needle, speed], [_rpm_needle, rpm]]:
+		var needle: Node3D = pair[0]
+		needle.rotation.z = lerpf(needle.rotation.z, DashPrints.needle_turn(pair[1]), k)
+	_gear_text.text = String(_car.call("gear_label"))
+	_trip_text.text = ("%05.1f" % (_trip_m / 1000.0)).replace(".", ",")
+	_brake_text.visible = _lever > 0.12
+
+
+# A pendulum on the mirror: the car's push swings it, gravity brings it back.
+func _swing_ribbon(delta: float) -> void:
+	var push: Vector3 = _car.call("acceleration")
+	var step := minf(delta, 0.05) * 0.5
+	for i in 2:
+		var pull := Vector2(-push.x, -push.z) / RIBBON_M - _swing * GRAVITY / RIBBON_M
+		_swing_speed += (pull * 0.6 - _swing_speed * RIBBON_DAMPING) * step
+		_swing = (_swing + _swing_speed * step).limit_length(1.1)
+	_place(_parts["Ribbon"], Basis.from_euler(Vector3(-_swing.y, 0.0, _swing.x)))
+
+
+func _run_wipers(delta: float) -> void:
+	var water := float(_body.get("wetness")) if _body != null and "wetness" in _body else 0.0
+	var rain := clampf((water - RAIN_FROM) / (1.0 - RAIN_FROM), 0.0, 1.0)
+	var every := lerpf(WIPE_EVERY_S.x, WIPE_EVERY_S.y, rain)
+	var wiping := rain > 0.0
+	# A stroke under way finishes before the blades rest.
+	if wiping or _wipe > 0.0 and _wipe < 2.0 * STROKE_S:
+		var before := _wipe
+		_wipe = fposmod(_wipe + delta, every)
+		if before == 0.0 or _wipe < before or before < STROKE_S and _wipe >= STROKE_S:
+			wiped.emit()
+	else:
+		_wipe = 0.0
+	var share := clampf(_wipe / STROKE_S, 0.0, 2.0)
+	var angle := STROKE_RAD * 0.5 * (1.0 - cos(PI * share))
+	for wiper in _wipers:
+		_place(wiper, Basis(Vector3.BACK, angle))
+	var airflow := clampf(absf(float(_car.call("speed_kmh"))) / 110.0, 0.0, 1.0)
+	for pane in _panes:
+		pane.set_shader_parameter("rain", rain)
+		pane.set_shader_parameter("clock_s", _clock)
+		pane.set_shader_parameter("airflow", airflow)
+		pane.set_shader_parameter("wiping", wiping)
+		pane.set_shader_parameter("stroke", Vector4(STROKE_RAD, STROKE_S, every, _wipe))
+
+
+func _light_up() -> void:
+	var lit := 1.0 if _body != null and bool(_body.get("running_lights")) else 0.15
+	if is_equal_approx(lit, _backlight):
+		return
+	_backlight = lit
+	for material in _surfaces:
+		material.set_shader_parameter("backlight", lit)
+	for material in _mirrors:
+		material.set_shader_parameter("powered", 1.0)

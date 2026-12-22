@@ -29,10 +29,12 @@ const PLATE_COLOR := Color("ebf2fb")
 ## Headlights and tail lamps.
 @export var running_lights := false
 
+## Water on the car, 0 to 1. Set it with set_weather().
+var wetness := 0.0
+
 var _car: Node3D
 var _finish: Finish
 var _lamp_state := []
-var _wetness := 0.0
 var _dirt := 0.0
 var _wheel_style := ""
 var _exhaust: MeshInstance3D
@@ -61,9 +63,9 @@ func has_model() -> bool:
 	return _finish != null
 
 
-## `wetness` and `dirt` go from 0 to 1.
-func set_weather(wetness: float, dirt: float) -> void:
-	_wetness = wetness
+## Both go from 0 to 1.
+func set_weather(water: float, dirt: float) -> void:
+	wetness = water
 	_dirt = dirt
 	if _finish != null:
 		_finish.paint(color, wetness, dirt)
@@ -72,11 +74,16 @@ func set_weather(wetness: float, dirt: float) -> void:
 ## Shows the paint and the parts of a `DcGarage.look()`.
 func dress(look: Dictionary) -> void:
 	color = look.get("color", color)
-	set_weather(_wetness, _dirt)
+	set_weather(wetness, _dirt)
 	if _finish == null:
 		return
 	_set_wheels(look.get("wheels", ""))
 	_exhaust.mesh = PartMeshes.exhaust(look.get("exhaust", ""))
+
+
+## A material of the painted body, by the name the generator gives it.
+func finish_material(key: String) -> Material:
+	return _finish.material(key) if _finish != null else null
 
 
 func _set_wheels(style: String) -> void:

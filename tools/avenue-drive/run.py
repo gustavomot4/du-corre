@@ -34,7 +34,7 @@ DIAGNOSTIC_SWITCHES = (
 )
 
 GAME_FOLDERS = ("camera", "cars", "feedback", "hud", "menu", "shared")
-GAME_SUFFIXES = (".gd", ".tscn", ".tres", ".gdshader")
+GAME_SUFFIXES = (".gd", ".tscn", ".tres", ".gdshader", ".gdshaderinc")
 
 ADAPTER_FILES = (
     "avenue_colliders.gd",

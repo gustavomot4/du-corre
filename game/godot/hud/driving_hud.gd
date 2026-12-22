@@ -30,6 +30,8 @@ var gauge: Gauge
 var map: StreetMap
 
 var _car: Node3D
+## The inside of the car, with dials of its own; null when it has none.
+var _cabin: Node
 var _settings: RefCounted
 var _state := DriveState.new()
 var _streets: Array = []
@@ -50,6 +52,7 @@ func _ready() -> void:
 		push_error("driving_hud: car_path does not point at the car")
 		set_process(false)
 		return
+	_cabin = _car.get_node_or_null("Cabin")
 	$PauseMenu.set("car", _car)
 	_settings = GameSettings.shared()
 	_settings.connect("changed", _on_setting_changed)
@@ -68,6 +71,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_state.read(_car, 0.0 if get_tree().paused else delta)
 	gauge.show_state(_state)
+	# From the driver's seat the dashboard does the job.
+	gauge.visible = _cabin == null or not bool(_cabin.call("is_occupied"))
 	if map != null:
 		map.follow(_car)
 	if _notice_left > 0.0:

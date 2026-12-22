@@ -70,17 +70,24 @@ class AvenueDriveLauncherTests(unittest.TestCase):
         # The HUD loads its looks, shaders and menu by path, so all must be there.
         for name in ("hud/gauges/cup_gauge.gd", "hud/map/streets.gdshader", "menu/pause_menu.tscn"):
             self.assertIn(name, copied)
+        for name in ("cars/cabin/cabin.gd", "cars/cabin/window_light.gdshaderinc"):
+            self.assertIn(name, copied)
         ext_list = (RUN.PROJECT / ".godot/extension_list.cfg").read_text(encoding="utf-8")
         self.assertEqual(ext_list.strip(), "res://dc.gdextension")
 
     def test_car_model_paths_agree(self) -> None:
         # The generator, this launcher and the game must name the same file.
         relative = RUN.CAR_MODEL.relative_to(RUN.ROOT).as_posix()
-        self.assertIn(relative, RUN.CAR_GENERATOR.read_text(encoding="utf-8"))
-        script = (RUN.GODOT_GAME / "cars/car_model.gd").read_text(encoding="utf-8")
-        self.assertIn(f"res://../../{relative}", script)
-        from_project = RUN.CAR_MODEL.relative_to(RUN.ROOT / "generated").as_posix()
-        self.assertIn(f"res://../../{from_project}", script)
+        folder, name = relative.rsplit("/", 1)
+        generator = RUN.CAR_GENERATOR.read_text(encoding="utf-8")
+        self.assertIn(f'"../../../{folder}"', generator)
+        from_project = folder.removeprefix("generated/")
+        scripts = {"cars/car_model.gd": name, "cars/cabin/cabin.gd": "hatch-cabin.glb"}
+        for path, model in scripts.items():
+            self.assertIn(f'"{model}"', generator)
+            script = (RUN.GODOT_GAME / path).read_text(encoding="utf-8")
+            self.assertIn(f"res://../../{folder}/{model}", script)
+            self.assertIn(f"res://../../{from_project}/{model}", script)
 
     def test_check_smoke_output_rejects_script_errors_and_missing_marker(self) -> None:
         self.assertTrue(RUN.check_smoke_output(0, "OK: Paulista avenue drive (max 50.0 km/h)\n", ""))
