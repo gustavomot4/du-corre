@@ -230,6 +230,31 @@ fn one_shots_start_and_end_in_silence() {
 }
 
 #[test]
+fn what_flies_makes_its_own_noise() {
+    use dc_audio::{Knock, knock};
+    let all = [
+        Knock::Bin,
+        Knock::Bags,
+        Knock::Sign,
+        Knock::Phone,
+        Knock::Cone,
+    ];
+    let shots = all.map(|what| knock(what, 1));
+    for (what, shot) in all.iter().zip(&shots) {
+        let peak = shot.iter().map(|s| s.unsigned_abs()).max().unwrap_or(0);
+        assert!((3_000..=PEAK).contains(&peak), "{what:?}: peak {peak}");
+        assert!(shot[0].unsigned_abs() < peak / 20, "{what:?} clicks");
+        let tail = &shot[shot.len() - 50..];
+        assert!(
+            tail.iter().all(|s| s.unsigned_abs() < peak / 50),
+            "{what:?} is cut short"
+        );
+        assert_eq!(&knock(*what, 1), shot);
+    }
+    assert!((1..5).all(|i| shots[i] != shots[0]));
+}
+
+#[test]
 fn a_seed_always_gives_the_same_sound() {
     assert_eq!(engine_layers(&hatch()), engine());
     assert_eq!(&dc_audio::tyre_squeal(1), surface("squeal"));

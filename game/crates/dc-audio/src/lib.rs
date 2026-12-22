@@ -18,7 +18,7 @@ mod rolling;
 mod tyre;
 
 pub use engine::{EngineLayer, EngineVoice, LayerMix, engine_layers, mix_engine};
-pub use oneshot::{impact, shift_clunk};
+pub use oneshot::{Knock, impact, knock, shift_clunk};
 pub use rain::{WIPE_S, rain_roof, rain_street, wiper_stroke};
 pub use rolling::{COBBLE_ROLL_MPS, ROAD_ROLL_MPS, WIND_MPS, cobble_roll, road_roll, wind};
 pub use tyre::{tyre_scrub, tyre_squeal};

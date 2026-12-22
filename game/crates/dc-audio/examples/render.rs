@@ -58,6 +58,16 @@ fn main() -> io::Result<()> {
     }
     save(&folder.join("shift_clunk.wav"), &clunk)?;
     save(&folder.join("impact.wav"), &hit)?;
+    for what in [
+        dc_audio::Knock::Bin,
+        dc_audio::Knock::Bags,
+        dc_audio::Knock::Sign,
+        dc_audio::Knock::Phone,
+        dc_audio::Knock::Cone,
+    ] {
+        let name = format!("knock_{what:?}.wav").to_lowercase();
+        save(&folder.join(name), &dc_audio::knock(what, 1))?;
+    }
     println!(
         "{} engine layers in {engine_ms:.0} ms, everything in {total_ms:.0} ms, {:.2} MB",
         layers.len(),
