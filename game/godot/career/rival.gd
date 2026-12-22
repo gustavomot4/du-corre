@@ -54,6 +54,7 @@ func setup(race: Dictionary, world: Node3D, night: bool, wet: float, grip: float
 	car.remove_child(cabin)
 	cabin.free()
 	add_child(car)
+	world.call("strikes", car)
 	car.call("wear", garage)
 	var body := car.get_node("Body")
 	body.call("dress", garage.call("look"))

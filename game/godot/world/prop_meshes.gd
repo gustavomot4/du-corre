@@ -1,9 +1,12 @@
 # Builds the meshes repeated all over the map: trees, street lamps, traffic
-# lights, poles and bus stops. The order and the meaning of -Z follow
-# dc_world::PropKind. Trees grow like the ones in art/lab/canopy.gd, thinned to
-# one mesh each because the city shows hundreds at a time.
+# lights, poles, bus stops and, from thing_meshes.gd, what cars knock over. The
+# order and the meaning of -Z follow dc_world::PropKind. Trees grow like the
+# ones in art/lab/canopy.gd, thinned to one mesh each because the city shows
+# hundreds at a time.
 extends RefCounted
 
+const MeshTools := preload("res://world/mesh_tools.gd")
+const ThingMeshes := preload("res://world/thing_meshes.gd")
 const VARIANTS := 3
 const LAMP_HEIGHT := 8.2
 const LAMP_ARM := 1.8
@@ -45,22 +48,23 @@ func all() -> Array[Mesh]:
 	for single: Mesh in [_street_light(), _traffic_light(), _pole(), _bus_stop(), _downlight()]:
 		for i in VARIANTS:
 			out.append(single)
+	out.append_array(ThingMeshes.new().all())
 	return out
 
 
 func _tree(id: int) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 71 + id * 13
-	var wood := _tool()
-	var crown := _tool()
+	var wood := MeshTools.begin()
+	var crown := MeshTools.begin()
 	var height := 7.4 + id * 0.9
 	var lean := Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
 	var fork := Vector3(0, 2.7 + id * 0.3, 0) + lean
 	# The foot flares out, and starts below the ground for sloping streets.
-	_tube(wood, Vector3(0, -0.35, 0), Vector3(0, 0.05, 0), 0.42, 0.31, 10)
-	_tube(wood, Vector3(0, 0.05, 0), Vector3(0, 0.4, 0) + fork * 0.03, 0.31, 0.2, 10)
-	_tube(wood, Vector3(0, 0.4, 0) + fork * 0.03, fork * 0.5, 0.2, 0.15, 10)
-	_tube(wood, fork * 0.5, fork, 0.15, 0.125, 8)
+	MeshTools.tube(wood, Vector3(0, -0.35, 0), Vector3(0, 0.05, 0), 0.42, 0.31, 10)
+	MeshTools.tube(wood, Vector3(0, 0.05, 0), Vector3(0, 0.4, 0) + fork * 0.03, 0.31, 0.2, 10)
+	MeshTools.tube(wood, Vector3(0, 0.4, 0) + fork * 0.03, fork * 0.5, 0.2, 0.15, 10)
+	MeshTools.tube(wood, fork * 0.5, fork, 0.15, 0.125, 8)
 	var tips: Array[Vector3] = []
 	var limbs := 7
 	for i in limbs:
@@ -71,8 +75,8 @@ func _tree(id: int) -> Mesh:
 		if i == limbs - 1:
 			tip = Vector3(lean.x, height + 0.4, lean.z)
 		var elbow := fork.lerp(tip, 0.5) + Vector3(0, -0.25, 0)
-		_tube(wood, fork, elbow, 0.08, 0.05, 5)
-		_tube(wood, elbow, tip, 0.05, 0.015, 5)
+		MeshTools.tube(wood, fork, elbow, 0.08, 0.05, 5)
+		MeshTools.tube(wood, elbow, tip, 0.05, 0.015, 5)
 		tips.append(tip)
 		tips.append(
 			elbow.lerp(tip, 0.55) + Vector3(rng.randfn(), rng.randfn() * 0.4, rng.randfn()) * 0.5
@@ -98,131 +102,92 @@ func _tree(id: int) -> Mesh:
 			(at - fork).normalized()
 		)
 	var mesh := ArrayMesh.new()
-	_add(mesh, wood, bark)
-	_add(mesh, crown, leaves)
+	MeshTools.add(mesh, wood, bark)
+	MeshTools.add(mesh, crown, leaves)
 	# The square of soil left open in the sidewalk.
-	var pit := _tool()
-	_box(pit, Vector3(0, -0.13, 0), Vector3(1.1, 0.3, 1.1))
-	_add(mesh, pit, _soil)
+	var pit := MeshTools.begin()
+	MeshTools.box(pit, Vector3(0, -0.13, 0), Vector3(1.1, 0.3, 1.1))
+	MeshTools.add(mesh, pit, _soil)
 	return mesh
 
 
 func _street_light() -> Mesh:
-	var post := _tool()
-	var lit := _tool()
+	var post := MeshTools.begin()
+	var lit := MeshTools.begin()
 	var top := Vector3(0, LAMP_HEIGHT + 0.1, 0)
-	_tube(post, Vector3.ZERO, Vector3(0, 0.9, 0), 0.105, 0.1, 8)
-	_tube(post, Vector3(0, 0.9, 0), Vector3(0, LAMP_HEIGHT - 0.6, 0), 0.08, 0.055, 8)
-	_tube(post, Vector3(0, LAMP_HEIGHT - 0.6, 0), top + Vector3(0, 0, -0.5), 0.05, 0.04, 6)
-	_tube(post, top + Vector3(0, 0, -0.5), top + Vector3(0, 0.06, -LAMP_ARM + 0.3), 0.04, 0.035, 6)
-	_box(post, top + Vector3(0, 0.08, -LAMP_ARM), Vector3(0.3, 0.1, 0.78))
-	_box(lit, top + Vector3(0, 0.02, -LAMP_ARM), Vector3(0.24, 0.03, 0.6))
+	MeshTools.tube(post, Vector3.ZERO, Vector3(0, 0.9, 0), 0.105, 0.1, 8)
+	MeshTools.tube(post, Vector3(0, 0.9, 0), Vector3(0, LAMP_HEIGHT - 0.6, 0), 0.08, 0.055, 8)
+	MeshTools.tube(post, Vector3(0, LAMP_HEIGHT - 0.6, 0), top + Vector3(0, 0, -0.5), 0.05, 0.04, 6)
+	MeshTools.tube(
+		post, top + Vector3(0, 0, -0.5), top + Vector3(0, 0.06, -LAMP_ARM + 0.3), 0.04, 0.035, 6
+	)
+	MeshTools.box(post, top + Vector3(0, 0.08, -LAMP_ARM), Vector3(0.3, 0.1, 0.78))
+	MeshTools.box(lit, top + Vector3(0, 0.02, -LAMP_ARM), Vector3(0.24, 0.03, 0.6))
 	var mesh := ArrayMesh.new()
-	_add(mesh, post, _steel)
-	_add(mesh, lit, glass)
+	MeshTools.add(mesh, post, _steel)
+	MeshTools.add(mesh, lit, glass)
 	return mesh
 
 
 # A round lamp in the ceiling; the origin is where its light comes from.
 func _downlight() -> Mesh:
-	var ring := _tool()
-	var lit := _tool()
-	_tube(ring, Vector3(0, 0.05, 0), Vector3(0, -0.02, 0), 0.34, 0.31, 14)
-	_tube(lit, Vector3(0, -0.01, 0), Vector3(0, -0.03, 0), 0.26, 0.25, 14)
-	_tube(lit, Vector3(0, -0.029, 0), Vector3(0, -0.03, 0), 0.25, 0.0, 14)
+	var ring := MeshTools.begin()
+	var lit := MeshTools.begin()
+	MeshTools.tube(ring, Vector3(0, 0.05, 0), Vector3(0, -0.02, 0), 0.34, 0.31, 14)
+	MeshTools.tube(lit, Vector3(0, -0.01, 0), Vector3(0, -0.03, 0), 0.26, 0.25, 14)
+	MeshTools.tube(lit, Vector3(0, -0.029, 0), Vector3(0, -0.03, 0), 0.25, 0.0, 14)
 	var mesh := ArrayMesh.new()
-	_add(mesh, ring, _dark)
-	_add(mesh, lit, glass)
+	MeshTools.add(mesh, ring, _dark)
+	MeshTools.add(mesh, lit, glass)
 	return mesh
 
 
 # A column on the sidewalk with an arm over the road, as São Paulo hangs them,
 # and a second head at eye level. The lenses face the traffic at -Z.
 func _traffic_light() -> Mesh:
-	var post := _tool()
-	var cases := _tool()
-	var lenses := _tool()
+	var post := MeshTools.begin()
+	var cases := MeshTools.begin()
+	var lenses := MeshTools.begin()
 	var arm := Vector3(-3.6, 5.7, 0)
-	_tube(post, Vector3.ZERO, Vector3(0, 5.6, 0), 0.085, 0.07, 8)
-	_tube(post, Vector3(0, 5.3, 0), arm, 0.055, 0.04, 6)
+	MeshTools.tube(post, Vector3.ZERO, Vector3(0, 5.6, 0), 0.085, 0.07, 8)
+	MeshTools.tube(post, Vector3(0, 5.3, 0), arm, 0.055, 0.04, 6)
 	for head: Vector3 in [arm + Vector3(0, -0.55, 0), Vector3(0, 2.9, -0.16)]:
-		_box(cases, head, Vector3(0.36, 1.06, 0.2))
-		_box(cases, head + Vector3(0, 0, 0.11), Vector3(0.56, 1.26, 0.02))
+		MeshTools.box(cases, head, Vector3(0.36, 1.06, 0.2))
+		MeshTools.box(cases, head + Vector3(0, 0, 0.11), Vector3(0.56, 1.26, 0.02))
 		_face(lenses, head + Vector3(0, 0, -0.106), Vector2(0.32, 0.98))
 	var mesh := ArrayMesh.new()
-	_add(mesh, post, _steel)
-	_add(mesh, cases, _dark)
-	_add(mesh, lenses, lens)
+	MeshTools.add(mesh, post, _steel)
+	MeshTools.add(mesh, cases, _dark)
+	MeshTools.add(mesh, lenses, lens)
 	return mesh
 
 
 func _pole() -> Mesh:
-	var post := _tool()
-	var iron := _tool()
-	_tube(post, Vector3.ZERO, Vector3(0, 9.4, 0), 0.17, 0.11, 8)
-	_box(iron, Vector3(0, 8.7, 0), Vector3(2.0, 0.1, 0.1))
-	_box(iron, Vector3(0, 7.2, 0), Vector3(0.1, 0.9, 0.12))
+	var post := MeshTools.begin()
+	var iron := MeshTools.begin()
+	MeshTools.tube(post, Vector3.ZERO, Vector3(0, 9.4, 0), 0.17, 0.11, 8)
+	MeshTools.box(iron, Vector3(0, 8.7, 0), Vector3(2.0, 0.1, 0.1))
+	MeshTools.box(iron, Vector3(0, 7.2, 0), Vector3(0.1, 0.9, 0.12))
 	for x: float in [-0.85, -0.3, 0.3, 0.85]:
-		_tube(iron, Vector3(x, 8.75, 0), Vector3(x, 8.95, 0), 0.05, 0.035, 5)
+		MeshTools.tube(iron, Vector3(x, 8.75, 0), Vector3(x, 8.95, 0), 0.05, 0.035, 5)
 	var mesh := ArrayMesh.new()
-	_add(mesh, post, _concrete)
-	_add(mesh, iron, _dark)
+	MeshTools.add(mesh, post, _concrete)
+	MeshTools.add(mesh, iron, _dark)
 	return mesh
 
 
 func _bus_stop() -> Mesh:
-	var frame := _tool()
-	var panel := _tool()
+	var frame := MeshTools.begin()
+	var panel := MeshTools.begin()
 	for x: float in [-1.7, 1.7]:
-		_box(frame, Vector3(x, 1.25, 0.35), Vector3(0.09, 2.5, 0.09))
-	_box(frame, Vector3(0, 2.52, -0.1), Vector3(3.9, 0.1, 1.5))
-	_box(frame, Vector3(0, 0.48, 0.3), Vector3(2.2, 0.06, 0.38))
-	_box(panel, Vector3(0, 2.45, -0.1), Vector3(3.2, 0.03, 0.1))
+		MeshTools.box(frame, Vector3(x, 1.25, 0.35), Vector3(0.09, 2.5, 0.09))
+	MeshTools.box(frame, Vector3(0, 2.52, -0.1), Vector3(3.9, 0.1, 1.5))
+	MeshTools.box(frame, Vector3(0, 0.48, 0.3), Vector3(2.2, 0.06, 0.38))
+	MeshTools.box(panel, Vector3(0, 2.45, -0.1), Vector3(3.2, 0.03, 0.1))
 	var mesh := ArrayMesh.new()
-	_add(mesh, frame, _dark)
-	_add(mesh, panel, glass)
+	MeshTools.add(mesh, frame, _dark)
+	MeshTools.add(mesh, panel, glass)
 	return mesh
-
-
-func _tool() -> SurfaceTool:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	return tool
-
-
-func _add(mesh: ArrayMesh, tool: SurfaceTool, material: Material) -> void:
-	tool.commit(mesh)
-	mesh.surface_set_material(mesh.get_surface_count() - 1, material)
-
-
-func _tube(tool: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float, sides: int) -> void:
-	var way := (b - a).normalized()
-	var side := (Vector3.RIGHT if absf(way.x) < 0.9 else Vector3.UP).cross(way).normalized()
-	for i in sides:
-		var n0 := side.rotated(way, TAU * i / sides)
-		var n1 := side.rotated(way, TAU * (i + 1) / sides)
-		var quad := [[a + n0 * ra, n0], [b + n0 * rb, n0], [b + n1 * rb, n1], [a + n1 * ra, n1]]
-		for k: int in [0, 2, 1, 0, 3, 2]:
-			tool.set_normal(quad[k][1])
-			tool.set_uv(Vector2.ZERO)
-			tool.add_vertex(quad[k][0])
-
-
-func _box(tool: SurfaceTool, center: Vector3, size: Vector3) -> void:
-	for axis in 3:
-		for way: float in [-1.0, 1.0]:
-			var n := Vector3.ZERO
-			n[axis] = way
-			var u := Vector3.ZERO
-			u[(axis + 1) % 3] = size[(axis + 1) % 3] * 0.5
-			var v := Vector3.ZERO
-			v[(axis + 2) % 3] = size[(axis + 2) % 3] * 0.5 * way
-			var middle := center + n * size[axis] * 0.5
-			var corners := [middle - u - v, middle + u - v, middle + u + v, middle - u + v]
-			for k: int in [0, 2, 1, 0, 3, 2]:
-				tool.set_normal(n)
-				tool.set_uv(Vector2.ZERO)
-				tool.add_vertex(corners[k])
 
 
 # An upright quad facing -Z, UV from the top left as seen from the front.

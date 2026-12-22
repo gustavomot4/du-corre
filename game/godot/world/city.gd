@@ -76,6 +76,7 @@ func _ready() -> void:
 	world.call("load_around", at.origin)
 	place_car(at)
 	world.call("follow", car)
+	world.call("strikes", car)
 	traffic.call("follow", car)
 
 

@@ -223,6 +223,15 @@ jobs:
           grep -q '^OK: ' career.log || { echo "career test did not print OK"; exit 1; }
           exit "$status"
 
+      # Bins, signs and phones fly on that map, and a post stops the car.
+      - name: Sidewalk test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/sidewalk.log" --script res://tests/sidewalk.gd -- "map=res://../../generated/world/toy" || status=$?
+          cat sidewalk.log
+          grep -q '^OK: ' sidewalk.log || { echo "sidewalk test did not print OK"; exit 1; }
+          exit "$status"
+
       # Crashes: the car bends, breaks, is remembered and gets repaired.
       - name: Damage test
         run: |
