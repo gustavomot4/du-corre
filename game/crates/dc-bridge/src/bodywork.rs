@@ -42,17 +42,25 @@ pub struct DcBodywork {
 impl DcBodywork {
     /// Takes charge of a mesh that stands in the car's own frame. False, leaving
     /// it alone, if it is not made of plain triangles.
+    ///
+    /// The mesh is written again at once, whole, the way a dented one is. A new
+    /// kind of mesh tears the picture the first time it is drawn, and that must
+    /// not be in the middle of a crash.
     #[func]
     fn adopt(&mut self, node: Gd<MeshInstance3D>) -> bool {
         let Some(panel) = read(&node) else {
             return false;
         };
         let late = !self.shown.is_none();
-        self.held.push(Held {
+        let whole = panel.shaped(&Damage::default());
+        let mut held = Held {
             node,
             panel: Arc::new(panel),
             late,
-        });
+        };
+        held.write(&whole);
+        held.late = late;
+        self.held.push(held);
         if late {
             self.start();
         }
