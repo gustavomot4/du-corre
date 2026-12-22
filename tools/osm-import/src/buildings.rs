@@ -11,6 +11,7 @@ use crate::geo::{
     right, sub, unit,
 };
 use crate::ground::{KERB_M, Partition, sidewalk_width};
+use crate::landmarks::{self, Landmark};
 use crate::mesh::{BlockBuilder, Vertex, Wall};
 use crate::osm::{Area, Osm};
 use crate::poly::{self, Shapes};
@@ -33,13 +34,17 @@ pub enum Kind {
     Painted = 6,
     /// A glass box raised over a square, with pictures inside.
     Gallery = 7,
+    /// One of `landmarks`, with walls of its own.
+    Landmark = 8,
 }
 
 /// Height of the street-level band, where shop fronts go.
 pub const GROUND_FLOOR_M: f64 = 4.0;
-/// Bits of `g` over the kind: the wall faces a street; it is a shop front.
+/// Bits of `g` over the kind: the wall faces a street; it is a shop front; one
+/// that lives by night.
 pub const FRONT: u8 = 32;
 pub const SHOP: u8 = 64;
+pub const NIGHT_LIFE: u8 = 128;
 /// Cosine of the turn that still counts as the same wall.
 const SAME_WALL: f64 = 0.93;
 /// Shop fronts are this far apart in u, so a shader can count them.
@@ -89,16 +94,20 @@ pub fn tagged(osm: &Osm) -> Vec<Tagged<'_>> {
                 || t.is("location", "underground")
                 || (t.layer() < 0 && !t.has("height"))
                 || t.is("parking", "underground")
+                || landmarks::is_repeated(area.id)
             {
                 return None;
             }
+            let landmark = Landmark::of(area.id);
             let base = t
                 .metres("min_height")
+                .filter(|_| landmark.is_none())
                 .or_else(|| t.number("building:min_level").map(|l| l * 3.1))
                 .unwrap_or(0.0)
                 .clamp(0.0, 150.0);
-            let top = t
-                .metres("height")
+            let top = landmark
+                .and_then(Landmark::height)
+                .or_else(|| t.metres("height"))
                 .or_else(|| t.number("building:levels").map(|l| l * 3.1 + 1.0))
                 .map(|h| h.min(180.0));
             if top.is_some_and(|h| h < 1.9 || h - base < 0.8) {
@@ -124,6 +133,7 @@ pub struct Body {
     pub rings: Vec<Vec<P2>>,
     pub bounds: Rect,
     pub kind: Kind,
+    pub landmark: Option<Landmark>,
     pub floors: u8,
     /// Hangs in the air: nothing solid below `foot`.
     pub floating: bool,
@@ -190,6 +200,9 @@ fn setting(net: &Network, avenue: &[usize], p: P2) -> Setting {
     }
 }
 
+/// The grey that comes out neutral of `paint`, which has few steps of blue.
+pub const CONCRETE: u8 = 0b1011_0110;
+
 /// A colour in 3 bits of red, 3 of green and 2 of blue. Concrete without tags.
 fn paint(text: Option<&str>) -> u8 {
     let [r, g, b] = match text {
@@ -203,7 +216,7 @@ fn paint(text: Option<&str>) -> u8 {
                 let [_, r, g, b] = v.to_be_bytes();
                 [r, g, b]
             }),
-        _ => [140; 3],
+        _ => return CONCRETE,
     };
     let level = |v: u8, steps: u32| (u32::from(v) * steps + 127) / 255;
     (level(r, 7) << 5 | level(g, 7) << 2 | level(b, 3)) as u8
@@ -212,6 +225,9 @@ fn paint(text: Option<&str>) -> u8 {
 /// What stands there, its height, and whether the tags say so.
 fn classify(t: &Tagged<'_>, area: f64, seed: u64, place: &Setting) -> (Kind, f64, bool) {
     let tags = &t.area.tags;
+    if let (Some(_), Some(top)) = (Landmark::of(t.area.id), t.top) {
+        return (Kind::Landmark, top, true);
+    }
     let busy = place.street.is_some_and(|c| c <= StreetClass::Tertiary);
     let value = tags
         .get("building")
@@ -279,7 +295,7 @@ fn classify(t: &Tagged<'_>, area: f64, seed: u64, place: &Setting) -> (Kind, f64
         let floors: f64 = match known {
             Some(Kind::House) => 1.0 + (luck * 2.0).floor(),
             Some(Kind::Shop | Kind::Industrial | Kind::Painted) => 1.0 + (luck * 2.0).floor(),
-            Some(Kind::Public | Kind::Gallery) => 3.0 + (luck * 3.0).floor(),
+            Some(Kind::Public | Kind::Gallery | Kind::Landmark) => 3.0 + (luck * 3.0).floor(),
             Some(Kind::Apartments) => 9.0 + (luck * 12.0).floor(),
             Some(Kind::Office) => 8.0 + (luck * 12.0).floor(),
             None if area < 200.0 => 1.0 + (luck * 2.0).floor(),
@@ -451,6 +467,12 @@ impl Buildings {
                 bodies.push(place_body(r, shape, net, terrain));
             }
         }
+        let annexes: Vec<Body> = bodies
+            .iter()
+            .filter_map(|b| b.landmark.map(|l| landmarks::annexes(l, b, net)))
+            .flatten()
+            .collect();
+        bodies.extend(annexes);
         let mut index = Buckets::default();
         for (i, b) in bodies.iter().enumerate() {
             index.insert(i, &b.bounds);
@@ -511,6 +533,14 @@ impl Buildings {
 
     /// Whether a point is inside a building that stands on the ground, with a
     /// margin around it.
+    /// Adds what does not come from the map.
+    pub fn add(&mut self, bodies: Vec<Body>) {
+        for body in bodies {
+            self.index.insert(self.bodies.len(), &body.bounds);
+            self.bodies.push(body);
+        }
+    }
+
     pub fn blocked(&self, p: P2, margin: f64) -> bool {
         self.index.near(p, margin).into_iter().any(|i| {
             let b = &self.bodies[i];
@@ -557,6 +587,34 @@ impl Buildings {
                     let p = add(mul(along, s), mul(across, t));
                     if inside(p, &b.rings) {
                         out.push((p, b.foot - 0.06));
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// What the bars shed on the sidewalk: place, height and colour.
+    pub fn neon_lights(&self, net: &Network, terrain: &Terrain) -> Vec<(P2, f64, u8)> {
+        const OUT_M: f64 = 0.8;
+        const UP_M: f64 = 2.8;
+        let mut out = Vec::new();
+        for (i, b) in self.bodies.iter().enumerate() {
+            let sides = self.sides(i, net);
+            if sides.iter().all(|s| s.night == 0.0) {
+                continue;
+            }
+            let mut shops = 0;
+            for side in &sides {
+                let fronts = b.fronts(side, terrain, b.top);
+                for front in fronts.iter().filter(|f| f.open) {
+                    // Counted as in `faces`, and as the shader does.
+                    shops += 1;
+                    if front.night {
+                        let middle = (front.share[0] + front.share[1]) / 2.0;
+                        let p = add(lerp(side.p, side.q, middle), mul(side.outward, OUT_M));
+                        let color = crate::style::neon(shops, b.style().seed);
+                        out.push((p, front.sill + UP_M, color));
                     }
                 }
             }
@@ -619,9 +677,10 @@ impl Buildings {
                         continue;
                     }
                     let front = !b.floating && b.faces_street(net, lerp(p, q, 0.5), outward);
-                    let blind = b.floating
-                        || !front && b.floors <= 3 && b.kind == Kind::Shop
-                        || self.faces_neighbour(i, p, q, outward);
+                    let blind = b.landmark.is_none()
+                        && (b.floating
+                            || !front && b.floors <= 3 && b.kind == Kind::Shop
+                            || self.faces_neighbour(i, p, q, outward));
                     let bay = bay.filter(|_| !blind);
                     out.push(Side {
                         p,
@@ -634,6 +693,11 @@ impl Buildings {
                         bay,
                         front,
                         shop: !b.floating && b.shop_front(net, lerp(p, q, 0.5), outward, length),
+                        night: if front {
+                            night_share(net, lerp(p, q, 0.5), outward)
+                        } else {
+                            0.0
+                        },
                     });
                 }
                 around += length;
@@ -645,6 +709,10 @@ impl Buildings {
 
     pub fn emit(&self, i: usize, net: &Network, terrain: &Terrain, block: &mut BlockBuilder) {
         let b = &self.bodies[i];
+        if let Some(landmark) = b.landmark {
+            self.emit_landmark(i, landmark, net, terrain, true, block);
+            return;
+        }
         let hip = b.hip();
         let eaves = b.top;
         let parapet = if b.floating || hip.is_some() || b.kind == Kind::Painted {
@@ -692,11 +760,70 @@ impl Buildings {
         }
     }
 
+    fn emit_landmark(
+        &self,
+        i: usize,
+        landmark: Landmark,
+        net: &Network,
+        terrain: &Terrain,
+        near: bool,
+        block: &mut BlockBuilder,
+    ) {
+        let b = &self.bodies[i];
+        let top = b.top + landmark.parapet();
+        let sides = self.sides(i, net);
+        // A kiosk is all trim, and solid like the walls of the yards.
+        let solid = if landmark.is_kiosk() {
+            Surface::Concrete
+        } else {
+            Surface::Facade
+        };
+        if landmark.is_walled() {
+            let fronts: Vec<_> = sides.iter().map(|s| b.fronts(s, terrain, top)).collect();
+            b.faces(&sides, &fronts, top, &mut |t| {
+                block.draw(Surface::Facade, t)
+            });
+            b.slab(b.top, 1.0, b.flat_data(), &mut |t| {
+                block.draw(Surface::Roof, t)
+            });
+        }
+        for side in &sides {
+            if near {
+                for t in b.wall(side, [0.0, 1.0], [b.foot, top]).triangles() {
+                    block.collide(solid, t);
+                }
+            }
+            if landmark.parapet() > 0.0 {
+                let mut inner = b.wall(side, [0.0, 1.0], [b.top, top]);
+                inner.normal = mul(side.outward, -1.0);
+                for t in inner.triangles() {
+                    block.draw(Surface::Roof, t);
+                }
+            }
+        }
+        landmarks::dress(landmark, b, &sides, net, near, block);
+        if near
+            && matches!(
+                landmark,
+                Landmark::Bank | Landmark::Treasury | Landmark::GlassTower
+            )
+        {
+            dressing::rooftop(b, b.style(), block);
+        }
+    }
+
     /// A box-like stand-in for blocks seen from afar. Shops keep the exact
     /// walls of the full block, so their lit signs are the same ones.
     pub fn emit_far(&self, i: usize, net: &Network, terrain: &Terrain, block: &mut BlockBuilder) {
         let b = &self.bodies[i];
         let area = poly::shape_area(&b.shape);
+        if let Some(landmark) = b.landmark {
+            if landmark.is_kiosk() {
+                return;
+            }
+            self.emit_landmark(i, landmark, net, terrain, false, block);
+            return;
+        }
         if b.top - b.street < 6.5 && area < 220.0 || area < 25.0 {
             return;
         }
@@ -733,6 +860,7 @@ impl Buildings {
                     bay,
                     front: b.faces_street(net, lerp(p, q, 0.5), outward),
                     shop: false,
+                    night: 0.0,
                 };
                 for t in b.wall(&side, [0.0, 1.0], [b.foot, b.top]).triangles() {
                     block.draw(Surface::Facade, t);
@@ -749,6 +877,27 @@ impl Buildings {
     }
 }
 
+/// Streets that fill up when it gets dark, and the share of their shops that
+/// open then.
+pub const NIGHT_STREETS: [(&str, f64); 3] = [
+    ("Rua Augusta", 0.75),
+    ("Rua Frei Caneca", 0.3),
+    ("Rua Bela Cintra", 0.15),
+];
+
+fn night_share(net: &Network, middle: P2, outward: P2) -> f64 {
+    let ahead = add(middle, mul(outward, 2.0));
+    let nearest = net
+        .near(ahead, 18.0)
+        .into_iter()
+        .map(|i| &net.edges[i])
+        .min_by(|a, b| a.nearest(ahead).1.total_cmp(&b.nearest(ahead).1));
+    nearest.map_or(0.0, |e| {
+        let street = NIGHT_STREETS.iter().find(|(name, _)| *name == e.name);
+        street.map_or(0.0, |(_, share)| *share)
+    })
+}
+
 /// One visible wall of a building.
 pub struct Side {
     pub p: P2,
@@ -763,6 +912,8 @@ pub struct Side {
     pub front: bool,
     /// Has shops at street level.
     shop: bool,
+    /// Share of those that live by night.
+    night: f64,
 }
 
 /// One shop: its share of the side, the height of its pavement and of the wall
@@ -773,6 +924,8 @@ pub struct Front {
     pub lintel: f64,
     /// Otherwise the ground covers it.
     pub open: bool,
+    /// A bar, or whatever else opens when the others close.
+    pub night: bool,
 }
 
 /// Parts describe the volume better than the outline around them. The outline
@@ -851,7 +1004,11 @@ fn place_body(r: &Rough, shape: poly::Shape, net: &Network, terrain: &Terrain) -
     // Whole floors, so that no window is cut by the roof.
     let height = r.top - r.tagged.base;
     let storey = if r.kind == Kind::House { 2.9 } else { 3.1 };
-    let whole = !floating && !matches!(r.kind, Kind::Painted | Kind::Gallery | Kind::Industrial);
+    let whole = !floating
+        && !matches!(
+            r.kind,
+            Kind::Painted | Kind::Gallery | Kind::Industrial | Kind::Landmark
+        );
     let (floors, height) = if !whole {
         ((height / 3.1).round().max(1.0), height)
     } else if height >= 11.9 && r.kind != Kind::House {
@@ -876,6 +1033,7 @@ fn place_body(r: &Rough, shape: poly::Shape, net: &Network, terrain: &Terrain) -
         rings,
         bounds,
         kind: r.kind,
+        landmark: Landmark::of(r.tagged.area.id),
         floors,
         floating,
         foot: if floating {
@@ -1008,6 +1166,18 @@ impl Body {
     fn data(&self, bay: Option<f64>, front: bool) -> [u8; 4] {
         let seed = hash(self.seed) as u8;
         let eighths = |m: f64| (m * 8.0).round().clamp(0.0, 255.0) as u8;
+        let width =
+            |bay: Option<f64>| bay.map_or(0, |b| (b * 32.0).round().clamp(1.0, 255.0) as u8);
+        if let Some(landmark) = self.landmark {
+            // Which one, and its height in half metres.
+            let tall = self.top + landmark.parapet() - self.street;
+            return [
+                landmark as u8,
+                self.kind as u8 | if front { FRONT } else { 0 },
+                (tall * 2.0).round().clamp(0.0, 255.0) as u8,
+                width(bay),
+            ];
+        }
         match self.kind {
             Kind::Painted => [self.paint, self.kind as u8, self.floors, 0],
             // Where the box begins and how tall it is; its slabs get a heading.
@@ -1021,7 +1191,7 @@ impl Body {
                 seed,
                 self.kind as u8 | if front { FRONT } else { 0 },
                 self.floors,
-                bay.map_or(0, |b| (b * 32.0).round().clamp(1.0, 255.0) as u8),
+                width(bay),
             ],
         }
     }
@@ -1082,6 +1252,7 @@ impl Body {
                     sill,
                     lintel,
                     open: !buried && lintel >= sill + 2.2,
+                    night: crate::geo::draw(self.seed, 300 + k as u64) < side.night,
                 }
             })
             .collect()
@@ -1110,7 +1281,7 @@ impl Body {
                 let start = SHOP_U_M * f64::from(shops);
                 shops += 1;
                 let mut color = self.data(None, true);
-                color[1] |= SHOP;
+                color[1] |= if front.night { SHOP | NIGHT_LIFE } else { SHOP };
                 color[3] = (width * 16.0).round().clamp(1.0, 255.0) as u8;
                 put(Wall {
                     u: [start, start + width],
@@ -1134,7 +1305,7 @@ impl Body {
     pub fn style(&self) -> Style {
         Style {
             kind: self.kind,
-            seed: hash(self.seed) as u8,
+            seed: self.landmark.map_or(hash(self.seed) as u8, |l| l as u8),
         }
     }
 
@@ -1150,7 +1321,8 @@ impl Body {
     /// Bays that fill a wall of this length, if it has room for a window.
     fn bay_for(&self, length: f64) -> Option<f64> {
         let glazed = !matches!(self.kind, Kind::Painted | Kind::Gallery);
-        let n = (length / self.style().bay()).round().max(1.0);
+        let aim = self.landmark.map_or(self.style().bay(), Landmark::bay);
+        let n = (length / aim).round().max(1.0);
         Some(length / n).filter(|bay| glazed && length >= 1.6 && *bay < 7.9)
     }
 
@@ -1229,7 +1401,9 @@ impl Body {
     }
 
     fn shop_front(&self, net: &Network, middle: P2, outward: P2, length: f64) -> bool {
-        if length < 2.5 || !matches!(self.kind, Kind::Shop | Kind::Apartments | Kind::Office) {
+        let shops = matches!(self.kind, Kind::Shop | Kind::Apartments | Kind::Office)
+            || self.landmark.is_some_and(Landmark::has_shops);
+        if length < 2.5 || !shops {
             return false;
         }
         let ahead = add(middle, mul(outward, 2.0));
@@ -1238,7 +1412,7 @@ impl Body {
             let (s, d) = e.nearest(ahead);
             let (p, _, half) = e.at(s);
             let busy = match self.kind {
-                Kind::Shop => true,
+                Kind::Shop | Kind::Landmark => true,
                 Kind::Office => e.class <= StreetClass::Tertiary,
                 _ => e.class <= StreetClass::Tertiary && draw(self.seed, 2) < 0.55,
             };

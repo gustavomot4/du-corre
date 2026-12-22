@@ -151,6 +151,11 @@ pub enum PropKind {
     /// A public telephone under its shell, open towards -Z.
     Phone = 9,
     Cone = 10,
+    /// A folding table of a bar with its stools and bottles.
+    Table = 11,
+    /// What a neon sign sheds on the street: `position` is the light itself and
+    /// `scale` the colour, as in `facade.gdshader`. It has no shape of its own.
+    Neon = 12,
 }
 
 /// Something light enough for a car to send flying.
@@ -180,7 +185,7 @@ const fn post(x: f32, z: f32, radius_m: f32, height_m: f32) -> Post {
 }
 
 impl PropKind {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 13] = [
         Self::Tree,
         Self::StreetLight,
         Self::TrafficLight,
@@ -192,13 +197,20 @@ impl PropKind {
         Self::Sign,
         Self::Phone,
         Self::Cone,
+        Self::Table,
+        Self::Neon,
     ];
+
+    /// Nothing to draw or to bump into: only light.
+    pub fn is_shapeless(self) -> bool {
+        self == Self::Neon
+    }
 
     /// Seen from afar at night, so distant blocks keep it.
     pub fn is_light(self) -> bool {
         matches!(
             self,
-            Self::StreetLight | Self::TrafficLight | Self::Downlight
+            Self::StreetLight | Self::TrafficLight | Self::Downlight | Self::Neon
         )
     }
 
@@ -210,6 +222,7 @@ impl PropKind {
             Self::Sign => (0.12, 2.75, 14.0),
             Self::Phone => (0.36, 2.05, 38.0),
             Self::Cone => (0.2, 0.7, 3.0),
+            Self::Table => (0.55, 0.8, 16.0),
             _ => return None,
         };
         Some(Loose {

@@ -331,6 +331,7 @@ func _show_sky(sky: Dictionary) -> void:
 	var lamps := smoothstep(LAMPS_ON.x, LAMPS_ON.y, dark)
 	Daylight.paint(_environment, _sun, sky["hour"], sky["clouds"], wet)
 	materials.set_darkness(dark, lamps)
+	materials.put(&"hour", fposmod(sky["hour"], 24.0))
 	materials.set_wetness(wet)
 	world.call("set_weather_grip", sky["grip"])
 	_lights.set("strength", lamps)

@@ -8,7 +8,7 @@ signal drawn(texture: Texture2D)
 const Vao := preload("res://shared/ui/vao.gd")
 ## Cells of 8:1, two columns; the last TAG_ROWS rows hold square tags instead.
 const COLUMNS := 2
-const ROWS := 16
+const ROWS := 20
 const TAG_ROWS := 2
 const CELL := Vector2(1024, 128)
 const NAMES := [
@@ -40,6 +40,15 @@ const NAMES := [
 	"RELOJOARIA PONTEIRO",
 	"FLORES DA ALAMEDA",
 	"GALERIA DO VÃO",
+	# From here on each has its place: landmarks.rs, and the bars of the night.
+	"BANCO IPÊ",
+	"TICO MIL",
+	"RÁDIO E TV GAROA",
+	"METRÔ",
+	"BANCA DO ZECA",
+	"BOTECO 1999",
+	"KARAOKÊ NEON",
+	"INFERNINHO",
 ]
 
 var _canvas := Node2D.new()

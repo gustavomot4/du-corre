@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 use dc_world::{Crossing, Prop, PropKind, Walk, WalkMap};
 use rayon::prelude::*;
 
+use crate::buildings::NIGHT_STREETS;
 use crate::geo::{P2, add, dist, lerp, mul, project, right};
 use crate::ground::KERB_M;
 use crate::poly::{self, Shapes};
@@ -15,6 +16,7 @@ use crate::terrain::Terrain;
 /// From the kerb. The first clears the posts, and the trunks by half a metre.
 const LANES_M: [f64; 5] = [2.05, 3.2, 4.6, 6.2, 7.9];
 const STEP_M: f64 = 1.0;
+const LIVELY_EVERY_M: f64 = 10.0;
 /// Shorter than this is not worth a walk.
 const SHORTEST_M: f64 = 14.0;
 /// Between points, so that the line follows the slope.
@@ -41,7 +43,8 @@ impl Clutter {
         let mut cells: HashMap<_, Vec<_>> = HashMap::new();
         for ((x, z), list) in props {
             let (x, z) = dc_world::BlockId { x: *x, z: *z }.origin();
-            for prop in list.iter().filter(|p| p.kind != PropKind::Downlight) {
+            let lights = [PropKind::Downlight, PropKind::Neon];
+            for prop in list.iter().filter(|p| !lights.contains(&p.kind)) {
                 let p = [
                     f64::from(prop.position[0] + x),
                     f64::from(prop.position[2] + z),
@@ -100,6 +103,7 @@ pub fn build(scene: &Scene, road: &Shapes, props: &BTreeMap<(i32, i32), Vec<Prop
     WalkMap {
         walks,
         crossings: crossings(scene, &site),
+        lively: lively(scene),
     }
 }
 
@@ -178,6 +182,19 @@ fn stand(p: P2, terrain: &Terrain) -> [f32; 3] {
         (terrain.height(p) + KERB_M) as f32,
         p[1] as f32,
     ]
+}
+
+/// Points along the streets that fill up at night.
+fn lively(scene: &Scene) -> Vec<[f32; 2]> {
+    let edges = scene.net.edges.iter().filter(|e| !e.bridge);
+    edges
+        .filter(|e| e.name == NIGHT_STREETS[0].0)
+        .flat_map(|e| {
+            let n = (e.length() / LIVELY_EVERY_M).ceil().max(1.0);
+            (0..n as usize).map(move |k| e.at((k as f64 + 0.5) * e.length() / n).0)
+        })
+        .map(|p| p.map(|v| v as f32))
+        .collect()
 }
 
 fn crossings(scene: &Scene, site: &Site) -> Vec<Crossing> {

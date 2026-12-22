@@ -9,6 +9,11 @@ const int PUBLIC = 4;
 const int INDUSTRIAL = 5;
 const int PAINTED = 6;
 const int GALLERY = 7;
+const int LANDMARK = 8;
+
+/// One name in the picture made by shop_signs.gd, two columns of 20 rows. The last
+/// two rows are the tags of the walls.
+const vec2 SIGN_CELL = vec2(0.5, 0.05);
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -65,6 +70,16 @@ vec3 plaster_tone(int index) {
 
 // The main tone of a building.
 vec3 wall_tone(int kind, int seed) {
+	if (kind == LANDMARK) {
+		// In the order of tools/osm-import/src/landmarks.rs.
+		const vec3 FAMOUS[15] = {
+			vec3(0.275, 0.265, 0.240), vec3(0.420, 0.405, 0.365), vec3(0.300, 0.135, 0.062), vec3(0.045, 0.047, 0.052),
+			vec3(0.270, 0.260, 0.240), vec3(0.225, 0.212, 0.192), vec3(0.460, 0.470, 0.470), vec3(0.300, 0.310, 0.320),
+			vec3(0.430, 0.350, 0.225), vec3(0.460, 0.430, 0.375), vec3(0.500, 0.490, 0.460), vec3(0.450, 0.405, 0.310),
+			vec3(0.060, 0.062, 0.066), vec3(0.070, 0.115, 0.095), vec3(0.240, 0.240, 0.235)
+		};
+		return FAMOUS[seed % 15];
+	}
 	int family = family_of(seed);
 	int n = seed / 5;
 	if (kind == APARTMENTS) {
@@ -112,6 +127,10 @@ vec3 wall_tone(int kind, int seed) {
 // The second tone, of mouldings and bands.
 vec3 trim_tone(int kind, int seed) {
 	vec3 wall = wall_tone(kind, seed);
+	if (kind == LANDMARK) {
+		// White stucco on the old ones.
+		return seed < 8 || seed > 11 ? wall : (seed == 8 ? vec3(0.44, 0.41, 0.34) : vec3(0.52, 0.51, 0.48));
+	}
 	if (kind == APARTMENTS && family_of(seed) == 1) {
 		return wall;
 	}

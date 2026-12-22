@@ -40,7 +40,8 @@ fn sound_of(kind: PropKind) -> Option<Knock> {
     match kind {
         PropKind::Bin => Some(Knock::Bin),
         PropKind::Bags => Some(Knock::Bags),
-        PropKind::Sign => Some(Knock::Sign),
+        // Folding tables are sheet metal, like the signs.
+        PropKind::Sign | PropKind::Table => Some(Knock::Sign),
         PropKind::Phone => Some(Knock::Phone),
         PropKind::Cone => Some(Knock::Cone),
         _ => None,

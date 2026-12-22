@@ -19,6 +19,11 @@ const JOIN_M: f32 = 5.0;
 const MEDIAN_M: f32 = 18.0;
 /// Everyone keeps this much to their right, so nobody meets head-on, m.
 const KEEP_RIGHT_M: f32 = 0.3;
+/// Around the bars there are this many times more people, and this share of
+/// them stands about.
+const LIVELY: f32 = 3.0;
+const LIVELY_M: f32 = 13.0;
+const STANDING_ABOUT: f32 = 0.45;
 /// Fear lasts this long after the danger is gone, s.
 const FEAR_S: f32 = 1.6;
 const RUN: f32 = 5.6;
@@ -150,6 +155,7 @@ struct Piece {
     from: f32,
     to: f32,
     weight: f32,
+    lively: bool,
 }
 
 pub struct People {
@@ -269,6 +275,10 @@ impl People {
                 }
             }
         }
+        let lively = |p: Point| {
+            let near = |q: &[f32; 2]| (q[0] - p[0]).hypot(q[1] - p[2]) < LIVELY_M;
+            map.lively.iter().any(near)
+        };
         let mut pieces = Vec::new();
         for (i, line) in lines.iter().enumerate() {
             let n = (line.length() / PIECE_M).ceil().max(1.0);
@@ -277,12 +287,16 @@ impl People {
                     k as f32 * line.length() / n,
                     (k + 1) as f32 * line.length() / n,
                 );
+                let middle = line.at((from + to) * 0.5);
+                let lively = lively(middle);
+                let more = if lively { LIVELY } else { 1.0 };
                 pieces.push(Piece {
-                    middle: line.at((from + to) * 0.5),
+                    middle,
+                    lively,
                     walk: i as u32,
                     from,
                     to,
-                    weight: (to - from) * busy(map.walks[i].kerb_m),
+                    weight: (to - from) * busy(map.walks[i].kerb_m) * more,
                 });
             }
         }
@@ -428,6 +442,7 @@ impl People {
         };
         let piece = &self.pieces[index as usize];
         let (walk, s) = (piece.walk, self.chance.between(piece.from, piece.to));
+        let idle = if piece.lively { STANDING_ABOUT } else { 0.13 };
         let at = self.lines[walk as usize].at(s);
         let away = distance(at, player.at);
         let ahead = dot(direction(player.at, at), player.heading) > 0.5;
@@ -441,7 +456,7 @@ impl People {
         }
         let way = if self.chance.share() < 0.5 { 1.0 } else { -1.0 };
         let leader = self.join(Leg::Along { walk, s, way }, at, None);
-        if self.chance.share() < 0.13 {
+        if self.chance.share() < idle {
             self.people[leader].rest_s = self.chance.between(8.0, 45.0);
         }
         if self.chance.share() < 0.16 {
@@ -752,7 +767,25 @@ mod tests {
                 half_width_m: 2.0,
                 cars_second,
             }],
+            lively: Vec::new(),
         }
+    }
+
+    #[test]
+    fn the_street_of_the_bars_has_more_people_and_more_of_them_stand_about() {
+        let quiet = street(None);
+        let lively = WalkMap {
+            lively: (-10..=10).map(|k| [k as f32 * 10.0, 0.0]).collect(),
+            ..quiet.clone()
+        };
+        let [few, many] = [quiet, lively].map(|map| {
+            let mut people = People::new(&map, CrowdSettings::default());
+            people.update(0.1, 0.0, &PARKED, &[], &[]);
+            let idle = people.people().filter(|p| p.act == Act::Idle).count();
+            [people.people().count(), idle]
+        });
+        assert!(many[0] * 2 > few[0] * 3, "{few:?} {many:?}");
+        assert!(many[1] > 3 * few[1], "{few:?} {many:?}");
     }
 
     const PARKED: Body = Body {

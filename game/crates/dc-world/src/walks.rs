@@ -4,7 +4,7 @@
 use crate::codec::{DecodeError, Reader, Writer};
 
 const MAGIC: &[u8; 4] = b"DCWK";
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 /// A line with half a metre of clear pavement on each side.
 #[derive(Debug, Clone, PartialEq)]
@@ -31,6 +31,8 @@ pub struct Crossing {
 pub struct WalkMap {
     pub walks: Vec<Walk>,
     pub crossings: Vec<Crossing>,
+    /// Along the streets that are full of people at night, x and z.
+    pub lively: Vec<[f32; 2]>,
 }
 
 impl WalkMap {
@@ -53,6 +55,7 @@ impl WalkMap {
                 Some(true) => 2,
             });
         }
+        out.floats(&self.lively);
         out.0
     }
 
@@ -83,6 +86,7 @@ impl WalkMap {
                 },
             });
         }
+        map.lively = input.floats::<2>()?;
         Ok(map)
     }
 }
@@ -104,6 +108,7 @@ mod tests {
                 kerb_m: 2.05,
             }],
             crossings: vec![crossing(None), crossing(Some(false)), crossing(Some(true))],
+            lively: vec![[4.0, 5.0], [6.0, 7.0]],
         };
         assert_eq!(WalkMap::decode(&map.encode()), Ok(map.clone()));
         let bytes = map.encode();

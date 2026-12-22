@@ -403,6 +403,11 @@ fn props(blocks: &[Block], probe: &Probe, report: &mut Report) {
             c.on_road += usize::from(road(p, y));
             c.floating += usize::from(match prop.kind {
                 // Hangs well above whoever walks below.
+                // Over the door of its bar, at the height of the sign.
+                PropKind::Neon => {
+                    let mut floors = probe.floors(p).into_iter();
+                    !floors.any(|f| f.0 > y - 3.6 && f.0 < y - 1.9)
+                }
                 PropKind::Downlight => probe.floors(p).iter().any(|f| f.0 > y - 3.0 && f.0 < y),
                 _ => probe.floor(p, y).is_none_or(|f| (f.0 - y).abs() > 0.03),
             });

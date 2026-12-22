@@ -292,6 +292,7 @@ fn walks() -> WalkMap {
             walk(1.0, 1.0),
         ],
         crossings: vec![crossing(-1.0), crossing(1.0)],
+        lively: Vec::new(),
     }
 }
 

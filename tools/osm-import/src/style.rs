@@ -19,6 +19,14 @@ pub enum Guard {
     Glass,
 }
 
+/// The tube round the opening of a bar, one of six: the draw of `facade.gdshader`.
+pub fn neon(shop: u32, seed: u8) -> u8 {
+    let q = [shop as f32, f32::from(seed) + 53.0, shop as f32].map(|v| (v * 0.1031).fract());
+    let k = q[0] * (q[1] + 33.33) + q[1] * (q[2] + 33.33) + q[2] * (q[0] + 33.33);
+    let q = q.map(|v| v + k);
+    (((q[0] + q[1]) * q[2]).fract() * 5.99) as u8
+}
+
 impl Style {
     /// One of five ways to build each kind.
     pub fn family(self) -> u8 {
@@ -39,6 +47,7 @@ impl Style {
             Kind::Shop => [2.6, 3.0, 3.4, 2.8, 3.2][family],
             Kind::House => 3.1,
             Kind::Public => 2.7,
+            Kind::Landmark => return 3.0,
             _ => 4.4,
         };
         base + 0.12 * f64::from(self.pick(4))

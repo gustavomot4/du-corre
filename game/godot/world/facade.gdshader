@@ -1,12 +1,13 @@
 // Walls of the generated buildings. The data comes from tools/osm-import
 // (buildings.rs) in COLOR: r = seed of the building, g = kind, plus 32 on walls
-// that face a street and 64 on shop fronts, b = floors, a = width of a bay of
+// that face a street, 64 on shop fronts and 128 on those that live by night, b = floors, a = width of a bay of
 // windows in 1/32 m, of a shop front in 1/16 m, or 0 on a blind wall. UV.x counts
 // bays from the corner; on blind walls it is metres, and each shop front starts at
 // a multiple of 200 m. UV.y is metres above the street. Painted concrete keeps its
 // colour in r; a gallery has the height of its foot and its own in b and a, in
 // eighths of a metre. building_style.gdshaderinc turns the seed into a way to
-// build: tile, brick and concrete, plaster, mouldings or glass.
+// build: tile, brick and concrete, plaster, mouldings or glass. A landmark has
+// its number in r and its height in b, in half metres.
 shader_type spatial;
 
 #include "res://world/paint.gdshaderinc"
@@ -16,6 +17,7 @@ shader_type spatial;
 const float GROUND_FLOOR = 4.0;
 const int FACES_STREET = 32;
 const int SHOP_FRONT = 64;
+const int NIGHT_LIFE = 128;
 
 // Ways to close an opening.
 const int SLIDING = 0;
@@ -85,29 +87,10 @@ float room_light(vec3 ray, vec3 out_world, vec3 p, vec3 size, bool office, float
 	return 0.45 * depth * (0.8 + 0.3 * hit.y / size.y);
 }
 
-// Shelves, tubes and a tiled floor behind a shop window 5 m deep.
-vec3 shop_light(vec3 ray, vec3 out_world, vec3 p, vec3 size, float luck) {
-	vec3 r = vec3(dot(ray, cross(vec3(0.0, 1.0, 0.0), out_world)), ray.y, max(dot(ray, -out_world), 0.05));
-	vec3 room = mix(p, size - p, step(vec3(0.0), r)) / max(abs(r), vec3(0.001));
-	float reach = min(min(room.x, room.y), room.z);
-	vec3 hit = p + r * reach;
-	float depth = 1.0 - 0.3 * hit.z / size.z;
-	if (reach == room.y) {
-		if (r.y > 0.0) {
-			return vec3(0.7 * depth + 2.4 * step(abs(fract(hit.x / 1.8) - 0.5), 0.05) * step(fract(hit.z / 1.7), 0.75));
-		}
-		return vec3(mix(0.34, 0.5, step(0.5, fract((floor(hit.x / 0.5) + floor(hit.z / 0.5)) * 0.5)))) * depth;
-	}
-	// Goods on the walls, in rows, with a clear band above.
-	vec2 q = reach == room.z ? hit.xy : hit.zy;
-	vec2 item = vec2(q.x / 0.22, q.y / 0.42);
-	float tone = hash(floor(item) + luck * 13.0);
-	vec3 goods = 0.34 + 0.24 * cos(6.283 * (tone * 1.7 + luck + vec3(0.0, 0.25, 0.55)));
-	goods *= 0.5 + 0.8 * hash(floor(item) + luck * 29.0);
-	goods *= step(0.12, fract(item.x)) * step(fract(item.y), 0.35 + 0.5 * hash(floor(item) + 3.0));
-	goods = mix(vec3(0.22, 0.19, 0.16), goods, step(0.08, fract(item.y)));
-	vec3 bare = vec3(0.62);
-	return mix(goods, bare, max(step(2.0, q.y), step(0.72, luck))) * depth;
+// The colours of neon tubes.
+vec3 neon_tone(float luck) {
+	const vec3 TUBES[6] = {vec3(1.0, 0.06, 0.42), vec3(0.05, 0.75, 1.0), vec3(1.0, 0.42, 0.04), vec3(0.55, 0.12, 1.0), vec3(1.0, 0.05, 0.05), vec3(0.10, 1.0, 0.35)};
+	return TUBES[int(luck * 5.99)];
 }
 
 // A picture on its own: a plain ground with two or three shapes over it.
@@ -118,6 +101,194 @@ vec3 picture(vec2 q, float luck) {
 	float shape = step(length((q - middle) * vec2(1.0, 1.3)), 0.18 + 0.14 * fract(luck * 41.0));
 	shape = max(shape, step(q.y, 0.2 + 0.25 * fract(luck * 53.0)) * 0.7);
 	return mix(ground, other, shape) * (0.75 + 0.5 * noise(q * 9.0 + luck * 70.0));
+}
+
+// What is sold under each of the 28 names, which decides the inside.
+const int GOODS = 0;
+const int EATERY = 1;
+const int MIRRORS = 2;
+const int DESK = 3;
+const int BOOKS = 4;
+const int NICHES = 5;
+const int WASHERS = 6;
+const int PICTURES = 7;
+const int TRADES[28] = {1, 1, 0, 3, 1, 4, 1, 5, 0, 2, 3, 0, 5, 6, 1, 4, 1, 5, 3, 3, 0, 1, 2, 7, 1, 5, 0, 7};
+
+// Goods on the walls, in rows, with a clear band above.
+vec3 shelves(vec2 q, float luck, int trade) {
+	vec2 item = q / (trade == BOOKS ? vec2(0.07, 0.34) : mix(vec2(0.16, 0.36), vec2(0.34, 0.50), luck));
+	vec2 id = floor(item);
+	float tone = hash(id + luck * 13.0);
+	vec3 thing = 0.34 + 0.24 * cos(6.283 * (tone * 1.7 + luck + vec3(0.0, 0.25, 0.55)));
+	if (trade == BOOKS) {
+		thing = mix(vec3(0.42, 0.13, 0.08), vec3(0.12, 0.24, 0.34), step(0.4, tone));
+		thing = mix(thing, vec3(0.55, 0.47, 0.32), step(0.7, tone));
+	}
+	thing *= 0.5 + 0.8 * hash(id + luck * 29.0);
+	float tall = trade == BOOKS ? 0.68 + 0.24 * hash(id + 3.0) : 0.35 + 0.5 * hash(id + 3.0);
+	thing *= step(0.12, fract(item.x)) * step(fract(item.y), tall);
+	vec3 board = trade == BOOKS ? vec3(0.24, 0.13, 0.06) : vec3(0.22, 0.19, 0.16);
+	return mix(mix(board, thing, step(0.08, fract(item.y))), vec3(0.62), step(2.0, q.y));
+}
+
+// The room behind a shop front, `size` metres, seen along `ray` from the point
+// `p` of its open side.
+vec3 shop_light(vec3 ray, vec3 out_world, vec3 p, vec3 size, float luck, int trade) {
+	vec3 r = vec3(dot(ray, cross(vec3(0.0, 1.0, 0.0), out_world)), ray.y, max(dot(ray, -out_world), 0.05));
+	vec3 room = mix(p, size - p, step(vec3(0.0), r)) / max(abs(r), vec3(0.001));
+	float reach = min(min(room.x, room.y), room.z);
+	vec3 hit = p + r * reach;
+	bool eatery = trade == EATERY;
+	vec3 plaster = 0.36 + 0.13 * cos(6.283 * (luck * 3.7 + vec3(0.0, 0.13, 0.30)));
+	// A counter across the room, or little tables, stand before the walls.
+	if (eatery || trade == DESK) {
+		float z = eatery ? size.z - 1.5 : 2.6;
+		vec3 h = p + r * z / r.z;
+		if (z / r.z < reach && h.y < 1.05 && h.x > 0.3 && h.x < size.x - 1.1) {
+			vec3 front = eatery ? mix(vec3(0.62, 0.22, 0.05), vec3(0.75, 0.70, 0.55), step(0.5, luck)) : vec3(0.30, 0.17, 0.08);
+			float cakes = eatery ? step(0.45, h.y) * step(h.y, 0.92) * step(0.1, fract(h.x / 0.9)) : 0.0;
+			vec3 food = mix(vec3(0.72, 0.42, 0.13), vec3(0.50, 0.16, 0.10), hash(floor(h.xy / vec2(0.16, 0.2))));
+			return mix(front * (0.7 + 0.3 * step(0.98, h.y)), food * 1.2, cakes);
+		}
+		if (eatery) {
+			for (int k = 0; k < 2; k++) {
+				float d = 1.0 + 1.1 * float(k);
+				vec2 t = p.xy + r.xy / r.z * d;
+				float x = (fract(t.x / 1.5 + float(k) * 0.5) - 0.5) * 1.5;
+				float table = step(abs(t.y - 0.74), 0.025) * step(abs(x), 0.36) + step(abs(x), 0.03) * step(t.y, 0.74);
+				float chair = step(abs(abs(x) - 0.55), 0.02) * step(t.y, 0.88) + step(abs(abs(x) - 0.44), 0.12) * step(abs(t.y - 0.45), 0.02);
+				if (d / r.z < reach && t.x > 0.1 && t.x < size.x - 0.1 && table + chair > 0.0) {
+					return table > 0.0 ? vec3(0.55, 0.50, 0.42) : vec3(0.10, 0.05, 0.03);
+				}
+			}
+		}
+	}
+	float depth = 1.0 - 0.3 * hit.z / size.z;
+	if (reach == room.y) {
+		if (r.y > 0.0) {
+			if (eatery) {
+				vec2 lamp = (fract(hit.xz / vec2(1.4, 1.6)) - 0.5) * vec2(1.4, 1.6);
+				return vec3(0.34, 0.28, 0.20) * depth + vec3(2.4, 1.7, 0.9) * exp(-dot(lamp, lamp) * 60.0);
+			}
+			return vec3(0.7 * depth + 2.4 * step(abs(fract(hit.x / 1.8) - 0.5), 0.05) * step(fract(hit.z / 1.7), 0.75));
+		}
+		float check = step(0.5, fract((floor(hit.x / 0.5) + floor(hit.z / 0.5)) * 0.5));
+		return mix(vec3(0.34), eatery ? vec3(0.42, 0.24, 0.15) : vec3(0.5), check) * depth;
+	}
+	bool far_wall = reach == room.z;
+	vec2 q = far_wall ? hit.xy : hit.zy;
+	vec3 color = plaster;
+	if (trade == GOODS || trade == BOOKS) {
+		color = luck > 0.86 && !far_wall ? vec3(0.62) : shelves(q, luck, trade);
+	} else if (eatery) {
+		// Tiles below, the board with the prices and shelves over the counter.
+		vec2 tile = fract(q / 0.15);
+		color = mix(plaster, vec3(0.70, 0.68, 0.60) * (0.8 + 0.2 * step(0.06, min(tile.x, tile.y))), step(q.y, 1.5));
+		if (far_wall) {
+			float board = step(1.9, q.y) * step(q.y, 2.65) * step(0.06, fract(q.x / 1.25));
+			float words = step(0.45, fract(q.y / 0.13)) * step(hash(floor(vec2(q.x / 0.09, q.y / 0.13))), 0.62) * step(0.16, fract(q.x / 1.25));
+			color = mix(color, mix(vec3(0.04, 0.05, 0.045), vec3(0.85, 0.80, 0.62), words), board);
+		}
+	} else if (trade == MIRRORS) {
+		vec2 m = vec2(fract(q.x / 1.2) - 0.5, q.y - 1.5) * vec2(1.2, 1.0);
+		float glass = step(max(abs(m.x) - 0.40, abs(m.y) - 0.62), 0.0);
+		float bulbs = exp(-pow(max(abs(m.x) - 0.40, abs(m.y) - 0.62) - 0.05, 2.0) * 900.0);
+		color = mix(plaster * 0.8, vec3(0.30, 0.36, 0.40) + 0.25 * smoothstep(-0.6, 0.6, m.y + m.x), glass);
+		color += vec3(1.2, 1.0, 0.7) * bulbs * (0.4 + 0.6 * step(0.5, fract((q.x + q.y) / 0.16)));
+		color = mix(color, vec3(0.05), step(q.y, 0.82) * step(0.72, q.y));
+	} else if (trade == DESK) {
+		// A panel with keys, slips and notices behind whoever serves.
+		vec2 cell = q / vec2(0.21, 0.17);
+		float slip = step(0.2, fract(cell.x)) * step(0.25, fract(cell.y)) * step(0.35, hash(floor(cell) + luck * 9.0));
+		float panel = step(1.15, q.y) * step(q.y, 2.25) * (far_wall ? 1.0 : 0.0);
+		color = mix(color, mix(vec3(0.16, 0.10, 0.06), vec3(0.66, 0.60, 0.42), slip), panel);
+	} else if (trade == NICHES) {
+		vec2 cell = q / vec2(0.62, 0.55);
+		vec2 m = fract(cell) - 0.5;
+		float open = step(max(abs(m.x), abs(m.y)), 0.42) * step(0.55, q.y) * step(q.y, 2.2);
+		float tone = hash(floor(cell) + luck * 13.0);
+		vec3 piece = 0.36 + 0.30 * cos(6.283 * (tone + vec3(0.0, 0.33, 0.67)));
+		float shape = step(length((m + vec2(0.0, 0.18)) * vec2(1.0, 1.7 + tone)), 0.26);
+		color = mix(plaster * 0.75, mix(vec3(0.80, 0.72, 0.56) * (1.0 - 0.5 * abs(m.y - 0.4)), piece, shape), open);
+	} else if (trade == WASHERS) {
+		vec2 m = vec2(fract(q.x / 0.72) - 0.5, fract(q.y / 0.95) - 0.5) * vec2(0.72, 0.95);
+		float drum = length(m);
+		color = vec3(0.68, 0.70, 0.72) * step(abs(m.x), 0.34) * step(abs(m.y), 0.45);
+		color = mix(color, vec3(0.30), step(drum, 0.25));
+		color = mix(color, vec3(0.07, 0.10, 0.14) + 0.16 * step(0.0, m.y - m.x), step(drum, 0.20));
+		color = mix(color, plaster, step(1.9, q.y));
+	} else {
+		vec2 cell = vec2(q.x / 1.3, (q.y - 1.0) / 1.1);
+		vec2 m = (fract(cell) - 0.5) / 0.7 + 0.5;
+		float sheet = step(0.0, min(m.x, m.y)) * step(max(m.x, m.y), 1.0) * step(0.0, cell.y) * step(cell.y, 1.0);
+		color = mix(vec3(0.70), picture(m, fract(luck * 3.0 + floor(cell.x) * 0.37)) * 1.3, sheet);
+	}
+	return color * depth;
+}
+
+// Inside a bar: a dark room with bottles lit from behind at the far end, tubes
+// of colour along the walls, and a crowd in two rows that sways.
+vec3 bar_light(vec3 ray, vec3 out_world, vec3 p, vec3 size, float luck) {
+	vec3 r = vec3(dot(ray, cross(vec3(0.0, 1.0, 0.0), out_world)), ray.y, max(dot(ray, -out_world), 0.05));
+	vec3 tint = neon_tone(fract(luck * 7.3));
+	vec3 other = neon_tone(fract(luck * 13.7 + 0.2));
+	vec3 warm = vec3(1.0, 0.56, 0.22);
+	for (int k = 0; k < 2; k++) {
+		float z = 0.9 + 1.5 * float(k);
+		vec2 h = p.xy + r.xy / r.z * z;
+		float place = h.x / 0.58 + float(k) * 0.4 + luck * 9.0;
+		float who = hash(vec2(floor(place), luck * 31.0 + float(k)));
+		float sway = 0.04 * sin(TIME * (1.2 + who) + who * 40.0);
+		float tall = 1.50 + 0.24 * fract(who * 9.0);
+		vec2 q = vec2((fract(place) - 0.5) * 0.58 + sway, h.y - tall);
+		// Head, neck, shoulders that fall away, and the rest straight down.
+		float head = length(q * vec2(1.15, 0.9)) - 0.10;
+		float wide = 0.05 + 0.16 * smoothstep(-0.13, -0.30, q.y) - 0.03 * smoothstep(-0.45, -0.75, q.y);
+		float body = max(abs(q.x) - wide, q.y + 0.08);
+		float d = min(head, body);
+		if (who > 0.45 && h.x > 0.05 && h.x < size.x - 0.05 && d < 0.0) {
+			float rim = smoothstep(-0.06, 0.0, d) * smoothstep(-0.6, 0.0, q.y);
+			vec3 cloth = 0.05 + 0.05 * cos(6.283 * (who * 11.0 + vec3(0.0, 0.33, 0.67)));
+			return cloth * (0.10 + 0.16 * tint) + mix(tint, other, fract(who * 3.0)) * 0.12 * rim;
+		}
+	}
+	vec3 room = mix(p, size - p, step(vec3(0.0), r)) / max(abs(r), vec3(0.001));
+	float reach = min(min(room.x, room.y), room.z);
+	vec3 hit = p + r * reach;
+	if (reach == room.y && r.y > 0.0) {
+		vec2 lamp = (fract(hit.xz / vec2(1.3, 1.7)) - 0.5) * vec2(1.3, 1.7);
+		return tint * 0.03 + warm * 2.6 * exp(-dot(lamp, lamp) * 70.0);
+	}
+	if (reach == room.y) {
+		float shine = 0.5 + 0.5 * step(0.5, fract((floor(hit.x / 0.45) + floor(hit.z / 0.45)) * 0.5));
+		return (tint * 0.045 + warm * 0.05) * shine;
+	}
+	bool far_wall = reach == room.z;
+	float x = far_wall ? hit.x : hit.z;
+	float wide = far_wall ? size.x : size.z;
+	// Pools of light from above and one tube at the height of a door.
+	float pool = exp(-pow((fract(x / 1.5) - 0.5) * 1.5, 2.0) * 5.0) * smoothstep(0.6, 3.0, hit.y);
+	float tube = exp(-abs(hit.y - 2.55) * 14.0) + step(abs(hit.y - 2.55), 0.022) * 1.6;
+	vec3 color = tint * (0.03 + 0.10 * pool) + other * tube * 0.55;
+	float shelf = step(0.35, x) * step(x, wide - 0.35) * step(1.05, hit.y) * step(hit.y, 2.25);
+	if (far_wall || luck > 0.5) {
+		vec2 item = vec2(x / 0.115, (hit.y - 1.05) / 0.40);
+		vec2 id = floor(item);
+		float neck = mix(0.33, 0.12, smoothstep(0.45, 0.6, fract(item.y)));
+		float glassy = step(abs(fract(item.x) - 0.5), neck) * step(fract(item.y), 0.55 + 0.25 * hash(id));
+		vec3 drink = mix(vec3(0.75, 0.30, 0.04), vec3(0.10, 0.42, 0.16), step(0.6, hash(id + 2.0)));
+		drink = mix(drink, vec3(0.75, 0.72, 0.62), step(0.85, hash(id + 4.0)));
+		vec3 rack = warm * 0.55 * (0.35 + 0.65 * smoothstep(0.0, 0.5, fract(item.y))) * step(0.07, fract(item.y));
+		color = mix(color, mix(rack, drink * 0.45, glassy), shelf);
+		// The counter in front of it.
+		color = mix(color, vec3(0.09, 0.045, 0.02) + warm * 0.12 * step(0.95, hit.y), step(hit.y, 1.0));
+	} else {
+		// Posters in frames.
+		vec2 q = vec2(fract(x / 1.15) - 0.5, (hit.y - 1.6) / 0.9);
+		float sheet = step(abs(q.x), 0.32) * step(abs(q.y), 0.5);
+		color = mix(color, picture(q + 0.5, fract(luck * 3.0 + floor(x / 1.15) * 0.37)) * 0.55, sheet);
+	}
+	return color;
 }
 
 // The museum floor behind the glass: no walls, pictures on sheets of glass that
@@ -155,18 +326,17 @@ vec3 gallery_light(vec3 ray, vec3 out_world, vec2 p, float height, float deep) {
 	return vec3(0.13, 0.125, 0.12) + 0.09 * step(0.82, noise(hit.xz * vec2(0.5, 1.3)));
 }
 
-// One of the 28 names, centred in a front `width` metres wide. Cells are 6 m
+// One of the names, centred in a front `width` metres wide. Cells are 6 m
 // by 0.75 m and shrink to fit.
-vec2 sign_ink(vec2 p, float width, float luck, vec2 dx, vec2 dy) {
+vec2 sign_ink(vec2 p, float width, float index, vec2 dx, vec2 dy) {
 	float scale = min(1.0, (width - 0.5) / 6.0);
 	vec2 q = vec2((p.x - width * 0.5) / (6.0 * scale) + 0.5, 0.5 - p.y / (0.75 * scale));
 	if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) {
 		return vec2(0.0);
 	}
-	float index = floor(luck * 27.99);
 	vec2 cell = vec2(mod(index, 2.0), floor(index / 2.0));
-	vec2 per_metre = vec2(0.5, -0.0625) / (vec2(6.0, 0.75) * scale);
-	return textureGrad(sign_map, (cell + q) * vec2(0.5, 0.0625), dx * per_metre, dy * per_metre).rg;
+	vec2 per_metre = SIGN_CELL * vec2(1.0, -1.0) / (vec2(6.0, 0.75) * scale);
+	return textureGrad(sign_map, (cell + q) * SIGN_CELL, dx * per_metre, dy * per_metre).rg;
 }
 
 // Tags sprayed at arm's height on shutters and blind walls.
@@ -178,8 +348,8 @@ float tag_ink(vec2 uv, float seed, float share, vec2 dx, vec2 dy) {
 		return 0.0;
 	}
 	float index = floor(hash(place + seed + 0.3) * 7.99);
-	vec2 per_metre = vec2(0.125, -0.125) / 1.7;
-	return textureGrad(sign_map, vec2((index + q.x) * 0.125, 0.875 + (1.0 - q.y) * 0.125), dx * per_metre, dy * per_metre).r;
+	vec2 per_metre = vec2(0.125, -2.0 * SIGN_CELL.y) / 1.7;
+	return textureGrad(sign_map, vec2((index + q.x) * 0.125, 1.0 - 2.0 * SIGN_CELL.y * q.y), dx * per_metre, dy * per_metre).r;
 }
 
 // What a window mirrors: the other side of the street, made of boxes, up to an
@@ -438,6 +608,8 @@ vec3 mural(vec2 m, float seed) {
 	return mix(vec3(0.02), color, smoothstep(0.008, 0.014, line));
 }
 
+#include "res://world/landmark_looks.gdshaderinc"
+
 void fragment() {
 	int seed = int(data.r * 255.0 + 0.5);
 	int code = int(data.g * 255.0 + 0.5);
@@ -472,7 +644,8 @@ void fragment() {
 		float index = -floor(UV.x / 200.0);
 		vec2 p = vec2(clamp(width + UV.x + (index - 1.0) * 200.0, 0.0, width), UV.y);
 		float luck = hash(vec2(index, s));
-		float open = step(luck, mix(0.95, 0.5, night));
+		bool bar_front = (code & NIGHT_LIFE) != 0;
+		float open = bar_front ? step(luck, mix(0.55, 1.0, night)) : step(luck, mix(0.95, 0.5, night));
 		// Pillars between the shops keep the finish of the building or of the shop.
 		float finish = hash(vec2(index, s + 7.0));
 		vec3 owned = plaster_tone(int(finish * 97.0));
@@ -492,14 +665,24 @@ void fragment() {
 		vec3 brand = 0.5 + 0.5 * cos(6.283 * (hash(vec2(index, s + 5.0)) + vec3(0.0, 0.33, 0.67)));
 		brand = mix(vec3(dot(brand, vec3(0.33))), brand, 0.75);
 		vec3 inside = mix(vec3(1.0, 0.82, 0.58), vec3(0.86, 0.94, 1.0), step(0.5, hash(vec2(index, s + 2.0))));
+		// The last names of the picture belong to the night.
+		const int BARS[10] = {1, 4, 6, 14, 16, 18, 24, 33, 34, 35};
+		float drawn = hash(vec2(index, s + 31.0));
+		int name = bar_front ? BARS[int(drawn * 9.99)] : int(drawn * 27.99);
 		vec3 view = vec3(0.45);
 		if (open > 0.5 && pane > 0.0) {
-			view = shop_light(ray, outside, vec3(clamp(q, vec2(0.0), vec2(width, 3.1)), 0.0), vec3(width, 3.1, 5.0), luck);
+			vec3 enter = vec3(clamp(q, vec2(0.0), vec2(width, 3.1)), 0.0);
+			view = bar_front ? bar_light(ray, outside, enter, vec3(width, 3.1, 6.0), luck) : shop_light(ray, outside, enter, vec3(width, 3.1, 5.0), luck, TRADES[min(name, 27)]);
 		}
 		// Glass panes with posts, one of them the door.
 		float panes = max(2.0, floor(width / 1.4));
 		float posts = 1.0 - smoothstep(0.02, 0.035 + aa.x, abs(fract(q.x / width * panes + 0.5) - 0.5) * width / panes);
 		posts = max(posts, 1.0 - smoothstep(0.02, 0.035 + aa.y, abs(q.y - 2.1)));
+		if (bar_front) {
+			// Rolled up all the way, with nothing between the bar and the street.
+			posts = 0.0;
+			inside = vec3(1.0);
+		}
 		float shutter = 0.75 + 0.25 * step(0.5, fract(q.y / 0.11));
 		vec3 slats = finish < 0.5 ? vec3(0.17, 0.175, 0.18) : mix(vec3(0.17), owned, 0.6);
 		vec3 closed = slats * mix(shutter, 0.88, smoothstep(12.0, 40.0, distance_m));
@@ -507,9 +690,9 @@ void fragment() {
 		vec3 metalwork = finish < 0.6 ? vec3(0.22, 0.225, 0.23) : vec3(0.03);
 		wall = mix(wall, mix(closed, mix(vec3(0.02), metalwork, posts), open), pane);
 		shine = mix(shine, mix(0.55, 0.08, open), pane);
-		glow += inside * view * pane * open * (1.0 - posts) * mix(0.15, 1.5, night);
+		glow += inside * view * pane * open * (1.0 - posts) * mix(0.15, bar_front ? 1.5 : 1.2, night);
 		// Either a light box with dark letters or lit letters on a dark board.
-		vec2 ink = sign_ink(p - vec2(0.0, 3.325), width, hash(vec2(index, s + 31.0)), dx, dy);
+		vec2 ink = sign_ink(p - vec2(0.0, 3.325), width, float(name), dx, dy);
 		float boxed = step(0.45, hash(vec2(index, s + 41.0)));
 		float pale = step(0.6, hash(vec2(index, s + 43.0)));
 		vec3 board = mix(brand * 0.10, mix(brand * 0.65, vec3(0.75, 0.72, 0.64), pale), boxed);
@@ -517,7 +700,23 @@ void fragment() {
 		float marks = max(ink.r, ink.g * 0.8);
 		wall = mix(wall, mix(board, letter, marks) * 0.6, sign_area);
 		float bright = open * night * sign_area;
-		glow += mix(board * boxed * 0.85, letter * mix(2.2, 0.95, boxed), marks) * bright;
+		if (bar_front) {
+			// Neon: tubes for the letters, a halo round them and a line along the
+			// opening. One in six has a bad contact.
+			vec3 tube = neon_tone(hash(vec2(index, s + 51.0)));
+			vec3 second = neon_tone(hash(vec2(index, s + 53.0)));
+			float bad = step(hash(vec2(index, s + 57.0)), 0.16);
+			float alive = 1.0 - bad * step(0.72, hash(vec2(floor(TIME * 9.0), index))) * 0.85;
+			wall = mix(wall, vec3(0.015), sign_area * (1.0 - marks));
+			vec2 off = abs(p - vec2(width * 0.5, 3.32)) - vec2(width * 0.5 - 0.22, 0.30);
+			float frame = abs(max(off.x, off.y));
+			float line = within(frame, 0.018, pixel) + 0.10 * exp(-frame * 9.0);
+			float arch = max(abs(p.x - width * 0.5) - width * 0.5 + 0.2, abs(p.y) - tall - 0.06);
+			line += (within(abs(arch), 0.02, pixel) + 0.12 * exp(-abs(arch) * 7.0)) * step(p.y, 2.95);
+			glow += (mix(tube, vec3(1.0), 0.25) * marks * 2.6 * sign_area + second * line * 1.7) * alive * mix(0.05, 1.0, night);
+		} else {
+			glow += mix(board * boxed * 0.85, letter * mix(2.2, 0.95, boxed), marks) * bright;
+		}
 	} else if (kind == PAINTED) {
 		wall = paint(data.r) * (0.58 + 0.45 * stain);
 		// The joints of the formwork show through the paint.
@@ -552,6 +751,12 @@ void fragment() {
 		shine = mix(0.85, mix(0.08, 0.5, post), glass);
 		glow = vec3(1.0, 0.93, 0.82) * view * glass * (1.0 - post) * mix(0.12, 1.35, night);
 		glow += concrete * (1.0 - glass) * night * 0.10;
+	} else if (kind == LANDMARK) {
+		Wall famous = landmark_wall(seed, m, bay, floors * 0.5, ray, outside, normalize(along), aa, stain, front);
+		wall = famous.tone;
+		glow = famous.glow * 1.5;
+		shine = famous.shine;
+		metal = famous.metal;
 	} else if (data.a == 0.0) {
 		// A blind wall, against a neighbour that is gone or lower: bare render,
 		// patches, the ghosts of the slabs, and whoever came with paint.

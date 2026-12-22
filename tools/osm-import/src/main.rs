@@ -11,6 +11,8 @@ mod field;
 mod geo;
 mod graph;
 mod ground;
+mod kiosks;
+mod landmarks;
 mod markings;
 mod mesh;
 mod osm;

@@ -38,6 +38,21 @@ pub enum Trim {
     Hedge = 17,
     /// A band of dark glass.
     Window = 18,
+    /// Steep roofs of slate, domes of copper and curved tiles of clay.
+    Slate = 19,
+    Copper = 20,
+    Clay = 21,
+    /// A name of shop_signs.gd over the whole face, UV from 0 to 1. The kind of
+    /// building gives way to the colours of the board.
+    Sign = 22,
+    /// The hour of the game in lamps, UV from 0 to 1.
+    Clock = 23,
+    Lamp = 24,
+    /// A flight of stairs going down, seen through the pavement. UV is metres
+    /// across and in.
+    Stairs = 25,
+    /// The sides of a newsstand: 0 magazines, 1 posters.
+    Kiosk = 26,
 }
 
 /// Colour channels of a trim: seed, material, one number of its own and the
@@ -138,12 +153,44 @@ impl Shelf {
     }
 }
 
+/// A name of shop_signs.gd, read from the first end to the second. `crop` is the
+/// share of the cell that shows, for short names.
+pub fn board(
+    block: &mut BlockBuilder,
+    [a, b]: [P2; 2],
+    y: [f64; 2],
+    crop: [f64; 2],
+    cell: u8,
+    colors: u8,
+    turned: bool,
+) {
+    let n = right(unit(sub(b, a)));
+    let color = [0, Trim::Sign as u8, cell, colors];
+    let v = [(a, 0, 0), (b, 1, 0), (b, 1, 1), (a, 0, 1)].map(|(p, i, j): (P2, usize, usize)| {
+        let (s, t) = (i as f64, j as f64);
+        Vertex {
+            at: [p[0], y[j], p[1]],
+            normal: [n[0], 0.0, n[1]],
+            uv: if turned { [t, 1.0 - s] } else { [crop[i], t] },
+            color,
+        }
+    });
+    for t in quad(v) {
+        block.draw(Surface::Trim, t);
+    }
+}
+
 /// Seeds for the draws of one building.
 const LEDGE: u64 = 40;
 const CANOPY: u64 = 41;
 const AWNING: u64 = 42;
 const ROOFTOP: u64 = 43;
 const UNITS: u64 = 1000;
+const NEON: u64 = 60;
+/// First of the four neon colours of a sign, in trim.gdshader.
+const FIRST_NEON: u8 = 4;
+/// A style of bars.gdshader.
+const BULBS: u8 = 6;
 const CANOPY_M: f64 = 1.5;
 /// Above this storey nobody sees the floor of a balcony.
 const UNSEEN_FLOOR: u32 = 5;
@@ -319,6 +366,10 @@ fn shelter(
         return;
     }
     for (k, front) in fronts.iter().enumerate() {
+        if front.night && front.open {
+            let below = if slab { depth - 0.15 } else { 0.3 };
+            night_life(body, side, front, k as u64, below, block);
+        }
         let (a, b) = (
             lerp(side.p, side.q, front.share[0]),
             lerp(side.p, side.q, front.share[1]),
@@ -343,6 +394,77 @@ fn shelter(
             );
         } else if draw(body.seed, AWNING + 100 * (k as u64 + 1)) < 0.34 {
             awning(front, [a, b], side.outward, depth.min(1.2), style, k, block);
+        }
+    }
+}
+
+/// A blade sign in neon and a string of bulbs, `below` metres from the wall.
+fn night_life(
+    body: &Body,
+    side: &Side,
+    front: &Front,
+    k: u64,
+    below: f64,
+    block: &mut BlockBuilder,
+) {
+    let luck = |n: u64| draw(body.seed ^ (k + 1) << 40, NEON + n);
+    let at = |t: f64, out: f64| {
+        let share = front.share[0] + (front.share[1] - front.share[0]) * t;
+        add(lerp(side.p, side.q, share), mul(side.outward, out))
+    };
+    let low = front.sill + 4.15;
+    let tall = (body.top - low - 0.3).min(3.4);
+    if luck(0) < 0.6 && tall > 1.6 {
+        let along = unit(sub(side.q, side.p));
+        // Bars have the last names of the picture, and some of the others.
+        let cell = if luck(1) < 0.55 {
+            33 + (luck(2) * 3.0) as u8
+        } else {
+            [1, 6, 14, 16, 18, 24][(luck(2) * 6.0) as usize % 6]
+        };
+        let colors = FIRST_NEON + (luck(3) * 4.0) as u8;
+        let (near, far) = (0.12, 0.12 + tall / 8.0 + 0.1);
+        let y = [low, low + tall];
+        Shelf {
+            a: sub(at(0.12, 0.0), mul(along, 0.06)),
+            b: add(at(0.12, 0.0), mul(along, 0.06)),
+            outward: side.outward,
+            out: [near - 0.02, far + 0.02],
+            y: [y[0] - 0.02, y[1] + 0.02],
+            v0: low,
+        }
+        .emit(
+            block,
+            Surface::Trim,
+            FRONT | BACK | TOP | BOTTOM,
+            paint(0, Trim::Metal, 0, Kind::Shop),
+        );
+        for k in [1.0, -1.0] {
+            let face = mul(along, 0.065 * k);
+            let ends = [add(at(0.12, near), face), add(at(0.12, far), face)];
+            // Read from the left on either side.
+            let out = right(sub(ends[1], ends[0]));
+            let ends = if dot(out, face) > 0.0 {
+                ends
+            } else {
+                [ends[1], ends[0]]
+            };
+            board(block, ends, y, [0.0, 1.0], cell, colors, true);
+        }
+    }
+    if luck(4) < 0.7 {
+        let (a, b) = (at(0.0, below), at(1.0, below));
+        let spans = (dist(a, b) / 3.0).round().max(1.0);
+        let y = [front.sill + 3.0, front.sill + 3.7];
+        let color = paint(0, Trim::Metal, BULBS, Kind::Shop);
+        let v = [(a, 0.0, 0), (b, spans, 0), (b, spans, 1), (a, 0.0, 1)].map(|(p, u, j)| Vertex {
+            at: [p[0], y[j], p[1]],
+            normal: [side.outward[0], 0.0, side.outward[1]],
+            uv: [u, j as f64],
+            color,
+        });
+        for t in quad(v) {
+            block.draw(Surface::Bars, t);
         }
     }
 }
@@ -455,7 +577,8 @@ fn crate_on(
     .emit(block, Surface::Trim, FRONT | BACK | ENDS | TOP, color);
 }
 
-fn rooftop(body: &Body, style: Style, block: &mut BlockBuilder) {
+/// Lift engines, water tanks and coolers.
+pub fn rooftop(body: &Body, style: Style, block: &mut BlockBuilder) {
     if body.pitched() {
         return;
     }

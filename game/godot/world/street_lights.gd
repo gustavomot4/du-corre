@@ -11,8 +11,23 @@ const REFRESH_S := 0.12
 ## Lamps mirrored in the wet road, further out than the real lights.
 const GLINTS := 24
 const GLINT_REACH := 170.0
+## Of the pool, this many go to the neon signs close by.
+const NEONS := 10
+const NEON_REACH := 42.0
+const NEON_SHARE := 0.34
 const LED := Color(0.86, 0.93, 1.0)
 const SODIUM := Color(1.0, 0.69, 0.35)
+## By the w of DcWorld.lamps_near; from the third on, neon_tone in facade.gdshader.
+const COLORS := [
+	LED,
+	SODIUM,
+	Color(1.0, 0.27, 0.68),
+	Color(0.25, 0.88, 1.0),
+	Color(1.0, 0.68, 0.22),
+	Color(0.77, 0.38, 1.0),
+	Color(1.0, 0.25, 0.25),
+	Color(0.35, 1.0, 0.63),
+]
 
 @export var energy := 14.0
 @export var world_path: NodePath
@@ -71,9 +86,15 @@ func _gap(lamp: Vector4, at: Vector3) -> float:
 # A lamp keeps its light while it is in reach, so nothing blinks on the way.
 func _place(near: Array[Vector4], at: Vector3) -> void:
 	var wanted := {}
-	for lamp in near.slice(0, POOL):
-		if _gap(lamp, at) < REACH * REACH:
-			wanted[Vector3(lamp.x, lamp.y, lamp.z)] = lamp.w > 0.5
+	var neons := 0
+	for lamp in near:
+		var neon := lamp.w > 1.5
+		var reach := NEON_REACH if neon else REACH
+		if wanted.size() == POOL or _gap(lamp, at) > REACH * REACH:
+			break
+		if _gap(lamp, at) < reach * reach and not (neon and neons == NEONS):
+			wanted[Vector3(lamp.x, lamp.y, lamp.z)] = int(lamp.w)
+			neons += int(neon)
 	var free: Array[SpotLight3D] = []
 	for light in _pool:
 		if light.visible and wanted.has(light.position):
@@ -84,11 +105,16 @@ func _place(near: Array[Vector4], at: Vector3) -> void:
 		light.visible = not wanted.is_empty()
 		if light.visible:
 			var spot: Vector3 = wanted.keys()[0]
-			light.light_color = SODIUM if wanted[spot] else LED
+			var kind: int = wanted[spot]
+			light.light_color = COLORS[kind]
+			light.spot_range = 24.0 if kind < 2 else 9.0
+			light.distance_fade_begin = FADE_BEGIN if kind < 2 else NEON_REACH - 16.0
+			light.distance_fade_length = FADE_LENGTH if kind < 2 else 14.0
+			light.set_meta(&"share", [1.0, 0.9][kind] if kind < 2 else NEON_SHARE)
 			light.position = spot
 			wanted.erase(spot)
 	for light in _pool:
-		light.light_energy = energy * strength * (0.9 if light.light_color == SODIUM else 1.0)
+		light.light_energy = energy * strength * float(light.get_meta(&"share", 1.0))
 
 
 func _mirror(near: Array[Vector4], camera: Camera3D) -> void:
@@ -97,6 +123,7 @@ func _mirror(near: Array[Vector4], camera: Camera3D) -> void:
 	var spots := PackedVector4Array()
 	var colors := PackedVector3Array()
 	var ahead := -camera.global_basis.z
+	var neons := 0
 	for lamp in near:
 		if spots.size() == GLINTS:
 			break
@@ -107,7 +134,12 @@ func _mirror(near: Array[Vector4], camera: Camera3D) -> void:
 		# Fade at the end of the reach, or glints would pop in on the road.
 		var share := 1.0 - smoothstep(GLINT_REACH * 0.7, GLINT_REACH, way.length())
 		share *= strength
-		var color := (SODIUM if lamp.w > 0.5 else LED).srgb_to_linear()
+		if lamp.w > 1.5:
+			if neons == NEONS:
+				continue
+			neons += 1
+			share *= NEON_SHARE
+		var color: Color = COLORS[int(lamp.w)].srgb_to_linear()
 		spots.append(Vector4(spot.x, spot.y, spot.z, share))
 		colors.append(Vector3(color.r, color.g, color.b))
 	materials.call("put", &"glint_count", spots.size())

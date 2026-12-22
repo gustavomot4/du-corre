@@ -110,7 +110,7 @@ pub struct DcWorld {
     jobs: VecDeque<(BlockId, Detail, Job)>,
     lamp_map: Option<LampMap>,
     /// By block: where each street light hangs and whether it is sodium.
-    lamps: BTreeMap<BlockId, Vec<(Vector3, bool)>>,
+    lamps: BTreeMap<BlockId, Vec<(Vector3, u8)>>,
     lamps_changed: bool,
     last_plan: Option<Vector3>,
     last_position: Option<Vector3>,
@@ -333,7 +333,7 @@ impl DcWorld {
     }
 
     /// Street lamps closer than `reach` to `position`: x, y, z of the light and
-    /// w = 1 for a sodium one.
+    /// w its colour: 0 white, 1 sodium, 2 and up the neon tubes.
     #[func]
     fn lamps_near(&self, position: Vector3, reach: f32) -> PackedVector4Array {
         self.lamps
@@ -341,7 +341,7 @@ impl DcWorld {
             .filter(|(id, _)| id.distance(position.x, position.z) <= reach)
             .flat_map(|(_, lamps)| lamps)
             .filter(|(at, _)| at.distance_to(position) <= reach)
-            .map(|(at, sodium)| Vector4::new(at.x, at.y, at.z, f32::from(u8::from(*sodium))))
+            .map(|(at, color)| Vector4::new(at.x, at.y, at.z, f32::from(*color)))
             .collect()
     }
 
@@ -544,7 +544,7 @@ impl DcWorld {
     fn prop_jobs(&self, props: &[Prop]) -> Vec<Job> {
         let variants = self.prop_variants.max(1) as usize;
         let mut groups: BTreeMap<usize, Vec<Prop>> = BTreeMap::new();
-        for prop in props {
+        for prop in props.iter().filter(|p| !p.kind.is_shapeless()) {
             let first = prop.kind as usize * variants;
             let index = first + scatter(prop.position) as usize % variants;
             // Kinds that look all the same are drawn together.
@@ -824,7 +824,7 @@ fn place(mesh: &Gd<godot::classes::Mesh>, props: &[Prop], id: BlockId) -> Gd<Mul
         many.set_instance_transform(i, stand(prop));
         let special = match prop.kind {
             PropKind::TrafficLight => prop.second,
-            _ => lamps::light_of(prop, corner).is_some_and(|(_, sodium)| sodium),
+            _ => lamps::light_of(prop, corner).is_some_and(|(_, color)| color == lamps::SODIUM),
         };
         let random = (scatter(prop.position) >> 8 & 0xFF) as f32 / 255.0;
         // Light things are painted by their vertices, which this multiplies.

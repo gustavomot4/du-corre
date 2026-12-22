@@ -11,6 +11,7 @@ use crate::buildings::{self, Buildings, Tally};
 use crate::decks::Decks;
 use crate::error::{ImportError, Result};
 use crate::geo::{Buckets, Projection, Rect, Region};
+use crate::kiosks;
 use crate::markings::Plan;
 use crate::mesh::BlockBuilder;
 use crate::osm::{Area, Osm};
@@ -162,14 +163,26 @@ fn assemble(
     let mut parts = partition.by_block(region);
     clock.lap("divide the ground");
 
-    let houses = Buildings::build(&tagged, &net, &parts, &above, region, &terrain);
+    let mut houses = Buildings::build(&tagged, &net, &parts, &above, region, &terrain);
+    let plan = Plan::new(&net, osm);
+    let kiosks = kiosks::place(&kiosks::Scene {
+        net: &net,
+        plan: &plan,
+        parts: &parts,
+        region,
+        houses: &houses,
+        decks: &decks,
+        lanes: &lanes,
+        terrain: &terrain,
+        projection,
+    });
+    houses.add(kiosks);
     let by_block = houses.by_block();
     clock.lap("buildings");
     let yards = Yards::build(&parts, region, &net, &houses, &decks, osm);
     yards.plant(&mut parts);
     clock.lap("yards");
 
-    let plan = Plan::new(&net, osm);
     let scene = props::Scene {
         net: &net,
         osm,

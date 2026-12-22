@@ -9,8 +9,9 @@ use std::sync::LazyLock;
 use dc_world::{Block, BlockId, PropKind, Surface};
 
 use crate::build::{self, World};
-use crate::buildings::{Kind, SHOP};
+use crate::buildings::{Kind, NIGHT_LIFE, SHOP};
 use crate::dem::Raster;
+use crate::dressing::Trim;
 use crate::geo::{P2, Projection, Rect, Region, dist};
 use crate::mesh::face_normal;
 use crate::osm::Osm;
@@ -345,10 +346,14 @@ fn a_bridge_is_a_deck_over_its_own_ground() {
 type Painted = ([[f64; 3]; 3], [[f32; 2]; 3], [u8; 4]);
 
 fn facades(blocks: &[Block]) -> Vec<Painted> {
+    painted(blocks, Surface::Facade)
+}
+
+fn painted(blocks: &[Block], surface: Surface) -> Vec<Painted> {
     let mut out = Vec::new();
     for b in blocks {
         let (ox, oz) = b.id.origin();
-        for m in b.meshes.iter().filter(|m| m.surface == Surface::Facade) {
+        for m in b.meshes.iter().filter(|m| m.surface == surface) {
             for t in m.indices.as_chunks::<3>().0 {
                 let at = t.map(|i| {
                     let p = m.positions[i as usize];
@@ -386,6 +391,52 @@ fn each_shop_front_starts_at_its_own_pavement() {
         let middle = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
         let floor = probe.floors(middle)[0].0;
         assert!((floor - sill).abs() < 0.05, "{floor} {sill}");
+    }
+}
+
+#[test]
+fn bars_face_the_street_of_the_night_and_their_neon_hangs_over_the_door() {
+    let bar = |c: [u8; 4]| c[1] & SHOP != 0 && c[1] & NIGHT_LIFE != 0;
+    let bars: Vec<P2> = facades(&WORLD.full)
+        .into_iter()
+        .filter(|f| bar(f.2))
+        .map(|(at, _, _)| [at[0][0], at[0][2]])
+        .collect();
+    assert!(!bars.is_empty());
+    // Rua Augusta runs along x = 0 in this neighbourhood.
+    assert!(bars.iter().all(|p| p[0].abs() < 14.0), "{bars:?}");
+    let probe = probe();
+    let mut lights = 0;
+    for b in &WORLD.full {
+        let (ox, oz) = b.id.origin();
+        for p in b.props.iter().filter(|p| p.kind == PropKind::Neon) {
+            let at = [f64::from(p.position[0] + ox), f64::from(p.position[2] + oz)];
+            let above = f64::from(p.position[1]) - probe.floors(at)[0].0;
+            assert!((1.9..3.6).contains(&above), "{above}");
+            assert!((0.0..6.0).contains(&p.scale) && p.scale.fract() == 0.0);
+            assert!(bars.iter().any(|q| dist(*q, at) < 8.0));
+            lights += 1;
+        }
+    }
+    assert!(lights > 0);
+}
+
+#[test]
+fn a_newsstand_leaves_room_to_walk_past_it() {
+    let probe = probe();
+    let corners: Vec<P2> = painted(&WORLD.full, Surface::Trim)
+        .into_iter()
+        .filter(|f| f.2[1] == Trim::Kiosk as u8)
+        .flat_map(|(at, _, _)| at.map(|p| [p[0], p[2]]))
+        .collect();
+    assert!(!corners.is_empty());
+    for p in corners {
+        // The avenue runs along z = -20: free pavement in front and behind.
+        let away = (p[1] + 20.0).signum();
+        for z in [-0.6, 0.6] {
+            let q = [p[0], p[1] + z * away];
+            assert_ne!(probe.floors(q)[0].1, Surface::Asphalt, "{q:?}");
+        }
     }
 }
 
@@ -474,7 +525,7 @@ fn props_stand_clear_and_the_lights_are_seen_from_afar() {
             *kinds.entry(p.kind).or_default() += 1;
             let at = [f64::from(p.position[0] + ox), f64::from(p.position[2] + oz)];
             let near = |f: &(f64, Surface)| (f.0 - f64::from(p.position[1])).abs() < 0.03;
-            if p.kind == PropKind::Downlight {
+            if matches!(p.kind, PropKind::Downlight | PropKind::Neon) {
                 assert!(!probe.floors(at).iter().any(near), "{p:?}");
                 continue;
             }

@@ -56,14 +56,19 @@ Eixos do Godot: X para leste, Y para cima, Z para sul, em metros. As posições 
 
 | Superfície | UV | Cor do vértice |
 |---|---|---|
-| Asfalto, paralelepípedo, calçada, lote, grama, água | (x, z) do mundo | branco |
+| Asfalto, paralelepípedo, calçada, lote, grama, água | metros ao longo da rua; metros a partir do eixo, na pista, ou da guia, na calçada | r = semente, g = faixas ou tipo de calçada, b = distância até a esquina (255 = 25,5 m), a = meia pista em 1/8 m ou largura da calçada em 1/16 m. Com a = 0 não há rua por perto |
 | Faixas pintadas | (x, z) do mundo | a cor da tinta: branca (235, 235, 228) ou amarela (230, 170, 40) |
 | Guia | metros ao longo da guia; altura sobre o asfalto | branco |
-| Fachada comum | metros ao longo do contorno; altura sobre a calçada do lado da rua | r = semente, g = tipo, b = andares, a = 0 |
+| Fachada comum | metros ao longo do contorno; altura sobre a calçada do lado da rua | r = semente, g = tipo e sinais, b = andares, a = vão que cabe na parede |
 | Frente de loja | 200·K até 200·K + largura; altura sobre a calçada no meio daquela frente | igual, com a = largura em 1/16 m |
 | Telhado | (x, z) do mundo | os mesmos dados da fachada, a = 0 |
+| `Trim` (sacada, marquise, toldo, muro, telhado antigo, letreiro) | metros na peça, ou 0 a 1 na placa | r = semente, g = material (`enum Trim`, em `dressing.rs`), b = número próprio, a = tipo do prédio |
+| `Bars` (grade, balaústre, treliça, lampadinhas) | metros ao longo e acima do pé | igual, com b = desenho, de 0 a 6 |
+| `Wire` (cabos) | v = raio do cabo, com o sinal da borda. A normal leva a direção | branco |
 
-Tipos de prédio (`g`): 0 casa, 1 comércio, 2 apartamentos, 3 escritório, 4 público, 5 galpão, 6 concreto pintado (a cor do mapa fica em `r`), 7 museu suspenso (`b` e `a` guardam a altura do pé e a do volume, em oitavos de metro).
+Os sinais de `g` na fachada: 32 dá para a rua, 64 é frente de loja, 128 é loja que vive à noite. O shader decide o estilo do prédio pelo mesmo byte que o gerador. `style.rs` e [building_style.gdshaderinc](../../game/godot/world/building_style.gdshaderinc) mudam juntos.
+
+Tipos de prédio (`g`): 0 casa, 1 comércio, 2 apartamentos, 3 escritório, 4 público, 5 galpão, 6 concreto pintado (a cor do mapa fica em `r`), 7 museu suspenso (`b` e `a` guardam a altura do pé e a do volume, em oitavos de metro), 8 prédio famoso (`r` é o número dele em `landmarks.rs`, `b` a altura em meios metros).
 
 **Lojas.** Cada frente é um quadro próprio, com 4 m de altura (menos se o prédio for mais baixo). A largura-alvo, sorteada por prédio, vai de 4,2 a 7,5 m. A parede é dividida em partes iguais, então a largura real varia mais, até uns 11 m. K conta as frentes do prédio, então `floor(u / 200)` serve de semente e `u − 200·K` é a posição dentro da frente. O quadro desce até a fundação: abaixo de `v = 0` ele está enterrado. Onde a ladeira cobriria mais de 1,5 m da frente, a parede fica comum.
 
@@ -75,9 +80,17 @@ A posição é a base do objeto. Com `yaw` 0, a frente é −Z.
 - **Semáforo**: na calçada direita, junto à linha de retenção, de frente para quem chega. Vias de mão única com 9 m ou mais têm um de cada lado.
 - **Árvore**: as mapeadas, mais as sorteadas em calçadas largas, canteiros, praças e parques. Escala de 0,8 a 1,4 e pelo menos 1,2 m da guia.
 - **Poste de fiação e ponto de ônibus**: na calçada.
-- **Objetos leves**: lixeira, sacos de lixo, placa, orelhão e cone, longe de esquina, faixa de pedestre e dos outros objetos. Cada tipo tem um hábito em `HABITS` (`props.rs`), com a distância da guia, o espaçamento e a chance em rua movimentada ou calma. São sorteados, não vêm do mapa. No recorte atual são uns 7.300.
+- **Objetos leves**: lixeira, sacos de lixo, placa, orelhão e cone, longe de esquina, faixa de pedestre e dos outros objetos. Cada tipo tem um hábito em `HABITS` (`props.rs`), com a distância da guia, o espaçamento e a chance em rua movimentada ou calma. São sorteados, não vêm do mapa. No recorte atual são uns 7.500, com as mesas de bar.
+- **Mesa de bar**: só nas ruas da noite, com três bancos e garrafa.
+- **Neon**: não tem forma. É a luz que a frente de bar joga na calçada, e `scale` guarda a cor.
 
-Quem segura o carro e quem voa está em `PropKind::posts` e `PropKind::loose`, na `dc-world`. O formato do bloco está na versão 3: um mapa de versão anterior precisa ser gerado de novo.
+Quem segura o carro e quem voa está em `PropKind::posts` e `PropKind::loose`, na `dc-world`. O formato do bloco está na versão 4 e o de pedestres, na 2: um mapa de versão anterior precisa ser gerado de novo.
+
+### Prédios famosos, bancas, metrô e a noite
+
+- **Prédios famosos** (`landmarks.rs`). A tabela `PLACES` liga o identificador do OSM a um dos 13 desenhos: o conjunto de loja embaixo e lâmina em cima, o banco, a pirâmide com painel de luz, a emissora com antena e relógio, a igreja, os três casarões e outros. Cada um tem paredes próprias em [landmark_looks.gdshaderinc](../../game/godot/world/landmark_looks.gdshaderinc). Marca de empresa é inventada, arquitetura e nome de rua são reais ([regra](../../docs/mapa.md#nomes)). Para acrescentar um: um número em `Landmark`, uma linha em `PLACES`, o desenho em `dress` e a parede no shader.
+- **Bancas e entradas do metrô** (`kiosks.rs`). Ficam nas calçadas largas da Paulista e da Augusta, só onde sobra passagem de 1,7 m, longe de esquina, faixa, ciclovia e casarão. As estações são Consolação, Trianon-Masp e Brigadeiro.
+- **Ruas da noite** (`NIGHT_STREETS`, em `buildings.rs`). Diz a parte das lojas que vira bar: 75 % na Augusta, 30 % na Frei Caneca, 15 % na Bela Cintra. O bar abre a frente toda, ganha neon, placa vertical, varal de lampadinhas, mesas na calçada e mais gente em volta.
 
 ## Como funciona
 
@@ -85,7 +98,10 @@ Quem segura o carro e quem voa está em `PropKind::posts` e `PropKind::loose`, n
 2. **Ruas** (`streets`, `terrain`). As vias viram um grafo com largura e mão. Uma única função de altura, em malha de 4 m, vale para tudo o que toca o chão. Ela é ajustada para a pista ficar plana na transversal e suave no comprimento.
 3. **Viadutos** (`decks`, `trench`). O tabuleiro é uma superfície própria, apoiada no chão nas duas pontas, com 5,4 m de vão livre desejado. Onde o relevo não mostra o corte da avenida de baixo, o programa rebaixa a rua.
 4. **Divisão do chão** (`poly`, `ground`). Pista, calçada, lote e verde são recortados sem sobra nem sobreposição e fatiados nos triângulos da malha de altura. Por isso não há fresta entre superfícies nem entre blocos.
-5. **Prédios, pintura e objetos** (`buildings`, `markings`, `props`), depois os blocos distantes (`far`) e o grafo (`graph`).
+5. **Desenho da rua** (`paving`, `markings`). Cada ponto do chão sabe a que distância está da guia e da esquina. Disso saem sarjeta, trilha de roda, remendo, bueiro e o piso de cada calçada.
+6. **Prédios** (`buildings`, `style`, `dressing`, `landmarks`). Um byte por prédio decide família, cor, vão, sacada, marquise e o que há no telhado.
+7. **Lotes e fios** (`yards`, `wires`). Muro, portão, grade e jardim fecham a frente de casas e apartamentos. Os cabos ligam um poste ao outro.
+8. **Bancas e objetos** (`kiosks`, `props`), depois os blocos distantes (`far`), os caminhos (`walks`) e o grafo (`graph`).
 
 A mesma entrada sempre dá os mesmos bytes: os sorteios vêm do identificador do OSM e as contas de polígono usam números inteiros.
 
@@ -99,6 +115,9 @@ A mesma entrada sempre dá os mesmos bytes: os sorteios vêm do identificador do
 - **A borda do mapa é aberta**: nada impede o carro de sair.
 - Prédios que invadiam a pista foram recortados (551) ou descartados (6).
 - Cada prédio pertence inteiro ao bloco do centro dele e pode passar da borda.
+- **Os prédios famosos foram desenhados de memória e de fotos públicas**, sem planta. Proporção e número de vãos são aproximados.
+- **O interior de loja e bar é pintado na parede**, com profundidade calculada. Não dá para entrar, e quem está dentro é silhueta.
+- **A escada do metrô não desce**: o fundo é desenhado, e a mureta em volta segura o carro.
 
 ## Créditos dos dados
 
@@ -122,4 +141,8 @@ Lidas nos clones de `generated/references/`. Nenhum código foi copiado.
 | OSM2World | `8a1c17e6a25f`, MIT | `RoadModule.java`, `BuildingDefaults.java` | Consultados para larguras de faixa e alturas padrão |
 | OSM2World | a mesma | `BridgeTunnelEleCalculator.java` | Não usado: o relevo daqui não mostra os cortes sob os viadutos |
 | osm2streets | `fc119c47dac5`, Apache-2.0 | `geometry/mod.rs`, `pretrimmed.rs` | Não usado: os cruzamentos saem da união das pistas |
-| building-generator | `c6e662360dbd`, MIT | geral | Não usado: a fachada é desenhada no shader do jogo |
+| building-generator | `c6e662360dbd`, MIT | `house_opening_layout.gd` | Aproveitada a ideia de ajustar as colunas de janelas ao comprimento da parede. Implementação própria |
+| streets-gl | a mesma | `getFacadeParamsFromTags.ts` | Aproveitada a ideia de família de material e cor saindo das etiquetas do mapa |
+| OSM2World | a mesma | `PowerModule.java` | Só localizado: os cabos partem de `art/lab/power_grid.gd`, do próprio projeto |
+
+Para bar, banca, metrô e prédio famoso não há referência no catálogo. O desenho é próprio. A calçada parte de `art/lab/walk.gdshader`.

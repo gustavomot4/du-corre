@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use dc_world::{Prop, PropKind, StreetClass};
 
-use crate::buildings::Buildings;
+use crate::buildings::{Buildings, NIGHT_STREETS};
 use crate::decks::Decks;
 use crate::geo::{P2, Rect, Region, add, dist, draw, inside, mul, right, sub, unit, yaw_of};
 use crate::ground::{KERB_M, Partition, is_green, sidewalk_width};
@@ -245,6 +245,12 @@ pub fn place(scene: &Scene) -> (ByBlock, Wires) {
     for (p, y) in houses.ceiling_lights() {
         placed.put(PropKind::Downlight, p, y, [0.0, -1.0], 1.0);
     }
+    for (p, y, color) in houses.neon_lights(net, terrain) {
+        // Not over a carriageway, where nothing would hold it.
+        if !site.on_road(p) {
+            placed.put(PropKind::Neon, p, y, [0.0, -1.0], f64::from(color));
+        }
+    }
 
     let wires = Wires::string(&placed.rows, houses);
     let mut out = ByBlock::new();
@@ -332,7 +338,7 @@ fn bus_stops(
 }
 
 /// Stations spread over the part of an edge outside junctions.
-fn stations(e: &Edge, every: f64, margin: f64) -> Vec<f64> {
+pub fn stations(e: &Edge, every: f64, margin: f64) -> Vec<f64> {
     let (a, b) = (e.trim[0] + margin, e.length() - e.trim[1] - margin);
     if b - a < every * 0.4 {
         return Vec::new();
@@ -343,7 +349,7 @@ fn stations(e: &Edge, every: f64, margin: f64) -> Vec<f64> {
         .collect()
 }
 
-fn in_crossing(plan: &Plan, edge: usize, s: f64, margin: f64) -> bool {
+pub fn in_crossing(plan: &Plan, edge: usize, s: f64, margin: f64) -> bool {
     plan.clear[edge]
         .iter()
         .any(|(a, b)| s > a - margin && s < b + margin)
@@ -570,17 +576,20 @@ struct Habit {
     /// Share of the places that really have one, on busy and on quiet streets.
     busy: f64,
     quiet: f64,
+    /// Where the bars are.
+    night: f64,
     from_kerb_m: f64,
 }
 
 /// In the order they take their places. All of it stays between the kerb and
 /// the first line people walk on.
-const HABITS: [Habit; 5] = [
+const HABITS: [Habit; 6] = [
     Habit {
         kind: PropKind::Sign,
         every_m: 62.0,
         busy: 0.8,
         quiet: 0.55,
+        night: 0.8,
         from_kerb_m: 0.45,
     },
     Habit {
@@ -588,6 +597,7 @@ const HABITS: [Habit; 5] = [
         every_m: 105.0,
         busy: 0.6,
         quiet: 0.2,
+        night: 0.6,
         from_kerb_m: 1.0,
     },
     Habit {
@@ -595,6 +605,7 @@ const HABITS: [Habit; 5] = [
         every_m: 44.0,
         busy: 0.75,
         quiet: 0.25,
+        night: 0.75,
         from_kerb_m: 0.55,
     },
     Habit {
@@ -602,6 +613,7 @@ const HABITS: [Habit; 5] = [
         every_m: 24.0,
         busy: 0.22,
         quiet: 0.42,
+        night: 0.2,
         from_kerb_m: 0.75,
     },
     Habit {
@@ -609,7 +621,16 @@ const HABITS: [Habit; 5] = [
         every_m: 38.0,
         busy: 0.12,
         quiet: 0.16,
+        night: 0.1,
         from_kerb_m: 0.4,
+    },
+    Habit {
+        kind: PropKind::Table,
+        every_m: 5.5,
+        busy: 0.0,
+        quiet: 0.0,
+        night: 0.7,
+        from_kerb_m: 0.95,
     },
 ];
 
@@ -626,8 +647,13 @@ fn clutter(
         return;
     }
     let quiet = e.class == StreetClass::Residential;
+    let night = NIGHT_STREETS[0].0 == e.name;
     for (h, habit) in HABITS.iter().enumerate() {
-        let share = if quiet { habit.quiet } else { habit.busy };
+        let share = match (night, quiet) {
+            (true, _) => habit.night,
+            (_, true) => habit.quiet,
+            _ => habit.busy,
+        };
         for (n, side) in [1.0, -1.0].into_iter().enumerate() {
             for (k, s) in stations(e, habit.every_m, 4.0).into_iter().enumerate() {
                 let seed =
@@ -678,7 +704,8 @@ fn clutter(
 }
 
 /// What a light thing leaves around everything else.
-const AWAY_FROM_ANYTHING: [(PropKind, f64); 10] = [
+const AWAY_FROM_ANYTHING: [(PropKind, f64); 11] = [
+    (PropKind::Table, 1.9),
     (PropKind::Tree, 1.5),
     (PropKind::StreetLight, 1.2),
     (PropKind::TrafficLight, 2.0),

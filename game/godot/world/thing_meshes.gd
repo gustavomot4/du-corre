@@ -1,5 +1,6 @@
 # The light things on the sidewalks, which fly when a car hits them: litter bin,
-# rubbish bags, traffic signs, the telephone under its shell and the cone. The
+# rubbish bags, traffic signs, the telephone under its shell, the cone and the
+# tables of the bars. The
 # origin is on the ground and the front looks to -Z. Painted by vertex, so that
 # each one is a single draw. Sizes to match are in dc_world::PropKind::loose.
 extends RefCounted
@@ -49,6 +50,9 @@ func all() -> Array[Mesh]:
 		cone,
 		cone,
 		cone,
+		_table(Color(0.86, 0.62, 0.05), 0),
+		_table(Color(0.62, 0.06, 0.05), 1),
+		_table(Color(0.07, 0.2, 0.5), 2),
 	]
 
 
@@ -274,6 +278,45 @@ func _cone() -> Mesh:
 		tool.set_color(band[1])
 		MeshTools.tube(tool, Vector3(0, from.y, 0), Vector3(0, to.y, 0), from.x, to.x, 12)
 		from = to
+	return _one(tool, _paint)
+
+
+# Folding sheet metal in the colours of a beer, three stools and what is on it.
+func _table(color: Color, id: int) -> Mesh:
+	var tool := MeshTools.begin()
+	tool.set_color(color)
+	MeshTools.box(tool, Vector3(0, 0.73, 0), Vector3(0.68, 0.025, 0.68))
+	tool.set_color(color.darkened(0.3))
+	for side: float in [-1.0, 1.0]:
+		for lean: float in [-1.0, 1.0]:
+			var foot := Vector3(0.28 * side, 0, 0.26 * lean)
+			var top := Vector3(0.28 * side, 0.72, -0.26 * lean)
+			MeshTools.tube(tool, foot, top, 0.013, 0.013, 4)
+	for k in 3:
+		var turn := k * TAU / 3.0 + id * 0.7
+		var at := Vector3(cos(turn), 0, sin(turn)) * 0.52
+		tool.set_color(color.lerp(WHITE, 0.12))
+		MeshTools.box(tool, at + Vector3(0, 0.44, 0), Vector3(0.3, 0.03, 0.3))
+		tool.set_color(color.darkened(0.3))
+		for foot: Vector3 in [
+			Vector3(-0.12, 0, -0.12),
+			Vector3(0.12, 0, -0.12),
+			Vector3(0.12, 0, 0.12),
+			Vector3(-0.12, 0, 0.12)
+		]:
+			MeshTools.tube(tool, at + foot, at + foot * 0.9 + Vector3(0, 0.44, 0), 0.012, 0.012, 4)
+	var glass := Color(0.2, 0.09, 0.02)
+	for k in 1 + id:
+		var at := Vector3(0.12 - 0.13 * k, 0.745, 0.08 * (k % 2) - 0.05)
+		tool.set_color(glass)
+		MeshTools.tube(tool, at, at + Vector3(0, 0.17, 0), 0.034, 0.034, 7)
+		MeshTools.tube(tool, at + Vector3(0, 0.17, 0), at + Vector3(0, 0.28, 0), 0.03, 0.013, 7)
+		tool.set_color(WHITE)
+		MeshTools.tube(tool, at + Vector3(0, 0.06, 0), at + Vector3(0, 0.12, 0), 0.036, 0.036, 7)
+	tool.set_color(Color(0.8, 0.62, 0.2))
+	for k in 3:
+		var at := Vector3(0.24 * cos(k * 2.3), 0.745, 0.22 * sin(k * 2.3))
+		MeshTools.tube(tool, at, at + Vector3(0, 0.09, 0), 0.024, 0.03, 7)
 	return _one(tool, _paint)
 
 

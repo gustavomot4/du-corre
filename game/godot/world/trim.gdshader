@@ -1,8 +1,8 @@
 // What sticks out of the walls: balconies, ledges, canopies, awnings, air
 // conditioners, water tanks, yard walls and gates. The data comes from
 // tools/osm-import (dressing.rs) in COLOR: r = seed of the building, g = material,
-// b = one number of its own, a = kind of building. UV is metres along the piece
-// and above its foot.
+// b = one number of its own, a = kind of building, or the colours of a sign. UV is
+// metres along the piece and above its foot; 0 to 1 on signs and clocks.
 shader_type spatial;
 
 #include "res://world/building_style.gdshaderinc"
@@ -27,10 +27,22 @@ const int METAL = 15;
 const int HOARDING = 16;
 const int HEDGE = 17;
 const int WINDOW = 18;
+const int SLATE = 19;
+const int COPPER = 20;
+const int CLAY = 21;
+const int SIGN = 22;
+const int CLOCK = 23;
+const int LAMP = 24;
+const int STAIRS = 25;
+const int KIOSK = 26;
 
 uniform float night = 1.0;
 uniform float wetness = 0.0;
 uniform float window_power = 1.0;
+/// Hour of the day, for the clock of the avenue.
+uniform float hour = 21.0;
+/// Drawn by shop_signs.gd: r = letters, g = trim.
+uniform sampler2D sign_map : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_black;
 
 varying vec3 at;
 varying vec3 out_dir;
@@ -45,6 +57,22 @@ void vertex() {
 // 1 within `half_size` of the middle, on both axes.
 float box_edge(vec2 p, vec2 half_size, float pixel) {
 	return within(abs(p.x), half_size.x, pixel) * within(abs(p.y), half_size.y, pixel);
+}
+
+// One figure in seven bars, `p` in 0..1 on both axes.
+float figure(vec2 p, int number, vec2 aa) {
+	const int BARS_ON[10] = {119, 36, 93, 109, 46, 107, 123, 37, 127, 111};
+	int on = BARS_ON[clamp(number, 0, 9)];
+	const vec2 MIDDLE[7] = {vec2(0.5, 0.94), vec2(0.1, 0.72), vec2(0.9, 0.72), vec2(0.5, 0.5), vec2(0.1, 0.28), vec2(0.9, 0.28), vec2(0.5, 0.06)};
+	float lit = 0.0;
+	for (int k = 0; k < 7; k++) {
+		bool lying = k == 0 || k == 3 || k == 6;
+		vec2 half_size = lying ? vec2(0.40, 0.055) : vec2(0.10, 0.20);
+		vec2 d = abs(p - MIDDLE[k]) - half_size;
+		vec2 inside = 1.0 - smoothstep(-aa, aa, d);
+		lit = max(lit, inside.x * inside.y * float((on >> k) & 1));
+	}
+	return lit;
 }
 
 void fragment() {
@@ -155,6 +183,119 @@ void fragment() {
 		tone = mix(vec3(0.020, 0.024, 0.027), vec3(0.22, 0.225, 0.23), post);
 		glow = vec3(1.0, 0.86, 0.62) * night * 0.35 * (1.0 - post);
 		shine = mix(0.08, 0.5, post);
+	} else if (part == SLATE) {
+		vec2 q = m / vec2(0.26, 0.19);
+		q.x += 0.5 * mod(floor(q.y), 2.0);
+		float seen = 1.0 - smoothstep(0.03, 0.12, pixel);
+		tone = vec3(0.088, 0.090, 0.096) * (0.78 + 0.44 * mix(0.5, hash(floor(q)), seen)) * (1.0 - 0.45 * seen * within(fract(q.y) * 0.19, 0.012, pixel));
+		tone *= 0.8 + 0.3 * stain;
+		shine = 0.5;
+	} else if (part == CLAY) {
+		float seen = 1.0 - smoothstep(0.03, 0.12, pixel);
+		float ridge = 0.5 + 0.5 * cos(m.x / 0.21 * 6.283);
+		tone = vec3(0.275, 0.120, 0.066) * mix(1.0, 0.55 + 0.65 * ridge, seen) * (0.8 + 0.4 * mix(0.5, hash(floor(m / vec2(0.21, 0.36))), seen));
+		tone *= (0.72 + 0.4 * stain) * (1.0 - 0.3 * seen * within(fract(m.y / 0.36) * 0.36, 0.014, pixel));
+	} else if (part == COPPER) {
+		// Green with age, or the pale metal of a modern dome.
+		vec3 skin = detail == 0 ? mix(vec3(0.115, 0.215, 0.175), vec3(0.085, 0.080, 0.060), 0.6 * noise(at.xz * 2.0 + m.y)) : vec3(0.330, 0.325, 0.305);
+		float seam = lines(m.x, detail == 0 ? 0.5 : 1.4, 0.02, pixel);
+		tone = skin * (0.82 + 0.25 * stain) * (1.0 - 0.3 * seam);
+		shine = 0.45;
+	} else if (part == SIGN) {
+		// UV goes from 0 to 1 over a board whose name is in `detail`.
+		const vec3 BOARDS[8] = {vec3(0.050, 0.022, 0.012), vec3(0.400, 0.012, 0.010), vec3(0.012, 0.030, 0.110), vec3(0.010, 0.050, 0.190), vec3(0.020, 0.008, 0.016), vec3(0.008, 0.014, 0.022), vec3(0.022, 0.012, 0.006), vec3(0.008, 0.018, 0.010)};
+		const vec3 LETTERS[8] = {vec3(1.0, 0.62, 0.20), vec3(1.0, 0.62, 0.04), vec3(0.85, 0.92, 1.0), vec3(0.92, 0.95, 1.0), vec3(1.0, 0.10, 0.48), vec3(0.10, 0.78, 1.0), vec3(1.0, 0.45, 0.06), vec3(0.15, 1.0, 0.38)};
+		int colors = kind % 8;
+		vec2 cell = vec2(float(detail % 2), float(detail / 2));
+		vec2 ink = texture(sign_map, (cell + vec2(clamp(m.x, 0.004, 0.996), 1.0 - clamp(m.y, 0.02, 0.98))) * SIGN_CELL).rg;
+		float marks = max(ink.r, ink.g * 0.5);
+		vec3 board = BOARDS[colors];
+		tone = mix(board, LETTERS[colors] * 0.6, marks);
+		glow = (board * 0.9 + LETTERS[colors] * marks * (colors > 3 ? 2.6 : 1.7)) * mix(0.12, 1.0, night);
+		shine = 0.4;
+	} else if (part == CLOCK) {
+		tone = vec3(0.012, 0.012, 0.014);
+		int minutes = int(mod(hour, 24.0) * 60.0 + 0.01);
+		int figures[4] = {minutes / 600, minutes / 60 % 10, minutes % 60 / 10, minutes % 10};
+		float lit = 0.0;
+		vec2 soft = aa + 0.01;
+		for (int k = 0; k < 4; k++) {
+			vec2 p = (m - vec2(0.08 + 0.2 * float(k) + (k > 1 ? 0.08 : 0.0), 0.14)) / vec2(0.155, 0.72);
+			if (p.x > -0.1 && p.x < 1.1) {
+				lit = max(lit, figure(p, figures[k], soft / vec2(0.155, 0.72)));
+			}
+		}
+		vec2 colon = abs(vec2(m.x - 0.505, abs(m.y - 0.5) - 0.13));
+		lit = max(lit, within(max(colon.x * 2.5, colon.y), 0.035, pixel));
+		tone = mix(tone, vec3(0.5, 0.45, 0.35), lit * 0.5);
+		glow = vec3(1.0, 0.80, 0.48) * lit * mix(0.9, 2.4, night);
+	} else if (part == LAMP) {
+		const vec3 LAMPS[4] = {vec3(1.0, 0.03, 0.02), vec3(1.0, 0.72, 0.38), vec3(0.75, 0.90, 1.0), vec3(1.0, 0.20, 0.55)};
+		tone = LAMPS[detail % 4] * 0.4;
+		glow = LAMPS[detail % 4] * (detail == 0 ? 3.0 * night * step(0.35, fract(TIME * 0.4)) : 1.8 * night);
+	} else if (part == STAIRS) {
+		// A look into a box whose floor goes down half a metre a metre. The two
+		// ways of UV on the ground come from how it changes on the screen.
+		vec2 du = dFdx(m);
+		vec2 dv = dFdy(m);
+		vec3 px = dFdx(at);
+		vec3 py = dFdy(at);
+		float turn = du.x * dv.y - dv.x * du.y;
+		turn = abs(turn) < 1e-9 ? 1e-9 : turn;
+		vec3 across = (px * dv.y - py * du.y) / turn;
+		vec3 inward = (py * du.x - px * dv.x) / turn;
+		vec3 ray = normalize(at - CAMERA_POSITION_WORLD);
+		vec3 r = vec3(dot(ray, normalize(across)), dot(ray, normalize(inward)), max(-ray.y, 0.02));
+		const vec2 HOLE = vec2(2.56, 8.0);
+		float stairs = 0.5 * m.y / max(r.z - 0.5 * r.y, 0.001);
+		float side = (r.x > 0.0 ? HOLE.x - m.x : m.x) / max(abs(r.x), 0.001);
+		float back = (HOLE.y - m.y) / max(r.y, 0.001);
+		float reach = min(min(stairs, side), back);
+		vec3 hit = vec3(m + r.xy * reach, r.z * reach);
+		float light = mix(0.75 * exp(-hit.z * 0.55), 0.10, night);
+		if (reach == stairs) {
+			float step_at = fract(hit.y / 0.32);
+			tone = vec3(0.21, 0.205, 0.195) * (0.62 + 0.55 * step(0.3, step_at));
+			tone = mix(tone, vec3(0.42, 0.30, 0.03), within(abs(step_at - 0.36) * 0.32, 0.022, pixel * 1.5));
+			// Handrail shadows down the middle.
+			tone *= 1.0 - 0.5 * within(abs(hit.x - HOLE.x * 0.5), 0.05, pixel);
+		} else if (reach == back) {
+			tone = hit.z < 1.2 ? vec3(0.02, 0.06, 0.20) : vec3(0.32);
+			light *= 0.8;
+		} else {
+			tone = vec3(0.36, 0.37, 0.36) * small_tile(hit.yz, 0.2, pixel * 1.5);
+		}
+		glow = tone * vec3(0.92, 0.97, 1.0) * (0.10 + 0.42 * smoothstep(0.2, 3.2, hit.z)) * mix(0.45, 1.0, night);
+		tone *= light;
+		shine = 0.9;
+	} else if (part == KIOSK) {
+		// Magazines from side to side under a lamp, or posters on grey sheet.
+		if (detail == 0) {
+			vec2 item = vec2(m.x / 0.24, (m.y - 0.35) / 0.34);
+			vec2 id = floor(item);
+			vec2 q = abs(fract(item) - 0.5);
+			float shown = step(0.0, item.y) * step(m.y, 2.05) * step(q.x, 0.45) * step(q.y, 0.45);
+			vec3 cover = 0.26 + 0.24 * cos(6.283 * (hash(id + s) + vec3(0.0, 0.33, 0.67)));
+			cover = mix(cover, vec3(0.5, 0.48, 0.42), step(0.72, hash(id + 7.0)));
+			cover *= 1.0 - 0.6 * step(0.24, fract(item.y)) * step(fract(item.y), 0.55) * step(q.x, 0.25);
+			tone = mix(vec3(0.035), mix(vec3(0.25, 0.23, 0.2), cover, 1.0 - smoothstep(0.05, 0.2, pixel) * 0.5), shown);
+			// The door in the middle, with whoever sells inside.
+			float door = step(abs(m.x - 2.5), 0.5) * step(m.y, 2.05);
+			tone = mix(tone, vec3(0.10, 0.085, 0.07), door);
+			glow = (tone + 0.03) * vec3(1.0, 0.90, 0.72) * mix(0.1, 1.5, night);
+		} else {
+			tone = wall_tone(LANDMARK, seed) * (0.8 + 0.3 * stain) * (1.0 - 0.3 * lines(m.x, 1.25, 0.012, pixel));
+			vec2 id = floor(m / vec2(1.25, 3.0));
+			vec2 q = vec2(fract(m.x / 1.25) - 0.5, (m.y - 1.35) / 1.5);
+			float sheet = step(abs(q.x), 0.42) * step(abs(q.y), 0.5);
+			vec3 ground = 0.24 + 0.20 * cos(6.283 * (hash(id + 3.0) + vec3(0.0, 0.28, 0.6)));
+			vec3 shape = 0.30 + 0.24 * cos(6.283 * (hash(id + 5.0) + 0.4 + vec3(0.0, 0.33, 0.67)));
+			vec3 poster = mix(ground, shape, step(length(q - vec2(0.0, 0.1)), 0.24));
+			poster = mix(poster, vec3(0.5), step(abs(q.y + 0.33), 0.05) * step(abs(q.x), 0.3));
+			tone = mix(tone, poster, sheet);
+			glow = poster * sheet * night * 0.5;
+			shine = 0.5;
+		}
 	}
 	if (up > 0.5 && part != HEDGE) {
 		// Whatever lies flat collects dust and moss.
@@ -167,7 +308,7 @@ void fragment() {
 	METALLIC = metal;
 	EMISSION = glow * window_power;
 	if (lamp_power > 0.0) {
-		float above = part == CANOPY || part == AWNING ? 3.5 : max(m.y, 0.0);
+		float above = part == CANOPY || part == AWNING ? 3.5 : (part == SIGN || part == CLOCK || part == LAMP ? 12.0 : max(m.y, 0.0));
 		EMISSION += ALBEDO * street_glow(at, out_dir, above, distance_m);
 	}
 }

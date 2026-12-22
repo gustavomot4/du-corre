@@ -72,7 +72,7 @@ A **Brasilândia** entrou por sugestão nossa. Entre os lugares medidos no relev
 
 ## Paulista e Augusta
 
-A Paulista já está inteira, 2,7 km da Consolação ao Paraíso, com 240 prédios na beira. Endereço e altura vêm do OpenStreetMap. Hoje só o MASP tem forma própria. Falta dar forma a:
+A Paulista já está inteira, 2,7 km da Consolação ao Paraíso, com 240 prédios na beira. Endereço e altura vêm do OpenStreetMap. Estes prédios ganharam forma própria em 22/12/2026, com o MASP, que já tinha:
 
 | Prédio | Número | Altura no mapa |
 |---|---|---|
@@ -84,9 +84,11 @@ A Paulista já está inteira, 2,7 km da Consolação ao Paraíso, com 240 prédi
 | Conjunto Nacional | 2073 | 25 andares |
 | Prédio do banco na esquina da Augusta | 2100 | 90 m |
 
-Também entram a ciclovia do canteiro central com gente de bicicleta, as entradas do metrô e o Parque Trianon mais fechado.
+Entraram também o museu de vidro leitoso, o centro cultural de vidro, o banco central e a igreja de colunas, as entradas das três estações do metrô, as bancas de jornal e a ciclovia do canteiro central.
 
-A Augusta à noite é a rua mais acesa do mapa: bar com mesa na calçada, letreiro de neon, fila na porta e trânsito lento.
+A Augusta à noite é a rua mais acesa do mapa: três em cada quatro lojas viram bar, com neon, mesa na calçada e mais gente em volta.
+
+**Falta:** gente de bicicleta na ciclovia, fila na porta dos bares e trânsito mais lento na Augusta à noite.
 
 ## Nomes
 
@@ -94,13 +96,13 @@ Rua, bairro, praça, parque e estação usam o nome real. **Lanchonete, banco, c
 
 ## Ordem
 
-0. Melhorar os prédios e as ruas do recorte de hoje. O dono pediu para vir primeiro.
+0. ~~Melhorar os prédios e as ruas do recorte de hoje.~~ Feito em 22/12/2026, à espera da revisão do dono.
 1. Ensinar o gerador a colar recortes: cada um com a sua posição, relevo que casa na emenda e avenida que continua.
 2. Sé e Liberdade com Minhocão e Duque de Caxias, depois Ibirapuera e Congonhas. Quase todos encostam no mapa de hoje.
 3. Leste e norte: Radial, metrô e trem, estádio, quebrada, Tietê, sambódromo e Jaraguá.
 4. Sul: Marginal Pinheiros, ponte estaiada e autódromo. O dia de pista da carreira passa para lá.
-5. Detalhe da Paulista e a noite da Augusta.
+5. O que falta da Paulista e da Augusta, na lista acima.
 
 ## O que o gerador ainda não faz
 
-Rio, linha de trem, túnel, muro e portão, barranco com grama, casa de laje, ponte com cabos, via elevada longa, estrada de serra e pista de aeroporto. Cada um entra com o primeiro recorte que precisa dele.
+Rio, linha de trem, túnel, barranco com grama, casa de laje, ponte com cabos, via elevada longa, estrada de serra e pista de aeroporto. Cada um entra com o primeiro recorte que precisa dele.

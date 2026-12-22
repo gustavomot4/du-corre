@@ -38,17 +38,24 @@ pub fn head(x: f32, z: f32, yaw: f32) -> (f32, f32) {
     (x - yaw.sin() * LAMP_ARM_M, z - yaw.cos() * LAMP_ARM_M)
 }
 
+/// Colour of a light: white, sodium, or from here on one of the neon tubes.
+pub const LED: u8 = 0;
+pub const SODIUM: u8 = 1;
+pub const FIRST_NEON: u8 = 2;
+
 /// Where the light of a prop hangs in the world, if it lights the street, and
-/// whether it is a sodium one. `corner` is the origin of its block.
-pub fn light_of(prop: &Prop, corner: (f32, f32)) -> Option<([f32; 3], bool)> {
+/// its colour. `corner` is the origin of its block.
+pub fn light_of(prop: &Prop, corner: (f32, f32)) -> Option<([f32; 3], u8)> {
     let [x, y, z] = prop.position;
     let (x, z) = (corner.0 + x, corner.1 + z);
     match prop.kind {
         PropKind::StreetLight => {
             let (x, z) = head(x, z, prop.yaw);
-            Some(([x, y + LAMP_HEIGHT_M, z], is_sodium(x, z)))
+            let color = if is_sodium(x, z) { SODIUM } else { LED };
+            Some(([x, y + LAMP_HEIGHT_M, z], color))
         }
-        PropKind::Downlight => Some(([x, y, z], false)),
+        PropKind::Downlight => Some(([x, y, z], LED)),
+        PropKind::Neon => Some(([x, y, z], FIRST_NEON + prop.scale as u8)),
         _ => None,
     }
 }
@@ -75,8 +82,11 @@ impl LampMap {
     /// Adds the street lights of one block. Their light may cross its border.
     pub fn add(&mut self, block: &Block) {
         for prop in &block.props {
-            if let Some(([x, _, z], sodium)) = light_of(prop, block.id.origin()) {
-                self.splat(x, z, usize::from(sodium));
+            // Neon is too weak to count from afar.
+            if let Some(([x, _, z], color)) = light_of(prop, block.id.origin())
+                && color < FIRST_NEON
+            {
+                self.splat(x, z, usize::from(color));
             }
         }
     }
@@ -147,6 +157,18 @@ mod tests {
         assert!(total(&map, 256 + 3, 106) < under);
         assert!(total(&map, 250, 98) > 0, "the next block stays dark");
         assert_eq!(total(&map, 256 + 60, 98), 0);
+    }
+
+    #[test]
+    fn neon_has_its_own_colour_and_is_left_out_of_the_map() {
+        let mut block = lit_block(3.0, 100.0);
+        block.props[0].kind = PropKind::Neon;
+        block.props[0].scale = 4.0;
+        let light = light_of(&block.props[0], (256.0, 0.0));
+        assert_eq!(light, Some(([259.0, 0.0, 100.0], FIRST_NEON + 4)));
+        let mut map = LampMap::new(&[block.id]);
+        map.add(&block);
+        assert!(map.pixels.iter().all(|p| *p == 0));
     }
 
     #[test]
