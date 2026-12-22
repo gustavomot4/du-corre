@@ -789,18 +789,18 @@ impl Model<'_> {
         let frame = self.trim(Trim::Metal, 0);
         self.cuboid(
             [board[0] - 0.1, board[1] + 0.1],
-            [10.3, 11.7],
+            [11.2, 12.8],
             [z, z + 0.35],
             frame,
         );
         for x in [board[0] + 1.0, board[1] - 1.0] {
-            self.cuboid([x, x + 0.15], [8.7, 10.3], [z + 0.1, z + 0.25], frame);
+            self.cuboid([x, x + 0.15], [8.7, 11.2], [z + 0.1, z + 0.25], frame);
         }
         let p = |x: f64, z: f64| [x, 0.0, z];
         self.sign(
             p(board[0], z - 0.03),
             p(board[1], z - 0.03),
-            [10.4, 11.6],
+            [11.3, 12.7],
             SIGN_DINER,
             YELLOW_ON_RED,
             false,
@@ -808,7 +808,7 @@ impl Model<'_> {
         self.sign(
             p(board[1], z + 0.38),
             p(board[0], z + 0.38),
-            [10.4, 11.6],
+            [11.3, 12.7],
             SIGN_DINER,
             YELLOW_ON_RED,
             false,

@@ -303,7 +303,8 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 	if (which != OLD_MANSION) {
 		// Flood lights in the garden.
 		vec3 flood = which == DINER ? vec3(1.0, 0.80, 0.52) : vec3(1.0, 0.86, 0.66);
-		w.glow += wall * flood * night * (0.26 * exp(-m.y * 0.16) + 0.05) * (1.0 - pane);
+		float power = which == DINER ? 0.55 : 1.0;
+		w.glow += wall * flood * night * power * (0.26 * exp(-m.y * 0.16) + 0.05) * (1.0 - pane);
 	}
 	return w;
 }
