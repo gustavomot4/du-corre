@@ -1,6 +1,6 @@
 # Arquitetura
 
-> Em código: `dc-core`, `dc-vehicle`, `dc-audio`, `dc-world`, `dc-traffic`, `dc-tuning`, `dc-bridge` e a ferramenta `osm-import`. `dc-career` entra na fase 5.
+> Em código: `dc-core`, `dc-vehicle`, `dc-audio`, `dc-world`, `dc-traffic`, `dc-tuning`, `dc-career`, `dc-bridge` e a ferramenta `osm-import`.
 
 ## Visão geral em camadas
 
@@ -63,7 +63,7 @@ Versões fixadas (D-039): Rust 1.100.1 em `game/rust-toolchain.toml`, edição 2
 | `dc-core` | Tipos comuns, relógio, barramento de eventos, salvamento, matemática | — |
 | `dc-vehicle` | Modelo do carro: motor, câmbio, diferencial, suspensão, pneu, ajudas, dano mecânico | `dc-core` |
 | `dc-tuning` | Peças, encaixes, como cada peça altera os parâmetros do `dc-vehicle` | `dc-core`, `dc-vehicle` |
-| `dc-career` | Economia, reputação, missões (corridas, rachas, entregas) | `dc-core`, `dc-tuning` |
+| `dc-career` | Dinheiro, respeito, entregas, rachas, dia de pista, relógio e salvamento | `dc-tuning`, `dc-world` |
 | `dc-audio` | Som do carro calculado por código | — |
 | `dc-traffic` | Faixas, motoristas, vagas e pedestres | `dc-world` |
 | `dc-world` | Formato dos blocos do mapa, grafo de ruas, regras de carregamento, luz dos postes | — |
@@ -130,6 +130,15 @@ Como está na fase 1: o raio de cada roda sai do topo do curso da suspensão; a 
 - Os números da tela (0 a 100, freada, curva) saem de uma conta sobre a mesma ficha que o carro usa na rua, não de texto escrito à mão.
 - O som acompanha: motor ou escape novo refaz a síntese do ronco fora da thread principal.
 - Desgaste e dano são estado por peça, salvos no jogo (fase 6).
+
+## Carreira
+
+- **Todas as regras ficam em `dc-career`**, sem Godot: quanto paga, quanto tempo há, quem aceita racha, que horas são. O `DcCareer` da ponte é o ViewModel. As cenas em `game/godot/career/` só mostram e avisam o que o jogador escolheu (D-056).
+- **Os lugares saem do mapa.** `StreetGraph::stops` lista onde dá para encostar e `StreetGraph::reach` calcula o caminho respeitando a mão das ruas. `Dispatch` combina os dois e propõe corres e rachas a partir de onde o carro está. Nenhum trajeto é escrito à mão.
+- **O sorteio é repetível.** As ofertas dependem do dia e do lugar, então abrir o bipe duas vezes mostra a mesma lista.
+- **O relógio só anda com trabalho feito** (D-057). Dia e noite trocam atrás da cortina de abertura.
+- **O rival é outro `DcCar`**, com as peças da ficha dele e o piloto automático com pressa. O chão só é sólido perto do jogador. Longe dali o rival desliza pela rota na velocidade planejada (`glide`) e volta à física quando há chão.
+- **Salvamento:** `user://career.toml` guarda dinheiro, respeito, relógio, peças compradas e a montagem do carro, com número de versão e uma lista de migrações. A gravação passa por um arquivo temporário, e um arquivo ilegível é posto de lado, nunca apagado.
 
 ## Mundo e carregamento em blocos
 

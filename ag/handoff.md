@@ -4,12 +4,22 @@
 
 ## Estado atual (2026-12-22)
 
-- **Fases 1 e 2 prontas (D-049), fases 3 e 4 em teste.** O jogo abre na [tela inicial](../game/godot/menu/title.tscn), sobre a Paulista gerada do OpenStreetMap, com trânsito e pedestres. A [garagem](../game/godot/garage/garage.tscn) troca peças e pintura. A câmera de dentro (tecla C, última vista) mostra o interior do carro. Falta o dono provar a garagem e o interior. No laboratório, as versões V05 a V08 aguardam avaliação visual. A malha leve da V08 já está no jogo (D-044). A biblioteca V05.1 está pronta.
+- **Fases 1 e 2 prontas (D-049), fases 3, 4 e 5 em teste.** O jogo abre na [tela inicial](../game/godot/menu/title.tscn), sobre a Paulista gerada do OpenStreetMap, com trânsito e pedestres. A [garagem](../game/godot/garage/garage.tscn) troca peças e pintura. A câmera de dentro (tecla C, última vista) mostra o interior do carro. A [carreira](../game/godot/career/city_career.gd) é o modo padrão: entregas, rachas, dia de pista e peças pagas (D-056 a D-058). Falta o dono provar a garagem, o interior e a carreira. No laboratório, as versões V05 a V08 aguardam avaliação visual. A malha leve da V08 já está no jogo (D-044). A biblioteca V05.1 está pronta.
 - **Repositório:** público no GitHub (D-025). Imagens de estudo dos carros em `art/cars/` ficam fora do git: são saída de script.
 - **Pasta:** `C:\Users\gusta\Desktop\game`, local, fora do OneDrive (D-024). Repositório git ligado a https://github.com/gustavomot4/du-corre (público, ramo `main`).
 - **Existe:** o cérebro (`docs/`), `AGENTS.md`, `.claude/CLAUDE.md`, `README.md`, `LICENSE` (GPL-3.0), `.gitignore`, o protótipo web do hatch em `art/cars/hatch-web/`, o jogo em `game/crates/` e `game/godot/`, a bancada em `tools/visual-bench/` e o laboratório em `art/lab/`.
 
 ## Última sessão
+
+- **Claude · Carreira, 22/12 (manhã).** Fase 5, seguindo o roteiro enquanto o dono dorme. O ciclo da fase fecha: entregar, ganhar, comprar peça e vencer um racha.
+  - **O que entrou:** crate [dc-career](../game/crates/dc-career/), [cargas e rivais](../game/data/career/) em TOML, caminhos pelo mapa em [reach.rs](../game/crates/dc-world/src/reach.rs) e as telas em [game/godot/career](../game/godot/career/). O bipe abre com Tab ou direcional para baixo.
+  - **Valores:** a carreira começa com R$ 120. Uma entrega paga perto de R$ 50 a R$ 110, e um dia de trabalho, uns R$ 500. São cinco rivais, com apostas de R$ 150 a R$ 3.000. Medalhas da pista em 74, 67 e 61 s.
+  - **Equilíbrio, com o piloto automático:** no carro original, em ritmo 1,0, ele faz 67,6 s na pista (bronze, a meio segundo da prata). No racha, com o mesmo ritmo do rival, chega junto. O Magrão corre em 0,72.
+  - **Corrigido no caminho:** o piloto automático se perdia em rotas mais curtas que 80 m e não parava em ladeira. As ruas de mão única que saem do mapa deixavam o bipe sem ofertas. Ninguém mais estaciona em curva fechada.
+  - **Testes:** [career.gd](../game/godot/tests/career.gd) novo, no mapa real e no inventado, também no CI. Passaram os de Rust, os dez do Godot, os dois da cidade e as seis cenas da avenida.
+  - **Referências (D-042):** nenhum projeto do catálogo tem um sistema de missões sobre mapa real para reaproveitar. O cálculo de caminho é Dijkstra sobre o grafo que já existia, e não valia uma dependência nova.
+  - **Limites:** ninguém jogou nem ouviu os sons novos. O rival não desvia do trânsito, por isso a rua fecha durante o racha (D-058). Às vezes ele bate em carro estacionado, perde tempo e segue. Fechar o jogo no meio de um corre perde só o corre.
+  - **Próximo passo:** o dono jogar um dia inteiro da carreira e dizer se o dinheiro e os rivais estão no ponto. Os números ficam em [game/data/career](../game/data/career/) e em `dc-career`. Aprovado, a fase 6 começa pelo dano e pelos objetos que quebram.
 
 - **Claude · Interior e câmera de dentro, 22/12 (madrugada).** Fase 4, seguindo o roteiro enquanto o dono dorme.
   - **O que entrou:** [cabin.cjs](../art/cars/hatch-v3/cabin.cjs) gera painel, volante, bancos, portas, colunas e espelhos nas medidas do Hatch 03 (D-054). No jogo, [cabin.gd](../game/godot/cars/cabin/cabin.gd) faz funcionar velocímetro, conta-giros, marcha, hodômetro, luz do freio de mão, volante, alavancas, limpadores e os três retrovisores. A luz dos postes entra pelas janelas (D-055).

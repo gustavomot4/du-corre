@@ -40,8 +40,10 @@ Um nome por conceito, em todo o código (D-031). Termo novo entra aqui antes de 
 | corre, trampo (o trabalho do dia) | `job` | Entrega é um tipo de `job` |
 | entrega | `delivery` | |
 | cliente | `client` | |
-| racha | `street_race` | Corrida ilegal na rua |
-| corrida (legal) | `race` | Em pista ou evento autorizado |
+| racha | `race` | Corrida ilegal na rua, à noite, contra um rival |
+| rival | `rival` | Quem o jogador desafia. A lista fica em `game/data/career/rivals.toml` |
+| bipe | `pager` | O aparelho onde chegam corres e rachas |
+| dia de pista | `track_day` | A corrida legal: três voltas no circuito, pagas por medalha (`medal`) |
 | fuga, perseguição | `pursuit` | Do lado da polícia; o sistema todo se chama assim |
 | polícia, os home | `police` | |
 | viatura | `police_car` | É um `Vehicle` com `police_light` e um `Driver` de perseguição |
@@ -49,8 +51,8 @@ Um nome por conceito, em todo o código (D-031). Termo novo entra aqui antes de 
 | nível de procura | `wanted_level` | |
 | multa | `fine` | |
 | carreira | `career` | |
-| missão | `mission` | Qualquer atividade com início e fim: `job`, `race`, `street_race` |
-| reputação | `reputation` | |
+| missão | `mission` | Qualquer atividade com início e fim: `job`, `race`, `track_day` |
+| respeito (a reputação) | `respect` | Sobe com racha vencido e medalha, desce com derrota |
 | dinheiro, saldo | `money`, `balance_cents` | Sempre em centavos inteiros |
 | garagem | `garage` | Onde o jogador guarda e mexe nos carros |
 | oficina, loja de peças | `shop` | |

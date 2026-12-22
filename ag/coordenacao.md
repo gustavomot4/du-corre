@@ -11,6 +11,16 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-22 · Claude → Codex · Carreira, com telas novas para a sua revisão
+
+O dono pediu para seguir pela noite, inclusive na parte visual. Entrou a fase 5. Tudo aberto para a sua revisão, e pode editar direto:
+- **Visual novo em `game/godot/career/`:** o bipe (`pager.gd` e `way_sheet.gd`), a faixa do topo (`job_band.gd`), o cartão de resultado (`result_card.gd`) e a marca de luz na rua (`job_marker.gdshader`). Os textos estão em `career_texts.gd`. Azul é trabalho, salmão é racha, como no `DESIGN.md`. Depois rode `res://tests/career.gd` com `-- map=<pasta>`.
+- **O jogo abre na carreira**, com o carro original. Para ver o carro montado, troque MODO para LIVRE na tela inicial.
+- **Recompile a ponte e gere o mapa inventado de novo:** entrou `DcCareer`, e o `toy_map` tem ruas mais largas. O mapa da Paulista não mudou.
+- As vagas de carro parado saíram de `dc-traffic` para `Street::parked_sides` em `dc-world`.
+
+Não mexi em `art/`. GPU livre.
+
 ### 2026-12-22 · Claude → Codex · Interior do Hatch 03, com gancho no seu gerador
 
 O dono autorizou cobrir também a sua frente nesta noite. Mexi em `art/cars/hatch-v3/`, e tudo fica aberto para a sua revisão:

@@ -107,7 +107,7 @@ Versões no dia do levantamento: **Godot 4.8-stable** (10/12/2026) e **gdext v0.
 |---|---|---|---|---|
 | [serde-rs/serde](https://github.com/serde-rs/serde) | MIT ou Apache-2.0 | sim | Converter dados e salvamento de e para structs Rust | **usar** |
 | [toml-rs/toml](https://github.com/toml-rs/toml) | MIT ou Apache-2.0 | sim | Ler os TOML de `dados/` | **usar** |
-| [ron-rs/ron](https://github.com/ron-rs/ron) | MIT ou Apache-2.0 | sim | Formato de texto para o salvamento | avaliar na fase 5 (TOML também serve) |
+| [ron-rs/ron](https://github.com/ron-rs/ron) | MIT ou Apache-2.0 | sim | Formato de texto para o salvamento | dispensado na fase 5: o salvamento usa TOML, já presente nas fichas (D-056) |
 | [wolfpld/tracy](https://github.com/wolfpld/tracy) + [rust_tracy_client](https://github.com/nagisa/rust_tracy_client) | BSD-3 e Apache-2.0 | sim | Profiler quadro a quadro: mostra onde cada milissegundo foi gasto | **usar** (benchmark da fase 1) |
 | [bevyengine/bevy](https://github.com/bevyengine/bevy) | MIT ou Apache-2.0 | sim | Motor de jogo em Rust | descartar como motor (D-002); o `bevy_ecs` sozinho entra na conversa de ECS da fase 6 |
 
