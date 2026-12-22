@@ -5,7 +5,7 @@ use crate::codec::{DecodeError, Reader, Writer};
 pub const BLOCK_SIZE_M: f32 = 256.0;
 
 const MAGIC: &[u8; 4] = b"DCBK";
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 /// Block (x, z) covers `[x, x + 1) × 256 m` east and `[z, z + 1) × 256 m` south.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -137,16 +137,56 @@ pub enum PropKind {
     BusStop = 4,
     /// A lamp in a ceiling: `position` is the light itself.
     Downlight = 5,
+    /// A litter bin on a post of its own.
+    Bin = 6,
+    /// Rubbish bags waiting for the lorry.
+    Bags = 7,
+    /// A traffic sign, facing who arrives.
+    Sign = 8,
+    /// A public telephone under its shell, open towards -Z.
+    Phone = 9,
+    Cone = 10,
+}
+
+/// Something light enough for a car to send flying.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Loose {
+    pub radius_m: f32,
+    pub height_m: f32,
+    pub mass_kg: f32,
+}
+
+/// An upright post a car stops against, around the prop's own axes.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Post {
+    pub x: f32,
+    pub z: f32,
+    pub radius_m: f32,
+    pub height_m: f32,
+}
+
+const fn post(x: f32, z: f32, radius_m: f32, height_m: f32) -> Post {
+    Post {
+        x,
+        z,
+        radius_m,
+        height_m,
+    }
 }
 
 impl PropKind {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 11] = [
         Self::Tree,
         Self::StreetLight,
         Self::TrafficLight,
         Self::Pole,
         Self::BusStop,
         Self::Downlight,
+        Self::Bin,
+        Self::Bags,
+        Self::Sign,
+        Self::Phone,
+        Self::Cone,
     ];
 
     /// Seen from afar at night, so distant blocks keep it.
@@ -155,6 +195,40 @@ impl PropKind {
             self,
             Self::StreetLight | Self::TrafficLight | Self::Downlight
         )
+    }
+
+    /// What flies when a car hits it, and how heavy it is.
+    pub fn loose(self) -> Option<Loose> {
+        let (radius_m, height_m, mass_kg) = match self {
+            Self::Bin => (0.22, 1.1, 9.0),
+            Self::Bags => (0.42, 0.5, 14.0),
+            Self::Sign => (0.12, 2.75, 14.0),
+            Self::Phone => (0.36, 2.05, 38.0),
+            Self::Cone => (0.2, 0.7, 3.0),
+            _ => return None,
+        };
+        Some(Loose {
+            radius_m,
+            height_m,
+            mass_kg,
+        })
+    }
+
+    /// What does not move when a car hits it.
+    pub fn posts(self) -> &'static [Post] {
+        const TREE: [Post; 1] = [post(0.0, 0.0, 0.2, 2.8)];
+        const LIGHT: [Post; 1] = [post(0.0, 0.0, 0.1, 6.0)];
+        const SIGNAL: [Post; 1] = [post(0.0, 0.0, 0.085, 5.0)];
+        const POLE: [Post; 1] = [post(0.0, 0.0, 0.17, 6.0)];
+        const SHELTER: [Post; 2] = [post(-1.7, 0.35, 0.07, 2.5), post(1.7, 0.35, 0.07, 2.5)];
+        match self {
+            Self::Tree => &TREE,
+            Self::StreetLight => &LIGHT,
+            Self::TrafficLight => &SIGNAL,
+            Self::Pole => &POLE,
+            Self::BusStop => &SHELTER,
+            _ => &[],
+        }
     }
 }
 
@@ -308,6 +382,19 @@ mod tests {
     #[test]
     fn survives_a_round_trip() {
         assert_eq!(Block::decode(&sample().encode()), Ok(sample()));
+    }
+
+    #[test]
+    fn a_prop_stands_firm_or_flies_but_never_both() {
+        for (index, kind) in PropKind::ALL.into_iter().enumerate() {
+            assert_eq!(kind as usize, index);
+            assert!(
+                kind.loose().is_none() || kind.posts().is_empty(),
+                "{kind:?}"
+            );
+            // Whatever gives light at night stays where it is.
+            assert!(!(kind.is_light() && kind.loose().is_some()), "{kind:?}");
+        }
     }
 
     #[test]

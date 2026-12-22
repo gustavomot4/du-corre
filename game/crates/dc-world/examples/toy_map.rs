@@ -146,6 +146,18 @@ fn block(id: BlockId, far: bool) -> Block {
             if (z[0] / 32.0).fract() == 0.5 {
                 plant(PropKind::Tree, z[0], 1.6, z[0]);
             }
+            // Something light between the lamps, one kind after the other.
+            if (z[0] / 32.0).fract() == 0.25 {
+                const LIGHT: [PropKind; 5] = [
+                    PropKind::Bin,
+                    PropKind::Bags,
+                    PropKind::Sign,
+                    PropKind::Phone,
+                    PropKind::Cone,
+                ];
+                let turn = ((top + z[0]) / 32.0).rem_euclid(5.0) as usize;
+                plant(LIGHT[turn], z[0], 0.7, 0.0);
+            }
             // Four posts around the crossing, each facing who arrives.
             let gap = top + z[0] - CROSS_Z;
             if (ROAD_HALF_M..ROAD_HALF_M + CELL_M).contains(&gap) && side > 0.0 {

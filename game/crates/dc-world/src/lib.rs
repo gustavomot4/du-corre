@@ -16,7 +16,9 @@ pub mod ring;
 pub mod streets;
 pub mod walks;
 
-pub use block::{BLOCK_SIZE_M, Block, BlockId, Collider, Mesh, Prop, PropKind, Surface};
+pub use block::{
+    BLOCK_SIZE_M, Block, BlockId, Collider, Loose, Mesh, Post, Prop, PropKind, Surface,
+};
 pub use codec::DecodeError;
 pub use lamps::LampMap;
 pub use loader::{LoadError, Loaded, Loader};
