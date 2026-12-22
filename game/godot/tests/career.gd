@@ -64,6 +64,7 @@ func _run() -> void:
 	await _check_delivery()
 	_check_shop()
 	_check_file()
+	await _earn(20000)
 	await _check_race()
 	_finish()
 
@@ -79,6 +80,7 @@ func _check_pager() -> void:
 	_expect(pager.visible and paused, "the pager should stop the game")
 	var rows: int = pager.get("_list").get_child_count()
 	_expect(rows >= 4, "only %d rows on the pager" % rows)
+	_expect(_career.get("_cues").playing, "the pager should beep")
 	pager.call("close")
 	_expect(not paused, "closing the pager should go on with the game")
 
@@ -132,20 +134,39 @@ func _check_shop() -> void:
 	for part: Dictionary in _garage.call("shelf", SLOT):
 		if part["id"] == PART:
 			price = int(part["price"]) * 100
-	while int(_status("balance_cents")) < price:
-		# A day of someone else's work.
-		var short: int = _life.call("buy_part", _garage, PART)
-		_expect(short == price - int(_status("balance_cents")), "the shop miscounts")
-		_life.set_meta("skip", true)
-		break
+	var dear := "exhaust/sport-muffler"
 	var before: int = _status("balance_cents")
-	if before < price:
-		return
+	_expect(int(_life.call("buy_part", _garage, dear)) > 0, "the shop gives credit")
+	_expect(int(_status("balance_cents")) == before, "a part out of reach costs nothing")
 	_expect(int(_life.call("buy_part", _garage, PART)) == 0, "the part should be sold")
 	_garage.call("install", SLOT, PART)
 	_expect(int(_status("balance_cents")) == before - price, "the part should cost its price")
 	_expect(int(_life.call("buy_part", _garage, PART)) == 0, "a part is paid for once")
 	_expect(int(_status("balance_cents")) == before - price, "a part is paid for once")
+
+
+# Works, without the drives in between, until there is this much.
+func _earn(wanted: int) -> void:
+	for _job in 12:
+		if int(_status("balance_cents")) >= wanted:
+			return
+		await _uncovered()
+		_life.call("deliveries", _world, _car.global_position, -_car.global_basis.z)
+		_career.call("_take_delivery", 0)
+		for _stop in 2:
+			var job: Dictionary = _life.call("delivery")
+			if job.is_empty():
+				break
+			var place: Transform3D = job["target"]
+			_world.call("load_around", place.origin)
+			_city.call("place_car", place)
+			for _i in 360:
+				await physics_frame
+				var now: Dictionary = _life.call("delivery")
+				if now.is_empty() or now["loaded"] != job["loaded"]:
+					break
+		_expect((_life.call("delivery") as Dictionary).is_empty(), "a stop did not count")
+	_expect(false, "twelve jobs did not pay %d cents" % wanted)
 
 
 func _check_file() -> void:
@@ -163,6 +184,7 @@ func _check_race() -> void:
 	while not bool(_status("night")):
 		_life.call("wait")
 	_career.call("_follow_clock")
+	await _uncovered()
 	_expect(bool(_city.get("night")), "it should be night in the streets")
 	var ahead := -_car.global_basis.z
 	var races: Array = _life.call("races", _world, _car.global_position, ahead)
@@ -172,10 +194,11 @@ func _check_race() -> void:
 	var stake: int = races[0]["stake_cents"]
 	var before: int = _status("balance_cents")
 	_career.call("_take_race", 0)
-	if before < stake:
-		_expect((_life.call("race") as Dictionary).is_empty(), "a race needs its bet")
-		return
 	var race: Dictionary = _life.call("race")
+	if race.is_empty():
+		_expect(false, "the race was refused with %d cents" % before)
+		return
+	_world.call("load_around", (race["start"] as Transform3D).origin)
 	_city.call("place_car", race["start"])
 	for _i in 2400:
 		await physics_frame

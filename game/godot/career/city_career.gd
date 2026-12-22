@@ -8,6 +8,7 @@ enum Stage { FREE, DELIVERY, MEET, GRID, RACE }
 const Vao := preload("res://shared/ui/vao.gd")
 const Texts := preload("res://career/career_texts.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
+const Cues := preload("res://career/cues.gd")
 const JobBand := preload("res://career/job_band.gd")
 const JobMarker := preload("res://career/job_marker.gd")
 const Pager := preload("res://career/pager.gd")
@@ -45,6 +46,7 @@ var _band: JobBand
 var _card: ResultCard
 var _marker: JobMarker
 var _pager: Pager
+var _cues: Cues
 
 @onready var _city: Node3D = get_parent()
 @onready var _car: RigidBody3D = _city.get_node("Car")
@@ -68,6 +70,8 @@ func _ready() -> void:
 	_pager.wait_picked.connect(_wait)
 	_pager.drop_picked.connect(_drop)
 	add_child(_pager)
+	_cues = Cues.new()
+	add_child(_cues)
 	enter()
 
 
@@ -98,8 +102,14 @@ func is_racing() -> bool:
 
 
 func open_pager() -> void:
-	if _life != null and not is_racing() and not bool(_city.call("is_covered")):
-		_pager.open()
+	if _life == null or is_racing() or bool(_city.call("is_covered")):
+		return
+	# With a result still on screen the sky may be a job behind the clock.
+	var status: Dictionary = _life.call("status")
+	if _sky_is_behind(status):
+		_city.call("set_sky", status["night"], status["weather"])
+	_cues.cue("pager")
+	_pager.open()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -151,6 +161,7 @@ func _deliver(delta: float) -> void:
 		"loaded":
 			var job: Dictionary = _life.call("delivery")
 			_car.call("carry", job["kg"])
+			_cues.cue("loaded")
 			_point_at(job["target"], Vao.PRIMARY)
 		"delivered":
 			_deliver_done(news)
@@ -203,6 +214,7 @@ func _name_of(job: Dictionary, loaded: bool) -> String:
 func _deliver_done(news: Dictionary) -> void:
 	_car.call("carry", 0.0)
 	_rest()
+	_cues.cue("paid")
 	var late: bool = news["late"]
 	(
 		_card
@@ -222,6 +234,7 @@ func _deliver_done(news: Dictionary) -> void:
 func _fail(title: String, about: String) -> void:
 	_car.call("carry", 0.0)
 	_rest()
+	_cues.cue("lost")
 	_card.present(title, about, [[Texts.JOB, _money(0)], _balance_row()], Vao.DANGER)
 
 
@@ -290,7 +303,9 @@ func _race(delta: float) -> void:
 	match news:
 		"3", "2", "1":
 			_band.count(news)
+			_cues.cue("count")
 		"go":
+			_cues.cue("go")
 			_stage = Stage.RACE
 			_band.count(Texts.GO)
 			_car.call("hold", false)
@@ -334,6 +349,7 @@ func _settle(news: String) -> void:
 	_car.collision_layer = Rival.GROUND_LAYER
 	_traffic.call("close_streets", false)
 	_rest()
+	_cues.cue("paid" if won else "lost")
 	var title := Texts.WON if won else Texts.LOST
 	var about: String = "“%s”" % race["lost_talk"] if won else Texts.LOST_ABOUT
 	if news == "strayed":
@@ -383,10 +399,14 @@ func _follow_clock() -> void:
 	if _life == null or _stage != Stage.FREE:
 		return
 	var status: Dictionary = _life.call("status")
-	if status["night"] == _city.get("night") and status["weather"] == _city.get("weather"):
+	if not _sky_is_behind(status):
 		return
 	_city.call("cover", "%s   %s" % [Texts.DAY % status["day"], status["clock"]])
 	_city.call("set_sky", status["night"], status["weather"])
+
+
+func _sky_is_behind(status: Dictionary) -> bool:
+	return status["night"] != _city.get("night") or status["weather"] != _city.get("weather")
 
 
 func _rest() -> void:
