@@ -180,20 +180,21 @@ impl Route {
             Some(h) if h.is_finite() => {
                 let window = (TRACKING_WINDOW_M / self.spacing) as isize;
                 let centre = (self.wrap(h) / self.spacing) as isize;
-                (centre - window, (2 * window + 1) as usize)
+                let count = ((2 * window + 1) as usize).min(segments);
+                let first = centre - window;
+                if self.closed {
+                    (first, count)
+                } else {
+                    // Slid back inside, or a route shorter than the window
+                    // would be searched where it has no segments.
+                    (first.clamp(0, (segments - count) as isize), count)
+                }
             }
             _ => (0, segments),
         };
         let mut best = (f32::INFINITY, 0.0);
-        for k in 0..count.min(segments) {
-            let s = first + k as isize;
-            let s = if self.closed {
-                s.rem_euclid(segments as isize) as usize
-            } else if s < 0 || s >= segments as isize {
-                continue;
-            } else {
-                s as usize
-            };
+        for k in 0..count {
+            let s = (first + k as isize).rem_euclid(segments as isize) as usize;
             let a = self.points[s];
             let b = self.points[(s + 1) % self.points.len()];
             let ab = b - a;
@@ -382,6 +383,17 @@ mod tests {
         let near_start = route.point_at(route.length() - 0.5);
         let found = route.closest_distance(near_start, Some(0.5));
         assert!((found - (route.length() - 0.5)).abs() < 0.3, "{found}");
+    }
+
+    #[test]
+    fn a_route_shorter_than_the_search_window_is_followed_to_its_end() {
+        let points = [Vec3::ZERO, Vec3::new(0.0, 0.0, -20.0)];
+        let route = Route::new(&points, false, SpeedPlan::default())
+            .unwrap_or_else(|e| panic!("route: {e}"));
+        for (at, hint) in [(6.0, 4.0), (19.0, 18.0), (1.0, 0.0)] {
+            let found = route.closest_distance(Vec3::new(0.0, 0.0, -at), Some(hint));
+            assert!((found - at).abs() < 0.01, "{found} instead of {at}");
+        }
     }
 
     #[test]

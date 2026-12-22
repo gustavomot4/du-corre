@@ -113,6 +113,17 @@ impl Gearbox {
         }
     }
 
+    /// Straight into the gear for driven wheels turning at `omega`, rad/s:
+    /// the lowest one that keeps the engine under the cruising up-shift.
+    pub fn pick_gear(&mut self, spec: &GearboxSpec, omega: f32) {
+        let limit = 0.5 * (spec.auto_up_rpm[0] + spec.auto_up_rpm[1]);
+        let top = spec.ratios.len() as i32;
+        self.gear = 1;
+        while self.gear < top && self.wheel_rpm(spec, omega.abs()) > limit {
+            self.gear += 1;
+        }
+    }
+
     /// Gear ratio including the final drive, signed: negative in reverse,
     /// zero in neutral or while a shift is in progress.
     pub fn total_ratio(&self, spec: &GearboxSpec) -> f32 {

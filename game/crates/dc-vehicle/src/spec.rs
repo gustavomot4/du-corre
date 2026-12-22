@@ -18,6 +18,8 @@ pub const GRAVITY: f32 = 9.81;
 pub const WHEEL_COUNT: usize = 4;
 
 const MAX_LOWERING_M: f32 = 0.08;
+/// Height of cargo in the boot, m; it sits over the rear axle.
+const BOOT_HEIGHT_M: f32 = 0.65;
 /// A wheel always moves a little on screen, m.
 const MIN_CLEARANCE_M: f32 = 0.004;
 
@@ -240,6 +242,42 @@ impl VehicleSpec {
     pub fn center_of_mass(&self) -> Vec3 {
         let [x, y, z] = self.center_of_mass;
         Vec3::new(x, y, z)
+    }
+
+    /// Bolts something on at `at` (m, frame of the car). The springs are taken
+    /// to be chosen for the new weight, as a workshop would.
+    pub fn add_mass(&mut self, kg: f32, at: [f32; 3]) {
+        let old = self.mass_kg;
+        let new = old + kg;
+        if kg == 0.0 || new <= 0.0 {
+            return;
+        }
+        for (i, place) in at.into_iter().enumerate() {
+            self.center_of_mass[i] = (self.center_of_mass[i] * old + place * kg) / new;
+            self.inertia_kg_m2[i] *= new / old;
+        }
+        self.mass_kg = new;
+    }
+
+    /// The same car carrying `kg` of cargo in the boot. The springs stay what
+    /// they were, so the car sinks and answers more slowly.
+    pub fn loaded(&self, kg: f32) -> Self {
+        let mut spec = self.clone();
+        let empty = self.static_wheel_loads();
+        spec.add_mass(kg.max(0.0), [0.0, BOOT_HEIGHT_M, self.rear.z_m]);
+        let full = spec.static_wheel_loads();
+        let mut sinks = 0.0;
+        for (axle, empty, full) in [
+            (&mut spec.front, empty.0, full.0),
+            (&mut spec.rear, empty.1, full.1),
+        ] {
+            let omega = core::f32::consts::TAU * axle.ride_frequency_hz;
+            sinks += GRAVITY / (omega * omega) * (full / empty - 1.0);
+            axle.ride_frequency_hz *= (empty / full).sqrt();
+        }
+        // The model keeps the body level: both axles share the difference.
+        spec.lowering_m = (spec.lowering_m + 0.5 * sinks).min(MAX_LOWERING_M);
+        spec
     }
 
     /// Checks every number a designer can get wrong. Called by `from_toml`;

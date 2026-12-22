@@ -345,18 +345,7 @@ impl Part {
     }
 
     fn add_mass(&self, spec: &mut VehicleSpec) {
-        if self.mass_kg == 0.0 {
-            return;
-        }
-        let old = spec.mass_kg;
-        let new = old + self.mass_kg;
-        let at = self.mass_at.unwrap_or(spec.center_of_mass);
-        for (i, place) in at.into_iter().enumerate() {
-            let middle = (spec.center_of_mass[i] * old + place * self.mass_kg) / new;
-            spec.center_of_mass[i] = middle;
-            spec.inertia_kg_m2[i] *= new / old;
-        }
-        spec.mass_kg = new;
+        spec.add_mass(self.mass_kg, self.mass_at.unwrap_or(spec.center_of_mass));
     }
 }
 

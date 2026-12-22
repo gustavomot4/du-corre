@@ -183,6 +183,8 @@ pub struct Vehicle {
     omega: [f32; WHEEL_COUNT],
     tires: [TireState; WHEEL_COUNT],
     gearbox: Gearbox,
+    /// While in neutral by `park`: how the driver shifts otherwise.
+    parked: Option<ShiftMode>,
     /// How much of a handbrake slide is on, 0..=1. Outlives the handbrake, so
     /// the rear grips back progressively instead of snapping straight.
     slide: f32,
@@ -211,6 +213,7 @@ impl Vehicle {
             omega: [0.0; WHEEL_COUNT],
             tires: [TireState::default(); WHEEL_COUNT],
             gearbox: Gearbox::default(),
+            parked: None,
             slide: 0.0,
             lever_s: 0.0,
             body_slip: 0.0,
@@ -232,7 +235,7 @@ impl Vehicle {
 
     /// Back to rest: wheels stopped, first gear, mode kept.
     pub fn reset(&mut self) {
-        let mode = self.gearbox.mode;
+        let mode = self.parked.take().unwrap_or(self.gearbox.mode);
         self.steer = 0.0;
         self.throttle_pedal = 0.0;
         self.brake_pedal = 0.0;
@@ -259,8 +262,29 @@ impl Vehicle {
 
     /// Neutral, in the driver's hands: the engine revs and the car stays.
     pub fn park(&mut self) {
+        self.parked.get_or_insert(self.gearbox.mode);
         self.gearbox = Gearbox::with_mode(ShiftMode::Manual);
         self.gearbox.gear = 0;
+    }
+
+    /// First gear after `park`, shifting the way the driver had chosen.
+    pub fn engage(&mut self) {
+        if let Some(mode) = self.parked.take() {
+            self.gearbox = Gearbox::with_mode(mode);
+        }
+    }
+
+    /// As if it had been driving straight at `speed_mps` for a while: wheels
+    /// turning and the right gear in.
+    pub fn roll_at(&mut self, speed_mps: f32) {
+        self.reset();
+        for (omega, wheel) in self.omega.iter_mut().zip(&self.wheels) {
+            *omega = speed_mps / wheel.radius;
+        }
+        let radius = self.driven_radius();
+        self.gearbox
+            .pick_gear(&self.spec.gearbox, speed_mps / radius);
+        self.telemetry.gear = self.gearbox.gear;
     }
 
     pub fn spec(&self) -> &VehicleSpec {
@@ -422,7 +446,7 @@ impl Vehicle {
             forward_speed,
             rpm: display_rpm,
             gear: self.gearbox.gear,
-            mode: self.gearbox.mode,
+            mode: self.parked.unwrap_or(self.gearbox.mode),
             shifting: self.gearbox.is_shifting(),
             steer: self.steer,
             steer_rad: steer_angle,
@@ -1563,6 +1587,22 @@ mod tests {
     }
 
     #[test]
+    fn cargo_sinks_the_back_and_softens_the_ride() {
+        let empty = hatch().spec().clone();
+        let spec = empty.loaded(300.0);
+        assert!(spec.validate().is_ok());
+        assert!((spec.mass_kg - empty.mass_kg - 300.0).abs() < 0.01);
+        assert!(spec.lowering_m > 0.01 && spec.lowering_m < 0.05);
+        assert!(spec.center_of_mass[2] > empty.center_of_mass[2] + 0.1);
+        // The same springs under more weight.
+        let rate = |s: &VehicleSpec, load: f32| load * s.rear.ride_frequency_hz.powi(2);
+        let before = rate(&empty, empty.static_wheel_loads().1);
+        let after = rate(&spec, spec.static_wheel_loads().1);
+        assert!((after / before - 1.0).abs() < 0.001);
+        assert_eq!(empty.loaded(0.0).lowering_m, empty.lowering_m);
+    }
+
+    #[test]
     fn a_parked_car_revs_without_moving() {
         let mut run = Run::new();
         run.vehicle.park();
@@ -1572,6 +1612,37 @@ mod tests {
         assert!(run.speed.abs() < 0.01, "{}", run.speed);
         assert!(run.vehicle.telemetry().rpm > 5000.0);
         assert_eq!(run.vehicle.telemetry().gear, 0);
+        run.vehicle.engage();
+        for _ in 0..240 {
+            run.tick(&full_throttle());
+        }
+        assert!(run.speed > 3.0, "{}", run.speed);
+    }
+
+    #[test]
+    fn parking_twice_still_goes_back_to_the_automatic() {
+        let mut run = Run::new();
+        run.vehicle.park();
+        run.vehicle.reset();
+        run.vehicle.park();
+        run.vehicle.park();
+        run.vehicle.engage();
+        for _ in 0..1200 {
+            run.tick(&full_throttle());
+        }
+        assert!(run.vehicle.telemetry().gear > 1, "stuck in first");
+    }
+
+    #[test]
+    fn a_car_put_down_rolling_keeps_its_speed() {
+        let mut run = Run::new();
+        run.vehicle.roll_at(25.0);
+        run.speed = 25.0;
+        assert!(run.vehicle.telemetry().gear >= 3);
+        for _ in 0..60 {
+            run.tick(&Controls::default());
+        }
+        assert!((23.0..25.5).contains(&run.speed), "{}", run.speed);
     }
 
     #[test]

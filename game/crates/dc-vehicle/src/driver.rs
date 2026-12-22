@@ -70,6 +70,11 @@ impl Default for AutopilotTuning {
 
 /// Below this speed the autopilot counts as stopped, m/s.
 const STOPPED_MPS: f32 = 0.5;
+/// Pedal for the last metres before a stop, 0..1.
+const LAST_BRAKE: f32 = 0.75;
+
+/// How fast a gliding car gains speed, m/s²: about what a hatch does in town.
+const GLIDE_MPS2: f32 = 2.2;
 
 /// Follows a `Route` with pure pursuit: it steers for the arc through a point
 /// ahead on the route and holds the speed the route plans.
@@ -143,6 +148,24 @@ impl Autopilot {
         Vec3::new(gap.x, 0.0, gap.z).length()
     }
 
+    /// Moves along the route by itself for `dt_s`, without a car: for one that
+    /// is too far away to be simulated. Takes and returns the speed, m/s, and
+    /// says where on the route it is by then and which way it faces.
+    pub fn glide(&mut self, speed_mps: f32, dt_s: f32) -> (Vec3, Vec3, f32) {
+        let from = self.distance.unwrap_or(0.0);
+        let wanted = self.route.speed_at(from + speed_mps * dt_s);
+        let speed = wanted.min(speed_mps + GLIDE_MPS2 * dt_s);
+        let step = speed * dt_s;
+        self.distance = Some(if self.route.is_closed() {
+            (from + step).rem_euclid(self.route.length())
+        } else {
+            (from + step).min(self.route.length())
+        });
+        self.progress += step;
+        let at = self.distance.unwrap_or(from);
+        (self.route.point_at(at), self.route.direction_at(at), speed)
+    }
+
     fn track(&mut self, view: &DriverView) -> f32 {
         let found = self.route.closest_distance(view.position, self.distance);
         if let Some(last) = self.distance {
@@ -195,7 +218,8 @@ impl Driver for Autopilot {
             .speed_at(distance + speed.max(0.0) * self.tuning.speed_lead_s);
         let t = &self.tuning;
         let at_end = !self.route.is_closed() && distance >= self.route.length() - 1.0;
-        if (wanted < STOPPED_MPS || at_end) && speed < STOPPED_MPS {
+        let stopping = wanted < STOPPED_MPS || at_end;
+        if stopping && speed < STOPPED_MPS {
             // Hold with the handbrake: the foot brake at a standstill asks the
             // automatic gearbox for reverse.
             return Controls {
@@ -206,7 +230,10 @@ impl Driver for Autopilot {
         }
         Controls {
             throttle: ((wanted - speed) * t.throttle_gain).clamp(0.0, 1.0),
-            brake: ((speed - wanted) * t.brake_gain).clamp(0.0, 1.0),
+            // The last bit is braked for firmly: downhill and with the gearbox
+            // pushing, a brake that fades with speed never quite stops the car.
+            brake: ((speed - wanted) * t.brake_gain)
+                .clamp(if stopping { LAST_BRAKE } else { 0.0 }, 1.0),
             steer,
             ..Controls::default()
         }
@@ -262,10 +289,30 @@ mod tests {
         let near_end = view_at(FORWARD * 95.0, 0.0, 20.0);
         let fast = pilot.controls(&near_end, 0.01);
         assert!(fast.brake > 0.5 && fast.throttle == 0.0, "{fast:?}");
+        let rolling = pilot.controls(&view_at(FORWARD * 99.6, 0.0, 0.7), 0.01);
+        assert!(rolling.brake >= 0.4, "rolls on downhill: {rolling:?}");
         let stopped = view_at(FORWARD * 99.8, 0.0, 0.0);
         let hold = pilot.controls(&stopped, 0.01);
         assert_eq!((hold.brake, hold.handbrake, hold.throttle), (0.0, 1.0, 0.0));
         assert!(pilot.arrived(&stopped));
+    }
+
+    #[test]
+    fn a_gliding_car_keeps_to_the_plan_and_stops_at_the_end() {
+        let mut pilot = Autopilot::new(straight(400.0), &spec(), AutopilotTuning::default());
+        let (mut speed, mut top, mut at) = (0.0f32, 0.0f32, Vec3::ZERO);
+        for _ in 0..120 * 60 {
+            let plan = pilot.route().speed_at(pilot.distance().unwrap_or(0.0));
+            (at, _, speed) = pilot.glide(speed, 1.0 / 120.0);
+            assert!(speed <= plan + 0.2, "{speed} over {plan}");
+            top = top.max(speed);
+        }
+        assert!(top > 15.0, "{top}");
+        assert!(
+            (at - FORWARD * 400.0).length() < 1.0 && speed < 0.5,
+            "{at:?}"
+        );
+        assert!((pilot.progress() - 400.0).abs() < 1.0);
     }
 
     #[test]
