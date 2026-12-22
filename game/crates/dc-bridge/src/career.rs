@@ -487,6 +487,31 @@ impl DcCareer {
         i64::from(respect)
     }
 
+    // --- Police
+
+    /// Whether somebody called the police on the race that just finished.
+    #[func]
+    fn told_on(&self) -> bool {
+        self.life.told_on()
+    }
+
+    /// Pays a ticket of `cents`, or what can be taken from the player. Returns
+    /// the cents paid.
+    #[func]
+    fn pay_fine(&mut self, cents: i64) -> i64 {
+        let paid = self.life.pay_fine(cents);
+        self.signals().changed().emit();
+        paid
+    }
+
+    /// Respect for getting away from a pursuit of `level`.
+    #[func]
+    fn escape(&mut self, level: i64) -> i64 {
+        let gained = self.life.escape(level.clamp(0, 9) as u8);
+        self.signals().changed().emit();
+        i64::from(gained)
+    }
+
     // --- Track day
 
     #[func]

@@ -11,8 +11,8 @@ use std::sync::mpsc::{Receiver, channel};
 use std::thread::JoinHandle;
 
 use dc_traffic::{
-    Body, CarView, CrowdSettings, Doing, KINDS, Light, People, Pose, Settings, Spots, Traffic,
-    Wreck,
+    Body, CarView, CrowdSettings, Doing, KINDS, Light, PATROL, People, Pose, Settings, Spots,
+    Traffic, Verdict, Wreck,
 };
 use dc_world::{Block, Manifest, StreetGraph, WalkMap};
 use godot::classes::multi_mesh::TransformFormat;
@@ -38,6 +38,8 @@ const STRIDE: usize = 20;
 /// How many cars can have a body at once, and how close they have to be, m.
 const BODIES: usize = 30;
 const BODY_REACH_M: f32 = 48.0;
+/// The same around a police car in a hurry.
+const SIREN_REACH_M: f32 = 26.0;
 /// Wrecks and parked cars keep their body up to here, m.
 const BODY_KEEP_M: f32 = 120.0;
 const PARKED_REACH_M: f32 = 170.0;
@@ -57,6 +59,10 @@ const ALARM_S: f32 = 14.0;
 /// needs this much room to the player, m.
 const DAZED_S: f32 = 2.2;
 const ROOM_M: f32 = 0.5;
+/// From the middle of the player's kind of car to its bumpers and doors, m.
+const CAR_M: (f32, f32, f32) = (2.05, 1.95, 0.83);
+/// The player did it if they were this close to the patrol, m.
+const RAMMED_M: f32 = 6.0;
 
 /// Bits of the third custom value, read by `traffic_car.gdshader`. Above them
 /// comes the car's own random share.
@@ -145,6 +151,10 @@ pub struct DcTraffic {
     #[export]
     lights_on: bool,
     player: Option<Gd<RigidBody3D>>,
+    /// Other cars with a driver of their own: the police in a hurry.
+    sirens: Vec<Gd<RigidBody3D>>,
+    /// The patrol the player last ran into, until somebody asks.
+    rammed: Option<u32>,
     reading: Option<Reading>,
     streets: Option<Streets>,
     drawers: Vec<Gd<MultiMesh>>,
@@ -178,16 +188,21 @@ impl INode3D for DcTraffic {
             return;
         };
         let around = player_body(&player);
+        self.sirens.retain(Gd::is_instance_valid);
+        let sirens: Vec<Body> = self.sirens.iter().map(player_body).collect();
         let Some(streets) = &mut self.streets else {
             return;
         };
         if let Some(crowd) = &mut self.crowd {
             let clock = streets.traffic.clock();
             let cars = streets.traffic.cars().collect();
-            crowd.update(delta as f32, clock, &around, &sliding(&self.solids), cars);
+            let mut loose = sliding(&self.solids);
+            loose.extend(&sirens);
+            crowd.update(delta as f32, clock, &around, &loose, cars);
             let afoot = crowd.people.people().filter(|p| p.crossing);
             streets.traffic.watch_out_for(afoot.map(|p| p.at));
         }
+        streets.traffic.make_way_for(sirens.into_iter());
         streets.traffic.update(delta as f32, &around);
         self.ahead_s = 0.0;
         self.complain(delta as f32);
@@ -212,7 +227,7 @@ impl INode3D for DcTraffic {
         }
         self.move_bodies(delta as f32);
         self.feel_contacts(&player, delta as f32);
-        self.take_blows();
+        self.take_blows(player.get_global_position());
     }
 
     fn exit_tree(&mut self) {
@@ -312,7 +327,7 @@ impl DcTraffic {
 
     /// Whether the streets were read and cars can appear.
     #[func]
-    fn is_open(&self) -> bool {
+    pub fn is_open(&self) -> bool {
         self.streets.is_some()
     }
 
@@ -421,6 +436,78 @@ impl DcTraffic {
                 }
             })
             .collect()
+    }
+}
+
+impl DcTraffic {
+    /// A police car in a hurry: traffic makes room for it, people keep off and
+    /// held cars give when it hits them, as with the player.
+    pub fn make_way_for(&mut self, mut car: Gd<RigidBody3D>) {
+        let mask = car.get_collision_mask();
+        car.set_collision_mask(mask | CARS_LAYER);
+        if !self.sirens.contains(&car) {
+            self.sirens.push(car);
+        }
+    }
+
+    /// It is an ordinary car again, or gone.
+    pub fn forget(&mut self, car: &Gd<RigidBody3D>) {
+        self.sirens.retain(|c| c != car);
+    }
+
+    /// The patrols on duty: id, place and speed, m/s.
+    pub fn patrols(&self) -> Vec<(u32, Transform3D, f32)> {
+        let Some(streets) = &self.streets else {
+            return Vec::new();
+        };
+        let cars = streets.traffic.cars().filter(|c| c.kind == PATROL);
+        cars.map(|car| {
+            let key = Key::Moving(car.id);
+            let loose = self
+                .solids
+                .iter()
+                .find(|s| s.loose && s.held.is_some_and(|h| h.0 == key));
+            let at = loose.map_or_else(
+                || stand(&car.pose, self.level.get(&key)),
+                |s| s.body.get_global_transform(),
+            );
+            (car.id, at, car.speed)
+        })
+        .collect()
+    }
+
+    /// No traffic within `room` metres of `at`.
+    pub fn is_clear(&self, at: Vector3, room: f32) -> bool {
+        self.streets.as_ref().is_none_or(|streets| {
+            let mut cars = streets.traffic.cars();
+            cars.all(|car| vector(car.pose.middle()).distance_to(at) > room)
+        })
+    }
+
+    /// The patrol leaves the traffic: from here on it is a `DcCar`.
+    pub fn take_out(&mut self, id: u32) {
+        for solid in &mut self.solids {
+            if solid.held.is_some_and(|h| h.0 == Key::Moving(id)) {
+                solid.release();
+            }
+        }
+        if let Some(streets) = &mut self.streets {
+            streets.traffic.take_out(id);
+        }
+    }
+
+    /// The patrol the player ran into since the last call.
+    pub fn take_rammed(&mut self) -> Option<u32> {
+        self.rammed.take()
+    }
+
+    /// What the rules say about a car whose nose went from `was` to `now`.
+    pub fn judge(&self, was: Vector3, now: Vector3, heading: Vector3) -> Verdict {
+        let flat = heading.x.hypot(heading.z).max(1e-3);
+        let heading = [heading.x / flat, heading.z / flat];
+        self.streets.as_ref().map_or_else(Verdict::default, |s| {
+            s.traffic.judge(point(was), point(now), heading)
+        })
     }
 
     fn receive(&mut self) {
@@ -665,17 +752,27 @@ impl DcTraffic {
         let Some(streets) = &self.streets else {
             return;
         };
+        // Whoever is in a hurry somewhere else runs into them too.
+        let hurried: Vec<Vector3> = self
+            .sirens
+            .iter()
+            .map(|s| s.get_global_position())
+            .collect();
+        let distance = |at: Vector3| {
+            let to = |place: &Vector3| at.distance_to(*place) + BODY_REACH_M - SIREN_REACH_M;
+            hurried.iter().map(to).fold(at.distance_to(near), f32::min)
+        };
         let mut wanted: Vec<(f32, Key, usize)> = Vec::new();
         let mut alive: HashSet<u32> = HashSet::new();
         for car in streets.traffic.cars() {
             alive.insert(car.id);
-            let away = vector(car.pose.middle()).distance_to(near);
+            let away = distance(vector(car.pose.middle()));
             if away < BODY_REACH_M && car.doing == Doing::Driving {
                 wanted.push((away, Key::Moving(car.id), car.kind));
             }
         }
         for index in &self.parked {
-            let away = vector(streets.spots.all[*index as usize].middle()).distance_to(near);
+            let away = distance(vector(streets.spots.all[*index as usize].middle()));
             if away < BODY_REACH_M {
                 wanted.push((away, Key::Parked(*index), parked_kind(scramble(*index))));
             }
@@ -765,10 +862,14 @@ impl DcTraffic {
             at.origin += body.get_linear_velocity() * delta;
             at
         };
-        let mut movers = vec![(
-            Footprint::new(&soon(player), 2.05, 1.95, 0.83),
-            player.get_linear_velocity(),
-        )];
+        let (nose, tail, half) = CAR_M;
+        let mut movers: Vec<(Footprint, Vector3)> = std::iter::once(player)
+            .chain(self.sirens.iter().filter(|s| s.is_instance_valid()))
+            .map(|car| {
+                let print = Footprint::new(&soon(car), nose, tail, half);
+                (print, car.get_linear_velocity())
+            })
+            .collect();
         for solid in self.solids.iter().filter(|s| s.loose) {
             let velocity = solid.body.get_linear_velocity();
             if let Some((_, kind)) = solid.held.filter(|_| velocity.length() > 1.5) {
@@ -807,7 +908,7 @@ impl DcTraffic {
     }
 
     /// What the cars physics has ran into.
-    fn take_blows(&mut self) {
+    fn take_blows(&mut self, player: Vector3) {
         let mut server = PhysicsServer3D::singleton();
         let mut loudest: Option<(f32, Vector3)> = None;
         let mut alarms = Vec::new();
@@ -833,6 +934,12 @@ impl DcTraffic {
                     continue;
                 }
                 match key {
+                    Key::Moving(id) if kind == PATROL => {
+                        // They have something louder than a horn.
+                        if at.distance_to(player) < RAMMED_M {
+                            self.rammed = Some(id);
+                        }
+                    }
                     Key::Moving(id) if hurt.honk_in.is_none() => {
                         hurt.honk_in = Some(0.5 + (id % 8) as f32 * 0.12);
                     }
@@ -1083,6 +1190,8 @@ fn paint(kind: usize, style: u32) -> [f32; 3] {
     ];
     match KINDS[kind].name {
         "taxi" => [0.70, 0.70, 0.68],
+        // Painted by its shader; this is only what shows under a scratch.
+        "patrol" => [0.012, 0.030, 0.061],
         // The colours of the city's bus areas, in tones of our own.
         "bus" => [
             [0.02, 0.10, 0.34],

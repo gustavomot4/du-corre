@@ -7,6 +7,7 @@
 
 use dc_audio::EngineVoice;
 use dc_core::frame::Vec3;
+use dc_police::Chaser;
 use dc_vehicle::{
     Autopilot, AutopilotTuning, Controls, Damage, Driver, DriverView, Handicap, Hit, Route,
     ShiftMode, SpeedPlan, Vehicle, VehicleSpec, WHEEL_COUNT, WheelContact, WheelPose,
@@ -130,6 +131,8 @@ pub struct DcCar {
     vehicle: Option<Vehicle>,
     controls: Controls,
     autopilot: Option<Autopilot>,
+    /// Drives a police car, before anybody else: see `DcPolice`.
+    chaser: Option<Chaser>,
     last_view: Option<DriverView>,
     feel: Feel,
     wheels: [Option<Gd<Node3D>>; WHEEL_COUNT],
@@ -199,7 +202,9 @@ impl IRigidBody3D for DcCar {
         }
         let view = self.driver_view();
         self.last_view = Some(view);
-        let mut controls = if let Some(autopilot) = self.autopilot.as_mut() {
+        let mut controls = if let Some(chaser) = self.chaser.as_mut() {
+            chaser.controls(&view, delta as f32)
+        } else if let Some(autopilot) = self.autopilot.as_mut() {
             autopilot.controls(&view, delta as f32)
         } else if self.player_controlled {
             let pad = Input::singleton();
@@ -844,6 +849,32 @@ impl DcCar {
         }
     }
 
+    /// Whether the car has loaded.
+    pub fn is_ready(&self) -> bool {
+        self.vehicle.is_some()
+    }
+
+    /// The driver of a police car. The first call puts it at the wheel.
+    pub fn chaser(&mut self) -> Option<&mut Chaser> {
+        let spec = self.vehicle.as_ref()?.spec();
+        Some(self.chaser.get_or_insert_with(|| Chaser::new(spec)))
+    }
+
+    /// Puts the car on the road at `at`, already going at `speed_mps`.
+    pub fn launch(&mut self, at: Transform3D, speed_mps: f32) {
+        let velocity = -at.basis.col_c() * speed_mps;
+        let mut base = self.base_mut();
+        base.set_global_transform(at);
+        base.set_linear_velocity(velocity);
+        base.set_angular_velocity(Vector3::ZERO);
+        base.reset_physics_interpolation();
+        drop(base);
+        if let Some(vehicle) = self.vehicle.as_mut() {
+            vehicle.roll_at(speed_mps);
+        }
+        self.feel = Feel::default();
+    }
+
     /// What the cargo feels: horizontal acceleration and roughness, m/s².
     pub fn ride(&self) -> (f32, f32) {
         let a = self.feel.smooth;
@@ -880,6 +911,7 @@ impl DcCar {
     fn fit(&mut self, spec: VehicleSpec) {
         self.configure_body(&spec);
         self.autopilot = None;
+        self.chaser = None;
         self.unladen = None;
         let mut vehicle = Vehicle::new(spec);
         vehicle.set_assists_enabled(self.assists_enabled);
