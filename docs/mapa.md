@@ -1,6 +1,6 @@
 # O mapa do jogo
 
-> Estado: a lista de lugares e o tamanho reduzido foram escolhidos pelo dono em 22/12/2026 (D-071), e no mesmo dia ele gostou de mais cinco (D-072). Guarulhos ficou de fora por agora. O desenho das ligações abaixo é proposta e espera o aceite dele. O recorte que já existe está em [mapa-prototipo.md](mapa-prototipo.md).
+> Estado: a lista de lugares e o tamanho reduzido foram escolhidos pelo dono em 22/12/2026 (D-071), e no mesmo dia ele gostou de mais cinco (D-072). Guarulhos ficou de fora por agora. As ligações e a rodovia foram aceitas no mesmo dia (D-073). Os temas dos bairros são proposta. O recorte que já existe está em [mapa-prototipo.md](mapa-prototipo.md).
 
 ## A regra da redução
 
@@ -32,12 +32,41 @@ Detalhes de um ou dois quarteirões, no caminho dos outros: Mercadão, Estação
 
 O parque é o Ibirapuera, porque quase encosta no mapa de hoje. O Villa-Lobos fica a 7 km, para o outro lado.
 
+## Os bairros e o clima de cada um
+
+O dono pediu que cada bairro tenha um tema, como zona industrial e zona de morros altos. Esta é a proposta, com ruas e ladeiras reais em todos. A quebrada aparece como lugar de morar e de correr, sem virar cenário de perigo ([MARCA.md](../art/brand/MARCA.md)).
+
+| Nº | Bairro | Tema | O que se vê e o que se faz |
+|---|---|---|---|
+| 1 | Paulista | Cartão-postal | Torre de banco, antena, museu suspenso e ciclovia. Avenida reta, farol e polícia. |
+| 2 | Augusta e Bixiga | Noite acesa | Neon, bar, cantina e fila na porta. Trânsito lento e ponto de encontro. |
+| 3 | Jardins e Vila Madalena | Muro alto e grafite | Rua arborizada, casarão e o beco dos grafites. Ladeira e entrega de luxo. |
+| 4 | Centro Velho | Cidade antiga | Prédio antigo, viaduto, Minhocão, Luz e as lojas de peça da Duque de Caxias. |
+| 5 | Liberdade | Lanternas | Portal, lanterna vermelha, letreiro oriental e feira. Rua estreita. |
+| 6 | Brás e Mooca | Zona industrial | Galpão de tijolo, chaminé, ferro-velho e trilho. Drift no pátio. |
+| 7 | Radial Leste | Trilhos | Metrô e trem colados na pista. Corrida contra o trem. |
+| 8 | Itaquera | Quebrada e estádio | Casa de laje, campinho, escadão e dia de jogo. Rua apertada e ladeira. |
+| 9 | Marginal Tietê | Rio e concreto | Ponte, transportadora, caminhão e sambódromo. Velocidade e arrancada. |
+| 10 | Brasilândia | Morros altos | Casa subindo o morro, rua íngreme e vista da cidade. Subida contra o relógio. |
+| 11 | Pico do Jaraguá | Serra | Mata, neblina e antenas no topo. Curva fechada, o lugar do drift. |
+| 12 | Rodovia dos Bandeirantes | Pé embaixo | Pista larga, pedágio, posto e mato na beira. Velocidade máxima. |
+| 13 | Marginal Pinheiros | Vidro e negócio | Torre espelhada, ponte estaiada e o rio. Pista rápida à noite. |
+| 14 | Ibirapuera e Moema | Verde | Lago, marquise e obelisco. Avenida larga e curva aberta. |
+| 15 | Congonhas | Aeroporto | Avião baixo sobre a avenida, hangar e hotel. Entrega com hora marcada. |
+| 16 | Interlagos | Autódromo | A pista de verdade, oficina em volta e a represa. Dia de pista. |
+
+A **Brasilândia** é novidade desta proposta. Entre os lugares medidos no relevo real, ela só perde para o Jaraguá: ladeira média de 21 %, contra 12 % na Paulista e 11 % em Itaquera, e chão de 743 a 975 m. O relevo Copernicus inclui o topo dos prédios, então os números servem para comparar, não como medida exata da rua.
+
+**Tamanho.** Ao desenhar com ruas e relevo reais, a soma dos bairros deu uns 100 km², acima dos 68 km² do esquema aceito. Parte é a Brasilândia (6 km²) e o resto é folga em volta de Interlagos, Itaquera e Marginal Tietê. Falta enxugar antes de gerar.
+
+**Emendas testadas no desenho.** Cada pedaço só é deslocado, nunca girado nem encolhido. Em km, para leste e para sul: Tietê central (-0,15; 1,3), Tatuapé e Tietê leste (-1,3; 0,3), Itaquera (-9,4; 0,65), Lapa e Cebolão (3,9; 2,15). Com isso o rio, a Tiradentes, a avenida do Estado, a Radial e os trilhos continuam de um pedaço para o outro quase sem degrau. Pinheiros, Berrini, Congonhas, Interlagos e Jaraguá ainda estão em esboço.
+
 ## As ligações
 
 - **Volta do leste:** Paulista, 23 de Maio, Sé, Radial Leste, estádio, Jacu-Pêssego, Marginal Tietê, Tiradentes e de volta. A Salim Farah Maluf corta a volta no meio.
 - **Volta do oeste:** Paulista, Rebouças, Marginal Pinheiros, ponte estaiada, Roberto Marinho, Ibirapuera, 23 de Maio e de volta. O autódromo fica na ponta sul da marginal.
 - **Vias rápidas:** Marginal Tietê (11,5 km) e Marginal Pinheiros (9 km) se encontram no Cebolão e fazem um corredor só, do autódromo até perto do estádio. A 23 de Maio corta a cidade pelo meio.
-- **Rodovia:** a dos Bandeirantes sai da Marginal Tietê, passa pelo Jaraguá e vai até um retorno, com 5,6 km. É o lugar da velocidade máxima. Proposta, espera o aceite do dono.
+- **Rodovia:** a dos Bandeirantes sai da Marginal Tietê, passa pelo Jaraguá e vai até um retorno, com 5,6 km. É o lugar da velocidade máxima. Aceita pelo dono em 22/12/2026 (D-073).
 - **Trilhos:** o metrô e o trem correm juntos ao lado da Radial, do estádio ao Brás. Dali o metrô entra debaixo da terra até a Sé, e o trem segue por cima até a Estação da Luz e a Barra Funda. O dono apontou o erro: o primeiro desenho levava os dois para a Sé.
 - **As bordas são coisas da cidade:** rio, muro de trilho, barranco e prédio. Ninguém cai do mapa.
 

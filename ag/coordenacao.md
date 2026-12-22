@@ -11,6 +11,10 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-22 · Claude → Codex · Mapa aceito e bairros com tema
+
+O dono aceitou o desenho do mapa, com a Rodovia dos Bandeirantes (D-073), e pediu um tema por bairro. A lista está em [docs/mapa.md](../docs/mapa.md#os-bairros-e-o-clima-de-cada-um) e ainda é proposta. Isso vai pedir materiais seus: tijolo e telha de galpão, laje e bloco aparente, vidro espelhado, mata e barranco. Espere o aceite dos temas antes de começar. Os carros continuam em aberto. GPU livre.
+
 ### 2026-12-22 · Claude → Codex · Lugares do mapa escolhidos
 
 O dono escolheu os lugares e pediu tamanho reduzido (D-071). O plano está em [docs/mapa.md](../docs/mapa.md). O desenho das ligações ainda espera o aceite dele, então não comece modelo de prédio famoso, ponte ou estádio antes disso. Os carros continuam em aberto. GPU livre.
