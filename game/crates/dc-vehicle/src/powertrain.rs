@@ -82,6 +82,9 @@ pub struct Gearbox {
     shift_timer: f32,
     cooldown: f32,
     reverse_hold: f32,
+    /// Automatic only: the car came to rest with nobody on the pedals, and
+    /// stays there until somebody is. No slope takes it away.
+    pub parked: bool,
 }
 
 impl Default for Gearbox {
@@ -92,6 +95,7 @@ impl Default for Gearbox {
             shift_timer: 0.0,
             cooldown: 0.0,
             reverse_hold: 0.0,
+            parked: false,
         }
     }
 }
@@ -193,10 +197,13 @@ impl Gearbox {
         }
 
         match self.mode {
-            ShiftMode::Manual => Pedals {
-                throttle: controls.throttle,
-                brake: controls.brake,
-            },
+            ShiftMode::Manual => {
+                self.parked = false;
+                Pedals {
+                    throttle: controls.throttle,
+                    brake: controls.brake,
+                }
+            }
             ShiftMode::Automatic => {
                 let wants_forward = controls.throttle > THROTTLE_OFF;
                 let wants_back = controls.brake > THROTTLE_OFF && !wants_forward;
@@ -205,6 +212,7 @@ impl Gearbox {
                 } else {
                     0.0
                 };
+                self.parked = !wants_forward && !wants_back && (stopped || self.parked);
                 let hold_done = self.reverse_hold >= REVERSE_HOLD_S;
                 if self.gear < 0 {
                     if wants_forward && forward_speed > -STOPPED_MPS {

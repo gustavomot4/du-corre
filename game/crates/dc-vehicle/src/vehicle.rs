@@ -24,6 +24,8 @@ const MAX_STEP_S: f32 = 0.05;
 /// Bump stop rate, as a multiple of the spring.
 const BUMP_STOP_FACTOR: f32 = 10.0;
 
+/// Brake that keeps a car left alone where it is, up to the steepest street.
+const PARKED_BRAKE: f32 = 0.45;
 /// Throttle available in reverse. Full throttle would reach the reverse
 /// gear's redline (about 50 km/h) in three seconds, too much for manoeuvring.
 const REVERSE_THROTTLE: f32 = 0.5;
@@ -366,7 +368,11 @@ impl Vehicle {
             )
         };
 
-        let (pedals, brake_light) = self.shape_pedals(raw_pedals, &controls, forward_speed, dt_s);
+        let (mut pedals, brake_light) =
+            self.shape_pedals(raw_pedals, &controls, forward_speed, dt_s);
+        if self.gearbox.parked {
+            pedals.brake = pedals.brake.max(PARKED_BRAKE);
+        }
         let steer_angle =
             self.update_steering(controls.steer, forward_speed, body_velocity, contacts, dt_s)
                 + self.handicap.pull_rad;
@@ -1208,6 +1214,39 @@ mod tests {
             (32.0..52.0).contains(&distance),
             "100-0 km/h in {distance:.1} m"
         );
+    }
+
+    #[test]
+    fn a_car_left_alone_on_a_slope_stays_there() {
+        for grade in [-0.12_f32, 0.12] {
+            let mut run = Run::new();
+            let idle = Controls::default();
+            for _ in 0..(120 * 5) {
+                run.tick(&idle);
+                run.speed -= 9.81 * grade * DT;
+            }
+            assert!(
+                run.distance.abs() < 0.15,
+                "rolled {:.2} m on a slope of {grade}",
+                run.distance
+            );
+            // Off it goes as soon as somebody wants to.
+            for _ in 0..(120 * 3) {
+                run.tick(&full_throttle());
+                run.speed -= 9.81 * grade * DT;
+            }
+            assert!(run.speed > 4.0, "still at {} m/s", run.speed);
+        }
+    }
+
+    #[test]
+    fn a_car_left_alone_still_coasts() {
+        let mut run = Run::new();
+        run.speed = 8.0;
+        for _ in 0..120 {
+            run.tick(&Controls::default());
+        }
+        assert!(run.speed > 6.0, "down to {} m/s", run.speed);
     }
 
     #[test]
