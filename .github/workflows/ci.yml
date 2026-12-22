@@ -107,6 +107,11 @@ jobs:
           "$GODOT_BIN" --headless --path godot --import || echo "::warning::import exited with $? (tolerated)"
           test -f godot/.godot/extension_list.cfg || { echo "extension_list.cfg missing"; exit 1; }
 
+      # The car body is generator output, outside git (Node ships with every
+      # runner). Without it the game falls back to placeholder boxes.
+      - name: Generate the Hatch 03 road mesh
+        run: node ../art/cars/hatch-v3/road.cjs
+
       - name: Smoke test
         run: |
           status=0
@@ -151,4 +156,14 @@ jobs:
           "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/hud.log" --script res://tests/hud.gd || status=$?
           cat hud.log
           grep -q '^OK: ' hud.log || { echo "hud test did not print OK"; exit 1; }
+          exit "$status"
+
+      # Car body: generated mesh or placeholder, wheel arches, calipers, lamps.
+      - name: Car model test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/car_model.log" --script res://tests/car_model.gd || status=$?
+          cat car_model.log
+          grep -q '^OK: ' car_model.log || { echo "car model test did not print OK"; exit 1; }
+          grep -q 'Hatch 03 montado' car_model.log || { echo "the generated mesh was not used"; exit 1; }
           exit "$status"

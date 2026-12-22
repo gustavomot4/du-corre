@@ -1,0 +1,65 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+
+uniform bool studio;
+uniform int kind;
+uniform vec4 levels; // Farol, lanterna, freio, ré.
+uniform int turn;
+varying vec3 panel;
+
+void vertex() {
+	panel = studio ? vec3(VERTEX.z, VERTEX.y, -VERTEX.x - .095) : VERTEX;
+}
+
+void fragment() {
+	float side = abs(panel.x);
+	float signal_on = float(turn == 2 || (turn != 0 && float(turn) * panel.x > 0.0));
+	// Prismas no verso das lentes. Filtrar os sulcos menores que um pixel.
+	vec2 uv = vec2(side * 85.0, (panel.y - panel.z * .46) * 104.0);
+	vec2 ribs = cos(uv * TAU) * (1.0 - smoothstep(vec2(.15), vec2(.68), fwidth(uv)));
+	float prism = .87 + .16 * ribs.x + .18 * ribs.y + .14 * ribs.x * ribs.y;
+	vec3 amber = vec3(1., .26, .006);
+	vec3 red = vec3(1., .009, .005);
+	vec3 white = vec3(1., .92, .79);
+	vec3 tint = vec3(.34, .38, .43);
+	vec3 glow = vec3(0.);
+	float metal = .27;
+	float rough = .22;
+	if (kind == 0 || kind == 1) {
+		bool center = side < .28;
+		bool reflector = panel.y < .62;
+		float running = center || reflector ? 0. : levels.y;
+		float stop = kind == 1 ? levels.z : 0.;
+		tint = vec3(.32, .004, .009) * (kind == 1 ? 1.24 : .75);
+		glow = red * (.31 * running + 3.6 * stop);
+		glow += vec3(1., .115, .037) * stop * pow(max(0., prism - .65), 2.);
+	} else if (kind == 2) {
+		// Ré na metade interna, seta âmbar na externa, em ambos os GLBs.
+		float outer = smoothstep(.592, .596, side);
+		tint = mix(vec3(.44, .49, .53), vec3(.45, .145, .017), outer);
+		tint *= .48 + .52 * smoothstep(0., .003, abs(side - .594));
+		glow = mix(vec3(.89, .96, 1.) * levels.w * 4.3, amber * signal_on * 5., outer);
+	} else if (kind == 3) {
+		tint = amber * .6;
+		glow = amber * signal_on * 6.;
+	} else if (kind == 4) {
+		tint = white;
+		glow = white * levels.x * 13.;
+	} else {
+		metal = .91;
+		rough = .15;
+		tint = kind == 6 ? vec3(.45, .47, .49) : vec3(.14, .16, .19);
+		if (panel.z < -1.57 && panel.y > .52) {
+			vec2 offset = vec2(side - .589, panel.y - .621);
+			float cup = 1.0 - smoothstep(.02, .092, length(offset));
+			float blinker = 1.0 - smoothstep(.015, .049, length(vec2(side - .701, panel.y - .589)));
+			glow = white * levels.x * (.19 + 3.2 * cup) + amber * signal_on * 3.3 * blinker;
+		}
+	}
+	ALBEDO = tint * (kind <= 3 ? prism : 1.);
+	METALLIC = metal;
+	ROUGHNESS = rough;
+	CLEARCOAT = kind <= 3 ? .84 : 0.;
+	CLEARCOAT_ROUGHNESS = .13;
+	EMISSION = glow * prism;
+}

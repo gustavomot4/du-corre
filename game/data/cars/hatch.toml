@@ -85,9 +85,11 @@ pedal_curve = 0.72
 brake_override = 0.90
 
 [front]
-half_track_m = 0.70
-z_m = -1.235
-radius_m = 0.288
+# Bitola, entre-eixos e raio são os da malha de pista do Hatch 03
+# (art/cars/hatch-v3/road.cjs). Mudar aqui desencaixa a roda da carroceria.
+half_track_m = 0.732
+z_m = -1.245
+radius_m = 0.290
 wheel_inertia_kg_m2 = 1.0
 driven = true
 steered = true
@@ -97,13 +99,18 @@ handbrake_nm = 0.0
 ride_frequency_hz = 2.0
 damping_bump = 0.42
 damping_rebound = 0.65
+# Curso da física acima do repouso. Soma a mola e o pneu amassando.
 bump_travel_m = 0.08
+# Quanto a roda sobe na tela. A malha encosta na caixa de roda aos 51 mm
+# (art/cars/hatch-v3/fit.py), então ela para em 48 mm e o resto do curso aparece
+# como pneu amassado. Cortar a física em 48 mm triplicava o tranco na lombada.
+arch_clearance_m = 0.048
 anti_roll_n_per_m = 18000.0
 
 [rear]
-half_track_m = 0.69
-z_m = 1.235
-radius_m = 0.288
+half_track_m = 0.732
+z_m = 1.245
+radius_m = 0.290
 wheel_inertia_kg_m2 = 0.9
 driven = false
 steered = false
@@ -116,4 +123,5 @@ ride_frequency_hz = 2.15
 damping_bump = 0.42
 damping_rebound = 0.65
 bump_travel_m = 0.08
+arch_clearance_m = 0.048
 anti_roll_n_per_m = 13000.0

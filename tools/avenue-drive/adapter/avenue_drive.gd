@@ -24,6 +24,9 @@ const COMMANDS := [
 	["PADARIA", "F5", ""],
 	["VOLTAR AO INÍCIO", "HOME", ""],
 ]
+# Water on the paint for each road condition, and the city dirt the car carries.
+const PAINT_WETNESS := {"wet": 1.0, "damp": 0.4, "dry": 0.0}
+const PAINT_DIRT := 0.55
 const SHOP_MODES := ["open", "closing", "closed"]
 # Render layer of the car body, so its own tail glow lights the road but not
 # the bodywork (at full brake it used to wash the whole rear in flat red).
@@ -50,6 +53,7 @@ var _diag := PackedStringArray()
 var _hero_headlights: Array[SpotLight3D] = []
 var _hero_taillights: Array[OmniLight3D] = []
 var _smoke: RefCounted
+var _dressed := []
 var _wind_clock := 0.0
 var _walk_clock := 7.8
 var _walk_pause := 0.0
@@ -306,10 +310,11 @@ func _sync_car_effects(delta: float) -> void:
 	var car_xf := _car.global_transform
 	var brake := float(_car.call("brake_light")) if _car.has_method("brake_light") else 0.0
 	var daytime := is_day()
+	_dress_car(daytime)
 
 	for i in _hero_headlights.size():
 		var side := -1.0 if i == 0 else 1.0
-		var local_xf := Transform3D(Basis(Vector3.RIGHT, -0.10), Vector3(side * 0.55, 0.76, -1.90))
+		var local_xf := Transform3D(Basis(Vector3.RIGHT, -0.10), Vector3(side * 0.589, 0.64, -2.08))
 		_hero_headlights[i].global_transform = car_xf * local_xf
 
 	for i in _hero_taillights.size():
@@ -319,6 +324,18 @@ func _sync_car_effects(delta: float) -> void:
 
 	_sync_wet_reflections(car_xf, brake, daytime)
 	_sync_atmosphere(delta)
+
+
+# Lamps and paint of the car's own model. The V08 lab brings its own body and
+# finish, without this script.
+func _dress_car(daytime: bool) -> void:
+	var state := [daytime, String(lab.get("condition"))]
+	var body := _car.get_node("Body")
+	if state == _dressed or not body.has_method("set_weather"):
+		return
+	_dressed = state
+	body.set("running_lights", not daytime)
+	body.call("set_weather", PAINT_WETNESS.get(state[1], 0.0), PAINT_DIRT)
 
 
 func _sync_wet_reflections(car_xf: Transform3D, brake: float, daytime: bool) -> void:

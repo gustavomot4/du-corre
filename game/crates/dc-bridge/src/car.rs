@@ -8,7 +8,7 @@
 use dc_core::frame::Vec3;
 use dc_vehicle::{
     Autopilot, AutopilotTuning, Controls, Driver, DriverView, Route, ShiftMode, SpeedPlan, Vehicle,
-    VehicleSpec, WHEEL_COUNT, WheelContact,
+    VehicleSpec, WHEEL_COUNT, WheelContact, WheelPose,
 };
 use godot::classes::rigid_body_3d::{CenterOfMassMode, DampMode};
 use godot::classes::{
@@ -24,6 +24,22 @@ const DEFAULT_SPEC: &str = include_str!("../../../data/cars/hatch.toml");
 
 /// Wheel nodes the car looks for among its children, in model order.
 const WHEEL_NODES: [&str; WHEEL_COUNT] = ["WheelFL", "WheelFR", "WheelRL", "WheelRR"];
+
+/// Optional brake calipers of a detailed body. They follow the wheel's travel
+/// and steering but do not spin with the disc.
+const CALIPER_NODES: [&str; WHEEL_COUNT] = [
+    "Body/CaliperFL",
+    "Body/CaliperFR",
+    "Body/CaliperRL",
+    "Body/CaliperRR",
+];
+
+/// Optional flat shadow that grounds the car where the sun does not reach. It
+/// lies on the plane through the four tyre contacts, frame of `Body`.
+const CONTACT_SHADOW_NODE: &str = "Body/ContactShadow";
+
+/// Height of the contact shadow above the road, m, to avoid z-fighting.
+const CONTACT_SHADOW_LIFT_M: f32 = 0.005;
 
 /// Collider metadata key for surface grip (1 = dry asphalt).
 const GRIP_META: &str = "dc_grip";
@@ -59,6 +75,8 @@ pub struct DcCar {
     last_view: Option<DriverView>,
     feel: Feel,
     wheels: [Option<Gd<Node3D>>; WHEEL_COUNT],
+    calipers: [Option<Gd<Node3D>>; WHEEL_COUNT],
+    contact_shadow: Option<Gd<Node3D>>,
     base: Base<RigidBody3D>,
 }
 
@@ -87,6 +105,14 @@ impl IRigidBody3D for DcCar {
                 .get_node_or_null(name)
                 .and_then(|n| n.try_cast::<Node3D>().ok());
         }
+        for (slot, name) in self.calipers.iter_mut().zip(CALIPER_NODES) {
+            *slot = base
+                .get_node_or_null(name)
+                .and_then(|n| n.try_cast::<Node3D>().ok());
+        }
+        self.contact_shadow = base
+            .get_node_or_null(CONTACT_SHADOW_NODE)
+            .and_then(|n| n.try_cast::<Node3D>().ok());
         if self.wheels.iter().any(Option::is_none) {
             godot_warn!("DcCar: missing wheel nodes; expected children {WHEEL_NODES:?}");
         }
@@ -503,18 +529,44 @@ impl DcCar {
             return;
         };
         let poses = *vehicle.wheel_poses();
-        for (node, pose) in self.wheels.iter_mut().zip(poses) {
-            let Some(node) = node.as_mut() else {
-                continue;
-            };
+        let place = |node: &mut Option<Gd<Node3D>>, angles: Vector3, center: Vec3| {
+            if let Some(node) = node.as_mut() {
+                let basis = Basis::from_euler(EulerOrder::YXZ, angles);
+                node.set_transform(Transform3D::new(basis, to_godot(center)));
+            }
+        };
+        let nodes = self.wheels.iter_mut().zip(&mut self.calipers);
+        for ((wheel, caliper), pose) in nodes.zip(poses) {
             // Spin around the axle (X) first, then steer around Y.
-            let basis = Basis::from_euler(
-                EulerOrder::YXZ,
-                Vector3::new(-pose.spin_rad, pose.steer_rad, 0.0),
-            );
-            node.set_transform(Transform3D::new(basis, to_godot(pose.center)));
+            let spin = Vector3::new(-pose.spin_rad, pose.steer_rad, 0.0);
+            place(wheel, spin, pose.center);
+            let steer = Vector3::new(0.0, pose.steer_rad, 0.0);
+            place(caliper, steer, pose.center);
+        }
+        if let Some(shadow) = self.contact_shadow.as_mut() {
+            let ground = ground_under(&poses, vehicle.wheel_setups()[0].radius);
+            shadow.set_visible(ground.is_some());
+            if let Some(ground) = ground {
+                shadow.set_transform(ground);
+            }
         }
     }
+}
+
+/// Plane under the four tyres, in the car's frame: origin between the axles,
+/// Y along its normal. `None` while any wheel is in the air, when a flat
+/// shadow would hang off the road.
+fn ground_under(poses: &[WheelPose; WHEEL_COUNT], radius: f32) -> Option<Transform3D> {
+    if poses.iter().any(|p| !p.in_contact) {
+        return None;
+    }
+    let [fl, fr, rl, rr] = poses.map(|p| to_godot(p.center));
+    let right = (fr + rr - fl - rl).normalized();
+    let back = (rl + rr - fl - fr).normalized();
+    let up = back.cross(right).normalized();
+    let origin = (fl + fr + rl + rr) * 0.25 - up * (radius - CONTACT_SHADOW_LIFT_M);
+    let basis = Basis::from_cols(right, up, right.cross(up));
+    Some(Transform3D::new(basis, origin))
 }
 
 fn read_player_controls() -> Controls {

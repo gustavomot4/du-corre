@@ -1,9 +1,13 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://cars/car_lights.gd" id="1_lights"]
+[ext_resource type="Script" path="res://cars/car_model.gd" id="2_model"]
 
-[sub_resource type="BoxShape3D" id="Shape_body"]
-size = Vector3(1.62, 0.78, 3.72)
+[sub_resource type="ConvexPolygonShape3D" id="Shape_lower"]
+points = PackedVector3Array(-0.66, 0.34, -2.05, 0.66, 0.34, -2.05, -0.66, 0.64, -2.05, 0.66, 0.64, -2.05, -0.82, 0.28, -1.6, 0.82, 0.28, -1.6, -0.82, 0.84, -1.6, 0.82, 0.84, -1.6, -0.82, 0.93, -0.9, 0.82, 0.93, -0.9, -0.82, 0.28, 1.5, 0.82, 0.28, 1.5, -0.82, 0.92, 1.5, 0.82, 0.92, 1.5, -0.68, 0.36, 1.86, 0.68, 0.36, 1.86, -0.68, 0.84, 1.86, 0.68, 0.84, 1.86)
+
+[sub_resource type="ConvexPolygonShape3D" id="Shape_cabin"]
+points = PackedVector3Array(-0.74, 0.9, -0.95, 0.74, 0.9, -0.95, -0.74, 0.9, 1.74, 0.74, 0.9, 1.74, -0.6, 1.43, -0.05, 0.6, 1.43, -0.05, -0.6, 1.43, 1.35, 0.6, 1.43, 1.35)
 
 [sub_resource type="StandardMaterial3D" id="Mat_paint"]
 albedo_color = Color(0.72, 0.16, 0.12, 1)
@@ -68,8 +72,8 @@ size = Vector3(0.12, 0.08, 0.04)
 
 [sub_resource type="CylinderMesh" id="Mesh_tyre"]
 material = SubResource("Mat_tyre")
-top_radius = 0.288
-bottom_radius = 0.288
+top_radius = 0.29
+bottom_radius = 0.29
 height = 0.175
 radial_segments = 24
 
@@ -81,50 +85,56 @@ size = Vector3(0.18, 0.4, 0.06)
 continuous_cd = true
 
 [node name="Collision" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.76, 0)
-shape = SubResource("Shape_body")
+shape = SubResource("Shape_lower")
+
+[node name="CollisionCabin" type="CollisionShape3D" parent="."]
+shape = SubResource("Shape_cabin")
 
 [node name="Body" type="Node3D" parent="."]
-script = ExtResource("1_lights")
+script = ExtResource("2_model")
 
-[node name="Lower" type="MeshInstance3D" parent="Body"]
+[node name="Placeholder" type="Node3D" parent="Body"]
+script = ExtResource("1_lights")
+car_path = NodePath("../..")
+
+[node name="Lower" type="MeshInstance3D" parent="Body/Placeholder"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.68, 0)
 mesh = SubResource("Mesh_lower")
 
-[node name="Cabin" type="MeshInstance3D" parent="Body"]
+[node name="Cabin" type="MeshInstance3D" parent="Body/Placeholder"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.24, 0.25)
 mesh = SubResource("Mesh_cabin")
 
-[node name="Roof" type="MeshInstance3D" parent="Body"]
+[node name="Roof" type="MeshInstance3D" parent="Body/Placeholder"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0.27)
 mesh = SubResource("Mesh_roof")
 
-[node name="HeadlightL" type="MeshInstance3D" parent="Body"]
+[node name="HeadlightL" type="MeshInstance3D" parent="Body/Placeholder"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.55, 0.78, -1.86)
 mesh = SubResource("Mesh_headlight")
 
-[node name="HeadlightR" type="MeshInstance3D" parent="Body"]
+[node name="HeadlightR" type="MeshInstance3D" parent="Body/Placeholder"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, 0.78, -1.86)
 mesh = SubResource("Mesh_headlight")
 
-[node name="TaillightL" type="MeshInstance3D" parent="Body"]
+[node name="TaillightL" type="MeshInstance3D" parent="Body/Placeholder"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0.82, 1.86)
 mesh = SubResource("Mesh_taillight")
 
-[node name="TaillightR" type="MeshInstance3D" parent="Body"]
+[node name="TaillightR" type="MeshInstance3D" parent="Body/Placeholder"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 0.82, 1.86)
 mesh = SubResource("Mesh_taillight")
 
-[node name="ReverseLightL" type="MeshInstance3D" parent="Body"]
+[node name="ReverseLightL" type="MeshInstance3D" parent="Body/Placeholder"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.38, 0.8, 1.862)
 mesh = SubResource("Mesh_reverse")
 
-[node name="ReverseLightR" type="MeshInstance3D" parent="Body"]
+[node name="ReverseLightR" type="MeshInstance3D" parent="Body/Placeholder"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.38, 0.8, 1.862)
 mesh = SubResource("Mesh_reverse")
 
 [node name="WheelFL" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0.288, -1.235)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.732, 0.29, -1.245)
 
 [node name="Tyre" type="MeshInstance3D" parent="WheelFL"]
 transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
@@ -135,7 +145,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.07, 0, 0)
 mesh = SubResource("Mesh_spoke")
 
 [node name="WheelFR" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 0.288, -1.235)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.732, 0.29, -1.245)
 
 [node name="Tyre" type="MeshInstance3D" parent="WheelFR"]
 transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
@@ -146,7 +156,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.07, 0, 0)
 mesh = SubResource("Mesh_spoke")
 
 [node name="WheelRL" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.69, 0.288, 1.235)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.732, 0.29, 1.245)
 
 [node name="Tyre" type="MeshInstance3D" parent="WheelRL"]
 transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
@@ -157,7 +167,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.07, 0, 0)
 mesh = SubResource("Mesh_spoke")
 
 [node name="WheelRR" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.69, 0.288, 1.235)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.732, 0.29, 1.245)
 
 [node name="Tyre" type="MeshInstance3D" parent="WheelRR"]
 transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
@@ -168,6 +178,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.07, 0, 0)
 mesh = SubResource("Mesh_spoke")
 
 [node name="HoodCamera" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.12, -0.55)
-fov = 75.0
+transform = Transform3D(1, 0, 0, 0, 0.994522, 0.104528, 0, -0.104528, 0.994522, -0.29, 1.26, -0.78)
+fov = 68.0
 near = 0.05

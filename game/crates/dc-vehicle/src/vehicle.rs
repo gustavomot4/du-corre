@@ -285,8 +285,11 @@ impl Vehicle {
                 wheel.ray_origin - UP * (wheel.ray_length - wheel.radius)
             };
             let spin = (self.poses[i].spin_rad + self.omega[i] * dt_s) % core::f32::consts::TAU;
+            // The mesh tyre is rigid: past the arch clearance the rest of the
+            // travel reads as tyre squash instead of a wheel through the body.
+            let highest = wheel.rest_center.y + wheel.arch_clearance;
             self.poses[i] = WheelPose {
-                center,
+                center: Vec3::new(center.x, center.y.min(highest), center.z),
                 steer_rad: steer,
                 spin_rad: spin,
                 in_contact,
@@ -943,6 +946,28 @@ mod tests {
             "rest load {at_rest} vs static {}",
             setup.static_load
         );
+    }
+
+    #[test]
+    fn drawn_wheel_stops_at_the_arch_while_the_spring_keeps_pushing() {
+        let mut vehicle = hatch();
+        let setup = vehicle.wheel_setups()[0];
+        assert!(setup.arch_clearance < setup.bump_travel);
+        let mut step_at = |rise: f32| {
+            let mut contacts = level_contacts(&vehicle, Vec3::ZERO);
+            contacts[0].distance -= rise;
+            match vehicle.step(&Controls::default(), Vec3::ZERO, &contacts, DT) {
+                Ok(_) => vehicle.wheel_poses()[0],
+                Err(error) => panic!("{error}"),
+            }
+        };
+        let below = step_at(setup.arch_clearance - 0.01);
+        let at_limit = step_at(setup.arch_clearance);
+        let beyond = step_at(setup.bump_travel - 0.005);
+        let top = setup.rest_center.y + setup.arch_clearance;
+        assert!((below.center.y - (top - 0.01)).abs() < 1e-4, "{below:?}");
+        assert!((beyond.center.y - top).abs() < 1e-4, "{beyond:?}");
+        assert!(beyond.load > at_limit.load && at_limit.load > below.load);
     }
 
     #[test]

@@ -73,6 +73,15 @@ class AvenueDriveLauncherTests(unittest.TestCase):
         ext_list = (RUN.PROJECT / ".godot/extension_list.cfg").read_text(encoding="utf-8")
         self.assertEqual(ext_list.strip(), "res://dc.gdextension")
 
+    def test_car_model_paths_agree(self) -> None:
+        # The generator, this launcher and the game must name the same file.
+        relative = RUN.CAR_MODEL.relative_to(RUN.ROOT).as_posix()
+        self.assertIn(relative, RUN.CAR_GENERATOR.read_text(encoding="utf-8"))
+        script = (RUN.GODOT_GAME / "cars/car_model.gd").read_text(encoding="utf-8")
+        self.assertIn(f"res://../../{relative}", script)
+        from_project = RUN.CAR_MODEL.relative_to(RUN.ROOT / "generated").as_posix()
+        self.assertIn(f"res://../../{from_project}", script)
+
     def test_check_smoke_output_rejects_script_errors_and_missing_marker(self) -> None:
         self.assertTrue(RUN.check_smoke_output(0, "OK: Paulista avenue drive (max 50.0 km/h)\n", ""))
         self.assertFalse(RUN.check_smoke_output(0, "no marker printed\n", ""))

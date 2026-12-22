@@ -15,6 +15,8 @@ LAB = ROOT / "art/lab"
 GAME = ROOT / "game"
 GODOT_GAME = GAME / "godot"
 CACHE = ROOT / "generated/lab"
+CAR_MODEL = CACHE / "hatch-road.glb"
+CAR_GENERATOR = ROOT / "art/cars/hatch-v3/road.cjs"
 DRIVE_ROOT = ROOT / "generated/avenue-drive"
 PROJECT = DRIVE_ROOT / "project"
 # Same name as the game, so both share the player's settings file.
@@ -78,6 +80,21 @@ def ensure_lab_cache(force: bool = False) -> None:
         needed.append(Path(godot_binary()))
     if force or not all(p.is_file() for p in needed):
         subprocess.run([sys.executable, str(LAB / "run.py"), "--prepare"], check=True)
+
+
+def ensure_car_model() -> bool:
+    """Generates the Hatch 03 road mesh when missing or older than its sources.
+    Without Node the game falls back to the placeholder body."""
+    sources = (CAR_GENERATOR, CAR_GENERATOR.with_name("hatch.js"))
+    newest = max(source.stat().st_mtime for source in sources)
+    if CAR_MODEL.is_file() and CAR_MODEL.stat().st_mtime >= newest:
+        return True
+    node = shutil.which("node")
+    if node is None:
+        print("Node não encontrado: o carro abre com a carroceria provisória.", file=sys.stderr)
+        return CAR_MODEL.is_file()
+    subprocess.run([node, str(CAR_GENERATOR)], check=True)
+    return True
 
 
 def ensure_bridge(force_build: bool = False) -> None:
@@ -281,6 +298,7 @@ def check_smoke_output(returncode: int, stdout: str, stderr: str) -> bool:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     ensure_lab_cache(force=False)
+    ensure_car_model()
     ensure_bridge(force_build=args.build)
     build_project()
     if args.prepare:

@@ -10,7 +10,7 @@ Na raiz do repositório:
 python tools/avenue-drive/run.py
 ```
 
-Por padrão, abre a **Noite Paulista V07** (`night.tscn`) sob chuva (`dc_grip = 0,68`), postes mistos (LED + sódio) e viatura com giroflex na transversal. O carro estático de inspeção da bancada é ocultado e substituído pelo `TestHatch` (`DcCar`), mantendo os faróis, as lanternas e os reflexos vermelhos no asfalto molhado presos ao carro em movimento. O emissor de chuva acompanha a câmera ativa por toda a avenida e pela rua transversal em declive.
+Por padrão, abre a **Noite Paulista V07** (`night.tscn`) sob chuva (`dc_grip = 0,68`), postes mistos (LED + sódio) e viatura com giroflex na transversal. O carro estático de inspeção da bancada é ocultado e substituído pelo Hatch 03 dirigível (`DcCar`), mantendo os faróis, as lanternas e os reflexos vermelhos no asfalto molhado presos ao carro em movimento. O emissor de chuva acompanha a câmera ativa por toda a avenida e pela rua transversal em declive.
 
 ### Opções de linha de comando
 
@@ -23,6 +23,8 @@ Por padrão, abre a **Noite Paulista V07** (`night.tscn`) sob chuva (`dc_grip = 
 - `--build`: recompila `dc-bridge` antes de abrir
 - `--prepare`: só monta `generated/avenue-drive/project/` e encerra
 - `--smoke`: roda a prova automatizada sem janela a 120 Hz
+
+A malha do carro é gerada com Node quando falta ou quando o gerador muda. Sem Node, o carro abre com a carroceria provisória. A pintura molha com a chuva e as luzes acendem à noite.
 
 ## Controles na avenida
 

@@ -145,7 +145,12 @@ pub struct AxleSpec {
     pub ride_frequency_hz: f32,
     pub damping_bump: f32,
     pub damping_rebound: f32,
+    /// Travel above static ride height in the physics. The ray has no separate
+    /// tyre spring, so this is suspension plus tyre squash.
     pub bump_travel_m: f32,
+    /// How far the wheel may rise on screen before its rigid mesh would cut
+    /// into the wheel arch. Only the pose uses it, never the forces.
+    pub arch_clearance_m: f32,
     pub anti_roll_n_per_m: f32,
 }
 
@@ -190,6 +195,8 @@ pub struct WheelSetup {
     /// droop, so this is also the droop travel below static.
     pub static_compression: f32,
     pub bump_travel: f32,
+    /// Limit of the drawn wheel above static ride height, m.
+    pub arch_clearance: f32,
     /// Damper rates, N·s/m.
     pub damper_bump: f32,
     pub damper_rebound: f32,
@@ -313,6 +320,7 @@ impl VehicleSpec {
             non_negative(&format!("{name}.damping_bump"), axle.damping_bump)?;
             non_negative(&format!("{name}.damping_rebound"), axle.damping_rebound)?;
             positive(&format!("{name}.bump_travel_m"), axle.bump_travel_m)?;
+            positive(&format!("{name}.arch_clearance_m"), axle.arch_clearance_m)?;
             non_negative(&format!("{name}.anti_roll_n_per_m"), axle.anti_roll_n_per_m)?;
             finite_all(&format!("{name}.z_m"), &[axle.z_m])?;
         }
@@ -369,6 +377,7 @@ impl VehicleSpec {
                 spring,
                 static_compression,
                 bump_travel: axle.bump_travel_m,
+                arch_clearance: axle.arch_clearance_m,
                 damper_bump: critical * axle.damping_bump,
                 damper_rebound: critical * axle.damping_rebound,
                 anti_roll: axle.anti_roll_n_per_m,
