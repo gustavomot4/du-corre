@@ -1,6 +1,6 @@
 # Arquitetura
 
-> Em código: `dc-core`, `dc-vehicle` (modelo do carro da fase 1) e `dc-bridge` (D-039). As outras crates da tabela continuam propostas e entram na sua fase.
+> Em código: `dc-core`, `dc-vehicle`, `dc-audio`, `dc-world`, `dc-traffic`, `dc-tuning`, `dc-bridge` e a ferramenta `osm-import`. `dc-career` entra na fase 5.
 
 ## Visão geral em camadas
 
@@ -19,7 +19,7 @@ A ideia central é a mesma do MVVM: a lógica não sabe nada da tela.
 └──────────────────────────────────────────────────────────────┘
         ▲ dados (TOML)                     ▲ conteúdo gerado (glTF, blocos)
         │                                  │
-   dados/                            tools/ (pipeline em Rust)
+   game/data/                        tools/ (pipeline em Rust)
 ```
 
 **Regra de ouro:** dependências só descem. O núcleo não importa `godot`. Assim ele é testável com `cargo test`, roda sem abrir o jogo e pode, no futuro, rodar num servidor de multiplayer.
@@ -39,7 +39,7 @@ Um site roda em vários servidores que conversam pela rede. O jogo é um program
 A meta é escrever pouco código e mudar as coisas num lugar só (D-030). Três regras:
 
 1. **Composição em vez de herança.** Há um `Vehicle` só. O carro do jogador, o do trânsito e a viatura são o mesmo carro com outro `Driver` (entrada do jogador, IA de trânsito, IA de perseguição) e outros acessórios (`police_light`). Uma correção na física vale para todos.
-2. **Dados em vez de código.** Carro, peça, marca, missão e corrida são TOML em `dados/`. Peça nova não exige programar. O carro final é sempre o chassi mais as peças, pela mesma fórmula.
+2. **Dados em vez de código.** Carro, peça, marca, missão e corrida são TOML em `game/data/`. Peça nova não exige programar. O carro final é sempre o chassi mais as peças, pela mesma fórmula.
 3. **Catálogo.** O que pode ser reusado entra em [componentes.md](componentes.md). Antes de criar, procure lá; na terceira repetição, vira componente.
 
 No Godot, a cena (`.tscn`) é o componente, com o mesmo papel de um componente de frontend:
@@ -50,7 +50,7 @@ No Godot, a cena (`.tscn`) é o componente, com o mesmo papel de um componente d
 | Props | Propriedades exportadas |
 | Eventos (`emit`) | Sinais |
 | Design tokens | Tema gerado do `art/brand/DESIGN.md` |
-| Página montada pelo CMS | Conteúdo montado a partir de `dados/` |
+| Página montada pelo CMS | Conteúdo montado a partir de `game/data/` |
 
 Nomes, commits e siglas seguem [padroes.md](padroes.md).
 
@@ -64,9 +64,10 @@ Versões fixadas (D-039): Rust 1.100.1 em `game/rust-toolchain.toml`, edição 2
 | `dc-vehicle` | Modelo do carro: motor, câmbio, diferencial, suspensão, pneu, ajudas, dano mecânico | `dc-core` |
 | `dc-tuning` | Peças, encaixes, como cada peça altera os parâmetros do `dc-vehicle` | `dc-core`, `dc-vehicle` |
 | `dc-career` | Economia, reputação, missões (corridas, rachas, entregas) | `dc-core`, `dc-tuning` |
-| `dc-traffic` | Grafo de ruas, IA de trânsito simples e em massa | `dc-core` |
-| `dc-world` | Formato dos blocos do mapa, índice espacial, regras de carregamento | `dc-core` |
-| `dc-bridge` | Única crate que usa `godot` (gdext). Expõe nós como `DcCar`, `DcWorldStreamer` | todas |
+| `dc-audio` | Som do carro calculado por código | — |
+| `dc-traffic` | Faixas, motoristas, vagas e pedestres | `dc-world` |
+| `dc-world` | Formato dos blocos do mapa, grafo de ruas, regras de carregamento, luz dos postes | — |
+| `dc-bridge` | Única crate que usa `godot` (gdext). Expõe nós como `DcCar`, `DcWorld`, `DcTraffic` e o `DcGarage` | todas |
 | `tools/osm-import` | OpenStreetMap + relevo → blocos do mapa | `dc-world` |
 | `tools/car-gen` | Gera carros por código (herdeiro do protótipo `car.js`, com o [Hatch 03 como referência externa](carros.md)) | — |
 
@@ -81,11 +82,10 @@ Escrever menos código é usar o que já existe e é bom. Cada biblioteca entra 
 | Godot | G.U.I.D.E | Troca de teclas no menu | quando houver menu de controles; a fase 1 usa o `InputMap` do Godot |
 | Godot | gdUnit4 | Testes de cena | adiado; a fase 1 testa por scripts sem janela (`tests/*.gd`) |
 | Godot | godot-road-generator | Pistas com curvas | adiado; o circuito da fase 1 usa um gerador próprio enxuto. O trânsito do plugin anda pela faixa sem física, então o `Autopilot` não o reaproveita; o grafo de faixas fica para estudo na fase 6 |
-| Godot | Sky3D | Dia, noite e atmosfera | 2 |
+| Godot | Sky3D | Dia, noite e atmosfera | adiado para a fase 6; a cidade usa um céu próprio em shader |
 | `dc-vehicle` (depois `dc-core`) | serde, toml | Ler `game/data/` e, depois, salvar o jogo | 1 |
 | `dc-core` | tracy (rust_tracy_client) | Medir cada passo no benchmark | 1 |
-| `tools/osm-import` | osmpbf, osm2streets, geo, rstar | Ler o OpenStreetMap, gerar ruas, recortar e indexar por bloco | 2 |
-| `tools/osm-import` | meshopt-rs, gltf | Gerar LOD e HLOD dos blocos e gravar em glTF | 2 |
+| `tools/osm-import` | ver o [README](../tools/osm-import/README.md) | Ler o OpenStreetMap e o relevo e montar os blocos. O previsto `osmpbf`, `osm2streets`, `geo`, `meshopt-rs` e `gltf` não foi preciso: o recorte vem em XML e os blocos têm formato próprio | 2 |
 | Gerador de carros (JS) | glTF-Transform | Otimizar e comprimir o carro exportado | 1 |
 | CI | setup-godot, gdtoolkit | Godot sem janela nos três sistemas; formatar e checar GDScript | 0 |
 
@@ -118,16 +118,22 @@ Como está na fase 1: o raio de cada roda sai do topo do curso da suspensão; a 
 ## Peças e modificação
 
 - Cada carro é um **chassi com encaixes**: motor, admissão, escape, câmbio, embreagem, diferencial, suspensão, freios, rodas, pneus, carroceria, pintura.
-- Cada peça é um arquivo TOML em `dados/` que **modifica parâmetros** do `dc-vehicle` (curva de torque, relações, rigidez, massa, aderência) e aponta para o visual (malha, encaixe).
-- `dc-tuning` calcula o carro final = base do chassi + soma ordenada das peças. Os números são todos validados (sem torque negativo, massa mínima...).
-- Desgaste e dano são estado por peça, salvos no jogo.
+- Cada peça é um arquivo TOML em `game/data/parts/<encaixe>/` que **modifica parâmetros** do `dc-vehicle` (curva de torque, relações, rigidez, massa, aderência) e aponta para o visual. Os arquivos entram no executável na compilação, e um erro de escrita quebra o teste, não o jogo.
+- `dc-tuning` calcula o carro final = ficha do carro + peças, sempre na ordem dos encaixes. A ordem em que o jogador monta não muda o resultado. O carro montado passa pela mesma validação da ficha.
+- Hoje há oito encaixes: motor, admissão, escape, câmbio, suspensão, freios, pneus e rodas, mais a pintura. Embreagem, diferencial e carroceria ficam para depois.
+- Os números da tela (0 a 100, freada, curva) saem de uma conta sobre a mesma ficha que o carro usa na rua, não de texto escrito à mão.
+- O som acompanha: motor ou escape novo refaz a síntese do ronco fora da thread principal.
+- Desgaste e dano são estado por peça, salvos no jogo (fase 6).
 
 ## Mundo e carregamento em blocos
 
 - O mapa é dividido em **blocos de 256 × 256 m**, gerados pelo `tools/osm-import` e guardados em `generated/`.
-- Anéis de detalhe em volta do jogador: perto, completo com física; médio, só visual; longe, versão simplificada (HLOD).
-- O carregamento roda em threads de trabalho, nunca na thread principal. Orçamento de memória fixo; os blocos mais distantes saem primeiro.
-- **Origem flutuante:** quando o jogador se afasta uns 2 km da origem, o mundo inteiro é deslocado de volta. Assim usamos o Godot padrão (precisão simples) em qualquer tamanho de mapa, sem compilar o motor.
+- **Dois níveis em volta do jogador** (`Ring`): completo, com física, a menos de 260 m; simplificado, só para ver, até 2,6 km. Árvores e postes somem depois de 420 m. Uma folga evita carregar e soltar o mesmo bloco na divisa.
+- **Nada trava o quadro.** Ler e montar a malha acontece em threads. A thread principal só entrega o que ficou pronto, dentro de um orçamento por quadro (`budget_ms`, 1,5 ms). O bloco à frente do carro vem primeiro.
+- **Luz dos postes sem luz real:** o gerador do mapa grava onde cada poste clareia (`LampMap`), e os materiais leem isso. Só os poucos postes perto do carro são luzes de verdade.
+- **Semáforos** têm uma fase por cruzamento, gravada pelo gerador. A lente, os motoristas e os pedestres leem a mesma conta.
+- **Trânsito e gente** (`dc-traffic`) andam sobre o grafo de faixas e de calçadas do mapa, sem física, e são desenhados por instâncias (D-047, D-048).
+- **Origem flutuante:** ainda não existe. O mapa atual cabe em cerca de 2 km a partir da origem. Entra quando ele crescer (fase 7): longe do zero, a precisão simples do Godot começa a tremer.
 
 ## Eventos
 
@@ -136,7 +142,8 @@ O núcleo publica eventos tipados (`Collision`, `PartInstalled`, `RaceFinished`,
 ## Interface
 
 - Menus e telas são nós `Control` do Godot.
-- A garagem usa MVVM de verdade: um ViewModel em Rust expõe propriedades e sinais (peças disponíveis, números antes e depois), e a tela só exibe e envia comandos.
+- A garagem usa MVVM de verdade: o [DcGarage](../game/crates/dc-bridge/src/garage.rs) em Rust expõe propriedades e o sinal `changed` (peças disponíveis, números antes e depois), e a [tela](../game/godot/garage/garage.gd) só exibe e envia comandos.
+- As telas se trocam pelo [Trip](../game/godot/shared/trip.gd), que lembra de onde o jogador veio. Sair da garagem devolve o carro ao mesmo ponto da rua.
 
 ## Salvamento
 

@@ -2,22 +2,30 @@
 
 > Atualize ao fim de cada sessão. O próximo agente começa por aqui.
 
-## Estado atual (2026-12-21)
+## Estado atual (2026-12-22)
 
-- **Fase 2 adiantada, fase 1 à espera da medição.** A Paulista gerada do OpenStreetMap já se dirige, com trânsito. A fundação passou nos três sistemas. O Hatch 03 já roda no [circuito](../game/godot/tracks/circuit.tscn). No laboratório, as versões V05 a V08 aguardam avaliação visual. A malha leve da V08 já está no jogo (D-044). A biblioteca V05.1 está pronta.
+- **Fases 1 e 2 prontas (D-049), fase 3 em teste.** O jogo abre na [tela inicial](../game/godot/menu/title.tscn), sobre a Paulista gerada do OpenStreetMap, com trânsito e pedestres. A [garagem](../game/godot/garage/garage.tscn) troca peças e pintura. Falta o dono provar a garagem. No laboratório, as versões V05 a V08 aguardam avaliação visual. A malha leve da V08 já está no jogo (D-044). A biblioteca V05.1 está pronta.
 - **Repositório:** público no GitHub (D-025). Imagens de estudo dos carros em `art/cars/` ficam fora do git: são saída de script.
 - **Pasta:** `C:\Users\gusta\Desktop\game`, local, fora do OneDrive (D-024). Repositório git ligado a https://github.com/gustavomot4/du-corre (público, ramo `main`).
-- **Existe:** o cérebro (`docs/`), `AGENTS.md`, `.claude/CLAUDE.md`, `README.md`, `LICENSE` (GPL-3.0), `.gitignore`, o protótipo web do hatch em `art/cars/hatch-web/`, a fundação em `game/crates/` e `game/godot/`, a bancada em `tools/visual-bench/` e o laboratório em `art/lab/`.
+- **Existe:** o cérebro (`docs/`), `AGENTS.md`, `.claude/CLAUDE.md`, `README.md`, `LICENSE` (GPL-3.0), `.gitignore`, o protótipo web do hatch em `art/cars/hatch-web/`, o jogo em `game/crates/` e `game/godot/`, a bancada em `tools/visual-bench/` e o laboratório em `art/lab/`.
 
 ## Última sessão
 
-- **Claude · A Paulista real com trânsito, 22/12 (madrugada).** O dono aprovou a direção e pediu todo o resto da lista. A sessão parou no limite de uso, com a medição por fazer.
+- **Claude · Medição, pedestres, tela inicial e garagem, 22/12 (noite).** O dono foi dormir e pediu para seguir sozinho pelo caminho recomendado, com a parte visual junto.
+  - **Medição (D-049):** as fases 1 e 2 fecharam. Paulista a 164 quadros por segundo e Augusta a 183, com chuva, trânsito e gente, sem nenhum quadro acima de 16,7 ms. As duas ruas foram percorridas inteiras pelo piloto automático. Dados em `generated/visual-bench/fase1-20261222` e `fase2-20261222`.
+  - **Cidade:** pedestres que atravessam na faixa (D-048), o museu suspenso com o vão livre e a praça, letreiros. O `traffic.gd` já roda no CI, com o mapa inventado.
+  - **Fase 3 (D-051 a D-053):** crate [dc-tuning](../game/crates/dc-tuning/), 27 peças em [game/data/parts](../game/data/parts/), garagem com números antes e depois, rodas e ponteiras desenhadas por código, 12 pinturas e a tela inicial.
+  - **Medido:** de 0 a 80 km/h, 5,7 s com o carro original e 3,7 s preparado. O pneu de garoa segura 1,11 g no molhado, contra 0,94 g do original, e perde um pouco no seco.
+  - **Referências (D-042):** o catálogo e os clones de veículos não têm um sistema de peças para reaproveitar, por isso o `dc-tuning` é próprio. Ele só altera a ficha do `dc-vehicle`, que segue os modelos já registrados.
+  - **Limites:** ninguém provou a garagem com controle físico nem ouviu os roncos novos. Toda peça está liberada, porque preço e estoque dependem da carreira. Peças de freio e pneu não mudam na tela.
+  - **Próximo passo:** o dono testar a garagem. Depois, a fase 4 (interior e câmera de dentro).
+
+- **Claude · A Paulista real com trânsito, 22/12 (madrugada).** O dono aprovou a direção e pediu todo o resto da lista. A medição ficou para a sessão seguinte.
   - **Cidade:** [osm-import](../tools/osm-import/README.md) gera 143 blocos em torno da Paulista, com relevo, 17.100 volumes de prédio, lojas, árvores, postes e semáforos. A cena [paulista.tscn](../game/godot/world/paulista.tscn) carrega os blocos em volta do carro, com noite, chuva, letreiros e a abertura com os créditos do mapa. Sem mapa, ela volta ao circuito.
   - **Trânsito (D-047):** até 110 carros em volta do jogador, mais os estacionados. Param no semáforo, dão a vez, desviam e buzinam. Quem é atingido vira corpo físico.
   - **Referências (D-042):** Intelligent Driver Model (Treiber, Hennecke e Helbing, 2000), só a fórmula. `osm2streets` `fc119c47dac5`, Apache-2.0, `osm2lanes/src/algorithm.rs`, lido para larguras de faixa. Nenhum código copiado. As do mapa estão no README do importador.
   - **Testes:** Rust, os sete do Godot, `city.gd` no mapa inventado e o novo [traffic.gd](../game/godot/tests/traffic.gd) no mapa real. O `traffic.gd` falha no mapa inventado, por não haver carro parado perto, e por isso está fora do CI.
   - **Ensaio da bancada, antes do trânsito e sem valor de medição:** perto de 150 quadros por segundo na Paulista com chuva, em 1080p.
-  - **Falta:** percorrer Paulista e Augusta inteiras com o mapa final (`city.gd` com `streets=`), medir (`drive-rain,drive-dry` e `paulista-rain,augusta-rain --duration 110`) com o PC livre e fechar a fase 1. O cenário da cidade não foi rodado depois que o trânsito entrou. Também falta rodar a V08 e `tools/avenue-drive/test_run.py` com a ponte nova, porque o jogo aberto do dono prendia a biblioteca.
   - **Limites:** ninguém ouviu buzina e carros passando. Os motoristas não reagem a carro batido no cruzamento além de parar atrás dele.
 
 - **Claude · Fumaça, marcas de pneu e som, 22/12.** O dono dirigiu e gostou, o que cumpre o "dirigir é gostoso" da fase 1. Pediu para seguir com o resto da lista: efeitos, som, medição e a Paulista real.
