@@ -176,8 +176,8 @@ void fragment() {
 	} else if (kind == MARKING) {
 		// Paint that traffic has been wearing off for years.
 		color = COLOR.rgb * tint * (0.85 + 0.15 * detail);
-		float worn = layers(p * 1.9) * 0.6 + 0.4 * noise(p * 23.0);
-		color = mix(color * 0.3, color, smoothstep(0.22, 0.45, worn));
+		float worn = layers(p * 1.4) * 0.55 + 0.25 * noise(p * 31.0) + 0.2 * detail;
+		color *= mix(0.38, 1.0, smoothstep(0.24, 0.52, worn));
 	} else {
 		color *= (0.6 + 0.5 * large) * mix(1.0, detail, 0.5);
 	}

@@ -43,6 +43,11 @@ func _init() -> void:
 	put(&"photos", not textures.is_empty())
 
 
+## Lets another shader follow the night, the rain and the street lamps.
+func adopt(material: ShaderMaterial) -> void:
+	all.append(material)
+
+
 func put(key: StringName, value: Variant) -> void:
 	for material: ShaderMaterial in all:
 		material.set_shader_parameter(key, value)

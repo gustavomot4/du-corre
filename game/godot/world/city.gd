@@ -5,6 +5,7 @@ extends Node3D
 
 const CityMaterials := preload("res://world/city_materials.gd")
 const PropMeshes := preload("res://world/prop_meshes.gd")
+const ShopSigns := preload("res://world/shop_signs.gd")
 const FALLBACK := "res://tracks/circuit.tscn"
 const WEATHERS := ["wet", "damp", "dry"]
 const WEATHER_NAMES := {"wet": "CHUVA", "damp": "ASFALTO ÚMIDO", "dry": "SECO"}
@@ -40,6 +41,11 @@ func _ready() -> void:
 		return
 	_read_arguments()
 	props = PropMeshes.new()
+	materials.adopt(props.get("leaves"))
+	materials.adopt(props.get("bark"))
+	var signs := ShopSigns.new()
+	signs.drawn.connect(func(map: Texture2D) -> void: materials.put(&"sign_map", map))
+	add_child(signs)
 	world.set("materials", materials.all)
 	world.set("prop_meshes", props.call("all"))
 	world.set("prop_variants", PropMeshes.VARIANTS)
@@ -141,7 +147,7 @@ func apply_look() -> void:
 func _apply_air(wet: float) -> void:
 	var air := _environment
 	air.ambient_light_color = Color("8c9bbd") if night else Color("dce7f2")
-	air.ambient_light_energy = 0.30 if night else 0.68
+	air.ambient_light_energy = 0.58 if night else 0.68
 	air.tonemap_exposure = 1.08 if night else 0.86
 	air.glow_intensity = 0.51 if night else 0.44
 	air.adjustment_contrast = 1.045 if night else 1.0
