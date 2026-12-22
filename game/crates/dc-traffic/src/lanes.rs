@@ -9,10 +9,7 @@ use std::collections::BTreeMap;
 use dc_world::{Block, PropKind, Street, StreetClass, StreetGraph};
 
 use crate::geometry::{Line, Point, curve, direction, distance, dot};
-use crate::parking;
 
-/// Room a line of parked cars takes from the carriageway, m.
-pub const PARKED_M: f32 = 2.1;
 const LANE_M: f32 = 2.6;
 /// Two turns whose middles come closer than this cannot be used together, m.
 const CONFLICT_M: f32 = 2.1;
@@ -111,14 +108,8 @@ struct Way {
 
 /// How many lanes there are in each direction.
 pub fn lanes_per_way(street: &Street) -> usize {
-    let room = if street.one_way {
-        street.width_m
-    } else {
-        street.width_m * 0.5
-    };
-    let parked = f32::from(parking::sides(street)) * PARKED_M;
-    let parked = if street.one_way { parked } else { parked * 0.5 };
-    (((room - parked) / 3.2).round() as usize).clamp(1, 5)
+    let [inner, kerb] = street.clear_room();
+    (((kerb - inner) / 3.2).round() as usize).clamp(1, 5)
 }
 
 fn cruise(class: StreetClass) -> f32 {
@@ -179,16 +170,7 @@ impl LaneNet {
         b: f32,
         back: bool,
     ) -> Way {
-        let half = street.width_m * 0.5;
-        let sides = parking::sides(street);
-        // Seen from the direction of travel: the kerb is on the right, and the
-        // other limit is the middle line or the far kerb.
-        let kerb = half - if sides > 0 { PARKED_M } else { 0.0 };
-        let inner = match (street.one_way, sides) {
-            (false, _) => 0.0,
-            (true, 2) => PARKED_M - half,
-            (true, _) => -half,
-        };
+        let [inner, kerb] = street.clear_room();
         let count = lanes_per_way(street);
         let width = (kerb - inner) / count as f32;
         let mut lanes = Vec::new();

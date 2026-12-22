@@ -2,35 +2,20 @@
 
 use std::collections::HashMap;
 
-use dc_world::{Street, StreetClass, StreetGraph};
+use dc_world::StreetGraph;
 
 use crate::chance::Chance;
-use crate::geometry::{Line, Point, Pose};
-use crate::lanes::PARKED_M;
+use crate::geometry::{Line, Point, Pose, dot};
 
 const SPOT_M: f32 = 5.6;
 /// Clear of corners, m.
 const CORNER_M: f32 = 11.0;
 const CELL_M: f32 = 64.0;
 const AXLES_M: f32 = 2.49;
-
-/// On how many sides cars are left: none, the right one or both.
-pub fn sides(street: &Street) -> u8 {
-    if !matches!(
-        street.class,
-        StreetClass::Residential | StreetClass::Tertiary
-    ) {
-        return 0;
-    }
-    let lanes = if street.one_way { 1.0 } else { 2.0 };
-    let spare = street.width_m - lanes * 2.7;
-    if street.one_way {
-        u8::from(spare >= PARKED_M) + u8::from(spare >= 2.0 * PARKED_M)
-    } else {
-        // Two-way: each side has its own kerb, or none has.
-        if spare >= 2.0 * PARKED_M - 1.7 { 2 } else { 0 }
-    }
-}
+/// Nobody parks where the street turns more than this (cosine) over the length
+/// around the place: a car could not get past.
+const BEND_REACH_M: f32 = 9.0;
+const BEND: f32 = 0.94;
 
 /// Every place with a car in it, found by where it is.
 #[derive(Debug, Default)]
@@ -51,7 +36,7 @@ impl Spots {
     pub fn build(graph: &StreetGraph, share: f32) -> Self {
         let mut spots = Self::default();
         for (i, street) in graph.streets.iter().enumerate() {
-            let sides = sides(street);
+            let sides = street.parked_sides();
             let line = Line::new(street.points.clone());
             let room = line.length() - 2.0 * CORNER_M;
             if sides == 0 || room < SPOT_M {
@@ -67,6 +52,11 @@ impl Spots {
                     let s = CORNER_M
                         + (k as f32 + 0.5) * room / count as f32
                         + chance.between(-0.35, 0.35);
+                    let before = line.heading((s - BEND_REACH_M).max(0.0));
+                    let after = line.heading((s + BEND_REACH_M).min(line.length()));
+                    if dot(before, after) < BEND {
+                        continue;
+                    }
                     let aside = street.width_m * 0.5 - 1.02 + chance.between(-0.08, 0.1);
                     let aside = if side == 0 { aside } else { -aside };
                     let axle = |ahead: f32| line.stretch(s + ahead, s + ahead + 0.01, aside)[0];
@@ -109,13 +99,14 @@ impl Spots {
 mod tests {
     use super::*;
     use crate::lanes::tests::street;
+    use dc_world::StreetClass;
 
     #[test]
     fn cars_are_left_by_the_kerb_of_quiet_streets_only() {
         let ends = [[0.0, 0.0], [0.0, 120.0]];
         let quiet = street(StreetClass::Residential, 8.0, false, [0, 1], ends);
         let avenue = street(StreetClass::Primary, 13.0, true, [0, 1], ends);
-        assert_eq!((sides(&quiet), sides(&avenue)), (2, 0));
+        assert_eq!((quiet.parked_sides(), avenue.parked_sides()), (2, 0));
         let spots = Spots::build(
             &StreetGraph {
                 streets: vec![quiet],

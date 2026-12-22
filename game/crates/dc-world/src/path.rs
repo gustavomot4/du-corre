@@ -5,10 +5,23 @@ use crate::streets::{Street, StreetGraph};
 type Point = [f32; 3];
 
 /// A street in one direction of travel.
-#[derive(Clone, Copy)]
-struct Leg {
-    street: usize,
-    backwards: bool,
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Leg {
+    pub street: usize,
+    pub backwards: bool,
+}
+
+impl Leg {
+    pub fn index(self) -> usize {
+        self.street * 2 + usize::from(self.backwards)
+    }
+
+    pub fn from_index(index: usize) -> Self {
+        Self {
+            street: index / 2,
+            backwards: index % 2 == 1,
+        }
+    }
 }
 
 impl StreetGraph {
@@ -145,7 +158,7 @@ impl StreetGraph {
     }
 
     /// Centreline in the direction of travel.
-    fn line(&self, leg: Leg) -> Vec<Point> {
+    pub(crate) fn line(&self, leg: Leg) -> Vec<Point> {
         let mut points = self.streets[leg.street].points.clone();
         if leg.backwards {
             points.reverse();
@@ -153,13 +166,14 @@ impl StreetGraph {
         points
     }
 
-    fn lane(&self, leg: Leg) -> Vec<Point> {
-        let street = &self.streets[leg.street];
+    /// The middle of the room free for this direction, past the parked cars.
+    pub(crate) fn lane(&self, leg: Leg) -> Vec<Point> {
         let line = self.line(leg);
-        if street.one_way {
+        let [inner, kerb] = self.streets[leg.street].clear_room();
+        let aside = (inner + kerb) * 0.5;
+        if aside == 0.0 {
             return line;
         }
-        let aside = street.width_m * 0.25;
         (0..line.len())
             .map(|i| {
                 let before = line[i.saturating_sub(1)];
@@ -173,18 +187,18 @@ impl StreetGraph {
     }
 }
 
-fn direction(a: Point, b: Point) -> [f32; 2] {
+pub(crate) fn direction(a: Point, b: Point) -> [f32; 2] {
     let d = [b[0] - a[0], b[2] - a[2]];
     let length = d[0].hypot(d[1]).max(1e-6);
     [d[0] / length, d[1] / length]
 }
 
-fn flat_distance(a: Point, b: Point) -> f32 {
+pub(crate) fn flat_distance(a: Point, b: Point) -> f32 {
     (b[0] - a[0]).hypot(b[2] - a[2])
 }
 
 /// How far along `a`–`b` the point nearest to `p` is, 0..=1.
-fn closest_share(p: [f32; 2], a: Point, b: Point) -> f32 {
+pub(crate) fn closest_share(p: [f32; 2], a: Point, b: Point) -> f32 {
     let d = [b[0] - a[0], b[2] - a[2]];
     let length2 = d[0] * d[0] + d[1] * d[1];
     if length2 > 0.0 {
@@ -264,5 +278,27 @@ mod tests {
         let north = graph.along("Augusta", [0.0, 5.0], [0.0, -1.0]);
         assert_eq!(north, vec![[2.0, 0.0, 90.0], [2.0, 0.0, 0.0]]);
         assert!(graph.along("Nenhuma", [0.0, 0.0], [1.0, 0.0]).is_empty());
+    }
+
+    #[test]
+    fn the_way_passes_beside_the_parked_cars() {
+        let mut quiet = street("Rua Calma", true, [1, 2], &[[0.0, 0.0], [0.0, 90.0]]);
+        quiet.class = StreetClass::Residential;
+        quiet.width_m = 6.0;
+        assert_eq!(quiet.parked_sides(), 1);
+        let one_way = StreetGraph {
+            streets: vec![quiet.clone()],
+        };
+        // Heading south with cars on the west kerb: pushed to the east.
+        let way = one_way.along("Rua Calma", [0.0, 5.0], [0.0, 1.0]);
+        assert!(way.iter().all(|p| (p[0] - 1.05).abs() < 1e-4), "{way:?}");
+        quiet.one_way = false;
+        quiet.width_m = 9.0;
+        assert_eq!(quiet.parked_sides(), 2);
+        let both = StreetGraph {
+            streets: vec![quiet],
+        };
+        let way = both.along("Rua Calma", [0.0, 5.0], [0.0, 1.0]);
+        assert!(way.iter().all(|p| (p[0] + 1.2).abs() < 1e-4), "{way:?}");
     }
 }

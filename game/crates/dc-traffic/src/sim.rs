@@ -300,6 +300,12 @@ impl Traffic {
         }
     }
 
+    /// Changes how many cars there may be. Those already driving stay until
+    /// they leave or `clear` is called.
+    pub fn set_most(&mut self, most: usize) {
+        self.settings.most = most;
+    }
+
     /// Everyone leaves; the next update fills the streets again.
     pub fn clear(&mut self) {
         self.cars.clear();

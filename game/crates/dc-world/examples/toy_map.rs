@@ -13,7 +13,8 @@ use dc_world::{
 };
 
 const HALF_BLOCKS: i32 = 4;
-const ROAD_HALF_M: f32 = 6.0;
+/// Two cars fit side by side in each direction, as a race needs.
+const ROAD_HALF_M: f32 = 6.5;
 const KERB_M: f32 = 0.15;
 const CELL_M: f32 = 8.0;
 /// The long street runs along z here, clear of the block borders.
