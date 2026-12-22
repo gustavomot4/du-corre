@@ -1,0 +1,16 @@
+[package]
+name = "dc-police"
+version = "0.1.0"
+description = "The police of Du Corre: what draws their attention, the pursuit and how their cars chase."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+dc-vehicle.workspace = true
+dc-world.workspace = true
+
+[lints]
+workspace = true

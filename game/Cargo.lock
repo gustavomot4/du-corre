@@ -13,6 +13,7 @@ dependencies = [
  "dc-audio",
  "dc-career",
  "dc-core",
+ "dc-police",
  "dc-traffic",
  "dc-tuning",
  "dc-vehicle",
@@ -34,6 +35,14 @@ dependencies = [
 [[package]]
 name = "dc-core"
 version = "0.1.0"
+
+[[package]]
+name = "dc-police"
+version = "0.1.0"
+dependencies = [
+ "dc-vehicle",
+ "dc-world",
+]
 
 [[package]]
 name = "dc-traffic"

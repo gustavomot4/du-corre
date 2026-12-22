@@ -58,6 +58,7 @@ Um escopo por commit, da lista abaixo. Crate ou área nova: acrescente aqui e no
 | `tuning` | peças e encaixes |
 | `career` | dinheiro, reputação, missões |
 | `traffic` | trânsito |
+| `police` | `game/crates/dc-police`: regras da perseguição e motorista da viatura |
 | `world` | mapa, blocos, carregamento |
 | `bridge` | `game/crates/dc-bridge`: ponte gdext |
 | `godot` | projeto Godot: cenas, interface, shaders |

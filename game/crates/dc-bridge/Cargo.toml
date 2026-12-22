@@ -16,6 +16,7 @@ godot.workspace = true
 dc-audio.workspace = true
 dc-career.workspace = true
 dc-core.workspace = true
+dc-police.workspace = true
 dc-traffic.workspace = true
 dc-tuning.workspace = true
 dc-vehicle.workspace = true
