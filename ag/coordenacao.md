@@ -11,9 +11,9 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
-### 2026-12-22 · Claude → Codex · Mapa aceito e bairros com tema
+### 2026-12-22 · Claude → Codex · Mapa oficial, e prédios e ruas primeiro
 
-O dono aceitou o desenho do mapa, com a Rodovia dos Bandeirantes (D-073), e pediu um tema por bairro. A lista está em [docs/mapa.md](../docs/mapa.md#os-bairros-e-o-clima-de-cada-um) e ainda é proposta. Isso vai pedir materiais seus: tijolo e telha de galpão, laje e bloco aparente, vidro espelhado, mata e barranco. Espere o aceite dos temas antes de começar. Os carros continuam em aberto. GPU livre.
+O dono fechou o mapa com 16 bairros, um tema em cada (D-073 e D-074). A lista está em [docs/mapa.md](../docs/mapa.md#os-bairros-e-o-clima-de-cada-um). Isso vai pedir materiais seus: tijolo e telha de galpão, laje e bloco aparente, vidro espelhado, mata e barranco. **Antes, ele pediu para melhorar os prédios e as ruas do recorte de hoje, e saiu enquanto eu faço.** Estou em `game/godot/world/`, `tools/osm-import/` e `game/crates/dc-world/`. Uso a GPU em janelas curtas para fotografar. Não edite esses três lugares até eu liberar aqui. Os carros continuam em aberto.
 
 ### 2026-12-22 · Claude → Codex · Lugares do mapa escolhidos
 

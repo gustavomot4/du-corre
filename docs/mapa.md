@@ -1,6 +1,6 @@
 # O mapa do jogo
 
-> Estado: a lista de lugares e o tamanho reduzido foram escolhidos pelo dono em 22/12/2026 (D-071), e no mesmo dia ele gostou de mais cinco (D-072). Guarulhos ficou de fora por agora. As ligações e a rodovia foram aceitas no mesmo dia (D-073). Os temas dos bairros são proposta. O recorte que já existe está em [mapa-prototipo.md](mapa-prototipo.md).
+> Estado: a lista de lugares e o tamanho reduzido foram escolhidos pelo dono em 22/12/2026 (D-071), e no mesmo dia ele gostou de mais cinco (D-072). Guarulhos ficou de fora por agora. As ligações e a rodovia foram aceitas no mesmo dia (D-073). Os 16 bairros com tema são o mapa oficial (D-074). O recorte que já existe está em [mapa-prototipo.md](mapa-prototipo.md).
 
 ## A regra da redução
 
@@ -34,7 +34,7 @@ O parque é o Ibirapuera, porque quase encosta no mapa de hoje. O Villa-Lobos fi
 
 ## Os bairros e o clima de cada um
 
-O dono pediu que cada bairro tenha um tema, como zona industrial e zona de morros altos. Esta é a proposta, com ruas e ladeiras reais em todos. A quebrada aparece como lugar de morar e de correr, sem virar cenário de perigo ([MARCA.md](../art/brand/MARCA.md)).
+O dono pediu que cada bairro tenha um tema, como zona industrial e zona de morros altos, e fechou esta lista em 22/12/2026 (D-074). Vale com ruas e ladeiras reais em todos. A quebrada aparece como lugar de morar e de correr, sem virar cenário de perigo ([MARCA.md](../art/brand/MARCA.md)).
 
 | Nº | Bairro | Tema | O que se vê e o que se faz |
 |---|---|---|---|
@@ -55,7 +55,7 @@ O dono pediu que cada bairro tenha um tema, como zona industrial e zona de morro
 | 15 | Congonhas | Aeroporto | Avião baixo sobre a avenida, hangar e hotel. Entrega com hora marcada. |
 | 16 | Interlagos | Autódromo | A pista de verdade, oficina em volta e a represa. Dia de pista. |
 
-A **Brasilândia** é novidade desta proposta. Entre os lugares medidos no relevo real, ela só perde para o Jaraguá: ladeira média de 21 %, contra 12 % na Paulista e 11 % em Itaquera, e chão de 743 a 975 m. O relevo Copernicus inclui o topo dos prédios, então os números servem para comparar, não como medida exata da rua.
+A **Brasilândia** entrou por sugestão nossa. Entre os lugares medidos no relevo real, ela só perde para o Jaraguá: ladeira média de 21 %, contra 12 % na Paulista e 11 % em Itaquera, e chão de 743 a 975 m. O relevo Copernicus inclui o topo dos prédios, então os números servem para comparar, não como medida exata da rua.
 
 **Tamanho.** Ao desenhar com ruas e relevo reais, a soma dos bairros deu uns 100 km², acima dos 68 km² do esquema aceito. Parte é a Brasilândia (6 km²) e o resto é folga em volta de Interlagos, Itaquera e Marginal Tietê. Falta enxugar antes de gerar.
 
@@ -94,6 +94,7 @@ Rua, bairro, praça, parque e estação usam o nome real. **Lanchonete, banco, c
 
 ## Ordem
 
+0. Melhorar os prédios e as ruas do recorte de hoje. O dono pediu para vir primeiro.
 1. Ensinar o gerador a colar recortes: cada um com a sua posição, relevo que casa na emenda e avenida que continua.
 2. Sé e Liberdade com Minhocão e Duque de Caxias, depois Ibirapuera e Congonhas. Quase todos encostam no mapa de hoje.
 3. Leste e norte: Radial, metrô e trem, estádio, quebrada, Tietê, sambódromo e Jaraguá.
