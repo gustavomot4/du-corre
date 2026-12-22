@@ -6,7 +6,7 @@
 
 **Os lugares ficam em tamanho real. O que encolhe é o caminho entre eles.** Rua, prédio e carro encolhidos estragam a direção, porque a faixa fica estreita e a curva fecha demais. Por isso o mapa é feito de recortes reais do OpenStreetMap, aproximados uns dos outros e ligados por trechos curtos das avenidas que já os ligam de verdade.
 
-O mapa fica com uns 68 km², sete vezes o de hoje, contando as faixas estreitas das marginais e da rodovia, e com nada a mais de 8 km do meio em cada eixo. Para isso a origem sai do MASP e vai para o centro do mapa novo. Assim a precisão das posições continua boa sem a origem flutuante.
+O mapa fica com uns 93 km², nove vezes o de hoje, contando as marginais e a rodovia, e com nada a mais de 10 km do meio em cada eixo. O esquema aceito falava em 68 km², antes de desenhar com as ruas reais. Para isso a origem sai do MASP e vai para o centro do mapa novo. Assim a precisão das posições continua boa sem a origem flutuante.
 
 ## Os lugares
 
@@ -55,9 +55,29 @@ O dono pediu que cada bairro tenha um tema, como zona industrial e zona de morro
 | 15 | Congonhas | Aeroporto | Avião baixo sobre a avenida, hangar e hotel. Entrega com hora marcada. |
 | 16 | Interlagos | Autódromo | A pista de verdade, oficina em volta e a represa. Dia de pista. |
 
-A **Brasilândia** entrou por sugestão nossa. Entre os lugares medidos no relevo real, ela só perde para o Jaraguá: ladeira média de 21 %, contra 12 % na Paulista e 11 % em Itaquera, e chão de 743 a 975 m. O relevo Copernicus inclui o topo dos prédios, então os números servem para comparar, não como medida exata da rua.
+A **Brasilândia** entrou por sugestão nossa. Entre os lugares medidos no relevo real, ela só perde para o Jaraguá: ladeira média de 23 %, contra 13 % na Paulista e 11 % em Itaquera, e chão de 749 a 876 m. Os números anteriores (21 %, de 743 a 975 m) eram de Pirituba e Taipas, medidos por engano no lugar dela, e foram refeitos. O relevo Copernicus inclui o topo dos prédios, então os números servem para comparar, não como medida exata da rua.
 
-**Tamanho.** Ao desenhar com ruas e relevo reais, a soma dos bairros deu uns 100 km², acima dos 68 km² do esquema aceito. Parte é a Brasilândia (6 km²) e o resto é folga em volta de Interlagos, Itaquera e Marginal Tietê. Falta enxugar antes de gerar.
+**Tamanho.** Com ruas e relevo reais em todos os bairros, a soma dá 93 km² e uns 1.540 km de rua. O maior é a Marginal Tietê (17 km²), seguida dos Jardins com a Vila Madalena (9 km²). Se pesar na hora de gerar, a folga está nas marginais e em Interlagos.
+
+## Os recortes
+
+Cada recorte é um pedaço do OpenStreetMap levado inteiro para outro lugar, sem girar nem mudar de escala. O deslocamento é em km, com x para leste e z para o sul, a partir do MASP. As divisas exatas estão no desenho, em `generated/world/preview/mapa-oficial/`, e as ruas baixadas, em `generated/world/raw/bairros/`. As duas pastas ficam só no computador do dono.
+
+| Recorte | Bairros | Latitude real | Longitude real | Deslocamento (x, z) |
+|---|---|---|---|---|
+| Miolo | Paulista, Augusta, Jardins, Centro, Liberdade, Brás, Ibirapuera | −23,5957 a −23,5343 | −46,6710 a −46,5981 | 0; 0 |
+| Tietê | Marginal Tietê, meio | −23,5251 a −23,5125 | −46,6633 a −46,6044 | −0,15; 1,30 |
+| Leste | Radial Leste e fim da Marginal Tietê | −23,5497 a −23,5203 | −46,5932 a −46,5618 | −1,30; 0,30 |
+| Itaquera | Itaquera | −23,5535 a −23,5339 | −46,4893 a −46,4609 | −9,40; 0,65 |
+| Oeste | Marginal Tietê até o Cebolão | −23,5420 a −23,5023 | −46,7554 a −46,7029 | 3,90; 2,15 |
+| Pinheiros | Vila Madalena e Marginal Pinheiros | −23,5845 a −23,5543 | −46,7098 a −46,6749 | 0,40; −0,31 |
+| Berrini | Marginal Pinheiros e ponte estaiada | −23,6273 a −23,5993 | −46,7173 a −46,6875 | 0,82; −1,95 |
+| Sul | Congonhas | −23,6363 a −23,6133 | −46,6701 a −46,6471 | 0,50; −1,95 |
+| Interlagos | Interlagos | −23,7090 a −23,6697 | −46,7181 a −46,6894 | 0,35; −6,65 |
+| Norte | Jaraguá e Rodovia dos Bandeirantes | −23,4801 a −23,4359 | −46,7730 a −46,7323 | 5,20; 4,60 |
+| Morros | Brasilândia | −23,4684 a −23,4422 | −46,7034 a −46,6784 | 0,40; 5,25 |
+
+Cinco ligações não existem assim na vida real e serão trechos curtos de avenida: Itaquera com a Marginal Tietê, pela Jacu-Pêssego; Brasilândia com a Marginal Tietê; ponte estaiada com Congonhas, pela Roberto Marinho; a emenda da Marginal Tietê entre o Cebolão e o meio; e a da Marginal Pinheiros com Interlagos.
 
 **Emendas testadas no desenho.** Cada pedaço só é deslocado, nunca girado nem encolhido. Em km, para leste e para sul: Tietê central (-0,15; 1,3), Tatuapé e Tietê leste (-1,3; 0,3), Itaquera (-9,4; 0,65), Lapa e Cebolão (3,9; 2,15). Com isso o rio, a Tiradentes, a avenida do Estado, a Radial e os trilhos continuam de um pedaço para o outro quase sem degrau. Pinheiros, Berrini, Congonhas, Interlagos e Jaraguá ainda estão em esboço.
 
