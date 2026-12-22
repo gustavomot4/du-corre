@@ -76,30 +76,63 @@ const LAST_BRAKE: f32 = 0.75;
 /// How fast a gliding car gains speed, m/s²: about what a hatch does in town.
 const GLIDE_MPS2: f32 = 2.2;
 
+/// Turns a place to drive to into steering, for one car.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Aim {
+    wheelbase_m: f32,
+    max_steer_rad: f32,
+    high_speed_steer_rad: f32,
+    high_speed_mps: f32,
+}
+
+impl Aim {
+    pub fn new(spec: &VehicleSpec) -> Self {
+        let s = &spec.steering;
+        Self {
+            wheelbase_m: (spec.rear.z_m - spec.front.z_m).abs(),
+            max_steer_rad: s.max_angle_deg.to_radians(),
+            high_speed_steer_rad: s.high_speed_angle_deg.to_radians(),
+            high_speed_mps: s.high_speed_kmh / 3.6,
+        }
+    }
+
+    /// Steering input, -1..1 (positive turns left), for the arc that leaves the
+    /// car along its nose and goes through `target`. The input is scaled by the
+    /// angle the car allows at this speed; the closed loop absorbs what the
+    /// assists add on top.
+    pub fn towards(&self, view: &DriverView, target: Vec3, speed_mps: f32) -> f32 {
+        let to_target = target - view.position;
+        let side = to_target.dot(view.right);
+        let ahead = to_target.dot(view.forward);
+        let distance_sq = (side * side + ahead * ahead).max(1.0);
+        let wheel_angle = -(self.wheelbase_m * 2.0 * side / distance_sq).atan();
+        let blend = (speed_mps / self.high_speed_mps).clamp(0.0, 1.0);
+        let max_angle =
+            self.max_steer_rad + (self.high_speed_steer_rad - self.max_steer_rad) * blend;
+        if max_angle <= 0.0 {
+            return 0.0;
+        }
+        (wheel_angle / max_angle).clamp(-1.0, 1.0)
+    }
+}
+
 /// Follows a `Route` with pure pursuit: it steers for the arc through a point
 /// ahead on the route and holds the speed the route plans.
 #[derive(Debug, Clone)]
 pub struct Autopilot {
     route: Route,
     tuning: AutopilotTuning,
-    wheelbase_m: f32,
-    max_steer_rad: f32,
-    high_speed_steer_rad: f32,
-    high_speed_mps: f32,
+    aim: Aim,
     distance: Option<f32>,
     progress: f32,
 }
 
 impl Autopilot {
     pub fn new(route: Route, spec: &VehicleSpec, tuning: AutopilotTuning) -> Self {
-        let s = &spec.steering;
         Self {
             route,
             tuning,
-            wheelbase_m: (spec.rear.z_m - spec.front.z_m).abs(),
-            max_steer_rad: s.max_angle_deg.to_radians(),
-            high_speed_steer_rad: s.high_speed_angle_deg.to_radians(),
-            high_speed_mps: s.high_speed_kmh / 3.6,
+            aim: Aim::new(spec),
             distance: None,
             progress: 0.0,
         }
@@ -180,25 +213,13 @@ impl Autopilot {
         found
     }
 
-    /// Steering input, -1..1 (positive turns left), for the arc through the
-    /// look-ahead point. The input is scaled by the angle the car allows at
-    /// this speed; the closed loop absorbs what the assists add on top.
+    /// Steering input for the arc through the look-ahead point.
     fn steer(&self, view: &DriverView, distance: f32, speed: f32) -> f32 {
         let t = &self.tuning;
         let look = (t.look_ahead_m + t.look_ahead_per_mps * speed)
             .clamp(t.look_ahead_min_m, t.look_ahead_max_m);
-        let to_target = self.route.point_at(distance + look) - view.position;
-        let side = to_target.dot(view.right);
-        let ahead = to_target.dot(view.forward);
-        let distance_sq = (side * side + ahead * ahead).max(1.0);
-        let wheel_angle = -(self.wheelbase_m * 2.0 * side / distance_sq).atan();
-        let blend = (speed / self.high_speed_mps).clamp(0.0, 1.0);
-        let max_angle =
-            self.max_steer_rad + (self.high_speed_steer_rad - self.max_steer_rad) * blend;
-        if max_angle <= 0.0 {
-            return 0.0;
-        }
-        (wheel_angle / max_angle).clamp(-1.0, 1.0)
+        self.aim
+            .towards(view, self.route.point_at(distance + look), speed)
     }
 }
 
