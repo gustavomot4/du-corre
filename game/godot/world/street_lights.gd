@@ -17,7 +17,8 @@ const SODIUM := Color(1.0, 0.69, 0.35)
 @export var energy := 14.0
 @export var world_path: NodePath
 
-var lit := true
+## How far the lamps have come on, 0..1.
+var strength := 1.0
 var materials: RefCounted
 
 var _world: Node3D
@@ -57,7 +58,7 @@ func refresh() -> void:
 		return
 	var at := camera.global_position
 	var near: Array[Vector4] = []
-	near.assign(_world.call("lamps_near", at, GLINT_REACH) if lit else [])
+	near.assign(_world.call("lamps_near", at, GLINT_REACH) if strength > 0.0 else [])
 	near.sort_custom(func(a: Vector4, b: Vector4) -> bool: return _gap(a, at) < _gap(b, at))
 	_place(near, at)
 	_mirror(near, camera)
@@ -84,9 +85,10 @@ func _place(near: Array[Vector4], at: Vector3) -> void:
 		if light.visible:
 			var spot: Vector3 = wanted.keys()[0]
 			light.light_color = SODIUM if wanted[spot] else LED
-			light.light_energy = energy * (0.9 if wanted[spot] else 1.0)
 			light.position = spot
 			wanted.erase(spot)
+	for light in _pool:
+		light.light_energy = energy * strength * (0.9 if light.light_color == SODIUM else 1.0)
 
 
 func _mirror(near: Array[Vector4], camera: Camera3D) -> void:
@@ -104,6 +106,7 @@ func _mirror(near: Array[Vector4], camera: Camera3D) -> void:
 			continue
 		# Fade at the end of the reach, or glints would pop in on the road.
 		var share := 1.0 - smoothstep(GLINT_REACH * 0.7, GLINT_REACH, way.length())
+		share *= strength
 		var color := (SODIUM if lamp.w > 0.5 else LED).srgb_to_linear()
 		spots.append(Vector4(spot.x, spot.y, spot.z, share))
 		colors.append(Vector3(color.r, color.g, color.b))

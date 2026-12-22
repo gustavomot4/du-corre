@@ -1,8 +1,17 @@
-// The sky over the city. At night the clouds are lit from below by the streets.
+// The sky over the city. Its colours come from daylight.gd, by the height of the
+// sun. At night the clouds are lit from below by the streets.
 shader_type sky;
 
-uniform float night = 1.0;
+/// From the ground to the sun.
+uniform vec3 sun_way = vec3(0.0, 1.0, 0.0);
+uniform vec3 zenith = vec3(0.0035, 0.0065, 0.016);
+uniform vec3 horizon = vec3(0.052, 0.05, 0.062);
+/// Light that gathers around the sun.
+uniform vec3 sunward = vec3(0.0);
+uniform vec3 cloud_high = vec3(0.016, 0.018, 0.027);
+uniform vec3 cloud_low = vec3(0.085, 0.066, 0.058);
 uniform float overcast = 0.75;
+uniform float drift = 0.0;
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -24,12 +33,22 @@ float clouds(vec2 p) {
 void sky() {
 	float up = max(EYEDIR.y, 0.0);
 	float low = exp(-up * 5.0);
-	vec3 day_sky = mix(vec3(0.16, 0.32, 0.62), vec3(0.62, 0.70, 0.78), low);
-	vec3 night_sky = mix(vec3(0.0035, 0.0065, 0.016), vec3(0.052, 0.05, 0.062), low);
-	vec3 color = mix(day_sky, night_sky, night);
-	vec2 p = EYEDIR.xz / (up + 0.12) * 0.9;
+	vec3 color = mix(zenith, horizon, low);
+	float facing = max(dot(EYEDIR, sun_way), 0.0);
+	// The glow of a low sun spreads along the horizon.
+	vec3 flat_way = normalize(vec3(sun_way.x, 0.0001, sun_way.z));
+	float beside = max(dot(normalize(vec3(EYEDIR.x, 0.0, EYEDIR.z) + vec3(0.0001)), flat_way), 0.0);
+	float band = pow(beside, 3.0) * exp(-up * 7.0) * (1.0 - smoothstep(0.1, 0.5, sun_way.y));
+	vec3 warm = sunward * (band * 0.75 + pow(facing, 9.0) * 0.3 + pow(facing, 90.0) * 0.8);
+	vec2 p = EYEDIR.xz / (up + 0.12) * 0.9 + vec2(drift, drift * 0.35);
 	float cover = smoothstep(0.62 - overcast * 0.4, 0.85 - overcast * 0.2, clouds(p));
-	vec3 lit = mix(vec3(0.78, 0.80, 0.83), mix(vec3(0.016, 0.018, 0.027), vec3(0.085, 0.066, 0.058), low), night);
-	color = mix(color, lit * (0.75 + 0.5 * clouds(p * 1.7 + 4.0)), cover * smoothstep(0.0, 0.08, EYEDIR.y));
+	cover *= smoothstep(0.0, 0.08, EYEDIR.y);
+	vec3 lit = mix(cloud_high, cloud_low, low) * (0.75 + 0.5 * clouds(p * 1.7 + 4.0));
+	// Thin cloud lets the sun through, and its edges burn.
+	color = mix(color + warm, lit + warm * mix(0.75, 0.3, cover), cover);
+	if (!AT_CUBEMAP_PASS) {
+		float disc = smoothstep(0.99986, 0.99993, dot(EYEDIR, sun_way));
+		color += sunward * disc * 26.0 * (1.0 - cover * 0.97) * (1.0 - smoothstep(0.7, 0.95, overcast));
+	}
 	COLOR = color;
 }

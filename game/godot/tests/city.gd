@@ -86,6 +86,7 @@ func _settled() -> void:
 		_finish("the car does not stand on the road at the start")
 		return
 	_check_weather()
+	_check_hours()
 	_next_street()
 
 
@@ -99,6 +100,29 @@ func _check_weather() -> void:
 	_city.call("apply_look")
 	if not (wet < _road_grip()):
 		_failures.append("rain does not make the road slippery (%.2f, %.2f)" % [road, wet])
+
+
+# The sun crosses the sky, the lamps know when to come on, and a new hour is
+# reached little by little.
+func _check_hours() -> void:
+	var sun := _city.get_node("Sun") as DirectionalLight3D
+	var lamps := _city.get_node("StreetLights")
+	_city.call("set_sky", 7.5, "dry")
+	var morning := sun.global_basis.z
+	_city.call("set_sky", 17.0, "dry")
+	var afternoon := sun.global_basis.z
+	if not (morning.x > 0.5 and afternoon.x < -0.5 and morning.y > 0.0 and afternoon.y > 0.0):
+		_failures.append("the sun goes from %s to %s" % [morning, afternoon])
+	if float(lamps.get("strength")) > 0.0:
+		_failures.append("the street lamps are on in the afternoon")
+	_city.call("drift_sky", 21.0, "wet")
+	if float(lamps.get("strength")) > 0.0:
+		_failures.append("the night came at once")
+	for _i in 200:
+		_city.call("_process", 0.25)
+	if float(lamps.get("strength")) < 1.0 or not bool(_city.get("night")):
+		_failures.append("the night did not come")
+	_city.call("set_sky", 12.0, "dry")
 
 
 func _road_grip() -> float:

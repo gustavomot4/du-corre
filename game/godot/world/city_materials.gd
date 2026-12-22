@@ -53,10 +53,11 @@ func put(key: StringName, value: Variant) -> void:
 		material.set_shader_parameter(key, value)
 
 
-func set_night(night: bool) -> void:
-	put(&"night", 1.0 if night else 0.0)
-	put(&"window_power", 1.0 if night else 0.35)
-	put(&"lamp_power", LAMP_POWER if night else 0.0)
+## `dark` turns the lights on indoors and `lamps` those of the street, 0..1.
+func set_darkness(dark: float, lamps: float) -> void:
+	put(&"night", dark)
+	put(&"window_power", lerpf(0.35, 1.0, dark))
+	put(&"lamp_power", LAMP_POWER * lamps)
 
 
 func set_wetness(wetness: float) -> void:

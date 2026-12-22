@@ -85,7 +85,7 @@ func enter() -> void:
 		return
 	_pager.setup(_life, _world, _car, [_hud, _band, _card])
 	var status: Dictionary = _life.call("status")
-	_city.call("set_sky", status["night"], status["weather"])
+	_city.call("set_sky", status["hour"], status["weather"])
 	# Whoever left in the middle of a race lost it.
 	if not (_life.call("race") as Dictionary).is_empty():
 		_life.call("finish_race", false)
@@ -105,9 +105,7 @@ func open_pager() -> void:
 	if _life == null or is_racing() or bool(_city.call("is_covered")):
 		return
 	# With a result still on screen the sky may be a job behind the clock.
-	var status: Dictionary = _life.call("status")
-	if _sky_is_behind(status):
-		_city.call("set_sky", status["night"], status["weather"])
+	_follow_clock()
 	_cues.cue("pager")
 	_pager.open()
 
@@ -292,6 +290,8 @@ func _line_up() -> void:
 	_draw_way(Vao.DANGER)
 	_point_at(race["target"], Vao.DANGER, false)
 	var curtain: Node = _city.call("cover", race["name"])
+	# Behind the curtain the sky catches up: a race runs under one light.
+	_city.call("apply_look")
 	set_physics_process(false)
 	curtain.connect("tree_exited", set_physics_process.bind(true))
 
@@ -388,25 +388,21 @@ func _go_to_track() -> void:
 		Trip.to_track(get_tree(), _car)
 
 
+# Hours of sleep pass behind a curtain.
 func _wait() -> void:
 	_life.call("wait")
-	_follow_clock()
+	var status: Dictionary = _life.call("status")
+	_city.call("cover", "%s   %s" % [Texts.DAY % status["day"], status["clock"]])
+	_city.call("set_sky", status["hour"], status["weather"])
 
 
-# The day goes on with every job done; when the light changes, it does so behind
-# a curtain.
+# The day goes on with every job done, and the sky drifts along with it.
 func _follow_clock() -> void:
 	if _life == null or _stage != Stage.FREE:
 		return
 	var status: Dictionary = _life.call("status")
-	if not _sky_is_behind(status):
-		return
-	_city.call("cover", "%s   %s" % [Texts.DAY % status["day"], status["clock"]])
-	_city.call("set_sky", status["night"], status["weather"])
-
-
-func _sky_is_behind(status: Dictionary) -> bool:
-	return status["night"] != _city.get("night") or status["weather"] != _city.get("weather")
+	if not is_equal_approx(status["hour"], _city.get("hour")):
+		_city.call("drift_sky", status["hour"], status["weather"])
 
 
 func _rest() -> void:

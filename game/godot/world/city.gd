@@ -1,5 +1,5 @@
-# The real Paulista: the generated map around the car, with night, rain and
-# street lights. The map is made by tools/osm-import and is not in the
+# The real Paulista: the generated map around the car, with the light of each
+# hour, rain and street lights. The map is made by tools/osm-import and is not in the
 # repository; without it the game goes back to the circuit.
 extends Node3D
 
@@ -10,6 +10,7 @@ const OpeningCurtain := preload("res://world/opening_curtain.gd")
 const TrafficCars := preload("res://world/traffic_cars.gd")
 const PeopleMesh := preload("res://world/people_mesh.gd")
 const TrafficSigns := preload("res://world/traffic_signs.gd")
+const Daylight := preload("res://world/daylight.gd")
 const Trip := preload("res://shared/trip.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
 const CareerTexts := preload("res://career/career_texts.gd")
@@ -18,14 +19,30 @@ const WEATHERS := ["wet", "damp", "dry"]
 const WEATHER_NAMES := {"wet": "CHUVA", "damp": "ASFALTO ÚMIDO", "dry": "SECO"}
 const WETNESS := {"wet": 1.0, "damp": 0.55, "dry": 0.0}
 const GRIP := {"wet": 0.72, "damp": 0.84, "dry": 1.0}
+const CLOUDS := {"wet": 1.0, "damp": 0.72, "dry": 0.32}
+## The hours F2 goes through.
+const HOURS := [7.2, 12.5, 17.5, 18.75, 21.5]
+const HOUR_NAMES := ["MANHÃ", "MEIO-DIA", "FIM DE TARDE", "LUSCO-FUSCO", "NOITE"]
+const DAY_H := 12.5
+const NIGHT_H := 21.5
+## Time the sky takes to reach a new hour while one drives.
+const DRIFT_S := 26.0
+## The lamps of the street come on at this darkness, and are full at the other.
+const LAMPS_ON := Vector2(0.3, 0.85)
 const LIFT_M := 0.15
 ## Below the ground by this much, the car fell off the map.
 const FALL_M := 25.0
 
 @export var start_name := "Av. Paulista"
-@export var night := true
+@export_range(0.0, 24.0) var hour := NIGHT_H
 @export_enum("wet", "damp", "dry") var weather := "damp"
 
+## Whether the hour belongs to the night. Setting it jumps to one or the other.
+var night: bool:
+	get:
+		return Daylight.is_night(hour)
+	set(value):
+		hour = NIGHT_H if value else DAY_H
 ## What the opening curtain says; the name of the street when empty.
 var curtain_title := ""
 var materials := CityMaterials.new()
@@ -36,6 +53,11 @@ var people := PeopleMesh.new()
 var _start := Transform3D.IDENTITY
 var _floor := 0.0
 var _curtain: OpeningCurtain
+# What is in the sky now, `{hour, clouds, wet, rain, grip}`, and where it came
+# from while it drifts.
+var _sky := {}
+var _sky_before := {}
+var _drift := 1.0
 
 @onready var world: Node3D = $World
 @onready var car: RigidBody3D = $Car
@@ -118,15 +140,25 @@ func is_covered() -> bool:
 	return is_instance_valid(_curtain) and _curtain.is_inside_tree()
 
 
-## Time of day and weather, at once.
-func set_sky(at_night: bool, wanted_weather: String) -> void:
-	night = at_night
-	weather = wanted_weather
+## Hour of the day and weather, at once.
+func set_sky(new_hour: float, new_weather: String) -> void:
+	hour = new_hour
+	weather = new_weather
 	if is_node_ready():
 		apply_look()
 
 
-## Water on the road, 0..1.
+## The same, little by little: the sun walks and the rain comes or goes.
+func drift_sky(new_hour: float, new_weather: String) -> void:
+	hour = new_hour
+	weather = new_weather
+	_sky_before = _sky.duplicate()
+	# Time only goes forward, past midnight too.
+	_sky_before["hour"] = hour - fposmod(hour - float(_sky["hour"]), 24.0)
+	_drift = 0.0
+
+
+## Water on the road, 0..1. While the sky drifts, what it is turning into.
 func wetness() -> float:
 	return WETNESS[weather]
 
@@ -151,7 +183,10 @@ func _open_traffic() -> void:
 	traffic.call("open", world.get("folder"))
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _drift < 1.0:
+		_drift = minf(_drift + delta / DRIFT_S, 1.0)
+		_show_sky(_blend(_sky_before, _wanted_sky(), _drift))
 	if props != null and bool(traffic.call("is_open")):
 		(props.get("lens") as ShaderMaterial).set_shader_parameter("clock_s", traffic.call("clock"))
 
@@ -169,6 +204,8 @@ func _read_arguments() -> void:
 					weather = pair[1]
 			"day":
 				night = pair[1] != "1"
+			"hour":
+				hour = pair[1].to_float()
 
 
 func _spawn(wanted: String) -> Transform3D:
@@ -198,9 +235,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			apply_look()
 			hud.call("notify", WEATHER_NAMES[weather])
 		KEY_F2:
-			night = not night
-			apply_look()
-			hud.call("notify", "NOITE" if night else "DIA")
+			var next := 0
+			while next < HOURS.size() and HOURS[next] <= hour:
+				next += 1
+			next %= HOURS.size()
+			drift_sky(HOURS[next], weather)
+			_drift = 0.9
+			hud.call("notify", HOUR_NAMES[next])
 		KEY_HOME:
 			restart()
 		KEY_F11:
@@ -221,44 +262,49 @@ func return_to_road() -> void:
 	place_car(world.call("nearest_road", car.global_position))
 
 
+## Shows the hour and the weather as they are set, without any drift.
 func apply_look() -> void:
-	var wet := float(WETNESS[weather])
-	materials.set_night(night)
+	_drift = 1.0
+	_show_sky(_wanted_sky())
+
+
+func _wanted_sky() -> Dictionary:
+	return {
+		"hour": hour,
+		"clouds": CLOUDS[weather],
+		"wet": WETNESS[weather],
+		"rain": 1.0 if weather == "wet" else 0.0,
+		"grip": GRIP[weather],
+	}
+
+
+func _blend(from: Dictionary, to: Dictionary, share: float) -> Dictionary:
+	var out := {}
+	for key: String in to:
+		out[key] = lerpf(from[key], to[key], share)
+	return out
+
+
+func _show_sky(sky: Dictionary) -> void:
+	_sky = sky
+	var wet: float = sky["wet"]
+	var dark := Daylight.darkness(sky["hour"], sky["clouds"])
+	var lamps := smoothstep(LAMPS_ON.x, LAMPS_ON.y, dark)
+	Daylight.paint(_environment, _sun, sky["hour"], sky["clouds"], wet)
+	materials.set_darkness(dark, lamps)
 	materials.set_wetness(wet)
-	world.call("set_weather_grip", GRIP[weather])
-	_lights.set("lit", night)
-	_lights.call("refresh")
-	_beams.set("lit", night)
-	traffic.set("lights_on", night)
-	traffic_cars.set_look(night, wet)
-	people.set_look(night, wet)
-	_rain.emitting = weather == "wet"
+	world.call("set_weather_grip", sky["grip"])
+	_lights.set("strength", lamps)
+	_beams.set("lit", dark > LAMPS_ON.x)
+	traffic.set("lights_on", dark > LAMPS_ON.x)
+	traffic_cars.set_look(dark, wet)
+	people.set_look(dark, wet)
+	_rain.emitting = sky["rain"] > 0.02
 	_rain.visible = _rain.emitting
-	_rain_sound.set("rain", 1.0 if _rain.emitting else 0.0)
+	_rain.amount_ratio = sky["rain"]
+	_rain_sound.set("rain", sky["rain"])
 	if props != null:
-		(props.get("glass") as ShaderMaterial).set_shader_parameter("power", 9.0 if night else 0.0)
+		(props.get("glass") as ShaderMaterial).set_shader_parameter("power", 9.0 * lamps)
 	var body := car.get_node("Body")
-	body.set("running_lights", night)
+	body.set("running_lights", dark > LAMPS_ON.x)
 	body.call("set_weather", wet, 0.12)
-	_sun.light_energy = 0.07 if night else (0.5 if weather == "wet" else 1.25)
-	_sun.light_color = Color("a2bcf0") if night else Color("fff1de")
-	var sky := _environment.sky.sky_material as ShaderMaterial
-	sky.set_shader_parameter("night", 1.0 if night else 0.0)
-	sky.set_shader_parameter("overcast", {"wet": 1.0, "damp": 0.8, "dry": 0.35}[weather])
-	_apply_air(wet)
-
-
-# The air of art/lab/night.gd, thinned out because here one sees much further.
-func _apply_air(wet: float) -> void:
-	var air := _environment
-	air.ambient_light_color = Color("8c9bbd") if night else Color("dce7f2")
-	air.ambient_light_energy = 0.58 if night else 0.68
-	air.tonemap_exposure = 1.08 if night else 0.86
-	air.glow_intensity = 0.51 if night else 0.44
-	air.adjustment_contrast = 1.045 if night else 1.0
-	air.adjustment_saturation = 1.09 if night else 1.0
-	air.fog_light_color = Color("2b3850") if night else Color("aabccc")
-	air.fog_density = lerpf(0.0008, 0.0024, wet)
-	air.volumetric_fog_density = lerpf(0.002, 0.0105, wet) if night else 0.0014
-	air.volumetric_fog_albedo = Color("91a7c4") if night else Color("8595ac")
-	air.volumetric_fog_ambient_inject = 0.095

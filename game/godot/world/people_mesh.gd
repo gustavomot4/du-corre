@@ -39,9 +39,9 @@ func _init() -> void:
 	ground.shader = preload("res://world/people_ground.gdshader")
 
 
-func set_look(night: bool, wet: float) -> void:
+func set_look(dark: float, wet: float) -> void:
 	material.set_shader_parameter("wet", wet)
-	ground.set_shader_parameter("night", 1.0 if night else 0.0)
+	ground.set_shader_parameter("night", dark)
 
 
 ## Surface 0 is the body, surface 1 the shade it leaves on the ground.

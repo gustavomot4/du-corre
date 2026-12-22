@@ -179,11 +179,11 @@ func all(kinds: Array) -> Array[Mesh]:
 	return out
 
 
-func set_look(night: bool, wet: float) -> void:
+func set_look(dark: float, wet: float) -> void:
 	for material in _materials:
-		material.set_shader_parameter("night", 1.0 if night else 0.0)
+		material.set_shader_parameter("night", dark)
 		material.set_shader_parameter("wet", wet)
-	_ground.set_shader_parameter("night", 1.0 if night else 0.0)
+	_ground.set_shader_parameter("night", dark)
 	_ground.set_shader_parameter("wet", wet)
 
 

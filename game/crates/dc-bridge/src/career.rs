@@ -75,9 +75,9 @@ impl DcCareer {
     #[signal]
     fn changed();
 
-    /// `{balance_cents, respect, day, clock, night, weather, deliveries,
-    /// best_lap_s, track_open}`. `clock` is text, `weather` one of "dry", "damp"
-    /// and "wet", `best_lap_s` zero without a lap.
+    /// `{balance_cents, respect, day, clock, hour, night, weather, deliveries,
+    /// best_lap_s, track_open}`. `clock` is text, `hour` the same as a number,
+    /// `weather` one of "dry", "damp" and "wet", `best_lap_s` zero without a lap.
     #[func]
     fn status(&self) -> VarDictionary {
         let clock = self.life.clock_min();
@@ -91,6 +91,7 @@ impl DcCareer {
             "respect" => i64::from(self.life.respect()),
             "day" => i64::from(self.life.day()),
             "clock" => format!("{:02}:{:02}", clock / 60, clock % 60).as_str(),
+            "hour" => f64::from(clock) / 60.0,
             "night" => self.life.period() == Period::Night,
             "weather" => weather,
             "deliveries" => i64::from(self.life.deliveries()),
