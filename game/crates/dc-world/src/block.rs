@@ -1,0 +1,319 @@
+//! One 256 m square of the map: what to draw, what to hit and what to place.
+
+use crate::codec::{DecodeError, Reader, Writer};
+
+pub const BLOCK_SIZE_M: f32 = 256.0;
+
+const MAGIC: &[u8; 4] = b"DCBK";
+const VERSION: u32 = 1;
+
+/// Block (x, z) covers `[x, x + 1) × 256 m` east and `[z, z + 1) × 256 m` south.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct BlockId {
+    pub x: i32,
+    pub z: i32,
+}
+
+impl BlockId {
+    pub fn containing(x_m: f32, z_m: f32) -> Self {
+        Self {
+            x: (x_m / BLOCK_SIZE_M).floor() as i32,
+            z: (z_m / BLOCK_SIZE_M).floor() as i32,
+        }
+    }
+
+    /// North-west corner in the world, metres (x, z).
+    pub fn origin(self) -> (f32, f32) {
+        (self.x as f32 * BLOCK_SIZE_M, self.z as f32 * BLOCK_SIZE_M)
+    }
+
+    /// `3_-2`, as in the file names.
+    pub fn name(self) -> String {
+        format!("{}_{}", self.x, self.z)
+    }
+}
+
+/// What a triangle is made of. Picks the material, and for colliders the grip.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(u8)]
+pub enum Surface {
+    Asphalt = 0,
+    Cobble = 1,
+    Sidewalk = 2,
+    Kerb = 3,
+    /// Lots and courtyards between the buildings.
+    Lot = 4,
+    Grass = 5,
+    Water = 6,
+    /// Painted lines, a couple of centimetres above the road.
+    Marking = 7,
+    Facade = 8,
+    Roof = 9,
+    /// Sides and railings of bridges, retaining walls.
+    Concrete = 10,
+}
+
+impl Surface {
+    pub const ALL: [Self; 11] = [
+        Self::Asphalt,
+        Self::Cobble,
+        Self::Sidewalk,
+        Self::Kerb,
+        Self::Lot,
+        Self::Grass,
+        Self::Water,
+        Self::Marking,
+        Self::Facade,
+        Self::Roof,
+        Self::Concrete,
+    ];
+
+    fn from_u8(v: u8) -> Result<Self, DecodeError> {
+        Self::ALL
+            .get(usize::from(v))
+            .copied()
+            .ok_or(DecodeError::Invalid("surface"))
+    }
+
+    /// Grip relative to dry asphalt.
+    pub fn grip(self) -> f32 {
+        match self {
+            Self::Cobble => 0.82,
+            Self::Grass => 0.55,
+            Self::Water => 0.4,
+            Self::Sidewalk | Self::Lot => 0.92,
+            _ => 1.0,
+        }
+    }
+
+    /// How rough it feels, 0 (smooth) to 1 (dirt track).
+    pub fn roughness(self) -> f32 {
+        match self {
+            Self::Cobble => 0.55,
+            Self::Grass => 0.7,
+            Self::Lot => 0.25,
+            Self::Sidewalk => 0.2,
+            _ => 0.0,
+        }
+    }
+}
+
+/// Triangles of one surface. Positions are relative to the block's corner
+/// (x, z), with y in the world. Front faces wind clockwise, as in Godot.
+///
+/// UVs are in metres: ground surfaces use the world (x, z); facades use the
+/// distance along the wall and the height above the building's foot.
+/// Facade and roof colours carry data, not a colour: r = random seed of the
+/// building, g = building kind (see `osm-import`), b = floors / 255,
+/// a = 255 on the street-facing ground floor band of shops, else 0.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Mesh {
+    pub surface: Surface,
+    pub positions: Vec<[f32; 3]>,
+    pub normals: Vec<[f32; 3]>,
+    pub uvs: Vec<[f32; 2]>,
+    pub colors: Vec<[u8; 4]>,
+    pub indices: Vec<u32>,
+}
+
+/// Triangles to hit, one per surface with its own grip.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Collider {
+    pub surface: Surface,
+    pub positions: Vec<[f32; 3]>,
+    pub indices: Vec<u32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(u8)]
+pub enum PropKind {
+    Tree = 0,
+    StreetLight = 1,
+    TrafficLight = 2,
+    Pole = 3,
+    BusStop = 4,
+}
+
+impl PropKind {
+    pub const ALL: [Self; 5] = [
+        Self::Tree,
+        Self::StreetLight,
+        Self::TrafficLight,
+        Self::Pole,
+        Self::BusStop,
+    ];
+}
+
+/// Something repeated many times and drawn as instances. `yaw` turns around +Y
+/// from -Z, positive to the left, as in `dc_core::frame`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Prop {
+    pub kind: PropKind,
+    /// Relative to the block's corner, like the meshes.
+    pub position: [f32; 3],
+    pub yaw: f32,
+    pub scale: f32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Block {
+    pub id: BlockId,
+    pub meshes: Vec<Mesh>,
+    pub colliders: Vec<Collider>,
+    pub props: Vec<Prop>,
+}
+
+impl Block {
+    pub fn encode(&self) -> Vec<u8> {
+        let mut out = Writer::new(MAGIC, VERSION);
+        out.i32(self.id.x);
+        out.i32(self.id.z);
+        out.len(self.meshes.len());
+        for mesh in &self.meshes {
+            out.u8(mesh.surface as u8);
+            out.floats(&mesh.positions);
+            out.floats(&mesh.normals);
+            out.floats(&mesh.uvs);
+            out.len(mesh.colors.len());
+            out.0.extend_from_slice(mesh.colors.as_flattened());
+            out.indices(&mesh.indices);
+        }
+        out.len(self.colliders.len());
+        for collider in &self.colliders {
+            out.u8(collider.surface as u8);
+            out.floats(&collider.positions);
+            out.indices(&collider.indices);
+        }
+        out.len(self.props.len());
+        for prop in &self.props {
+            out.u8(prop.kind as u8);
+            for v in prop.position {
+                out.f32(v);
+            }
+            out.f32(prop.yaw);
+            out.f32(prop.scale);
+        }
+        out.0
+    }
+
+    pub fn decode(bytes: &[u8]) -> Result<Self, DecodeError> {
+        let mut input = Reader::new(bytes, MAGIC, VERSION)?;
+        let id = BlockId {
+            x: input.i32()?,
+            z: input.i32()?,
+        };
+        let mut meshes = Vec::new();
+        for _ in 0..input.len()? {
+            let surface = Surface::from_u8(input.u8()?)?;
+            let positions = input.floats::<3>()?;
+            let normals = input.floats::<3>()?;
+            let uvs = input.floats::<2>()?;
+            let count = input.len()?;
+            let colors: Vec<[u8; 4]> = input.take(count * 4)?.as_chunks::<4>().0.to_vec();
+            let n = positions.len();
+            if normals.len() != n || uvs.len() != n || colors.len() != n {
+                return Err(DecodeError::Invalid("vertex count"));
+            }
+            let indices = input.indices(n)?;
+            meshes.push(Mesh {
+                surface,
+                positions,
+                normals,
+                uvs,
+                colors,
+                indices,
+            });
+        }
+        let mut colliders = Vec::new();
+        for _ in 0..input.len()? {
+            let surface = Surface::from_u8(input.u8()?)?;
+            let positions = input.floats::<3>()?;
+            let indices = input.indices(positions.len())?;
+            colliders.push(Collider {
+                surface,
+                positions,
+                indices,
+            });
+        }
+        let mut props = Vec::new();
+        for _ in 0..input.len()? {
+            let kind = PropKind::ALL
+                .get(usize::from(input.u8()?))
+                .copied()
+                .ok_or(DecodeError::Invalid("prop kind"))?;
+            props.push(Prop {
+                kind,
+                position: [input.f32()?, input.f32()?, input.f32()?],
+                yaw: input.f32()?,
+                scale: input.f32()?,
+            });
+        }
+        Ok(Self {
+            id,
+            meshes,
+            colliders,
+            props,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample() -> Block {
+        Block {
+            id: BlockId { x: 3, z: -2 },
+            meshes: vec![Mesh {
+                surface: Surface::Facade,
+                positions: vec![[0.0, 1.0, 2.0], [3.0, 4.0, 5.0], [6.0, 7.0, 8.0]],
+                normals: vec![[0.0, 1.0, 0.0]; 3],
+                uvs: vec![[0.5, 0.25]; 3],
+                colors: vec![[1, 2, 3, 255]; 3],
+                indices: vec![0, 1, 2],
+            }],
+            colliders: vec![Collider {
+                surface: Surface::Cobble,
+                positions: vec![[0.0; 3]; 3],
+                indices: vec![2, 1, 0],
+            }],
+            props: vec![Prop {
+                kind: PropKind::TrafficLight,
+                position: [1.0, 2.0, 3.0],
+                yaw: -1.5,
+                scale: 1.1,
+            }],
+        }
+    }
+
+    #[test]
+    fn survives_a_round_trip() {
+        assert_eq!(Block::decode(&sample().encode()), Ok(sample()));
+    }
+
+    #[test]
+    fn refuses_foreign_cut_and_inconsistent_files() {
+        let good = sample().encode();
+        assert_eq!(Block::decode(b"PNG!0000"), Err(DecodeError::Magic));
+        for cut in [3, 7, 20, good.len() - 1] {
+            assert!(Block::decode(&good[..cut]).is_err(), "cut at {cut}");
+        }
+        let mut old = good.clone();
+        old[4] = 99;
+        assert_eq!(Block::decode(&old), Err(DecodeError::Version(99)));
+        let mut wild = sample();
+        wild.meshes[0].indices[1] = 77;
+        assert_eq!(
+            Block::decode(&wild.encode()),
+            Err(DecodeError::Invalid("triangle"))
+        );
+    }
+
+    #[test]
+    fn blocks_cover_the_plane_without_gaps() {
+        assert_eq!(BlockId::containing(0.0, 0.0), BlockId { x: 0, z: 0 });
+        assert_eq!(BlockId::containing(-0.1, 256.0), BlockId { x: -1, z: 1 });
+        assert_eq!(BlockId { x: -1, z: 1 }.origin(), (-256.0, 256.0));
+        assert_eq!(BlockId { x: 3, z: -2 }.name(), "3_-2");
+    }
+}
