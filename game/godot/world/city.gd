@@ -1,0 +1,139 @@
+# The real Paulista: the generated map around the car, with night, rain and
+# street lights. The map is made by tools/osm-import and is not in the
+# repository; without it the game goes back to the circuit.
+extends Node3D
+
+const CityMaterials := preload("res://world/city_materials.gd")
+const PropMeshes := preload("res://world/prop_meshes.gd")
+const FALLBACK := "res://tracks/circuit.tscn"
+const WEATHERS := ["wet", "damp", "dry"]
+const WEATHER_NAMES := {"wet": "CHUVA", "damp": "ASFALTO ÚMIDO", "dry": "SECO"}
+const WETNESS := {"wet": 1.0, "damp": 0.55, "dry": 0.0}
+const GRIP := {"wet": 0.72, "damp": 0.84, "dry": 1.0}
+const LIFT_M := 0.15
+## Below the ground by this much, the car fell off the map.
+const FALL_M := 25.0
+
+@export var start_name := "Av. Paulista"
+@export var night := true
+@export_enum("wet", "damp", "dry") var weather := "damp"
+
+var materials := CityMaterials.new()
+var props: RefCounted
+
+var _start := Transform3D.IDENTITY
+var _floor := 0.0
+
+@onready var world: Node3D = $World
+@onready var car: RigidBody3D = $Car
+@onready var hud: CanvasLayer = $Hud
+@onready var _lights: Node3D = $StreetLights
+@onready var _beams: Node3D = $CarBeams
+@onready var _rain: GPUParticles3D = $Rain
+@onready var _sun: DirectionalLight3D = $Sun
+@onready var _environment: Environment = $WorldEnvironment.environment
+
+
+func _ready() -> void:
+	if not bool(world.call("is_open")):
+		get_tree().change_scene_to_file.call_deferred(FALLBACK)
+		return
+	_read_arguments()
+	props = PropMeshes.new()
+	world.set("materials", materials.all)
+	world.set("prop_meshes", props.call("all"))
+	world.set("prop_variants", PropMeshes.VARIANTS)
+	_lights.set("materials", materials)
+	_start = _spawn(start_name)
+	apply_look()
+	world.call("load_around", _start.origin)
+	place_car(_start)
+	world.call("follow", car)
+
+
+func _read_arguments() -> void:
+	for argument in OS.get_cmdline_user_args():
+		var pair := argument.split("=", true, 1)
+		if pair.size() < 2:
+			continue
+		match pair[0]:
+			"spawn":
+				start_name = pair[1]
+			"weather":
+				if pair[1] in WEATHERS:
+					weather = pair[1]
+			"day":
+				night = pair[1] != "1"
+
+
+func _spawn(wanted: String) -> Transform3D:
+	var spots: Array = world.call("spawns")
+	var chosen: Dictionary = spots[0]
+	for spot: Dictionary in spots:
+		if spot["name"] == wanted:
+			chosen = spot
+	return Transform3D(Basis(Vector3.UP, chosen["yaw"]), chosen["position"])
+
+
+func _physics_process(_delta: float) -> void:
+	if car.global_position.y < _floor - FALL_M:
+		return_to_road()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	match key.keycode:
+		KEY_F1:
+			weather = WEATHERS[(WEATHERS.find(weather) + 1) % WEATHERS.size()]
+			apply_look()
+			hud.call("notify", WEATHER_NAMES[weather])
+		KEY_F2:
+			night = not night
+			apply_look()
+			hud.call("notify", "NOITE" if night else "DIA")
+		KEY_HOME:
+			world.call("load_around", _start.origin)
+			place_car(_start)
+		KEY_F11:
+			var window := get_window()
+			var full := window.mode == Window.MODE_FULLSCREEN
+			window.mode = Window.MODE_WINDOWED if full else Window.MODE_FULLSCREEN
+
+
+## Puts the car standing still at `spot`, which is on the road.
+func place_car(spot: Transform3D) -> void:
+	_floor = spot.origin.y
+	# reset_car lifts it half a metre so that the wheels clear the ground.
+	car.global_transform = spot.translated(Vector3.UP * (LIFT_M - 0.5))
+	car.call("reset_car")
+
+
+func return_to_road() -> void:
+	place_car(world.call("nearest_road", car.global_position))
+
+
+func apply_look() -> void:
+	var wet := float(WETNESS[weather])
+	materials.set_night(night)
+	materials.set_wetness(wet)
+	world.call("set_weather_grip", GRIP[weather])
+	_lights.set("lit", night)
+	_lights.call("refresh")
+	_beams.set("lit", night)
+	_rain.emitting = weather == "wet"
+	_rain.visible = _rain.emitting
+	if props != null:
+		(props.get("glass") as ShaderMaterial).set_shader_parameter("power", 9.0 if night else 0.0)
+	var body := car.get_node("Body")
+	body.set("running_lights", night)
+	body.call("set_weather", wet, 0.12)
+	_sun.light_energy = 0.07 if night else (0.5 if weather == "wet" else 1.25)
+	_sun.light_color = Color("a2bcf0") if night else Color("fff1de")
+	var sky := _environment.sky.sky_material as ShaderMaterial
+	sky.set_shader_parameter("night", 1.0 if night else 0.0)
+	sky.set_shader_parameter("overcast", {"wet": 1.0, "damp": 0.8, "dry": 0.35}[weather])
+	_environment.ambient_light_energy = 1.0 if night else 0.8
+	_environment.fog_light_color = Color(0.047, 0.047, 0.058) if night else Color(0.62, 0.68, 0.75)
+	_environment.fog_density = {"wet": 0.0021, "damp": 0.0011, "dry": 0.0006}[weather]

@@ -44,11 +44,11 @@ const CONTACT_SHADOW_NODE: &str = "Body/ContactShadow";
 const CONTACT_SHADOW_LIFT_M: f32 = 0.005;
 
 /// Collider metadata key for surface grip (1 = dry asphalt).
-const GRIP_META: &str = "dc_grip";
+pub(crate) const GRIP_META: &str = "dc_grip";
 
 /// Collider metadata key for how rough a surface feels, 0 (smooth asphalt)
 /// to 1 (dirt track). Only presentation reads it: camera shake and rumble.
-const ROUGHNESS_META: &str = "dc_roughness";
+pub(crate) const ROUGHNESS_META: &str = "dc_roughness";
 
 /// How long a hit stays readable by slower, per-frame listeners.
 const HIT_HOLD_S: f32 = 0.02;

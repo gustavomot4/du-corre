@@ -40,6 +40,38 @@ impl StreetGraph {
         }
     }
 
+    /// Name of the street under (`x`, `z`), or beside it within `margin`.
+    pub fn street_at(&self, at: [f32; 2], margin: f32) -> Option<&str> {
+        let mut best: Option<(f32, &str)> = None;
+        for street in self.streets.iter().filter(|s| !s.name.is_empty()) {
+            let reach = street.width_m * 0.5 + margin;
+            for pair in street.points.windows(2) {
+                let distance = segment_distance(at, pair[0], pair[1]);
+                if distance <= reach && best.is_none_or(|(d, _)| distance < d) {
+                    best = Some((distance, &street.name));
+                }
+            }
+        }
+        best.map(|(_, name)| name)
+    }
+
+    /// The closest spot on a road and the way traffic runs there, (x, z).
+    pub fn nearest_road(&self, at: [f32; 2]) -> Option<(Point, [f32; 2])> {
+        let mut best: Option<(f32, Point, [f32; 2])> = None;
+        for street in &self.streets {
+            for pair in street.points.windows(2) {
+                let (a, b) = (pair[0], pair[1]);
+                let t = closest_share(at, a, b);
+                let spot = [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t);
+                let distance = (spot[0] - at[0]).hypot(spot[2] - at[1]);
+                if best.is_none_or(|(d, ..)| distance < d) {
+                    best = Some((distance, spot, direction(a, b)));
+                }
+            }
+        }
+        best.map(|(_, spot, way)| (spot, way))
+    }
+
     fn named(&self, name: &str) -> impl Iterator<Item = (usize, &Street)> {
         self.streets
             .iter()
@@ -151,15 +183,20 @@ fn flat_distance(a: Point, b: Point) -> f32 {
     (b[0] - a[0]).hypot(b[2] - a[2])
 }
 
-fn segment_distance(p: [f32; 2], a: Point, b: Point) -> f32 {
+/// How far along `a`–`b` the point nearest to `p` is, 0..=1.
+fn closest_share(p: [f32; 2], a: Point, b: Point) -> f32 {
     let d = [b[0] - a[0], b[2] - a[2]];
     let length2 = d[0] * d[0] + d[1] * d[1];
-    let t = if length2 > 0.0 {
+    if length2 > 0.0 {
         (((p[0] - a[0]) * d[0] + (p[1] - a[2]) * d[1]) / length2).clamp(0.0, 1.0)
     } else {
         0.0
-    };
-    (p[0] - a[0] - t * d[0]).hypot(p[1] - a[2] - t * d[1])
+    }
+}
+
+fn segment_distance(p: [f32; 2], a: Point, b: Point) -> f32 {
+    let t = closest_share(p, a, b);
+    (p[0] - a[0] - t * (b[0] - a[0])).hypot(p[1] - a[2] - t * (b[2] - a[2]))
 }
 
 #[cfg(test)]
@@ -197,6 +234,23 @@ mod tests {
         );
         let west = graph.along("Paulista", [10.0, 0.0], [-1.0, 0.0]);
         assert_eq!(west.first(), Some(&[200.0, 0.0, -20.0]));
+    }
+
+    #[test]
+    fn the_street_and_the_road_under_a_point_are_found() {
+        let graph = StreetGraph {
+            streets: vec![
+                street("Augusta", false, [1, 2], &[[0.0, 0.0], [0.0, 90.0]]),
+                street("", false, [2, 3], &[[0.0, 90.0], [50.0, 90.0]]),
+            ],
+        };
+        assert_eq!(graph.street_at([5.0, 30.0], 2.0), Some("Augusta"));
+        assert_eq!(graph.street_at([9.0, 30.0], 2.0), None);
+        let Some((spot, way)) = graph.nearest_road([30.0, 80.0]) else {
+            panic!("no road");
+        };
+        assert!(flat_distance(spot, [30.0, 0.0, 90.0]) < 0.001);
+        assert_eq!(way, [1.0, 0.0]);
     }
 
     #[test]

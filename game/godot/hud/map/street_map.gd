@@ -19,6 +19,9 @@ var style := "cup"
 ## Frame pixels to rise so the gauge below stays clear.
 var lift := 0.0
 
+## Finds the street's name when the map is too big to search from here.
+var finder := Callable()
+
 var _streets: Array = []
 var _roads: MeshInstance2D
 var _material: ShaderMaterial
@@ -68,6 +71,8 @@ func follow(car: Node3D) -> void:
 
 ## Name of the street under a point, or empty when there is none.
 func street_at(at: Vector2) -> String:
+	if finder.is_valid():
+		return finder.call(at)
 	var best := ""
 	var closest := INF
 	for street: Dictionary in _streets:

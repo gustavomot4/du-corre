@@ -7,10 +7,12 @@ mod car;
 mod car_sound;
 mod input;
 mod tyre_marks;
+mod world;
 
 pub use car::DcCar;
 pub use car_sound::DcCarSound;
 pub use tyre_marks::DcTyreMarks;
+pub use world::DcWorld;
 
 use dc_core::frame::Vec3;
 use dc_core::test_drive::{StepError, TestDrive};

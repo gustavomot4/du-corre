@@ -1,0 +1,72 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/city.gd" id="1_city"]
+[ext_resource type="PackedScene" path="res://cars/test_hatch.tscn" id="2_car"]
+[ext_resource type="Script" path="res://camera/chase_camera.gd" id="3_camera"]
+[ext_resource type="PackedScene" path="res://hud/driving_hud.tscn" id="4_hud"]
+[ext_resource type="PackedScene" path="res://feedback/car_feedback.tscn" id="5_feedback"]
+[ext_resource type="Script" path="res://world/street_lights.gd" id="6_lights"]
+[ext_resource type="Script" path="res://world/car_beams.gd" id="7_beams"]
+[ext_resource type="Script" path="res://world/rain.gd" id="8_rain"]
+[ext_resource type="Shader" path="res://world/sky.gdshader" id="9_sky"]
+
+[sub_resource type="ShaderMaterial" id="Mat_sky"]
+shader = ExtResource("9_sky")
+
+[sub_resource type="Sky" id="Sky_city"]
+sky_material = SubResource("Mat_sky")
+radiance_size = 2
+
+[sub_resource type="Environment" id="Env_city"]
+background_mode = 2
+sky = SubResource("Sky_city")
+ambient_light_source = 3
+tonemap_mode = 3
+tonemap_white = 5.0
+ssao_enabled = true
+ssao_radius = 1.2
+ssao_intensity = 1.6
+glow_enabled = true
+glow_intensity = 0.5
+glow_bloom = 0.02
+glow_hdr_threshold = 1.1
+fog_enabled = true
+fog_sky_affect = 0.0
+
+[node name="City" type="Node3D"]
+script = ExtResource("1_city")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_city")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.819152, -0.40558, 0.40558, 0, 0.707107, 0.707107, -0.573576, -0.579228, 0.579228, 0, 60, 0)
+shadow_enabled = true
+directional_shadow_max_distance = 180.0
+
+[node name="World" type="DcWorld" parent="."]
+
+[node name="Car" parent="." instance=ExtResource("2_car")]
+
+[node name="StreetLights" type="Node3D" parent="."]
+script = ExtResource("6_lights")
+world_path = NodePath("../World")
+
+[node name="CarBeams" type="Node3D" parent="."]
+script = ExtResource("7_beams")
+car_path = NodePath("../Car")
+
+[node name="Rain" type="GPUParticles3D" parent="."]
+script = ExtResource("8_rain")
+
+[node name="ChaseCamera" type="Camera3D" parent="."]
+far = 5000.0
+script = ExtResource("3_camera")
+target_path = NodePath("../Car")
+
+[node name="Hud" parent="." instance=ExtResource("4_hud")]
+car_path = NodePath("../Car")
+streets_path = NodePath("../World")
+
+[node name="Feedback" parent="." instance=ExtResource("5_feedback")]
+car_path = NodePath("../Car")

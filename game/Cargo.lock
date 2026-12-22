@@ -13,6 +13,7 @@ dependencies = [
  "dc-audio",
  "dc-core",
  "dc-vehicle",
+ "dc-world",
  "godot",
 ]
 

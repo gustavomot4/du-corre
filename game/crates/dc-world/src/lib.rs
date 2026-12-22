@@ -7,6 +7,7 @@
 
 pub mod block;
 mod codec;
+pub mod lamps;
 pub mod loader;
 pub mod manifest;
 mod path;
@@ -15,6 +16,7 @@ pub mod streets;
 
 pub use block::{BLOCK_SIZE_M, Block, BlockId, Collider, Mesh, Prop, PropKind, Surface};
 pub use codec::DecodeError;
+pub use lamps::LampMap;
 pub use loader::{LoadError, Loaded, Loader};
 pub use manifest::{Manifest, ManifestError, Spawn};
 pub use ring::{Detail, Ring, Step};

@@ -22,7 +22,8 @@ const MARGIN := Vector2(96, 54)
 const NOTICE_S := 3.0
 
 @export var car_path: NodePath
-## Node with map_streets() and map_blocks(). Without streets there is no map.
+## Node with map_streets() and map_blocks(), and street_at() if it knows a
+## faster way to name a street. Without streets there is no map.
 @export var streets_path: NodePath
 
 var gauge: Gauge
@@ -33,6 +34,7 @@ var _settings: RefCounted
 var _state := DriveState.new()
 var _streets: Array = []
 var _blocks: Array = []
+var _finder := Callable()
 var _notice_text := ""
 var _notice_left := 0.0
 var _notice: Control
@@ -55,6 +57,8 @@ func _ready() -> void:
 	if source != null:
 		_streets = source.call("map_streets")
 		_blocks = source.call("map_blocks")
+		if source.has_method("street_at"):
+			_finder = Callable(source, "street_at")
 	_rebuild()
 	get_viewport().size_changed.connect(_place)
 	notify("ESC OU START: AJUSTES")
@@ -98,6 +102,7 @@ func _rebuild() -> void:
 	map = null
 	if not _streets.is_empty():
 		map = StreetMap.new()
+		map.finder = _finder
 		map.setup(_settings.call("value", GameSettings.MAP), _streets, _blocks, gauge.map_lift)
 	# The gauge may shade the whole lower edge, so the map goes on top of it.
 	for piece: Control in [gauge, map]:

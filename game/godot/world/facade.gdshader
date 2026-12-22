@@ -1,0 +1,227 @@
+// Walls of the generated buildings. UV is metres along the wall and above the
+// street; COLOR carries data written by tools/osm-import: r = seed of the
+// building, g = kind, b = floors, a = 1 on shop fronts. Windows, frames, shops
+// and lights inside come from that, so no two buildings look the same.
+shader_type spatial;
+
+const int HOUSE = 0;
+const int SHOP = 1;
+const int APARTMENTS = 2;
+const int OFFICE = 3;
+const int PUBLIC = 4;
+const int INDUSTRIAL = 5;
+const float GROUND_FLOOR = 4.0;
+
+/// 0 by day, 1 at night: how many lights are on inside.
+uniform float night = 1.0;
+uniform float wetness = 0.0;
+uniform float window_power = 1.0;
+uniform sampler2D lamp_map : filter_linear, repeat_disable, hint_default_black;
+uniform vec4 lamp_area = vec4(0.0, 0.0, 1.0, 1.0);
+uniform vec3 led_color : source_color = vec3(0.80, 0.89, 1.0);
+uniform vec3 sodium_color : source_color = vec3(1.0, 0.62, 0.27);
+uniform float lamp_power = 0.0;
+
+varying vec3 at;
+varying vec3 out_dir;
+varying flat vec4 data;
+
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	out_dir = NORMAL;
+	data = COLOR;
+}
+
+float hash(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(
+		mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+		f.y
+	);
+}
+
+// 1 inside the box, smooth over a pixel.
+float box(vec2 p, vec2 low, vec2 high, vec2 aa) {
+	vec2 a = smoothstep(low - aa, low + aa, p) * (1.0 - smoothstep(high - aa, high + aa, p));
+	return a.x * a.y;
+}
+
+vec3 plaster(float seed, int kind) {
+	// Paulistano plaster and tile: greys, creams, a few washed-out colours.
+	vec3 tones[8] = {
+		vec3(0.42, 0.40, 0.37), vec3(0.50, 0.46, 0.38), vec3(0.30, 0.31, 0.33), vec3(0.55, 0.53, 0.49),
+		vec3(0.40, 0.31, 0.24), vec3(0.34, 0.37, 0.36), vec3(0.47, 0.38, 0.30), vec3(0.24, 0.24, 0.25)
+	};
+	vec3 tone = tones[int(seed * 7.99)];
+	if (kind == HOUSE) {
+		tone = mix(tone, vec3(0.58, 0.50, 0.40), 0.35);
+	}
+	return tone * tone * 1.5;
+}
+
+// Light seen through a window: a ray into the box behind it. `p` is where it
+// enters, in metres from the room's corner; `size` is width, height and depth.
+float room_light(vec3 ray, vec3 out_world, vec3 p, vec3 size, bool office, float luck) {
+	vec3 r = vec3(dot(ray, cross(out_world, vec3(0.0, 1.0, 0.0))), ray.y, max(dot(ray, -out_world), 0.05));
+	vec3 room = mix(p, size - p, step(vec3(0.0), r)) / max(abs(r), vec3(0.001));
+	float reach = min(min(room.x, room.y), room.z);
+	vec3 hit = p + r * reach;
+	float depth = 1.0 - 0.35 * hit.z / size.z;
+	if (reach == room.y && r.y > 0.0) {
+		// The ceiling: rows of tubes in offices, one lamp in homes.
+		if (office) {
+			float tubes = step(fract(hit.z / 1.6), 0.16) * step(fract(hit.x / 1.35 + 0.1), 0.8);
+			return 0.62 * depth + 2.2 * tubes;
+		}
+		vec2 lamp = hit.xz - size.xz * vec2(0.5, 0.45);
+		return (0.55 + 0.9 * exp(-dot(lamp, lamp) * 1.6)) * depth;
+	}
+	if (reach == room.y) {
+		return 0.25 * depth;
+	}
+	if (reach == room.z) {
+		// The far wall, with a cupboard or a picture against it.
+		vec2 q = hit.xy / size.xy;
+		float width = 0.18 + 0.25 * fract(luck);
+		float left = fract(luck * 3.1) * (1.0 - width);
+		float thing = step(left, q.x) * step(q.x, left + width) * step(q.y, 0.35 + 0.35 * fract(luck * 7.7));
+		return mix(0.62, 0.22, thing) * (0.75 + 0.35 * q.y);
+	}
+	return 0.45 * depth * (0.8 + 0.3 * hit.y / size.y);
+}
+
+void fragment() {
+	float seed = floor(data.r * 255.0 + 0.5);
+	int kind = int(data.g * 255.0 + 0.5);
+	float floors = max(data.b * 255.0, 1.0);
+	float s1 = hash(vec2(seed, 1.7));
+	float s2 = hash(vec2(seed, 9.1));
+	float s3 = hash(vec2(seed, 23.9));
+	vec2 aa = fwidth(UV) * 0.7 + 0.0005;
+	float distance_m = length(VERTEX);
+
+	vec3 wall = plaster(s1, kind);
+	// Years of rain running down from every ledge.
+	float stain = noise(vec2(UV.x * 1.3 + seed, UV.y * 0.18)) * 0.6 + noise(UV * 0.35 + seed) * 0.4;
+	wall *= 0.68 + 0.5 * stain;
+	float shine = 0.85;
+	float metal = 0.0;
+	vec3 glow = vec3(0.0);
+
+	bool shop = data.a > 0.5 && UV.y < GROUND_FLOOR;
+	if (shop) {
+		// A row of fronts: glass, a sign above it, or a shutter already down.
+		float width = mix(4.2, 7.5, s2);
+		float index = floor(UV.x / width);
+		vec2 p = vec2(fract(UV.x / width) * width, UV.y);
+		float luck = hash(vec2(index, seed));
+		float open = step(luck, mix(0.95, 0.5, night));
+		float glass = box(p, vec2(0.25, 0.35), vec2(width - 0.25, 2.75), aa);
+		float sign_area = box(p, vec2(0.2, 2.95), vec2(width - 0.2, 3.7), aa);
+		vec3 brand = 0.5 + 0.5 * cos(6.283 * (hash(vec2(index, seed + 5.0)) + vec3(0.0, 0.33, 0.67)));
+		brand = mix(vec3(dot(brand, vec3(0.33))), brand, 0.75);
+		vec3 inside = mix(vec3(1.0, 0.82, 0.58), vec3(0.86, 0.94, 1.0), step(0.5, hash(vec2(index, seed + 2.0))));
+		// Shelves and people, only as light and dark.
+		float shapes = 0.45 + 0.55 * noise(vec2(p.x * 2.3 + index * 7.0, p.y * 3.1));
+		float shutter = 0.75 + 0.25 * step(0.5, fract(p.y / 0.11));
+		wall = mix(wall, mix(vec3(0.14, 0.145, 0.15) * mix(shutter, 0.88, smoothstep(12.0, 40.0, distance_m)), vec3(0.02), open), glass);
+		wall = mix(wall, brand * 0.25, sign_area);
+		shine = mix(shine, mix(0.55, 0.12, open), glass);
+		glow += inside * glass * open * shapes * mix(0.15, 1.7, night) * (0.6 + 0.6 * smoothstep(0.3, 2.6, p.y));
+		glow += brand * sign_area * open * night * 1.5 * (0.6 + 0.4 * step(0.3, hash(floor(p * vec2(3.0, 2.2)) + index)));
+	} else if (kind == INDUSTRIAL || floors < 1.5 && kind != HOUSE) {
+		wall *= 0.92 + 0.08 * step(0.5, fract(UV.x / 0.3));
+	} else {
+		float storey = kind == HOUSE ? 2.9 : 3.1;
+		float base = kind == HOUSE ? 0.0 : (floors > 3.5 ? GROUND_FLOOR : 0.0);
+		float level = floor((UV.y - base) / storey);
+		float bay = kind == OFFICE ? mix(1.3, 2.6, s2) : mix(2.4, 4.2, s2);
+		float column = floor(UV.x / bay);
+		vec2 p = vec2(fract(UV.x / bay) * bay, UV.y - base - level * storey);
+		bool curtain = kind == OFFICE && s3 > 0.45;
+		vec2 low = vec2(bay * mix(0.14, 0.26, s3), 0.95);
+		vec2 high = vec2(bay - low.x, 2.35);
+		if (curtain) {
+			low = vec2(0.04, 0.55);
+			high = vec2(bay - 0.04, storey - 0.05);
+		} else if (kind == APARTMENTS && s3 > 0.5 && mod(column, 2.0) < 0.5) {
+			// Balcony doors on every other bay.
+			low = vec2(bay * 0.08, 0.08);
+			high = vec2(bay * 0.92, 2.4);
+		}
+		float usable = step(0.0, UV.y - base) * step(level + 0.5, floors);
+		float window = box(p, low, high, aa) * usable;
+		// Far away single windows are smaller than a pixel: use their average.
+		float blur = smoothstep(0.25, 0.9, max(aa.x / bay, aa.y / storey) * 2.0);
+		float cover = (high.x - low.x) * (high.y - low.y) / (bay * storey) * usable;
+		float frame = window * (1.0 - box(p, low + 0.05, high - 0.05, aa));
+		frame = max(frame, window * (1.0 - smoothstep(0.02, 0.035, abs(p.x - bay * 0.5))));
+
+		vec2 room = vec2(column, level);
+		float room_width = bay;
+		float room_x = p.x;
+		float lit_share = 0.36;
+		if (kind == OFFICE) {
+			// Offices light up by the floor: cleaning crews and late shifts.
+			room.x = floor(column / 5.0);
+			room_width = bay * 5.0;
+			room_x = UV.x - room.x * room_width;
+			lit_share = hash(vec2(level, seed + 3.0)) < 0.35 ? 0.75 : 0.10;
+		}
+		float luck = hash(room + seed * 1.37);
+		float lit = step(luck, lit_share) * night;
+		float warm = hash(room + seed * 2.11 + 4.0);
+		vec3 lamp = kind == OFFICE ? vec3(0.80, 0.92, 1.0) : mix(vec3(1.0, 0.62, 0.30), vec3(1.0, 0.86, 0.66), warm);
+		if (kind == APARTMENTS && warm > 0.9) {
+			lamp = vec3(0.40, 0.58, 1.0); // Someone watching TV.
+		}
+		float strength = mix(0.35, 1.0, hash(room + 11.0 + seed));
+		float inside = 0.45;
+		if (lit > 0.0 && blur < 1.0) {
+			vec3 ray = normalize(at - CAMERA_POSITION_WORLD);
+			inside = room_light(ray, normalize(out_dir), vec3(room_x, p.y, 0.0), vec3(room_width, storey, 3.8 + 2.0 * warm), kind == OFFICE, luck * 60.0);
+			// Blinds and curtains, each household its own.
+			float drawn = hash(vec2(column, level) + seed * 0.7);
+			float side = abs(p.x / bay - 0.5);
+			float edge = 0.13 + 0.3 * fract(drawn * 7.0);
+			float cloth = kind == OFFICE ? 0.0 : smoothstep(edge, edge + 0.02, side);
+			cloth = max(cloth, step(drawn, 0.22));
+			inside = mix(inside, 0.34 + 0.1 * sin(p.x * 46.0 + drawn * 20.0), cloth);
+			float blind = step(high.y - (high.y - low.y) * fract(drawn * 3.7) * 0.8, p.y) * step(0.55, fract(drawn * 5.3));
+			inside = mix(inside, 0.30 + 0.07 * sin(p.y * 125.0), blind * (1.0 - cloth));
+		}
+		strength *= inside;
+
+		vec3 pane = curtain ? vec3(0.03, 0.045, 0.055) : vec3(0.035, 0.04, 0.045);
+		vec3 framed = mix(wall, mix(pane, vec3(0.16), frame), window);
+		wall = mix(framed, mix(wall, pane, cover), blur);
+		shine = mix(mix(shine, 0.1, window * (1.0 - frame)), mix(shine, 0.3, cover), blur);
+		glow += lamp * mix(window * (1.0 - frame) * lit * strength, vec3(cover * lit_share * 0.3 * night).x, blur * 0.8) * 1.5;
+		// Slab edges and the shadow under them.
+		float ledge = 1.0 - smoothstep(0.10, 0.12 + aa.y, p.y);
+		wall *= mix(1.0, curtain ? 0.6 : 1.18, ledge * usable * (1.0 - blur));
+	}
+
+	ALBEDO = wall * mix(1.0, 0.8, wetness);
+	ROUGHNESS = shine;
+	METALLIC = metal;
+	EMISSION = glow * window_power;
+
+	if (lamp_power > 0.0) {
+		// Street light climbs the wall and dies out above the lamps.
+		vec2 probe = at.xz + normalize(out_dir.xz + vec2(0.0001)) * 2.5;
+		vec2 light = texture(lamp_map, (probe - lamp_area.xy) / lamp_area.zw).rg;
+		float reach = exp(-max(UV.y - 5.0, 0.0) * 0.16) * 0.8;
+		vec3 lamps = led_color * light.r + sodium_color * light.g;
+		EMISSION += ALBEDO * lamps * lamp_power * reach * smoothstep(30.0, 62.0, distance_m);
+	}
+}

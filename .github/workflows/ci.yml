@@ -167,6 +167,17 @@ jobs:
           grep -q '^OK: ' feedback.log || { echo "feedback test did not print OK"; exit 1; }
           exit "$status"
 
+      # The city: blocks load around the car while it drives a made-up map. The
+      # real one is generated from data that is not in the repository.
+      - name: City test
+        run: |
+          status=0
+          cargo run -p dc-world --example toy_map -- "$PWD/../generated/world/toy"
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/city.log" --script res://tests/city.gd -- "map=res://../../generated/world/toy" || status=$?
+          cat city.log
+          grep -q '^OK: ' city.log || { echo "city test did not print OK"; exit 1; }
+          exit "$status"
+
       # Car body: generated mesh or placeholder, wheel arches, calipers, lamps.
       - name: Car model test
         run: |

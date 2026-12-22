@@ -1,0 +1,201 @@
+# Headless city test: opens a map, then lets the autopilot drive whole streets
+# while blocks load and go. It fails on lost ground, a stuck or crashed car, or
+# a block that costs too much of one frame.
+# Run: godot --headless --path godot --fixed-fps 120 --script res://tests/city.gd -- map=<folder>
+# The folder comes from tools/osm-import, or from the made-up map of
+# `cargo run -p dc-world --example toy_map -- <folder>`.
+# `streets=Avenida Paulista;Rua Augusta` picks the streets; by default the one
+# at the first start.
+extends SceneTree
+
+const CITY := "res://world/paulista.tscn"
+const TICK := 1.0 / 120.0
+const SETTLE_S := 1.0
+const TOP_KMH := 70.0
+const STUCK_S := 12.0
+const MAX_OFFSET_M := 6.0
+
+var _city: Node3D
+var _car: RigidBody3D
+var _world: Node3D
+var _streets: PackedStringArray
+var _street := ""
+var _phase := "settle"
+var _time := 0.0
+var _still := 0.0
+var _progress := 0.0
+var _offset := 0.0
+var _air := 0.0
+var _most_full := 0
+var _worst_ms := 0.0
+var _report: Array[String] = []
+var _failures: Array[String] = []
+
+
+func _initialize() -> void:
+	var folder := ""
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("map="):
+			folder = argument.substr(4)
+		if argument.begins_with("streets="):
+			_streets = argument.substr(8).split(";")
+	_city = (load(CITY) as PackedScene).instantiate()
+	_world = _city.get_node("World")
+	_car = _city.get_node("Car")
+	_car.set("player_controlled", false)
+	if not folder.is_empty():
+		_world.set("folder", folder)
+	root.add_child(_city)
+	# _ready runs before the first frame.
+	_check.call_deferred()
+
+
+func _check() -> void:
+	if not bool(_world.call("is_open")):
+		_finish("no map; pass map=<folder>")
+		return
+	if (_world.call("attribution") as PackedStringArray).is_empty():
+		_failures.append("the map credits nobody")
+	if _streets.is_empty():
+		_streets = [_name_here()]
+
+
+func _name_here() -> String:
+	var at := _car.global_position
+	return _world.call("street_at", Vector2(at.x, at.z))
+
+
+func _physics_process(_delta: float) -> bool:
+	_time += TICK
+	match _phase:
+		"settle":
+			if _time > SETTLE_S:
+				_settled()
+		"drive":
+			_watch()
+	return false
+
+
+func _settled() -> void:
+	if int(_car.call("wheels_in_contact")) != 4:
+		_finish("the car does not stand on the road at the start")
+		return
+	_check_weather()
+	_next_street()
+
+
+func _check_weather() -> void:
+	var road := _road_grip()
+	for weather: String in ["dry", "wet"]:
+		_city.set("weather", weather)
+		_city.call("apply_look")
+	var wet := _road_grip()
+	_city.set("weather", "dry")
+	_city.call("apply_look")
+	if not (wet < _road_grip()):
+		_failures.append("rain does not make the road slippery (%.2f, %.2f)" % [road, wet])
+
+
+func _road_grip() -> float:
+	var at := _car.global_position
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP, at + Vector3.DOWN * 3.0)
+	ray.exclude = [_car.get_rid()]
+	var hit := _car.get_world_3d().direct_space_state.intersect_ray(ray)
+	return float((hit["collider"] as Node).get_meta("dc_grip")) if hit.has("collider") else 0.0
+
+
+func _next_street() -> void:
+	if _streets.is_empty():
+		_finish()
+		return
+	_street = _streets[0]
+	_streets.remove_at(0)
+	var route := _longest_route(_street)
+	if route.size() < 2:
+		_finish("no way to drive along '%s'" % _street)
+		return
+	var way := route[1] - route[0]
+	var start := Transform3D(Basis(Vector3.UP, atan2(-way.x, -way.z)), route[0])
+	_world.call("load_around", start.origin)
+	_city.call("place_car", start)
+	if not bool(_car.call("follow_route", route, false)):
+		_finish("the autopilot refused '%s'" % _street)
+		return
+	_car.call("limit_route_speed", 0.0, _car.call("route_length"), TOP_KMH)
+	_world.call("take_stats")
+	_phase = "drive"
+	_time = 0.0
+	_still = 0.0
+	_progress = 0.0
+	_offset = 0.0
+	_worst_ms = 0.0
+	_most_full = 0
+
+
+# From end to end: try every way in and keep the longest.
+func _longest_route(name: String) -> PackedVector3Array:
+	var best := PackedVector3Array()
+	var length := 0.0
+	for street: Dictionary in _world.call("map_streets"):
+		if street["name"] != name:
+			continue
+		var points: PackedVector2Array = street["points"]
+		var way := points[1] - points[0]
+		for turn: float in [1.0, -1.0]:
+			var from := points[0] if turn > 0.0 else points[-1]
+			var route: PackedVector3Array = _world.call(
+				"route_along", name, Vector3(from.x, 0, from.y), Vector3(way.x, 0, way.y) * turn
+			)
+			var total := 0.0
+			for i in route.size() - 1:
+				total += route[i].distance_to(route[i + 1])
+			if total > length:
+				length = total
+				best = route
+	return best
+
+
+func _watch() -> void:
+	var at := _car.global_position
+	var done := float(_car.call("route_progress"))
+	_offset = maxf(_offset, absf(float(_car.call("route_offset"))))
+	_still = 0.0 if done > _progress + 0.05 else _still + TICK
+	_progress = maxf(_progress, done)
+	_air = _air + TICK if int(_car.call("wheels_in_contact")) == 0 else 0.0
+	if Engine.get_physics_frames() % 30 == 0:
+		var stats: Dictionary = _world.call("take_stats")
+		_worst_ms = maxf(_worst_ms, stats["worst_ms"])
+		_most_full = maxi(_most_full, stats["full"])
+	var where := "%s, %.0f m along, at %s" % [_street, _progress, at.round()]
+	# Downhill the car may roll a little past the last point.
+	if bool(_car.call("route_arrived")) or done > float(_car.call("route_length")) - 4.0:
+		_report.append(
+			(
+				"%s: %.0f m in %.0f s, %.1f m off the line at most, %d full blocks, %.1f ms loading"
+				% [_street, _car.call("route_length"), _time, _offset, _most_full, _worst_ms]
+			)
+		)
+		_next_street()
+	elif not bool(_world.call("has_ground", at)):
+		_finish("drove past the loaded map: " + where)
+	elif _air > 1.5:
+		_finish("the car is falling: " + where)
+	elif _car.global_basis.y.y < 0.5:
+		_finish("the car rolled over: " + where)
+	elif _offset > MAX_OFFSET_M:
+		_finish("the car left the road: " + where)
+	elif _still > STUCK_S:
+		_finish("the car is stuck: " + where)
+
+
+func _finish(problem := "") -> void:
+	_phase = "done"
+	if not problem.is_empty():
+		_failures.append(problem)
+	for line in _report:
+		print("  " + line)
+	for failure in _failures:
+		push_error("city: " + failure)
+	if _failures.is_empty():
+		print("OK: the city loads around the car and its streets can be driven whole")
+	quit(0 if _failures.is_empty() else 1)

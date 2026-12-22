@@ -1,0 +1,146 @@
+//! The light of every street lamp on the ground, as one small picture of the
+//! whole map. A real light per lamp would cost thousands of lights; this costs
+//! one texture read, and real lights are only needed near the camera.
+
+use crate::block::{BLOCK_SIZE_M, Block, BlockId, PropKind};
+
+/// Metres per pixel.
+pub const LAMP_PIXEL_M: f32 = 1.0;
+/// How far the arm reaches over the road from the post, m.
+pub const LAMP_ARM_M: f32 = 1.8;
+/// Height of the light, m.
+pub const LAMP_HEIGHT_M: f32 = 8.2;
+/// Where a lamp's light ends on the ground, m.
+const REACH_M: f32 = 26.0;
+/// Old sodium lamps come in stretches of this size, m.
+const STRETCH_M: f32 = 210.0;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LampMap {
+    /// World x and z of the first pixel's corner, m.
+    pub origin: (f32, f32),
+    pub width: usize,
+    pub height: usize,
+    /// Two bytes per pixel: white LED light, sodium light.
+    pub pixels: Vec<u8>,
+}
+
+/// Whether the lamp at (`x`, `z`) is still an old sodium one.
+pub fn is_sodium(x: f32, z: f32) -> bool {
+    let cell = |v: f32| (v / STRETCH_M).floor() as i32;
+    let mut h = (cell(x) as u32).wrapping_mul(0x9E37_79B1) ^ (cell(z) as u32).rotate_left(13);
+    h = (h ^ (h >> 15)).wrapping_mul(0x85EB_CA77);
+    (h ^ (h >> 13)) % 100 < 34
+}
+
+/// Where the light of a lamp post hangs, world (x, z).
+pub fn head(x: f32, z: f32, yaw: f32) -> (f32, f32) {
+    (x - yaw.sin() * LAMP_ARM_M, z - yaw.cos() * LAMP_ARM_M)
+}
+
+impl LampMap {
+    /// A dark map covering all these blocks.
+    pub fn new(blocks: &[BlockId]) -> Self {
+        let bounds = |pick: fn(&BlockId) -> i32| {
+            let low = blocks.iter().map(pick).min().unwrap_or(0);
+            let high = blocks.iter().map(pick).max().unwrap_or(-1);
+            (low, (high - low + 1).max(0) as usize)
+        };
+        let ((x, across), (z, down)) = (bounds(|b| b.x), bounds(|b| b.z));
+        let side = (BLOCK_SIZE_M / LAMP_PIXEL_M) as usize;
+        let (width, height) = (across * side, down * side);
+        Self {
+            origin: (x as f32 * BLOCK_SIZE_M, z as f32 * BLOCK_SIZE_M),
+            width,
+            height,
+            pixels: vec![0; width * height * 2],
+        }
+    }
+
+    /// Adds the street lights of one block. Their light may cross its border.
+    pub fn add(&mut self, block: &Block) {
+        let (left, top) = block.id.origin();
+        for prop in &block.props {
+            if prop.kind == PropKind::StreetLight {
+                let (x, z) = head(left + prop.position[0], top + prop.position[2], prop.yaw);
+                self.splat(x, z, usize::from(is_sodium(x, z)));
+            }
+        }
+    }
+
+    fn splat(&mut self, x: f32, z: f32, channel: usize) {
+        let cx = (x - self.origin.0) / LAMP_PIXEL_M;
+        let cz = (z - self.origin.1) / LAMP_PIXEL_M;
+        let reach = REACH_M / LAMP_PIXEL_M;
+        let span = |c: f32, size: usize| {
+            let low = (c - reach).floor().max(0.0) as usize;
+            let high = ((c + reach).ceil().max(0.0) as usize).min(size);
+            low..high
+        };
+        for row in span(cz, self.height) {
+            for column in span(cx, self.width) {
+                let d = (column as f32 + 0.5 - cx).hypot(row as f32 + 0.5 - cz) * LAMP_PIXEL_M;
+                let level = ground_light(d);
+                let pixel = &mut self.pixels[(row * self.width + column) * 2 + channel];
+                *pixel = pixel.saturating_add((level * 200.0) as u8);
+            }
+        }
+    }
+}
+
+/// Light on flat ground at `d` metres from under the lamp, 1 right below it:
+/// the inverse square and the slant of the light, faded out at the end.
+fn ground_light(d: f32) -> f32 {
+    let slope = (1.0 + (d / LAMP_HEIGHT_M).powi(2)).recip();
+    let fade = (1.0 - (d / REACH_M).powi(2)).max(0.0);
+    slope * slope.sqrt() * fade
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::block::Prop;
+
+    fn lit_block(x: f32, z: f32) -> Block {
+        Block {
+            id: BlockId { x: 0, z: 0 },
+            meshes: Vec::new(),
+            colliders: Vec::new(),
+            props: vec![Prop {
+                kind: PropKind::StreetLight,
+                position: [x, 0.0, z],
+                yaw: 0.0,
+                scale: 1.0,
+            }],
+        }
+    }
+
+    fn total(map: &LampMap, x: usize, z: usize) -> u32 {
+        let i = (z * map.width + x) * 2;
+        u32::from(map.pixels[i]) + u32::from(map.pixels[i + 1])
+    }
+
+    #[test]
+    fn a_lamp_lights_the_road_in_front_of_it_and_crosses_borders() {
+        let blocks = [BlockId { x: 0, z: 0 }, BlockId { x: -1, z: 0 }];
+        let mut map = LampMap::new(&blocks);
+        assert_eq!((map.width, map.height), (512, 256));
+        assert_eq!(map.origin, (-256.0, 0.0));
+        map.add(&lit_block(3.0, 100.0));
+        // The arm points to -Z, so the brightest spot is that way.
+        let under = total(&map, 256 + 3, 98);
+        assert!(under > 190, "{under}");
+        assert!(total(&map, 256 + 3, 106) < under);
+        assert!(total(&map, 250, 98) > 0, "the next block stays dark");
+        assert_eq!(total(&map, 256 + 60, 98), 0);
+    }
+
+    #[test]
+    fn some_stretches_are_sodium_and_most_are_not() {
+        let sodium = (0..40)
+            .flat_map(|x| (0..40).map(move |z| (x, z)))
+            .filter(|&(x, z)| is_sodium(x as f32 * STRETCH_M, z as f32 * STRETCH_M))
+            .count();
+        assert!((350..750).contains(&sodium), "{sodium}");
+    }
+}
