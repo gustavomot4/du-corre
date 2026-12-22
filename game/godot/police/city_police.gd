@@ -1,0 +1,307 @@
+# The police out in the streets: owns the cars that come after the player, says on
+# screen what is going on and hands over the ticket. Who sees what, who drives
+# where and when it is over are in DcPolice (Rust).
+extends Node3D
+
+## The player is wanted, or free again.
+signal chased(on: bool)
+
+const Vao := preload("res://shared/ui/vao.gd")
+const Texts := preload("res://police/police_texts.gd")
+const PatrolUnit := preload("res://police/patrol_unit.gd")
+const PoliceHint := preload("res://police/police_hint.gd")
+const GameSettings := preload("res://shared/settings/game_settings.gd")
+const PlayerCareer := preload("res://shared/career/player_career.gd")
+const Cues := preload("res://career/cues.gd")
+const JobBand := preload("res://career/job_band.gd")
+const ResultCard := preload("res://career/result_card.gd")
+
+## As many as the highest level of a pursuit brings.
+const UNITS := 3
+const REFRESH_S := 0.1
+## The car stays put this long while the ticket is written.
+const TICKET_S := 3.0
+## Between the end of a race and the first siren.
+const TOLD_S := 7.0
+## The lights reach the player from here, m, and are full at the other end.
+const SPILL_M := Vector2(45.0, 8.0)
+## The cars are drawn once behind the opening curtain, for this many frames.
+const REHEARSAL := 6
+## Offences written out on the ticket; the rest goes in one line.
+const LINES := 4
+
+## Off while the title screen is up.
+var driving := true:
+	set(value):
+		driving = value
+		_set_duty()
+## Set while a race has the streets for itself.
+var off_duty := false:
+	set(value):
+		off_duty = value
+		if value:
+			reset()
+		_set_duty()
+
+var _units: Dictionary[RigidBody3D, PatrolUnit] = {}
+var _chasing: Array[PatrolUnit] = []
+var _wanted := false
+var _refresh := 0.0
+var _rehearsal := 0
+var _dark := false
+var _wet := 0.0
+var _hint := PoliceHint.new()
+var _band := JobBand.new()
+var _card := ResultCard.new()
+var _cues := Cues.new()
+var _settings: RefCounted
+
+@onready var _police: Node3D = get_node("../Police")
+@onready var _car: RigidBody3D = get_node("../Car")
+@onready var _hud: CanvasLayer = get_node("../Hud")
+
+
+func _ready() -> void:
+	for piece: Node in [_hint, _band, _card, _cues]:
+		add_child(piece)
+	_police.connect("news", _on_news)
+	_police.connect("joined", _on_joined)
+	_police.connect("stood_down", _on_stood_down)
+	_police.connect("left", _on_left)
+	_settings = GameSettings.shared()
+	_settings.connect("changed", _on_setting_changed)
+	_set_duty()
+
+
+func _exit_tree() -> void:
+	if _settings.is_connected("changed", _on_setting_changed):
+		_settings.disconnect("changed", _on_setting_changed)
+
+
+## Once the map and the traffic are there.
+func open(world: Node3D, traffic: Node3D) -> void:
+	for i in UNITS:
+		var unit := PatrolUnit.new()
+		unit.name = "Unit%d" % (i + 1)
+		add_child(unit)
+		unit.build(world)
+		_units[unit.car] = unit
+		_police.call("enlist", unit.car)
+	_police.call("watch", world, traffic, _car)
+	_rehearsal = REHEARSAL
+
+
+func set_look(dark: bool, wet: float, grip: float) -> void:
+	_dark = dark
+	_wet = wet
+	_police.set("grip", grip)
+	for unit: PatrolUnit in _units.values():
+		unit.set_look(dark, wet)
+
+
+## Whether they are after the player, or still looking for them.
+func is_after_player() -> bool:
+	return _wanted
+
+
+## Somebody calls the police in a moment, for an offence as in the ticket.
+func tell_on(offence: String) -> void:
+	await get_tree().create_timer(TOLD_S, false).timeout
+	if is_inside_tree() and not _wanted and not off_duty and bool(_police.get("enabled")):
+		_hud.call("notify", Texts.TOLD_ON)
+		_police.call("call_out", offence)
+
+
+## Everybody goes away at once, and nothing is owed.
+func reset() -> void:
+	_police.call("reset")
+	_end()
+
+
+func _on_setting_changed(key: String) -> void:
+	if key == GameSettings.POLICE:
+		_set_duty()
+
+
+func _set_duty() -> void:
+	if _police == null:
+		return
+	var on: bool = GameSettings.shared().call("value", GameSettings.POLICE) == "on"
+	_police.set("enabled", on and driving and not off_duty)
+	if not on and _wanted:
+		reset()
+
+
+# --- What happens
+
+
+func _on_news(what: String, level: int) -> void:
+	match what:
+		"started":
+			_wanted = true
+			_card.dismiss()
+			_band.count(Texts.RUN)
+			chased.emit(true)
+		"raised":
+			_cues.cue("count")
+		"lost":
+			_cues.cue("loaded")
+		"escaped":
+			_escape(level)
+		"caught":
+			_hand_ticket()
+	_refresh = 0.0
+
+
+func _on_joined(car: RigidBody3D) -> void:
+	var unit := _units[car]
+	unit.set_look(_dark, _wet)
+	unit.hurry(true)
+	if unit not in _chasing:
+		_chasing.append(unit)
+
+
+func _on_stood_down(car: RigidBody3D) -> void:
+	_units[car].hurry(false)
+	_chasing.erase(_units[car])
+
+
+func _on_left(car: RigidBody3D) -> void:
+	_on_stood_down(car)
+
+
+func _escape(level: int) -> void:
+	_end()
+	_cues.cue("paid")
+	var rows := []
+	var life := _life()
+	if life != null:
+		rows.append([Texts.RESPECT, "+%d" % int(life.call("escape", level))])
+	_card.present(Texts.ESCAPED, Texts.ESCAPED_ABOUT, rows, Vao.PRIMARY)
+
+
+func _hand_ticket() -> void:
+	var lines: Array = _police.call("ticket")
+	_end()
+	_cues.cue("lost")
+	var rows := []
+	var total := 0
+	var rest := 0
+	for i in lines.size():
+		var line: Dictionary = lines[i]
+		total += int(line["cents"])
+		if i < LINES:
+			rows.append([Texts.offence(line["offence"], line["times"]), _money(line["cents"])])
+		else:
+			rest += int(line["cents"])
+	if rest > 0:
+		rows.append([Texts.OTHERS, _money(rest)])
+	var life := _life()
+	if life == null:
+		rows.append([Texts.SUM, _money(total)])
+		_card.present(Texts.CAUGHT, Texts.CAUGHT_FREE_ABOUT, rows, Vao.DANGER)
+	else:
+		var paid: int = life.call("pay_fine", total)
+		var label := Texts.SUM if paid == total else Texts.LET_OFF
+		rows.append([label, "-" + _money(paid)])
+		var status: Dictionary = life.call("status")
+		rows.append([Texts.TOTAL, _money(status["balance_cents"])])
+		_card.present(Texts.CAUGHT, Texts.CAUGHT_ABOUT, rows, Vao.DANGER)
+	_car.call("hold", true)
+	await get_tree().create_timer(TICKET_S, false).timeout
+	if is_inside_tree():
+		_car.call("hold", false)
+		_police.call("dismiss")
+
+
+func _end() -> void:
+	_band.clear()
+	_hint.watch(0.0, "")
+	_hud.call("show_police", [], Vector2.ZERO, 0.0)
+	if _wanted:
+		_wanted = false
+		chased.emit(false)
+
+
+func _life() -> RefCounted:
+	var career := PlayerCareer.active()
+	return career.get("life") if career != null else null
+
+
+func _money(cents: int) -> String:
+	return ClassDB.class_call_static("DcCareer", "money", cents)
+
+
+# --- What shows
+
+
+func _process(delta: float) -> void:
+	if _rehearsal > 0:
+		_rehearse()
+	_spill_light()
+	_refresh -= delta
+	if _refresh > 0.0 or not driving:
+		return
+	_refresh = REFRESH_S
+	var status: Dictionary = _police.call("status")
+	if status["phase"] == "calm":
+		_hint.watch(status["suspicion"], status["reason"])
+		return
+	_hint.watch(0.0, "")
+	var searching: bool = status["phase"] == "search"
+	_band.present(_search(status) if searching else _chase(status))
+	var cars: Array[Node3D] = []
+	for unit in _chasing:
+		cars.append(unit.car)
+	var center: Vector3 = status["center"]
+	var radius: float = status["radius"] if searching else 0.0
+	_hud.call("show_police", cars, Vector2(center.x, center.z), radius)
+
+
+func _rehearse() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or not _chasing.is_empty():
+		return
+	_rehearsal -= 1
+	for unit: PatrolUnit in _units.values():
+		unit.rehearse(_rehearsal > 0, camera)
+
+
+func _chase(status: Dictionary) -> Dictionary:
+	var door: float = snappedf(status["door"], 0.02)
+	return {
+		"verb": Texts.CHASE,
+		"place": Texts.RUN,
+		"big": Texts.LEVEL % int(status["level"]),
+		"small": Texts.CARS.get(_chasing.size(), ""),
+		"tone": Vao.DANGER,
+		"big_tone": Vao.INK,
+		"condition": door if door > 0.0 else -1.0,
+		"bar_label": Texts.DOOR,
+		"bar_tone": Vao.DANGER,
+		"alert": Texts.PULLING_OVER if door > 0.0 else "",
+	}
+
+
+func _search(status: Dictionary) -> Dictionary:
+	return {
+		"verb": Texts.SEARCH,
+		"place": Texts.HIDE,
+		"big": Texts.SECONDS % ceili(status["search_s"]),
+		"small": Texts.LEVEL % int(status["level"]),
+		"tone": Vao.PRIMARY,
+		"big_tone": Vao.INK,
+		"condition": snappedf(1.0 - float(status["search"]), 0.01),
+		"bar_label": Texts.GAP,
+		"bar_tone": Vao.PRIMARY,
+	}
+
+
+# The nearest one lights the edges of the screen, the more the closer it is.
+func _spill_light() -> void:
+	var light := Vector2.ZERO
+	for unit in _chasing:
+		var gap := unit.car.global_position.distance_to(_car.global_position)
+		var share := clampf(inverse_lerp(SPILL_M.x, SPILL_M.y, gap), 0.0, 1.0)
+		light = light.max(unit.flashes() * share)
+	_hint.spill(light)

@@ -14,6 +14,7 @@
 [ext_resource type="Script" path="res://career/city_career.gd" id="12_career"]
 [ext_resource type="Script" path="res://world/debris.gd" id="13_debris"]
 [ext_resource type="Script" path="res://world/wreck_steam.gd" id="15_steam"]
+[ext_resource type="Script" path="res://police/city_police.gd" id="16_patrol"]
 
 [sub_resource type="ShaderMaterial" id="Mat_sky"]
 shader = ExtResource("9_sky")
@@ -98,6 +99,11 @@ streets_path = NodePath("../World")
 
 [node name="Feedback" parent="." instance=ExtResource("5_feedback")]
 car_path = NodePath("../Car")
+
+[node name="Police" type="DcPolice" parent="."]
+
+[node name="Patrol" type="Node3D" parent="."]
+script = ExtResource("16_patrol")
 
 [node name="Career" type="Node3D" parent="."]
 script = ExtResource("12_career")

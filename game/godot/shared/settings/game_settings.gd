@@ -7,6 +7,7 @@ signal changed(key: String)
 
 const MODE := "game/mode"
 const DAMAGE := "game/damage"
+const POLICE := "game/police"
 const SPEEDOMETER := "hud/speedometer"
 const MAP := "hud/map"
 const SIZE := "hud/size"
@@ -15,6 +16,7 @@ const VOLUME := "sound/volume"
 const OPTIONS := {
 	MODE: ["career", "free"],
 	DAMAGE: ["full", "looks", "off"],
+	POLICE: ["on", "off"],
 	SPEEDOMETER: ["cup", "blade", "closing"],
 	MAP: ["cup", "blade", "closing"],
 	SIZE: ["normal", "large"],

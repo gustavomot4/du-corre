@@ -2,7 +2,7 @@
 
 Projeto principal do jogo em Godot 4.8 (Forward+). A lógica fica em Rust, em `game/crates/`. Esta pasta guarda cenas, shaders e interface. A biblioteca Rust entra pelo [dc.gdextension](dc.gdextension), que aponta para `../target/debug` ou `../target/release` (D-039).
 
-## Estado: fases 1 e 2 prontas, garagem, interior, carreira e dano em teste
+## Estado: fases 1 e 2 prontas, garagem, interior, carreira, dano e polícia em teste
 
 A [cena principal](menu/title.tscn) é a tela inicial. Atrás do menu está a [cidade](world/paulista.tscn), já carregada, com o carro do jogador parado na rua. BORA começa a dirigir ali mesmo. Sem o mapa gerado, o fundo é o circuito. O mapa sai do [osm-import](../../tools/osm-import/README.md).
 
@@ -13,6 +13,8 @@ A [carreira](career/city_career.gd) é o modo padrão, e a linha MODO da tela in
 **Bater amassa o carro.** A lataria dobra onde levou a pancada, faróis e vidros quebram, para-choque e retrovisor caem, e o carro perde motor, aderência e alinhamento, sem nunca parar de vez. O conserto fica na garagem, em CONSERTO, dividido em mecânica e lataria. Na carreira ele é pago. Em AJUSTES, DANO aceita completo, só na lata ou desligado. Postes e árvores seguram o carro. Lixeiras, sacos de lixo, placas, orelhões e cones voam.
 
 **O trânsito também apanha.** O carro atingido amassa, perde lanterna e buzina. Se ainda anda, o motorista volta para a faixa. Se não anda, fica no lugar com o alerta ligado e soltando vapor. Alguns carros estacionados disparam o alarme, e quem está na calçada para para olhar. Bater durante uma entrega estraga a carga, e a barra no topo mostra quanto se perdeu.
+
+**A polícia roda no trânsito.** A viatura que vê velocidade alta, contramão, farol vermelho, derrapagem ou batida vai desconfiando, e o aviso aparece no canto da tela. Quem alivia, escapa. Quem insiste ou bate nela ganha uma perseguição, com até três viaturas. Parar com uma ao lado termina em multa, de no máximo metade do dinheiro. Sumir da vista por uns segundos termina em respeito. No modo livre a multa não cobra. Em AJUSTES, POLÍCIA tira todas de serviço. As cenas estão em [police](police/city_police.gd) e as regras em `dc-police`.
 
 **A luz segue a hora.** Na carreira, o céu anda depois de cada trabalho, da manhã até a noite. No modo livre, F1 troca o clima e F2 passa por cinco horários. Para abrir direto numa hora, acrescente `-- hour=17.5` ao comando da cidade.
 
@@ -115,7 +117,11 @@ godot --headless --path godot --fixed-fps 120 --script res://tests/career.gd -- 
 godot --headless --path godot --fixed-fps 120 --script res://tests/sidewalk.gd -- map=res://../../generated/world/toy
 ```
 
-O primeiro teste carrega a extensão e o cubo. O segundo dirige o hatch na pista plana pela física real: confere que ele fica parado, faz 0 a 100 km/h, freia em linha reta e vira à esquerda sem capotar, e imprime as medidas. O terceiro entrega o circuito ao piloto automático do carro (`DcCar.follow_route`, em Rust) para completar uma volta inteira com relevo, curvas, pisos de aderência diferente e lombadas. O de HUD confere os visuais, o menu e o arquivo de ajustes. O da carroceria monta o Hatch 03, passa na lombada e confere que a roda não entra na lataria. O de efeitos derrapa no seco, no molhado e na grama e confere fumaça, marca, borrifo e poeira. O da garagem troca peças e mede a arrancada antes e depois. O da tela inicial começa a dirigir, vai à garagem e volta. O de dano bate, salva, recarrega e conserta. O da calçada derruba um objeto de cada tipo e para em um poste. Com `$env:DC_TRACE='1'` o `drive.gd` mostra a telemetria a cada meio segundo. Cada teste imprime uma linha `OK: ...` e sai com código 0. Antes dela, no `smoke.gd`, aparece de propósito a linha `ERROR: DcTestCube: step rejected: time step is negative`, porque o teste confere que um passo de tempo negativo é recusado.
+```powershell
+godot --headless --path godot --fixed-fps 120 --script res://tests/police.gd -- map=res://../../generated/world/toy
+```
+
+O primeiro teste carrega a extensão e o cubo. O segundo dirige o hatch na pista plana pela física real: confere que ele fica parado, faz 0 a 100 km/h, freia em linha reta e vira à esquerda sem capotar, e imprime as medidas. O terceiro entrega o circuito ao piloto automático do carro (`DcCar.follow_route`, em Rust) para completar uma volta inteira com relevo, curvas, pisos de aderência diferente e lombadas. O de HUD confere os visuais, o menu e o arquivo de ajustes. O da carroceria monta o Hatch 03, passa na lombada e confere que a roda não entra na lataria. O de efeitos derrapa no seco, no molhado e na grama e confere fumaça, marca, borrifo e poeira. O da garagem troca peças e mede a arrancada antes e depois. O da tela inicial começa a dirigir, vai à garagem e volta. O de dano bate, salva, recarrega e conserta. O da calçada derruba um objeto de cada tipo e para em um poste. O da polícia é multado, foge e encara uma viatura na contramão. Com `$env:DC_TRACE='1'` o `drive.gd` mostra a telemetria a cada meio segundo. Cada teste imprime uma linha `OK: ...` e sai com código 0. Antes dela, no `smoke.gd`, aparece de propósito a linha `ERROR: DcTestCube: step rejected: time step is negative`, porque o teste confere que um passo de tempo negativo é recusado.
 
 O `--import` só é necessário no primeiro uso de cada cópia do repositório: ele cria `.godot/extension_list.cfg`, sem o qual o Godot não carrega a extensão. Para dirigir, abra esta pasta no editor do Godot 4.8 e rode a cena principal (F5).
 

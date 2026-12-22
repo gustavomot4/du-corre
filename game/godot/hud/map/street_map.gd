@@ -14,6 +14,12 @@ const BOX_SIZE := Vector2(330, 236)
 const WAY_WIDTH_M := 9.0
 const WAY_END_M := 11.0
 const GROUND_CAR := Vector2(296, 912)
+## Police cars: size on the map, m, and how far from the player one can be drawn;
+## further away it waits at the edge.
+const DOT_M := 10.0
+const DOT_REACH_M := 92.0
+const RING_M := 7.0
+const RING_STEPS := 40
 ## The name shows while the car is on the street or just beside it.
 const NAME_REACH_M := 5.0
 
@@ -31,6 +37,10 @@ var _way: MeshInstance2D
 var _way_material: ShaderMaterial
 var _overlay: Control
 var _name := ""
+var _police: Array[Node3D] = []
+var _dots: Array[MeshInstance2D] = []
+var _ring: MeshInstance2D
+var _ring_radius := 0.0
 
 
 func setup(id: String, streets: Array, blocks: Array, raise: float) -> void:
@@ -54,11 +64,13 @@ func setup(id: String, streets: Array, blocks: Array, raise: float) -> void:
 	_way = MeshInstance2D.new()
 	_way.material = _way_material
 	add_child(_way)
+	_dots.clear()
+	_police.clear()
+	_ring_radius = 0.0
+	_ring = _add_mark(Color(Vao.PRIMARY, 0.75))
 	# The meshes are placed by their shader, so their own bounds say nothing.
-	for piece: MeshInstance2D in [_roads, _way]:
-		RenderingServer.canvas_item_set_custom_rect(
-			piece.get_canvas_item(), true, Rect2(Vector2.ZERO, Vao.FRAME)
-		)
+	for piece: MeshInstance2D in [_roads, _way, _ring]:
+		_never_cull(piece)
 	_overlay = Vao.layer(self, _paint_overlay)
 	if style == "cup":
 		_add_pod(true)
@@ -72,6 +84,42 @@ func show_way(points: PackedVector2Array, color: Color) -> void:
 		_way_material.set_shader_parameter("main_color", color)
 
 
+## Police cars, and the circle where they are looking, in world metres; no
+## circle without a radius.
+func show_police(cars: Array, center: Vector2, radius: float) -> void:
+	_police.assign(cars)
+	while _dots.size() < cars.size():
+		var dot := _add_mark(Vao.DANGER)
+		dot.mesh = StreetMesh.build_way([Vector2.ZERO, Vector2(0.1, 0)], 0.1, DOT_M)
+		_never_cull(dot)
+		_dots.append(dot)
+	_ring.visible = radius > 0.0
+	if not _ring.visible or absf(radius - _ring_radius) < 1.0:
+		return
+	_ring_radius = radius
+	var line := PackedVector2Array()
+	for i in RING_STEPS + 1:
+		line.append(center + Vector2.from_angle(TAU * i / RING_STEPS) * radius)
+	_ring.mesh = StreetMesh.build_way(line, RING_M, RING_M * 0.5)
+
+
+func _add_mark(color: Color) -> MeshInstance2D:
+	var mark := MeshInstance2D.new()
+	mark.material = _material.duplicate()
+	(mark.material as ShaderMaterial).set_shader_parameter("main_color", color)
+	mark.visible = false
+	add_child(mark)
+	# Under the arrow of the player and the glass.
+	move_child(mark, _way.get_index() + 1)
+	return mark
+
+
+func _never_cull(piece: MeshInstance2D) -> void:
+	RenderingServer.canvas_item_set_custom_rect(
+		piece.get_canvas_item(), true, Rect2(Vector2.ZERO, Vao.FRAME)
+	)
+
+
 ## The streets as they are drawn here, for bigger maps.
 func streets_mesh() -> Mesh:
 	return _roads.mesh
@@ -83,9 +131,18 @@ func follow(car: Node3D) -> void:
 	var pose := car.get_global_transform_interpolated()
 	var at := Vector2(pose.origin.x, pose.origin.z)
 	var ahead := -pose.basis.z
-	for material: ShaderMaterial in [_material, _way_material]:
+	var yaw := atan2(-ahead.x, -ahead.z)
+	for material: ShaderMaterial in [_material, _way_material, _ring.material]:
 		material.set_shader_parameter("car", at)
-		material.set_shader_parameter("yaw", atan2(-ahead.x, -ahead.z))
+		material.set_shader_parameter("yaw", yaw)
+	for i in _dots.size():
+		_dots[i].visible = i < _police.size() and is_instance_valid(_police[i])
+		if _dots[i].visible:
+			var place := _police[i].get_global_transform_interpolated().origin
+			var gap := (Vector2(place.x, place.z) - at).limit_length(DOT_REACH_M)
+			var material := _dots[i].material as ShaderMaterial
+			material.set_shader_parameter("car", -gap)
+			material.set_shader_parameter("yaw", yaw)
 	var street := street_at(at)
 	if street != _name:
 		_name = street

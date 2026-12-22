@@ -65,6 +65,7 @@ var _drift := 1.0
 @onready var traffic: Node3D = $Traffic
 @onready var _lights: Node3D = $StreetLights
 @onready var _beams: Node3D = $CarBeams
+@onready var _patrol: Node3D = $Patrol
 @onready var _rain: GPUParticles3D = $Rain
 @onready var _rain_sound: Node = $RainSound
 @onready var _sun: DirectionalLight3D = $Sun
@@ -100,6 +101,7 @@ func _ready() -> void:
 	world.call("follow", car)
 	world.call("strikes", car)
 	traffic.call("follow", car)
+	_patrol.call("open", world, traffic)
 	car.connect("damaged", _on_crash)
 
 
@@ -128,6 +130,7 @@ func restart() -> void:
 	world.call("load_around", _start.origin)
 	place_car(_start)
 	traffic.call("reset")
+	_patrol.call("reset")
 
 
 ## Hides the streets for a moment, while something big changes. The curtain
@@ -302,6 +305,7 @@ func _show_sky(sky: Dictionary) -> void:
 	world.call("set_weather_grip", sky["grip"])
 	_lights.set("strength", lamps)
 	_beams.set("lit", dark > LAMPS_ON.x)
+	_patrol.call("set_look", dark > LAMPS_ON.x, wet, sky["grip"])
 	traffic.set("lights_on", dark > LAMPS_ON.x)
 	traffic_cars.set_look(dark, wet)
 	people.set_look(dark, wet)

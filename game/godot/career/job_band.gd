@@ -1,5 +1,5 @@
-# The strip at the top of the screen: where to go, how far and how long, or who
-# is ahead in a race. Also the countdown in the middle.
+# The strip at the top of the screen: where to go, how far and how long, who is
+# ahead in a race or how the police is doing. Also the countdown in the middle.
 extends CanvasLayer
 
 const Vao := preload("res://shared/ui/vao.gd")
@@ -13,8 +13,16 @@ const LOSS_S := 0.7
 const LOSS_DRAIN := 0.5
 const LOSS_FROM := 0.03
 
+## Frame pixels to come down, to leave the top edge to another strip.
+var drop := 0.0:
+	set(value):
+		drop = value
+		if _strip != null:
+			_fit()
+
 ## What is shown: {verb, place, big, small, tone, big_tone, condition, alert}.
-## `condition` is negative without delicate cargo.
+## `condition` fills the bar and is negative for none; the bar is about the cargo
+## unless `bar_label` and `bar_tone` say something else.
 var _shown := {}
 var _count := ""
 var _count_left := 0.0
@@ -45,7 +53,8 @@ func present(content: Dictionary) -> void:
 	_strip.visible = true
 	if content == _shown:
 		return
-	_watch_cargo(_shown.get("condition", -1.0), content.get("condition", -1.0))
+	if not content.has("bar_label"):
+		_watch_cargo(_shown.get("condition", -1.0), content.get("condition", -1.0))
 	_shown = content
 	_strip.queue_redraw()
 
@@ -92,7 +101,7 @@ func _fit() -> void:
 	Vao.fit(_strip)
 	Vao.fit(_middle)
 	# The strip hangs from the top edge at any window shape.
-	_strip.position.y = 0.0
+	_strip.position.y = drop * _strip.scale.y
 
 
 func _paint(on: Control) -> void:
@@ -116,7 +125,9 @@ func _paint(on: Control) -> void:
 	Vao.text(on, _shown["small"], Vector2(right - 8, AT.y + 86), 26, Vao.MUTED, align)
 	var alert: String = _shown.get("alert", "")
 	if not alert.is_empty():
-		var middle := AT + Vector2(SIZE.x * 0.5, SIZE.y + 66)
+		# Below the bar, when there is one.
+		var under := 66.0 if float(_shown.get("condition", -1.0)) < 0.0 else 98.0
+		var middle := AT + Vector2(SIZE.x * 0.5, SIZE.y + under)
 		Vao.text(on, alert, middle, 36, Vao.INK, HORIZONTAL_ALIGNMENT_CENTER, 0.9)
 	var condition: float = _shown.get("condition", -1.0)
 	if condition >= 0.0:
@@ -127,10 +138,10 @@ func _paint_condition(on: Control, condition: float) -> void:
 	var at := AT + Vector2(-20, SIZE.y + 14)
 	const LONG := 300.0
 	Vao.plate(on, at, Vector2(LONG + 130.0, 38), Color(Vao.NIGHT, 0.86))
-	Vao.text(on, Texts.CARGO, at + Vector2(24, 28), 24, Vao.MUTED)
+	Vao.text(on, _shown.get("bar_label", Texts.CARGO), at + Vector2(24, 28), 24, Vao.MUTED)
 	var from := at + Vector2(112, 12)
 	Vao.plate(on, from, Vector2(LONG, 14), Color(Vao.INK, 0.16))
-	var tone := Vao.PRIMARY if condition > 0.5 else Vao.DANGER
+	var tone: Color = _shown.get("bar_tone", Vao.PRIMARY if condition > 0.5 else Vao.DANGER)
 	if _before > condition:
 		Vao.plate(on, from, Vector2(LONG * _before, 14), Vao.INK)
 	if condition > 0.02:

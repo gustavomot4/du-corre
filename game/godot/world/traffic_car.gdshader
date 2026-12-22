@@ -8,6 +8,8 @@
 // from the front left corner (dc_traffic::Wreck).
 shader_type spatial;
 
+#include "res://police/livery.gdshaderinc"
+
 uniform vec4 ends;
 uniform vec4 cabin;
 uniform vec4 posts;
@@ -16,11 +18,13 @@ uniform vec4 head;
 uniform vec4 tail;
 uniform vec2 arch;
 uniform float half_width = 0.84;
-// Hatch, sedan, van, pickup and bus, as in SHAPES; -1 is a taxi.
+// Hatch, sedan, van, pickup and bus, as in SHAPES; -1 is a taxi and 5 a police
+// patrol.
 uniform int style = 0;
 uniform float night = 1.0;
 uniform float wet = 0.5;
 uniform sampler2D signs : filter_linear_mipmap_anisotropic, hint_default_black;
+uniform sampler2D stencil : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_black;
 
 varying vec3 at;
 varying vec3 way;
@@ -38,6 +42,7 @@ varying flat float nose;
 varying float facing;
 
 const int BUS = 4;
+const int PATROL = 5;
 // How far the deepest dent goes into an end and into a side, and how much of
 // the car behind it folds, in metres.
 const float END_DEEP = 0.42;
@@ -176,6 +181,16 @@ void fragment() {
 		color = mix(vec3(0.014), vec3(0.34, 0.35, 0.36) * (1.0 - 0.9 * hole), rim);
 		rough = mix(0.88, 0.4, rim);
 		metal = 0.5 * rim;
+	} else if (part < 0.15) {
+		// The bar on the roof of a patrol: on its rounds one side and then the
+		// other lights up slowly. In a hurry it is another car (police/).
+		float turn = sin(TIME * 3.4 + chance * 6.2832);
+		float level = smoothstep(-0.2, 0.8, at.x < 0.0 ? turn : -turn);
+		vec3 lens = at.x < 0.0 ? vec3(1.0, 0.006, 0.03) : vec3(0.008, 0.14, 1.0);
+		float rib = cover(min(abs(side - 0.11), abs(side - 0.40)) - 0.008) + cover(side - 0.10);
+		color = mix(lens * 0.35, vec3(0.02), min(rib, 1.0));
+		glow = lens * (1.0 - min(rib, 1.0)) * (0.15 + 3.4 * level) * mix(0.6, 1.0, night);
+		rough = 0.18;
 	} else if (part < 0.3) {
 		// The box on the roof of a taxi.
 		vec2 uv = vec2(mark.z * (n.z > 0.0 ? 1.0 : -1.0), mark.y);
@@ -206,6 +221,9 @@ void fragment() {
 			behind = 1.0 - ahead;
 		}
 		vec3 plastic = vec3(0.022);
+		if (style == PATROL) {
+			color = patrol_paint(at, n, stencil);
+		}
 		// Older ones have bare bumpers, a sill and a strip along the doors.
 		float bare = step(0.45, chance);
 		float low = bus ? 0.62 : mix(0.30, 0.52, bare * max(ahead, behind));

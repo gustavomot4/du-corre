@@ -232,6 +232,16 @@ jobs:
           grep -q '^OK: ' sidewalk.log || { echo "sidewalk test did not print OK"; exit 1; }
           exit "$status"
 
+      # The police on that map: called, ticket handed over, lost, and a patrol that
+      # minds the wrong side of the road.
+      - name: Police test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/police.log" --script res://tests/police.gd -- "map=res://../../generated/world/toy" || status=$?
+          cat police.log
+          grep -q '^OK: ' police.log || { echo "police test did not print OK"; exit 1; }
+          exit "$status"
+
       # Crashes: the car bends, breaks, is remembered and gets repaired.
       - name: Damage test
         run: |

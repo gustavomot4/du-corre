@@ -17,6 +17,8 @@ const LIST_AT := Vector2(96, 196)
 var extra_commands: Array = []
 ## The car being driven, to come back to the same spot from the garage.
 var car: Node3D
+## Says why the garage is closed now, or nothing when it is open.
+var garage_shut := Callable()
 
 var _panel: Control
 var _lists: Dictionary[String, MenuList] = {}
@@ -34,7 +36,7 @@ func _ready() -> void:
 	# Tools that borrow the HUD do not carry the other scenes along.
 	var whole_game := Trip.can_open(Trip.GARAGE)
 	if whole_game:
-		main.add_action("GARAGEM", func() -> void: Trip.to_garage(get_tree(), car))
+		main.add_action("GARAGEM", _go_to_garage)
 	main.add_action("AJUSTES", _show.bind("settings"))
 	main.add_action("COMANDOS", _show.bind("commands"))
 	if whole_game:
@@ -60,6 +62,15 @@ func _input(event: InputEvent) -> void:
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+func _go_to_garage() -> void:
+	var why: String = garage_shut.call() if garage_shut.is_valid() else ""
+	if why.is_empty():
+		Trip.to_garage(get_tree(), car)
+	else:
+		close()
+		get_parent().call("notify", why)
 
 
 func open() -> void:

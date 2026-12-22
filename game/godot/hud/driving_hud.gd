@@ -39,6 +39,8 @@ var _blocks: Array = []
 var _finder := Callable()
 var _way := PackedVector2Array()
 var _way_color := Vao.PRIMARY
+## What show_police() was given last.
+var _police := [[], Vector2.ZERO, 0.0]
 var _notice_text := ""
 var _notice_left := 0.0
 var _notice: Control
@@ -97,6 +99,14 @@ func show_way(points: PackedVector2Array, color := Vao.PRIMARY) -> void:
 		map.show_way(points, color)
 
 
+## Police cars on the map and the circle where they are looking, m; no circle
+## without a radius.
+func show_police(cars: Array, center: Vector2, radius: float) -> void:
+	_police = [cars, center, radius]
+	if map != null:
+		map.show_police(cars, center, radius)
+
+
 ## Short line at the top left that fades on its own.
 func notify(message: String) -> void:
 	_notice_text = message
@@ -121,6 +131,7 @@ func _rebuild() -> void:
 		map.finder = _finder
 		map.setup(_settings.call("value", GameSettings.MAP), _streets, _blocks, gauge.map_lift)
 		map.show_way(_way, _way_color)
+		map.show_police(_police[0], _police[1], _police[2])
 	# The gauge may shade the whole lower edge, so the map goes on top of it.
 	for piece: Control in [gauge, map]:
 		if piece != null:

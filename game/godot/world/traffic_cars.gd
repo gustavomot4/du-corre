@@ -1,18 +1,25 @@
-# Builds the light cars that fill the streets: hatch, sedan, van, pickup, taxi
-# and bus, all invented. A body is a skin stretched over cross-sections along
+# Builds the light cars that fill the streets: hatch, sedan, van, pickup, taxi,
+# bus and police patrol, all invented. A body is a skin stretched over cross-sections along
 # the car; windows, lamps, seams and plates are drawn by traffic_car.gdshader,
 # so each one costs little more than a thousand triangles. The measures come
 # from DcTraffic.kinds().
 extends RefCounted
 
 const Signs := preload("res://world/traffic_signs.gd")
+const Stencil := preload("res://police/stencil.gd")
 ## What a triangle belongs to, in COLOR.a for the shader.
 const BODY := 1.0
 const CAP := 0.85
 const WHEEL := 0.6
 const INSIDE := 0.4
 const SIGN := 0.2
+const BAR := 0.1
 const WHEEL_SIDES := 14
+
+## Kinds that borrow the shape of another, and the `style` of the shader for
+## those that are painted in their own way.
+const SHAPED_AS := {"taxi": "sedan", "patrol": "hatch"}
+const STYLES := {"taxi": -1, "patrol": 5}
 
 ## Per kind: `skin` has [z, underside, belt, roof, width share] from the front
 ## to the rear bumper, where roof == belt means bonnet, boot or bed. `cabin` is
@@ -223,7 +230,7 @@ func _sheet(tool: SurfaceTool, tint: Color) -> void:
 
 func _car(kind: Dictionary) -> Mesh:
 	var label: String = kind["name"]
-	var shape: Dictionary = SHAPES["sedan" if label == "taxi" else label]
+	var shape: Dictionary = SHAPES[SHAPED_AS.get(label, label)]
 	var half: float = kind["half_width"]
 	var axle: float = kind["axles"] * 0.5
 	var big := label == "bus"
@@ -259,12 +266,17 @@ func _car(kind: Dictionary) -> Mesh:
 			)
 	if label == "taxi":
 		_block(tool, Vector3(0, 1.475, 0.42), Vector3(0.62, 0.15, 0.16), SIGN)
+	if label == "patrol":
+		_block(tool, Vector3(0, 1.455, 0.45), Vector3(1.16, 0.035, 0.26), INSIDE)
+		_block(tool, Vector3(0, 1.515, 0.45), Vector3(1.16, 0.085, 0.23), BAR)
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://world/traffic_car.gdshader")
 	material.set_shader_parameter("ends", Vector4(front, rear, -axle, axle))
 	material.set_shader_parameter("arch", Vector2(radius, radius + (0.07 if big else 0.045)))
 	material.set_shader_parameter("half_width", half)
-	material.set_shader_parameter("style", SHAPES.keys().find(label))
+	material.set_shader_parameter("style", STYLES.get(label, SHAPES.keys().find(label)))
+	if label == "patrol":
+		material.set_shader_parameter("stencil", Stencil.texture())
 	for key: String in ["cabin", "posts", "glass", "head", "tail"]:
 		material.set_shader_parameter(key, shape[key])
 	_materials.append(material)

@@ -9,6 +9,7 @@ const TITLES := {
 	GameSettings.SIZE: "TAMANHO",
 	GameSettings.VOLUME: "VOLUME",
 	GameSettings.DAMAGE: "DANO",
+	GameSettings.POLICE: "POLÍCIA",
 }
 const NAMES := {
 	GameSettings.SPEEDOMETER: {"cup": "COPO", "blade": "LÂMINA", "closing": "CERCO"},
@@ -17,6 +18,7 @@ const NAMES := {
 	GameSettings.VOLUME:
 	{"0": "MUDO", "20": "20 %", "40": "40 %", "60": "60 %", "80": "80 %", "100": "100 %"},
 	GameSettings.DAMAGE: {"full": "COMPLETO", "looks": "SÓ NA LATA", "off": "DESLIGADO"},
+	GameSettings.POLICE: {"on": "NA RUA", "off": "DE FOLGA"},
 }
 
 

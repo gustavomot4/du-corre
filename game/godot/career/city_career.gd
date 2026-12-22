@@ -15,6 +15,7 @@ const Pager := preload("res://career/pager.gd")
 const ResultCard := preload("res://career/result_card.gd")
 const Rival := preload("res://career/rival.gd")
 const Trip := preload("res://shared/trip.gd")
+const PoliceTexts := preload("res://police/police_texts.gd")
 
 const REFRESH_S := 0.1
 ## The way is worked out again after this long, if the car moved this far, m.
@@ -28,6 +29,8 @@ const LEAVE_S := 16.0
 const LIFT_M := 0.15
 ## Side by side: nobody is ahead yet, m.
 const EVEN_M := 2.0
+## How far the strip comes down while the police has the top of the screen.
+const UNDER_POLICE := 178.0
 
 ## Off while the title screen is up.
 var driving := true
@@ -53,6 +56,7 @@ var _cues: Cues
 @onready var _world: Node3D = _city.get_node("World")
 @onready var _traffic: Node3D = _city.get_node("Traffic")
 @onready var _hud: CanvasLayer = _city.get_node("Hud")
+@onready var _patrol: Node3D = _city.get_node("Patrol")
 
 
 func _ready() -> void:
@@ -72,6 +76,8 @@ func _ready() -> void:
 	add_child(_pager)
 	_cues = Cues.new()
 	add_child(_cues)
+	_patrol.connect("chased", func(on: bool) -> void: _band.drop = UNDER_POLICE if on else 0.0)
+	_hud.get_node("PauseMenu").set("garage_shut", _why_not_now)
 	enter()
 
 
@@ -104,10 +110,18 @@ func is_racing() -> bool:
 func open_pager() -> void:
 	if _life == null or is_racing() or bool(_city.call("is_covered")):
 		return
+	if not _why_not_now().is_empty():
+		_hud.call("notify", _why_not_now())
+		return
 	# With a result still on screen the sky may be a job behind the clock.
 	_follow_clock()
 	_cues.cue("pager")
 	_pager.open()
+
+
+# Nobody does business with a siren behind them.
+func _why_not_now() -> String:
+	return PoliceTexts.BUSY if bool(_patrol.call("is_after_player")) else ""
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -254,7 +268,8 @@ func _take_race(index: int) -> void:
 
 
 func _meet() -> void:
-	if bool(_life.call("is_at_start", _car)):
+	var wait := _why_not_now()
+	if wait.is_empty() and bool(_life.call("is_at_start", _car)):
 		_line_up()
 		return
 	if _refresh > 0.0:
@@ -269,7 +284,7 @@ func _meet() -> void:
 		"big": _money(race["stake_cents"]),
 		"small": _metres(),
 		"tone": Vao.DANGER,
-		"alert": Texts.STOP_HERE if _away(race["start"]) < NEAR_STOP_M else "",
+		"alert": wait if _away(race["start"]) >= NEAR_STOP_M or wait else Texts.STOP_HERE,
 	}
 	_band.present(content)
 
@@ -280,6 +295,7 @@ func _line_up() -> void:
 	_marker.visible = false
 	_band.clear()
 	_traffic.call("close_streets", true)
+	_patrol.set("off_duty", true)
 	_car.global_transform = (race["grid"] as Transform3D).translated(Vector3.UP * (LIFT_M - 0.5))
 	_car.call("reset_car")
 	_car.call("hold", true)
@@ -354,6 +370,9 @@ func _settle(news: String) -> void:
 	_rival = null
 	_car.collision_layer = Rival.GROUND_LAYER
 	_traffic.call("close_streets", false)
+	_patrol.set("off_duty", false)
+	if bool(_life.call("told_on")):
+		_patrol.call("tell_on", "racing")
 	_rest()
 	_cues.cue("paid" if won else "lost")
 	var title := Texts.WON if won else Texts.LOST
