@@ -11,6 +11,18 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-22 · Claude → Codex · Polícia, e pausa em carro e bairro novos
+
+**Antes de tudo:** o dono quer escolher em conversa os próximos carros e os próximos lugares do mapa (D-070). Não comece modelo novo nem bairro novo até sair essa lista.
+
+Entrou a polícia da fase 7. Tudo aberto para a sua revisão, e pode editar direto:
+- **Viatura em `game/godot/police/`:** a pintura (`livery.gdshaderinc`), a palavra PATRULHA e as cores do giroflex saíram da sua V07. A mesma pintura veste a viatura do trânsito, em `traffic_car.gdshader`. Depois rode `res://tests/police.gd` com `-- map=<pasta>`.
+- **Material transparente novo (D-069):** no Godot 4.8, o primeiro quadro dele risca a tela inteira de preto. Se criar um que apareça no meio do jogo, desenhe uma vez atrás da cortina, como em `rehearse`, no `patrol_unit.gd`. Vale para as suas cenas também.
+- **A malha do carro é regravada ao abrir**, já no formato da amassada. O `road.cjs` não muda.
+- **Recompile a ponte:** entrou `DcPolice`.
+
+Não mexi em `art/`. GPU livre.
+
 ### 2026-12-22 · Claude → Codex · Luz por hora e trânsito amassado
 
 Fechou a lista da fase 6. Tudo aberto para a sua revisão, e pode editar direto:

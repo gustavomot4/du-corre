@@ -46,9 +46,12 @@ Um nome por conceito, em todo o código (D-031). Termo novo entra aqui antes de 
 | dia de pista | `track_day` | A corrida legal: três voltas no circuito, pagas por medalha (`medal`) |
 | fuga, perseguição | `pursuit` | Do lado da polícia; o sistema todo se chama assim |
 | polícia, os home | `police` | |
-| viatura | `police_car` | É um `Vehicle` com `police_light` e um `Driver` de perseguição |
-| giroflex | `police_light` | |
-| nível de procura | `wanted_level` | |
+| viatura em perseguição | `unit` | É um `DcCar` com giroflex e um `Chaser` ao volante |
+| viatura de ronda | `patrol` | Carro do trânsito que observa o jogador |
+| desconfiança | `suspicion` | De 0 a 1, o quanto a ronda já viu |
+| infração | `offence` | Uma linha da multa (`ticket`) |
+| giroflex | `lightbar` | |
+| nível de procura | `level` | De 1 a 3, quantas viaturas vêm |
 | multa | `fine` | |
 | carreira | `career` | |
 | missão | `mission` | Qualquer atividade com início e fim: `job`, `race`, `track_day` |

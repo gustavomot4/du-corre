@@ -13,8 +13,8 @@ Cada fase termina em algo jogável ou verificável. Só se passa para a próxima
 | **4. Interior** (em teste) | Interior dos carros gerado por código, câmera de dentro do carro, painel funcionando (velocímetro, conta-giros) | Dá para dirigir a Paulista só pela visão de dentro |
 | **5. Carreira** (em teste) | Dinheiro, reputação, entregas, rachas e corridas legais, salvamento com migração | Um ciclo completo: entregar, ganhar, comprar peça, vencer um racha |
 | **6. Cidade viva** (em teste) | Trânsito, dia e noite, garoa e chuva, dano visual e mecânico, objetos destrutíveis | A Paulista parece habitada e reage ao jogador |
-| **7. Expansão** | Polícia e perseguições, mais bairros, mais carros e marcas fictícias | Contínua |
+| **7. Expansão** (em andamento) | Polícia e perseguições, mais bairros, mais carros e marcas fictícias | Contínua |
 
-As fases 1 e 2 fecharam em 22/12/2026, com as [medidas](decisoes.md) na D-049. O trânsito, a noite e a garoa da fase 6 já entraram na fase 2. O dano, os objetos que voam, a luz por hora e o trânsito que amassa e reage entraram em 22/12 (D-059 a D-065). Com isso a fase 6 tem tudo da lista e espera a prova do dono.
+As fases 1 e 2 fecharam em 22/12/2026, com as [medidas](decisoes.md) na D-049. O trânsito, a noite e a garoa da fase 6 já entraram na fase 2. O dano, os objetos que voam, a luz por hora e o trânsito que amassa e reage entraram em 22/12 (D-059 a D-065). Com isso a fase 6 tem tudo da lista e espera a prova do dono. Na fase 7, a polícia entrou em 22/12 (D-066 a D-068). O segundo carro, a compra e o segundo bairro esperam a conversa com o dono sobre quais carros e quais lugares (D-070).
 
 O interior (fase 4) vem logo depois da garagem, como o usuário pediu, e antes da carreira.

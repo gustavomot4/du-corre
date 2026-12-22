@@ -4,12 +4,22 @@
 
 ## Estado atual (2026-12-22)
 
-- **Fases 1 e 2 prontas (D-049), fases 3 a 6 em teste, fase 7 em andamento.** O carro amassa, quebra e se conserta na garagem, os objetos da calçada voam, o trânsito amassa e reage, e a luz segue a hora (D-059 a D-065). O jogo abre na [tela inicial](../game/godot/menu/title.tscn), sobre a Paulista gerada do OpenStreetMap, com trânsito e pedestres. A [garagem](../game/godot/garage/garage.tscn) troca peças e pintura. A câmera de dentro (tecla C, última vista) mostra o interior do carro. A [carreira](../game/godot/career/city_career.gd) é o modo padrão: entregas, rachas, dia de pista e peças pagas (D-056 a D-058). Falta o dono provar a garagem, o interior e a carreira. No laboratório, as versões V05 a V08 aguardam avaliação visual. A malha leve da V08 já está no jogo (D-044). A biblioteca V05.1 está pronta.
+- **Fases 1 e 2 prontas (D-049), fases 3 a 6 em teste, fase 7 em andamento.** O carro amassa, quebra e se conserta na garagem, os objetos da calçada voam, o trânsito amassa e reage, e a luz segue a hora (D-059 a D-065). A polícia persegue, multa e perde quem foge (D-066 a D-068). **Carro novo e bairro novo só depois da conversa com o dono (D-070).** O jogo abre na [tela inicial](../game/godot/menu/title.tscn), sobre a Paulista gerada do OpenStreetMap, com trânsito e pedestres. A [garagem](../game/godot/garage/garage.tscn) troca peças e pintura. A câmera de dentro (tecla C, última vista) mostra o interior do carro. A [carreira](../game/godot/career/city_career.gd) é o modo padrão: entregas, rachas, dia de pista e peças pagas (D-056 a D-058). Falta o dono provar a garagem, o interior e a carreira. No laboratório, as versões V05 a V08 aguardam avaliação visual. A malha leve da V08 já está no jogo (D-044). A biblioteca V05.1 está pronta.
 - **Repositório:** público no GitHub (D-025). Imagens de estudo dos carros em `art/cars/` ficam fora do git: são saída de script.
 - **Pasta:** `C:\Users\gusta\Desktop\game`, local, fora do OneDrive (D-024). Repositório git ligado a https://github.com/gustavomot4/du-corre (público, ramo `main`).
 - **Existe:** o cérebro (`docs/`), `AGENTS.md`, `.claude/CLAUDE.md`, `README.md`, `LICENSE` (GPL-3.0), `.gitignore`, o protótipo web do hatch em `art/cars/hatch-web/`, o jogo em `game/crates/` e `game/godot/`, a bancada em `tools/visual-bench/` e o laboratório em `art/lab/`.
 
 ## Última sessão
+
+- **Claude · Polícia, 22/12 (noite).** Começo da fase 7.
+  - **Regras (D-066, D-067):** crate [dc-police](../game/crates/dc-police/). A viatura do trânsito desconfia do que vê, a perseguição tem três níveis, a multa leva no máximo metade do dinheiro e fugir rende 4 de respeito por nível. Do segundo racha em diante, há 40 % de chance de alguém chamar.
+  - **Viatura (D-068):** um `DcCar` com o `Chaser` ao volante. A primeira chega por trás, na velocidade do jogador. A pintura e as luzes partem da V07 do Codex.
+  - **Corrigido no caminho (D-069):** a tela piscava preta por até quatro quadros na primeira batida, defeito que já estava publicado, e na chegada da viatura. A causa é o primeiro desenho de um material transparente. Agora isso acontece atrás da cortina.
+  - **Custo em 1080p, noite com chuva, ensaio curto:** 6,1 ms por quadro sem viatura e 7,0 ms com três na tela. Montar as três leva uns 0,2 s na abertura.
+  - **Testes:** [police.gd](../game/godot/tests/police.gd) novo, também no CI. Passou no mapa inventado e na Paulista real, com todos os outros do Godot, os de Rust e as seis cenas da avenida. Fugas do piloto automático na Paulista: parado ou lento, preso em 10 a 35 s. Rápido em linha reta, a viatura fica para trás.
+  - **Referências (D-042):** VDrift `b4338c00ae84`, `src/ai/ai_car_standard.cpp`, GPL-3.0-or-later, só lido. Nenhum projeto do catálogo tem perseguição em rua com trânsito, por isso o motorista é próprio. Nenhum código copiado.
+  - **Limites:** ninguém ouviu a sirene nem fugiu com controle na mão. No meio de um engarrafamento a viatura pode levar uns segundos para se soltar. Com três viaturas juntas só houve ensaio montado, não uma perseguição inteira de nível 3.
+  - **Próximo passo:** conversar com o dono sobre os próximos carros e lugares (D-070) e ouvir o que ele achou da perseguição. Os números de dificuldade ficam no topo de `pursuit.rs`, `watch.rs` e `chaser.rs`.
 
 - **Claude · Luz por hora, trânsito que amassa e carga que sofre, 22/12 (noite).** Fecha a lista da fase 6.
   - **Luz (D-062):** sol, céu, sombras e postes calculados pela hora da carreira, em [daylight.gd](../game/godot/world/daylight.gd). O céu desliza por 26 s depois de cada trabalho. Enquanto desliza, o quadro custa 7,2 ms em 1080p, contra 4,8 ms parado (ensaio curto).

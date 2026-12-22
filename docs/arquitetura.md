@@ -1,6 +1,6 @@
 # Arquitetura
 
-> Em código: `dc-core`, `dc-vehicle`, `dc-audio`, `dc-world`, `dc-traffic`, `dc-tuning`, `dc-career`, `dc-bridge` e a ferramenta `osm-import`.
+> Em código: `dc-core`, `dc-vehicle`, `dc-audio`, `dc-world`, `dc-traffic`, `dc-police`, `dc-tuning`, `dc-career`, `dc-bridge` e a ferramenta `osm-import`.
 
 ## Visão geral em camadas
 
@@ -38,7 +38,7 @@ Um site roda em vários servidores que conversam pela rede. O jogo é um program
 
 A meta é escrever pouco código e mudar as coisas num lugar só (D-030). Três regras:
 
-1. **Composição em vez de herança.** Há um `Vehicle` só. O carro do jogador, o do trânsito e a viatura são o mesmo carro com outro `Driver` (entrada do jogador, IA de trânsito, IA de perseguição) e outros acessórios (`police_light`). Uma correção na física vale para todos.
+1. **Composição em vez de herança.** Há um `Vehicle` só. O carro do jogador, o do trânsito e a viatura são o mesmo carro com outro `Driver` (entrada do jogador, IA de trânsito, IA de perseguição) e outros acessórios (giroflex e sirene). Uma correção na física vale para todos.
 2. **Dados em vez de código.** Carro, peça, marca, missão e corrida são TOML em `game/data/`. Peça nova não exige programar. O carro final é sempre o chassi mais as peças, pela mesma fórmula.
 3. **Catálogo.** O que pode ser reusado entra em [componentes.md](componentes.md). Antes de criar, procure lá; na terceira repetição, vira componente.
 
@@ -66,6 +66,7 @@ Versões fixadas (D-039): Rust 1.100.1 em `game/rust-toolchain.toml`, edição 2
 | `dc-career` | Dinheiro, respeito, entregas, rachas, dia de pista, relógio e salvamento | `dc-tuning`, `dc-world` |
 | `dc-audio` | Som do carro calculado por código | — |
 | `dc-traffic` | Faixas, motoristas, vagas e pedestres | `dc-world` |
+| `dc-police` | Desconfiança, perseguição, multa, de onde vem a viatura e quem a dirige | `dc-vehicle`, `dc-world` |
 | `dc-world` | Formato dos blocos do mapa, grafo de ruas, regras de carregamento, luz dos postes | — |
 | `dc-bridge` | Única crate que usa `godot` (gdext). Expõe nós como `DcCar`, `DcWorld`, `DcTraffic` e o `DcGarage` | todas |
 | `tools/osm-import` | OpenStreetMap + relevo → blocos do mapa | `dc-world` |
@@ -150,6 +151,15 @@ Como está na fase 1: o raio de cada roda sai do topo do curso da suspensão; a 
 - **O relógio só anda com trabalho feito** (D-057). A luz acompanha: o [daylight.gd](../game/godot/world/daylight.gd) calcula sol, céu e sombra pela hora, e o céu desliza por 26 s depois de cada trabalho (D-062). Só dormir e a largada de um racha usam a cortina.
 - **O rival é outro `DcCar`**, com as peças da ficha dele e o piloto automático com pressa. O chão só é sólido perto do jogador. Longe dali o rival desliza pela rota na velocidade planejada (`glide`) e volta à física quando há chão.
 - **Salvamento:** `user://career.toml` guarda dinheiro, respeito, relógio, peças compradas e a montagem do carro, com número de versão e uma lista de migrações. A gravação passa por um arquivo temporário, e um arquivo ilegível é posto de lado, nunca apagado.
+
+## Polícia
+
+- **As regras ficam em `dc-police`**, sem Godot. `Watch` soma o que a viatura viu, `Pursuit` passa por calma, perseguição e busca, e `Tally` vira a multa. Quem cobra e quem dá respeito é a `dc-career` (D-066, D-067).
+- **O trânsito diz se houve infração.** `Traffic::judge` compara o carro com a faixa, o limite da rua e o semáforo. A polícia não relê o mapa.
+- **O `DcPolice` da ponte é olho e perna.** Lança os raios que dizem quem vê quem, escolhe de onde a próxima viatura sai (`Posts`), calcula os caminhos e avisa a cena pelo sinal `news`.
+- **Quem dirige é o `Chaser`**, outro `Driver`. Longe, segue as ruas ou o rastro deixado pelo jogador. Perto, mira o lugar do seu papel: atrás, ao lado ou à frente. Nove sensores de distância mostram para onde há espaço, e a meia-volta com velocidade sai no freio de mão.
+- **A cena cuida do resto** em `game/godot/police/`: pintura, giroflex, sirene, aviso, faixa do topo e multa.
+- **As viaturas ficam prontas e guardadas** debaixo do mapa. Montar as três leva uns 0,2 s, atrás da cortina, onde também são desenhadas pela primeira vez (D-069).
 
 ## Mundo e carregamento em blocos
 
