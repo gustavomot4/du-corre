@@ -269,6 +269,10 @@ void fragment() {
 		glow += mix(board * boxed * 0.85, letter * mix(2.2, 0.95, boxed), marks) * bright;
 	} else if (kind == PAINTED) {
 		wall = paint(data.r) * (0.80 + 0.28 * stain);
+		// The joints of the formwork show through the paint.
+		float close = 1.0 - smoothstep(14.0, 45.0, distance_m);
+		wall *= 1.0 - 0.22 * close * step(fract(UV.y / 1.22), 0.012) - 0.10 * close * step(fract(UV.x / 0.31), 0.05);
+		wall *= 0.94 + 0.1 * mix(0.5, noise(UV * 9.0), close);
 		shine = 0.6;
 		// Flood lights at the foot pick the coloured ones out of the skyline.
 		float vivid = max(wall.r, max(wall.g, wall.b)) - min(wall.r, min(wall.g, wall.b));
