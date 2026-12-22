@@ -7,12 +7,20 @@ const Texts := preload("res://career/career_texts.gd")
 const AT := Vector2(500, 40)
 const SIZE := Vector2(920, 100)
 const COUNT_S := 0.95
+## What a crash just took from the cargo stays on the bar this long, s, and then
+## drains at this rate.
+const LOSS_S := 0.7
+const LOSS_DRAIN := 0.5
+const LOSS_FROM := 0.03
 
 ## What is shown: {verb, place, big, small, tone, big_tone, condition, alert}.
 ## `condition` is negative without delicate cargo.
 var _shown := {}
 var _count := ""
 var _count_left := 0.0
+# The bar as it was before the last crash.
+var _before := -1.0
+var _loss_left := 0.0
 
 var _strip: Control
 var _middle: Control
@@ -37,8 +45,20 @@ func present(content: Dictionary) -> void:
 	_strip.visible = true
 	if content == _shown:
 		return
+	_watch_cargo(_shown.get("condition", -1.0), content.get("condition", -1.0))
 	_shown = content
 	_strip.queue_redraw()
+
+
+func _watch_cargo(was: float, now: float) -> void:
+	if now < 0.0:
+		_before = -1.0
+		return
+	# A sturdy load has no bar until its first crash, and then it was whole.
+	var whole := was if was >= 0.0 else 1.0
+	if whole - now >= LOSS_FROM:
+		_before = maxf(_before, whole)
+		_loss_left = LOSS_S
 
 
 ## A number or a word in the middle of the screen, for a second.
@@ -49,10 +69,23 @@ func count(text: String) -> void:
 
 
 func _process(delta: float) -> void:
+	_drain_loss(delta)
 	if _count_left <= 0.0:
 		return
 	_count_left -= delta
 	_middle.modulate.a = clampf(_count_left / 0.3, 0.0, 1.0)
+
+
+func _drain_loss(delta: float) -> void:
+	if _before < 0.0:
+		return
+	_loss_left -= delta
+	if _loss_left > 0.0:
+		return
+	_before -= LOSS_DRAIN * delta
+	if _before <= float(_shown.get("condition", -1.0)):
+		_before = -1.0
+	_strip.queue_redraw()
 
 
 func _fit() -> void:
@@ -98,6 +131,8 @@ func _paint_condition(on: Control, condition: float) -> void:
 	var from := at + Vector2(112, 12)
 	Vao.plate(on, from, Vector2(LONG, 14), Color(Vao.INK, 0.16))
 	var tone := Vao.PRIMARY if condition > 0.5 else Vao.DANGER
+	if _before > condition:
+		Vao.plate(on, from, Vector2(LONG * _before, 14), Vao.INK)
 	if condition > 0.02:
 		Vao.plate(on, from, Vector2(LONG * condition, 14), tone)
 

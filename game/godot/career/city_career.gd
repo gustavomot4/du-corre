@@ -199,10 +199,16 @@ func _show_delivery(job: Dictionary) -> void:
 		"small": _metres(),
 		"tone": Vao.PRIMARY,
 		"big_tone": Vao.DANGER if loaded and left < HURRY_S else Vao.INK,
-		"condition": snappedf(job["condition"], 0.01) if loaded and job["delicate"] else -1.0,
+		"condition": _condition_to_show(job) if loaded else -1.0,
 		"alert": Texts.STOP_HERE if slow else "",
 	}
 	_band.present(content)
+
+
+# Boxes nobody minds only get a bar once something happened to them.
+func _condition_to_show(job: Dictionary) -> float:
+	var condition := snappedf(job["condition"], 0.01)
+	return condition if job["delicate"] or condition < 0.98 else -1.0
 
 
 func _name_of(job: Dictionary, loaded: bool) -> String:

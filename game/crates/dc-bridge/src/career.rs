@@ -638,6 +638,7 @@ fn state_of(car: &Gd<DcCar>) -> CarState {
         speed_mps: car.get_linear_velocity().length(),
         push_mps2: push,
         shake_mps2: shake,
+        crashed_mps: car.bind().crashed_mps(),
     }
 }
 

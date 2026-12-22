@@ -85,6 +85,7 @@ fn driving(push_mps2: f32, shake_mps2: f32) -> CarState {
         speed_mps: 14.0,
         push_mps2,
         shake_mps2,
+        crashed_mps: 0.0,
     }
 }
 
@@ -178,6 +179,38 @@ fn hitting_something_hurts_whatever_is_inside() {
         "{}",
         run.condition()
     );
+}
+
+#[test]
+fn a_crash_costs_the_cargo_what_it_took_from_the_car() {
+    let after = |kind: CargoKind, lost_mps: f32| {
+        let mut run = DeliveryRun::new(DeliveryOffer::new(cargo(kind), trip(900.0), 1.0));
+        // Whatever the car went through before is not this cargo's business.
+        let mut car = CarState {
+            crashed_mps: 40.0,
+            ..stopped_at(0.0)
+        };
+        hold(&mut run, car, 2.0);
+        assert!(run.is_loaded() && run.condition() == 1.0);
+        car = CarState {
+            crashed_mps: 40.0 + lost_mps,
+            ..driving(0.0, 180.0)
+        };
+        hold(&mut run, car, 0.1);
+        let once = run.condition();
+        hold(&mut run, driving(0.0, 0.0), 1.0);
+        assert_eq!(run.condition(), once, "counted twice");
+        once
+    };
+    let (soft, hard) = (
+        after(CargoKind::Fragile, 1.5),
+        after(CargoKind::Fragile, 7.0),
+    );
+    assert!(
+        soft > 0.8 && hard < 0.5 && hard > 0.2,
+        "{soft:.2} {hard:.2}"
+    );
+    assert!(after(CargoKind::Plain, 7.0) > 0.75);
 }
 
 #[test]

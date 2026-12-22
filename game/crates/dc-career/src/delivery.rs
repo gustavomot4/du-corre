@@ -30,10 +30,14 @@ const PUSH_HARM: f32 = 0.34;
 /// Kerbs and potholes, m/s².
 const SHAKE_FROM: f32 = 9.0;
 const SHAKE_HARM: f32 = 0.010;
-/// Hitting something hurts any cargo, m/s².
+/// Falling hard on the wheels hurts any cargo, m/s².
 const HIT_FROM: f32 = 45.0;
 const HIT_HARM: f32 = 0.0022;
 const HIT_GAP_S: f32 = 0.5;
+/// And so does a crash, for each m/s it takes from the car.
+const CRASH_HARM: f32 = 0.085;
+/// What cargo that nobody would call fragile feels of both.
+const STURDY: f32 = 0.3;
 const G: f32 = 9.81;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -152,6 +156,9 @@ pub struct CarState {
     pub push_mps2: f32,
     /// How rough the ride is right now, m/s² (`DcCar.jolt`).
     pub shake_mps2: f32,
+    /// Speed crashes took from the car since it was made, m/s
+    /// (`DcCar.crashed_mps`).
+    pub crashed_mps: f32,
 }
 
 impl CarState {
@@ -190,6 +197,8 @@ pub struct DeliveryRun {
     condition: f32,
     handling_s: f32,
     since_hit_s: f32,
+    /// The crashes already taken from the cargo.
+    crashed_mps: f32,
 }
 
 impl DeliveryRun {
@@ -201,6 +210,7 @@ impl DeliveryRun {
             condition: 1.0,
             handling_s: 0.0,
             since_hit_s: HIT_GAP_S,
+            crashed_mps: 0.0,
         }
     }
 
@@ -257,6 +267,7 @@ impl DeliveryRun {
         }
         self.handling_s = 0.0;
         if !self.loaded {
+            self.crashed_mps = car.crashed_mps;
             self.loaded = true;
             return Some(DeliveryEvent::Loaded);
         }
@@ -272,10 +283,17 @@ impl DeliveryRun {
         let push = (car.push_mps2 / G - PUSH_FROM_G).max(0.0) * PUSH_HARM;
         let shake = (car.shake_mps2 - SHAKE_FROM).clamp(0.0, 40.0) * SHAKE_HARM;
         self.condition -= (push + shake) * fragility * dt_s;
-        if car.shake_mps2 > HIT_FROM && self.since_hit_s >= HIT_GAP_S {
+        let feels = STURDY + (1.0 - STURDY) * fragility;
+        // Repaired cars start counting again.
+        let crash = (car.crashed_mps - self.crashed_mps).max(0.0);
+        self.crashed_mps = car.crashed_mps;
+        if crash > 0.0 {
+            self.since_hit_s = 0.0;
+            self.condition -= crash * CRASH_HARM * feels;
+        } else if car.shake_mps2 > HIT_FROM && self.since_hit_s >= HIT_GAP_S {
             self.since_hit_s = 0.0;
             let hit = ((car.shake_mps2 - HIT_FROM) * HIT_HARM).min(0.6);
-            self.condition -= hit * (0.3 + 0.7 * fragility);
+            self.condition -= hit * feels;
         }
         self.condition = self.condition.max(0.0);
     }
