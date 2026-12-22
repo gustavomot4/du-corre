@@ -49,6 +49,30 @@ pub struct Edge {
 }
 
 impl Edge {
+    #[cfg(test)]
+    pub fn sample() -> Self {
+        Self {
+            way: 1,
+            name: String::new(),
+            class: StreetClass::Residential,
+            link: false,
+            one_way: false,
+            lanes: 2,
+            cobble: false,
+            bridge: false,
+            layer: 0,
+            start: 0,
+            end: 1,
+            points: Vec::new(),
+            along: Vec::new(),
+            half: Vec::new(),
+            nodes: Vec::new(),
+            onward: [None; 2],
+            trim: [0.0; 2],
+            landing: [0.0; 2],
+        }
+    }
+
     /// How much of a bridge, from each end, is still ordinary ground. Zero
     /// where it continues as a bridge. Set by `Network::land_bridges`.
     pub fn landing(&self, slot: usize) -> f64 {

@@ -7,6 +7,7 @@ use rayon::prelude::*;
 use crate::geo::{P2, Rect, Region, add, cross, dist, dot, lerp, mul, right, sub, unit};
 use crate::mesh::{BlockBuilder, Vertex, WHITE, Wall};
 use crate::osm::{Area, Osm};
+use crate::paving::{CycleLanes, Laid, PLAIN, Pavement, Paving};
 use crate::poly::{self, Pt, Shape, Shapes, pt};
 use crate::streets::{Edge, Network};
 use crate::terrain::{CELL_M, Terrain};
@@ -17,31 +18,53 @@ pub const KERB_M: f64 = 0.15;
 const CORNER_M: f64 = 4.5;
 /// Islands and gaps narrower than this become carriageway.
 const GAP_M: f64 = 1.2;
+/// The concrete channel along the kerb, on the side of the carriageway.
+const GUTTER_M: f64 = 0.38;
+/// Width of a kerb stone.
+const STONE_M: f64 = 0.14;
+/// In `g` of the kerb surface: the top of the stone and the gutter. Its face
+/// has the pavement behind it instead.
+const TOP_OF_KERB: u8 = 200;
+const GUTTER: u8 = 201;
 
 /// Polygons that cover the map without overlaps.
 #[derive(Debug, Default, Clone)]
 pub struct Partition {
     pub asphalt: Shapes,
     pub cobble: Shapes,
+    /// Between the kerb and the carriageway.
+    pub gutter: Shapes,
+    /// Tops of the kerb stones.
+    pub stones: Shapes,
     pub sidewalk: Shapes,
+    /// Medians and refuges.
+    pub island: Shapes,
+    /// Cycle lanes off the carriageway, and what they cover of it.
+    pub cycle: Shapes,
+    pub cycle_road: Shapes,
     pub grass: Shapes,
     pub water: Shapes,
     pub lot: Shapes,
-    /// Asphalt and cobble together, whose outline is the kerb.
+    /// Asphalt, cobble and gutter together, whose outline is the kerb.
     pub road: Shapes,
     /// The sidewalks along the city blocks: medians and refuges left out.
     pub pavement: Shapes,
 }
 
 impl Partition {
-    pub fn layers(&self) -> [(Surface, &Shapes); 6] {
+    /// Everything that covers the ground, without gaps or overlaps.
+    pub fn layers(&self) -> [(Layer, &Shapes); 10] {
         [
-            (Surface::Asphalt, &self.asphalt),
-            (Surface::Cobble, &self.cobble),
-            (Surface::Sidewalk, &self.sidewalk),
-            (Surface::Grass, &self.grass),
-            (Surface::Water, &self.water),
-            (Surface::Lot, &self.lot),
+            (Layer::Road(Surface::Asphalt), &self.asphalt),
+            (Layer::Road(Surface::Cobble), &self.cobble),
+            (Layer::Kerb(GUTTER), &self.gutter),
+            (Layer::Kerb(TOP_OF_KERB), &self.stones),
+            (Layer::Walk(None), &self.sidewalk),
+            (Layer::Walk(Some(Pavement::Island)), &self.island),
+            (Layer::Walk(Some(Pavement::Cycle)), &self.cycle),
+            (Layer::Bare(Surface::Grass), &self.grass),
+            (Layer::Bare(Surface::Water), &self.water),
+            (Layer::Bare(Surface::Lot), &self.lot),
         ]
     }
 
@@ -49,7 +72,12 @@ impl Partition {
         Self {
             asphalt: f(&self.asphalt),
             cobble: f(&self.cobble),
+            gutter: f(&self.gutter),
+            stones: f(&self.stones),
             sidewalk: f(&self.sidewalk),
+            island: f(&self.island),
+            cycle: f(&self.cycle),
+            cycle_road: f(&self.cycle_road),
             grass: f(&self.grass),
             water: f(&self.water),
             lot: f(&self.lot),
@@ -91,6 +119,53 @@ impl Partition {
     }
 }
 
+/// What a polygon of the ground is, and so what its vertices carry.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Layer {
+    Road(Surface),
+    Walk(Option<Pavement>),
+    Kerb(u8),
+    Bare(Surface),
+}
+
+impl Layer {
+    pub fn surface(self) -> Surface {
+        match self {
+            Self::Road(s) | Self::Bare(s) => s,
+            Self::Walk(_) => Surface::Sidewalk,
+            Self::Kerb(_) => Surface::Kerb,
+        }
+    }
+
+    /// What it is to a wheel.
+    pub fn solid(self) -> Surface {
+        match self {
+            Self::Kerb(GUTTER) => Surface::Asphalt,
+            Self::Kerb(_) => Surface::Sidewalk,
+            other => other.surface(),
+        }
+    }
+
+    pub fn raise(self) -> f64 {
+        match self {
+            Self::Road(_) | Self::Kerb(GUTTER) => 0.0,
+            _ => KERB_M,
+        }
+    }
+
+    fn lay(self, paving: &Paving, t: [P2; 3]) -> [Laid; 3] {
+        match self {
+            Self::Road(_) => paving.road(t, false),
+            Self::Walk(kind) => paving.walk(t, kind, false),
+            Self::Kerb(part) => paving.walk(t, None, false).map(|(uv, mut data)| {
+                data[1] = part;
+                (uv, data)
+            }),
+            Self::Bare(_) => t.map(|p| (p, PLAIN)),
+        }
+    }
+}
+
 pub fn sidewalk_width(e: &Edge) -> f64 {
     if e.link {
         return 1.6;
@@ -108,7 +183,7 @@ pub fn sidewalk_width(e: &Edge) -> f64 {
     }
 }
 
-fn disc(at: P2, radius: f64) -> Shape {
+pub fn disc(at: P2, radius: f64) -> Shape {
     const SIDES: u32 = 48;
     let ring: Vec<P2> = (0..SIDES)
         .map(|k| {
@@ -261,7 +336,13 @@ pub fn is_green(a: &Area) -> bool {
 }
 
 /// `mouths` is ground left out, where a bridge takes off.
-pub fn partition(net: &Network, osm: &Osm, area: &Rect, mouths: &Shapes) -> Partition {
+pub fn partition(
+    net: &Network,
+    osm: &Osm,
+    lanes: &CycleLanes,
+    area: &Rect,
+    mouths: &Shapes,
+) -> Partition {
     let bounds = poly::subtract(&poly::rect(area), mouths);
     let (road, (cobble_band, asphalt_band)) = rayon::join(
         || finish_kerbs(&bands(net, |_| Some(0.0))),
@@ -294,12 +375,23 @@ pub fn partition(net: &Network, osm: &Osm, area: &Rect, mouths: &Shapes) -> Part
             )
         },
     );
+    // Strips along the kerb. None across the road where a bridge takes off.
+    let along_kerb = poly::subtract(&bounds, &poly::offset(mouths, 0.6));
+    let channel = poly::intersect(
+        &poly::subtract(&road, &poly::offset(&road, -GUTTER_M)),
+        &along_kerb,
+    );
+    let stones = poly::intersect(
+        &poly::subtract(&poly::offset(&road, STONE_M), &road),
+        &along_kerb,
+    );
     let road = poly::intersect(&road, &bounds);
     let cobble = poly::keep_larger_than(
         poly::intersect(&road, &poly::subtract(&cobble_band, &asphalt_band)),
         20.0,
     );
-    let asphalt = poly::subtract(&road, &cobble);
+    let asphalt = poly::subtract(&poly::subtract(&road, &cobble), &channel);
+    let cobble = poly::subtract(&cobble, &channel);
     let off_road = poly::subtract(&bounds, &road);
     // An island is ground that a 7 m disc cannot enter: medians and refuges.
     let blocks: Shapes = off_road
@@ -310,19 +402,29 @@ pub fn partition(net: &Network, osm: &Osm, area: &Rect, mouths: &Shapes) -> Part
     let islands = poly::subtract(&off_road, &blocks);
     let island_green = poly::keep_larger_than(poly::intersect(&islands, &green), 12.0);
     let pavement = poly::subtract(&poly::intersect(&blocks, &walks), &water);
-    let sidewalk = poly::join(&pavement, &poly::subtract(&islands, &island_green));
-    let rest = poly::subtract(&off_road, &sidewalk);
+    let island = poly::subtract(&islands, &island_green);
+    let rest = poly::subtract(&off_road, &poly::join(&pavement, &island));
     let water = poly::intersect(&rest, &water);
     let rest = poly::subtract(&rest, &water);
     let grass = poly::intersect(&rest, &poly::join(&green, &island_green));
     let lot = poly::subtract(&rest, &grass);
+    let red = lanes.band();
+    let cycle_road = poly::intersect(&road, &red);
+    let cycle = poly::subtract(&poly::intersect(&off_road, &red), &stones);
+    let taken = poly::join(&stones, &cycle);
+    let left = |s: &Shapes| poly::subtract(s, &taken);
     Partition {
         asphalt,
         cobble,
-        sidewalk,
-        grass,
-        water,
-        lot,
+        gutter: channel,
+        sidewalk: left(&pavement),
+        island: left(&island),
+        grass: left(&grass),
+        water: left(&water),
+        lot: left(&lot),
+        stones,
+        cycle,
+        cycle_road,
         road,
         pavement,
     }
@@ -354,7 +456,7 @@ pub fn vertex(terrain: &Terrain, p: P2, raise: f64) -> Vertex {
         at: [p[0], terrain.height(p) + raise, p[1]],
         normal: terrain.normal(p),
         uv: p,
-        color: WHITE,
+        color: PLAIN,
     }
 }
 
@@ -419,18 +521,38 @@ pub fn kerbs(
     }
 }
 
-pub fn build(block: &mut BlockBuilder, part: &Partition, bounds: &Rect, terrain: &Terrain) {
-    for (surface, shapes) in part.layers() {
-        let raise = match surface {
-            Surface::Asphalt | Surface::Cobble => 0.0,
-            _ => KERB_M,
-        };
+/// Puts a wall beside the carriageway into the frame of its street.
+pub fn along_street(mut wall: Wall, paving: &Paving, bridge: bool) -> Wall {
+    let laid = paving.walk([wall.a, wall.b, wall.b], None, bridge);
+    wall.u = [laid[0].0[0], laid[1].0[0]];
+    wall.color = laid[0].1;
+    wall
+}
+
+pub fn build(
+    block: &mut BlockBuilder,
+    part: &Partition,
+    paving: &Paving,
+    bounds: &Rect,
+    terrain: &Terrain,
+) {
+    for (layer, shapes) in part.layers() {
         drape(shapes, bounds, CELL_M, |t| {
-            block.both(surface, surface, t.map(|p| vertex(terrain, p, raise)));
+            let laid = layer.lay(paving, t);
+            let corner = |k: usize| Vertex {
+                uv: laid[k].0,
+                color: laid[k].1,
+                ..vertex(terrain, t[k], layer.raise())
+            };
+            block.both(
+                layer.surface(),
+                layer.solid(),
+                [corner(0), corner(1), corner(2)],
+            );
         });
     }
     kerbs(&part.road, bounds, terrain, true, |wall| {
-        for t in wall.triangles() {
+        for t in along_street(wall, paving, false).triangles() {
             block.both(Surface::Kerb, Surface::Sidewalk, t);
         }
     });

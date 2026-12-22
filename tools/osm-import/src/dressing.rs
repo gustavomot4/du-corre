@@ -1,0 +1,619 @@
+//! What sticks out of the walls and roofs: balconies, ledges, canopies,
+//! awnings, air conditioners, lift houses and water tanks. Drawn only near the
+//! camera and never solid.
+
+use dc_world::Surface;
+
+use crate::buildings::{Body, Buildings, Front, GROUND_FLOOR_M, Kind, Side};
+use crate::geo::{P2, add, dist, dot, draw, inside, lerp, mul, right, sub, unit};
+use crate::mesh::{BlockBuilder, Vertex, quad};
+use crate::poly;
+use crate::streets::Network;
+use crate::style::{Guard, Style};
+
+/// `g` channel of `Surface::Trim`: what it is made of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Trim {
+    /// The plaster of the building it belongs to.
+    Wall = 0,
+    /// The lighter tone of its mouldings.
+    Moulding = 1,
+    Concrete = 2,
+    Glass = 3,
+    Conditioner = 4,
+    Tank = 5,
+    Awning = 6,
+    /// A slab over the sidewalk, with lamps under it.
+    Canopy = 7,
+    Plaster = 8,
+    Blocks = 9,
+    Brick = 10,
+    Stone = 11,
+    Slats = 12,
+    Sheet = 13,
+    Wood = 14,
+    Metal = 15,
+    Hoarding = 16,
+    Hedge = 17,
+    /// A band of dark glass.
+    Window = 18,
+}
+
+/// Colour channels of a trim: seed, material, one number of its own and the
+/// kind of building it hangs on.
+pub fn paint(seed: u8, trim: Trim, detail: u8, kind: Kind) -> [u8; 4] {
+    [seed, trim as u8, detail, kind as u8]
+}
+
+/// Something with straight edges that leans on a wall: from `a` to `b` along
+/// it, `out` metres away from it and between two heights.
+#[derive(Debug, Clone, Copy)]
+pub struct Shelf {
+    pub a: P2,
+    pub b: P2,
+    pub outward: P2,
+    pub out: [f64; 2],
+    pub y: [f64; 2],
+    /// Height that counts as v = 0.
+    pub v0: f64,
+}
+
+/// Which faces of a shelf are drawn.
+pub const FRONT: u8 = 1;
+pub const ENDS: u8 = 2;
+pub const TOP: u8 = 4;
+pub const BOTTOM: u8 = 8;
+pub const BACK: u8 = 16;
+
+impl Shelf {
+    pub fn emit(&self, block: &mut BlockBuilder, surface: Surface, faces: u8, color: [u8; 4]) {
+        for t in self.triangles(faces, color) {
+            block.draw(surface, t);
+        }
+    }
+
+    pub fn triangles(&self, faces: u8, color: [u8; 4]) -> Vec<[Vertex; 3]> {
+        let along = unit(sub(self.b, self.a));
+        let length = dist(self.a, self.b);
+        let [near, far] = self.out;
+        let [low, high] = self.y;
+        // `s` along, `o` out, `y` up.
+        let point = |s: f64, o: f64, y: f64| {
+            let p = add(add(self.a, mul(along, s)), mul(self.outward, o));
+            [p[0], y, p[1]]
+        };
+        let mut out = Vec::new();
+        let mut face = |n: [f64; 3], v: [([f64; 3], [f64; 2]); 4]| {
+            out.extend(quad(v.map(|(at, uv)| Vertex {
+                at,
+                normal: n,
+                uv,
+                color,
+            })));
+        };
+        let flat = |d: P2, k: f64| [d[0] * k, 0.0, d[1] * k];
+        let (lo, hi) = (low - self.v0, high - self.v0);
+        let upright = |o: f64| {
+            [
+                (point(0.0, o, low), [0.0, lo]),
+                (point(length, o, low), [length, lo]),
+                (point(length, o, high), [length, hi]),
+                (point(0.0, o, high), [0.0, hi]),
+            ]
+        };
+        if faces & FRONT != 0 {
+            face(flat(self.outward, 1.0), upright(far));
+        }
+        if faces & BACK != 0 {
+            face(flat(self.outward, -1.0), upright(near));
+        }
+        if faces & ENDS != 0 {
+            for (s, k) in [(0.0, -1.0), (length, 1.0)] {
+                face(
+                    flat(along, k),
+                    [
+                        (point(s, near, low), [near, lo]),
+                        (point(s, far, low), [far, lo]),
+                        (point(s, far, high), [far, hi]),
+                        (point(s, near, high), [near, hi]),
+                    ],
+                );
+            }
+        }
+        for (bit, y, k) in [(TOP, high, 1.0), (BOTTOM, low, -1.0)] {
+            if faces & bit != 0 {
+                face(
+                    [0.0, k, 0.0],
+                    [
+                        (point(0.0, near, y), [0.0, near]),
+                        (point(length, near, y), [length, near]),
+                        (point(length, far, y), [length, far]),
+                        (point(0.0, far, y), [0.0, far]),
+                    ],
+                );
+            }
+        }
+        out
+    }
+}
+
+/// Seeds for the draws of one building.
+const LEDGE: u64 = 40;
+const CANOPY: u64 = 41;
+const AWNING: u64 = 42;
+const ROOFTOP: u64 = 43;
+const UNITS: u64 = 1000;
+const CANOPY_M: f64 = 1.5;
+/// Above this storey nobody sees the floor of a balcony.
+const UNSEEN_FLOOR: u32 = 5;
+const MOST_UNITS: usize = 36;
+
+pub fn dress(
+    houses: &Buildings,
+    body: &Body,
+    sides: &[Side],
+    fronts: &[Vec<Front>],
+    net: &Network,
+    parapet: f64,
+    block: &mut BlockBuilder,
+) {
+    if body.floating || matches!(body.kind, Kind::Painted | Kind::Gallery) {
+        return;
+    }
+    let style = body.style();
+    ledges(body, sides, parapet, style, block);
+    for (side, fronts) in sides.iter().zip(fronts) {
+        if side.front && body.floors > 3 {
+            balconies(houses, body, side, style, block);
+        }
+        shelter(body, side, fronts, net, style, block);
+    }
+    units(body, sides, style, block);
+    rooftop(body, style, block);
+}
+
+/// The cap of the parapet, and the mouldings of the buildings that have them.
+fn ledges(body: &Body, sides: &[Side], parapet: f64, style: Style, block: &mut BlockBuilder) {
+    if parapet <= 0.0 {
+        return;
+    }
+    let classic = style.kind == Kind::Apartments && style.family() == 3;
+    let old = style.kind == Kind::Shop && style.family() == 0;
+    let plain = style.kind == Kind::Office && style.family() == 0;
+    let top = body.top + parapet;
+    let mut rows: Vec<(f64, f64, f64)> = Vec::new();
+    if classic || old {
+        rows.push((top - 0.42, top, 0.42));
+        rows.push((top - 0.62, top - 0.42, 0.2));
+        if classic {
+            let floors = f64::from(body.floors) - 1.0;
+            for level in [1.0, floors - 1.0] {
+                let y = body.street + GROUND_FLOOR_M + level * style.storey();
+                rows.push((y - 0.16, y + 0.1, 0.22));
+            }
+        }
+    } else if !plain && draw(body.seed, LEDGE) < 0.8 {
+        rows.push((top - 0.18, top, 0.1));
+    }
+    let color = paint(style.seed, Trim::Moulding, 0, style.kind);
+    for side in sides {
+        let d = unit(sub(side.q, side.p));
+        for (low, high, out) in &rows {
+            let shelf = Shelf {
+                a: sub(side.p, mul(d, *out)),
+                b: add(side.q, mul(d, *out)),
+                outward: side.outward,
+                out: [0.0, *out],
+                y: [*low, *high],
+                v0: body.street,
+            };
+            shelf.emit(block, Surface::Trim, FRONT | TOP | BOTTOM, color);
+        }
+    }
+}
+
+fn balconies(houses: &Buildings, body: &Body, side: &Side, style: Style, block: &mut BlockBuilder) {
+    let Some(bay) = side.bay else { return };
+    let depth = style.balcony_depth();
+    let (first, last) = (side.u[0].min(side.u[1]), side.u[0].max(side.u[1]));
+    // Neighbouring bays share one balcony, cut only where the wall bends.
+    let mut spans: Vec<[f64; 2]> = Vec::new();
+    let mut k = first.floor().max(0.0) as u32;
+    while f64::from(k) < last {
+        if style.balcony(k) {
+            let (a, b) = (f64::from(k).max(first), f64::from(k + 1).min(last));
+            match spans.last_mut() {
+                Some(s) if (s[1] - a).abs() < 1e-6 => s[1] = b,
+                _ => spans.push([a, b]),
+            }
+        }
+        k += 1;
+    }
+    let at = |u: f64| lerp(side.p, side.q, (u - side.u[0]) / (side.u[1] - side.u[0]));
+    let floors = u32::from(body.floors) - 1;
+    for [a, b] in spans {
+        if (b - a) * bay < 1.4 {
+            continue;
+        }
+        let gap = 0.1 / bay;
+        let (p, q) = (at(a + gap), at(b - gap));
+        // No room for it when another building stands in front.
+        let ahead = |t: f64| add(lerp(p, q, t), mul(side.outward, depth + 0.6));
+        if [0.1, 0.5, 0.9]
+            .iter()
+            .any(|t| houses.blocked(ahead(*t), 0.2))
+        {
+            continue;
+        }
+        for level in 0..floors {
+            let y = body.street + GROUND_FLOOR_M + f64::from(level) * style.storey();
+            let shelf = |out: [f64; 2], low: f64, high: f64| Shelf {
+                a: p,
+                b: q,
+                outward: side.outward,
+                out,
+                y: [y + low, y + high],
+                v0: y,
+            };
+            let floor = if level < UNSEEN_FLOOR { TOP } else { 0 };
+            let concrete = paint(style.seed, Trim::Concrete, 0, style.kind);
+            shelf([0.0, depth], -0.14, 0.0).emit(block, Surface::Trim, BOTTOM | TOP, concrete);
+            match style.guard() {
+                Guard::Solid => {
+                    let tone = if style.family() == 1 {
+                        Trim::Concrete
+                    } else {
+                        Trim::Moulding
+                    };
+                    let color = paint(style.seed, tone, 1, style.kind);
+                    let guard = shelf([0.0, depth], -0.14, 1.02);
+                    guard.emit(block, Surface::Trim, FRONT | ENDS, color);
+                    if floor != 0 {
+                        let rim = shelf([depth - 0.1, depth], 1.0, 1.02);
+                        rim.emit(block, Surface::Trim, TOP, color);
+                    }
+                }
+                Guard::Glass => shelf([0.0, depth], -0.14, 1.08).emit(
+                    block,
+                    Surface::Trim,
+                    FRONT | ENDS,
+                    paint(style.seed, Trim::Glass, 0, style.kind),
+                ),
+                Guard::Bars => {
+                    let rim = shelf([0.0, depth], -0.14, 0.02);
+                    rim.emit(block, Surface::Trim, FRONT | ENDS, concrete);
+                    let bars = shelf([0.0, depth], 0.02, 1.04);
+                    bars.emit(
+                        block,
+                        Surface::Bars,
+                        FRONT | ENDS,
+                        paint(style.seed, Trim::Metal, 0, style.kind),
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Canopies of concrete over whole rows of shops, or an awning for each.
+fn shelter(
+    body: &Body,
+    side: &Side,
+    fronts: &[Front],
+    net: &Network,
+    style: Style,
+    block: &mut BlockBuilder,
+) {
+    if fronts.is_empty() {
+        return;
+    }
+    let slab = draw(body.seed, CANOPY) < if body.floors > 2 { 0.55 } else { 0.25 };
+    // As deep as the sidewalk allows.
+    let middle = lerp(side.p, side.q, 0.5);
+    let mut depth = CANOPY_M;
+    while depth > 0.4 && net.on_carriageway(add(middle, mul(side.outward, depth)), 0.5, false) {
+        depth -= 0.2;
+    }
+    if depth < 0.6 {
+        return;
+    }
+    for (k, front) in fronts.iter().enumerate() {
+        let (a, b) = (
+            lerp(side.p, side.q, front.share[0]),
+            lerp(side.p, side.q, front.share[1]),
+        );
+        if slab {
+            if front.lintel < front.sill + 3.9 {
+                continue;
+            }
+            Shelf {
+                a,
+                b,
+                outward: side.outward,
+                out: [0.0, depth],
+                y: [front.sill + 3.76, front.sill + 3.98],
+                v0: front.sill,
+            }
+            .emit(
+                block,
+                Surface::Trim,
+                FRONT | ENDS | TOP | BOTTOM,
+                paint(style.seed, Trim::Canopy, 0, style.kind),
+            );
+        } else if draw(body.seed, AWNING + 100 * (k as u64 + 1)) < 0.34 {
+            awning(front, [a, b], side.outward, depth.min(1.2), style, k, block);
+        }
+    }
+}
+
+fn awning(
+    front: &Front,
+    [a, b]: [P2; 2],
+    outward: P2,
+    depth: f64,
+    style: Style,
+    k: usize,
+    block: &mut BlockBuilder,
+) {
+    let d = unit(sub(b, a));
+    let (a, b) = (add(a, mul(d, 0.12)), sub(b, mul(d, 0.12)));
+    let length = dist(a, b);
+    let (high, low) = (front.sill + 2.9, front.sill + 2.42);
+    let color = paint(style.seed, Trim::Awning, k as u8, style.kind);
+    let slope = high - low;
+    let l = (depth * depth + slope * slope).sqrt();
+    let normal = [outward[0] * slope / l, depth / l, outward[1] * slope / l];
+    let corner = |s: f64, o: f64, y: f64, v: f64, normal: [f64; 3]| {
+        let p = add(add(a, mul(d, s)), mul(outward, o));
+        Vertex {
+            at: [p[0], y, p[1]],
+            normal,
+            uv: [s, v],
+            color,
+        }
+    };
+    let cloth = [
+        corner(0.0, 0.02, high, l, normal),
+        corner(length, 0.02, high, l, normal),
+        corner(length, depth, low, 0.0, normal),
+        corner(0.0, depth, low, 0.0, normal),
+    ];
+    let front = [outward[0], 0.0, outward[1]];
+    let hem = [
+        corner(0.0, depth, low, 0.0, front),
+        corner(length, depth, low, 0.0, front),
+        corner(length, depth, low - 0.2, -0.2, front),
+        corner(0.0, depth, low - 0.2, -0.2, front),
+    ];
+    for t in quad(cloth).into_iter().chain(quad(hem)) {
+        block.draw(Surface::Trim, t);
+    }
+}
+
+fn units(body: &Body, sides: &[Side], style: Style, block: &mut BlockBuilder) {
+    if !style.conditioned() {
+        return;
+    }
+    let base = body.first_floor();
+    let floors = u32::from(body.floors) - u32::from(base > 0.0);
+    let color = paint(style.seed, Trim::Conditioner, 0, style.kind);
+    let mut placed = 0;
+    for side in sides {
+        let Some(bay) = side.bay else { continue };
+        let columns = side.u[0].max(side.u[1]).floor() as u32;
+        for k in side.u[0].min(side.u[1]).ceil() as u32..columns {
+            if side.front && style.balcony(k) {
+                continue;
+            }
+            for level in 0..floors.min(16) {
+                let id = UNITS + u64::from(k) * 64 + u64::from(level) + (side.p[0] * 8.0) as u64;
+                let low = level == 0 && base == 0.0;
+                if draw(body.seed, id) > 0.13 || low || placed >= MOST_UNITS {
+                    continue;
+                }
+                placed += 1;
+                let middle = f64::from(k) + 0.5;
+                let at = |m: f64| {
+                    let u = middle + m / bay;
+                    lerp(side.p, side.q, (u - side.u[0]) / (side.u[1] - side.u[0]))
+                };
+                let y = body.street + base + f64::from(level) * style.storey() + 0.28;
+                Shelf {
+                    a: at(-0.4),
+                    b: at(0.4),
+                    outward: side.outward,
+                    out: [0.05, 0.36],
+                    y: [y, y + 0.54],
+                    v0: y,
+                }
+                .emit(block, Surface::Trim, FRONT | ENDS | TOP | BOTTOM, color);
+            }
+        }
+    }
+}
+
+/// A box standing on a roof, `half` as [along, across].
+fn crate_on(
+    middle: P2,
+    along: P2,
+    half: P2,
+    y: [f64; 2],
+    color: [u8; 4],
+    block: &mut BlockBuilder,
+) {
+    let across = right(along);
+    let (dx, dz) = (mul(along, half[0]), mul(across, half[1]));
+    Shelf {
+        a: sub(sub(middle, dx), dz),
+        b: sub(add(middle, dx), dz),
+        outward: across,
+        out: [0.0, 2.0 * half[1]],
+        y,
+        v0: y[0],
+    }
+    .emit(block, Surface::Trim, FRONT | BACK | ENDS | TOP, color);
+}
+
+fn rooftop(body: &Body, style: Style, block: &mut BlockBuilder) {
+    if body.pitched() {
+        return;
+    }
+    let luck = |n: u64| draw(body.seed, ROOFTOP + n * 7);
+    let along = body.longest_side();
+    let across = right(along);
+    let tall = body.floors > 3;
+    let margin = if tall { 2.6 } else { 1.4 };
+    let room = poly::offset(&vec![body.shape.clone()], -margin);
+    let Some(largest) = room
+        .iter()
+        .max_by(|a, b| poly::shape_area(a).total_cmp(&poly::shape_area(b)))
+    else {
+        return;
+    };
+    let rings = poly::to_rings(largest);
+    let (mut low, mut high) = ([f64::MAX; 2], [f64::MIN; 2]);
+    for p in &rings[0] {
+        for (k, axis) in [along, across].into_iter().enumerate() {
+            low[k] = low[k].min(dot(*p, axis));
+            high[k] = high[k].max(dot(*p, axis));
+        }
+    }
+    let size = [high[0] - low[0], high[1] - low[1]];
+    let place = |s: f64, t: f64| {
+        add(
+            mul(along, low[0] + s * size[0]),
+            mul(across, low[1] + t * size[1]),
+        )
+    };
+    let fits = |c: P2, half: P2| {
+        [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+            .iter()
+            .all(|(i, j)| {
+                let p = add(c, add(mul(along, i * half[0]), mul(across, j * half[1])));
+                inside(p, &rings)
+            })
+    };
+    let roof = body.top;
+    if tall {
+        // The lift engines, with the water tank on top of them.
+        let half = [
+            (size[0] * 0.2).clamp(1.6, 5.0),
+            (size[1] * 0.27).clamp(1.4, 3.6),
+        ];
+        let middle = place(0.35 + 0.3 * luck(1), 0.5);
+        if fits(middle, half) {
+            let color = paint(style.seed, Trim::Wall, 0, style.kind);
+            let rise = 2.7 + 0.8 * luck(2);
+            crate_on(middle, along, half, [roof, roof + rise], color, block);
+            let small = [half[0] * 0.62, half[1] * 0.7];
+            let shift = mul(along, half[0] * 0.25);
+            let color = paint(style.seed, Trim::Concrete, 0, style.kind);
+            crate_on(
+                add(middle, shift),
+                along,
+                small,
+                [roof + rise, roof + rise + 1.9],
+                color,
+                block,
+            );
+        }
+        if style.kind == Kind::Office {
+            let color = paint(style.seed, Trim::Conditioner, 1, style.kind);
+            for n in 0..4 {
+                let c = place(
+                    0.08 + 0.24 * f64::from(n),
+                    if luck(3) < 0.5 { 0.15 } else { 0.85 },
+                );
+                if fits(c, [1.1, 0.8]) && luck(10 + n as u64) < 0.7 {
+                    crate_on(c, along, [1.1, 0.8], [roof, roof + 1.5], color, block);
+                }
+            }
+        }
+    } else if luck(4) < 0.42 {
+        let c = place(0.15 + 0.7 * luck(5), 0.2 + 0.6 * luck(6));
+        if fits(c, [0.7, 0.7]) {
+            tank(c, roof, style, block);
+        }
+    }
+}
+
+/// The round water tank of every other house, on two rows of blocks.
+fn tank(at: P2, roof: f64, style: Style, block: &mut BlockBuilder) {
+    const SIDES: usize = 10;
+    let color = paint(style.seed, Trim::Tank, 0, style.kind);
+    let rim = |k: usize, r: f64| {
+        let (s, c) = (k as f64 * std::f64::consts::TAU / SIDES as f64).sin_cos();
+        ([c, s], add(at, [c * r, s * r]))
+    };
+    let (low, high) = (roof + 0.35, roof + 1.15);
+    for k in 0..SIDES {
+        let corner = |k: usize, r: f64, y: f64| {
+            let (n, p) = rim(k, r);
+            Vertex {
+                at: [p[0], y, p[1]],
+                normal: [n[0], 0.15, n[1]],
+                uv: [k as f64 * 0.4, y - low],
+                color,
+            }
+        };
+        let wall = [
+            corner(k, 0.55, low),
+            corner(k + 1, 0.55, low),
+            corner(k + 1, 0.68, high),
+            corner(k, 0.68, high),
+        ];
+        let lid = [
+            corner(k, 0.72, high),
+            corner(k + 1, 0.72, high),
+            Vertex {
+                at: [at[0], high + 0.16, at[1]],
+                normal: [0.0, 1.0, 0.0],
+                uv: [0.0, 1.0],
+                color,
+            },
+        ];
+        for t in quad(wall) {
+            block.draw(Surface::Trim, t);
+        }
+        block.draw(
+            Surface::Trim,
+            lid.map(|v| Vertex {
+                normal: [v.normal[0] * 0.3, 1.0, v.normal[2] * 0.3],
+                ..v
+            }),
+        );
+    }
+    let foot = paint(style.seed, Trim::Blocks, 0, style.kind);
+    crate_on(at, [1.0, 0.0], [0.5, 0.5], [roof, roof + 0.35], foot, block);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shelf_is_as_big_as_asked() {
+        let shelf = Shelf {
+            a: [0.0, 0.0],
+            b: [4.0, 0.0],
+            outward: [0.0, 1.0],
+            out: [0.0, 1.0],
+            y: [2.0, 2.5],
+            v0: 0.0,
+        };
+        let area = |faces: u8| -> f64 {
+            shelf
+                .triangles(faces, [0; 4])
+                .iter()
+                .map(|t| {
+                    let n = crate::mesh::face_normal(t.map(|v| v.at));
+                    n.iter().map(|c| c * c).sum::<f64>().sqrt() / 2.0
+                })
+                .sum()
+        };
+        assert!((area(FRONT) - 2.0).abs() < 1e-9);
+        assert!((area(ENDS) - 1.0).abs() < 1e-9);
+        assert!((area(TOP | BOTTOM) - 8.0).abs() < 1e-9);
+    }
+}

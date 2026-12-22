@@ -5,18 +5,22 @@ use std::collections::BTreeMap;
 use dc_world::{BlockId, StreetClass, Surface};
 use rayon::prelude::*;
 
+use crate::dressing::{self, Shelf, Trim};
 use crate::geo::{
-    Buckets, P2, Rect, Region, add, dist, dot, draw, hash, inside, lerp, mul, right, sub, unit,
+    Buckets, P2, Rect, Region, add, cross, dist, dot, draw, hash, inside, lerp, mul, project,
+    right, sub, unit,
 };
 use crate::ground::{KERB_M, Partition, sidewalk_width};
 use crate::mesh::{BlockBuilder, Vertex, Wall};
 use crate::osm::{Area, Osm};
 use crate::poly::{self, Shapes};
 use crate::streets::Network;
+use crate::style::Style;
 use crate::terrain::Terrain;
+use crate::yards::Owner;
 
-/// `g` channel of facades and roofs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Low bits of the `g` channel of facades and roofs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum Kind {
     House = 0,
@@ -32,12 +36,18 @@ pub enum Kind {
 }
 
 /// Height of the street-level band, where shop fronts go.
-const GROUND_FLOOR_M: f64 = 4.0;
+pub const GROUND_FLOOR_M: f64 = 4.0;
+/// Bits of `g` over the kind: the wall faces a street; it is a shop front.
+pub const FRONT: u8 = 32;
+pub const SHOP: u8 = 64;
+/// Cosine of the turn that still counts as the same wall.
+const SAME_WALL: f64 = 0.93;
 /// Shop fronts are this far apart in u, so a shader can count them.
 const SHOP_U_M: f64 = 200.0;
 /// A front with more ground than this over its sill is a plain wall.
 const BURIED_M: f64 = 1.5;
 const PARAPET_M: f64 = 0.9;
+const LOW_PARAPET_M: f64 = 0.5;
 /// A museum this far above the street has a square below it.
 const RAISED_M: f64 = 4.0;
 const CEILING_LIGHTS_EVERY_M: f64 = 13.0;
@@ -452,6 +462,53 @@ impl Buildings {
         }
     }
 
+    /// The building closest to a point, looking one way.
+    pub fn ahead(&self, p: P2, way: P2, reach: f64) -> Option<Owner> {
+        let mut best: Option<(f64, usize, P2)> = None;
+        for i in self.index.near(p, reach) {
+            let b = &self.bodies[i];
+            if b.floating || b.kind == Kind::Painted {
+                continue;
+            }
+            for (a, c) in b.walls() {
+                let (t, d) = project(p, a, c);
+                let to = sub(lerp(a, c, t), p);
+                if d < best.map_or(reach, |x| x.0) && dot(to, way) > 0.2 * d {
+                    best = Some((d, i, to));
+                }
+            }
+        }
+        best.map(|(away, body, to)| Owner {
+            body,
+            away,
+            ahead: dot(unit(to), way) > 0.86,
+        })
+    }
+
+    /// The first wall in a direction, and the height of its top.
+    pub fn wall_towards(&self, p: P2, way: P2, reach: f64) -> Option<(P2, f64)> {
+        let end = add(p, mul(way, reach));
+        let mut best: Option<(f64, f64)> = None;
+        for i in self.index.near(lerp(p, end, 0.5), reach / 2.0) {
+            let b = &self.bodies[i];
+            if b.floating {
+                continue;
+            }
+            for (a, c) in b.walls() {
+                let (along, toward) = (sub(c, a), sub(a, p));
+                let turn = cross(way, along);
+                if turn.abs() < 1e-9 {
+                    continue;
+                }
+                let (s, t) = (cross(toward, along) / turn, cross(toward, way) / turn);
+                if s > 0.0 && s < best.map_or(reach, |x| x.0) && (0.0..=1.0).contains(&t) {
+                    best = Some((s, b.top));
+                }
+            }
+        }
+        best.map(|(s, top)| (add(p, mul(way, s)), top))
+    }
+
     /// Whether a point is inside a building that stands on the ground, with a
     /// margin around it.
     pub fn blocked(&self, p: P2, margin: f64) -> bool {
@@ -518,29 +575,69 @@ impl Buildings {
         out
     }
 
-    /// The walls of a body that can be seen, in order around it.
+    /// Whether something stands so close in front of a wall that nobody would
+    /// open a window there.
+    fn faces_neighbour(&self, own: usize, p: P2, q: P2, outward: P2) -> bool {
+        let ahead = add(lerp(p, q, 0.5), mul(outward, 1.3));
+        self.index.near(ahead, 0.0).into_iter().any(|i| {
+            let o = &self.bodies[i];
+            // A lower one leaves the windows above it.
+            let covers = o.top - o.street > 0.7 * (self.bodies[own].top - self.bodies[own].street);
+            i != own && !o.floating && covers && inside(ahead, &o.rings)
+        })
+    }
+
+    /// The walls of a body that can be seen, in order around it. Walls that go
+    /// on in nearly the same direction share their bays, which are as wide as it
+    /// takes to end at the corners.
     fn sides(&self, i: usize, net: &Network) -> Vec<Side> {
         let b = &self.bodies[i];
         let mut out = Vec::new();
         for ring in &b.rings {
-            let mut u = 0.0;
-            for k in 0..ring.len() {
-                let (p, q) = (ring[k], ring[(k + 1) % ring.len()]);
-                let length = dist(p, q);
-                let outward = mul(right(unit(sub(q, p))), -1.0);
-                let span = [u, u + length];
-                u += length;
-                if length < 0.02 || self.hidden(i, p, q, outward) {
-                    continue;
+            let n = ring.len();
+            let edge = |k: usize| (ring[k % n], ring[(k + 1) % n]);
+            let heading = |k: usize| unit(sub(edge(k).1, edge(k).0));
+            let corner = |k: usize| dot(heading(k + n - 1), heading(k)) < SAME_WALL;
+            let start = (0..n).find(|k| corner(*k)).unwrap_or(0);
+            let mut around = 0.0;
+            let mut k = 0;
+            while k < n {
+                let mut end = k + 1;
+                while end < n && !corner(start + end) {
+                    end += 1;
                 }
-                let shop = !b.floating && b.shop_front(net, lerp(p, q, 0.5), outward, length);
-                out.push(Side {
-                    p,
-                    q,
-                    outward,
-                    u: span,
-                    shop,
-                });
+                let run = (k..end).map(|j| edge(start + j));
+                let length: f64 = run.clone().map(|(p, q)| dist(p, q)).sum();
+                let bay = b.bay_for(length);
+                let mut along = 0.0;
+                for (p, q) in run {
+                    let length = dist(p, q);
+                    let span = [along, along + length];
+                    along += length;
+                    let outward = mul(right(unit(sub(q, p))), -1.0);
+                    if length < 0.02 || self.hidden(i, p, q, outward) {
+                        continue;
+                    }
+                    let front = !b.floating && b.faces_street(net, lerp(p, q, 0.5), outward);
+                    let blind = b.floating
+                        || !front && b.floors <= 3 && b.kind == Kind::Shop
+                        || self.faces_neighbour(i, p, q, outward);
+                    let bay = bay.filter(|_| !blind);
+                    out.push(Side {
+                        p,
+                        q,
+                        outward,
+                        u: match bay {
+                            Some(bay) => span.map(|s| s / bay),
+                            None => span.map(|s| around + s),
+                        },
+                        bay,
+                        front,
+                        shop: !b.floating && b.shop_front(net, lerp(p, q, 0.5), outward, length),
+                    });
+                }
+                around += length;
+                k = end;
             }
         }
         out
@@ -549,16 +646,23 @@ impl Buildings {
     pub fn emit(&self, i: usize, net: &Network, terrain: &Terrain, block: &mut BlockBuilder) {
         let b = &self.bodies[i];
         let hip = b.hip();
-        let eaves = b.top - hip.as_ref().map_or(0.0, |h| h.rise);
-        let parapet = if b.floors > 3 && !b.floating {
+        let eaves = b.top;
+        let parapet = if b.floating || hip.is_some() || b.kind == Kind::Painted {
+            0.0
+        } else if b.floors > 3 {
             PARAPET_M
         } else {
-            0.0
+            LOW_PARAPET_M
         };
         let sides = self.sides(i, net);
-        b.faces(&sides, terrain, eaves + parapet, &mut |t| {
+        let fronts: Vec<_> = sides
+            .iter()
+            .map(|s| b.fronts(s, terrain, eaves + parapet))
+            .collect();
+        b.faces(&sides, &fronts, eaves + parapet, &mut |t| {
             block.draw(Surface::Facade, t)
         });
+        dressing::dress(self, b, &sides, &fronts, net, parapet, block);
         for side in &sides {
             for t in b
                 .wall(side, [0.0, 1.0], [b.foot, eaves + parapet])
@@ -575,7 +679,7 @@ impl Buildings {
             }
         }
         if let Some(hip) = hip {
-            hip.emit(eaves, b.data(0), block);
+            hip.emit(eaves, b, block);
         } else {
             b.slab(b.top, 1.0, b.flat_data(), &mut |t| {
                 block.draw(Surface::Roof, t)
@@ -598,7 +702,8 @@ impl Buildings {
         }
         let sides = self.sides(i, net);
         if sides.iter().any(|s| s.shop) {
-            b.faces(&sides, terrain, b.top, &mut |t| {
+            let fronts: Vec<_> = sides.iter().map(|s| b.fronts(s, terrain, b.top)).collect();
+            b.faces(&sides, &fronts, b.top, &mut |t| {
                 block.draw(Surface::Facade, t)
             });
             b.slab(b.top, 1.0, b.flat_data(), &mut |t| {
@@ -612,24 +717,27 @@ impl Buildings {
         if ring.len() < 3 {
             return;
         }
-        let mut u = 0.0;
         for k in 0..ring.len() {
             let (p, q) = (ring[k], ring[(k + 1) % ring.len()]);
             let outward = mul(right(unit(sub(q, p))), -1.0);
-            let next = u + dist(p, q);
+            let length = dist(p, q);
             if !self.hidden(i, p, q, outward) {
+                let bay = b
+                    .bay_for(length)
+                    .filter(|_| !b.floating && !self.faces_neighbour(i, p, q, outward));
                 let side = Side {
                     p,
                     q,
                     outward,
-                    u: [u, next],
+                    u: [0.0, length / bay.unwrap_or(1.0)],
+                    bay,
+                    front: b.faces_street(net, lerp(p, q, 0.5), outward),
                     shop: false,
                 };
                 for t in b.wall(&side, [0.0, 1.0], [b.foot, b.top]).triangles() {
                     block.draw(Surface::Facade, t);
                 }
             }
-            u = next;
         }
         let far = Body {
             shape: poly::piece(&ring),
@@ -642,14 +750,29 @@ impl Buildings {
 }
 
 /// One visible wall of a building.
-struct Side {
-    p: P2,
-    q: P2,
-    outward: P2,
-    /// Metres along the outline.
-    u: [f64; 2],
+pub struct Side {
+    pub p: P2,
+    pub q: P2,
+    pub outward: P2,
+    /// Bays from the corner where the wall begins. Without windows, metres along
+    /// the outline.
+    pub u: [f64; 2],
+    /// Width of a bay of windows; `None` on a blind wall.
+    pub bay: Option<f64>,
+    /// Looks at a street.
+    pub front: bool,
     /// Has shops at street level.
     shop: bool,
+}
+
+/// One shop: its share of the side, the height of its pavement and of the wall
+/// above it.
+pub struct Front {
+    pub share: [f64; 2],
+    pub sill: f64,
+    pub lintel: f64,
+    /// Otherwise the ground covers it.
+    pub open: bool,
 }
 
 /// Parts describe the volume better than the outline around them. The outline
@@ -725,9 +848,27 @@ fn place_body(r: &Rough, shape: poly::Shape, net: &Network, terrain: &Terrain) -
     }
     let street = nearest.1 + KERB_M;
     let floating = r.tagged.base >= 1.0;
+    // Whole floors, so that no window is cut by the roof.
+    let height = r.top - r.tagged.base;
+    let storey = if r.kind == Kind::House { 2.9 } else { 3.1 };
+    let whole = !floating && !matches!(r.kind, Kind::Painted | Kind::Gallery | Kind::Industrial);
+    let (floors, height) = if !whole {
+        ((height / 3.1).round().max(1.0), height)
+    } else if height >= 11.9 && r.kind != Kind::House {
+        let above = ((height - GROUND_FLOOR_M) / storey).round().max(3.0);
+        (above + 1.0, GROUND_FLOOR_M + above * storey)
+    } else {
+        let floors = (height / storey).round().max(1.0);
+        let floors = if r.kind == Kind::House {
+            floors
+        } else {
+            floors.min(3.0)
+        };
+        (floors, floors * storey)
+    };
+    let floors = floors.min(255.0) as u8;
     // Dug into a hillside, a house still shows a floor on the high side.
-    let top = (street + r.top).max(high + KERB_M + 2.4);
-    let floors = ((r.top - r.tagged.base) / 3.1).round().clamp(1.0, 255.0) as u8;
+    let top = (street + r.tagged.base + height).max(high + KERB_M + 2.4);
     Body {
         seed: r.tagged.area.id as u64,
         paint: paint(r.tagged.area.tags.get("building:colour")),
@@ -747,34 +888,64 @@ fn place_body(r: &Rough, shape: poly::Shape, net: &Network, terrain: &Terrain) -
     }
 }
 
-/// Four sloped faces over a nearly rectangular house.
+/// Sloped faces over a nearly rectangular house, with eaves all around.
 struct Hip {
+    /// The first side is a long one.
     corners: [P2; 4],
-    ridge: [P2; 2],
     rise: f64,
+    /// Two slopes between gables instead of four.
+    gabled: bool,
 }
 
+/// How far the eaves stand out.
+const EAVES_M: f64 = 0.42;
+const FASCIA_M: f64 = 0.14;
+
 impl Hip {
-    fn emit(&self, eaves: f64, color: [u8; 4], block: &mut BlockBuilder) {
+    fn emit(&self, top: f64, body: &Body, block: &mut BlockBuilder) {
         let c = &self.corners;
-        let [r0, r1] = self.ridge;
-        let top = eaves + self.rise;
-        let mut face = |rim: &[(P2, f64)]| {
-            let (a, b) = (rim[0].0, rim[1].0);
-            let outward = mul(right(unit(sub(b, a))), -1.0);
-            let run = dot(sub(rim[2].0, a), outward).abs();
-            let l = (run * run + self.rise * self.rise).sqrt();
-            let normal = [
-                outward[0] * self.rise / l,
-                run / l,
-                outward[1] * self.rise / l,
-            ];
-            let v: Vec<Vertex> = rim
+        let (long, short) = (sub(c[1], c[0]), sub(c[2], c[1]));
+        let (d, w) = (unit(long), unit(short));
+        let half = crate::geo::len(short) / 2.0;
+        let pitch = self.rise / half;
+        // The rim hangs a little lower than the top of the walls.
+        let rim_y = top - pitch * EAVES_M;
+        let grow = |p: P2, i: f64, j: f64| add(p, add(mul(d, i * EAVES_M), mul(w, j * EAVES_M)));
+        let rim = [
+            grow(c[0], -1.0, -1.0),
+            grow(c[1], 1.0, -1.0),
+            grow(c[2], 1.0, 1.0),
+            grow(c[3], -1.0, 1.0),
+        ];
+        let (m0, m1) = (lerp(rim[3], rim[0], 0.5), lerp(rim[1], rim[2], 0.5));
+        let run = dist(m0, m1);
+        let inset = if self.gabled {
+            0.0
+        } else {
+            ((half + EAVES_M) / run).min(0.49)
+        };
+        let ridge = [lerp(m0, m1, inset), lerp(m0, m1, 1.0 - inset)];
+        let peak = top + self.rise;
+        let mut color = body.flat_data();
+        color[3] = 1;
+        let mut face = |points: &[(P2, f64)]| {
+            let (a, b) = (points[0].0, points[1].0);
+            let eave = unit(sub(b, a));
+            let outward = mul(right(eave), -1.0);
+            let run = dot(sub(points[2].0, a), outward).abs();
+            let climb = peak - rim_y;
+            let l = run.hypot(climb).max(1e-6);
+            let normal = [outward[0] * climb / l, run / l, outward[1] * climb / l];
+            let v: Vec<Vertex> = points
                 .iter()
                 .map(|(p, y)| Vertex {
                     at: [p[0], *y, p[1]],
                     normal,
-                    uv: *p,
+                    // Along the eaves and up the slope, for the rows of tiles.
+                    uv: [
+                        dot(sub(*p, a), eave),
+                        (dot(sub(a, *p), outward)).hypot(y - rim_y),
+                    ],
                     color,
                 })
                 .collect();
@@ -782,16 +953,59 @@ impl Hip {
                 block.draw(Surface::Roof, [v[0], v[k], v[k + 1]]);
             }
         };
-        face(&[(c[0], eaves), (c[1], eaves), (r1, top), (r0, top)]);
-        face(&[(c[1], eaves), (c[2], eaves), (r1, top)]);
-        face(&[(c[2], eaves), (c[3], eaves), (r0, top), (r1, top)]);
-        face(&[(c[3], eaves), (c[0], eaves), (r0, top)]);
+        let [r0, r1] = ridge;
+        face(&[(rim[0], rim_y), (rim[1], rim_y), (r1, peak), (r0, peak)]);
+        face(&[(rim[2], rim_y), (rim[3], rim_y), (r0, peak), (r1, peak)]);
+        if !self.gabled {
+            face(&[(rim[1], rim_y), (rim[2], rim_y), (r1, peak)]);
+            face(&[(rim[3], rim_y), (rim[0], rim_y), (r0, peak)]);
+        }
+        let style = body.style();
+        let white = dressing::paint(style.seed, Trim::Moulding, 0, style.kind);
+        for k in 0..4 {
+            let (a, b) = (rim[k], rim[(k + 1) % 4]);
+            let outward = mul(right(unit(sub(b, a))), -1.0);
+            let shelf = Shelf {
+                a,
+                b,
+                outward,
+                out: [-EAVES_M, 0.0],
+                y: [rim_y - FASCIA_M, rim_y],
+                v0: body.street,
+            };
+            shelf.emit(
+                block,
+                Surface::Trim,
+                dressing::FRONT | dressing::BOTTOM,
+                white,
+            );
+        }
+        if self.gabled {
+            let color = dressing::paint(style.seed, Trim::Wall, 0, style.kind);
+            for (a, b, k) in [(c[1], c[2], 1.0), (c[3], c[0], -1.0)] {
+                let normal = [d[0] * k, 0.0, d[1] * k];
+                let corner = |p: P2, y: f64, u: f64| Vertex {
+                    at: [p[0], y, p[1]],
+                    normal,
+                    uv: [u, y - body.street],
+                    color,
+                };
+                block.draw(
+                    Surface::Trim,
+                    [
+                        corner(a, top, 0.0),
+                        corner(b, top, 2.0 * half),
+                        corner(lerp(a, b, 0.5), peak, half),
+                    ],
+                );
+            }
+        }
     }
 }
 
 impl Body {
     /// What the shader needs to know, in the vertex colour.
-    fn data(&self, shop: u8) -> [u8; 4] {
+    fn data(&self, bay: Option<f64>, front: bool) -> [u8; 4] {
         let seed = hash(self.seed) as u8;
         let eighths = |m: f64| (m * 8.0).round().clamp(0.0, 255.0) as u8;
         match self.kind {
@@ -803,11 +1017,16 @@ impl Body {
                 eighths(self.foot - self.street),
                 eighths(self.top - self.foot),
             ],
-            _ => [seed, self.kind as u8, self.floors, shop],
+            _ => [
+                seed,
+                self.kind as u8 | if front { FRONT } else { 0 },
+                self.floors,
+                bay.map_or(0, |b| (b * 32.0).round().clamp(1.0, 255.0) as u8),
+            ],
         }
     }
 
-    fn longest_side(&self) -> P2 {
+    pub fn longest_side(&self) -> P2 {
         let ring = &self.rings[0];
         let sides = (0..ring.len()).map(|k| sub(ring[(k + 1) % ring.len()], ring[k]));
         let longest = sides.max_by(|a, b| dot(*a, *a).total_cmp(&dot(*b, *b)));
@@ -816,11 +1035,12 @@ impl Body {
 
     /// As `data`, for the faces that lie flat.
     fn flat_data(&self) -> [u8; 4] {
-        let mut out = self.data(0);
-        if self.kind == Kind::Gallery {
+        let mut out = self.data(None, false);
+        if self.kind != Kind::Painted {
             let [x, z] = self.longest_side();
             let turn = z.atan2(x).rem_euclid(std::f64::consts::PI) / std::f64::consts::PI;
             out[2] = (turn * 255.0).round() as u8;
+            out[3] = 0;
         }
         out
     }
@@ -835,83 +1055,148 @@ impl Body {
             normal: side.outward,
             u: share.map(|t| side.u[0] + t * (side.u[1] - side.u[0])),
             v0: [self.street; 2],
-            color: self.data(0),
+            color: self.data(side.bay, side.front),
         }
     }
 
-    /// Draws the sides up to `top`. Each shop front is a quad of its own that
-    /// starts at the pavement before it, whatever the slope of the street.
+    /// The shops along a side. Each front starts at the pavement before it,
+    /// whatever the slope of the street, and none where the ground covers it.
+    fn fronts(&self, side: &Side, terrain: &Terrain, top: f64) -> Vec<Front> {
+        if !side.shop {
+            return Vec::new();
+        }
+        let wide = 4.2 + 3.3 * crate::geo::draw(self.seed, 5);
+        let n = (dist(side.p, side.q) / wide).round().max(1.0);
+        let floor = |t: f64| {
+            let p = add(lerp(side.p, side.q, t), mul(side.outward, 0.1));
+            terrain.height(p) + KERB_M
+        };
+        (0..n as usize)
+            .map(|k| {
+                let share = [k as f64 / n, (k as f64 + 1.0) / n];
+                let sill = floor((share[0] + share[1]) / 2.0);
+                let lintel = (sill + GROUND_FLOOR_M).min(top);
+                let buried = share.iter().any(|t| floor(*t) > sill + BURIED_M);
+                Front {
+                    share,
+                    sill,
+                    lintel,
+                    open: !buried && lintel >= sill + 2.2,
+                }
+            })
+            .collect()
+    }
+
+    /// Draws the sides up to `top`, each shop front as a quad of its own.
     fn faces(
         &self,
         sides: &[Side],
-        terrain: &Terrain,
+        fronts: &[Vec<Front>],
         top: f64,
         draw: &mut dyn FnMut([Vertex; 3]),
     ) {
         let mut put = |wall: Wall| wall.triangles().into_iter().for_each(&mut *draw);
-        let wide = 4.2 + 3.3 * crate::geo::draw(self.seed, 5);
         let mut shops = 0u32;
-        for side in sides {
-            if !side.shop {
+        for (side, fronts) in sides.iter().zip(fronts) {
+            if fronts.is_empty() {
                 put(self.wall(side, [0.0, 1.0], [self.foot, top]));
-                continue;
             }
-            let length = side.u[1] - side.u[0];
-            let n = (length / wide).round().max(1.0);
-            for k in 0..n as usize {
-                let share = [k as f64 / n, (k as f64 + 1.0) / n];
-                let floor = |t: f64| {
-                    let p = add(lerp(side.p, side.q, t), mul(side.outward, 0.1));
-                    terrain.height(p) + KERB_M
-                };
-                let sill = floor((share[0] + share[1]) / 2.0);
-                let lintel = (sill + GROUND_FLOOR_M).min(top);
-                let buried = share.iter().any(|t| floor(*t) > sill + BURIED_M);
-                if buried || lintel < sill + 2.2 {
-                    put(self.wall(side, share, [self.foot, top]));
+            for front in fronts {
+                if !front.open {
+                    put(self.wall(side, front.share, [self.foot, top]));
                     continue;
                 }
-                let width = length / n;
+                let width = dist(side.p, side.q) * (front.share[1] - front.share[0]);
                 let start = SHOP_U_M * f64::from(shops);
                 shops += 1;
+                let mut color = self.data(None, true);
+                color[1] |= SHOP;
+                color[3] = (width * 16.0).round().clamp(1.0, 255.0) as u8;
                 put(Wall {
                     u: [start, start + width],
-                    v0: [sill; 2],
-                    color: self.data((width * 16.0).round().clamp(1.0, 255.0) as u8),
-                    ..self.wall(side, share, [self.foot, lintel])
+                    v0: [front.sill; 2],
+                    color,
+                    ..self.wall(side, front.share, [self.foot, front.lintel])
                 });
-                if lintel < top {
-                    put(self.wall(side, share, [lintel, top]));
+                if front.lintel < top {
+                    put(self.wall(side, front.share, [front.lintel, top]));
                 }
             }
         }
     }
 
+    fn walls(&self) -> impl Iterator<Item = (P2, P2)> + '_ {
+        self.rings
+            .iter()
+            .flat_map(|r| (0..r.len()).map(|k| (r[k], r[(k + 1) % r.len()])))
+    }
+
+    pub fn style(&self) -> Style {
+        Style {
+            kind: self.kind,
+            seed: hash(self.seed) as u8,
+        }
+    }
+
+    /// Height of the first floor with windows above the street.
+    pub fn first_floor(&self) -> f64 {
+        if self.floors > 3 && self.kind != Kind::House {
+            GROUND_FLOOR_M
+        } else {
+            0.0
+        }
+    }
+
+    /// Bays that fill a wall of this length, if it has room for a window.
+    fn bay_for(&self, length: f64) -> Option<f64> {
+        let glazed = !matches!(self.kind, Kind::Painted | Kind::Gallery);
+        let n = (length / self.style().bay()).round().max(1.0);
+        Some(length / n).filter(|bay| glazed && length >= 1.6 && *bay < 7.9)
+    }
+
+    pub fn pitched(&self) -> bool {
+        self.hip().is_some()
+    }
+
+    /// The tiled roof of a house whose plan is close to a rectangle.
     fn hip(&self) -> Option<Hip> {
-        if self.kind != Kind::House || self.floating || self.floors > 3 || self.rings.len() != 1 {
+        let style = self.style();
+        let tiled = self.kind == Kind::House && style.family() != 4;
+        if !tiled || self.floating || self.floors > 3 || self.rings.len() != 1 {
             return None;
         }
-        let ring: [P2; 4] = self.rings[0].as_slice().try_into().ok()?;
-        for k in 0..4 {
-            let (a, b, c) = (ring[k], ring[(k + 1) % 4], ring[(k + 2) % 4]);
-            if dot(unit(sub(b, a)), unit(sub(c, b))).abs() > 0.17 {
-                return None;
+        let along = self.longest_side();
+        let axes = [along, right(along)];
+        let (mut low, mut high) = ([f64::MAX; 2], [f64::MIN; 2]);
+        for p in &self.rings[0] {
+            for k in 0..2 {
+                low[k] = low[k].min(dot(*p, axes[k]));
+                high[k] = high[k].max(dot(*p, axes[k]));
             }
         }
+        let size = [high[0] - low[0], high[1] - low[1]];
+        let fill = poly::shape_area(&self.shape) / (size[0] * size[1]).max(0.01);
+        if fill < 0.86 {
+            return None;
+        }
+        let at = |s: f64, t: f64| add(mul(axes[0], s), mul(axes[1], t));
+        let ring = [
+            at(low[0], low[1]),
+            at(high[0], low[1]),
+            at(high[0], high[1]),
+            at(low[0], high[1]),
+        ];
         // Start on a long side.
-        let turned = dist(ring[0], ring[1]) < dist(ring[1], ring[2]);
+        let turned = size[0] < size[1];
         let c: [P2; 4] = std::array::from_fn(|k| ring[(k + usize::from(turned)) % 4]);
-        let (long, short) = (dist(c[0], c[1]), dist(c[1], c[2]));
+        let short = size[0].min(size[1]);
         if !(3.0..16.0).contains(&short) {
             return None;
         }
-        let rise = (short * 0.22).min((self.top - self.street) * 0.35);
-        let inset = (short / 2.0 / long).min(0.49);
-        let (m0, m1) = (lerp(c[3], c[0], 0.5), lerp(c[1], c[2], 0.5));
         Some(Hip {
             corners: c,
-            ridge: [lerp(m0, m1, inset), lerp(m1, m0, inset)],
-            rise,
+            rise: short * 0.24,
+            gabled: style.family() == 2,
         })
     }
 
@@ -927,6 +1212,20 @@ impl Body {
                 }
             }));
         });
+    }
+
+    /// Whether a wall can be seen from the street before it.
+    fn faces_street(&self, net: &Network, middle: P2, outward: P2) -> bool {
+        const REACH_M: f64 = 20.0;
+        let ahead = add(middle, mul(outward, 2.0));
+        net.near(ahead, REACH_M + 10.0).into_iter().any(|i| {
+            let e = &net.edges[i];
+            let (s, d) = e.nearest(ahead);
+            let (p, _, half) = e.at(s);
+            !e.bridge
+                && d < half + sidewalk_width(e) + REACH_M
+                && dot(unit(sub(p, middle)), outward) > 0.6
+        })
     }
 
     fn shop_front(&self, net: &Network, middle: P2, outward: P2, length: f64) -> bool {

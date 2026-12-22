@@ -6,8 +6,9 @@ use std::collections::BTreeMap;
 use dc_world::{StreetClass, Surface};
 
 use crate::geo::{P2, Rect, dist, lerp, right, sub, unit};
-use crate::ground::{KERB_M, drape, kerbs, ribbon, vertex};
+use crate::ground::{KERB_M, along_street, drape, kerbs, ribbon, vertex};
 use crate::mesh::{BlockBuilder, Vertex, WHITE, Wall, quad};
+use crate::paving::Paving;
 use crate::poly::{self, Shapes};
 use crate::streets::{Edge, Network};
 use crate::terrain::{CELL_M, Terrain};
@@ -692,6 +693,7 @@ impl Deck {
     pub fn emit(
         &self,
         net: &Network,
+        paving: &Paving,
         block: &mut BlockBuilder,
         cell: &Rect,
         terrain: &Terrain,
@@ -718,12 +720,17 @@ impl Deck {
             (Surface::Sidewalk, &walk, KERB_M),
         ] {
             drape(shapes, cell, step, |t| {
-                put(
-                    block,
-                    surface,
-                    surface,
-                    t.map(|p| vertex(&self.surface, p, raise)),
-                );
+                let laid = if surface == Surface::Asphalt {
+                    paving.road(t, true)
+                } else {
+                    paving.walk(t, None, true)
+                };
+                let corner = |k: usize| Vertex {
+                    uv: laid[k].0,
+                    color: laid[k].1,
+                    ..vertex(&self.surface, t[k], raise)
+                };
+                put(block, surface, surface, [corner(0), corner(1), corner(2)]);
                 let below = t.map(|p| Vertex {
                     normal: [0.0, -1.0, 0.0],
                     ..vertex(&self.surface, p, -THICKNESS_M)
@@ -735,7 +742,7 @@ impl Deck {
             kerbs(&road, cell, &self.surface, true, |wall| {
                 // The road of the landing goes on; a kerb there would be a step.
                 if !self.on_seam(lerp(wall.a, wall.b, 0.5)) {
-                    for t in wall.triangles() {
+                    for t in along_street(wall, paving, true).triangles() {
                         block.both(Surface::Kerb, Surface::Sidewalk, t);
                     }
                 }
@@ -823,7 +830,8 @@ impl Deck {
     pub fn paint(&self, block: &mut BlockBuilder, marks: &[Shapes; 2], cell: &Rect) {
         if self.bounds.overlaps(cell) && marks.iter().any(|m| !m.is_empty()) {
             let road = poly::intersect(&self.road, &poly::rect(cell));
-            crate::markings::paint(block, marks, &road, cell, &self.surface);
+            let red = Shapes::new();
+            crate::markings::paint(block, marks, &red, &road, cell, &self.surface);
         }
     }
 

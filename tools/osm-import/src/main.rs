@@ -4,6 +4,7 @@ mod build;
 mod buildings;
 mod decks;
 mod dem;
+mod dressing;
 mod error;
 mod far;
 mod field;
@@ -13,16 +14,20 @@ mod ground;
 mod markings;
 mod mesh;
 mod osm;
+mod paving;
 mod poly;
 mod preview;
 mod props;
 mod streets;
+mod style;
 mod terrain;
 #[cfg(test)]
 mod tests;
 mod trench;
 mod verify;
 mod walks;
+mod wires;
+mod yards;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

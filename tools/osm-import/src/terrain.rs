@@ -9,6 +9,7 @@ use dc_world::StreetClass;
 
 use crate::field::Field;
 use crate::geo::{P2, Rect, dot, right, sub, unit};
+use crate::ground::sidewalk_width;
 use crate::streets::Network;
 
 pub const CELL_M: f64 = 4.0;
@@ -175,8 +176,10 @@ impl Terrain {
                 }
                 let half = e.half[k].max(e.half[k + 1]);
                 let reach = half + 2.0;
+                // Every triangle that touches the sidewalk, however wide it is.
+                let paved = half + sidewalk_width(e) + 2.7;
                 let normal = right(unit(sub(b, a)));
-                let near = Rect::around(&[a, b]).grown(reach + CELL_M);
+                let near = Rect::around(&[a, b]).grown(paved.max(reach) + CELL_M);
                 for (i, j) in self.nodes_in(&near) {
                     let p = self.node(i, j);
                     let d = crate::geo::project(p, a, b).1;
@@ -191,12 +194,13 @@ impl Terrain {
                     for (half_cell, c) in [[2.0, 1.0], [1.0, 2.0]].into_iter().enumerate() {
                         let centre = [p[0] + c[0] * CELL_M / 3.0, p[1] + c[1] * CELL_M / 3.0];
                         let d = crate::geo::project(centre, a, b).1;
-                        if d < reach {
+                        if d < reach.max(paved) {
                             let id = 2 * (j * self.nx + i) + half_cell;
                             let weight = if d < half { 1.0 } else { 0.5 };
                             across.push((
                                 id as u32,
                                 Over {
+                                    beside: d >= reach,
                                     rank: e.rank(),
                                     half,
                                     normal,
@@ -214,6 +218,11 @@ impl Terrain {
             let id = group[0].0 as usize;
             let (i, j) = (id / 2 % self.nx, id / 2 / self.nx);
             let first = group[0].1;
+            // A sidewalk gives way to any carriageway.
+            let group: Vec<_> = group
+                .iter()
+                .filter(|(_, o)| o.beside == first.beside)
+                .collect();
             // Streets that cross: the more important one stays flat across and
             // the other climbs onto it. Equals share a tilted plane.
             let crossed: Vec<&Over> = group
@@ -256,6 +265,8 @@ impl Terrain {
 /// A street over a grid triangle.
 #[derive(Debug, Clone, Copy)]
 struct Over {
+    /// Over the sidewalk only.
+    beside: bool,
     rank: u8,
     half: f64,
     /// Across the street.
@@ -265,8 +276,9 @@ struct Over {
 
 impl Over {
     fn order(&self, o: &Self) -> std::cmp::Ordering {
-        self.rank
-            .cmp(&o.rank)
+        self.beside
+            .cmp(&o.beside)
+            .then(self.rank.cmp(&o.rank))
             .then(o.half.total_cmp(&self.half))
             .then(o.weight.total_cmp(&self.weight))
             .then(self.normal[0].total_cmp(&o.normal[0]))

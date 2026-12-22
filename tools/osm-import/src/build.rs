@@ -7,15 +7,17 @@ use std::time::Instant;
 use dc_world::{Block, Manifest, StreetGraph, Surface, WalkMap};
 use rayon::prelude::*;
 
-use crate::buildings::{self, Buildings, Kind, Tally};
+use crate::buildings::{self, Buildings, Tally};
 use crate::decks::Decks;
 use crate::error::{ImportError, Result};
 use crate::geo::{Buckets, Projection, Rect, Region};
 use crate::markings::Plan;
 use crate::mesh::BlockBuilder;
 use crate::osm::{Area, Osm};
+use crate::paving::{CycleLanes, Paving};
 use crate::streets::Network;
 use crate::terrain::Terrain;
+use crate::yards::Yards;
 use crate::{dem, far, graph, ground, markings, props, trench, walks};
 
 /// Middle of Avenida Paulista, by MASP.
@@ -54,6 +56,9 @@ pub struct Notes {
     /// Bridges with no room to land, turned into crossings at street level.
     pub flattened: Vec<String>,
     pub zebras: usize,
+    pub fences_m: f64,
+    /// Stretches between two poles with cables.
+    pub spans: usize,
     pub areas: BTreeMap<&'static str, f64>,
     pub steps: Vec<(&'static str, f64)>,
 }
@@ -150,14 +155,19 @@ fn assemble(
     decks.press(&net, &mut terrain);
     clock.lap("bridges and the streets below them");
 
-    let partition = ground::partition(&net, osm, &map, &decks.mouths(&net));
+    let lanes = CycleLanes::new(osm);
+    let partition = ground::partition(&net, osm, &lanes, &map, &decks.mouths(&net));
+    let paving = Paving::new(&net);
     let above = decks.footprint();
-    let parts = partition.by_block(region);
+    let mut parts = partition.by_block(region);
     clock.lap("divide the ground");
 
     let houses = Buildings::build(&tagged, &net, &parts, &above, region, &terrain);
     let by_block = houses.by_block();
     clock.lap("buildings");
+    let yards = Yards::build(&parts, region, &net, &houses, &decks, osm);
+    yards.plant(&mut parts);
+    clock.lap("yards");
 
     let plan = Plan::new(&net, osm);
     let scene = props::Scene {
@@ -169,8 +179,10 @@ fn assemble(
         decks: &decks,
         terrain: &terrain,
         plan: &plan,
+        lanes: &lanes,
+        yards: &yards,
     };
-    let props = props::place(&scene);
+    let (props, wires) = props::place(&scene);
     clock.lap("crossings and props");
     let walks = walks::build(&scene, &partition.road, &props);
     clock.lap("walks");
@@ -189,16 +201,19 @@ fn assemble(
             .rect();
             let mine = by_block.get(&(id.x, id.z)).map_or(&[][..], Vec::as_slice);
             let mut full = BlockBuilder::new(*id);
-            ground::build(&mut full, part, &bounds, &terrain);
+            ground::build(&mut full, part, &paving, &bounds, &terrain);
             for deck in &decks.list {
-                deck.emit(&net, &mut full, &bounds, &terrain, true);
+                deck.emit(&net, &paving, &mut full, &bounds, &terrain, true);
             }
             for i in mine {
                 houses.emit(*i, &net, &terrain, &mut full);
             }
+            yards.emit(*id, &terrain, &mut full);
+            wires.emit(*id, &mut full);
             markings::paint(
                 &mut full,
                 &plan.within(&bounds, false),
+                &part.cycle_road,
                 &part.road,
                 &bounds,
                 &terrain,
@@ -218,7 +233,7 @@ fn assemble(
                 .collect();
             far::ground(&mut distant, part, &bounds, &terrain);
             for deck in &decks.list {
-                deck.emit(&net, &mut distant, &bounds, &terrain, false);
+                deck.emit(&net, &paving, &mut distant, &bounds, &terrain, false);
             }
             for i in mine {
                 houses.emit_far(*i, &net, &terrain, &mut distant);
@@ -233,11 +248,10 @@ fn assemble(
     let spawns = graph::spawns(&net, &terrain)?;
     clock.lap("street graph");
 
-    let areas = partition
-        .layers()
-        .into_iter()
-        .map(|(s, shapes)| (surface_name(s), crate::poly::area(shapes)))
-        .collect();
+    let mut areas: BTreeMap<&'static str, f64> = BTreeMap::new();
+    for (layer, shapes) in partition.layers() {
+        *areas.entry(surface_name(layer.surface())).or_default() += crate::poly::area(shapes);
+    }
     Ok(World {
         manifest: Manifest {
             name: "Paulista".to_owned(),
@@ -272,6 +286,8 @@ fn assemble(
                 })
                 .collect(),
             zebras: plan.zebras.len(),
+            fences_m: yards.length(),
+            spans: wires.spans,
             steps: Vec::new(),
         },
     })
@@ -290,6 +306,9 @@ pub fn surface_name(s: Surface) -> &'static str {
         Surface::Facade => "facade",
         Surface::Roof => "roof",
         Surface::Concrete => "concrete",
+        Surface::Trim => "trim",
+        Surface::Bars => "bars",
+        Surface::Wire => "wire",
     }
 }
 
@@ -420,14 +439,20 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
         .iter()
         .flat_map(|b| b.meshes.iter().filter(|m| m.surface == Surface::Facade))
         .map(|m| {
-            let corners = m.indices.iter().filter(|i| {
-                let color = m.colors[**i as usize];
-                color[3] > 0 && color[1] != Kind::Gallery as u8
-            });
+            let corners = m
+                .indices
+                .iter()
+                .filter(|i| m.colors[**i as usize][1] & buildings::SHOP != 0);
             corners.count() / 6
         })
         .sum();
     let _ = writeln!(s, "shop fronts: {fronts}");
+    let _ = writeln!(
+        s,
+        "yards: {:.1} km of walls and railings; {} spans of cables",
+        km(n.fences_m),
+        n.spans
+    );
     let _ = writeln!(
         s,
         "bridges: {} decks, {} m of street lowered under them; at street level instead: {}",

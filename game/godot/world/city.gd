@@ -30,6 +30,8 @@ const DRIFT_S := 26.0
 ## The lamps of the street come on at this darkness, and are full at the other.
 const LAMPS_ON := Vector2(0.3, 0.85)
 const LIFT_M := 0.15
+## How long a cable hangs in front of the camera, behind the curtain.
+const REHEARSAL_S := 0.6
 ## Below the ground by this much, the car fell off the map.
 const FALL_M := 25.0
 
@@ -103,6 +105,7 @@ func _ready() -> void:
 	traffic.call("follow", car)
 	_patrol.call("open", world, traffic)
 	car.connect("damaged", _on_crash)
+	_rehearse_wires.call_deferred()
 
 
 func _on_crash(crash: bool) -> void:
@@ -142,6 +145,33 @@ func cover(title: String) -> Node:
 	add_child(curtain)
 	_curtain = curtain
 	return curtain
+
+
+# The first see-through thing of a kind the graphics card draws tears the picture
+# for a frame, and the Paulista has no cables: one is drawn behind the curtain.
+func _rehearse_wires() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for corner: Vector2 in [
+		Vector2(-1, -1),
+		Vector2(1, -1),
+		Vector2(1, 1),
+		Vector2(-1, -1),
+		Vector2(1, 1),
+		Vector2(-1, 1)
+	]:
+		tool.set_normal(Vector3.RIGHT)
+		tool.set_uv(Vector2(0, corner.y * 0.01))
+		tool.add_vertex(Vector3(corner.x, 0, 0))
+	var cable := MeshInstance3D.new()
+	cable.mesh = tool.commit()
+	cable.material_override = materials.all[CityMaterials.WIRES]
+	cable.position = Vector3(0, 0, -4)
+	camera.add_child(cable)
+	get_tree().create_timer(REHEARSAL_S).timeout.connect(cable.queue_free)
 
 
 ## Whether a curtain is still up.

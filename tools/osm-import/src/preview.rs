@@ -4,6 +4,7 @@ use std::path::Path;
 
 use dc_world::{Block, Prop, PropKind, Surface};
 
+use crate::buildings::SHOP;
 use crate::error::{ImportError, Result};
 
 pub struct Image {
@@ -45,8 +46,10 @@ fn base_color(s: Surface, data: [u8; 4]) -> [f32; 3] {
         Surface::Water => [0.25, 0.45, 0.70],
         Surface::Marking => [0, 1, 2].map(|k| f32::from(data[k]) / 255.0),
         Surface::Concrete => [0.80, 0.55, 0.80],
+        Surface::Trim => [0.90, 0.88, 0.82],
+        Surface::Bars | Surface::Wire => [0.15, 0.15, 0.17],
         Surface::Facade | Surface::Roof => {
-            if data[3] > 0 {
+            if data[1] & SHOP != 0 {
                 return [0.95, 0.55, 0.15];
             }
             let c = [
@@ -56,7 +59,7 @@ fn base_color(s: Surface, data: [u8; 4]) -> [f32; 3] {
                 [0.45, 0.62, 0.80],
                 [0.85, 0.85, 0.70],
                 [0.60, 0.60, 0.60],
-            ][usize::from(data[1]).min(5)];
+            ][usize::from(data[1] & 15).min(5)];
             c.map(|v: f32| v * (0.82 + f32::from(data[0]) / 255.0 * 0.18))
         }
     }
@@ -172,7 +175,7 @@ impl Image {
                 let mut color =
                     base_color(mesh.surface, mesh.colors[t[0] as usize]).map(|c| c * shade);
                 // Neighbouring shop fronts in two shades: u counts them.
-                if mesh.surface == Surface::Facade && mesh.colors[t[0] as usize][3] > 0 {
+                if mesh.surface == Surface::Facade && mesh.colors[t[0] as usize][1] & SHOP != 0 {
                     let count = (mesh.uvs[t[0] as usize][0] / 200.0 + 0.01) as i32;
                     color = color.map(|c| c * if count % 2 == 0 { 1.0 } else { 0.7 });
                 }

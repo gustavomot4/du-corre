@@ -36,6 +36,7 @@ struct Pile {
     normals: Vec<[f32; 3]>,
     uvs: Vec<[f32; 2]>,
     colors: Vec<[u8; 4]>,
+    data: [u8; 4],
     indices: Vec<u32>,
 }
 
@@ -46,7 +47,8 @@ impl Pile {
         self.positions.extend(corners);
         self.normals.extend([normal; 4]);
         self.uvs.extend(uvs);
-        self.colors.extend([[90, 3, 12, 0]; 4]);
+        // Offices of 12 floors, for the walls; the ground reads no street in it.
+        self.colors.extend([self.data; 4]);
         self.indices
             .extend([0, 1, 2, 0, 2, 3].map(|i: u32| first + i));
     }
@@ -92,7 +94,10 @@ fn block(id: BlockId, far: bool) -> Block {
         Pile::default(),
         Pile::default(),
         Pile::default(),
-        Pile::default(),
+        Pile {
+            data: [90, 3 | 32, 12, 96],
+            ..Pile::default()
+        },
     );
     let (xs, zs) = (cuts(left, STREET_X), cuts(top, CROSS_Z));
     for x in xs.windows(2) {
@@ -184,7 +189,13 @@ fn block(id: BlockId, far: bool) -> Block {
             facade.quad(
                 [wall(a, 0.0), wall(a, 38.0), wall(b, 38.0), wall(b, 0.0)],
                 [-side, 0.0, 0.0],
-                [[a, 0.0], [a, 38.0], [b, 38.0], [b, 0.0]],
+                // Bays 3 m wide, as `data` says in 1/32 m.
+                [
+                    [a / 3.0, 0.0],
+                    [a / 3.0, 38.0],
+                    [b / 3.0, 38.0],
+                    [b / 3.0, 0.0],
+                ],
             );
         }
     }

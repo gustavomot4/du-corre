@@ -70,7 +70,14 @@ impl Clutter {
 }
 
 pub fn build(scene: &Scene, road: &Shapes, props: &BTreeMap<(i32, i32), Vec<Prop>>) -> WalkMap {
-    let site = Site::new(scene.parts, scene.region, scene.houses, scene.decks);
+    let site = Site::new(
+        scene.parts,
+        scene.region,
+        scene.houses,
+        scene.decks,
+        scene.lanes,
+        scene.yards,
+    );
     let clutter = Clutter::new(props);
     let ok = |p: P2| clutter.clear(p) && site.walkable(p, BODY_M);
     let walks = LANES_M

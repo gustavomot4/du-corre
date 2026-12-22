@@ -35,6 +35,8 @@ const REACH_M: f64 = 90.0;
 const MERGE_M: f64 = 25.0;
 /// Ground this close to a street that goes down is graded with it.
 const ASIDE_M: f64 = 16.0;
+/// Ground beyond the sidewalk that stays level with it: a triangle of the grid.
+const PAVED_M: f64 = 4.0;
 /// Streets that reach a landing keep their height this far.
 const APPROACH_M: f64 = 30.0;
 
@@ -253,6 +255,11 @@ fn carve(
         let far = (beyond / MERGE_M).min(1.0);
         own + (up + down - own) * far * far * (3.0 - 2.0 * far)
     };
+    let nearest_walk = |p: P2| {
+        path.iter()
+            .min_by(|a, b| dist(p, a.at).total_cmp(&dist(p, b.at)))
+            .map_or(0.0, |s| sidewalk_width(&net.edges[s.edge]))
+    };
     let on_path = |p: P2| {
         let (_, d, half) = nearest(p);
         d < half + 0.3
@@ -325,7 +332,8 @@ fn carve(
                 sunk(p, &under)
             } else {
                 // The pavement goes down with its street, then a bank rises.
-                let mut down = deep - beyond * BANK;
+                let kept = nearest_walk(p) + PAVED_M;
+                let mut down = deep - (d - half - kept).max(0.0) * BANK;
                 for k in net.near(p, ASIDE_M) {
                     let e = &net.edges[k];
                     if e.bridge || own.contains(&k) {
@@ -333,7 +341,7 @@ fn carve(
                     }
                     let (s, d) = e.nearest(p);
                     let (q, _, half) = e.at(s);
-                    let off = (d - half - sidewalk_width(e) - 2.0).max(0.0);
+                    let off = (d - half - sidewalk_width(e) - PAVED_M).max(0.0);
                     down = down.max(sunk(q, &[k]) - off * BANK);
                 }
                 down.min(to_held(p, &|_| true) * BANK).max(0.0)

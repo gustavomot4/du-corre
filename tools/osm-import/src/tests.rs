@@ -9,7 +9,7 @@ use std::sync::LazyLock;
 use dc_world::{Block, BlockId, PropKind, Surface};
 
 use crate::build::{self, World};
-use crate::buildings::Kind;
+use crate::buildings::{Kind, SHOP};
 use crate::dem::Raster;
 use crate::geo::{P2, Projection, Rect, Region, dist};
 use crate::mesh::face_normal;
@@ -220,7 +220,7 @@ fn the_ground_is_divided_without_gaps_or_overlaps() {
     let (osm, _, _) = map();
     let net = crate::streets::Network::build(&osm, &[], &crate::geo::Buckets::default());
     let area = REGION.rect();
-    let part = ground::partition(&net, &osm, &area, &Vec::new());
+    let part = ground::partition(&net, &osm, &Default::default(), &area, &Vec::new());
     let layers = part.layers();
     let sum: f64 = layers.iter().map(|(_, s)| poly::area(s)).sum();
     let all: poly::Shapes = layers.iter().flat_map(|(_, s)| s.iter().cloned()).collect();
@@ -365,7 +365,7 @@ fn facades(blocks: &[Block]) -> Vec<Painted> {
 fn each_shop_front_starts_at_its_own_pavement() {
     let probe = probe();
     let mut fronts: HashMap<(u8, i32), (Rect, f64, u8)> = HashMap::new();
-    let shop = |c: [u8; 4]| c[1] != Kind::Gallery as u8 && c[3] > 0;
+    let shop = |c: [u8; 4]| c[1] & SHOP != 0;
     for (at, uv, color) in facades(&WORLD.full).into_iter().filter(|f| shop(f.2)) {
         let k = (uv.iter().map(|u| u[0]).fold(f32::MAX, f32::min) / 200.0).floor() as i32;
         let sill = at[0][1] - f64::from(uv[0][1]);
@@ -431,7 +431,7 @@ fn the_raised_museum_has_glass_paint_and_lights_below() {
                 .flat_map(|m| m.colors.iter().copied())
         })
     };
-    let of = |kind: Kind| drawn(Surface::Facade).find(|c| c[1] == kind as u8);
+    let of = |kind: Kind| drawn(Surface::Facade).find(|c| c[1] & 15 == kind as u8);
     // Where the glass begins and how tall it is, in eighths of a metre.
     assert_eq!(of(Kind::Gallery).map(|c| [c[2], c[3]]), Some([67, 109]));
     let red = of(Kind::Painted).unwrap()[0];

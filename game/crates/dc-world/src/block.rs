@@ -5,7 +5,7 @@ use crate::codec::{DecodeError, Reader, Writer};
 pub const BLOCK_SIZE_M: f32 = 256.0;
 
 const MAGIC: &[u8; 4] = b"DCBK";
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 
 /// Block (x, z) covers `[x, x + 1) × 256 m` east and `[z, z + 1) × 256 m` south.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -51,10 +51,16 @@ pub enum Surface {
     Roof = 9,
     /// Sides and railings of bridges, retaining walls.
     Concrete = 10,
+    /// What sticks out of the walls: balconies, ledges, awnings, yard walls.
+    Trim = 11,
+    /// Railings and fences, seen through.
+    Bars = 12,
+    /// Cables between the poles.
+    Wire = 13,
 }
 
 impl Surface {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 14] = [
         Self::Asphalt,
         Self::Cobble,
         Self::Sidewalk,
@@ -66,6 +72,9 @@ impl Surface {
         Self::Facade,
         Self::Roof,
         Self::Concrete,
+        Self::Trim,
+        Self::Bars,
+        Self::Wire,
     ];
 
     fn from_u8(v: u8) -> Result<Self, DecodeError> {
@@ -101,14 +110,10 @@ impl Surface {
 /// Triangles of one surface. Positions are relative to the block's corner
 /// (x, z), with y in the world. Front faces wind clockwise, as in Godot.
 ///
-/// UVs are in metres. Ground surfaces use the world (x, z). Facades use the
-/// distance along the outline, continuous around corners, and the height above
-/// the pavement on the street side of the building (negative below it).
-/// Facade and roof colours carry data, not a colour: r = random seed of the
-/// building, g = building kind (see `osm-import`), b = number of floors,
-/// a = 0 on plain walls and roofs. Every shop front is a quad of its own, with
-/// a = its width in 1/16 m (1..=255), u from 200·K to 200·K + width, where K
-/// counts the fronts of the building, and v above the pavement at its middle.
+/// UVs and colours tell the shaders what each piece is, and are documented where
+/// they are written, in `osm-import`: `paving` for the ground, `buildings` for
+/// walls and roofs, `dressing` for what sticks out of them. Only `Marking` has a
+/// colour in its colour.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Mesh {
     pub surface: Surface,

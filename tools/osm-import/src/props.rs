@@ -11,15 +11,22 @@ use crate::geo::{P2, Rect, Region, add, dist, draw, inside, mul, right, sub, uni
 use crate::ground::{KERB_M, Partition, is_green, sidewalk_width};
 use crate::markings::{Plan, inside_junction};
 use crate::osm::Osm;
+use crate::paving::CycleLanes;
 use crate::poly;
 use crate::streets::{Edge, Network};
 use crate::terrain::Terrain;
+use crate::wires::{Pole, Wires};
+use crate::yards::Yards;
 
 /// From the kerb to the middle of a post.
 const POST_M: f64 = 0.5;
 /// From the kerb to a trunk; the limit asked for is 1.2 m.
 const TRUNK_M: f64 = 1.3;
 const LIGHT_EVERY_M: f64 = 32.0;
+/// Avenues with the cables underground.
+const BURIED: [&str; 1] = ["Avenida Paulista"];
+/// From the middle of a cycle lane to anything that stands.
+const CYCLE_ROOM_M: f64 = 1.5;
 /// Carriageways at least this wide are lit from both sides.
 const WIDE_M: f64 = 10.5;
 
@@ -35,6 +42,8 @@ pub struct Site<'a> {
     map: Rect,
     houses: &'a Buildings,
     decks: &'a Decks,
+    lanes: &'a CycleLanes,
+    yards: &'a Yards,
 }
 
 fn block_of(p: P2) -> (i32, i32) {
@@ -48,6 +57,8 @@ impl<'a> Site<'a> {
         region: Region,
         houses: &'a Buildings,
         decks: &'a Decks,
+        lanes: &'a CycleLanes,
+        yards: &'a Yards,
     ) -> Self {
         let rings = |s: &poly::Shapes| s.iter().flat_map(poly::to_rings).collect::<Vec<_>>();
         let cells = region
@@ -69,6 +80,8 @@ impl<'a> Site<'a> {
             map: region.rect(),
             houses,
             decks,
+            lanes,
+            yards,
         }
     }
 
@@ -95,8 +108,8 @@ impl<'a> Site<'a> {
             .is_some_and(|c| inside(p, &c.grass))
     }
 
-    /// Ground with no carriageway within `kerb`, no building within `wall` and
-    /// no bridge above.
+    /// Ground with no carriageway within `kerb`, no building within `wall`, no
+    /// cycle lane beside it and no bridge above.
     fn free(&self, p: P2, kerb: f64, wall: f64) -> bool {
         self.map.grown(-2.0).contains(p)
             && !self.on_road(p)
@@ -105,7 +118,9 @@ impl<'a> Site<'a> {
                 !self.on_road(add(p, [kerb * c, kerb * s]))
             })
             && !self.houses.blocked(p, wall)
+            && !self.yards.blocked(p, wall.min(0.7))
             && !self.decks.covers(p, 2.5)
+            && self.lanes.distance(p) > CYCLE_ROOM_M
     }
 
     /// Distance from the centreline to the real kerb, which junction corners
@@ -131,6 +146,8 @@ impl<'a> Site<'a> {
 struct Placed {
     props: Vec<(P2, Prop)>,
     near: HashMap<(i32, i32), Vec<usize>>,
+    /// The poles of each stretch of street, in order.
+    rows: Vec<Vec<Pole>>,
 }
 
 impl Placed {
@@ -186,10 +203,14 @@ pub struct Scene<'a> {
     pub decks: &'a Decks,
     pub terrain: &'a Terrain,
     pub plan: &'a Plan,
+    pub lanes: &'a CycleLanes,
+    pub yards: &'a Yards,
 }
 
 /// Props by block, positions relative to its corner.
-pub fn place(scene: &Scene) -> BTreeMap<(i32, i32), Vec<Prop>> {
+pub type ByBlock = BTreeMap<(i32, i32), Vec<Prop>>;
+
+pub fn place(scene: &Scene) -> (ByBlock, Wires) {
     let &Scene {
         net,
         osm,
@@ -199,8 +220,10 @@ pub fn place(scene: &Scene) -> BTreeMap<(i32, i32), Vec<Prop>> {
         decks,
         terrain,
         plan,
+        lanes,
+        yards,
     } = scene;
-    let site = Site::new(parts, region, houses, decks);
+    let site = Site::new(parts, region, houses, decks, lanes, yards);
     let ground = |p: P2| terrain.height(p) + KERB_M;
     let mut placed = Placed::default();
 
@@ -223,7 +246,8 @@ pub fn place(scene: &Scene) -> BTreeMap<(i32, i32), Vec<Prop>> {
         placed.put(PropKind::Downlight, p, y, [0.0, -1.0], 1.0);
     }
 
-    let mut out: BTreeMap<(i32, i32), Vec<Prop>> = BTreeMap::new();
+    let wires = Wires::string(&placed.rows, houses);
+    let mut out = ByBlock::new();
     for (p, mut prop) in placed.props {
         let id = dc_world::BlockId::containing(p[0] as f32, p[1] as f32);
         let (x, z) = id.origin();
@@ -231,7 +255,7 @@ pub fn place(scene: &Scene) -> BTreeMap<(i32, i32), Vec<Prop>> {
         prop.position[2] = (p[1] - f64::from(z)) as f32;
         out.entry((id.x, id.z)).or_default().push(prop);
     }
-    out
+    (out, wires)
 }
 
 /// At the stop line, on the right-hand kerb; wide roads get one on each side.
@@ -392,7 +416,8 @@ fn street_lights(
     }
 }
 
-/// Wooden or concrete posts with wires: one side of the quieter streets.
+/// Concrete posts with wires, on one side of every street whose cables are not
+/// buried.
 fn poles(
     i: usize,
     e: &Edge,
@@ -401,9 +426,11 @@ fn poles(
     ground: &impl Fn(P2) -> f64,
     placed: &mut Placed,
 ) {
-    if e.class != StreetClass::Residential || e.link {
+    let wired = !matches!(e.class, StreetClass::Trunk | StreetClass::Service);
+    if !wired || e.link || BURIED.contains(&e.name.as_str()) {
         return;
     }
+    let mut row = Vec::new();
     let side = if draw(e.way as u64, 12) < 0.5 {
         1.0
     } else {
@@ -427,7 +454,15 @@ fn poles(
         ];
         if site.free(q, 0.3, 0.3) && !placed.crowded(q, &limits) {
             placed.put(PropKind::Pole, q, ground(q), mul(outward, -1.0), 1.0);
+            row.push(Pole {
+                at: q,
+                ground: ground(q),
+                outward,
+            });
         }
+    }
+    if !row.is_empty() {
+        placed.rows.push(row);
     }
 }
 

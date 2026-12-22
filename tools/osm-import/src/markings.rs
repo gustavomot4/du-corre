@@ -15,6 +15,8 @@ use crate::terrain::{CELL_M, Terrain};
 
 pub const WHITE_PAINT: [u8; 4] = [235, 235, 228, 255];
 pub const YELLOW_PAINT: [u8; 4] = [230, 170, 40, 255];
+/// Where a cycle lane shares the asphalt.
+const RED_PAINT: [u8; 4] = [168, 52, 38, 255];
 /// Above the road: enough against z-fighting, too little to be seen as a step.
 const RAISE_M: f64 = 0.02;
 const LINE_M: f64 = 0.12;
@@ -352,15 +354,22 @@ impl Plan {
     }
 }
 
-/// Lays the paint of one block over a road that follows `terrain`.
+/// Lays the paint of one block, lines and what `red` covers, over a road that follows `terrain`.
 pub fn paint(
     block: &mut BlockBuilder,
     marks: &[Shapes; 2],
+    red: &Shapes,
     road: &Shapes,
     cell: &Rect,
     terrain: &Terrain,
 ) {
-    for (shapes, color) in marks.iter().zip([WHITE_PAINT, YELLOW_PAINT]) {
+    // The lines go over the red, never the other way round.
+    let [white, yellow] = marks;
+    for (shapes, color, raise) in [
+        (red, RED_PAINT, RAISE_M * 0.5),
+        (white, WHITE_PAINT, RAISE_M),
+        (yellow, YELLOW_PAINT, RAISE_M),
+    ] {
         if shapes.is_empty() {
             continue;
         }
@@ -369,7 +378,7 @@ pub fn paint(
                 Surface::Marking,
                 t.map(|p| Vertex {
                     color,
-                    ..vertex(terrain, p, RAISE_M)
+                    ..vertex(terrain, p, raise)
                 }),
             );
         });

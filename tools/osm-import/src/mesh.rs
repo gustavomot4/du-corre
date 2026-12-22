@@ -96,7 +96,13 @@ impl BlockBuilder {
     }
 
     pub fn draw(&mut self, surface: Surface, t: [Vertex; 3]) {
-        let Some(t) = Self::wind(t) else { return };
+        if let Some(t) = Self::wind(t) {
+            self.draw_as_is(surface, t);
+        }
+    }
+
+    /// For ribbons that only the shader opens: no winding, and no area yet.
+    pub fn draw_as_is(&mut self, surface: Surface, t: [Vertex; 3]) {
         let points = t.map(|v| self.local(v.at));
         let mesh = self.meshes.entry(surface as u8).or_default();
         let corners: [u32; 3] = std::array::from_fn(|i| {

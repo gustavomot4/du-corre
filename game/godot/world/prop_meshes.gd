@@ -45,7 +45,12 @@ func all() -> Array[Mesh]:
 	var out: Array[Mesh] = []
 	for i in VARIANTS:
 		out.append(_tree(i))
-	for single: Mesh in [_street_light(), _traffic_light(), _pole(), _bus_stop(), _downlight()]:
+	for single: Mesh in [_street_light(), _traffic_light()]:
+		for i in VARIANTS:
+			out.append(single)
+	for i in VARIANTS:
+		out.append(_pole(i))
+	for single: Mesh in [_bus_stop(), _downlight()]:
 		for i in VARIANTS:
 			out.append(single)
 	out.append_array(ThingMeshes.new().all())
@@ -162,17 +167,44 @@ func _traffic_light() -> Mesh:
 	return mesh
 
 
-func _pole() -> Mesh:
+## The cables of tools/osm-import (wires.rs) end at these insulators. One pole in
+## three carries a transformer, another the boxes of the telephone companies.
+func _pole(id: int) -> Mesh:
 	var post := MeshTools.begin()
 	var iron := MeshTools.begin()
-	MeshTools.tube(post, Vector3.ZERO, Vector3(0, 9.4, 0), 0.17, 0.11, 8)
-	MeshTools.box(iron, Vector3(0, 8.7, 0), Vector3(2.0, 0.1, 0.1))
-	MeshTools.box(iron, Vector3(0, 7.2, 0), Vector3(0.1, 0.9, 0.12))
-	for x: float in [-0.85, -0.3, 0.3, 0.85]:
-		MeshTools.tube(iron, Vector3(x, 8.75, 0), Vector3(x, 8.95, 0), 0.05, 0.035, 5)
+	var grey := MeshTools.begin()
+	MeshTools.tube(post, Vector3(0, -0.3, 0), Vector3(0, 9.4, 0), 0.17, 0.11, 8)
+	MeshTools.box(iron, Vector3(0, 8.7, -0.3), Vector3(0.1, 0.1, 1.6))
+	for z: float in [-0.95, -0.4, 0.35]:
+		MeshTools.tube(iron, Vector3(0, 8.74, z), Vector3(0, 8.93, z), 0.05, 0.03, 6)
+	MeshTools.box(iron, Vector3(0, 7.2, -0.14), Vector3(0.08, 0.7, 0.06))
+	for y: float in [6.95, 7.25, 7.45]:
+		MeshTools.tube(iron, Vector3(-0.06, y, -0.18), Vector3(0.06, y, -0.18), 0.04, 0.04, 6)
+	MeshTools.box(iron, Vector3(0, 5.6, -0.16), Vector3(0.3, 0.08, 0.1))
+	if id == 1:
+		MeshTools.tube(grey, Vector3(0, 7.55, 0.42), Vector3(0, 8.4, 0.42), 0.27, 0.27, 12)
+		MeshTools.tube(grey, Vector3(0, 8.4, 0.42), Vector3(0, 8.46, 0.42), 0.29, 0.24, 12)
+		MeshTools.box(iron, Vector3(0, 7.6, 0.2), Vector3(0.5, 0.08, 0.5))
+	elif id == 2:
+		MeshTools.box(grey, Vector3(0.5, 5.48, -0.2), Vector3(0.5, 0.2, 0.16))
+		MeshTools.box(grey, Vector3(0, 4.7, -0.2), Vector3(0.32, 0.45, 0.18))
+		# A coil of spare cable, as on every other corner.
+		for i in 12:
+			var a := TAU * i / 12.0
+			var b := TAU * (i + 1) / 12.0
+			MeshTools.tube(
+				iron,
+				Vector3(-0.42 + cos(a) * 0.26, 5.3 + sin(a) * 0.26, -0.24),
+				Vector3(-0.42 + cos(b) * 0.26, 5.3 + sin(b) * 0.26, -0.24),
+				0.035,
+				0.035,
+				5
+			)
 	var mesh := ArrayMesh.new()
 	MeshTools.add(mesh, post, _concrete)
 	MeshTools.add(mesh, iron, _dark)
+	if id > 0:
+		MeshTools.add(mesh, grey, _steel)
 	return mesh
 
 
