@@ -82,7 +82,13 @@ Um nome por conceito, em todo o código (D-031). Termo novo entra aqui antes de 
 | admissão | `intake` | |
 | aderência | `grip` | |
 | desgaste | `wear` | |
-| dano | `damage` | |
+| dano | `damage` | Do carro inteiro. Uma batida é `crash` |
+| pancada | `hit` | O que o núcleo recebe de um contato |
+| amassado | `dent` | |
+| lataria | `bodywork` | |
+| conserto | `repair` | `Mechanical` ou `Bodywork` |
+| objeto leve da calçada | `loose thing` | Lixeira, saco de lixo, placa, orelhão e cone |
+| destroço | `debris` | O objeto leve depois de atingido |
 | piso (asfalto, paralelepípedo...) | `surface` | |
 | trânsito | `traffic` | |
 | rua | `street` | |

@@ -2,13 +2,15 @@
 
 Projeto principal do jogo em Godot 4.8 (Forward+). A lógica fica em Rust, em `game/crates/`. Esta pasta guarda cenas, shaders e interface. A biblioteca Rust entra pelo [dc.gdextension](dc.gdextension), que aponta para `../target/debug` ou `../target/release` (D-039).
 
-## Estado: fases 1 e 2 prontas, garagem, interior e carreira em teste
+## Estado: fases 1 e 2 prontas, garagem, interior, carreira e dano em teste
 
 A [cena principal](menu/title.tscn) é a tela inicial. Atrás do menu está a [cidade](world/paulista.tscn), já carregada, com o carro do jogador parado na rua. BORA começa a dirigir ali mesmo. Sem o mapa gerado, o fundo é o circuito. O mapa sai do [osm-import](../../tools/osm-import/README.md).
 
 A [garagem](garage/garage.tscn) abre pela tela inicial ou pela pausa. São oito encaixes e a pintura, e cada troca mostra a diferença nos números, no carro e no som. As peças são arquivos TOML em [data/parts](../data/parts/), uma pasta por encaixe. A montagem do jogador fica em `user://garage.toml`.
 
 A [carreira](career/city_career.gd) é o modo padrão, e a linha MODO da tela inicial troca para o livre. O jogador começa com R$ 120 e o carro original. O bipe (Tab ou direcional para baixo) lista três entregas de cada vez, com pagamento, prazo e caminho no mapa. De dia há também o dia de pista, no circuito. De noite, os rachas, apostando dinheiro e respeito. O que se ganha compra peça na garagem. O relógio anda a cada trabalho, e o bipe também deixa esperar anoitecer ou amanhecer. Regras e valores ficam em `dc-career` e em [data/career](../data/career/). O progresso vai para `user://career.toml`, separado da garagem do modo livre.
+
+**Bater amassa o carro.** A lataria dobra onde levou a pancada, faróis e vidros quebram, para-choque e retrovisor caem, e o carro perde motor, aderência e alinhamento, sem nunca parar de vez. O conserto fica na garagem, em CONSERTO, dividido em mecânica e lataria. Na carreira ele é pago. Em AJUSTES, DANO aceita completo, só na lata ou desligado. Postes e árvores seguram o carro. Lixeiras, sacos de lixo, placas, orelhões e cones voam.
 
 O [circuito de teste](tracks/circuit.tscn) tem 1,6 km e é montado em tempo de carga por [circuit_builder.gd](tracks/circuit_builder.gd) com a mesma geometria na malha visual e na colisão: reta principal com trechos de paralelepípedo (`dc_grip = 0.85`) e piso molhado (`0.60`), grampo de 15 m de raio, "S" em subida, crista a 15 m de altura e descida para uma curva inclinada a 8°, zebras elevadas, taludes e gramado com menos aderência (`0.55`), duas lombadas antes da chegada e um pátio asfaltado à esquerda da largada com slalom de oito cones ([cone.tscn](tracks/cone.tscn)) e rampa de salto. A [pista plana](tracks/test_track.tscn) de 3 km continua no projeto para as medições de aceleração, frenagem e curva contínua.
 
@@ -91,7 +93,11 @@ godot --headless --path godot --fixed-fps 120 --script res://tests/garage.gd
 godot --headless --path godot --fixed-fps 120 --script res://tests/title.gd
 ```
 
-O da carreira precisa de um mapa. O inventado serve:
+```powershell
+godot --headless --path godot --fixed-fps 120 --script res://tests/damage.gd
+```
+
+O da carreira e o da calçada precisam de um mapa. O inventado serve:
 
 ```powershell
 cargo run -p dc-world --example toy_map -- ../generated/world/toy
@@ -101,7 +107,11 @@ cargo run -p dc-world --example toy_map -- ../generated/world/toy
 godot --headless --path godot --fixed-fps 120 --script res://tests/career.gd -- map=res://../../generated/world/toy
 ```
 
-O primeiro teste carrega a extensão e o cubo. O segundo dirige o hatch na pista plana pela física real: confere que ele fica parado, faz 0 a 100 km/h, freia em linha reta e vira à esquerda sem capotar, e imprime as medidas. O terceiro entrega o circuito ao piloto automático do carro (`DcCar.follow_route`, em Rust) para completar uma volta inteira com relevo, curvas, pisos de aderência diferente e lombadas. O de HUD confere os visuais, o menu e o arquivo de ajustes. O da carroceria monta o Hatch 03, passa na lombada e confere que a roda não entra na lataria. O de efeitos derrapa no seco, no molhado e na grama e confere fumaça, marca, borrifo e poeira. O da garagem troca peças e mede a arrancada antes e depois. O da tela inicial começa a dirigir, vai à garagem e volta. Com `$env:DC_TRACE='1'` o `drive.gd` mostra a telemetria a cada meio segundo. Cada teste imprime uma linha `OK: ...` e sai com código 0. Antes dela, no `smoke.gd`, aparece de propósito a linha `ERROR: DcTestCube: step rejected: time step is negative`, porque o teste confere que um passo de tempo negativo é recusado.
+```powershell
+godot --headless --path godot --fixed-fps 120 --script res://tests/sidewalk.gd -- map=res://../../generated/world/toy
+```
+
+O primeiro teste carrega a extensão e o cubo. O segundo dirige o hatch na pista plana pela física real: confere que ele fica parado, faz 0 a 100 km/h, freia em linha reta e vira à esquerda sem capotar, e imprime as medidas. O terceiro entrega o circuito ao piloto automático do carro (`DcCar.follow_route`, em Rust) para completar uma volta inteira com relevo, curvas, pisos de aderência diferente e lombadas. O de HUD confere os visuais, o menu e o arquivo de ajustes. O da carroceria monta o Hatch 03, passa na lombada e confere que a roda não entra na lataria. O de efeitos derrapa no seco, no molhado e na grama e confere fumaça, marca, borrifo e poeira. O da garagem troca peças e mede a arrancada antes e depois. O da tela inicial começa a dirigir, vai à garagem e volta. O de dano bate, salva, recarrega e conserta. O da calçada derruba um objeto de cada tipo e para em um poste. Com `$env:DC_TRACE='1'` o `drive.gd` mostra a telemetria a cada meio segundo. Cada teste imprime uma linha `OK: ...` e sai com código 0. Antes dela, no `smoke.gd`, aparece de propósito a linha `ERROR: DcTestCube: step rejected: time step is negative`, porque o teste confere que um passo de tempo negativo é recusado.
 
 O `--import` só é necessário no primeiro uso de cada cópia do repositório: ele cria `.godot/extension_list.cfg`, sem o qual o Godot não carrega a extensão. Para dirigir, abra esta pasta no editor do Godot 4.8 e rode a cena principal (F5).
 

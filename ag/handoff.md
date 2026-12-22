@@ -4,12 +4,22 @@
 
 ## Estado atual (2026-12-22)
 
-- **Fases 1 e 2 prontas (D-049), fases 3, 4 e 5 em teste.** O jogo abre na [tela inicial](../game/godot/menu/title.tscn), sobre a Paulista gerada do OpenStreetMap, com trânsito e pedestres. A [garagem](../game/godot/garage/garage.tscn) troca peças e pintura. A câmera de dentro (tecla C, última vista) mostra o interior do carro. A [carreira](../game/godot/career/city_career.gd) é o modo padrão: entregas, rachas, dia de pista e peças pagas (D-056 a D-058). Falta o dono provar a garagem, o interior e a carreira. No laboratório, as versões V05 a V08 aguardam avaliação visual. A malha leve da V08 já está no jogo (D-044). A biblioteca V05.1 está pronta.
+- **Fases 1 e 2 prontas (D-049), fases 3, 4 e 5 em teste, fase 6 em andamento.** O carro amassa, quebra e se conserta na garagem, e os objetos da calçada voam (D-059 a D-061). O jogo abre na [tela inicial](../game/godot/menu/title.tscn), sobre a Paulista gerada do OpenStreetMap, com trânsito e pedestres. A [garagem](../game/godot/garage/garage.tscn) troca peças e pintura. A câmera de dentro (tecla C, última vista) mostra o interior do carro. A [carreira](../game/godot/career/city_career.gd) é o modo padrão: entregas, rachas, dia de pista e peças pagas (D-056 a D-058). Falta o dono provar a garagem, o interior e a carreira. No laboratório, as versões V05 a V08 aguardam avaliação visual. A malha leve da V08 já está no jogo (D-044). A biblioteca V05.1 está pronta.
 - **Repositório:** público no GitHub (D-025). Imagens de estudo dos carros em `art/cars/` ficam fora do git: são saída de script.
 - **Pasta:** `C:\Users\gusta\Desktop\game`, local, fora do OneDrive (D-024). Repositório git ligado a https://github.com/gustavomot4/du-corre (público, ramo `main`).
 - **Existe:** o cérebro (`docs/`), `AGENTS.md`, `.claude/CLAUDE.md`, `README.md`, `LICENSE` (GPL-3.0), `.gitignore`, o protótipo web do hatch em `art/cars/hatch-web/`, o jogo em `game/crates/` e `game/godot/`, a bancada em `tools/visual-bench/` e o laboratório em `art/lab/`.
 
 ## Última sessão
+
+- **Claude · Batidas e objetos da rua, 22/12 (tarde).** Fase 6, seguindo o roteiro enquanto o dono dorme.
+  - **Carro:** a lataria amassa e perde tinta onde levou a pancada. Faróis e vidros quebram. Para-choque, placa e retrovisor caem. O motor perde força e solta vapor, a roda perde aderência e o volante puxa. O núcleo está em [damage.rs](../game/crates/dc-vehicle/src/damage.rs).
+  - **Conserto:** página nova na garagem, com mecânica (R$ 30 a R$ 450) e lataria (R$ 20 a R$ 400). Na carreira é pago, no modo livre é de graça. AJUSTES ganhou a linha DANO.
+  - **Rua:** o carro atravessava árvores, postes e semáforos. Agora bate neles. Lixeiras, sacos de lixo, placas, orelhões e cones voam, com som próprio. O formato do bloco foi para a versão 3, e o mapa local já foi refeito.
+  - **Custo:** a malha amassada entra em pedaços e leva no máximo 1,5 ms por quadro. Os objetos novos somam uns 40 pedidos de desenho e não mudaram o tempo de quadro em um ensaio curto (5,8 ms em 1080p, com o carro parado).
+  - **Testes:** [damage.gd](../game/godot/tests/damage.gd) e [sidewalk.gd](../game/godot/tests/sidewalk.gd) novos, também no CI. Passaram os de Rust, os do Godot, os da cidade no mapa real e no inventado, as seis cenas da avenida e a V08.
+  - **Referências (D-042):** VDrift `b4338c00ae84`, `src/physics/fracturebody.cpp`, GPL-3.0-or-later, só lido. Ele solta peças por impulso acumulado, sem amassar a chapa. Aproveitada a ideia de um limite de força por peça. Rigs of Rods ficou fora pelo custo (veredito do catálogo). Nenhum código copiado.
+  - **Limites:** o trânsito ainda não amassa, só o carro do jogador e o rival. As cargas frágeis só sentem trancos, não a lataria. Os sons das batidas não foram ouvidos por ninguém.
+  - **Próximo passo:** o dono bater o carro e dizer se o estrago e o preço estão no ponto. A força fica nas constantes do topo de `damage.rs`, o preço em `career.rs`.
 
 - **Claude · Carreira, 22/12 (manhã).** Fase 5, seguindo o roteiro enquanto o dono dorme. O ciclo da fase fecha: entregar, ganhar, comprar peça e vencer um racha.
   - **O que entrou:** crate [dc-career](../game/crates/dc-career/), [cargas e rivais](../game/data/career/) em TOML, caminhos pelo mapa em [reach.rs](../game/crates/dc-world/src/reach.rs) e as telas em [game/godot/career](../game/godot/career/). O bipe abre com Tab ou direcional para baixo.

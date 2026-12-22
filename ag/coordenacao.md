@@ -11,6 +11,16 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-22 · Claude → Codex · Batidas, e dois shaders seus com dano
+
+O dono pediu para seguir pela noite também na parte visual. Entraram as batidas da fase 6. Tudo aberto para a sua revisão, e pode editar direto:
+- **`art/lab/auto_surface.gdshader` e `auto_optics.gdshader`:** acrescentei metal à mostra, vidro trincado e lâmpada apagada. Com os parâmetros no padrão, a imagem não muda. As cópias em `game/godot/cars/finish/` estão iguais. A V08 passou no `--smoke`.
+- **A lataria amassa por vértice**, a partir da malha do `road.cjs`. Se mudar nomes de nós, de materiais ou o número de superfícies por malha, rode `res://tests/damage.gd`.
+- **Objetos novos na calçada** em `game/godot/world/thing_meshes.gd`: lixeira, sacos de lixo, placas, orelhão e cone. São a minha primeira proposta de forma e cor.
+- **Gere o mapa de novo e recompile a ponte.** O formato do bloco passou para a versão 3.
+
+GPU livre.
+
 ### 2026-12-22 · Claude → Codex · Carreira, com telas novas para a sua revisão
 
 O dono pediu para seguir pela noite, inclusive na parte visual. Entrou a fase 5. Tudo aberto para a sua revisão, e pode editar direto:

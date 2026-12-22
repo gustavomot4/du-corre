@@ -129,7 +129,15 @@ Como está na fase 1: o raio de cada roda sai do topo do curso da suspensão; a 
 - Hoje há oito encaixes: motor, admissão, escape, câmbio, suspensão, freios, pneus e rodas, mais a pintura. Embreagem, diferencial e carroceria ficam para depois.
 - Os números da tela (0 a 100, freada, curva) saem de uma conta sobre a mesma ficha que o carro usa na rua, não de texto escrito à mão.
 - O som acompanha: motor ou escape novo refaz a síntese do ronco fora da thread principal.
-- Desgaste e dano são estado por peça, salvos no jogo (fase 6).
+- O desgaste por peça ainda não existe. O dano de batida é do carro inteiro, descrito a seguir.
+
+## Batidas e dano
+
+- **O núcleo recebe pancadas** (`Hit`: ponto, tamanho, direção e velocidade perdida) e guarda o estado em `Damage`, na `dc-vehicle`. Dali saem a lataria amassada, os faróis apagados, os vidros trincados, as peças que caem e a perda de motor, aderência e alinhamento (D-059, D-060).
+- **A ponte lê as pancadas dos contatos do Jolt**, uma por objeto tocado, dentro do passo de física. Um passo depois a velocidade já mudou, e o sinal `damaged` avisa a cena.
+- **A malha acompanha em outra thread.** O `DcBodywork` recalcula vértices e normais a partir da malha original e entrega até 9.000 por quadro. No pior quadro isso custa 1,5 ms.
+- **O dano pertence ao carro.** Fica no arquivo da garagem ou da carreira, com o resto da montagem.
+- **Objetos de rua** (D-061). Cada bloco tem um único corpo parado com todos os postes, troncos e colunas, numa camada que as rodas não enxergam. Os leves não têm corpo: o `DcWorld` compara a posição deles com as caixas do carro a cada passo, tira da calçada o que foi atingido e emite `knocked`. O [debris.gd](../game/godot/world/debris.gd) põe no lugar um corpo rígido e devolve ao carro o empurrão.
 
 ## Carreira
 

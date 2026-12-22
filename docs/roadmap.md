@@ -12,9 +12,9 @@ Cada fase termina em algo jogável ou verificável. Só se passa para a próxima
 | **3. Garagem e peças** (em teste) | Peças em TOML, encaixes, tela de garagem (MVVM), troca de peças mudando a física e o visual, carro gerado por código | Trocar escape, suspensão e pneu muda o carro de um jeito que se sente |
 | **4. Interior** (em teste) | Interior dos carros gerado por código, câmera de dentro do carro, painel funcionando (velocímetro, conta-giros) | Dá para dirigir a Paulista só pela visão de dentro |
 | **5. Carreira** (em teste) | Dinheiro, reputação, entregas, rachas e corridas legais, salvamento com migração | Um ciclo completo: entregar, ganhar, comprar peça, vencer um racha |
-| **6. Cidade viva** | Trânsito, dia e noite, garoa e chuva, dano visual e mecânico, objetos destrutíveis | A Paulista parece habitada e reage ao jogador |
+| **6. Cidade viva** (em andamento) | Trânsito, dia e noite, garoa e chuva, dano visual e mecânico, objetos destrutíveis | A Paulista parece habitada e reage ao jogador |
 | **7. Expansão** | Polícia e perseguições, mais bairros, mais carros e marcas fictícias | Contínua |
 
-As fases 1 e 2 fecharam em 22/12/2026, com as [medidas](decisoes.md) na D-049. O trânsito, a noite e a garoa da fase 6 já entraram na fase 2.
+As fases 1 e 2 fecharam em 22/12/2026, com as [medidas](decisoes.md) na D-049. O trânsito, a noite e a garoa da fase 6 já entraram na fase 2. O dano e os objetos que voam entraram em 22/12 (D-059 a D-061).
 
 O interior (fase 4) vem logo depois da garagem, como o usuário pediu, e antes da carreira.

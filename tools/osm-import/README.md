@@ -75,6 +75,9 @@ A posição é a base do objeto. Com `yaw` 0, a frente é −Z.
 - **Semáforo**: na calçada direita, junto à linha de retenção, de frente para quem chega. Vias de mão única com 9 m ou mais têm um de cada lado.
 - **Árvore**: as mapeadas, mais as sorteadas em calçadas largas, canteiros, praças e parques. Escala de 0,8 a 1,4 e pelo menos 1,2 m da guia.
 - **Poste de fiação e ponto de ônibus**: na calçada.
+- **Objetos leves**: lixeira, sacos de lixo, placa, orelhão e cone, longe de esquina, faixa de pedestre e dos outros objetos. Cada tipo tem um hábito em `HABITS` (`props.rs`), com a distância da guia, o espaçamento e a chance em rua movimentada ou calma. São sorteados, não vêm do mapa. No recorte atual são uns 7.300.
+
+Quem segura o carro e quem voa está em `PropKind::posts` e `PropKind::loose`, na `dc-world`. O formato do bloco está na versão 3: um mapa de versão anterior precisa ser gerado de novo.
 
 ## Como funciona
 
