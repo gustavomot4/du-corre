@@ -5,7 +5,7 @@
 //! the idea of VDrift's `src/carsound.cpp` (GPL-3.0-or-later): loops at fixed
 //! rpm, crossfaded and pitched, with load and overrun versions.
 
-use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::thread::JoinHandle;
 
 use dc_audio::{EngineVoice, Loop, SAMPLE_RATE, mix_engine};
 use godot::classes::audio_stream_wav::{Format, LoopMode};
@@ -232,7 +232,7 @@ pub struct DcCarSound {
     #[init(val = 3)]
     seed: u32,
     car: Option<Gd<DcCar>>,
-    pending: Option<Receiver<Box<Bank>>>,
+    pending: Option<JoinHandle<Bank>>,
     players: Option<Players>,
     levels: Levels,
     last_gear: i32,
@@ -270,6 +270,14 @@ impl INode for DcCarSound {
             players.apply(&self.levels, state.rpm);
         }
     }
+
+    fn exit_tree(&mut self) {
+        // Quitting unloads this library: a thread still inside it would crash
+        // the game on the way out.
+        if let Some(pending) = self.pending.take() {
+            let _ = pending.join();
+        }
+    }
 }
 
 #[godot_api]
@@ -305,28 +313,25 @@ impl DcCarSound {
 
     /// Starts the synthesis once, then collects it. True when ready.
     fn load_bank(&mut self, car: &Gd<DcCar>) -> bool {
-        let Some(pending) = &self.pending else {
+        let Some(pending) = self.pending.take() else {
             let Some(mut voice) = car.bind().engine_voice() else {
                 return false;
             };
             voice.character = self.exhaust;
             voice.seed = self.seed;
-            let (send, receive) = channel();
-            std::thread::spawn(move || {
-                // A car that left meanwhile dropped the receiver: nothing to do.
-                let _ = send.send(Box::new(Bank::new(&voice)));
-            });
-            self.pending = Some(receive);
+            self.pending = Some(std::thread::spawn(move || Bank::new(&voice)));
             return false;
         };
-        match pending.try_recv() {
+        if !pending.is_finished() {
+            self.pending = Some(pending);
+            return false;
+        }
+        match pending.join() {
             Ok(bank) => {
                 self.players = Some(self.build(&bank));
-                self.pending = None;
                 true
             }
-            Err(TryRecvError::Empty) => false,
-            Err(TryRecvError::Disconnected) => {
+            Err(_) => {
                 godot_error!("DcCarSound: the synthesis failed; the car stays silent");
                 self.base_mut().set_process(false);
                 false
