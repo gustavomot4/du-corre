@@ -83,6 +83,12 @@ roll_center_ratio = 0.50
 # fim) e corte suave de motor ao frear e acelerar juntos em velocidade.
 pedal_curve = 0.72
 brake_override = 0.90
+# Derrapagem no freio de mão: a traseira solta, o volante escolhe o ângulo
+# (para dentro abre, solto segura, contra fecha) e o acelerador prolonga.
+slide_control = 0.85
+slide_angle_deg = 38.0
+slide_grip = 0.78
+slide_hold_s = 2.6
 
 [front]
 # Bitola, entre-eixos e raio são os da malha de pista do Hatch 03

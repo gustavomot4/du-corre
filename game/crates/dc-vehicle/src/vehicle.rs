@@ -33,6 +33,41 @@ const THROTTLE_RELEASE_RATE: f32 = 14.0;
 const BRAKE_APPLY_RATE: f32 = 8.0;
 const BRAKE_RELEASE_RATE: f32 = 16.0;
 
+/// The handbrake opens a slide only above this speed, m/s, fully 3 m/s later.
+/// Below it the car is manoeuvring, not drifting.
+const SLIDE_FROM_MPS: f32 = 5.0;
+
+/// How fast a slide opens on the handbrake and closes off the throttle, 1/s.
+const SLIDE_OPEN_RATE: f32 = 9.0;
+const SLIDE_CLOSE_RATE: f32 = 2.6;
+
+/// Below this body slip angle, rad, there is no slide left to hold.
+const SLIDE_MIN_ANGLE: f32 = 0.12;
+
+/// Above this angle, rad, the slide is a spin and the help lets go.
+const SLIDE_LOST_ANGLE: f32 = 1.45;
+
+/// Yaw rate asked per radian of slide angle error, 1/s, and its limits, rad/s.
+/// Closing is slower than opening: straightening fast is what throws the tail
+/// to the other side.
+const SLIDE_ANGLE_GAIN: f32 = 3.2;
+const SLIDE_MAX_OPENING: f32 = 1.3;
+const SLIDE_MAX_CLOSING: f32 = 0.8;
+
+/// Share of the sideways brake relief already given by full steer, so opening
+/// a slide does not cost as much speed as a straight-line pull.
+const SLIDE_ENTRY_RELIEF: f32 = 0.6;
+
+/// Share of the full slide angle kept with the steering released.
+const SLIDE_NEUTRAL_SHARE: f32 = 0.5;
+
+/// Holding the lever this long, s, with the steering in, stops being a drift
+/// and becomes a spin turn, fully after the second value and at this yaw rate
+/// on top of the path, rad/s.
+const SPIN_TURN_AFTER_S: f32 = 0.9;
+const SPIN_TURN_FADE_S: f32 = 0.25;
+const SPIN_TURN_RATE: f32 = 3.0;
+
 /// Ray cast down from `origin` (car frame) along -Y, `length` metres.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WheelRay {
@@ -138,6 +173,15 @@ pub struct Vehicle {
     omega: [f32; WHEEL_COUNT],
     tires: [TireState; WHEEL_COUNT],
     gearbox: Gearbox,
+    /// How much of a handbrake slide is on, 0..=1. Outlives the handbrake, so
+    /// the rear grips back progressively instead of snapping straight.
+    slide: f32,
+    /// How long the handbrake has been held, s.
+    lever_s: f32,
+    /// Slide angle of the body this step, rad (see `slide_angle`).
+    body_slip: f32,
+    /// Turn rate of the velocity vector, rad/s, positive to the left.
+    course_rate: f32,
     poses: [WheelPose; WHEEL_COUNT],
     telemetry: Telemetry,
 }
@@ -157,6 +201,10 @@ impl Vehicle {
             omega: [0.0; WHEEL_COUNT],
             tires: [TireState::default(); WHEEL_COUNT],
             gearbox: Gearbox::default(),
+            slide: 0.0,
+            lever_s: 0.0,
+            body_slip: 0.0,
+            course_rate: 0.0,
             poses: [WheelPose::default(); WHEEL_COUNT],
             telemetry: Telemetry::default(),
         };
@@ -181,6 +229,10 @@ impl Vehicle {
         self.omega = [0.0; WHEEL_COUNT];
         self.tires = [TireState::default(); WHEEL_COUNT];
         self.gearbox = Gearbox::with_mode(mode);
+        self.slide = 0.0;
+        self.lever_s = 0.0;
+        self.body_slip = 0.0;
+        self.course_rate = 0.0;
         for (pose, wheel) in self.poses.iter_mut().zip(&self.wheels) {
             *pose = WheelPose {
                 center: wheel.rest_center,
@@ -261,12 +313,14 @@ impl Vehicle {
         let steer_angle =
             self.update_steering(controls.steer, forward_speed, body_velocity, contacts, dt_s);
         let loads = self.suspension(contacts);
+        self.update_slide(&controls, raw_pedals.throttle, body_velocity, dt_s);
 
         let mut output = StepOutput::default();
         let (long, lat, rpm) =
             self.tire_substeps(&pedals, &controls, contacts, &loads, steer_angle, dt_s);
         let stab_force =
-            self.stability_couple(&controls, forward_speed, steer_angle, contacts, &loads);
+            self.stability_couple(&controls, forward_speed, steer_angle, contacts, &loads)
+                + self.slide_couple(&controls, contacts, &loads);
         let com = self.spec.center_of_mass();
         let roll_ratio = if self.assists_enabled {
             self.spec.assists.roll_center_ratio
@@ -326,6 +380,8 @@ impl Vehicle {
             force: body_velocity * (-drag_k * body_velocity.length()) - UP * downforce,
             point: Vec3::new(com.x, com.y, if downforce > 0.0 { aero_z } else { com.z }),
         };
+
+        self.track_course(&output, body_velocity, dt_s);
 
         let prev_rpm = self.telemetry.rpm.max(self.spec.engine.idle_rpm);
         let rpm_alpha = 1.0 - (-dt_s / 0.035).exp();
@@ -547,8 +603,9 @@ impl Vehicle {
         if !self.assists_enabled || stab <= 0.0 || forward_speed < 6.0 {
             return 0.0;
         }
-        let handbrake_fade = (1.0 - controls.handbrake * 2.5).clamp(0.0, 1.0);
-        if handbrake_fade <= 0.0 {
+        let loose = controls.handbrake.max(self.slide_strength());
+        let slide_fade = (1.0 - loose * 2.5).clamp(0.0, 1.0);
+        if slide_fade <= 0.0 {
             return 0.0;
         }
         let front_grounded =
@@ -579,11 +636,126 @@ impl Vehicle {
         }
 
         let speed_fade = ((forward_speed - 6.0) / 8.0).clamp(0.0, 1.0);
-        let axle_force = yaw_error * stab * 3800.0 * speed_fade * handbrake_fade;
+        let axle_force = yaw_error * stab * 3800.0 * speed_fade * slide_fade;
         let front_cap = (loads[0] + loads[1]) * self.spec.tire.friction * front_grip * 0.28;
         let rear_cap = (loads[2] + loads[3]) * self.spec.tire.friction * rear_grip * 0.28;
         let cap = front_cap.min(rear_cap);
         axle_force.clamp(-cap, cap) * 0.5
+    }
+
+    /// Opens the slide on the handbrake and lets it fade afterwards: slowly on
+    /// the throttle, quickly when the driver lifts or the car is straight.
+    fn update_slide(&mut self, controls: &Controls, throttle: f32, velocity: Vec3, dt_s: f32) {
+        let a = &self.spec.assists;
+        let speed = velocity.dot(FORWARD).hypot(velocity.dot(RIGHT));
+        let fast = ((speed - SLIDE_FROM_MPS) / 3.0).clamp(0.0, 1.0);
+        self.body_slip = slide_angle(velocity);
+        self.lever_s = if controls.handbrake > 0.1 {
+            self.lever_s + dt_s
+        } else {
+            0.0
+        };
+        // A light pull already breaks the tail loose, so it needs the same help.
+        let pulled = (controls.handbrake * 2.5).min(1.0) * fast;
+        if pulled >= self.slide {
+            self.slide = slew(self.slide, pulled, SLIDE_OPEN_RATE, SLIDE_CLOSE_RATE, dt_s);
+            return;
+        }
+        let sliding = ((self.body_slip.abs() - SLIDE_MIN_ANGLE) / 0.15).clamp(0.0, 1.0);
+        // Steering into the turn asks for more; letting go asks to straighten.
+        let into = (self.steer * self.body_slip.signum()).clamp(0.0, 1.0);
+        let held = throttle * sliding * fast * (0.65 + 0.35 * into);
+        let rate = SLIDE_CLOSE_RATE + (1.0 / a.slide_hold_s - SLIDE_CLOSE_RATE) * held;
+        self.slide = (self.slide - rate * dt_s).max(pulled);
+    }
+
+    /// Slide assist in effect, 0..=1.
+    fn slide_strength(&self) -> f32 {
+        // Past sideways without the lever the car is simply spinning: let it
+        // come around instead of dragging it back.
+        let lost = self.body_slip.abs() > SLIDE_LOST_ANGLE && self.spin_turn() <= 0.0;
+        if !self.assists_enabled || lost {
+            return 0.0;
+        }
+        // Full help for most of the slide, then a fade back to plain grip.
+        (self.slide * 1.6).min(1.0) * self.spec.assists.slide_control
+    }
+
+    /// How much of a spin turn the driver is asking for, 0..=1.
+    fn spin_turn(&self) -> f32 {
+        let held = ((self.lever_s - SPIN_TURN_AFTER_S) / SPIN_TURN_FADE_S).clamp(0.0, 1.0);
+        held * (self.steer * self.body_slip.signum()).clamp(0.0, 1.0)
+    }
+
+    /// Yaw couple (same convention as `stability_couple`) that holds the slide
+    /// at the angle the steering asks for. It aims for the turn rate of the
+    /// path plus a correction, so it neither spins the car nor straightens it.
+    fn slide_couple(
+        &self,
+        controls: &Controls,
+        contacts: &[WheelContact; WHEEL_COUNT],
+        loads: &[f32; WHEEL_COUNT],
+    ) -> f32 {
+        let strength = self.slide_strength();
+        if strength <= 0.0 {
+            return 0.0;
+        }
+        let angle = self.body_slip;
+        // Until the tail is out, the steering decides which way it goes.
+        let side = if angle.abs() > SLIDE_MIN_ANGLE {
+            angle.signum()
+        } else if self.steer.abs() > 0.1 {
+            self.steer.signum()
+        } else {
+            return 0.0;
+        };
+        let into = self.steer * side;
+        let share = if into >= 0.0 {
+            SLIDE_NEUTRAL_SHARE + (1.0 - SLIDE_NEUTRAL_SHARE) * into
+        } else {
+            SLIDE_NEUTRAL_SHARE * (1.0 + into)
+        };
+        // The lever may push the tail past the asked angle: ease it back only
+        // gently until the driver lets go.
+        let wanted = self.spec.assists.slide_angle_deg.to_radians() * share;
+        let error = wanted - angle * side;
+        let easing = if error < 0.0 {
+            1.0 - 0.65 * controls.handbrake
+        } else {
+            1.0
+        };
+        let correction =
+            (SLIDE_ANGLE_GAIN * error * easing).clamp(-SLIDE_MAX_CLOSING, SLIDE_MAX_OPENING);
+        let spin = self.spin_turn();
+        let correction = correction + (SPIN_TURN_RATE - correction) * spin;
+        let wanted_yaw = self.course_rate + correction * side;
+
+        let (front_v, front_grip) = self.axle_motion(0..2, Vec3::ZERO, contacts);
+        let (rear_v, rear_grip) = self.axle_motion(2..4, Vec3::ZERO, contacts);
+        let wheelbase = (self.spec.rear.z_m - self.spec.front.z_m).max(0.5);
+        let yaw = (rear_v.dot(RIGHT) - front_v.dot(RIGHT)) / wheelbase;
+        let force = (yaw - wanted_yaw) * self.spec.inertia_kg_m2[1] / (0.10 * wheelbase);
+        let front_cap = (loads[0] + loads[1]) * self.spec.tire.friction * front_grip;
+        let rear_cap = (loads[2] + loads[3]) * self.spec.tire.friction * rear_grip;
+        let cap = front_cap.min(rear_cap) * 0.45;
+        force.clamp(-cap, cap) * 0.5 * strength
+    }
+
+    /// Remembers how fast the path is turning, from the forces just computed.
+    fn track_course(&mut self, output: &StepOutput, velocity: Vec3, dt_s: f32) {
+        let total = output
+            .wheels
+            .iter()
+            .fold(output.drag.force, |sum, w| sum + w.force);
+        let (along, across) = (velocity.dot(FORWARD), velocity.dot(RIGHT));
+        let speed_sq = along * along + across * across;
+        let rate = if speed_sq > 9.0 {
+            (across * total.dot(FORWARD) - along * total.dot(RIGHT))
+                / (self.spec.mass_kg * speed_sq)
+        } else {
+            0.0
+        };
+        self.course_rate += (rate - self.course_rate) * (dt_s / 0.06).min(1.0);
     }
 
     /// Spring, damper, bump stop and anti-roll bars. Returns each wheel's
@@ -641,6 +813,14 @@ impl Vehicle {
         let mut lat_sum = [0.0f32; WHEEL_COUNT];
         let mut slip_max = [0.0f32; WHEEL_COUNT];
         let mut rpm = self.spec.engine.idle_rpm;
+        let slide = self.slide_strength();
+        let slide_grip = 1.0 - slide * (1.0 - self.spec.assists.slide_grip);
+        // A locked tyre only drags. Once the car is sideways, letting the rear
+        // wheels turn a little keeps the speed and some side grip.
+        let sideways = ((self.body_slip.abs() - 0.2) / 0.35)
+            .max(self.steer.abs() * SLIDE_ENTRY_RELIEF)
+            .clamp(0.0, 1.0);
+        let handbrake = controls.handbrake * (1.0 - 0.75 * slide * sideways);
 
         for _ in 0..SUBSTEPS {
             let ratio = self.gearbox.total_ratio(&self.spec.gearbox);
@@ -667,7 +847,9 @@ impl Vehicle {
                         wheel_speed,
                         load: loads[i],
                         nominal_load: wheel.static_load,
-                        grip: contact.grip * wheel.grip_scale,
+                        grip: contact.grip
+                            * wheel.grip_scale
+                            * if wheel.steered { 1.0 } else { slide_grip },
                         spin_mass: wheel.inertia / (wheel.radius * wheel.radius),
                     },
                     h,
@@ -708,7 +890,7 @@ impl Vehicle {
                         }
                     }
                 }
-                let brake = foot_brake + controls.handbrake * wheel.handbrake_nm;
+                let brake = foot_brake + handbrake * wheel.handbrake_nm;
                 let free = self.omega[i] + h * (drive - force.long * wheel.radius) / wheel.inertia;
                 let brake_change = h * brake / wheel.inertia;
                 self.omega[i] = if free.abs() <= brake_change {
@@ -724,6 +906,12 @@ impl Vehicle {
         }
         (long_sum.map(|v| v / n), lat_sum.map(|v| v / n), rpm)
     }
+}
+
+/// Angle between the car's nose and its velocity, rad: positive with the nose
+/// to the left of the path, as in a left-hand slide.
+fn slide_angle(velocity: Vec3) -> f32 {
+    velocity.dot(RIGHT).atan2(velocity.dot(FORWARD).max(0.01))
 }
 
 fn slew(current: f32, target: f32, apply_rate: f32, release_rate: f32, dt_s: f32) -> f32 {
@@ -800,6 +988,75 @@ mod tests {
             out
         }
     }
+
+    /// Flat-ground harness: integrates the velocity and the yaw of a level car
+    /// from the horizontal forces, enough to see a slide open and close.
+    struct Skid {
+        vehicle: Vehicle,
+        velocity: Vec3,
+        yaw_rate: f32,
+    }
+
+    impl Skid {
+        fn at_kmh(kmh: f32) -> Self {
+            let mut vehicle = hatch();
+            let speed = kmh / 3.6;
+            for (omega, wheel) in vehicle.omega.iter_mut().zip(&vehicle.wheels) {
+                *omega = speed / wheel.radius;
+            }
+            Self {
+                vehicle,
+                velocity: FORWARD * speed,
+                yaw_rate: 0.0,
+            }
+        }
+
+        fn drive(&mut self, seconds: f32, controls: &Controls) {
+            for _ in 0..(seconds / DT).round() as u32 {
+                self.tick(controls);
+            }
+        }
+
+        fn tick(&mut self, controls: &Controls) {
+            let com = self.vehicle.spec().center_of_mass();
+            let mut contacts = level_contacts(&self.vehicle, self.velocity);
+            for (contact, wheel) in contacts.iter_mut().zip(self.vehicle.wheel_setups()) {
+                let arm = wheel.ray_origin - com;
+                contact.velocity += UP.cross(Vec3::new(arm.x, 0.0, arm.z)) * self.yaw_rate;
+            }
+            let out = match self.vehicle.step(controls, self.velocity, &contacts, DT) {
+                Ok(out) => out,
+                Err(error) => panic!("step failed: {error}"),
+            };
+            let mut force = out.drag.force;
+            let mut torque = 0.0;
+            for wheel in &out.wheels {
+                force += wheel.force;
+                torque += (wheel.point - com).cross(wheel.force).dot(UP);
+            }
+            force.y = 0.0;
+            self.velocity += force * (DT / self.vehicle.spec().mass_kg);
+            let turn = self.yaw_rate * DT;
+            self.yaw_rate += torque / self.vehicle.spec().inertia_kg_m2[1] * DT;
+            // The velocity stays put in the world while the car frame turns.
+            self.velocity = self.velocity.rotated_y(-turn);
+        }
+
+        fn angle_deg(&self) -> f32 {
+            let v = self.velocity;
+            v.dot(RIGHT).atan2(v.dot(FORWARD)).to_degrees()
+        }
+    }
+
+    const HANDBRAKE_LEFT: Controls = Controls {
+        throttle: 0.0,
+        brake: 0.0,
+        steer: 1.0,
+        handbrake: 1.0,
+        shift_up: false,
+        shift_down: false,
+        toggle_shift_mode: false,
+    };
 
     fn full_throttle() -> Controls {
         Controls {
@@ -1153,6 +1410,67 @@ mod tests {
             yaw_torque(&out_assisted),
             yaw_torque(&out_raw)
         );
+    }
+
+    #[test]
+    fn handbrake_tap_holds_a_slide_on_the_throttle() {
+        for kmh in [50.0, 70.0, 90.0] {
+            let mut skid = Skid::at_kmh(kmh);
+            skid.drive(0.45, &HANDBRAKE_LEFT);
+            let into_the_turn = Controls {
+                steer: 1.0,
+                ..full_throttle()
+            };
+            for _ in 0..100 {
+                skid.tick(&into_the_turn);
+                let angle = skid.angle_deg();
+                assert!((12.0..60.0).contains(&angle), "{kmh} km/h: {angle:.0} deg");
+            }
+        }
+    }
+
+    #[test]
+    fn letting_go_ends_the_slide_without_swinging_to_the_other_side() {
+        for kmh in [50.0, 70.0, 90.0] {
+            let mut skid = Skid::at_kmh(kmh);
+            skid.drive(0.45, &HANDBRAKE_LEFT);
+            let mut furthest = 0.0f32;
+            for _ in 0..240 {
+                skid.tick(&Controls::default());
+                furthest = furthest.min(skid.angle_deg());
+            }
+            assert!(skid.angle_deg().abs() < 3.0, "{:.1} deg", skid.angle_deg());
+            assert!(furthest > -8.0, "{kmh} km/h: swung to {furthest:.0} deg");
+        }
+    }
+
+    #[test]
+    fn holding_the_handbrake_turns_the_drift_into_a_spin_turn() {
+        let mut skid = Skid::at_kmh(60.0);
+        let mut widest = 0.0f32;
+        for _ in 0..240 {
+            skid.tick(&HANDBRAKE_LEFT);
+            if skid.velocity.length() > 1.0 {
+                widest = widest.max(skid.angle_deg());
+            }
+        }
+        assert!(widest > 110.0, "only {widest:.0} deg");
+    }
+
+    #[test]
+    fn slide_mirrors_left_and_right_and_stays_off_below_drift_speed() {
+        let right = Controls {
+            steer: -1.0,
+            ..HANDBRAKE_LEFT
+        };
+        let (mut a, mut b) = (Skid::at_kmh(60.0), Skid::at_kmh(60.0));
+        a.drive(0.6, &HANDBRAKE_LEFT);
+        b.drive(0.6, &right);
+        assert!((a.angle_deg() + b.angle_deg()).abs() < 0.5);
+
+        let mut parking = Skid::at_kmh(15.0);
+        parking.drive(0.5, &HANDBRAKE_LEFT);
+        assert_eq!(parking.vehicle.slide_strength(), 0.0);
     }
 
     #[test]

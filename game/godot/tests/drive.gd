@@ -18,6 +18,8 @@ var _start_heading := 0.0
 var _last_heading := 0.0
 var _turned_rad := 0.0
 var _min_up := 1.0
+var _slide_min := INF
+var _slide_max := 0.0
 
 
 func _initialize() -> void:
@@ -50,6 +52,10 @@ func _physics_process(_delta: float) -> bool:
 			_corner_entry()
 		"corner":
 			_corner()
+		"slide_entry":
+			_slide_entry()
+		"slide":
+			_slide()
 	return false
 
 
@@ -118,6 +124,31 @@ func _corner() -> void:
 		_report.append("curva à esquerda por 4 s: %.0f graus a %.0f km/h" % [turned, speed])
 		_expect(turned > 45.0, "positive steer should turn left, turned %.1f degrees" % turned)
 		_expect(turned < 400.0, "car spun: turned %.1f degrees" % turned)
+		_next("slide_entry")
+
+
+func _slide_entry() -> void:
+	_car.call("set_controls", 1.0, 0.0, 0.0, 0.0)
+	if float(_car.call("speed_kmh")) >= 60.0:
+		_next("slide")
+	elif _phase_time > 15.0:
+		_finish("never reached 60 km/h for the slide")
+
+
+# Handbrake tap, then throttle and steering in: the tail must stay out at a
+# steady angle, neither gripping back at once nor spinning.
+func _slide() -> void:
+	var tapping := _phase_time < 0.45
+	_car.call("set_controls", 0.0 if tapping else 1.0, 0.0, 1.0, 1.0 if tapping else 0.0)
+	var angle := _slide_angle()
+	_slide_max = maxf(_slide_max, angle)
+	if _phase_time > 0.6 and _phase_time < 1.6:
+		_slide_min = minf(_slide_min, angle)
+	if _phase_time >= 2.0:
+		var span := [_slide_min, _slide_max]
+		_report.append("freio de mão a 60 km/h: de %.0f a %.0f graus por 1 s" % span)
+		_expect(_slide_min > 15.0, "slide died early, down to %.0f degrees" % _slide_min)
+		_expect(_slide_max < 65.0, "slide became a spin, %.0f degrees" % _slide_max)
 		_expect(_min_up > 0.9, "car rolled or flipped: lowest up.y %.2f" % _min_up)
 		_finish("")
 
@@ -155,6 +186,12 @@ func _heading() -> float:
 	return atan2(-forward.x, -forward.z)
 
 
+# Degrees between the nose and the path, positive in a left-hand slide.
+func _slide_angle() -> float:
+	var velocity := _car.linear_velocity
+	return rad_to_deg(angle_difference(atan2(-velocity.x, -velocity.z), _heading()))
+
+
 func _expect(passed: bool, message: String) -> void:
 	if not passed:
 		_failures.append(message)
@@ -166,7 +203,9 @@ func _finish(extra: String) -> void:
 	for line in _report:
 		print("  ", line)
 	if _failures.is_empty():
-		print("OK: DcCar parks, accelerates, brakes straight and turns left on the test track")
+		print(
+			"OK: DcCar parks, accelerates, brakes straight, turns left and drifts on the test track"
+		)
 		quit(0)
 	else:
 		print("FAIL: %s" % "; ".join(PackedStringArray(_failures)))

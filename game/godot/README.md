@@ -30,6 +30,8 @@ Sem ela, o carro abre com uma carroceria provisória de caixas e dirige igual. O
 | Endireitar o carro | R | Back |
 | Pausa e ajustes do HUD | Esc | Start |
 
+**Drift:** acima de uns 40 km/h, vire e dê um toque curto no freio de mão. Solte e segure o acelerador. Volante para dentro mantém o ângulo, solto endireita, para o lado contrário fecha rápido. Alavanca segurada por cerca de 1 s com o volante virado dá um cavalo de pau.
+
 As ações se chamam `dc_*` e são criadas pela ponte só se o projeto ainda não as definir, então uma troca de teclas no `project.godot` prevalece.
 
 A cena da fase 0 continua em [main.tscn](main.tscn), com o `DcTestCube`.

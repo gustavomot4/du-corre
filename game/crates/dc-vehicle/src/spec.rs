@@ -106,6 +106,15 @@ pub struct AssistsSpec {
     pub pedal_curve: f32,
     /// How strongly braking trims overlapping throttle once moving forward (0..=1).
     pub brake_override: f32,
+    /// How firmly a handbrake slide is held at the angle the driver asks for
+    /// (0..=1). Zero leaves the handbrake as a plain rear lock.
+    pub slide_control: f32,
+    /// Slide angle at full steer into the turn, degrees.
+    pub slide_angle_deg: f32,
+    /// Rear grip while sliding, as a fraction of the normal grip (0..=1).
+    pub slide_grip: f32,
+    /// Time a slide takes to fade on the throttle after the handbrake, s.
+    pub slide_hold_s: f32,
 }
 
 impl Default for AssistsSpec {
@@ -121,6 +130,10 @@ impl Default for AssistsSpec {
             roll_center_ratio: 0.0,
             pedal_curve: 0.0,
             brake_override: 0.0,
+            slide_control: 0.0,
+            slide_angle_deg: 35.0,
+            slide_grip: 1.0,
+            slide_hold_s: 1.0,
         }
     }
 }
@@ -305,6 +318,10 @@ impl VehicleSpec {
         unit_interval("assists.roll_center_ratio", a.roll_center_ratio)?;
         unit_interval("assists.pedal_curve", a.pedal_curve)?;
         unit_interval("assists.brake_override", a.brake_override)?;
+        unit_interval("assists.slide_control", a.slide_control)?;
+        positive("assists.slide_angle_deg", a.slide_angle_deg)?;
+        unit_interval("assists.slide_grip", a.slide_grip)?;
+        positive("assists.slide_hold_s", a.slide_hold_s)?;
 
         for (name, axle) in [("front", &self.front), ("rear", &self.rear)] {
             positive(&format!("{name}.half_track_m"), axle.half_track_m)?;
