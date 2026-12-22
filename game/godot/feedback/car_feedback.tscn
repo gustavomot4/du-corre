@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://feedback/rumble.gd" id="2_rumble"]
 [ext_resource type="Script" path="res://feedback/tyre_smoke.gd" id="3_smoke"]
 [ext_resource type="Shader" path="res://feedback/tyre_marks.gdshader" id="4_marks"]
+[ext_resource type="Script" path="res://feedback/engine_smoke.gd" id="5_engine"]
 
 [sub_resource type="ShaderMaterial" id="Mat_marks"]
 render_priority = 1
@@ -21,5 +22,8 @@ cast_shadow = 0
 
 [node name="TyreSmoke" type="Node3D" parent="."]
 script = ExtResource("3_smoke")
+
+[node name="EngineSmoke" type="Node3D" parent="."]
+script = ExtResource("5_engine")
 
 [node name="Sound" type="DcCarSound" parent="."]

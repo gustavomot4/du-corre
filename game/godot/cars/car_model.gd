@@ -18,6 +18,11 @@ const PLATE_TEXT := "DU CORRE"
 const PLATE_FRONT := Vector3(0.0, 0.35, -2.069)
 const PLATE_REAR := Vector3(0.0, 0.368, 1.877)
 const PLATE_COLOR := Color("ebf2fb")
+## In the order of `lost` in DcCar.damage_report: mirrors, then the plates.
+const LOOSE_PARTS := 4
+const LOOSE_PLATES := 2
+## What comes off lies around this long, s.
+const DEBRIS_LIFE_S := 45.0
 
 ## Looked up in order: from game/godot, then from a project assembled in
 ## generated/<name>/project (tools/avenue-drive).
@@ -38,6 +43,13 @@ var _lamp_state := []
 var _dirt := 0.0
 var _wheel_style := ""
 var _exhaust: MeshInstance3D
+## A DcBodywork: draws the dents.
+var _bodywork: RefCounted
+var _plates: Array[Label3D] = []
+var _lost := PackedInt32Array([0, 0, 0, 0])
+var _hurt := false
+var _drawing := false
+var _crashed := false
 
 
 func _ready() -> void:
@@ -50,6 +62,10 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _hurt:
+		_show_damage()
+	if _drawing:
+		_drawing = _bodywork.call("draw")
 	var brake := snappedf(float(_car.call("brake_light")), 0.01)
 	var state := [running_lights, brake, bool(_car.call("reverse_light"))]
 	if state == _lamp_state:
@@ -81,9 +97,69 @@ func dress(look: Dictionary) -> void:
 	_exhaust.mesh = PartMeshes.exhaust(look.get("exhaust", ""))
 
 
+## Lets the dents reach a mesh from somewhere else that stands in the car's own
+## frame, such as the bonnet seen from the driver's seat.
+func adopt(mesh: MeshInstance3D) -> void:
+	if _bodywork != null:
+		_bodywork.call("adopt", mesh)
+		_drawing = true
+
+
 ## A material of the painted body, by the name the generator gives it.
 func finish_material(key: String) -> Material:
 	return _finish.material(key) if _finish != null else null
+
+
+func _on_damaged(crash: bool) -> void:
+	# A crash lasts a few steps: draw it once per frame.
+	_hurt = true
+	_crashed = _crashed or crash
+
+
+func _show_damage() -> void:
+	_hurt = false
+	var report: Dictionary = _car.call("damage_report")
+	var lost: PackedInt32Array = report["lost"]
+	if _crashed:
+		for which in LOOSE_PARTS:
+			if lost[which] == 1 and _lost[which] == 0:
+				_drop(_bodywork.call("piece", which))
+	_crashed = false
+	_lost = lost
+	_bodywork.call("show", _car)
+	_drawing = true
+	_finish.break_glass(report["lamps_out"], report["cracks"])
+	for i in _plates.size():
+		var plate := _plates[i]
+		var rest: Vector3 = [PLATE_FRONT, PLATE_REAR][i]
+		plate.position = rest + _car.call("damage_shift", rest)
+		plate.visible = lost[LOOSE_PLATES + i] == 0
+
+
+# Leaves a piece of the car on the road.
+func _drop(piece: Dictionary) -> void:
+	if piece.is_empty():
+		return
+	var mesh: Mesh = piece["mesh"]
+	var box := BoxShape3D.new()
+	box.size = mesh.get_aabb().size.max(Vector3.ONE * 0.03)
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	var look := MeshInstance3D.new()
+	look.mesh = mesh
+	var body := RigidBody3D.new()
+	body.mass = 0.8
+	body.collision_layer = 0
+	body.add_child(shape)
+	body.add_child(look)
+	_car.get_parent().add_child(body)
+	var center: Vector3 = piece["center"]
+	body.global_transform = _car.global_transform * Transform3D(Basis.IDENTITY, center)
+	var away := _car.global_basis * Vector3(center.x, 0.6, center.z).normalized()
+	body.linear_velocity = (_car as RigidBody3D).linear_velocity * 0.8 + away * 2.2
+	body.angular_velocity = Vector3(center.z, center.x, 1.0) * 6.0
+	body.reset_physics_interpolation()
+	get_tree().create_timer(DEBRIS_LIFE_S, false).timeout.connect(body.queue_free)
 
 
 func _set_wheels(style: String) -> void:
@@ -145,6 +221,18 @@ func _wear(model: Node3D) -> void:
 	_add_plate(PLATE_REAR, 0.0)
 	_add_contact_shadow()
 	set_weather(0.0, 0.0)
+	_follow_damage()
+
+
+func _follow_damage() -> void:
+	if not _car.has_signal("damaged") or not ClassDB.class_exists("DcBodywork"):
+		return
+	_bodywork = ClassDB.instantiate("DcBodywork")
+	for part in get_children():
+		# The calipers follow the wheels, and the plates' text moves by itself.
+		if part is MeshInstance3D and not part.name.begins_with("Caliper"):
+			adopt(part)
+	_car.connect("damaged", _on_damaged)
 
 
 func _replace_children(holder: Node, source: Node) -> void:
@@ -182,3 +270,4 @@ func _add_plate(at: Vector3, yaw: float) -> void:
 	plate.position = at
 	plate.rotation.y = yaw
 	add_child(plate)
+	_plates.append(plate)

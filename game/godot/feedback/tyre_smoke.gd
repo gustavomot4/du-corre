@@ -3,7 +3,7 @@
 # stay where they were born, so a slide leaves a trail behind the car.
 extends Node3D
 
-const PUFF := preload("res://feedback/puff.gdshader")
+const Puffs := preload("res://feedback/puffs.gd")
 const WHEELS := 4
 ## Tread speed where smoke starts and where it is full, m/s.
 const SMOKE_FROM := 2.5
@@ -65,15 +65,9 @@ func _ready() -> void:
 		push_error("tyre_smoke: car_path does not point at a DcCar")
 		set_physics_process(false)
 		return
-	var noise := _noise()
-	var quad := QuadMesh.new()
 	for kind: Dictionary in [SMOKE, SPRAY, DUST]:
-		var process := _process_material(kind)
-		var skin := _skin(kind, noise)
-		_skins.append(skin)
-		var row: Array[GPUParticles3D] = []
-		for wheel in WHEELS:
-			row.append(_emitter(kind, process, skin, quad))
+		var row := Puffs.make(self, kind, WHEELS)
+		_skins.append(row[0].material_override as ShaderMaterial)
 		_emitters[kind] = row
 
 
@@ -138,90 +132,3 @@ func _emit(kind: Dictionary, wheel: int, point: Vector3, amount: float) -> void:
 	emitter.amount_ratio = clampf(amount, 0.05, 1.0)
 	# Spray and dust fly back from the tyre, smoke hangs where it was made.
 	emitter.global_transform = Transform3D(_car.global_basis, point + Vector3.UP * 0.12)
-
-
-func _emitter(
-	kind: Dictionary, process: ParticleProcessMaterial, skin: ShaderMaterial, quad: QuadMesh
-) -> GPUParticles3D:
-	var emitter := GPUParticles3D.new()
-	emitter.amount = kind["amount"]
-	emitter.lifetime = kind["life"]
-	emitter.process_material = process
-	emitter.draw_pass_1 = quad
-	emitter.material_override = skin
-	emitter.local_coords = false
-	emitter.top_level = true
-	emitter.emitting = false
-	emitter.randomness = 0.4
-	emitter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Generous: the emitter outruns its own trail at speed.
-	emitter.visibility_aabb = AABB(Vector3(-40, -4, -40), Vector3(80, 14, 80))
-	emitter.draw_order = GPUParticles3D.DRAW_ORDER_VIEW_DEPTH
-	# The contact point already follows the physics steps.
-	emitter.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	add_child(emitter)
-	return emitter
-
-
-func _process_material(kind: Dictionary) -> ParticleProcessMaterial:
-	var size: Vector2 = kind["size"]
-	var speed: Vector2 = kind["speed"]
-	var process := ParticleProcessMaterial.new()
-	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	process.emission_sphere_radius = 0.12
-	# Up and back from the tyre, in the car's frame.
-	process.direction = Vector3(0.0, 0.55, 1.0)
-	process.spread = 38.0
-	process.initial_velocity_min = speed.x
-	process.initial_velocity_max = speed.y
-	process.gravity = Vector3(0.0, kind["rise"], 0.0)
-	process.damping_min = float(kind["damping"]) * 0.7
-	process.damping_max = kind["damping"]
-	process.angle_min = -180.0
-	process.angle_max = 180.0
-	process.angular_velocity_min = -35.0
-	process.angular_velocity_max = 35.0
-	process.scale_min = 0.75
-	process.scale_max = 1.25
-	process.scale_curve = _curve(
-		[Vector2(0, size.x), Vector2(0.35, size.y * 0.6), Vector2(1, size.y)]
-	)
-	process.alpha_curve = _curve(
-		[Vector2(0, 0), Vector2(0.04, 1), Vector2(0.4, 0.55), Vector2(1, 0)]
-	)
-	return process
-
-
-func _curve(points: Array[Vector2]) -> CurveTexture:
-	var curve := Curve.new()
-	curve.max_value = 4.0
-	for point in points:
-		curve.add_point(point)
-	var texture := CurveTexture.new()
-	texture.curve = curve
-	return texture
-
-
-func _skin(kind: Dictionary, noise: Texture2D) -> ShaderMaterial:
-	var skin := ShaderMaterial.new()
-	skin.shader = PUFF
-	skin.set_shader_parameter("noise_map", noise)
-	skin.set_shader_parameter("tint", kind["tint"])
-	skin.set_shader_parameter("density", kind["density"])
-	skin.set_shader_parameter("wisps", kind["wisps"])
-	return skin
-
-
-func _noise() -> NoiseTexture2D:
-	var source := FastNoiseLite.new()
-	source.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	source.seed = 11
-	source.frequency = 0.018
-	source.fractal_octaves = 4
-	var texture := NoiseTexture2D.new()
-	texture.noise = source
-	texture.width = 256
-	texture.height = 256
-	texture.seamless = true
-	texture.generate_mipmaps = true
-	return texture

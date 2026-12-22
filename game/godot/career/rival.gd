@@ -45,6 +45,8 @@ func setup(race: Dictionary, world: Node3D, night: bool, wet: float, grip: float
 	car = CAR.instantiate() as RigidBody3D
 	car.name = "RivalCar"
 	car.set("player_controlled", false)
+	# The race is decided at the wheel, not by who got hit.
+	car.set("mechanical_damage", false)
 	car.collision_layer = CARS_LAYER
 	car.collision_mask = GROUND_LAYER | CARS_LAYER
 	# Nobody sits in it, and the inside costs a second of loading.

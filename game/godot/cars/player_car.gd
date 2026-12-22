@@ -2,16 +2,25 @@
 # this node drives the car as it left the factory.
 extends Node
 
+const GameSettings := preload("res://shared/settings/game_settings.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const Trip := preload("res://shared/trip.gd")
+## The garage hears about the damage this long after the last hit, s. Writing the
+## file in the middle of a crash could drop a frame.
+const SETTLE_S := 1.5
 
 @export var car_path: NodePath
 ## Puts the car back where it was when the player left for the garage. A scene
 ## that has to load the place first does it by itself.
 @export var returns_to_spot := true
 
+var _settings: RefCounted
+var _car: Node
+var _wait := 0.0
+
 
 func _ready() -> void:
+	set_process(false)
 	var car := get_node_or_null(car_path)
 	if car == null:
 		push_error("player_car: car_path does not point at the car")
@@ -21,3 +30,43 @@ func _ready() -> void:
 	if spot != null:
 		(car as Node3D).global_transform = spot
 		car.call("reset_car")
+	if not car.has_signal("damaged"):
+		return
+	_car = car
+	_car.connect("damaged", _on_damaged)
+	_settings = GameSettings.shared()
+	_settings.connect("changed", _apply_damage)
+	_apply_damage(GameSettings.DAMAGE)
+
+
+func _process(delta: float) -> void:
+	_wait -= delta
+	if _wait <= 0.0:
+		_note_damage()
+
+
+func _exit_tree() -> void:
+	if _settings != null and _settings.is_connected("changed", _apply_damage):
+		_settings.disconnect("changed", _apply_damage)
+	if is_processing() and is_instance_valid(_car):
+		_note_damage()
+
+
+func _apply_damage(key: String) -> void:
+	if key != GameSettings.DAMAGE:
+		return
+	var choice: String = _settings.call("value", key)
+	_car.call("set_damage_mode", choice != "off", choice == "full")
+
+
+func _on_damaged(crash: bool) -> void:
+	if crash:
+		_wait = SETTLE_S
+		set_process(true)
+
+
+func _note_damage() -> void:
+	set_process(false)
+	var garage: RefCounted = PlayerGarage.shared().get("garage")
+	if garage != null:
+		garage.call("note_damage", _car)

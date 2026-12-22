@@ -223,6 +223,15 @@ jobs:
           grep -q '^OK: ' career.log || { echo "career test did not print OK"; exit 1; }
           exit "$status"
 
+      # Crashes: the car bends, breaks, is remembered and gets repaired.
+      - name: Damage test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/damage.log" --script res://tests/damage.gd || status=$?
+          cat damage.log
+          grep -q '^OK: ' damage.log || { echo "damage test did not print OK"; exit 1; }
+          exit "$status"
+
       # The garage: parts change the car, on screen and on the road.
       - name: Garage test
         run: |

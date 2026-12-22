@@ -132,6 +132,9 @@ func prepare() -> bool:
 	eye.position = (_model.get_node("DriverEye") as Node3D).position
 	add_child(eye)
 	set_process(true)
+	_show_damage(false)
+	if _car.has_signal("damaged"):
+		_car.connect("damaged", _show_damage)
 	return true
 
 
@@ -165,6 +168,18 @@ func _set_inside(value: bool) -> void:
 	occupied.emit(value)
 
 
+# Broken glass in front of the driver, and the mirrors that are gone.
+func _show_damage(_crash: bool) -> void:
+	if not _car.has_method("damage_report"):
+		return
+	var report: Dictionary = _car.call("damage_report")
+	for pane in _panes:
+		pane.set_shader_parameter("cracks", report["cracks"])
+	for side in 2:
+		var mirror := _model.get_node(["MirrorLeft", "MirrorRight"][side]) as Node3D
+		mirror.visible = report["lost"][side] == 0
+
+
 func _load_model() -> Node3D:
 	for path in model_paths:
 		var full := ProjectSettings.globalize_path(path)
@@ -188,6 +203,8 @@ func _dress() -> void:
 		if not made.has(key):
 			made[key] = _material(key, original)
 		mesh.material_override = made[key]
+		if BODY_FINISH.has(key) and _body != null and _body.has_method("adopt"):
+			_body.call("adopt", mesh)
 
 
 func _material(key: String, original: StandardMaterial3D) -> Material:

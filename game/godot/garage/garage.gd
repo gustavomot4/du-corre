@@ -12,6 +12,7 @@ const Pager := preload("res://career/pager.gd")
 const CareerTexts := preload("res://career/career_texts.gd")
 
 const PAINT := "paint"
+const REPAIR := "repair"
 const SLOTS := {
 	"engine": "MOTOR",
 	"intake": "ADMISSÃO",
@@ -33,6 +34,25 @@ const STOCK_ABOUT := {
 	"tires": "Pneu comum, bom de tudo e ótimo de nada.",
 	"wheels": "Liga leve de seis raios, de fábrica.",
 }
+## The two jobs of the workshop, by DcGarage.repair's names, and what they say
+## about the car from this much harm up.
+const REPAIRS := {"mechanical": "MECÂNICA", "bodywork": "LATARIA"}
+const VERDICTS := {
+	"mechanical":
+	[
+		[0.5, "Motor no osso e roda torta. Milagre ter chegado."],
+		[0.15, "Anda, mas puxa de lado e falta força."],
+		[0.0001, "Coisa pouca. Aperto e alinhamento."],
+		[0.0, "Tá redondo. Ninguém mexe."],
+	],
+	"bodywork":
+	[
+		[0.5, "O poste ganhou essa."],
+		[0.15, "Amassado de respeito. A rua inteira já reparou."],
+		[0.0001, "Risco e amassadinho. Martelinho resolve."],
+		[0.0, "Lisa. Por enquanto."],
+	],
+}
 ## Target, yaw, pitch and distance of the shot for each row.
 const SHOTS := {
 	"": [Vector3(0, 0.62, 0.0), 207.0, 6.0, 5.9],
@@ -45,6 +65,7 @@ const SHOTS := {
 	"tires": [Vector3(-0.7, 0.34, -1.24), 226.0, 6.0, 2.1],
 	"wheels": [Vector3(-0.4, 0.42, -0.7), 244.0, 5.0, 3.6],
 	PAINT: [Vector3(0, 0.62, 0.0), 222.0, 9.0, 5.7],
+	REPAIR: [Vector3(0, 0.6, -0.5), 214.0, 8.0, 5.0],
 }
 ## Key, name, unit, decimals, and whether more is better.
 const FIGURES := [
@@ -145,13 +166,19 @@ func open_page(slot: String) -> void:
 	_now = _garage.call("figures")
 	if slot.is_empty():
 		_put_back()
-		for key: String in SLOTS:
-			var row := _list.add_entry(SLOTS[key], _note_of.bind(key), open_page.bind(key))
+		var keys := SLOTS.keys()
+		if _harm("mechanical") + _harm("bodywork") > 0.0:
+			keys.push_front(REPAIR)
+		for key: String in keys:
+			var title: String = SLOTS.get(key, "CONSERTO")
+			var row := _list.add_entry(title, _note_of.bind(key), open_page.bind(key))
 			row.focus_entered.connect(_show_slot.bind(key))
 		_list.add_action("BORA", leave).focus_entered.connect(_show_slot.bind(""))
-		_list.focus_row(maxi(SLOTS.keys().find(came_from), 0))
+		_list.focus_row(maxi(keys.find(came_from), 0))
 	elif slot == PAINT:
 		_fill_paints()
+	elif slot == REPAIR:
+		_fill_repairs()
 	else:
 		_fill_shelf(slot)
 	_panel.queue_redraw()
@@ -185,7 +212,51 @@ func _fill_paints() -> void:
 	_list.focus_row(picked)
 
 
+func _fill_repairs() -> void:
+	for what: String in REPAIRS:
+		var row := _list.add_entry(REPAIRS[what], _note_of_repair.bind(what), _mend.bind(what))
+		row.focus_entered.connect(_show_repair.bind(what))
+	_list.focus_row(0 if _harm("mechanical") > 0.0 else 1)
+
+
+# How bad it is, 0..1.
+func _harm(what: String) -> float:
+	return (_garage.call("harm") as Dictionary)[what]
+
+
+func _note_of_repair(what: String) -> String:
+	if _harm(what) <= 0.0:
+		return "EM ORDEM"
+	if _life == null:
+		return "DE GRAÇA"
+	return _life.call("money", _life.call("repair_cents", _garage, what))
+
+
+func _show_repair(what: String) -> void:
+	_aim(REPAIR)
+	for verdict: Array in VERDICTS[what]:
+		if _harm(what) >= verdict[0]:
+			_say("", verdict[1])
+			break
+	_then = _now
+	_card.queue_redraw()
+
+
+func _mend(what: String) -> void:
+	if _harm(what) <= 0.0:
+		return
+	if _life != null and not _pays(_life.call("pay_repair", _garage, what)):
+		return
+	_garage.call("repair", what)
+	_store.call("dress", _car)
+	_car.call("park")
+	_list.refresh()
+	_show_repair(what)
+
+
 func _note_of(slot: String) -> Variant:
+	if slot == REPAIR:
+		return "PRECISA"
 	if slot == PAINT:
 		return (_garage.call("look") as Dictionary)["color"]
 	var id := str(_garage.call("installed", slot))
@@ -317,7 +388,7 @@ func _paint_panel(on: Control) -> void:
 		]
 	)
 	Vao.fill(on, shape, Color(Vao.NIGHT, 0.93))
-	var title: String = SLOTS.get(_slot, "GARAGEM")
+	var title: String = "CONSERTO" if _slot == REPAIR else SLOTS.get(_slot, "GARAGEM")
 	Vao.text(on, title, Vector2(124, 150), 76, Vao.INK)
 	if _slot == PAINT:
 		# The colours take the whole height: what there is to say goes on top.
@@ -330,6 +401,8 @@ func _paint_panel(on: Control) -> void:
 	var hint := "ENTER / A: ABRIR     ESC / B: SAIR     W / RT: ACELERAR"
 	if not _slot.is_empty():
 		var verb := "INSTALAR" if _life == null else "COMPRAR E INSTALAR"
+		if _slot == REPAIR:
+			verb = "CONSERTAR"
 		hint = "ENTER / A: %s     ESC / B: VOLTAR     W / RT: ACELERAR" % verb
 	Vao.text(on, hint, Vector2(124, 1034), 21, Vao.MUTED)
 

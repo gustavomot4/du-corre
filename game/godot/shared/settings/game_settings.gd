@@ -6,6 +6,7 @@ extends RefCounted
 signal changed(key: String)
 
 const MODE := "game/mode"
+const DAMAGE := "game/damage"
 const SPEEDOMETER := "hud/speedometer"
 const MAP := "hud/map"
 const SIZE := "hud/size"
@@ -13,6 +14,7 @@ const VOLUME := "sound/volume"
 ## Valid ids per key. The first one is the default, unless DEFAULTS says other.
 const OPTIONS := {
 	MODE: ["career", "free"],
+	DAMAGE: ["full", "looks", "off"],
 	SPEEDOMETER: ["cup", "blade", "closing"],
 	MAP: ["cup", "blade", "closing"],
 	SIZE: ["normal", "large"],

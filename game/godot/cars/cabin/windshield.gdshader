@@ -22,10 +22,14 @@ uniform vec3 up_glass = vec3(0.0, 0.52, 0.854);
 /// Widest angle, time of one stroke, time between starts, time into the cycle.
 uniform vec4 stroke = vec4(1.7, 0.62, 3.0, 0.0);
 uniform bool wiping = false;
+/// Where each pane broke, w = 1 if it did: windscreen, rear, left, right.
+uniform vec4 cracks[4];
 
 varying vec2 pane;
+varying vec3 spot;
 
 void vertex() {
+	spot = VERTEX;
 	pane = window == 1 ? VERTEX.zy : VERTEX.xy;
 	if (window == 0) {
 		pane.y = dot(VERTEX - foot, up_glass);
@@ -94,6 +98,20 @@ vec3 streams(vec2 p, float fill, float pixel) {
 	return vec3(slope, 1.0) * max(drop, trace);
 }
 
+// Rays from the blow and broken rings between them: line (x), glass dust (y).
+vec2 web(vec2 p, float pixel) {
+	float reach = length(p);
+	float ray = (atan(p.y, p.x) / TAU + 0.5) * 19.0 + 0.3 * sin(reach * 29.0) + 0.15 * sin(reach * 87.0);
+	vec3 seed = random(vec2(floor(ray), 5.0));
+	float across = min(fract(ray), 1.0 - fract(ray)) / 19.0 * TAU * reach;
+	float thin = 0.0004 + pixel * 0.55;
+	float line = smoothstep(thin * 2.2, thin * 0.4, across) * step(reach, 0.16 + 0.55 * seed.x);
+	float ring = reach * 21.0 / (1.0 + reach * 2.2) + seed.y * 0.8;
+	float hoop = min(fract(ring), 1.0 - fract(ring)) / 21.0;
+	line = max(line, smoothstep(thin * 2.2, thin * 0.4, hoop) * step(reach, 0.08 + 0.2 * seed.z));
+	return vec2(line, smoothstep(0.03, 0.006, reach));
+}
+
 void fragment() {
 	float pixel = max(length(dFdx(pane)), length(dFdy(pane)));
 	float fill = rain;
@@ -122,6 +140,19 @@ void fragment() {
 	float rim = dot(water.xy, water.xy);
 	behind *= 1.0 - 0.42 * smoothstep(0.35, 1.1, rim) * water.z;
 	behind += vec3(0.02, 0.024, 0.03) * smoothstep(0.5, 0.0, length(water.xy - vec2(-0.3, 0.45))) * water.z;
+	int which = window == 0 ? 0 : (window == 2 ? 1 : (spot.x < 0.0 ? 2 : 3));
+	vec4 crack = cracks[which];
+	vec2 broken = vec2(0.0);
+	if (crack.w > 0.5) {
+		vec2 from = window == 1 ? spot.zy - crack.zy : spot.xy - crack.xy;
+		from.y *= window == 0 ? 1.6 : 1.0;
+		broken = web(from, pixel);
+	}
+	// A crack catches the light of what is behind it, and shows dark by day.
+	vec3 edge = mix(behind * 0.35, behind * 1.5 + vec3(0.03), step(0.5, fract(spot.x * 41.0 + spot.y * 67.0)));
+	vec3 dust = behind * 0.6 + vec3(0.05);
+	behind = mix(behind, edge, broken.x * 0.75);
+	behind = mix(behind, dust, broken.y * 0.7);
 	ALBEDO = behind + vec3(0.012, 0.014, 0.017) * smear;
-	ALPHA = clamp(max(water.z, smear * 0.35), 0.0, 1.0);
+	ALPHA = clamp(max(max(water.z, smear * 0.35), max(broken.x, broken.y)), 0.0, 1.0);
 }
