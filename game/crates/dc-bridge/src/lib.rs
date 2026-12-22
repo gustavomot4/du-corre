@@ -4,10 +4,12 @@
 //! core types and back, and keeps game logic out of the engine side.
 
 mod car;
+mod car_sound;
 mod input;
 mod tyre_marks;
 
 pub use car::DcCar;
+pub use car_sound::DcCarSound;
 pub use tyre_marks::DcTyreMarks;
 
 use dc_core::frame::Vec3;

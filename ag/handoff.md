@@ -11,6 +11,14 @@
 
 ## Última sessão
 
+- **Claude · Fumaça, marcas de pneu e som, 22/12.** O dono dirigiu e gostou, o que cumpre o "dirigir é gostoso" da fase 1. Pediu para seguir com o resto da lista: efeitos, som, medição e a Paulista real.
+  - **Efeitos:** o `DcCar` informa por roda quanto a borracha raspa, a carga, a água e a terra. Disso saem [fumaça, borrifo e poeira](../game/godot/feedback/tyre_smoke.gd) e as [marcas](../game/crates/dc-bridge/src/tyre_marks.rs). Tudo entra pela cena `Feedback`, no circuito, na pista plana e na avenida.
+  - **Som (D-046):** a crate [dc-audio](../game/crates/dc-audio/) calcula motor, pneus, piso, vento, engate e batida. O [DcCarSound](../game/crates/dc-bridge/src/car_sound.rs) toca. O menu de pausa ganhou o volume.
+  - **Corrigido ao medir o som:** os laços estalavam a cada volta, porque o misturador do Godot interpola com a amostra seguinte ao fim, e o volume mudava em degraus. O pior estalo caiu de −23 para −48 dB.
+  - **Testes:** 87 em Rust, os sete do Godot (o novo é [feedback.gd](../game/godot/tests/feedback.gd)) e as seis cenas da avenida. Imagens no circuito e na avenida, no seco e no molhado. Som gravado do próprio jogo e conferido por espectro.
+  - **Limites:** ninguém ouviu ainda, então timbre e equilíbrio dependem do dono. O som só serve ao carro do jogador. Trânsito vai precisar de uma versão mais barata e posicionada.
+  - **Próximo passo:** medir a avenida e fechar a fase 1. O importador do mapa (`tools/osm-import`) está em andamento.
+
 - **Claude · Freio de mão para drift, 21/12.** O dono achou estranho derrapar no freio de mão. A medição confirmou: ou a traseira grudava de volta em 0,8 s, com tranco, ou o carro rodava. Entrou a derrapagem assistida (D-045), em [vehicle.rs](../game/crates/dc-vehicle/src/vehicle.rs) e nos campos `slide_*` do [hatch.toml](../game/data/cars/hatch.toml).
   - **Medidas a 60 km/h, toque de 0,45 s com gás e volante depois:** derrapa 2,6 s (antes 0,8 s) e não gira para o lado contrário ao sair (antes 27°/s). Segurar 0,8 s com gás para em 49° (antes rodava a 164°). O cavalo de pau continua, segurando a alavanca.
   - **O que não mudou:** 0 a 100 em 8,8 s, 100 a 0 em 39,7 m, volta em 73,8 s. Com `slide_control = 0`, as manobras comparadas repetem os números antigos.

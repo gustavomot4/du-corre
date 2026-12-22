@@ -1,0 +1,12 @@
+[package]
+name = "dc-audio"
+version = "0.1.0"
+description = "Synthesised car sounds of Du Corre: engine, tyres, road and wind loops."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

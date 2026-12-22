@@ -1,4 +1,4 @@
-# Pause screen with the HUD settings. The game stops behind it and the HUD
+# Pause screen with the HUD and sound settings. The game stops behind it and the HUD
 # stays in sight, so every change shows at once on the real thing.
 extends CanvasLayer
 
@@ -11,6 +11,8 @@ const NAMES := {
 	GameSettings.SPEEDOMETER: {"cup": "COPO", "blade": "LÂMINA", "closing": "CERCO"},
 	GameSettings.MAP: {"cup": "COPO", "blade": "LÂMINA", "closing": "CERCO"},
 	GameSettings.SIZE: {"normal": "NORMAL", "large": "GRANDE"},
+	GameSettings.VOLUME:
+	{"0": "MUDO", "20": "20 %", "40": "40 %", "60": "60 %", "80": "80 %", "100": "100 %"},
 }
 ## Command, keyboard, controller. The bindings live in dc-bridge/src/input.rs.
 const COMMANDS := [
@@ -46,6 +48,7 @@ func _ready() -> void:
 	_add_setting("VELOCÍMETRO", GameSettings.SPEEDOMETER)
 	_add_setting("MAPA", GameSettings.MAP)
 	_add_setting("TAMANHO", GameSettings.SIZE)
+	_add_setting("VOLUME", GameSettings.VOLUME)
 	_list.add_action("COMANDOS", _show_commands.bind(true))
 	_list.add_action("SAIR DO JOGO", func() -> void: get_tree().quit())
 	_back = MenuList.new()
@@ -113,7 +116,7 @@ func _fit() -> void:
 
 func _paint_panel(on: Control) -> void:
 	# Stops above the map, which has to stay in sight while it is being picked.
-	var low := 1080.0 if _commands_open else 604.0
+	var low := 1080.0 if _commands_open else 668.0
 	var wide := 1240.0 if _commands_open else 900.0
 	var shape := PackedVector2Array(
 		[Vector2.ZERO, Vector2(wide, 0), Vector2(wide - low * Vao.SLANT, low), Vector2(0, low)]

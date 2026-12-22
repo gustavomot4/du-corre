@@ -54,6 +54,7 @@ Um escopo por commit, da lista abaixo. Crate ou área nova: acrescente aqui e no
 |---|---|
 | `core` | `game/crates/dc-core`: tempo, eventos, salvamento, matemática |
 | `vehicle` | `game/crates/dc-vehicle`: física do carro |
+| `audio` | `game/crates/dc-audio`: síntese dos sons |
 | `tuning` | peças e encaixes |
 | `career` | dinheiro, reputação, missões |
 | `traffic` | trânsito |

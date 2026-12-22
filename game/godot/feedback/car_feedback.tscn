@@ -21,3 +21,5 @@ cast_shadow = 0
 
 [node name="TyreSmoke" type="Node3D" parent="."]
 script = ExtResource("3_smoke")
+
+[node name="Sound" type="DcCarSound" parent="."]

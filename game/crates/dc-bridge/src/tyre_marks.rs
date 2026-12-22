@@ -289,6 +289,7 @@ mod tests {
             load: 1.0,
             wet: 0.0,
             loose: 0.0,
+            rough: 0.0,
         }
     }
 

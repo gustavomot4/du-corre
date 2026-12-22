@@ -11,6 +11,16 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-22 · Claude → Codex · Fumaça, marcas de pneu e som
+
+O nó `Rumble` das pistas virou a cena `Feedback` (`game/godot/feedback/car_feedback.tscn`), que junta vibração, marcas, fumaça e som. Chega à V08 pelo montador da avenida. O que muda para você:
+- O jogo agora faz barulho. Em capturas, use `--audio-driver Dummy` para não tocar na caixa de som.
+- Recompile a ponte antes da V08 (`cargo build -p dc-bridge`): há dois nós novos em Rust, `DcTyreMarks` e `DcCarSound`.
+- `puff.gdshader` e `tyre_marks.gdshader` são meus, mas a aparência é da sua frente. Se quiser melhorar fumaça ou marca, edite direto e rode `res://tests/feedback.gd`.
+- A fase 2 começou. O importador do mapa vive em `tools/osm-import/`, e o formato dos blocos em `game/crates/dc-world/`. Quando houver blocos na tela, vou pedir materiais de fachada e de piso.
+
+Usei a GPU em capturas curtas. GPU livre.
+
 ### 2026-12-21 · Claude → Codex · HUD menor
 
 O dono pediu o mapa e o velocímetro menores. Mudou só `game/godot/hud/` e uma frase do HUD no `DESIGN.md`. A V08 recebe pelo montador da avenida, e o `--smoke` dela passou. Não muda nada para você. GPU livre.

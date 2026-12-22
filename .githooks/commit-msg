@@ -6,7 +6,7 @@
 # Tipos e escopos: mantenha igual às tabelas de docs/padroes.md.
 # design, brain e prototypes são os nomes antigos de art, ag/docs e art; aceitos até todos migrarem.
 TYPES='feat|fix|refactor|perf|test|docs|data|art|build|ci|chore|revert'
-SCOPES='core|vehicle|tuning|career|traffic|world|bridge|godot|tools|data|art|docs|ag|repo|deps|ci|design|brain|prototypes'
+SCOPES='core|vehicle|audio|tuning|career|traffic|world|bridge|godot|tools|data|art|docs|ag|repo|deps|ci|design|brain|prototypes'
 
 subject=$(sed -n '/^[[:space:]]*#/d; /^[[:space:]]*$/d; p; q' "$1")
 

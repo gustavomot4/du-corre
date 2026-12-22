@@ -5,6 +5,7 @@
 //! the wheel nodes. Jolt keeps collisions and the rigid body; the car's
 //! behaviour lives in Rust (docs/arquitetura.md, "Física do carro").
 
+use dc_audio::EngineVoice;
 use dc_core::frame::Vec3;
 use dc_vehicle::{
     Autopilot, AutopilotTuning, Controls, Driver, DriverView, Route, ShiftMode, SpeedPlan, Vehicle,
@@ -16,6 +17,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
+use crate::car_sound::SoundState;
 use crate::input;
 
 /// Built-in car, so the game and the CI run without reading files outside
@@ -48,6 +50,9 @@ const GRIP_META: &str = "dc_grip";
 /// to 1 (dirt track). Only presentation reads it: camera shake and rumble.
 const ROUGHNESS_META: &str = "dc_roughness";
 
+/// How long a hit stays readable by slower, per-frame listeners.
+const HIT_HOLD_S: f32 = 0.02;
+
 /// A smooth surface below this grip holds water; at the second value it streams.
 const WET_FROM_GRIP: f32 = 0.92;
 const WET_FULL_GRIP: f32 = 0.7;
@@ -76,6 +81,8 @@ pub struct TyreTrace {
     pub wet: f32,
     /// Grass or dirt, 0..=1.
     pub loose: f32,
+    /// Roughness of the surface, 0..=1.
+    pub rough: f32,
 }
 
 #[derive(GodotClass)]
@@ -458,6 +465,36 @@ impl DcCar {
 }
 
 impl DcCar {
+    /// What the car's sound needs each frame. `None` before the spec loads.
+    pub fn sound_state(&self) -> Option<SoundState> {
+        let vehicle = self.vehicle.as_ref()?;
+        let telemetry = vehicle.telemetry();
+        Some(SoundState {
+            rpm: telemetry.rpm,
+            idle_rpm: vehicle.spec().engine.idle_rpm,
+            redline_rpm: vehicle.spec().engine.redline_rpm,
+            throttle: telemetry.pedals_throttle,
+            gear: telemetry.gear,
+            shifting: telemetry.shifting,
+            speed_mps: telemetry.forward_speed,
+            bump: self.feel.bump,
+            crash: self.feel.crash,
+            tyres: self.tyres,
+        })
+    }
+
+    /// The engine as the synthesis wants it, from the car's spec.
+    pub fn engine_voice(&self) -> Option<EngineVoice> {
+        let engine = &self.vehicle.as_ref()?.spec().engine;
+        Some(EngineVoice {
+            idle_rpm: engine.idle_rpm,
+            redline_rpm: engine.redline_rpm,
+            cylinders: 4,
+            character: 0.0,
+            seed: 0,
+        })
+    }
+
     pub fn tyres(&self) -> &[TyreTrace; WHEEL_COUNT] {
         &self.tyres
     }
@@ -654,6 +691,7 @@ impl TyreTrace {
             point,
             wet: slippery * (1.0 - rough),
             loose: slippery * rough,
+            rough: roughness,
             ..Self::default()
         }
     }
@@ -704,6 +742,9 @@ struct Feel {
     last_velocity: Option<Vector3>,
     smooth: Vector3,
     jolt: f32,
+    /// Vertical and horizontal parts of the jolt, unweighted, m/s².
+    bump: f32,
+    crash: f32,
     roughness: f32,
 }
 
@@ -729,6 +770,10 @@ impl Feel {
         // not register as road jolts.
         let weighted = Vector3::new(diff.x * 0.45, diff.y, diff.z * 0.25);
         self.jolt = weighted.length();
+        // A hit may last one physics step: hold it until a frame has seen it.
+        let hold = (-dt_s / HIT_HOLD_S).exp();
+        self.bump = diff.y.abs().max(self.bump * hold);
+        self.crash = diff.x.hypot(diff.z).max(self.crash * hold);
     }
 }
 

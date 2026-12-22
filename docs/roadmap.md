@@ -7,7 +7,7 @@ Cada fase termina em algo jogável ou verificável. Só se passa para a próxima
 | Fase | Entrega | Pronto quando |
 |---|---|---|
 | **0. Fundação** | Repositório no GitHub, workspace Rust, projeto Godot, ponte gdext com um nó de teste, integração contínua compilando nas 3 plataformas | Um cubo controlado por código Rust aparece no Godot em Windows, Linux e macOS |
-| **1. Carro dirigível** | Modelo de veículo em Rust (motor, câmbio, suspensão, pneu), pista de teste plana, câmeras 3ª pessoa e capô, controle e teclado | Dirigir é gostoso numa pista vazia; física estável a 120 Hz |
+| **1. Carro dirigível** | Modelo de veículo em Rust (motor, câmbio, suspensão, pneu), pista de teste plana, câmeras 3ª pessoa e capô, controle e teclado, fumaça, marcas de pneu e som | Dirigir é gostoso numa pista vazia; física estável a 120 Hz |
 | **2. A Paulista** | `osm-import` gerando ruas, prédios e relevo da área do protótipo, carregamento em blocos, pisos diferentes | Dá para rodar a Paulista e a Augusta inteiras sem travadas, a 60 fps na máquina de referência |
 | **3. Garagem e peças** | Peças em TOML, encaixes, tela de garagem (MVVM), troca de peças mudando a física e o visual, primeiro carro gerado pelo `car-gen` | Trocar escape, suspensão e pneu muda o carro de um jeito que se sente |
 | **4. Interior** | Interior dos carros gerado por código, câmera de dentro do carro, painel funcionando (velocímetro, conta-giros) | Dá para dirigir a Paulista só pela visão de dentro |

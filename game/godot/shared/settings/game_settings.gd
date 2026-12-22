@@ -8,12 +8,17 @@ signal changed(key: String)
 const SPEEDOMETER := "hud/speedometer"
 const MAP := "hud/map"
 const SIZE := "hud/size"
-## Valid ids per key. The first one is the default.
+const VOLUME := "sound/volume"
+## Valid ids per key. The first one is the default, unless DEFAULTS says other.
 const OPTIONS := {
 	SPEEDOMETER: ["cup", "blade", "closing"],
 	MAP: ["cup", "blade", "closing"],
 	SIZE: ["normal", "large"],
+	VOLUME: ["0", "20", "40", "60", "80", "100"],
 }
+const DEFAULTS := {VOLUME: "80"}
+## Scales: stepping past an end stays there instead of wrapping around.
+const SCALES := [VOLUME]
 
 static var _shared: RefCounted
 
@@ -31,7 +36,7 @@ func _init(path := "user://settings.cfg") -> void:
 		var parts := key.split("/")
 		var stored := str(file.get_value(parts[0], parts[1], ""))
 		var valid: Array = OPTIONS[key]
-		_values[key] = stored if valid.has(stored) else valid[0]
+		_values[key] = stored if valid.has(stored) else DEFAULTS.get(key, valid[0])
 
 
 ## The instance every scene uses.
@@ -61,10 +66,13 @@ func choose(key: String, id: String) -> bool:
 	return true
 
 
-## Moves to the next or previous option, wrapping around.
+## Moves to the next or previous option. Lists wrap around, scales do not.
 func step(key: String, direction: int) -> void:
 	var valid: Array = OPTIONS[key]
-	choose(key, valid[posmod(valid.find(_values[key]) + direction, valid.size())])
+	var next := valid.find(_values[key]) + direction
+	if SCALES.has(key):
+		next = clampi(next, 0, valid.size() - 1)
+	choose(key, valid[posmod(next, valid.size())])
 
 
 func _save() -> void:

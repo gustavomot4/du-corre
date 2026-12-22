@@ -1,7 +1,7 @@
 # Headless check of what the tyres leave behind:
 #   godot --headless --path godot --fixed-fps 120 --script res://tests/feedback.gd
 # Cruising must leave nothing; a handbrake slide must smoke and mark dry
-# asphalt, throw spray on a wet road and dust on grass.
+# asphalt, throw spray on a wet road and dust on grass, and sound like it.
 extends SceneTree
 
 const SPEED_KMH := 60.0
@@ -15,6 +15,7 @@ var _car: RigidBody3D
 var _ground: Node
 var _smoke: Node
 var _marks: Node
+var _sound: Node
 
 
 func _initialize() -> void:
@@ -24,6 +25,8 @@ func _initialize() -> void:
 	_car.set("player_controlled", false)
 	_smoke = track.get_node("Feedback/TyreSmoke")
 	_marks = track.get_node("Feedback/TyreMarks")
+	_sound = track.get_node("Feedback/Sound")
+	await _wait_for_sound()
 	await _steps(60)
 	_ground = _find_ground(track)
 	if _ground == null:
@@ -37,14 +40,18 @@ func _initialize() -> void:
 	await _steps(120)
 	_expect(int(_marks.call("updates")) == before, "cruising left tyre marks")
 	_expect(_level("smoke") == 0.0, "cruising smoked")
+	_expect(_hear("squeal") < 0.01, "cruising squealed")
+	_expect(_hear("engine") > 0.3 and _hear("road") > 0.02, "the car is silent while moving")
 
 	var dry := await _slide()
+	_expect(_hear("squeal") > 0.15, "no squeal in a dry slide")
 	_expect(dry["smoke"] > 0.5, "no smoke in a dry slide: %s" % dry)
 	_expect(dry["spray"] == 0.0 and dry["dust"] == 0.0, "dry asphalt splashed: %s" % dry)
 	_expect(int(_marks.call("updates")) > before + 40, "the dry slide left no marks")
 
 	await _on(WET)
 	var wet := await _slide()
+	_expect(_hear("scrub") > 0.1 and _hear("squeal") < 0.01, "a wet slide should only scrub")
 	_expect(wet["spray"] > 0.5, "no spray in a wet slide: %s" % wet)
 	_expect(wet["smoke"] == 0.0, "a wet road smoked: %s" % wet)
 
@@ -88,6 +95,21 @@ func _slide() -> Dictionary:
 
 func _level(kind: String) -> float:
 	return float(_smoke.call("level", kind))
+
+
+func _hear(voice: String) -> float:
+	return float(_sound.call("level", voice))
+
+
+# The sounds are computed on another thread, in real time even when the test
+# runs faster than that.
+func _wait_for_sound() -> void:
+	var limit := Time.get_ticks_msec() + 20000
+	while not bool(_sound.call("is_sounding")):
+		if Time.get_ticks_msec() > limit:
+			_fail("the sound synthesis did not finish")
+			return
+		await process_frame
 
 
 func _find_ground(node: Node) -> Node:
