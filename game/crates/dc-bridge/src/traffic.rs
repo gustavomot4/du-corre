@@ -242,6 +242,18 @@ impl DcTraffic {
         self.parked_at = None;
     }
 
+    /// Closes the streets to moving cars, as for a race, or opens them again.
+    #[func]
+    fn close_streets(&mut self, closed: bool) {
+        let most = if closed { 0 } else { self.most.max(0) as usize };
+        if let Some(streets) = &mut self.streets {
+            streets.traffic.set_most(most);
+            if closed {
+                self.reset();
+            }
+        }
+    }
+
     /// Whether the streets were read and cars can appear.
     #[func]
     fn is_open(&self) -> bool {

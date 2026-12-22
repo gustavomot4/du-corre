@@ -214,9 +214,8 @@ struct Players {
     impact: Gd<AudioStreamPlayer>,
 }
 
-/// The sound of the car the player drives. The listener is always beside it, so
-/// nothing here has a place in the world: other cars will need a cheaper,
-/// positioned version.
+/// The sound of the car the player drives, or of a rival. The listener is always
+/// beside the first, so nothing here has a place in the world.
 #[derive(GodotClass)]
 #[class(init, base = Node)]
 pub struct DcCarSound {
@@ -231,6 +230,11 @@ pub struct DcCarSound {
     #[export]
     #[init(val = 3)]
     seed: u32,
+    /// Audio bus to play on. The sounds have no place in the world, so whoever
+    /// uses them for a car further away turns down and pans a bus of its own.
+    #[export]
+    #[init(val = StringName::from("Master"))]
+    bus: StringName,
     car: Option<Gd<DcCar>>,
     pending: Option<JoinHandle<Bank>>,
     players: Option<Players>,
@@ -404,6 +408,7 @@ impl DcCarSound {
 
     fn player(&mut self) -> Gd<AudioStreamPlayer> {
         let mut player = AudioStreamPlayer::new_alloc();
+        player.set_bus(&self.bus);
         player.set_volume_linear(SILENCE);
         self.base_mut().add_child(&player);
         player

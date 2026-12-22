@@ -5,6 +5,7 @@
 
 mod car;
 mod car_sound;
+mod career;
 mod crowd;
 mod garage;
 mod input;
@@ -15,6 +16,7 @@ mod world;
 
 pub use car::DcCar;
 pub use car_sound::DcCarSound;
+pub use career::DcCareer;
 pub use garage::DcGarage;
 pub use rain_sound::DcRainSound;
 pub use traffic::DcTraffic;

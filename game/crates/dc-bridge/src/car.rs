@@ -11,7 +11,7 @@ use dc_vehicle::{
     Autopilot, AutopilotTuning, Controls, Driver, DriverView, Route, ShiftMode, SpeedPlan, Vehicle,
     VehicleSpec, WHEEL_COUNT, WheelContact, WheelPose,
 };
-use godot::classes::rigid_body_3d::{CenterOfMassMode, DampMode};
+use godot::classes::rigid_body_3d::{CenterOfMassMode, DampMode, FreezeMode};
 use godot::classes::{
     FileAccess, IRigidBody3D, Input, Node3D, Object, PhysicsRayQueryParameters3D, RigidBody3D,
 };
@@ -68,6 +68,12 @@ const LOOSE_FULL_ROUGHNESS: f32 = 0.5;
 /// dive to show at once.
 const ACCEL_SMOOTHING_S: f32 = 0.08;
 
+/// How a race is driven: braking planned for `pace` 1, m/s², and top speed.
+const RACE_BRAKE_MPS2: f32 = 6.5;
+const RACE_TOP_MPS: f32 = 190.0 / 3.6;
+/// A gliding car is carried this far above its route, m.
+const GLIDE_LIFT_M: f32 = 0.05;
+
 /// What a tyre leaves behind: read by the marks, the smoke and the sound.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct TyreTrace {
@@ -114,6 +120,12 @@ pub struct DcCar {
     /// Engine and exhaust to synthesise. Kept apart from the vehicle so that
     /// trying a part on does not restart the sound.
     voice: Option<EngineVoice>,
+    /// The car without its cargo, while it carries some.
+    unladen: Option<VehicleSpec>,
+    /// Waiting for a start: see `hold`.
+    held: bool,
+    /// Speed while the car slides along its route without physics: see `glide`.
+    gliding: Option<f32>,
     base: Base<RigidBody3D>,
 }
 
@@ -159,12 +171,16 @@ impl IRigidBody3D for DcCar {
         if self.vehicle.is_none() {
             return;
         }
+        if let Some(speed) = self.gliding {
+            self.glide_on(speed, delta as f32);
+            return;
+        }
         if let Some(vehicle) = self.vehicle.as_mut() {
             vehicle.set_assists_enabled(self.assists_enabled);
         }
         let view = self.driver_view();
         self.last_view = Some(view);
-        let controls = if let Some(autopilot) = self.autopilot.as_mut() {
+        let mut controls = if let Some(autopilot) = self.autopilot.as_mut() {
             autopilot.controls(&view, delta as f32)
         } else if self.player_controlled {
             let pad = Input::singleton();
@@ -176,6 +192,14 @@ impl IRigidBody3D for DcCar {
         } else {
             self.controls
         };
+        if self.held {
+            // The driver may rev the engine, and nothing else.
+            controls = Controls {
+                throttle: controls.throttle,
+                handbrake: 1.0,
+                ..Controls::default()
+            };
+        }
         self.step(&controls, delta as f32);
         // One-shot buttons from `set_controls` count for a single step.
         self.controls.shift_up = false;
@@ -204,23 +228,46 @@ impl DcCar {
     /// unusable or the car has not loaded.
     #[func]
     fn follow_route(&mut self, points: PackedVector3Array, closed: bool) -> bool {
-        let Some(vehicle) = self.vehicle.as_ref() else {
-            return false;
+        self.drive_along(&points, closed, SpeedPlan::default())
+    }
+
+    /// Like `follow_route`, in a hurry: `pace` 1 is as fast as `follow_route`
+    /// takes bends, and `grip` is what the weather leaves of the road's.
+    #[func]
+    fn race_route(&mut self, points: PackedVector3Array, pace: f64, grip: f64) -> bool {
+        let usual = SpeedPlan::default();
+        let share = (pace * grip).clamp(0.2, 2.0) as f32;
+        let plan = SpeedPlan {
+            lateral_mps2: usual.lateral_mps2 * share,
+            brake_mps2: RACE_BRAKE_MPS2 * share,
+            max_mps: RACE_TOP_MPS,
         };
-        let points: Vec<Vec3> = points.as_slice().iter().map(|&p| to_core(p)).collect();
-        match Route::new(&points, closed, SpeedPlan::default()) {
-            Ok(route) => {
-                self.autopilot = Some(Autopilot::new(
-                    route,
-                    vehicle.spec(),
-                    AutopilotTuning::default(),
-                ));
-                true
-            }
-            Err(error) => {
-                godot_error!("DcCar: follow_route: {error}");
-                false
-            }
+        self.drive_along(&points, false, plan)
+    }
+
+    /// Where the car is along its route, m (-1 without one).
+    #[func]
+    fn route_distance(&self) -> f64 {
+        self.autopilot
+            .as_ref()
+            .and_then(Autopilot::distance)
+            .map_or(-1.0, f64::from)
+    }
+
+    /// Puts cargo in the boot, or takes it out with zero. The car starts again
+    /// from rest, so call it with the car stopped.
+    #[func]
+    fn carry(&mut self, kg: f64) {
+        let current = || self.vehicle.as_ref().map(|v| v.spec().clone());
+        let Some(empty) = self.unladen.clone().or_else(current) else {
+            return;
+        };
+        if kg > 0.0 {
+            let loaded = empty.loaded(kg as f32);
+            self.fit(loaded);
+            self.unladen = Some(empty);
+        } else if self.unladen.is_some() {
+            self.fit(empty);
         }
     }
 
@@ -318,6 +365,55 @@ impl DcCar {
         if let Some(vehicle) = self.vehicle.as_mut() {
             vehicle.park();
         }
+    }
+
+    /// Keeps the car on the grid, in neutral, until called with false: then it
+    /// is in first gear and off it goes.
+    #[func]
+    fn hold(&mut self, on: bool) {
+        self.held = on;
+        if let Some(vehicle) = self.vehicle.as_mut() {
+            if on {
+                vehicle.park();
+            } else {
+                vehicle.engage();
+            }
+        }
+    }
+
+    /// While `on`, a car on autopilot follows its route at the planned speed
+    /// without touching the ground, for where the ground is not loaded. Off, it
+    /// is put down rolling. Does nothing without a route.
+    #[func]
+    fn glide(&mut self, on: bool) {
+        if on == self.gliding.is_some() || self.autopilot.is_none() {
+            return;
+        }
+        let speed = self.base().get_linear_velocity().length();
+        let rolling = self.gliding.take();
+        if on {
+            self.gliding = Some(speed);
+            let mut base = self.base_mut();
+            base.set_freeze_mode(FreezeMode::KINEMATIC);
+            base.set_freeze_enabled(true);
+            return;
+        }
+        let speed = rolling.unwrap_or(0.0);
+        let forward = -self.base().get_global_transform().basis.col_c();
+        let mut base = self.base_mut();
+        base.set_freeze_enabled(false);
+        base.set_linear_velocity(forward * speed);
+        base.set_angular_velocity(Vector3::ZERO);
+        drop(base);
+        if let Some(vehicle) = self.vehicle.as_mut() {
+            vehicle.roll_at(speed);
+        }
+        self.feel = Feel::default();
+    }
+
+    #[func]
+    fn is_gliding(&self) -> bool {
+        self.gliding.is_some()
     }
 
     /// Requests a gear change on the next step: +1 up, -1 down.
@@ -557,6 +653,26 @@ impl DcCar {
         self.vehicle.as_ref().map(Vehicle::telemetry)
     }
 
+    fn glide_on(&mut self, speed: f32, delta: f32) {
+        let Some(pilot) = self.autopilot.as_mut() else {
+            self.gliding = None;
+            self.base_mut().set_freeze_enabled(false);
+            return;
+        };
+        let (at, facing, speed) = pilot.glide(speed, delta);
+        self.gliding = Some(speed);
+        let facing = to_godot(facing);
+        let basis = if facing.length_squared() > 0.5 {
+            Basis::looking_at(facing)
+        } else {
+            self.base().get_global_transform().basis
+        };
+        let origin = to_godot(at) + Vector3::UP * GLIDE_LIFT_M;
+        self.base_mut()
+            .set_global_transform(Transform3D::new(basis, origin));
+        self.last_view = Some(self.driver_view());
+    }
+
     fn driver_view(&self) -> DriverView {
         let transform = self.base().get_global_transform();
         DriverView {
@@ -567,10 +683,38 @@ impl DcCar {
         }
     }
 
+    /// What the cargo feels: horizontal acceleration and roughness, m/s².
+    pub fn ride(&self) -> (f32, f32) {
+        let a = self.feel.smooth;
+        (a.x.hypot(a.z), self.feel.jolt)
+    }
+
+    fn drive_along(&mut self, points: &PackedVector3Array, closed: bool, plan: SpeedPlan) -> bool {
+        let Some(vehicle) = self.vehicle.as_ref() else {
+            return false;
+        };
+        let points: Vec<Vec3> = points.as_slice().iter().map(|&p| to_core(p)).collect();
+        match Route::new(&points, closed, plan) {
+            Ok(route) => {
+                self.autopilot = Some(Autopilot::new(
+                    route,
+                    vehicle.spec(),
+                    AutopilotTuning::default(),
+                ));
+                true
+            }
+            Err(error) => {
+                godot_error!("DcCar: unusable route: {error}");
+                false
+            }
+        }
+    }
+
     /// Turns this body into the car of `spec`, at rest.
     fn fit(&mut self, spec: VehicleSpec) {
         self.configure_body(&spec);
         self.autopilot = None;
+        self.unladen = None;
         let mut vehicle = Vehicle::new(spec);
         vehicle.set_assists_enabled(self.assists_enabled);
         self.vehicle = Some(vehicle);
@@ -843,6 +987,6 @@ fn to_godot(v: Vec3) -> Vector3 {
     Vector3::new(v.x, v.y, v.z)
 }
 
-fn to_core(v: Vector3) -> Vec3 {
+pub(crate) fn to_core(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }

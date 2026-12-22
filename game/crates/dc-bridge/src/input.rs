@@ -20,6 +20,7 @@ pub const SHIFT_MODE: &str = "dc_shift_mode";
 pub const CAMERA: &str = "dc_camera";
 pub const RESET: &str = "dc_reset";
 pub const PAUSE: &str = "dc_pause";
+pub const PAGER: &str = "dc_pager";
 pub const LOOK_LEFT: &str = "dc_look_left";
 pub const LOOK_RIGHT: &str = "dc_look_right";
 pub const LOOK_UP: &str = "dc_look_up";
@@ -40,7 +41,7 @@ enum Binding {
 
 pub fn ensure_actions() {
     use Binding::{Axis, Button, Key as K};
-    let table: [(&str, Vec<Binding>); 16] = [
+    let table: [(&str, Vec<Binding>); 17] = [
         (
             THROTTLE,
             vec![K(Key::W), K(Key::UP), Axis(JoyAxis::TRIGGER_RIGHT, 1.0)],
@@ -67,6 +68,7 @@ pub fn ensure_actions() {
         (CAMERA, vec![K(Key::C), Button(JoyButton::Y)]),
         (RESET, vec![K(Key::R), Button(JoyButton::BACK)]),
         (PAUSE, vec![K(Key::ESCAPE), Button(JoyButton::START)]),
+        (PAGER, vec![K(Key::TAB), Button(JoyButton::DPAD_DOWN)]),
         // The mouse orbits with the right button held (chase camera script).
         (LOOK_LEFT, vec![Axis(JoyAxis::RIGHT_X, -1.0)]),
         (LOOK_RIGHT, vec![Axis(JoyAxis::RIGHT_X, 1.0)]),

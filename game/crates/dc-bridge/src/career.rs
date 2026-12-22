@@ -1,0 +1,671 @@
+//! `DcCareer`: the view model of the career. It hands the streets and the car
+//! to `dc_career`, and turns what comes back into dictionaries and events;
+//! every rule lives over there.
+
+use dc_career::{
+    CarState, Career, Cargo, DeliveryEvent, DeliveryOffer, DeliveryRun, Dispatch, Medal, Period,
+    Purchase, RaceEvent, RaceOffer, RaceRun, Rival, TrackDay, TrackEvent, Weather, reais,
+};
+use dc_tuning::Setup;
+use dc_vehicle::{Route, SpeedPlan};
+use dc_world::Stop;
+use godot::prelude::*;
+
+use crate::car::{DcCar, to_core};
+use crate::garage::DcGarage;
+use crate::world::DcWorld;
+
+/// The jobs on offer are drawn again after the car has gone this far.
+const NEIGHBOURHOOD_M: f32 = 900.0;
+
+/// A race being driven, or about to be.
+struct Racing {
+    offer: RaceOffer,
+    route: Route,
+    run: RaceRun,
+    player_m: f32,
+    rival_m: f32,
+}
+
+/// What was drawn, when and where.
+#[derive(Default)]
+struct Offers {
+    drawn: Option<(u64, Vector3)>,
+    deliveries: Vec<DeliveryOffer>,
+    races: Vec<RaceOffer>,
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted)]
+pub struct DcCareer {
+    life: Career,
+    cargos: Vec<Cargo>,
+    rivals: Vec<Rival>,
+    /// Where a car can stop, worked out from the first map seen.
+    dispatch: Option<Dispatch>,
+    offers: Offers,
+    delivery: Option<DeliveryRun>,
+    racing: Option<Racing>,
+    track: Option<TrackDay>,
+    base: Base<RefCounted>,
+}
+
+#[godot_api]
+impl IRefCounted for DcCareer {
+    fn init(base: Base<RefCounted>) -> Self {
+        let cargos = Cargo::shipped().inspect_err(|e| godot_error!("DcCareer: {e}"));
+        let rivals = Rival::shipped().inspect_err(|e| godot_error!("DcCareer: {e}"));
+        Self {
+            life: Career::default(),
+            cargos: cargos.unwrap_or_default(),
+            rivals: rivals.unwrap_or_default(),
+            dispatch: None,
+            offers: Offers::default(),
+            delivery: None,
+            racing: None,
+            track: None,
+            base,
+        }
+    }
+}
+
+#[godot_api]
+impl DcCareer {
+    /// Money, respect, belongings or the time of day are different now.
+    #[signal]
+    fn changed();
+
+    /// `{balance_cents, respect, day, clock, night, weather, deliveries,
+    /// best_lap_s, track_open}`. `clock` is text, `weather` one of "dry", "damp"
+    /// and "wet", `best_lap_s` zero without a lap.
+    #[func]
+    fn status(&self) -> VarDictionary {
+        let clock = self.life.clock_min();
+        let weather = match self.life.weather() {
+            Weather::Dry => "dry",
+            Weather::Damp => "damp",
+            Weather::Rain => "wet",
+        };
+        vdict! {
+            "balance_cents" => self.life.balance_cents(),
+            "respect" => i64::from(self.life.respect()),
+            "day" => i64::from(self.life.day()),
+            "clock" => format!("{:02}:{:02}", clock / 60, clock % 60).as_str(),
+            "night" => self.life.period() == Period::Night,
+            "weather" => weather,
+            "deliveries" => i64::from(self.life.deliveries()),
+            "best_lap_s" => self.life.best_lap_s().unwrap_or(0.0),
+            "track_open" => self.life.track_is_open(),
+        }
+    }
+
+    /// Cents as they are written in the game.
+    #[func]
+    fn money(cents: i64) -> GString {
+        GString::from(reais(cents).as_str())
+    }
+
+    /// Sleeps until nightfall, or until morning.
+    #[func]
+    fn wait(&mut self) {
+        self.life.wait();
+        self.signals().changed().emit();
+    }
+
+    // --- Shop
+
+    #[func]
+    fn owns_part(&self, id: GString) -> bool {
+        id.is_empty() || self.life.owns_part(&id.to_string())
+    }
+
+    /// Pays for a part if the player does not have it yet. Returns the cents
+    /// that are missing; zero means it is theirs.
+    #[func]
+    fn buy_part(&mut self, garage: Gd<DcGarage>, id: GString) -> i64 {
+        if id.is_empty() {
+            return 0;
+        }
+        let garage = garage.bind();
+        let Some(part) = garage.part(&id.to_string()) else {
+            godot_error!("DcCareer: no part called {id}");
+            return i64::MAX;
+        };
+        let done = self.life.buy_part(part);
+        drop(garage);
+        self.settle(done)
+    }
+
+    #[func]
+    fn owns_paint(&self, id: GString) -> bool {
+        self.life.owns_paint(&id.to_string())
+    }
+
+    #[func]
+    fn paint_cents() -> i64 {
+        Career::paint_cents()
+    }
+
+    /// As `buy_part`, for a colour.
+    #[func]
+    fn buy_paint(&mut self, id: GString) -> i64 {
+        let done = self.life.buy_paint(&id.to_string());
+        self.settle(done)
+    }
+
+    // --- Offers
+
+    /// Finds today's jobs for a car at `at` facing `heading`: `{cargo, from,
+    /// about, kind, kg, pay_cents, tip_cents, deadline_s, length_m, pickup,
+    /// drop}`, the last two being names of streets. The list stays the same
+    /// until something is finished or the car goes somewhere else.
+    #[func]
+    fn deliveries(
+        &mut self,
+        world: Gd<DcWorld>,
+        at: Vector3,
+        heading: Vector3,
+    ) -> Array<VarDictionary> {
+        self.look_around(&world.bind(), at, heading);
+        self.offers.deliveries.iter().map(describe_job).collect()
+    }
+
+    /// Who races tonight: `{name, talk, stake_cents, length_m, again, street,
+    /// finish}`. Empty by daylight.
+    #[func]
+    fn races(&mut self, world: Gd<DcWorld>, at: Vector3, heading: Vector3) -> Array<VarDictionary> {
+        self.look_around(&world.bind(), at, heading);
+        self.offers.races.iter().map(describe_race).collect()
+    }
+
+    /// The next rival, while the player lacks the respect: `{name, respect}`.
+    #[func]
+    fn out_of_reach(&self) -> VarDictionary {
+        self.life
+            .out_of_reach(&self.rivals)
+            .map_or_else(VarDictionary::new, |r| {
+                vdict! { "name" => r.name.as_str(), "respect" => i64::from(r.respect) }
+            })
+    }
+
+    /// The drive to where the player is expected now: a pickup, a drop or the
+    /// start of a race. Empty when nobody waits, or no street leads there.
+    #[func]
+    fn way(&self, world: Gd<DcWorld>, at: Vector3, heading: Vector3) -> PackedVector3Array {
+        let race = self.racing.as_ref().map(|r| &r.offer.course.start);
+        let Some(stop) = self.delivery.as_ref().map(DeliveryRun::target).or(race) else {
+            return PackedVector3Array::new();
+        };
+        let world = world.bind();
+        let drive = world
+            .graph()
+            .reach([at.x, at.z], [heading.x, heading.z])
+            .and_then(|reach| reach.drive_to(stop));
+        drive.map_or_else(PackedVector3Array::new, |d| {
+            d.points.iter().map(point).collect()
+        })
+    }
+
+    /// What an offer looks like on the map: `{approach, way}`, the drive to
+    /// where it starts and the one it pays for.
+    #[func]
+    fn preview(
+        &self,
+        world: Gd<DcWorld>,
+        at: Vector3,
+        heading: Vector3,
+        is_race: bool,
+        index: i64,
+    ) -> VarDictionary {
+        let line =
+            |points: &[[f32; 3]]| -> PackedVector3Array { points.iter().map(point).collect() };
+        let Ok(index) = usize::try_from(index) else {
+            return VarDictionary::new();
+        };
+        let world = world.bind();
+        let to = |from: [f32; 2], heading: [f32; 2], stop: &Stop| {
+            let reach = world.graph().reach(from, heading)?;
+            Some(reach.drive_to(stop)?.points)
+        };
+        let from = [at.x, at.z];
+        let facing = [heading.x, heading.z];
+        let found = if is_race {
+            self.offers.races.get(index).and_then(|race| {
+                let course = &race.course;
+                Some((
+                    to(from, facing, &course.start)?,
+                    course.drive.points.clone(),
+                ))
+            })
+        } else {
+            self.offers.deliveries.get(index).and_then(|job| {
+                let (pickup, drop) = (&job.trip.pickup, &job.trip.drop);
+                let paid = to([pickup.at[0], pickup.at[2]], pickup.heading, drop)?;
+                Some((to(from, facing, pickup)?, paid))
+            })
+        };
+        found.map_or_else(VarDictionary::new, |(approach, way)| {
+            vdict! { "approach" => &line(&approach), "way" => &line(&way) }
+        })
+    }
+
+    // --- Delivery
+
+    #[func]
+    fn take_delivery(&mut self, index: i64) -> bool {
+        let offer = usize::try_from(index)
+            .ok()
+            .and_then(|i| self.offers.deliveries.get(i));
+        self.delivery = offer.cloned().map(DeliveryRun::new);
+        self.delivery.is_some()
+    }
+
+    /// Forgets the job. It costs the time it takes, and nothing else.
+    /// How much of the loading or unloading is done, 0..1.
+    #[func]
+    fn handling(&self) -> f64 {
+        self.delivery
+            .as_ref()
+            .map_or(0.0, |run| f64::from(run.handling()))
+    }
+
+    #[func]
+    fn drop_delivery(&mut self) {
+        if self.delivery.take().is_some() {
+            self.life.finish_delivery(None);
+            self.signals().changed().emit();
+        }
+    }
+
+    /// The job under way, or empty: what `deliveries` says of it and `{loaded,
+    /// left_s, condition, delicate, handling, target, street}`.
+    #[func]
+    fn delivery(&self) -> VarDictionary {
+        let Some(run) = &self.delivery else {
+            return VarDictionary::new();
+        };
+        let mut out = describe_job(&run.offer);
+        out.extend_dictionary(
+            &vdict! {
+                "loaded" => run.is_loaded(),
+                "left_s" => run.left_s(),
+                "condition" => run.condition(),
+                "delicate" => run.is_delicate(),
+                "handling" => run.handling(),
+                "target" => place(run.target()),
+                "street" => run.target().street.as_str(),
+            },
+            true,
+        );
+        out
+    }
+
+    /// Moves the job along. Returns empty, or `{event}` with "loaded",
+    /// "ruined", "gave_up" or "delivered"; the last one with `{pay_cents,
+    /// tip_cents, late}`.
+    #[func]
+    fn step_delivery(&mut self, car: Gd<DcCar>, delta: f64) -> VarDictionary {
+        let Some(run) = self.delivery.as_mut() else {
+            return VarDictionary::new();
+        };
+        let Some(event) = run.update(&state_of(&car), delta as f32) else {
+            return VarDictionary::new();
+        };
+        let (name, receipt) = match event {
+            DeliveryEvent::Loaded => return vdict! { "event" => "loaded" },
+            DeliveryEvent::Ruined => ("ruined", None),
+            DeliveryEvent::GaveUp => ("gave_up", None),
+            DeliveryEvent::Delivered(receipt) => ("delivered", Some(receipt)),
+        };
+        self.delivery = None;
+        self.life.finish_delivery(receipt.as_ref());
+        self.signals().changed().emit();
+        let mut out = vdict! { "event" => name };
+        if let Some(receipt) = receipt {
+            out.set("pay_cents", receipt.pay_cents);
+            out.set("tip_cents", receipt.tip_cents);
+            out.set("late", receipt.late);
+        }
+        out
+    }
+
+    // --- Street race
+
+    /// Puts the bet down. Returns the cents that are missing; zero means the
+    /// race is on.
+    #[func]
+    fn enter_race(&mut self, index: i64) -> i64 {
+        let offer = usize::try_from(index)
+            .ok()
+            .and_then(|i| self.offers.races.get(i));
+        let Some(offer) = offer.cloned() else {
+            return i64::MAX;
+        };
+        let points: Vec<_> = offer.course.drive.points.iter().map(point).collect();
+        let points: Vec<_> = points.into_iter().map(to_core).collect();
+        let route = match Route::new(&points, false, SpeedPlan::default()) {
+            Ok(route) => route,
+            Err(error) => {
+                godot_error!("DcCareer: the race has no way: {error}");
+                return i64::MAX;
+            }
+        };
+        let done = self.life.enter_race(&offer);
+        if done == Purchase::Bought {
+            self.racing = Some(Racing {
+                run: RaceRun::new(route.length()),
+                route,
+                offer,
+                player_m: 0.0,
+                rival_m: 0.0,
+            });
+        }
+        self.settle(done)
+    }
+
+    /// The race under way, or empty: what `races` says of it and `{start,
+    /// target, way, grid, rival_way,
+    /// rival_grid, pace, paint, parts, lost_talk, clock_s, player_m,
+    /// rival_m, stray_left_s, rival_home}`. `start` and `target` are places to
+    /// stand at; `stray_left_s` is negative on the way.
+    #[func]
+    fn race(&self) -> VarDictionary {
+        let Some(race) = &self.racing else {
+            return VarDictionary::new();
+        };
+        let rival = &race.offer.rival;
+        let course = &race.offer.course;
+        let way: PackedVector3Array = course.drive.points.iter().map(point).collect();
+        let rival_way: PackedVector3Array = course.rival_way().iter().map(point).collect();
+        let grid = course.grid();
+        let parts: PackedStringArray = rival
+            .parts
+            .iter()
+            .map(|p| GString::from(p.as_str()))
+            .collect();
+        let mut out = describe_race(&race.offer);
+        out.extend_dictionary(
+            &vdict! {
+                "start" => place(&course.start),
+                "target" => place(&course.finish),
+                "way" => &way,
+                "rival_way" => &rival_way,
+                "grid" => pose(grid.player, grid.heading),
+                "rival_grid" => pose(grid.rival, grid.heading),
+                "pace" => rival.pace,
+                "paint" => rival.paint.as_str(),
+                "parts" => &parts,
+                "lost_talk" => rival.lost.as_str(),
+                "clock_s" => race.run.clock_s(),
+                "player_m" => race.player_m,
+                "rival_m" => race.rival_m,
+                "stray_left_s" => race.run.stray_left_s().unwrap_or(-1.0),
+                "rival_home" => race.run.is_lost(),
+            },
+            true,
+        );
+        out
+    }
+
+    /// Whether the car stands where the race starts, ready for it.
+    #[func]
+    fn is_at_start(&self, car: Gd<DcCar>) -> bool {
+        self.racing
+            .as_ref()
+            .is_some_and(|race| state_of(&car).stands_at(&race.offer.course.start))
+    }
+
+    /// Moves the race along. Returns "", "3", "2", "1", "go", "won", "lost" or
+    /// "strayed". After the last three, call `finish_race`.
+    #[func]
+    fn step_race(&mut self, player: Vector3, rival: Vector3, delta: f64) -> GString {
+        let Some(race) = self.racing.as_mut() else {
+            return GString::new();
+        };
+        let track = |at: Vector3, last: f32| {
+            race.route
+                .closest_distance(to_core(at), Some(last).filter(|l| *l > 0.0))
+        };
+        race.player_m = track(player, race.player_m);
+        race.rival_m = track(rival, race.rival_m);
+        let mut on_way = race.route.point_at(race.player_m);
+        let mut off = Vector2::new(on_way.x - player.x, on_way.z - player.z).length();
+        if off > NEAR_WAY_M {
+            // Came back somewhere else along it.
+            let anywhere = race.route.closest_distance(to_core(player), None);
+            on_way = race.route.point_at(anywhere);
+            let away = Vector2::new(on_way.x - player.x, on_way.z - player.z).length();
+            if away < NEAR_WAY_M {
+                race.player_m = anywhere;
+                off = away;
+            }
+        }
+        let event = race
+            .run
+            .update(race.player_m, off, race.rival_m, delta as f32);
+        let name = match event {
+            None => return GString::new(),
+            Some(RaceEvent::Count(left)) => return GString::from(left.to_string().as_str()),
+            Some(RaceEvent::Go) => "go",
+            Some(RaceEvent::Won) => "won",
+            Some(RaceEvent::Lost) => "lost",
+            Some(RaceEvent::Strayed) => "strayed",
+        };
+        GString::from(name)
+    }
+
+    /// Settles the bet and returns the respect won, or lost.
+    #[func]
+    fn finish_race(&mut self, won: bool) -> i64 {
+        let Some(race) = self.racing.take() else {
+            return 0;
+        };
+        let respect = self.life.finish_race(&race.offer, won);
+        self.signals().changed().emit();
+        i64::from(respect)
+    }
+
+    // --- Track day
+
+    #[func]
+    fn track_cents() -> i64 {
+        TrackDay::ENTRY_CENTS
+    }
+
+    /// Medals from the best: `{key, time_s, prize_cents, respect}`.
+    #[func]
+    fn medals() -> Array<VarDictionary> {
+        Medal::ALL.into_iter().map(describe_medal).collect()
+    }
+
+    /// Pays the entry. Returns the cents that are missing.
+    #[func]
+    fn enter_track(&mut self) -> i64 {
+        let done = self.life.enter_track();
+        self.settle(done)
+    }
+
+    /// The cars are out: `length` is the circuit's, m.
+    #[func]
+    fn open_track(&mut self, length: f64) {
+        self.track = Some(TrackDay::new(length as f32));
+    }
+
+    /// `{lap, laps, lap_s, best_s}`; `lap` is zero before the line, `best_s`
+    /// zero without a lap.
+    #[func]
+    fn track_day(&self) -> VarDictionary {
+        self.track.as_ref().map_or_else(VarDictionary::new, |day| {
+            vdict! {
+                "lap" => i64::from(day.lap()),
+                "laps" => i64::from(TrackDay::laps()),
+                "lap_s" => day.lap_s(),
+                "best_s" => day.best_s().unwrap_or(0.0),
+            }
+        })
+    }
+
+    /// `at_m` is the distance along the circuit from the start line. Returns
+    /// empty, or `{event}` with "started", "lap" (and `{time_s, best}`) or
+    /// "over" (and `{best_s, medal}`, the medal as in `medals`, or empty).
+    #[func]
+    fn step_track(&mut self, at_m: f64, delta: f64) -> VarDictionary {
+        let event = self
+            .track
+            .as_mut()
+            .and_then(|day| day.update(at_m as f32, delta as f32));
+        match event {
+            None => VarDictionary::new(),
+            Some(TrackEvent::Started) => vdict! { "event" => "started" },
+            Some(TrackEvent::Lap { time_s, best }) => {
+                vdict! { "event" => "lap", "time_s" => time_s, "best" => best }
+            }
+            Some(TrackEvent::Over { best_s }) => {
+                self.track = None;
+                let medal = self.life.finish_track(Some(best_s));
+                self.signals().changed().emit();
+                let medal = medal.map_or_else(VarDictionary::new, describe_medal);
+                vdict! { "event" => "over", "best_s" => best_s, "medal" => &medal }
+            }
+        }
+    }
+
+    // --- Save file
+
+    /// The career and the car in it, as text.
+    #[func]
+    fn saved(&self, garage: Gd<DcGarage>) -> GString {
+        let garage = garage.bind();
+        let Some(car) = garage.setup() else {
+            return GString::new();
+        };
+        match self.life.to_toml(car) {
+            Ok(text) => GString::from(text.as_str()),
+            Err(error) => {
+                godot_error!("DcCareer: could not save: {error}");
+                GString::new()
+            }
+        }
+    }
+
+    /// Takes back a text from `saved`, car included. False, changing nothing,
+    /// if it cannot be read.
+    #[func]
+    fn restore(&mut self, text: GString, mut garage: Gd<DcGarage>) -> bool {
+        let (life, car): (Career, Setup) = match Career::from_toml(&text.to_string()) {
+            Ok(read) => read,
+            Err(error) => {
+                godot_warn!("DcCareer: the saved career was not used: {error}");
+                return false;
+            }
+        };
+        self.life = life;
+        self.delivery = None;
+        self.racing = None;
+        self.track = None;
+        self.offers = Offers::default();
+        garage.bind_mut().put_on(car);
+        self.signals().changed().emit();
+        true
+    }
+}
+
+/// Closer to the way than this, m, a car is on it.
+const NEAR_WAY_M: f32 = 12.0;
+
+impl DcCareer {
+    fn settle(&mut self, done: Purchase) -> i64 {
+        match done {
+            Purchase::AlreadyYours => 0,
+            Purchase::Bought => {
+                self.signals().changed().emit();
+                0
+            }
+            Purchase::Short(cents) => cents,
+        }
+    }
+
+    fn look_around(&mut self, world: &DcWorld, at: Vector3, heading: Vector3) {
+        let key = self.life.luck_key();
+        let still = |(drawn, place): (u64, Vector3)| {
+            drawn == key && place.distance_to(at) < NEIGHBOURHOOD_M
+        };
+        if self.offers.drawn.is_some_and(still) {
+            return;
+        }
+        let graph = world.graph();
+        let dispatch = self.dispatch.get_or_insert_with(|| Dispatch::new(graph));
+        let (from, facing) = ([at.x, at.z], [heading.x, heading.z]);
+        self.offers = Offers {
+            drawn: Some((key, at)),
+            deliveries: dispatch.deliveries(graph, &self.life, &self.cargos, from, facing),
+            races: if self.life.period() == Period::Night {
+                dispatch.races(graph, &self.life, &self.rivals, from, facing)
+            } else {
+                Vec::new()
+            },
+        };
+    }
+}
+
+fn state_of(car: &Gd<DcCar>) -> CarState {
+    let at = car.get_global_position();
+    let (push, shake) = car.bind().ride();
+    CarState {
+        at: [at.x, at.y, at.z],
+        speed_mps: car.get_linear_velocity().length(),
+        push_mps2: push,
+        shake_mps2: shake,
+    }
+}
+
+fn describe_job(offer: &DeliveryOffer) -> VarDictionary {
+    vdict! {
+        "cargo" => offer.cargo.name.as_str(),
+        "from" => offer.cargo.from.as_str(),
+        "about" => offer.cargo.about.as_str(),
+        "kind" => offer.cargo.kind.key(),
+        "kg" => offer.cargo.kg,
+        "pay_cents" => offer.pay_cents,
+        "tip_cents" => offer.tip_cents,
+        "deadline_s" => offer.deadline_s,
+        "length_m" => offer.trip.length_m,
+        "pickup" => offer.trip.pickup.street.as_str(),
+        "drop" => offer.trip.drop.street.as_str(),
+    }
+}
+
+fn describe_race(offer: &RaceOffer) -> VarDictionary {
+    vdict! {
+        "name" => offer.rival.name.as_str(),
+        "talk" => offer.rival.talk.as_str(),
+        "stake_cents" => offer.rival.stake_cents(),
+        "length_m" => offer.course.drive.length_m,
+        "again" => offer.again,
+        "street" => offer.course.start.street.as_str(),
+        "finish" => offer.course.finish.street.as_str(),
+    }
+}
+
+fn describe_medal(medal: Medal) -> VarDictionary {
+    vdict! {
+        "key" => medal.key(),
+        "time_s" => medal.time_s(),
+        "prize_cents" => medal.prize_cents(),
+        "respect" => i64::from(medal.respect()),
+    }
+}
+
+/// A stop as a pose: standing there, facing the way traffic goes.
+fn place(stop: &Stop) -> Transform3D {
+    pose(stop.at, stop.heading)
+}
+
+fn pose(at: [f32; 3], heading: [f32; 2]) -> Transform3D {
+    let yaw = (-heading[0]).atan2(-heading[1]);
+    Transform3D::new(Basis::from_axis_angle(Vector3::UP, yaw), point(&at))
+}
+
+fn point(at: &[f32; 3]) -> Vector3 {
+    Vector3::new(at[0], at[1], at[2])
+}

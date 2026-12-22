@@ -346,6 +346,10 @@ impl DcWorld {
 }
 
 impl DcWorld {
+    pub fn graph(&self) -> &StreetGraph {
+        &self.streets
+    }
+
     fn is_ready(&self, id: BlockId, detail: Detail) -> bool {
         self.standing.get(&(id, detail)).is_some_and(|s| s.ready)
     }

@@ -185,15 +185,9 @@ impl DcGarage {
     /// be read.
     #[func]
     fn restore(&mut self, text: GString) -> bool {
-        let Some(garage) = self.garage.as_mut() else {
-            return false;
-        };
         match Setup::from_toml(&text.to_string()) {
             Ok(setup) => {
-                for id in garage.restore(setup) {
-                    godot_warn!("DcGarage: {id} no longer exists; the original part is back");
-                }
-                self.signals().changed().emit();
+                self.put_on(setup);
                 true
             }
             Err(error) => {
@@ -205,6 +199,25 @@ impl DcGarage {
 }
 
 impl DcGarage {
+    pub fn part(&self, id: &str) -> Option<&Part> {
+        self.garage.as_ref()?.catalog().get(id)
+    }
+
+    pub fn setup(&self) -> Option<&Setup> {
+        Some(self.garage.as_ref()?.setup())
+    }
+
+    /// Puts a whole saved car on, as `restore` does with its text.
+    pub fn put_on(&mut self, setup: Setup) {
+        let Some(garage) = self.garage.as_mut() else {
+            return;
+        };
+        for id in garage.restore(setup) {
+            godot_warn!("DcGarage: {id} no longer exists; the original part is back");
+        }
+        self.signals().changed().emit();
+    }
+
     /// The car sheet with everything on it, and how loud its exhaust is.
     pub fn car(&self) -> Option<(VehicleSpec, f32)> {
         let garage = self.garage.as_ref()?;
