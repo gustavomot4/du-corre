@@ -409,7 +409,9 @@
     const sides = (mat, poly, off, K, R) => { decal(mat, 'esq', poly, off, K, R); decal(mat, 'dir', poly, off, K, R); };
 
     // vidros na cabine (coordenadas: u = x, v = t)
+    const windows = [];
     function glass(mat, poly, off) {
+      if (mat === vid) windows.push(poly);
       const map = (u, v) => { const p = ghPoint(u, v), n = ghNormal(u, v); return [p[0] + n[0] * off, p[1] + n[1] * off, p[2] + n[2] * off]; };
       // Deixar as duas camadas curvas alinhadas, sem a borracha atravessar o vidro.
       const windshield = (mat === vid || mat === 'preto') && poly.every(([, t]) => t >= .26 && t <= .74);
@@ -682,7 +684,7 @@
     for (const [wx, wz] of WHEELS) { wheel(wx, wz, 1); wheel(wx, wz, -1); }
 
     // O friso moldado abraça os cantos. O capô tem dois vincos que convergem na grade.
-    for(const [material,part] of Object.entries(parts))transform(part,([x,y,z])=>{
+    const reshape = (material, [x, y, z]) => {
       const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
       const band=(a,b,c)=>smooth((y-a)/c)*smooth((b-y)/c);
       if(x>1.45){
@@ -711,7 +713,8 @@
       y-=rearSlope*.103;
       x+=.112*smooth((x+.36)/.78)*smooth((1.38-x)/.68)*smooth((y-.56)/.34);
       return [x,y,z];
-    });
+    };
+    for (const [material, part] of Object.entries(parts)) transform(part, p => reshape(material, p));
     // Suportes planos independentes da curvatura dos para-choques.
     for(const sign of [-1,1]){
       const x=sign===1?1.964:-1.962, y=sign===1?.362:.38;
@@ -729,6 +732,8 @@
       for (const [material, part] of Object.entries(parts)) {
         transform(part, p => road.bodyPoint(material, p));
       }
+      // O interior nasce da mesma casca da cabine (cabin.cjs).
+      road.inside?.((x, t) => road.bodyPoint('vidro', reshape('vidro', ghPoint(x, t))), windows);
     }
     return Object.assign(parts, wheels);
   }

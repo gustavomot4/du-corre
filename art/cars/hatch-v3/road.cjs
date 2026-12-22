@@ -2,6 +2,7 @@
 const fs = require("node:fs")
 const path = require("node:path")
 const hatch = require("./hatch.js")
+const cabin = require("./cabin.cjs")
 
 const pivots = {
   Body: [0, 0, 0],
@@ -54,7 +55,10 @@ function compact({pos, idx}) {
   return {pos: points, idx: indices}
 }
 
-const model = hatch.build("esportivo", undefined, { group, bodyPoint, compact })
+let inside
+const model = hatch.build("esportivo", undefined, {
+  group, bodyPoint, compact, inside: (...shell) => { inside = shell },
+})
 model.groups = Object.entries(pivots).map(([name, translation]) => ({name, translation, children: []}))
 let triangles = 0
 for (const [i, part] of model.parts.entries()) {
@@ -80,8 +84,15 @@ for (const [i, part] of model.parts.entries()) {
 if (model.groups.some(g => !g.children.length)) throw Error("Empty pivot")
 if (new Set(model.parts.map(p => p.node || p.name)).size !== model.parts.length) throw Error("Duplicate node")
 
-const output = path.resolve(__dirname, "../../../generated/lab/hatch-road.glb")
-const glb = hatch.toGLB(model)
-fs.mkdirSync(path.dirname(output), {recursive: true})
-fs.writeFileSync(output, glb)
-console.log(`hatch-road.glb: ${model.parts.length} meshes, ${triangles} triangles, ${glb.length} bytes`)
+const folder = path.resolve(__dirname, "../../../generated/lab")
+fs.mkdirSync(folder, {recursive: true})
+function write(name, content, count) {
+  const glb = hatch.toGLB(content)
+  fs.writeFileSync(path.join(folder, name), glb)
+  console.log(`${name}: ${content.parts.length} meshes, ${count} triangles, ${glb.length} bytes`)
+}
+write("hatch-road.glb", model, triangles)
+
+// O interior, para a câmera de dentro.
+const interior = cabin.build(...inside, model.parts)
+write("hatch-cabin.glb", interior, interior.parts.reduce((sum, p) => sum + p.indices.length / 3, 0))
