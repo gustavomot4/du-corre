@@ -1,12 +1,12 @@
 # O mapa do jogo
 
-> Estado: a lista de lugares e o tamanho reduzido foram escolhidos pelo dono em 22/12/2026 (D-071). O desenho das ligações abaixo é proposta e espera o aceite dele. O recorte que já existe está em [mapa-prototipo.md](mapa-prototipo.md).
+> Estado: a lista de lugares e o tamanho reduzido foram escolhidos pelo dono em 22/12/2026 (D-071), e no mesmo dia ele gostou de mais cinco (D-072). O aeroporto de Guarulhos está em avaliação. O desenho das ligações abaixo é proposta e espera o aceite dele. O recorte que já existe está em [mapa-prototipo.md](mapa-prototipo.md).
 
 ## A regra da redução
 
 **Os lugares ficam em tamanho real. O que encolhe é o caminho entre eles.** Rua, prédio e carro encolhidos estragam a direção, porque a faixa fica estreita e a curva fecha demais. Por isso o mapa é feito de recortes reais do OpenStreetMap, aproximados uns dos outros e ligados por trechos curtos das avenidas que já os ligam de verdade.
 
-O mapa fica com uns 50 km², cinco vezes o de hoje, e com nada a mais de 8 km do meio em cada eixo. Para isso a origem sai do MASP e vai para o centro do mapa novo. Assim a precisão das posições continua boa sem a origem flutuante.
+O mapa fica com uns 58 km², seis vezes o de hoje, e com nada a mais de 8 km do meio em cada eixo. Para isso a origem sai do MASP e vai para o centro do mapa novo. Assim a precisão das posições continua boa sem a origem flutuante.
 
 ## Os lugares
 
@@ -20,6 +20,15 @@ O mapa fica com uns 50 km², cinco vezes o de hoje, e com nada a mais de 8 km do
 | Rio Tietê | Um trecho da marginal, com o rio e as pontes | 5 km | 7 km de marginal |
 | Marginal Pinheiros | O rio, a ponte estaiada e a avenida que chega nela | 7 km | 8 km |
 | Autódromo de Interlagos | A pista no traçado e no relevo reais, 4,3 km | 16 km | 10 km |
+| Aeroporto de Congonhas | Pista de quase 1,9 km, avião pousando por cima da avenida, entrega no terminal | 7 km | 6 km |
+| Pico do Jaraguá | A subida em serra, o lugar do drift, com a cidade embaixo | 16 km | 10 km até o pé da serra |
+| Sambódromo | Reta de 530 m para arrancada, ao lado do Tietê | 5 km | 5 km |
+| Minhocão | A via elevada entre os prédios, perto do fim da Augusta | 2 km | sem redução |
+| Rua do som e acessório | Duque de Caxias, no Centro, com as lojas de peça do jogo | 3 km | sem redução |
+
+Detalhes de um ou dois quarteirões, no caminho dos outros: Mercadão, Estação da Luz, o beco dos grafites da Vila Madalena e os galpões da Mooca e do Brás.
+
+**Guarulhos, em avaliação.** Em tamanho real ocupa uns 11 km², mais que o mapa de hoje, com pistas de 3,7 e 3 km. Ficaria a nordeste, depois da Marginal Tietê, a uns 12 km de avenida do MASP.
 
 O parque é o Ibirapuera, porque quase encosta no mapa de hoje. O Villa-Lobos fica a 7 km, para o outro lado.
 
@@ -54,11 +63,11 @@ Rua, bairro, praça, parque e estação usam o nome real. **Lanchonete, banco, c
 ## Ordem
 
 1. Ensinar o gerador a colar recortes: cada um com a sua posição, relevo que casa na emenda e avenida que continua.
-2. Sé e Liberdade, depois Ibirapuera. Encostam no mapa de hoje.
-3. Leste: Radial, metrô e trem, estádio, quebrada e Tietê.
+2. Sé e Liberdade com Minhocão e Duque de Caxias, depois Ibirapuera e Congonhas. Quase todos encostam no mapa de hoje.
+3. Leste e norte: Radial, metrô e trem, estádio, quebrada, Tietê, sambódromo e Jaraguá.
 4. Sul: Marginal Pinheiros, ponte estaiada e autódromo. O dia de pista da carreira passa para lá.
 5. Detalhe da Paulista e a noite da Augusta.
 
 ## O que o gerador ainda não faz
 
-Rio, linha de trem, túnel, muro e portão, barranco com grama, casa de laje e ponte com cabos. Cada um entra com o primeiro recorte que precisa dele.
+Rio, linha de trem, túnel, muro e portão, barranco com grama, casa de laje, ponte com cabos, via elevada longa, estrada de serra e pista de aeroporto. Cada um entra com o primeiro recorte que precisa dele.
