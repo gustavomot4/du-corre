@@ -410,7 +410,7 @@ fn props(blocks: &[Block], probe: &Probe, report: &mut Report) {
             match prop.kind {
                 PropKind::Tree => c.near_kerb += usize::from(ring(1.15).any(|q| road(q, y))),
                 PropKind::StreetLight | PropKind::Pole => c.turned += usize::from(!road(ahead, y)),
-                PropKind::TrafficLight | PropKind::BusStop | PropKind::Downlight => {}
+                _ => {}
             }
             if ring(0.2).any(|q| probe.wall_between(p, q, y)) {
                 c.in_wall += 1;

@@ -215,6 +215,10 @@ pub fn place(scene: &Scene) -> BTreeMap<(i32, i32), Vec<Prop>> {
         street_trees(i, e, plan, &site, &ground, &mut placed);
     }
     park_trees(osm, &site, &ground, &mut placed);
+    // Last, so that what a car can knock over never takes a tree's place.
+    for (i, e) in net.edges.iter().enumerate().filter(|(_, e)| !e.bridge) {
+        clutter(i, e, plan, &site, &ground, &mut placed);
+    }
     for (p, y) in houses.ceiling_lights() {
         placed.put(PropKind::Downlight, p, y, [0.0, -1.0], 1.0);
     }
@@ -523,6 +527,134 @@ fn street_trees(
         }
     }
 }
+
+/// One kind of light thing along the sidewalks.
+struct Habit {
+    kind: PropKind,
+    every_m: f64,
+    /// Share of the places that really have one, on busy and on quiet streets.
+    busy: f64,
+    quiet: f64,
+    from_kerb_m: f64,
+}
+
+/// In the order they take their places. All of it stays between the kerb and
+/// the first line people walk on.
+const HABITS: [Habit; 5] = [
+    Habit {
+        kind: PropKind::Sign,
+        every_m: 62.0,
+        busy: 0.8,
+        quiet: 0.55,
+        from_kerb_m: 0.45,
+    },
+    Habit {
+        kind: PropKind::Phone,
+        every_m: 105.0,
+        busy: 0.6,
+        quiet: 0.2,
+        from_kerb_m: 1.0,
+    },
+    Habit {
+        kind: PropKind::Bin,
+        every_m: 44.0,
+        busy: 0.75,
+        quiet: 0.25,
+        from_kerb_m: 0.55,
+    },
+    Habit {
+        kind: PropKind::Bags,
+        every_m: 24.0,
+        busy: 0.22,
+        quiet: 0.42,
+        from_kerb_m: 0.75,
+    },
+    Habit {
+        kind: PropKind::Cone,
+        every_m: 38.0,
+        busy: 0.12,
+        quiet: 0.16,
+        from_kerb_m: 0.4,
+    },
+];
+
+/// Signs, telephones, bins, rubbish and the cones that keep a parking place.
+fn clutter(
+    i: usize,
+    e: &Edge,
+    plan: &Plan,
+    site: &Site,
+    ground: &impl Fn(P2) -> f64,
+    placed: &mut Placed,
+) {
+    if e.link || e.class == StreetClass::Service || sidewalk_width(e) < 1.8 {
+        return;
+    }
+    let quiet = e.class == StreetClass::Residential;
+    for (h, habit) in HABITS.iter().enumerate() {
+        let share = if quiet { habit.quiet } else { habit.busy };
+        for (n, side) in [1.0, -1.0].into_iter().enumerate() {
+            for (k, s) in stations(e, habit.every_m, 4.0).into_iter().enumerate() {
+                let seed =
+                    (e.way as u64) ^ ((i as u64) << 34) ^ ((k * 2 + n) as u64) << 50 ^ h as u64;
+                if draw(seed, 31) > share {
+                    continue;
+                }
+                let s = s + (draw(seed, 32) - 0.5) * habit.every_m * 0.6;
+                // Cones come in pairs, a parked car apart.
+                let pair = if habit.kind == PropKind::Cone { 2 } else { 1 };
+                for m in 0..pair {
+                    let s = s + f64::from(m) * 4.4;
+                    if s < e.trim[0] + 2.0
+                        || s > e.length() - e.trim[1] - 2.0
+                        || in_crossing(plan, i, s, 2.0)
+                    {
+                        continue;
+                    }
+                    let (p, d, half) = e.at(s);
+                    let outward = mul(right(d), side);
+                    let Some(kerb) = site.kerb(p, outward, half) else {
+                        continue;
+                    };
+                    let q = add(p, mul(outward, kerb + habit.from_kerb_m));
+                    let radius = habit.kind.loose().map_or(0.3, |l| f64::from(l.radius_m));
+                    if !site.free(q, radius.min(habit.from_kerb_m - 0.1), radius + 0.1)
+                        || !site.walkable(q, radius)
+                        || placed.crowded(q, &AWAY_FROM_ANYTHING)
+                    {
+                        continue;
+                    }
+                    let facing = match habit.kind {
+                        // Who arrives on this side of the street reads it.
+                        PropKind::Sign if e.one_way || side > 0.0 => mul(d, -1.0),
+                        PropKind::Sign => d,
+                        // Whoever calls stands on the sidewalk.
+                        PropKind::Phone => outward,
+                        _ => {
+                            let turn = draw(seed, 33) * std::f64::consts::TAU;
+                            [turn.cos(), turn.sin()]
+                        }
+                    };
+                    placed.put(habit.kind, q, ground(q), facing, 1.0);
+                }
+            }
+        }
+    }
+}
+
+/// What a light thing leaves around everything else.
+const AWAY_FROM_ANYTHING: [(PropKind, f64); 10] = [
+    (PropKind::Tree, 1.5),
+    (PropKind::StreetLight, 1.2),
+    (PropKind::TrafficLight, 2.0),
+    (PropKind::Pole, 1.2),
+    (PropKind::BusStop, 3.5),
+    (PropKind::Bin, 2.5),
+    (PropKind::Bags, 3.0),
+    (PropKind::Sign, 2.5),
+    (PropKind::Phone, 2.5),
+    (PropKind::Cone, 1.5),
+];
 
 /// A jittered grid over parks, squares and wide medians.
 fn park_trees(osm: &Osm, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut Placed) {

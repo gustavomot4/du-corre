@@ -49,7 +49,7 @@ impl Clutter {
                 let radius = match prop.kind {
                     PropKind::BusStop => 1.7,
                     PropKind::Tree => 0.3,
-                    _ => 0.15,
+                    kind => kind.loose().map_or(0.15, |l| f64::from(l.radius_m)),
                 };
                 cells.entry(Self::cell(p)).or_default().push((p, radius));
             }
