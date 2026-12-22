@@ -46,26 +46,28 @@ func _draw() -> void:
 		draw_set_transform(Vector2(MIDDLE, LINE_Y), 0.0, Vector2(side, 1))
 		_side()
 	draw_set_transform(Vector2.ZERO)
+	# A lane marking is about as wide as the number, so the shade alone would let
+	# white digits sit on white paint. Two passes keep the middle nearly solid.
+	for i in 2:
+		Vao.glow(self, Rect2(MIDDLE - 300, LINE_Y - 270, 600, 400), Color(Vao.SHADE, 0.9))
 	var center := HORIZONTAL_ALIGNMENT_CENTER
 	var tone := Vao.HOT if _state.hot else Vao.PRIMARY.lerp(Color.WHITE, _state.shift_flash)
 	Vao.text(self, str(_state.kmh), Vector2(MIDDLE, LINE_Y + 14), 184, Vao.INK, center, 0.9)
-	Vao.text(self, "KM/H", Vector2(MIDDLE, LINE_Y + 48), 24, Vao.INK, center, 0.8)
+	Vao.text(self, "KM/H", Vector2(MIDDLE, LINE_Y + 50), 33, Vao.INK, center, 0.8)
 	Vao.text(self, _state.gear, Vector2(GEAR_X, LINE_Y + 14), 104, tone, center, 0.9)
 	if not _state.automatic:
-		Vao.text(self, "MANUAL", Vector2(GEAR_X, LINE_Y + 48), 24, Vao.INK, center, 0.8)
+		Vao.text(self, "MANUAL", Vector2(GEAR_X, LINE_Y + 50), 33, Vao.INK, center, 0.8)
 
 
 func _shade() -> void:
-	var stops := [Vector2(760, 0.0), Vector2(960, 0.66), Vector2(1080, 0.88)]
-	for i in 2:
+	# Past the frame's edges, because the HUD keeps a margin around it.
+	var reach := half_width + MARGIN
+	var stops := [Vector2(760, 0.0), Vector2(960, 0.66), Vector2(1080, 0.88), Vector2(1200, 0.88)]
+	for i in 3:
 		var top := Color(Vao.SHADE, stops[i].y)
 		var bottom := Color(Vao.SHADE, stops[i + 1].y)
 		_gradient(
-			MIDDLE - half_width,
-			stops[i].x,
-			MIDDLE + half_width,
-			stops[i + 1].x,
-			[top, top, bottom, bottom]
+			MIDDLE - reach, stops[i].x, MIDDLE + reach, stops[i + 1].x, [top, top, bottom, bottom]
 		)
 
 

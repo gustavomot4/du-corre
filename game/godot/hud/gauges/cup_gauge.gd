@@ -73,10 +73,12 @@ func _paint_gear(on: Control) -> void:
 	var flash := _state.shift_flash
 	var tone := Vao.SOFT.lerp(Color.WHITE, flash)
 	var center := HORIZONTAL_ALIGNMENT_CENTER
-	var at := GEAR_CENTER + Vector2(0, 43)
-	Vao.text(on, _state.gear, at, 124, tone, center, 0.35 + 0.5 * flash, Vao.PRIMARY)
+	# In manual the number steps up to leave room for the word inside the pod.
+	var at := GEAR_CENTER + Vector2(0, 43 if _state.automatic else 21)
+	var size := 124 if _state.automatic else 96
+	Vao.text(on, _state.gear, at, size, tone, center, 0.35 + 0.5 * flash, Vao.PRIMARY)
 	if not _state.automatic:
-		Vao.text(on, "MANUAL", GEAR_CENTER + Vector2(0, 66), 19, Vao.INK, center)
+		Vao.text(on, "MANUAL", GEAR_CENTER + Vector2(0, 56), 33, Vao.INK, center)
 
 
 func _paint_ticks(on: Control) -> void:
@@ -103,7 +105,7 @@ func _paint_ticks(on: Control) -> void:
 			var tone := Vao.DANGER if rpm >= _state.redline - 400.0 else Vao.INK
 			var at := CENTER + ray * (FACE - 53.0) + Vector2(0, 15)
 			Vao.text(on, str(step / 4), at, 43, tone, center)
-	Vao.text(on, "RPM X1000", CENTER + Vector2(0, -54), 20, Vao.MUTED, center)
+	Vao.text(on, "RPM X1000", CENTER + Vector2(0, -54), 33, Vao.MUTED, center)
 
 
 func _paint_speed(on: Control) -> void:
@@ -112,7 +114,7 @@ func _paint_speed(on: Control) -> void:
 	var center := HORIZONTAL_ALIGNMENT_CENTER
 	var at := CENTER + Vector2(0, 143)
 	Vao.text(on, str(_state.kmh), at, 122, Color("f2f5fa"), center, 0.3, Vao.PRIMARY)
-	Vao.text(on, "KM/H", CENTER + Vector2(0, 175), 24, Vao.MUTED, center)
+	Vao.text(on, "KM/H", CENTER + Vector2(0, 178), 33, Vao.MUTED, center)
 
 
 func _paint_hub(on: Control) -> void:

@@ -111,10 +111,27 @@ func _check_windows() -> void:
 			_settings.call("choose", GameSettings.SPEEDOMETER, id)
 			_settings.call("choose", GameSettings.SIZE, large)
 			var gauge: Control = _hud.get("gauge")
-			var end := gauge.position.y + 1080.0 * gauge.scale.y
-			_expect(absf(end - window.y) < 0.5, "%s %s should sit on the bottom" % [id, large])
+			_check_place(gauge, _hud.get("map"), window, "%s %s" % [id, large])
 			_expect(_all_on_screen(gauge), "%s %s has parts Godot would skip" % [id, large])
 			_expect(_all_on_screen(_hud.get("map")), "%s map has parts Godot would skip" % large)
+
+
+# Copo draws its dial from x 1376 to 1824 and its map from 96 to 432, bottom at
+# 1026. The owner found the first version, at full size, far too big.
+func _check_place(gauge: Control, map: Control, window: Vector2, what: String) -> void:
+	var unit := minf(window.x / 1920.0, window.y / 1080.0)
+	var share := gauge.scale.y / unit
+	var large := what.ends_with("large")
+	_expect(share < (0.8 if large else 0.6), "%s takes %.2f of the frame" % [what, share])
+	# 33 px is the smallest label; the brand asks for 18 px at 1080p.
+	_expect(33.0 * share >= 18.0, "%s has labels of %.1f px" % [what, 33.0 * share])
+	var bottom := window.y - (gauge.position.y + 1026.0 * gauge.scale.y)
+	_expect(absf(bottom - 54.0 * unit) < 0.5, "%s sits %.1f px off the bottom" % [what, bottom])
+	var left := map.position.x + 96.0 * map.scale.x
+	_expect(absf(left - 96.0 * unit) < 0.5, "%s map sits %.1f px off the side" % [what, left])
+	if not gauge.get("centered"):
+		var right := window.x - (gauge.position.x + 1824.0 * gauge.scale.x)
+		_expect(absf(right - 96.0 * unit) < 0.5, "%s sits %.1f px off the side" % [what, right])
 
 
 # A control whose own rectangle is off screen is never drawn, whatever it paints.

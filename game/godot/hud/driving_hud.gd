@@ -13,7 +13,12 @@ const GAUGES := {
 	"blade": preload("res://hud/gauges/blade_gauge.gd"),
 	"closing": preload("res://hud/gauges/closing_gauge.gd"),
 }
-const SIZES := {"normal": 1.0, "large": 1.3}
+## Share of the drawing frame. Small labels in the gauges and maps are 33 px or
+## more, so at 1080p none drops below the brand's 18 px at the normal size.
+const SIZES := {"normal": 0.55, "large": 0.75}
+## Distance from the window's edges, in 1080p pixels, the same at every size
+## (5 % of each side, art/brand/DESIGN.md).
+const MARGIN := Vector2(96, 54)
 const NOTICE_S := 3.0
 
 @export var car_path: NodePath
@@ -108,16 +113,21 @@ func _rebuild() -> void:
 func _place() -> void:
 	var window := get_viewport().get_visible_rect().size
 	var fit := minf(window.x / Vao.FRAME.x, window.y / Vao.FRAME.y)
-	fit *= float(SIZES[_settings.call("value", GameSettings.SIZE)])
+	_notice.scale = Vector2(fit, fit)
+	var size := float(SIZES[_settings.call("value", GameSettings.SIZE)])
+	# The frames carry the margin inside, so scaling them would shrink it.
+	var inset := MARGIN * fit * (1.0 - size)
+	fit *= size
 	var drawn := Vao.FRAME * fit
+	var top := window.y - drawn.y - inset.y
 	gauge.scale = Vector2(fit, fit)
-	gauge.half_width = window.x * 0.5 / fit
-	gauge.position.y = window.y - drawn.y
-	gauge.position.x = (window.x - drawn.x) * (0.5 if gauge.centered else 1.0)
+	gauge.half_width = (window.x * 0.5 - inset.x) / fit
+	gauge.position = Vector2(window.x - drawn.x - inset.x, top)
+	if gauge.centered:
+		gauge.position.x = (window.x - drawn.x) * 0.5
 	if map != null:
 		map.scale = Vector2(fit, fit)
-		map.position = Vector2(0, window.y - drawn.y)
-	_notice.scale = Vector2(fit, fit)
+		map.position = Vector2(inset.x, top)
 	for piece: Control in [gauge, map, _notice]:
 		if piece != null:
 			_repaint(piece)

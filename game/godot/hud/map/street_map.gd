@@ -151,7 +151,7 @@ func _paint_back(on: Control) -> void:
 func _paint_overlay(on: Control) -> void:
 	var at := _car_at()
 	var center := HORIZONTAL_ALIGNMENT_CENTER
-	var size := 18.0
+	var size := 23.0
 	var arrow := PackedVector2Array(
 		[
 			at + Vector2(0, -size),
@@ -173,14 +173,14 @@ func _paint_overlay(on: Control) -> void:
 		"cup":
 			var pod := POD_CENTER - Vector2(0, lift)
 			_paint_name_strip(on, pod)
-			Vao.text(on, _name, pod + Vector2(0, 122), 27, Vao.INK, center)
+			Vao.text(on, _name, pod + Vector2(0, 120), 33, Vao.INK, center)
 		"blade":
 			var under := BOX_ORIGIN + Vector2(-6, 30 - lift)
-			Vao.text(on, _name, under, 26, Vao.INK, HORIZONTAL_ALIGNMENT_LEFT, 0.9)
+			Vao.text(on, _name, under, 33, Vao.INK, HORIZONTAL_ALIGNMENT_LEFT, 0.9)
 		_:
 			var below := Vector2(96, 1046) if lift > 0.0 else Vector2(at.x, at.y + 82)
 			var side := HORIZONTAL_ALIGNMENT_LEFT if lift > 0.0 else center
-			Vao.text(on, _name, below, 26, Vao.INK, side, 0.9)
+			Vao.text(on, _name, below, 33, Vao.INK, side, 0.9)
 
 
 ## Dark lower segment of the pod, behind the street name.

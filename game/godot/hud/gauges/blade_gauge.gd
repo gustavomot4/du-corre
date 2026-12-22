@@ -56,9 +56,9 @@ func _draw() -> void:
 		if filled > from + 0.002:
 			_blade(from, minf(to, filled), tone)
 		if k:
-			var mark := Vector2(-LENGTH + LENGTH * k / thousands, 27)
+			var mark := Vector2(-LENGTH + LENGTH * k / thousands, 33)
 			var near_red := (k + 1) * 1000.0 > _state.redline
-			Vao.text(self, str(k), mark, 22, Vao.DANGER if near_red else Vao.INK, center, 0.8)
+			Vao.text(self, str(k), mark, 33, Vao.DANGER if near_red else Vao.INK, center, 0.8)
 	if filled > 0.01:
 		_blade(filled - 0.008, filled, Color.WHITE)
 
@@ -80,7 +80,7 @@ func _draw() -> void:
 	Vao.text(self, _state.gear, at, 162, Vao.ON_PRIMARY, center)
 	if not _state.automatic:
 		var above := box.position + Vector2(0, -14)
-		Vao.text(self, "MANUAL", above, 26, Vao.INK, HORIZONTAL_ALIGNMENT_LEFT, 0.8)
+		Vao.text(self, "MANUAL", above, 33, Vao.INK, HORIZONTAL_ALIGNMENT_LEFT, 0.8)
 	var speed := Vector2(-92, -84)
 	Vao.text(self, str(_state.kmh), speed, 224, Vao.INK, HORIZONTAL_ALIGNMENT_RIGHT, 0.8)
-	Vao.text(self, "KM/H", Vector2(-80, -84), 30, Vao.INK, HORIZONTAL_ALIGNMENT_LEFT, 0.95)
+	Vao.text(self, "KM/H", Vector2(-80, -84), 33, Vao.INK, HORIZONTAL_ALIGNMENT_LEFT, 0.95)
