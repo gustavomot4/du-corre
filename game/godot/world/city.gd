@@ -11,6 +11,8 @@ const TrafficCars := preload("res://world/traffic_cars.gd")
 const PeopleMesh := preload("res://world/people_mesh.gd")
 const TrafficSigns := preload("res://world/traffic_signs.gd")
 const Trip := preload("res://shared/trip.gd")
+const PlayerCareer := preload("res://shared/career/player_career.gd")
+const CareerTexts := preload("res://career/career_texts.gd")
 const FALLBACK := "res://tracks/circuit.tscn"
 const WEATHERS := ["wet", "damp", "dry"]
 const WEATHER_NAMES := {"wet": "CHUVA", "damp": "ASFALTO ÚMIDO", "dry": "SECO"}
@@ -33,6 +35,7 @@ var people := PeopleMesh.new()
 
 var _start := Transform3D.IDENTITY
 var _floor := 0.0
+var _curtain: OpeningCurtain
 
 @onready var world: Node3D = $World
 @onready var car: RigidBody3D = $Car
@@ -54,7 +57,7 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred(FALLBACK)
 		return
 	_read_arguments()
-	_draw_curtain(curtain_title if not curtain_title.is_empty() else start_name)
+	cover(curtain_title if not curtain_title.is_empty() else start_name)
 	props = PropMeshes.new()
 	materials.adopt(props.get("leaves"))
 	materials.adopt(props.get("bark"))
@@ -88,7 +91,7 @@ func start_names() -> PackedStringArray:
 func start_at(place: String) -> void:
 	start_name = place
 	_start = _spawn(place)
-	_draw_curtain(place)
+	cover(place)
 	restart()
 
 
@@ -98,11 +101,38 @@ func restart() -> void:
 	traffic.call("reset")
 
 
-func _draw_curtain(title: String) -> void:
+## Hides the streets for a moment, while something big changes. The curtain
+## leaves the tree by itself.
+func cover(title: String) -> Node:
 	var curtain := OpeningCurtain.new()
 	curtain.title = title
 	curtain.credits = world.call("attribution")
 	add_child(curtain)
+	_curtain = curtain
+	return curtain
+
+
+## Whether a curtain is still up.
+func is_covered() -> bool:
+	return is_instance_valid(_curtain) and _curtain.is_inside_tree()
+
+
+## Time of day and weather, at once.
+func set_sky(at_night: bool, wanted_weather: String) -> void:
+	night = at_night
+	weather = wanted_weather
+	if is_node_ready():
+		apply_look()
+
+
+## Water on the road, 0..1.
+func wetness() -> float:
+	return WETNESS[weather]
+
+
+## What the weather leaves of the road's grip, 0..1.
+func grip() -> float:
+	return GRIP[weather]
 
 
 func _upright(at: Transform3D) -> Transform3D:
@@ -157,6 +187,9 @@ func _physics_process(_delta: float) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
+		return
+	if PlayerCareer.active() != null and key.keycode in [KEY_F1, KEY_F2, KEY_HOME]:
+		hud.call("notify", CareerTexts.FIXED_SKY)
 		return
 	match key.keycode:
 		KEY_F1:

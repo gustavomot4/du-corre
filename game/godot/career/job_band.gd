@@ -1,0 +1,109 @@
+# The strip at the top of the screen: where to go, how far and how long, or who
+# is ahead in a race. Also the countdown in the middle.
+extends CanvasLayer
+
+const Vao := preload("res://shared/ui/vao.gd")
+const Texts := preload("res://career/career_texts.gd")
+const AT := Vector2(500, 40)
+const SIZE := Vector2(920, 100)
+const COUNT_S := 0.95
+
+## What is shown: {verb, place, big, small, tone, big_tone, condition, alert}.
+## `condition` is negative without delicate cargo.
+var _shown := {}
+var _count := ""
+var _count_left := 0.0
+
+var _strip: Control
+var _middle: Control
+
+
+func _ready() -> void:
+	layer = 2
+	_strip = Vao.layer(self, _paint)
+	_middle = Vao.layer(self, _paint_count)
+	get_viewport().size_changed.connect(_fit)
+	_fit()
+	clear()
+
+
+func clear() -> void:
+	_shown = {}
+	_strip.visible = false
+
+
+## Repaints only when something in `content` changed.
+func present(content: Dictionary) -> void:
+	_strip.visible = true
+	if content == _shown:
+		return
+	_shown = content
+	_strip.queue_redraw()
+
+
+## A number or a word in the middle of the screen, for a second.
+func count(text: String) -> void:
+	_count = text
+	_count_left = COUNT_S
+	_middle.queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if _count_left <= 0.0:
+		return
+	_count_left -= delta
+	_middle.modulate.a = clampf(_count_left / 0.3, 0.0, 1.0)
+
+
+func _fit() -> void:
+	Vao.fit(_strip)
+	Vao.fit(_middle)
+	# The strip hangs from the top edge at any window shape.
+	_strip.position.y = 0.0
+
+
+func _paint(on: Control) -> void:
+	if _shown.is_empty():
+		return
+	var tone: Color = _shown.get("tone", Vao.PRIMARY)
+	Vao.plate(on, AT, SIZE, Color(Vao.NIGHT, 0.86))
+	Vao.plate(on, AT + Vector2(0, SIZE.y), Vector2(SIZE.x - SIZE.y * Vao.SLANT, 4), tone)
+	var left := AT.x + 48.0
+	Vao.text(on, _shown["verb"], Vector2(left, AT.y + 36), 26, tone)
+	var place: String = _shown["place"]
+	var size := 42
+	while size > 24 and Vao.width(place, size) > 560.0:
+		size -= 2
+	Vao.text(on, place, Vector2(left - 6, AT.y + 82), size, Vao.INK)
+	var right := AT.x + SIZE.x - 46.0
+	var align := HORIZONTAL_ALIGNMENT_RIGHT
+	Vao.text(
+		on, _shown["big"], Vector2(right, AT.y + 56), 54, _shown.get("big_tone", Vao.INK), align
+	)
+	Vao.text(on, _shown["small"], Vector2(right - 8, AT.y + 86), 26, Vao.MUTED, align)
+	var alert: String = _shown.get("alert", "")
+	if not alert.is_empty():
+		var middle := AT + Vector2(SIZE.x * 0.5, SIZE.y + 66)
+		Vao.text(on, alert, middle, 36, Vao.INK, HORIZONTAL_ALIGNMENT_CENTER, 0.9)
+	var condition: float = _shown.get("condition", -1.0)
+	if condition >= 0.0:
+		_paint_condition(on, condition)
+
+
+func _paint_condition(on: Control, condition: float) -> void:
+	var at := AT + Vector2(-20, SIZE.y + 14)
+	const LONG := 300.0
+	Vao.plate(on, at, Vector2(LONG + 130.0, 38), Color(Vao.NIGHT, 0.86))
+	Vao.text(on, Texts.CARGO, at + Vector2(24, 28), 24, Vao.MUTED)
+	var from := at + Vector2(112, 12)
+	Vao.plate(on, from, Vector2(LONG, 14), Color(Vao.INK, 0.16))
+	var tone := Vao.PRIMARY if condition > 0.5 else Vao.DANGER
+	if condition > 0.02:
+		Vao.plate(on, from, Vector2(LONG * condition, 14), tone)
+
+
+func _paint_count(on: Control) -> void:
+	if _count_left <= 0.0:
+		return
+	var tone := Vao.PRIMARY if _count == Texts.GO else Vao.INK
+	Vao.text(on, _count, Vector2(960, 480), 260, tone, HORIZONTAL_ALIGNMENT_CENTER, 1.0)

@@ -11,7 +11,8 @@ const NOTE_SIZE := 27
 var _refreshers: Array[Callable] = []
 
 
-## Row that runs `action` when confirmed.
+## Row that runs `action` when confirmed. A `tone` in the row's metadata paints
+## its band in another colour: `Vao.DANGER` is for races and risks.
 func add_action(title: String, action: Callable) -> Button:
 	var row := _row(title)
 	row.pressed.connect(action)
@@ -126,7 +127,7 @@ func _paint_row(row: Button) -> void:
 				Vector2(0, high)
 			]
 		)
-		Vao.fill(row, band, Vao.PRIMARY)
+		Vao.fill(row, band, row.get_meta("tone", Vao.PRIMARY))
 	var base := high * 0.5 + TEXT_SIZE * 0.35
 	Vao.text(row, row.get_meta("title"), Vector2(28, base), TEXT_SIZE, tone)
 	if row.has_meta("note"):

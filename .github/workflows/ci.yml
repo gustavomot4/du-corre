@@ -214,6 +214,15 @@ jobs:
           grep -q '^OK: ' traffic.log || { echo "traffic test did not print OK"; exit 1; }
           exit "$status"
 
+      # A day in the career on that map: a delivery, a purchase and a race.
+      - name: Career test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/career.log" --script res://tests/career.gd -- "map=res://../../generated/world/toy" || status=$?
+          cat career.log
+          grep -q '^OK: ' career.log || { echo "career test did not print OK"; exit 1; }
+          exit "$status"
+
       # The garage: parts change the car, on screen and on the road.
       - name: Garage test
         run: |

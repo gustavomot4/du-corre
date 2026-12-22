@@ -11,6 +11,7 @@
 [ext_resource type="Shader" path="res://world/sky.gdshader" id="9_sky"]
 [ext_resource type="Script" path="res://world/traffic_sound.gd" id="10_sound"]
 [ext_resource type="Script" path="res://cars/player_car.gd" id="11_player"]
+[ext_resource type="Script" path="res://career/city_career.gd" id="12_career"]
 
 [sub_resource type="ShaderMaterial" id="Mat_sky"]
 shader = ExtResource("9_sky")
@@ -87,3 +88,6 @@ streets_path = NodePath("../World")
 
 [node name="Feedback" parent="." instance=ExtResource("5_feedback")]
 car_path = NodePath("../Car")
+
+[node name="Career" type="Node3D" parent="."]
+script = ExtResource("12_career")

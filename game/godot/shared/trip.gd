@@ -14,17 +14,30 @@ static var car_spot: Variant = null
 ## Scene being driven when it is not the current one, because the title screen
 ## opened it. Empty otherwise.
 static var playing := ""
+## Set on the way to a track day; the circuit reads it once.
+static var track_day := false
 
 
 ## Opens the garage, remembering the way back.
 static func to_garage(tree: SceneTree, car: Node3D) -> void:
+	_remember(tree, car)
+	_open(tree, GARAGE)
+
+
+## Opens the circuit for a track day, remembering the way back.
+static func to_track(tree: SceneTree, car: Node3D) -> void:
+	_remember(tree, car)
+	track_day = true
+	_open(tree, CIRCUIT)
+
+
+static func _remember(tree: SceneTree, car: Node3D) -> void:
 	from_scene = playing
 	if from_scene.is_empty():
 		var here := tree.current_scene
 		from_scene = here.scene_file_path if here != null else TITLE
 	playing = ""
 	car_spot = car.global_transform if car != null else null
-	_open(tree, GARAGE)
 
 
 static func to_title(tree: SceneTree) -> void:

@@ -26,6 +26,19 @@ static func build(streets: Array, blocks: Array) -> ArrayMesh:
 	return tool.commit()
 
 
+## A way to follow, with a disc at its end. For streets.gdshader too.
+static func build_way(points: PackedVector2Array, width: float, disc: float) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_street(tool, {"points": points, "width": width}, MAIN)
+	var center := points[-1]
+	for i in 24:
+		var a := center + Vector2.from_angle(TAU * i / 24.0) * disc
+		var b := center + Vector2.from_angle(TAU * (i + 1) / 24.0) * disc
+		_quad(tool, [center, a, b, center], MAIN, false)
+	return tool.commit()
+
+
 static func _street(tool: SurfaceTool, street: Dictionary, color: Color) -> void:
 	var closed := bool(street.get("closed", false))
 	var line := _split(street["points"], closed)

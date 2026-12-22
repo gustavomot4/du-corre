@@ -11,6 +11,8 @@ const POD_RADIUS := 168.0
 const POD_RIM := 14.0
 const BOX_ORIGIN := Vector2(146, 996)
 const BOX_SIZE := Vector2(330, 236)
+const WAY_WIDTH_M := 9.0
+const WAY_END_M := 11.0
 const GROUND_CAR := Vector2(296, 912)
 ## The name shows while the car is on the street or just beside it.
 const NAME_REACH_M := 5.0
@@ -25,6 +27,8 @@ var finder := Callable()
 var _streets: Array = []
 var _roads: MeshInstance2D
 var _material: ShaderMaterial
+var _way: MeshInstance2D
+var _way_material: ShaderMaterial
 var _overlay: Control
 var _name := ""
 
@@ -46,13 +50,31 @@ func setup(id: String, streets: Array, blocks: Array, raise: float) -> void:
 	_roads.mesh = StreetMesh.build(streets, blocks)
 	_roads.material = _material
 	add_child(_roads)
-	# The mesh is placed by its shader, so its own bounds say nothing.
-	RenderingServer.canvas_item_set_custom_rect(
-		_roads.get_canvas_item(), true, Rect2(Vector2.ZERO, Vao.FRAME)
-	)
+	_way_material = _material.duplicate()
+	_way = MeshInstance2D.new()
+	_way.material = _way_material
+	add_child(_way)
+	# The meshes are placed by their shader, so their own bounds say nothing.
+	for piece: MeshInstance2D in [_roads, _way]:
+		RenderingServer.canvas_item_set_custom_rect(
+			piece.get_canvas_item(), true, Rect2(Vector2.ZERO, Vao.FRAME)
+		)
 	_overlay = Vao.layer(self, _paint_overlay)
 	if style == "cup":
 		_add_pod(true)
+
+
+## Draws a way over the streets, in world metres, or none without points.
+func show_way(points: PackedVector2Array, color: Color) -> void:
+	_way.visible = points.size() > 1
+	if _way.visible:
+		_way.mesh = StreetMesh.build_way(points, WAY_WIDTH_M, WAY_END_M)
+		_way_material.set_shader_parameter("main_color", color)
+
+
+## The streets as they are drawn here, for bigger maps.
+func streets_mesh() -> Mesh:
+	return _roads.mesh
 
 
 func follow(car: Node3D) -> void:
@@ -61,8 +83,9 @@ func follow(car: Node3D) -> void:
 	var pose := car.get_global_transform_interpolated()
 	var at := Vector2(pose.origin.x, pose.origin.z)
 	var ahead := -pose.basis.z
-	_material.set_shader_parameter("car", at)
-	_material.set_shader_parameter("yaw", atan2(-ahead.x, -ahead.z))
+	for material: ShaderMaterial in [_material, _way_material]:
+		material.set_shader_parameter("car", at)
+		material.set_shader_parameter("yaw", atan2(-ahead.x, -ahead.z))
 	var street := street_at(at)
 	if street != _name:
 		_name = street

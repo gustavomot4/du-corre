@@ -6,8 +6,11 @@
 extends SceneTree
 
 const GameSettings := preload("res://shared/settings/game_settings.gd")
+const PlayerCareer := preload("res://shared/career/player_career.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const Trip := preload("res://shared/trip.gd")
+const SETTINGS := "user://title_test_settings.cfg"
+const CAREER := "user://title_test_career.toml"
 
 var _failures: Array[String] = []
 
@@ -17,7 +20,8 @@ func _initialize() -> void:
 		_failures.append("class DcCar is not registered; was the extension built and imported?")
 		_finish()
 		return
-	GameSettings.use(GameSettings.new("user://title_test_settings.cfg"))
+	GameSettings.use(GameSettings.new(SETTINGS))
+	PlayerCareer.file = CAREER
 	PlayerGarage.use(PlayerGarage.new(""))
 	_run()
 
@@ -81,9 +85,10 @@ func _expect(ok: bool, what: String) -> void:
 
 
 func _finish() -> void:
-	var file := ProjectSettings.globalize_path("user://title_test_settings.cfg")
-	if FileAccess.file_exists(file):
-		DirAccess.remove_absolute(file)
+	PlayerCareer.close()
+	for path: String in [SETTINGS, CAREER]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	if _failures.is_empty():
 		print("OK: the title screen starts the drive and finds the way back")
 		quit(0)

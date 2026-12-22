@@ -129,6 +129,31 @@ static func _glow_texture() -> GradientTexture2D:
 	return _glow
 
 
+## Scales a layer drawn on the design frame to the window, centred in what is
+## left over, and repaints it: glyphs are made for the size on screen.
+static func fit(node: Control) -> void:
+	var window := node.get_viewport_rect().size
+	var share := minf(window.x / FRAME.x, window.y / FRAME.y)
+	node.scale = Vector2(share, share)
+	node.position = (window - FRAME * share) * 0.5
+	node.queue_redraw()
+
+
+## Plate with leaning ends, the base of every box in the game. `at` is its top
+## left corner before leaning.
+static func plate(on: CanvasItem, at: Vector2, size: Vector2, color: Color) -> void:
+	var lean := size.y * SLANT
+	var shape := PackedVector2Array(
+		[
+			at + Vector2(lean, 0),
+			at + Vector2(size.x, 0),
+			at + Vector2(size.x - lean, size.y),
+			at + Vector2(0, size.y)
+		]
+	)
+	fill(on, shape, color)
+
+
 ## Child control that draws itself through `painter(layer)`. Splitting a gauge
 ## in layers means only what changed is drawn again. The layer covers the whole
 ## frame because Godot skips a control whose own rectangle is off screen, even

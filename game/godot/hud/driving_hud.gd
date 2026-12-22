@@ -37,6 +37,8 @@ var _state := DriveState.new()
 var _streets: Array = []
 var _blocks: Array = []
 var _finder := Callable()
+var _way := PackedVector2Array()
+var _way_color := Vao.PRIMARY
 var _notice_text := ""
 var _notice_left := 0.0
 var _notice: Control
@@ -87,6 +89,14 @@ func set_streets(streets: Array, blocks: Array) -> void:
 	_rebuild()
 
 
+## Way to follow on the map, in world metres; empty for none.
+func show_way(points: PackedVector2Array, color := Vao.PRIMARY) -> void:
+	_way = points
+	_way_color = color
+	if map != null:
+		map.show_way(points, color)
+
+
 ## Short line at the top left that fades on its own.
 func notify(message: String) -> void:
 	_notice_text = message
@@ -110,6 +120,7 @@ func _rebuild() -> void:
 		map = StreetMap.new()
 		map.finder = _finder
 		map.setup(_settings.call("value", GameSettings.MAP), _streets, _blocks, gauge.map_lift)
+		map.show_way(_way, _way_color)
 	# The gauge may shade the whole lower edge, so the map goes on top of it.
 	for piece: Control in [gauge, map]:
 		if piece != null:

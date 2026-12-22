@@ -7,6 +7,9 @@ const Vao := preload("res://shared/ui/vao.gd")
 const MenuList := preload("res://shared/ui/menu_list.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const Trip := preload("res://shared/trip.gd")
+const PlayerCareer := preload("res://shared/career/player_career.gd")
+const Pager := preload("res://career/pager.gd")
+const CareerTexts := preload("res://career/career_texts.gd")
 
 const PAINT := "paint"
 const SLOTS := {
@@ -65,11 +68,15 @@ const REV_DOWN := 2.2
 
 var _store: RefCounted
 var _garage: RefCounted
+## The DcCareer that pays for the parts; null in the free mode, where they are
+## all the player's.
+var _life: RefCounted
 ## Slot whose shelf is open; empty on the first page.
 var _slot := ""
 var _tried := ""
 var _about := ""
 var _brand := ""
+var _warning := ""
 var _now := {}
 var _then := {}
 var _rev := 0.0
@@ -87,6 +94,8 @@ func _ready() -> void:
 	if _garage == null:
 		push_error("garage: DcGarage is missing; was the extension built?")
 		return
+	var career := PlayerCareer.active()
+	_life = career.get("life") if career != null else null
 	_store.call("dress", _car)
 	_car.call("park")
 	# The probe draws the room without the car, so the paint reflects the room.
@@ -154,8 +163,7 @@ func _fill_shelf(slot: String) -> void:
 	var picked := 0
 	for part: Dictionary in [stock] + Array(_garage.call("shelf", slot)):
 		var id: String = part["id"]
-		var note := func() -> String:
-			return "NO CARRO" if str(_garage.call("installed", slot)) == id else ""
+		var note := _note_of_part.bind(slot, part)
 		var row := _list.add_entry(
 			(part["name"] as String).to_upper(), note, _install.bind(slot, id)
 		)
@@ -187,6 +195,24 @@ func _note_of(slot: String) -> Variant:
 	return "ORIGINAL"
 
 
+func _note_of_part(slot: String, part: Dictionary) -> String:
+	if str(_garage.call("installed", slot)) == part["id"]:
+		return CareerTexts.ON_CAR
+	if _life == null or (part["id"] as String).is_empty():
+		return ""
+	if bool(_life.call("owns_part", part["id"])):
+		return CareerTexts.OWNED
+	return _life.call("money", int(part["price"]) * 100)
+
+
+# Whether the player walks out with it. `missing` is in cents.
+func _pays(missing: int) -> bool:
+	if missing > 0:
+		_warning = CareerTexts.SHORT % _life.call("money", missing)
+		_panel.queue_redraw()
+	return missing <= 0
+
+
 func _show_slot(slot: String) -> void:
 	_aim(slot)
 	_say("", "")
@@ -206,6 +232,8 @@ func _try(slot: String, part: Dictionary) -> void:
 
 
 func _install(slot: String, id: String) -> void:
+	if _life != null and not _pays(_life.call("buy_part", _garage, id)):
+		return
 	if not bool(_garage.call("install", slot, id)):
 		return
 	_car.call("wear", _garage)
@@ -218,7 +246,7 @@ func _install(slot: String, id: String) -> void:
 
 func _show_paint(paint: Dictionary) -> void:
 	_aim(PAINT)
-	_say("", "")
+	_say("", _price_of_paint(paint["id"]))
 	_then = _now
 	var look: Dictionary = _garage.call("look")
 	look["color"] = paint["color"]
@@ -226,7 +254,17 @@ func _show_paint(paint: Dictionary) -> void:
 	_card.queue_redraw()
 
 
+func _price_of_paint(id: String) -> String:
+	if _life == null or str(_garage.call("paint")) == id:
+		return ""
+	if bool(_life.call("owns_paint", id)):
+		return "Essa cor já é sua."
+	return "Pintura completa: %s." % _life.call("money", _life.call("paint_cents"))
+
+
 func _paint_car(id: String) -> void:
+	if _life != null and not _pays(_life.call("buy_paint", id)):
+		return
 	_garage.call("set_paint", id)
 	open_page("")
 
@@ -254,6 +292,7 @@ func _aim(slot: String) -> void:
 func _say(brand: String, about: String) -> void:
 	_brand = brand
 	_about = about
+	_warning = ""
 	_panel.queue_redraw()
 
 
@@ -278,19 +317,39 @@ func _paint_panel(on: Control) -> void:
 		]
 	)
 	Vao.fill(on, shape, Color(Vao.NIGHT, 0.93))
-	Vao.text(on, SLOTS.get(_slot, "GARAGEM"), Vector2(124, 150), 76, Vao.INK)
+	var title: String = SLOTS.get(_slot, "GARAGEM")
+	Vao.text(on, title, Vector2(124, 150), 76, Vao.INK)
+	if _slot == PAINT:
+		# The colours take the whole height: what there is to say goes on top.
+		var beside := Vector2(124.0 + Vao.width(title, 76) + 36.0, 148)
+		var note := _warning if not _warning.is_empty() else _about
+		var tone := Vao.MUTED if _warning.is_empty() else Vao.DANGER
+		Vao.text(on, note.to_upper(), beside, 26, tone)
+	else:
+		_paint_words(on)
+	var hint := "ENTER / A: ABRIR     ESC / B: SAIR     W / RT: ACELERAR"
+	if not _slot.is_empty():
+		var verb := "INSTALAR" if _life == null else "COMPRAR E INSTALAR"
+		hint = "ENTER / A: %s     ESC / B: VOLTAR     W / RT: ACELERAR" % verb
+	Vao.text(on, hint, Vector2(124, 1034), 21, Vao.MUTED)
+
+	if _life != null:
+		var status: Dictionary = _life.call("status")
+		Pager.paint_wallet(on, status, _life.call("money", status["balance_cents"]))
+
+
+# About the part in sight, under the list.
+func _paint_words(on: Control) -> void:
 	var y := LIST_AT.y + (_list.get_child_count() + 1) * MenuList.ROW.y if _list != null else 0.0
-	if not _about.is_empty():
+	if not _warning.is_empty():
+		Vao.text(on, _warning.to_upper(), Vector2(124, y), 30, Vao.DANGER)
+	elif not _about.is_empty():
 		if not _brand.is_empty():
 			Vao.text(on, _brand.to_upper(), Vector2(124, y), 27, Vao.SOFT)
 			y += 16.0
 		else:
 			y -= 22.0
 		Vao.paragraph(on, _about, Vector2(124, y), 560, 24, Vao.INK)
-	var hint := "ENTER / A: ABRIR     ESC / B: SAIR     W / RT: ACELERAR"
-	if not _slot.is_empty():
-		hint = "ENTER / A: INSTALAR     ESC / B: VOLTAR     W / RT: ACELERAR"
-	Vao.text(on, hint, Vector2(124, 1034), 21, Vao.MUTED)
 
 
 # What the car does, and what it would do with the part in sight.

@@ -8,10 +8,15 @@ const MenuList := preload("res://shared/ui/menu_list.gd")
 const SettingsRows := preload("res://menu/settings_rows.gd")
 const CommandsPage := preload("res://menu/commands_page.gd")
 const Trip := preload("res://shared/trip.gd")
+const GameSettings := preload("res://shared/settings/game_settings.gd")
+const PlayerCareer := preload("res://shared/career/player_career.gd")
+const PlayerGarage := preload("res://shared/garage/player_garage.gd")
+const Pager := preload("res://career/pager.gd")
 
 const LOGO := "res://../../art/brand/logo-noite.svg"
 const LOGO_RECT := Rect2(118, 118, 610, 142)
 const LIST_AT := Vector2(96, 360)
+const MODES := {"career": "CARREIRA", "free": "LIVRE"}
 const TITLES := {"settings": "AJUSTES", "commands": "COMANDOS"}
 ## The camera swings between two angles, slowly, never settling.
 const YAW_DEG := Vector2(207.0, 238.0)
@@ -44,6 +49,7 @@ var _glide := -1.0
 func _ready() -> void:
 	Trip.playing = ""
 	Trip.car_spot = null
+	PlayerCareer.follow_settings()
 	_open_stage(Trip.CITY if _has_map() else Trip.CIRCUIT)
 	_logo = _load_logo()
 	_panel = Vao.layer(_screen, _paint_panel)
@@ -53,6 +59,10 @@ func _ready() -> void:
 		_panel.add_child(_lists[page])
 	var main := _lists["main"]
 	main.add_action("BORA", play)
+	if _stage.has_node("Career"):
+		var mode := func() -> String:
+			return MODES[GameSettings.shared().call("value", GameSettings.MODE)]
+		main.add_choice("MODO", mode, _step_mode)
 	if _spots.size() > 1:
 		main.add_choice(
 			"SAIR DE", func() -> String: return _spots[_spot]["name"].to_upper(), _step_spot
@@ -140,6 +150,9 @@ func _set_driving(on: bool) -> void:
 		_car.call("set_controls", 0.0, 0.0, 0.0, 1.0)
 	_chase.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 	_hud.visible = on
+	var career := _stage.get_node_or_null("Career")
+	if career != null:
+		career.set("driving", on)
 	_hud.process_mode = Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_DISABLED
 	var pause := _hud.get_node("PauseMenu")
 	pause.process_mode = Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_DISABLED
@@ -153,6 +166,15 @@ func _finish() -> void:
 
 func _open(scene: String) -> void:
 	get_tree().change_scene_to_file.call_deferred(scene)
+
+
+# Each mode has a car of its own, and the career its own time of day.
+func _step_mode(direction: int) -> void:
+	GameSettings.shared().call("step", GameSettings.MODE, direction)
+	PlayerCareer.follow_settings()
+	PlayerGarage.shared().call("dress", _car)
+	_stage.get_node("Career").call("enter")
+	_panel.queue_redraw()
 
 
 func _step_spot(direction: int) -> void:
@@ -246,3 +268,14 @@ func _paint_panel(on: Control) -> void:
 	elif _page == "main":
 		var hint := "ENTER / A: ESCOLHER     SETAS / DIRECIONAL: MUDAR"
 		Vao.text(on, hint, Vector2(124, 1000), 21, Vao.MUTED)
+		_paint_career(on)
+
+
+# How the career stands, where the balance goes on every screen.
+func _paint_career(on: Control) -> void:
+	var career := PlayerCareer.active()
+	if career == null:
+		return
+	var life: RefCounted = career.get("life")
+	var status: Dictionary = life.call("status")
+	Pager.paint_wallet(on, status, life.call("money", status["balance_cents"]))

@@ -1,0 +1,448 @@
+# The career out in the streets: opens the pager, leads the player to the job or
+# the race that was picked and settles it. The rules and the money are in
+# DcCareer (Rust); this moves the scene along.
+extends Node3D
+
+enum Stage { FREE, DELIVERY, MEET, GRID, RACE }
+
+const Vao := preload("res://shared/ui/vao.gd")
+const Texts := preload("res://career/career_texts.gd")
+const PlayerCareer := preload("res://shared/career/player_career.gd")
+const JobBand := preload("res://career/job_band.gd")
+const JobMarker := preload("res://career/job_marker.gd")
+const Pager := preload("res://career/pager.gd")
+const ResultCard := preload("res://career/result_card.gd")
+const Rival := preload("res://career/rival.gd")
+const Trip := preload("res://shared/trip.gd")
+
+const REFRESH_S := 0.1
+## The way is worked out again after this long, if the car moved this far, m.
+const WAY_S := 0.6
+const WAY_MOVE_M := 12.0
+const NEAR_STOP_M := 30.0
+const HURRY_S := 20.0
+## The beaten rival drives on for a while before leaving.
+const LEAVE_S := 16.0
+## Above the road, as the car stands on its wheels.
+const LIFT_M := 0.15
+## Side by side: nobody is ahead yet, m.
+const EVEN_M := 2.0
+
+## Off while the title screen is up.
+var driving := true
+
+var _stage := Stage.FREE
+var _life: RefCounted
+var _rival: Rival
+var _way := PackedVector3Array()
+var _way_from := Vector3.INF
+var _way_age := 0.0
+var _refresh := 0.0
+var _hinted := false
+var _handling := false
+
+var _band: JobBand
+var _card: ResultCard
+var _marker: JobMarker
+var _pager: Pager
+
+@onready var _city: Node3D = get_parent()
+@onready var _car: RigidBody3D = _city.get_node("Car")
+@onready var _world: Node3D = _city.get_node("World")
+@onready var _traffic: Node3D = _city.get_node("Traffic")
+@onready var _hud: CanvasLayer = _city.get_node("Hud")
+
+
+func _ready() -> void:
+	_band = JobBand.new()
+	add_child(_band)
+	_card = ResultCard.new()
+	_card.closed.connect(_follow_clock)
+	add_child(_card)
+	_marker = JobMarker.new()
+	add_child(_marker)
+	_pager = Pager.new()
+	_pager.delivery_picked.connect(_take_delivery)
+	_pager.race_picked.connect(_take_race)
+	_pager.track_picked.connect(_go_to_track)
+	_pager.wait_picked.connect(_wait)
+	_pager.drop_picked.connect(_drop)
+	add_child(_pager)
+	enter()
+
+
+## Takes up the career that is active now, or steps aside without one.
+func enter() -> void:
+	var career := PlayerCareer.active()
+	_life = career.get("life") if career != null else null
+	set_physics_process(_life != null)
+	_rest()
+	if _life == null:
+		return
+	_pager.setup(_life, _world, _car, [_hud, _band, _card])
+	var status: Dictionary = _life.call("status")
+	_city.call("set_sky", status["night"], status["weather"])
+	# Whoever left in the middle of a race lost it.
+	if not (_life.call("race") as Dictionary).is_empty():
+		_life.call("finish_race", false)
+	var job: Dictionary = _life.call("delivery")
+	if not job.is_empty():
+		_stage = Stage.DELIVERY
+		if job["loaded"]:
+			_car.call("carry", job["kg"])
+
+
+## Whether the streets belong to a race now.
+func is_racing() -> bool:
+	return _stage in [Stage.GRID, Stage.RACE]
+
+
+func open_pager() -> void:
+	if _life != null and not is_racing() and not bool(_city.call("is_covered")):
+		_pager.open()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if driving and InputMap.has_action("dc_pager") and event.is_action_pressed("dc_pager"):
+		get_viewport().set_input_as_handled()
+		open_pager()
+
+
+func _physics_process(delta: float) -> void:
+	if not driving:
+		return
+	if not _hinted:
+		_hinted = true
+		var pad := not Input.get_connected_joypads().is_empty()
+		_hud.call("notify", Texts.HINT_PAD if pad else Texts.HINT)
+	_way_age += delta
+	_refresh -= delta
+	match _stage:
+		Stage.DELIVERY:
+			_deliver(delta)
+		Stage.MEET:
+			_meet()
+		Stage.GRID, Stage.RACE:
+			_race(delta)
+
+
+# --- Delivery
+
+
+func _take_delivery(index: int) -> void:
+	if bool(_life.call("take_delivery", index)):
+		_card.dismiss()
+		_stage = Stage.DELIVERY
+		_point_at((_life.call("delivery") as Dictionary)["target"], Vao.PRIMARY)
+
+
+func _drop() -> void:
+	_life.call("drop_delivery")
+	_stand_still(false)
+	_car.call("carry", 0.0)
+	_rest()
+	_follow_clock()
+
+
+func _deliver(delta: float) -> void:
+	var news: Dictionary = _life.call("step_delivery", _car, delta)
+	_stand_still(float(_life.call("handling")) > 0.0)
+	match news.get("event", ""):
+		"loaded":
+			var job: Dictionary = _life.call("delivery")
+			_car.call("carry", job["kg"])
+			_point_at(job["target"], Vao.PRIMARY)
+		"delivered":
+			_deliver_done(news)
+			return
+		"ruined":
+			_fail(Texts.RUINED, Texts.RUINED_ABOUT)
+			return
+		"gave_up":
+			_fail(Texts.GAVE_UP, Texts.GAVE_UP_ABOUT)
+			return
+	if _refresh <= 0.0:
+		_refresh = REFRESH_S
+		_show_delivery(_life.call("delivery"))
+
+
+# Whoever stops by braking would be reversing before the boot is shut.
+func _stand_still(on: bool) -> void:
+	if on != _handling:
+		_handling = on
+		_car.call("hold", on)
+
+
+func _show_delivery(job: Dictionary) -> void:
+	if not _marker.visible:
+		_point_at(job["target"], Vao.PRIMARY)
+	_follow_way(Vao.PRIMARY)
+	_marker.set_done(job["handling"])
+	var loaded: bool = job["loaded"]
+	var left: float = job["left_s"]
+	var late := loaded and left < 0.0
+	var away := _away(job["target"])
+	var slow := away < NEAR_STOP_M and _car.linear_velocity.length() > 0.8
+	var content := {
+		"verb": "%s   %s" % [Texts.TAKE if loaded else Texts.PICK_UP, _name_of(job, loaded)],
+		"place": (job["street"] as String).to_upper(),
+		"big": Texts.LATE if late else Pager.clock(left),
+		"small": _metres(),
+		"tone": Vao.PRIMARY,
+		"big_tone": Vao.DANGER if loaded and left < HURRY_S else Vao.INK,
+		"condition": snappedf(job["condition"], 0.01) if loaded and job["delicate"] else -1.0,
+		"alert": Texts.STOP_HERE if slow else "",
+	}
+	_band.present(content)
+
+
+func _name_of(job: Dictionary, loaded: bool) -> String:
+	return (job["cargo"] if loaded else job["from"] as String).to_upper()
+
+
+func _deliver_done(news: Dictionary) -> void:
+	_car.call("carry", 0.0)
+	_rest()
+	var late: bool = news["late"]
+	(
+		_card
+		. present(
+			Texts.DELIVERED_LATE if late else Texts.DELIVERED,
+			"",
+			[
+				[Texts.JOB, "+" + _money(news["pay_cents"])],
+				[Texts.TIP, "+" + _money(news["tip_cents"])],
+				_balance_row(),
+			],
+			Vao.DANGER if late else Vao.PRIMARY
+		)
+	)
+
+
+func _fail(title: String, about: String) -> void:
+	_car.call("carry", 0.0)
+	_rest()
+	_card.present(title, about, [[Texts.JOB, _money(0)], _balance_row()], Vao.DANGER)
+
+
+# --- Race
+
+
+func _take_race(index: int) -> void:
+	if int(_life.call("enter_race", index)) > 0:
+		return
+	_card.dismiss()
+	_stage = Stage.MEET
+	_point_at((_life.call("race") as Dictionary)["start"], Vao.DANGER)
+
+
+func _meet() -> void:
+	if bool(_life.call("is_at_start", _car)):
+		_line_up()
+		return
+	if _refresh > 0.0:
+		return
+	_refresh = REFRESH_S
+	var race: Dictionary = _life.call("race")
+	_follow_way(Vao.DANGER)
+	var name_up := (race["name"] as String).to_upper()
+	var content := {
+		"verb": Texts.MEET % name_up,
+		"place": (race["street"] as String).to_upper(),
+		"big": _money(race["stake_cents"]),
+		"small": _metres(),
+		"tone": Vao.DANGER,
+		"alert": Texts.STOP_HERE if _away(race["start"]) < NEAR_STOP_M else "",
+	}
+	_band.present(content)
+
+
+func _line_up() -> void:
+	var race: Dictionary = _life.call("race")
+	_stage = Stage.GRID
+	_marker.visible = false
+	_band.clear()
+	_traffic.call("close_streets", true)
+	_car.global_transform = (race["grid"] as Transform3D).translated(Vector3.UP * (LIFT_M - 0.5))
+	_car.call("reset_car")
+	_car.call("hold", true)
+	_car.collision_layer = Rival.CARS_LAYER
+	_rival = Rival.new()
+	add_child(_rival)
+	_rival.setup(race, _world, _city.get("night"), _city.call("wetness"), _city.call("grip"))
+	_rival.car.global_transform = (race["rival_grid"] as Transform3D).translated(
+		Vector3.UP * (LIFT_M - 0.5)
+	)
+	_rival.car.call("reset_car")
+	_rival.car.call("hold", true)
+	_way = race["way"]
+	_draw_way(Vao.DANGER)
+	_point_at(race["target"], Vao.DANGER, false)
+	var curtain: Node = _city.call("cover", race["name"])
+	set_physics_process(false)
+	curtain.connect("tree_exited", set_physics_process.bind(true))
+
+
+func _race(delta: float) -> void:
+	var news: String = _life.call(
+		"step_race", _car.global_position, _rival.car.global_position, delta
+	)
+	match news:
+		"3", "2", "1":
+			_band.count(news)
+		"go":
+			_stage = Stage.RACE
+			_band.count(Texts.GO)
+			_car.call("hold", false)
+			_rival.go()
+		"won", "lost", "strayed":
+			_settle(news)
+			return
+	if _refresh <= 0.0:
+		_refresh = REFRESH_S
+		_show_race(_life.call("race"))
+
+
+func _show_race(race: Dictionary) -> void:
+	var gap: float = race["player_m"] - race["rival_m"]
+	var ahead := gap >= 0.0 and not bool(race["rival_home"])
+	var place := "%s %s M" % ["1º  +" if ahead else "2º  -", absi(roundi(gap))]
+	if absf(gap) < EVEN_M and not bool(race["rival_home"]):
+		place = Texts.EVEN
+		ahead = true
+	var left := maxf(float(race["length_m"]) - float(race["player_m"]), 0.0)
+	var stray: float = race["stray_left_s"]
+	var content := {
+		"verb": Texts.AGAINST % (race["name"] as String).to_upper(),
+		"place": (race["finish"] as String).to_upper(),
+		"big": place,
+		"small": "%d M" % (roundi(left / 10.0) * 10),
+		"tone": Vao.DANGER,
+		"big_tone": Vao.INK if ahead else Vao.DANGER,
+		"alert": Texts.STRAY % ceili(stray) if stray >= 0.0 else "",
+	}
+	_band.present(content)
+
+
+func _settle(news: String) -> void:
+	var race: Dictionary = _life.call("race")
+	var won := news == "won"
+	var respect: int = _life.call("finish_race", won)
+	var stake: int = race["stake_cents"]
+	_let_go(_rival)
+	_rival = null
+	_car.collision_layer = Rival.GROUND_LAYER
+	_traffic.call("close_streets", false)
+	_rest()
+	var title := Texts.WON if won else Texts.LOST
+	var about: String = "“%s”" % race["lost_talk"] if won else Texts.LOST_ABOUT
+	if news == "strayed":
+		title = Texts.STRAYED
+		about = Texts.STRAYED_ABOUT
+	var sign := "+" if won else "-"
+	(
+		_card
+		. present(
+			title,
+			about,
+			[
+				[Texts.STAKE, sign + _money(stake)],
+				[Texts.RESPECT, "%s%d" % [sign, absi(respect)]],
+				_balance_row(),
+			],
+			Vao.PRIMARY if won else Vao.DANGER
+		)
+	)
+
+
+# The rival slows down past the finish and is gone once nobody looks.
+func _let_go(rival: Rival) -> void:
+	get_tree().create_timer(LEAVE_S, false).timeout.connect(
+		func() -> void:
+			if is_instance_valid(rival):
+				rival.queue_free()
+	)
+
+
+# --- The clock and the way
+
+
+func _go_to_track() -> void:
+	if int(_life.call("enter_track")) == 0:
+		Trip.to_track(get_tree(), _car)
+
+
+func _wait() -> void:
+	_life.call("wait")
+	_follow_clock()
+
+
+# The day goes on with every job done; when the light changes, it does so behind
+# a curtain.
+func _follow_clock() -> void:
+	if _life == null or _stage != Stage.FREE:
+		return
+	var status: Dictionary = _life.call("status")
+	if status["night"] == _city.get("night") and status["weather"] == _city.get("weather"):
+		return
+	_city.call("cover", "%s   %s" % [Texts.DAY % status["day"], status["clock"]])
+	_city.call("set_sky", status["night"], status["weather"])
+
+
+func _rest() -> void:
+	_stage = Stage.FREE
+	_band.clear()
+	_marker.visible = false
+	_way = PackedVector3Array()
+	_way_from = Vector3.INF
+	if _hud.is_node_ready():
+		_draw_way(Vao.PRIMARY)
+
+
+func _point_at(target: Transform3D, tone: Color, find_way := true) -> void:
+	_marker.show_at(target, tone, _city.get("night"))
+	if find_way:
+		_way_from = Vector3.INF
+		_follow_way(tone)
+
+
+func _follow_way(tone: Color) -> void:
+	var at := _car.global_position
+	var moved := _way_from.is_equal_approx(Vector3.INF) or at.distance_to(_way_from) > WAY_MOVE_M
+	if not moved or (_way_age < WAY_S and _way_from != Vector3.INF):
+		return
+	_way_age = 0.0
+	_way_from = at
+	_way = _life.call("way", _world, at, -_car.global_basis.z)
+	_draw_way(tone)
+
+
+func _draw_way(tone: Color) -> void:
+	var flat := PackedVector2Array()
+	for p in _way:
+		flat.append(Vector2(p.x, p.z))
+	_hud.call("show_way", flat, tone)
+
+
+func _away(target: Transform3D) -> float:
+	var gap := target.origin - _car.global_position
+	return Vector2(gap.x, gap.z).length()
+
+
+# What is left of the way, from where the car is.
+func _metres() -> String:
+	var total := -_way_from.distance_to(_car.global_position) if _way_from != Vector3.INF else 0.0
+	for i in _way.size() - 1:
+		total += _way[i].distance_to(_way[i + 1])
+	total = maxf(total, 0.0)
+	if total >= 1000.0:
+		return "%s KM" % String.num(total / 1000.0, 1).pad_decimals(1).replace(".", ",")
+	return "%d M" % (roundi(total / 10.0) * 10)
+
+
+func _money(cents: int) -> String:
+	return _life.call("money", cents)
+
+
+func _balance_row() -> Array:
+	return [Texts.TOTAL, _money((_life.call("status") as Dictionary)["balance_cents"])]

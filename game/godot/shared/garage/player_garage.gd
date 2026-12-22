@@ -5,6 +5,7 @@ extends RefCounted
 
 signal changed
 
+const SaveFile := preload("res://shared/save_file.gd")
 const FILE := "user://garage.toml"
 
 static var _shared: RefCounted
@@ -23,9 +24,9 @@ func _init(path := FILE) -> void:
 		return
 	garage = ClassDB.instantiate("DcGarage")
 	garage.connect("changed", _on_changed)
-	if not _path.is_empty() and FileAccess.file_exists(_path):
-		if not bool(garage.call("restore", FileAccess.get_file_as_string(_path))):
-			_set_aside()
+	var text := SaveFile.read(_path)
+	if not text.is_empty() and not bool(garage.call("restore", text)):
+		SaveFile.set_aside(_path)
 	_opening = false
 
 
@@ -36,8 +37,9 @@ static func shared() -> RefCounted:
 	return _shared
 
 
-## Replaces the shared instance. Tests pass one without a file, so they drive
-## the car as it left the factory and never touch the player's.
+## Replaces the shared instance, or goes back to the player's own file with
+## null. Tests pass one without a file, so they drive the car as it left the
+## factory and never touch the player's.
 static func use(other: RefCounted) -> void:
 	_shared = other
 
@@ -54,24 +56,5 @@ func dress(car: Node) -> void:
 
 func _on_changed() -> void:
 	if not _opening:
-		_save()
+		SaveFile.write(_path, garage.call("saved"))
 	changed.emit()
-
-
-func _save() -> void:
-	if _path.is_empty():
-		return
-	var file := FileAccess.open(_path, FileAccess.WRITE)
-	if file == null:
-		push_warning("garage: could not write %s" % _path)
-		return
-	file.store_string(garage.call("saved"))
-
-
-# A file this version cannot read may still matter to the player.
-func _set_aside() -> void:
-	var kept := _path + ".old"
-	DirAccess.copy_absolute(
-		ProjectSettings.globalize_path(_path), ProjectSettings.globalize_path(kept)
-	)
-	push_warning("garage: %s could not be read; kept as %s" % [_path, kept])
