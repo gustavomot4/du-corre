@@ -65,6 +65,19 @@ func light(running: bool, brake: float, turn: Turn, reverse: bool) -> void:
 			material.set_shader_parameter("turn", turn)
 
 
+## What a crash broke, as `DcCar.damage_report` tells it.
+func break_glass(lamps_out: PackedInt32Array, cracks: PackedVector4Array) -> void:
+	var out := Vector4(lamps_out[0], lamps_out[1], lamps_out[2], lamps_out[3])
+	for key: String in LAMPS:
+		var lamp := _palette.get(key) as ShaderMaterial
+		if lamp != null:
+			lamp.set_shader_parameter("broken", out)
+	for key: String in ["vidro", "vidroEscuro"]:
+		var glass := _palette.get(key) as ShaderMaterial
+		if glass != null:
+			glass.set_shader_parameter("cracks", cracks)
+
+
 func _material(key: String, original: StandardMaterial3D) -> Material:
 	if FINISHES.has(key) or LAMPS.has(key):
 		var material := ShaderMaterial.new()

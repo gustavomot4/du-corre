@@ -5,6 +5,8 @@ uniform bool studio;
 uniform int kind;
 uniform vec4 levels; // Farol, lanterna, freio, ré.
 uniform int turn;
+// Lâmpadas quebradas: frente esquerda e direita, traseira esquerda e direita.
+uniform vec4 broken;
 varying vec3 panel;
 
 void vertex() {
@@ -55,6 +57,17 @@ void fragment() {
 			float blinker = 1.0 - smoothstep(.015, .049, length(vec2(side - .701, panel.y - .589)));
 			glow = white * levels.x * (.19 + 3.2 * cup) + amber * signal_on * 3.3 * blinker;
 		}
+	}
+	bool left = panel.x < 0.;
+	float dead = panel.z < 0. ? (left ? broken.x : broken.y) : (left ? broken.z : broken.w);
+	if (dead > .5 && side > .28) {
+		// Lente estilhaçada: cacos em ângulos diferentes e buracos escuros.
+		vec2 shard = floor(vec2(panel.y * 71. + panel.x * 23., panel.x * 57. - panel.y * 31.));
+		float bit = fract(sin(dot(shard, vec2(12.99, 78.23))) * 43758.5);
+		glow = vec3(0.);
+		tint = mix(tint * (.35 + .9 * bit), vec3(.012), step(.5, bit));
+		metal *= .4;
+		rough = .35 + .4 * bit;
 	}
 	ALBEDO = tint * (kind <= 3 ? prism : 1.);
 	METALLIC = metal;
