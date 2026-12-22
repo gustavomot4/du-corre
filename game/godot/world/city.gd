@@ -6,6 +6,7 @@ extends Node3D
 const CityMaterials := preload("res://world/city_materials.gd")
 const PropMeshes := preload("res://world/prop_meshes.gd")
 const ShopSigns := preload("res://world/shop_signs.gd")
+const OpeningCurtain := preload("res://world/opening_curtain.gd")
 const FALLBACK := "res://tracks/circuit.tscn"
 const WEATHERS := ["wet", "damp", "dry"]
 const WEATHER_NAMES := {"wet": "CHUVA", "damp": "ASFALTO ÚMIDO", "dry": "SECO"}
@@ -40,6 +41,10 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred(FALLBACK)
 		return
 	_read_arguments()
+	var curtain := OpeningCurtain.new()
+	curtain.title = start_name
+	curtain.credits = world.call("attribution")
+	add_child(curtain)
 	props = PropMeshes.new()
 	materials.adopt(props.get("leaves"))
 	materials.adopt(props.get("bark"))

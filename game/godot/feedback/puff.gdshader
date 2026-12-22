@@ -4,14 +4,17 @@ shader_type spatial;
 render_mode depth_draw_never, cull_disabled, shadows_disabled, diffuse_lambert_wrap, specular_disabled, vertex_lighting;
 
 uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
-uniform sampler2D depth_map : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec3 tint : source_color = vec3(0.8, 0.81, 0.83);
 uniform float density : hint_range(0.0, 1.0) = 0.5;
-// How ragged the edge is, and over how many metres it melts into surfaces.
+// How ragged the edge is, and over how many metres it melts into the ground.
 uniform float wisps : hint_range(0.0, 1.0) = 0.6;
 uniform float soft_m = 0.5;
+// The road under the car, normal and offset. The depth texture would also know
+// about walls, but costs a copy of the screen and comes out striped with MSAA.
+uniform vec4 ground = vec4(0.0, 1.0, 0.0, -1000.0);
 
 varying flat vec2 seed;
+varying float height;
 
 void vertex() {
 	// Faces the camera and keeps the particle's scale and roll.
@@ -27,6 +30,7 @@ void vertex() {
 		vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0),
 		vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0), vec4(0.0, 0.0, 0.0, 1.0));
 	MODELVIEW_MATRIX = VIEW_MATRIX * facing * spin * size;
+	height = dot((facing * spin * size * vec4(VERTEX, 1.0)).xyz, ground.xyz) - ground.w;
 	// Smoke scatters light from every side: light it as if it faced the sky.
 	NORMAL = normalize(inverse(mat3(facing * spin * size)) * vec3(0.0, 1.0, 0.0));
 	seed = fract(vec2(float(INSTANCE_ID) * 0.6180, float(INSTANCE_ID) * 0.3819));
@@ -39,11 +43,8 @@ void fragment() {
 	cloud *= 0.6 + 0.8 * texture(noise_map, UV * 1.3 - seed.yx).r;
 	float body = disc * mix(1.0, smoothstep(0.12, 0.75, cloud), wisps);
 
-	float depth = texture(depth_map, SCREEN_UV).r;
-	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
-	float gap = VERTEX.z - behind.z / behind.w;
 	// Also fades right in front of the lens, where a puff would fill the view.
-	float soft = clamp(gap / soft_m, 0.0, 1.0) * smoothstep(0.4, 2.2, -VERTEX.z);
+	float soft = smoothstep(0.0, soft_m, height) * smoothstep(0.4, 2.2, -VERTEX.z);
 
 	ALBEDO = tint * COLOR.rgb;
 	ROUGHNESS = 1.0;

@@ -55,6 +55,7 @@ const DUST := {
 
 var _car: Node3D
 var _emitters := {}
+var _skins: Array[ShaderMaterial] = []
 var _heat := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 
 
@@ -69,6 +70,7 @@ func _ready() -> void:
 	for kind: Dictionary in [SMOKE, SPRAY, DUST]:
 		var process := _process_material(kind)
 		var skin := _skin(kind, noise)
+		_skins.append(skin)
 		var row: Array[GPUParticles3D] = []
 		for wheel in WHEELS:
 			row.append(_emitter(kind, process, skin, quad))
@@ -77,6 +79,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var kmh := absf(float(_car.call("speed_kmh")))
+	_find_ground()
 	for wheel in WHEELS:
 		var touching := bool(_car.call("tyre_touching", wheel))
 		var slide := float(_car.call("tyre_slide", wheel)) if touching else 0.0
@@ -97,6 +100,22 @@ func _physics_process(delta: float) -> void:
 		_emit(SMOKE, wheel, point, _heat[wheel] if touching else 0.0)
 		_emit(SPRAY, wheel, point, spray)
 		_emit(DUST, wheel, point, dust)
+
+
+# The plane through the four contact points. In the air the last one stays.
+func _find_ground() -> void:
+	var points: Array[Vector3] = []
+	for wheel in WHEELS:
+		if not bool(_car.call("tyre_touching", wheel)):
+			return
+		points.append(_car.call("tyre_point", wheel))
+	var normal := (points[3] - points[0]).cross(points[2] - points[1]).normalized()
+	if normal.y < 0.0:
+		normal = -normal
+	var middle := (points[0] + points[1] + points[2] + points[3]) * 0.25
+	var plane := Vector4(normal.x, normal.y, normal.z, normal.dot(middle))
+	for skin in _skins:
+		skin.set_shader_parameter("ground", plane)
 
 
 ## Share of the particles in use, 0..1, for tests: "smoke", "spray" or "dust".
