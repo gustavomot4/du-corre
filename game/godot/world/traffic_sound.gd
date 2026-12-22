@@ -1,16 +1,18 @@
-# What the traffic sounds like: horns of whoever is stuck behind the player and
-# the rush of the nearest cars going by. The sounds are made here, from noise
-# and two notes, when the city opens.
+# What the traffic sounds like: horns of whoever is stuck behind the player or
+# was hit, alarms of parked cars and the rush of the nearest cars going by. The
+# sounds are made here, from noise and a few notes, when the city opens.
 extends Node3D
 
 const RATE := 22050
 const PASSERS := 4
 const HORNS := 3
+const ALARMS := 2
 
 @export var traffic_path: NodePath
 
 var _passers: Array[AudioStreamPlayer3D] = []
 var _horns: Array[AudioStreamPlayer3D] = []
+var _alarms: Array[AudioStreamPlayer3D] = []
 
 @onready var _traffic: Node3D = get_node(traffic_path)
 
@@ -27,6 +29,11 @@ func _ready() -> void:
 	for i in HORNS:
 		_horns.append(_player(horn, 9.0, 120.0))
 	_traffic.connect("honked", _honk)
+	for i in ALARMS:
+		var player := _player(_alarm(i), 6.0, 90.0)
+		player.volume_db = -9.0
+		_alarms.append(player)
+	_traffic.connect("alarmed", _ring)
 
 
 func _player(stream: AudioStream, size: float, reach: float) -> AudioStreamPlayer3D:
@@ -75,6 +82,18 @@ func _honk(at: Vector3, style: int) -> void:
 			return
 
 
+func _ring(at: Vector3, style: int, seconds: float) -> void:
+	# Two at once are enough for a street.
+	var player := _alarms[style % ALARMS]
+	if player.playing:
+		return
+	player.global_position = at
+	player.play()
+	await get_tree().create_timer(seconds, false).timeout
+	if is_instance_valid(player):
+		player.stop()
+
+
 func _sound(samples: PackedFloat32Array, looped: bool) -> AudioStreamWAV:
 	var bytes := PackedByteArray()
 	bytes.resize(samples.size() * 2)
@@ -104,6 +123,24 @@ func _horn() -> AudioStreamWAV:
 				tone += sin(TAU * note * harmonic * t) / harmonic * (1.0 if harmonic < 5 else 0.6)
 		samples[i] = tanh(tone * 0.9) * 0.55 * on * clampf(edge * 120.0, 0.0, 1.0)
 	return _sound(samples, false)
+
+
+# The siren of a cheap car alarm: a whistle that climbs or that seesaws.
+func _alarm(kind: int) -> AudioStreamWAV:
+	var lap := 0.42 if kind == 0 else 0.68
+	var samples := PackedFloat32Array()
+	samples.resize(int(RATE * lap * 2.0))
+	var phase := 0.0
+	for i in samples.size():
+		var t := fposmod(float(i) / RATE, lap) / lap
+		var note := lerpf(1150.0, 2100.0, t * t)
+		if kind == 1:
+			note = 1320.0 if t < 0.5 else 980.0
+		phase = fposmod(phase + note / RATE, 1.0)
+		# The seam between two whistles is a breath, not a click.
+		var breath := clampf(minf(t, 1.0 - t) * 40.0, 0.0, 1.0)
+		samples[i] = tanh(sin(TAU * phase) * 1.8) * 0.34 * breath
+	return _sound(samples, true)
 
 
 # Tyres and air: noise with the highs taken out, over a low hum.

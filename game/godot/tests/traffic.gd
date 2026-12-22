@@ -29,6 +29,7 @@ var _most_people := 0
 var _strays := 0
 var _crossed := 0
 var _loose := 0
+var _dent := 0.0
 var _target: Dictionary = {}
 var _failures: Array[String] = []
 
@@ -130,11 +131,8 @@ func _aim() -> void:
 		return
 	var before: Vector3 = _target["position"]
 	var at := before
-	var best := INF
-	for car: Dictionary in _cars(40):
-		var moved := (car["position"] as Vector3).distance_to(before)
-		if car["kind"] == _target["kind"] and moved < best:
-			best = moved
+	for car: Dictionary in _cars(200):
+		if car["id"] == _target["id"]:
 			at = car["position"]
 	var pace := (at - before) / _time
 	var side := (_car.global_position - at).slide(Vector3.UP).normalized()
@@ -152,8 +150,11 @@ func _watch_ram() -> void:
 	for car: Dictionary in _cars(20):
 		if car["loose"] and float(car["speed"]) > 1.5:
 			_loose += 1
-	if _loose > 10:
+		_dent = maxf(_dent, car["damage"])
+	if _loose > 10 and _dent > 0.0:
 		_finish()
+	elif _loose > 10 and _time > 4.0:
+		_finish("the car that was hit has no dent")
 	elif _time > 4.0:
 		_finish("the car that was hit did not budge")
 

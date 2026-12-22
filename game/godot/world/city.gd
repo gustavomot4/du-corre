@@ -100,6 +100,12 @@ func _ready() -> void:
 	world.call("follow", car)
 	world.call("strikes", car)
 	traffic.call("follow", car)
+	car.connect("damaged", _on_crash)
+
+
+func _on_crash(crash: bool) -> void:
+	if crash:
+		traffic.call("startle", car.global_position)
 
 
 ## Names of the places a drive can start from.

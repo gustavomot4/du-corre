@@ -3,7 +3,9 @@
 // in metres: glass, seams, lamps, grille, plates, wheel arches and wheels.
 //
 // Instance colour: paint. INSTANCE_CUSTOM: metres driven, steering angle,
-// lamps as bits (1 lit, 2 braking, 4 blinking right, 8 left) and a random share.
+// lamps as bits (1 lit, 2 braking, 4 blinking right, 8 left) with a random share
+// of 12 bits above them, and the dents: eight patches of three bits, clockwise
+// from the front left corner (dc_traffic::Wreck).
 shader_type spatial;
 
 uniform vec4 ends;
@@ -27,16 +29,71 @@ varying vec3 paint;
 varying flat float part;
 varying flat vec4 lamps;
 varying flat float chance;
+// Dents at the corners: front left and right, rear left and right.
+varying flat vec4 corners;
+// Damage of the metal right here, and of the whole nose for its glass.
+varying float hurt;
+varying flat float nose;
 // How much whoever looks is ahead of the car: 1 right in its beam.
 varying float facing;
 
 const int BUS = 4;
+// How far the deepest dent goes into an end and into a side, and how much of
+// the car behind it folds, in metres.
+const float END_DEEP = 0.42;
+const float SIDE_DEEP = 0.24;
+const float FOLD = 1.25;
+
+float patch_at(int code, int index) {
+	return float((code >> (index * 3)) & 7) / 7.0;
+}
+
+float ripple(vec3 p) {
+	p = floor(p * 40.0 + 0.5);
+	return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453) - 0.5;
+}
+
+// Moves a point of the body to where the dents put it. Three patches share each
+// end and each side.
+vec3 crush(vec3 p, int code, out float damage) {
+	float u = clamp(p.x / half_width, -1.0, 1.0);
+	float along = clamp((p.z - ends.x) / (ends.y - ends.x) * 2.0 - 1.0, -1.0, 1.0);
+	float front = mix(patch_at(code, 1), patch_at(code, u < 0.0 ? 0 : 2), abs(u));
+	float rear = mix(patch_at(code, 5), patch_at(code, u < 0.0 ? 6 : 4), abs(u));
+	float middle = patch_at(code, u < 0.0 ? 7 : 3);
+	int corner = along < 0.0 ? (u < 0.0 ? 0 : 2) : (u < 0.0 ? 6 : 4);
+	float side = mix(middle, patch_at(code, corner) * 0.5, smoothstep(0.3, 1.0, abs(along)));
+
+	float from_front = p.z - ends.x;
+	float from_rear = ends.y - p.z;
+	float fold_front = front * (1.0 - smoothstep(0.0, FOLD, from_front));
+	float fold_rear = rear * (1.0 - smoothstep(0.0, FOLD, from_rear));
+	float skin = side * smoothstep(0.35, 1.0, abs(u)) * (1.0 - 0.6 * smoothstep(0.9, 1.4, p.y));
+	damage = max(max(fold_front, fold_rear), skin);
+
+	float rough = ripple(p);
+	// A bus is as strong as it is long: only the skin gives.
+	float give = style == BUS ? 0.45 : 1.0;
+	vec3 moved = p;
+	moved.z += (fold_front - fold_rear) * END_DEEP * give * (1.0 + 0.5 * rough);
+	moved.x -= sign(u) * skin * SIDE_DEEP * give * (1.0 + 0.7 * rough);
+	// The bonnet and the boot lid rise where the metal has nowhere to go.
+	float buckle = front * smoothstep(0.1, 0.5, from_front) * (1.0 - smoothstep(0.6, FOLD, from_front));
+	buckle += rear * 0.7 * smoothstep(0.1, 0.35, from_rear) * (1.0 - smoothstep(0.4, 0.9, from_rear));
+	moved.y += buckle * give * smoothstep(0.55, 0.75, p.y) * (1.0 - smoothstep(0.95, 1.1, p.y)) * 0.17;
+	moved.y += damage * rough * 0.05;
+	return moved;
+}
 
 void vertex() {
 	part = COLOR.a;
 	paint = COLOR.rgb;
-	chance = INSTANCE_CUSTOM.w;
 	int bits = int(INSTANCE_CUSTOM.z + 0.5);
+	chance = float(bits >> 4) / 4096.0;
+	int code = int(INSTANCE_CUSTOM.w + 0.5);
+	corners = vec4(patch_at(code, 0), patch_at(code, 2), patch_at(code, 6), patch_at(code, 4));
+	nose = patch_at(code, 1);
+	hurt = 0.0;
 	lamps = vec4(float(bits & 1), float((bits >> 1) & 1), float((bits >> 2) & 1), float((bits >> 3) & 1));
 	mark = vec3(UV.x, UV2);
 	at = VERTEX;
@@ -55,6 +112,8 @@ void vertex() {
 		mat2 steer = mat2(vec2(cos(turn), -sin(turn)), vec2(sin(turn), cos(turn)));
 		VERTEX.xz = steer * flat_place + vec2(middle, mark.y);
 		NORMAL.xz = steer * NORMAL.xz;
+	} else if (code > 0) {
+		VERTEX = crush(VERTEX, code, hurt);
 	}
 }
 
@@ -69,6 +128,16 @@ float slab(vec2 p, vec2 size, float r) {
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+// Noise without edges, 0..1.
+float cloud(vec2 p) {
+	vec2 cell = floor(p);
+	vec2 f = p - cell;
+	f = f * f * (3.0 - 2.0 * f);
+	float low = mix(hash(cell), hash(cell + vec2(1.0, 0.0)), f.x);
+	float high = mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), f.x);
+	return mix(low, high, f.y);
 }
 
 // The lit inside of a bus through its side: seats, bars and heads.
@@ -92,6 +161,9 @@ void fragment() {
 	float rough = 0.3;
 	float metal = 0.12;
 	vec3 glow = vec3(0.0);
+	// A lamp goes with its corner.
+	vec4 alive = 1.0 - step(0.4, corners);
+	float broken = 0.0;
 
 	if (part > 0.5 && part < 0.7) {
 		float r = length(at.yz) / mark.x;
@@ -244,10 +316,11 @@ void fragment() {
 			rough = mix(rough, 0.12, on);
 			metal = mix(metal, 0.7, on);
 			// Bright from ahead, dim from beside: the beam points forward.
-			glow += vec3(1.0, 0.86, 0.66) * on * lamps.x * (0.35 + core * mix(1.0, 13.0, facing * facing * facing)) * mix(0.5, 1.0, night);
+			broken = max(on, 0.0) * (1.0 - (at.x < 0.0 ? alive.x : alive.y));
+			glow += vec3(1.0, 0.86, 0.66) * on * lamps.x * (at.x < 0.0 ? alive.x : alive.y) * (0.35 + core * mix(1.0, 13.0, facing * facing * facing)) * mix(0.5, 1.0, night);
 			float amber = cover(slab(face - vec2(head.x + head.z + 0.05, head.y), vec2(0.036, head.w), 0.015));
 			color = mix(color, vec3(0.5, 0.16, 0.01), amber);
-			glow += vec3(1.0, 0.32, 0.02) * amber * 4.0 * (at.x > 0.0 ? lamps.z : lamps.w);
+			glow += vec3(1.0, 0.32, 0.02) * amber * 4.0 * (at.x > 0.0 ? lamps.z * alive.y : lamps.w * alive.x);
 			float plate = cover(slab(vec2(at.x, at.y - (bus ? 0.55 : 0.42)), vec2(0.2, 0.062), 0.008));
 			color = mix(color, vec3(0.36), plate);
 		} else if (!cap && at.z > ends.y - 0.4 || cap) {
@@ -261,8 +334,10 @@ void fragment() {
 			vec3 tint = mix(red, mix(vec3(0.5), vec3(0.5, 0.16, 0.01), outer), third);
 			color = mix(color, tint * (0.7 + 0.3 * step(0.5, fract(at.y * 60.0))), lens);
 			rough = mix(rough, 0.2, lens);
-			glow += vec3(1.0, 0.03, 0.012) * lens * (1.0 - third) * (0.55 * lamps.x * night + 4.6 * lamps.y);
-			glow += vec3(1.0, 0.32, 0.02) * lens * third * outer * 4.0 * (at.x > 0.0 ? lamps.z : lamps.w);
+			float works = at.x < 0.0 ? alive.z : alive.w;
+			broken = lens * (1.0 - works);
+			glow += vec3(1.0, 0.03, 0.012) * lens * (1.0 - third) * (0.55 * lamps.x * night + 4.6 * lamps.y) * works;
+			glow += vec3(1.0, 0.32, 0.02) * lens * third * outer * 4.0 * (at.x > 0.0 ? lamps.z : lamps.w) * works;
 			float high = cover(slab(vec2(at.x, at.y - glass.z - 0.03), vec2(0.13, 0.012), 0.004));
 			glow += vec3(1.0, 0.03, 0.012) * high * 4.0 * lamps.y * step(chance, 0.6) * (bus ? 0.0 : 1.0);
 			float plate = cover(slab(vec2(at.x, at.y - (bus ? 0.8 : (style == 3 ? 0.46 : 0.70))), vec2(0.2, 0.062), 0.008));
@@ -278,6 +353,43 @@ void fragment() {
 		float dirt = (1.0 - smoothstep(0.2, 0.75, at.y)) * (0.25 + 0.45 * chance) * (1.0 - windows);
 		color = mix(color, vec3(0.045, 0.04, 0.034), dirt * 0.7);
 		rough = mix(rough, 0.75, dirt * (1.0 - 0.6 * wet));
+		color = mix(color, vec3(0.02), broken * 0.85);
+		rough = mix(rough, 0.7, broken);
+		if (hurt > 0.02) {
+			// Paint scraped off in streaks along the car, more on the edges.
+			vec2 grain = (side > half_width * 0.6 && !cap ? at.zy : at.xy) + chance * 9.0;
+			float where = cloud(grain * vec2(3.1, 4.3));
+			float streak = cloud(grain * vec2(6.0, 62.0)) * 0.6 + cloud(grain * vec2(31.0, 47.0)) * 0.4;
+			float gone = smoothstep(0.05, 0.16, hurt * 0.66 - 0.42 * where - 0.45 * streak + 0.1);
+			gone *= (1.0 - windows) * (1.0 - trim);
+			color = mix(color, vec3(0.2, 0.195, 0.19), gone * 0.8);
+			rough = mix(rough, 0.45, gone);
+			metal = mix(metal, 0.75, gone);
+			color *= 1.0 - 0.35 * hurt * (1.0 - windows);
+			// Folded sheet has flat faces.
+			vec3 facet = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+			facet *= dot(facet, VIEW) < 0.0 ? -1.0 : 1.0;
+			NORMAL = normalize(mix(NORMAL, facet, min(hurt * 1.6, 0.9) * (1.0 - windows)));
+		}
+		// The windscreen crazes when the nose is gone, side glass with its door.
+		float hit = max(hurt, at.z < 0.5 * (cabin.y + cabin.z) && mark.x > 1.0 ? nose * 0.9 : 0.0);
+		if (!bus && windows > 0.0 && hit > 0.35) {
+			vec2 pane = (mark.x > 1.0 || cap ? at.xy : at.zy) * vec2(21.0, 27.0);
+			vec2 cell = floor(pane);
+			float nearest = 9.0;
+			float second = 9.0;
+			for (int i = 0; i < 9; i++) {
+				vec2 one = cell + vec2(float(i % 3) - 1.0, float(i / 3) - 1.0);
+				float away = length(one + vec2(hash(one), hash(one + 7.3)) - pane);
+				second = away < nearest ? nearest : min(second, away);
+				nearest = min(nearest, away);
+			}
+			// Denser around one spot; from far away it is only a haze.
+			float spread = smoothstep(0.75, 0.2, cloud(pane * 0.13 + chance * 40.0) - hit * 0.35);
+			float line = smoothstep(0.09, 0.0, second - nearest) * windows * spread * smoothstep(0.35, 0.6, hit);
+			color = mix(color, vec3(0.34, 0.37, 0.39), line * 0.5 + 0.06 * spread * windows);
+			rough = mix(rough, 0.5, line);
+		}
 	}
 	ALBEDO = color;
 	ROUGHNESS = rough;

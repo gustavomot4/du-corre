@@ -18,6 +18,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
+use crate::blow::{MOST_CONTACTS, blows};
 use crate::car_sound::SoundState;
 use crate::garage::DcGarage;
 use crate::input;
@@ -75,15 +76,8 @@ const RACE_TOP_MPS: f32 = 190.0 / 3.6;
 /// A gliding car is carried this far above its route, m.
 const GLIDE_LIFT_M: f32 = 0.05;
 
-/// Contacts of the body looked at in one step.
-const MOST_CONTACTS: i32 = 8;
-/// A push from below on the lower body is the car touching down, not a crash:
-/// this much of it upwards, below this height, m.
-const LANDING_UP: f32 = 0.7;
-const LANDING_BELOW_M: f32 = 0.5;
-/// Speed lost in a contact worth looking at, m/s. Leaning on a wall with the
-/// throttle down stays under it.
-const LIGHT_MPS: f32 = 0.12;
+/// Of each blow, what a load does not feel: scraping along a wall, m/s.
+const SCRAPE_MPS: f32 = 0.3;
 
 /// How far a wheel with its suspension ruined leans in and points out, rad.
 const BENT_CAMBER_RAD: f32 = 0.13;
@@ -132,6 +126,7 @@ pub struct DcCar {
     #[init(val = true)]
     mechanical_damage: bool,
     damage: Damage,
+    crashed_mps: f32,
     vehicle: Option<Vehicle>,
     controls: Controls,
     autopilot: Option<Autopilot>,
@@ -770,6 +765,7 @@ impl DcCar {
         let only_looks = !self.mechanical_damage;
         let mut marked = false;
         for hit in hits {
+            self.crashed_mps += (hit.speed_mps - SCRAPE_MPS).max(0.0);
             marked |= self.damage.take(hit, only_looks);
         }
         if marked {
@@ -777,35 +773,18 @@ impl DcCar {
         }
     }
 
-    /// Turns this step's contacts into blows, one for each thing touched: where
-    /// it touched and the speed it took, in the car's frame.
+    /// Lets this step's blows do their damage.
     fn feel_hits(&mut self, state: &Gd<PhysicsDirectBodyState3D>) {
-        let mass = self.base().get_mass().max(1.0);
-        let to_car = state.get_transform().affine_inverse();
-        let mut blows: Vec<(u64, Blow)> = Vec::new();
-        for i in 0..state.get_contact_count() {
-            let push = to_car.basis * state.get_contact_local_normal(i);
-            let point = to_car * state.get_contact_local_position(i);
-            let impulse = to_car.basis * state.get_contact_impulse(i);
-            let speed = impulse.dot(push) / mass;
-            let landing = push.y > LANDING_UP && point.y < LANDING_BELOW_M;
-            if landing || speed <= 0.0 {
-                continue;
-            }
-            let slide = state.get_contact_local_velocity_at_position(i)
-                - state.get_contact_collider_velocity_at_position(i);
-            let slide = to_car.basis * slide;
-            let slide = (slide - push * slide.dot(push)).length();
-            let who = state.get_contact_collider_id(i);
-            match blows.iter_mut().find(|(other, _)| *other == who) {
-                Some((_, blow)) => blow.add(point, push, speed, slide),
-                None => blows.push((who, Blow::new(point, push, speed, slide))),
-            }
-        }
-        let hits: Vec<Hit> = blows
+        let mass = self.base().get_mass();
+        let hits: Vec<Hit> = blows(state, mass)
             .iter()
-            .filter(|(_, blow)| blow.speed > LIGHT_MPS)
-            .map(|(_, blow)| blow.hit())
+            .map(|blow| Hit {
+                point: to_core(blow.middle()),
+                half: to_core((blow.high - blow.low) * 0.5),
+                push: to_core(blow.push),
+                speed_mps: blow.speed,
+                scrape_mps: blow.slide,
+            })
             .collect();
         if !hits.is_empty() {
             self.bear(&hits);
@@ -869,6 +848,11 @@ impl DcCar {
     pub fn ride(&self) -> (f32, f32) {
         let a = self.feel.smooth;
         (a.x.hypot(a.z), self.feel.jolt)
+    }
+
+    /// Speed all the crashes so far took from the car, m/s.
+    pub fn crashed_mps(&self) -> f32 {
+        self.crashed_mps
     }
 
     fn drive_along(&mut self, points: &PackedVector3Array, closed: bool, plan: SpeedPlan) -> bool {
@@ -1069,46 +1053,6 @@ fn voice_of(spec: &VehicleSpec, exhaust: f32) -> EngineVoice {
         cylinders: 4,
         character: exhaust,
         seed: 0,
-    }
-}
-
-/// The contacts with one thing in one step, added up.
-struct Blow {
-    low: Vector3,
-    high: Vector3,
-    /// Direction times speed lost.
-    push: Vector3,
-    speed: f32,
-    slide: f32,
-}
-
-impl Blow {
-    fn new(point: Vector3, push: Vector3, speed: f32, slide: f32) -> Self {
-        Self {
-            low: point,
-            high: point,
-            push: push * speed,
-            speed,
-            slide,
-        }
-    }
-
-    fn add(&mut self, point: Vector3, push: Vector3, speed: f32, slide: f32) {
-        self.low = self.low.coord_min(point);
-        self.high = self.high.coord_max(point);
-        self.push += push * speed;
-        self.speed += speed;
-        self.slide = self.slide.max(slide);
-    }
-
-    fn hit(&self) -> Hit {
-        Hit {
-            point: to_core((self.low + self.high) * 0.5),
-            half: to_core((self.high - self.low) * 0.5),
-            push: to_core(self.push.normalized_or_zero()),
-            speed_mps: self.speed,
-            scrape_mps: self.slide,
-        }
     }
 }
 

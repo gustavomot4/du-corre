@@ -1,7 +1,7 @@
 // What the lamps of a car of the traffic do around it, on flat sheets: the
 // shadow below, the pool of its headlights, the glare of each lamp in the air
-// and, when wet, the streaks they draw on the road towards whoever looks. Real lights for all of them would cost
-// more than the whole street.
+// and, when wet, the streaks they draw on the road towards whoever looks. Real
+// lights for all of them would cost more than the whole street.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, shadows_disabled, fog_disabled;
 
@@ -23,6 +23,9 @@ void vertex() {
 	int bits = int(INSTANCE_CUSTOM.z + 0.5);
 	float lit = float(bits & 1) * night;
 	float braking = float((bits >> 1) & 1);
+	// A lamp is dead when the dent of its corner is deep; see traffic_car.
+	int dents = int(INSTANCE_CUSTOM.w + 0.5);
+	vec4 alive = vec4(lessThan(vec4(float(dents & 7), float((dents >> 6) & 7), float((dents >> 18) & 7), float((dents >> 12) & 7)), vec4(2.8)));
 	// The instance is stretched to the size of the car.
 	vec2 size = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[2].xyz));
 	vec3 right = MODEL_MATRIX[0].xyz / size.x;
@@ -31,6 +34,8 @@ void vertex() {
 	vec3 middle = MODEL_MATRIX[3].xyz;
 	vec3 spot;
 	float rear = step(0.6, what);
+	vec2 pair = rear > 0.5 ? alive.zw : alive.xy;
+	float works = COLOR.g < 0.5 ? pair.x : pair.y;
 	float height = size.x > 2.2 ? 0.75 : (rear > 0.5 ? 0.76 : 0.60);
 	if (COLOR.b > 0.5) {
 		// Glare: always faces the eye and never gets smaller than a few pixels.
@@ -43,12 +48,12 @@ void vertex() {
 		float wide = (rear > 0.5 ? 0.16 : 0.24) + away * 0.0055;
 		spot = lamp + to_eye * 0.25 + (across * (UV.x - 0.5) + above * (UV.y - 0.5)) * 2.0 * wide;
 		float facing = dot(to_eye, back) * (rear * 2.0 - 1.0);
-		power = smoothstep(0.15, 1.0, facing) * (rear > 0.5 ? 0.30 * lit + 0.7 * braking : 1.7 * lit * mix(0.3, 1.0, facing * facing * facing));
+		power = smoothstep(0.15, 1.0, facing) * (rear > 0.5 ? 0.30 * lit + 0.7 * braking : 1.7 * lit * mix(0.3, 1.0, facing * facing * facing)) * works;
 	} else if (what < 0.1) {
 		power = 1.0;
 		spot = middle + right * (UV.x - 0.5) * (size.x + 0.7) + back * (UV.y - 0.5) * (size.y + 0.7) + up * 0.02;
 	} else if (what < 0.4) {
-		power = lit;
+		power = lit * 0.5 * (alive.x + alive.y);
 		spot = middle + right * (UV.x - 0.5) * POOL_WIDTH - back * (size.y * 0.5 + (1.0 - UV.y) * POOL_LENGTH) + up * 0.05;
 	} else {
 		vec3 lamp = middle + right * (COLOR.g - 0.5) * size.x * 0.68 + back * (rear - 0.5) * size.y;
@@ -65,7 +70,7 @@ void vertex() {
 		spot = lamp + toward * UV.y * reach + across * (UV.x - 0.5) * 2.0 * wide + up * 0.045;
 		float facing = dot(toward, back) * (rear * 2.0 - 1.0);
 		power = smoothstep(0.1, 0.8, facing) * wet * lit * (rear > 0.5 ? 0.16 + braking * 0.75 : 0.95);
-		power *= 1.0 - smoothstep(70.0, 120.0, away);
+		power *= works * (1.0 - smoothstep(70.0, 120.0, away));
 	}
 	if (power < 0.004) {
 		spot = middle;

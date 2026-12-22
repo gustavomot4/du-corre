@@ -3,6 +3,7 @@
 //! This is the only crate that knows about Godot. It converts engine types to
 //! core types and back, and keeps game logic out of the engine side.
 
+mod blow;
 mod bodywork;
 mod car;
 mod car_sound;

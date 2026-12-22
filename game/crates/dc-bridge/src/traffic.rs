@@ -12,6 +12,7 @@ use std::thread::JoinHandle;
 
 use dc_traffic::{
     Body, CarView, CrowdSettings, Doing, KINDS, Light, People, Pose, Settings, Spots, Traffic,
+    Wreck,
 };
 use dc_world::{Block, Manifest, StreetGraph, WalkMap};
 use godot::classes::multi_mesh::TransformFormat;
@@ -19,11 +20,12 @@ use godot::classes::node::PhysicsInterpolationMode;
 use godot::classes::rigid_body_3d::FreezeMode;
 use godot::classes::{
     CollisionShape3D, ConvexPolygonShape3D, INode3D, Mesh, MultiMesh, MultiMeshInstance3D, Node3D,
-    PhysicsMaterial, PhysicsRayQueryParameters3D, ProjectSettings, RigidBody3D,
+    PhysicsMaterial, PhysicsRayQueryParameters3D, PhysicsServer3D, ProjectSettings, RigidBody3D,
     geometry_instance_3d::ShadowCastingSetting,
 };
 use godot::prelude::*;
 
+use crate::blow::{MOST_CONTACTS_LYING, blows};
 use crate::crowd::Crowd;
 
 /// The layer of the ground, and the one of other cars and of posts: wheels must
@@ -42,12 +44,28 @@ const PARKED_REACH_M: f32 = 170.0;
 /// Cars this close stand on the ground as it really is, m.
 const LEVEL_REACH_M: f32 = 95.0;
 const HONK_AFTER_S: f32 = 3.5;
+/// A bus is stronger than a car, but not by as much as it is heavier, kg.
+const STIFF_AS_KG: f32 = 1500.0;
+/// Blow that people on the sidewalk hear, m/s, and how long until the next one
+/// is news again, s.
+const LOUD_MPS: f32 = 1.0;
+const NEWS_S: f32 = 0.8;
+/// Part of the parked cars with an alarm, and how long it goes on, s.
+const ALARMED: u32 = 45;
+const ALARM_S: f32 = 14.0;
+/// After a crash a driver takes this long to pull themselves together, s, and
+/// needs this much room to the player, m.
+const DAZED_S: f32 = 2.2;
+const ROOM_M: f32 = 0.5;
 
-/// Bits of the third custom value, read by `traffic_car.gdshader`.
+/// Bits of the third custom value, read by `traffic_car.gdshader`. Above them
+/// comes the car's own random share.
 const LIT: u32 = 1;
 const BRAKING: u32 = 2;
 const BLINK_RIGHT: u32 = 4;
 const BLINK_LEFT: u32 = 8;
+const SHARE_SHIFT: u32 = 4;
+const SHARE_STEPS: u32 = 0xFFF;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Key {
@@ -61,6 +79,16 @@ struct Solid {
     held: Option<(Key, usize)>,
     /// Physics has it.
     loose: bool,
+}
+
+/// A car that was hit, until it leaves.
+#[derive(Default)]
+struct Hurt {
+    wreck: Wreck,
+    /// Until its driver leans on the horn, s.
+    honk_in: Option<f32>,
+    /// How long its alarm still goes on, s.
+    alarm_s: f32,
 }
 
 /// The thread that reads the map, and where its result arrives.
@@ -81,6 +109,8 @@ struct Drawn {
     rolled: f32,
     steer: f32,
     lights: u32,
+    /// `Wreck::code`.
+    wreck: u32,
 }
 
 /// Fills the streets around the player with cars, moving and parked.
@@ -126,6 +156,11 @@ pub struct DcTraffic {
     parked: Vec<u32>,
     parked_at: Option<Vector3>,
     honked: HashMap<u32, f32>,
+    /// Physics time since the cars last drove, which happens once per frame, s.
+    ahead_s: f32,
+    hurt: HashMap<Key, Hurt>,
+    /// Since the last crash people heard, s.
+    quiet_s: f32,
     ticks: u32,
     base: Base<Node3D>,
 }
@@ -149,12 +184,14 @@ impl INode3D for DcTraffic {
         if let Some(crowd) = &mut self.crowd {
             let clock = streets.traffic.clock();
             let cars = streets.traffic.cars().collect();
-            crowd.update(delta as f32, clock, &around, cars);
+            crowd.update(delta as f32, clock, &around, &sliding(&self.solids), cars);
             let afoot = crowd.people.people().filter(|p| p.crossing);
             streets.traffic.watch_out_for(afoot.map(|p| p.at));
         }
         streets.traffic.update(delta as f32, &around);
+        self.ahead_s = 0.0;
         self.complain(delta as f32);
+        self.react(delta as f32);
         self.draw();
     }
 
@@ -171,9 +208,11 @@ impl INode3D for DcTraffic {
             if self.solid {
                 self.hand_out_bodies(player.get_global_position());
             }
+            self.drive_on(&player);
         }
-        self.move_bodies();
+        self.move_bodies(delta as f32);
         self.feel_contacts(&player, delta as f32);
+        self.take_blows();
     }
 
     fn exit_tree(&mut self) {
@@ -189,6 +228,10 @@ impl DcTraffic {
     /// Somebody lost their patience with the player.
     #[signal]
     fn honked(position: Vector3, style: i32);
+
+    /// A parked car was hit and lets everybody know, for `seconds`.
+    #[signal]
+    fn alarmed(position: Vector3, style: i32, seconds: f64);
 
     /// Starts reading the streets of a map folder, the same one as `DcWorld`'s.
     /// Cars appear when it is done.
@@ -239,7 +282,20 @@ impl DcTraffic {
             solid.release();
         }
         self.level.clear();
+        self.hurt.clear();
         self.parked_at = None;
+    }
+
+    /// Something crashed at `position`: whoever is on foot around it looks.
+    #[func]
+    fn startle(&mut self, position: Vector3) {
+        if self.quiet_s < NEWS_S {
+            return;
+        }
+        self.quiet_s = 0.0;
+        if let Some(crowd) = &mut self.crowd {
+            crowd.people.startle(point(position));
+        }
     }
 
     /// Closes the streets to moving cars, as for a race, or opens them again.
@@ -285,8 +341,9 @@ impl DcTraffic {
             .collect()
     }
 
-    /// The cars being driven: `{position: Vector3, speed: float, kind: int,
-    /// loose: bool}`, nearest first, at most `count`.
+    /// The cars being driven: `{id: int, position: Vector3, speed: float,
+    /// kind: int, loose: bool, damage: float}`, nearest first, at most `count`. `damage` is
+    /// how deep the worst dent is, 0..1.
     #[func]
     fn nearest(&self, position: Vector3, count: i32) -> Array<VarDictionary> {
         let Some(streets) = &self.streets else {
@@ -302,10 +359,15 @@ impl DcTraffic {
             .take(count.max(0) as usize)
             .map(|(_, car)| {
                 vdict! {
+                    "id" => i64::from(car.id),
                     "position" => vector(car.pose.middle()),
                     "speed" => car.speed,
                     "kind" => car.kind as i32,
                     "loose" => car.doing == Doing::Loose,
+                    "damage" => self
+                        .hurt
+                        .get(&Key::Moving(car.id))
+                        .map_or(0.0, |h| h.wreck.worst()),
                 }
             })
             .collect()
@@ -316,6 +378,31 @@ impl DcTraffic {
         self.streets
             .as_ref()
             .map_or(0, |s| s.traffic.cars().count() as i32)
+    }
+
+    /// Where the engine was on the nearest cars that will not run again, at most
+    /// `count` of them.
+    #[func]
+    fn dead_noses(&self, position: Vector3, count: i32) -> PackedVector3Array {
+        let mut noses: Vec<(f32, Vector3)> = self
+            .solids
+            .iter()
+            .filter(|s| s.loose)
+            .filter_map(|solid| {
+                let (key, kind) = solid.held?;
+                let hurt = self.hurt.get(&key)?;
+                if hurt.wreck.drives() {
+                    return None;
+                }
+                let ahead = KINDS[kind].axles_m * 0.5 + KINDS[kind].nose_m * 0.5;
+                let nose = Vector3::new(0.0, 0.8, -ahead);
+                let at = solid.body.get_global_transform() * nose;
+                Some((at.distance_to(position), at))
+            })
+            .collect();
+        noses.sort_by(|a, b| a.0.total_cmp(&b.0));
+        noses.truncate(count.max(0) as usize);
+        noses.iter().map(|(_, at)| *at).collect()
     }
 
     /// The people around: `{position: Vector3, speed: float, doing: String,
@@ -394,6 +481,7 @@ impl DcTraffic {
             body.set_collision_layer(0);
             body.set_collision_mask(0);
             body.set_physics_material_override(&rubber);
+            body.set_max_contacts_reported(MOST_CONTACTS_LYING);
             body.set_physics_interpolation_mode(PhysicsInterpolationMode::ON);
             body.set_position(Vector3::new(0.0, -500.0, 0.0));
             let shape = CollisionShape3D::new_alloc();
@@ -430,6 +518,7 @@ impl DcTraffic {
                 loose.insert(key, solid.body.get_global_transform_interpolated());
             }
         }
+        let wreck = |key: &Key| self.hurt.get(key).map_or(0, |h| h.wreck.code());
         let mut all: Vec<Drawn> = Vec::with_capacity(200);
         for car in streets.traffic.cars() {
             let key = Key::Moving(car.id);
@@ -460,6 +549,7 @@ impl DcTraffic {
                 rolled: car.driven_m,
                 steer: car.steer,
                 lights,
+                wreck: wreck(&key),
             });
         }
         for index in &self.parked {
@@ -475,11 +565,14 @@ impl DcTraffic {
                     style,
                     rolled: 0.0,
                     steer: 0.0,
-                    lights: if loose.contains_key(&key) && now.fract() < 0.5 {
+                    lights: if self.hurt.get(&key).is_some_and(|h| h.alarm_s > 0.0)
+                        && now.fract() < 0.5
+                    {
                         BLINK_LEFT | BLINK_RIGHT
                     } else {
                         0
                     },
+                    wreck: wreck(&key),
                 });
             }
         }
@@ -607,6 +700,11 @@ impl DcTraffic {
                 solid.release();
             }
         }
+        // A parked car goes back to its place in one piece.
+        self.hurt.retain(|key, _| match key {
+            Key::Moving(id) => alive.contains(id),
+            Key::Parked(_) => held.contains(key),
+        });
         let mut free = self.solids.iter_mut().filter(|s| s.held.is_none());
         for (_, key, kind) in wanted.into_iter().filter(|w| !held.contains(&w.1)) {
             let Some(solid) = free.next() else {
@@ -626,7 +724,10 @@ impl DcTraffic {
         }
     }
 
-    fn move_bodies(&mut self) {
+    /// Puts the held bodies where their cars will be at the end of this step.
+    fn move_bodies(&mut self, delta: f32) {
+        self.ahead_s += delta;
+        let ahead_s = self.ahead_s.min(0.1);
         let Some(streets) = &mut self.streets else {
             return;
         };
@@ -645,7 +746,8 @@ impl DcTraffic {
                 let speed = solid.body.get_linear_velocity().length();
                 streets.traffic.place(id, pose, speed);
             } else if let Some(car) = poses.get(&id) {
-                let at = stand(&car.pose, self.level.get(&Key::Moving(id)));
+                let mut at = stand(&car.pose, self.level.get(&Key::Moving(id)));
+                at.origin -= at.basis.col_c() * (car.speed * ahead_s);
                 solid.body.set_global_transform(at);
             }
         }
@@ -656,18 +758,21 @@ impl DcTraffic {
         let Some(streets) = &mut self.streets else {
             return;
         };
-        let car = player.get_global_transform();
+        // The held ones already are where this step ends, so everybody else has
+        // to be looked at there too: a car let go one step late has been a wall.
+        let soon = |body: &Gd<RigidBody3D>| {
+            let mut at = body.get_global_transform();
+            at.origin += body.get_linear_velocity() * delta;
+            at
+        };
         let mut movers = vec![(
-            Footprint::new(&car, 1.95, 1.95, 0.83),
+            Footprint::new(&soon(player), 2.05, 1.95, 0.83),
             player.get_linear_velocity(),
         )];
         for solid in self.solids.iter().filter(|s| s.loose) {
             let velocity = solid.body.get_linear_velocity();
             if let Some((_, kind)) = solid.held.filter(|_| velocity.length() > 1.5) {
-                movers.push((
-                    footprint(&solid.body.get_global_transform(), kind),
-                    velocity,
-                ));
+                movers.push((footprint(&soon(&solid.body), kind), velocity));
             }
         }
         let speeds: HashMap<u32, f32> = streets.traffic.cars().map(|c| (c.id, c.speed)).collect();
@@ -683,18 +788,127 @@ impl DcTraffic {
             let velocity = -at.basis.col_c() * speed;
             let own = footprint(&at, kind);
             let hit = movers.iter().any(|(other, theirs)| {
-                let margin = 0.04 + (*theirs - velocity).length() * delta * 1.6;
+                let margin = 0.06 + (*theirs - velocity).length() * delta * 1.2;
                 own.touches(other, margin)
             });
             if hit {
                 solid.loose = true;
                 solid.body.set_freeze_enabled(false);
+                let mut start = at;
+                start.origin -= velocity * delta;
+                solid.body.set_global_transform(start);
                 solid.body.set_linear_velocity(velocity);
                 solid.body.set_angular_velocity(Vector3::ZERO);
                 if let Key::Moving(id) = key {
                     streets.traffic.loosen(id);
                 }
             }
+        }
+    }
+
+    /// What the cars physics has ran into.
+    fn take_blows(&mut self) {
+        let mut server = PhysicsServer3D::singleton();
+        let mut loudest: Option<(f32, Vector3)> = None;
+        let mut alarms = Vec::new();
+        for solid in self.solids.iter().filter(|s| s.loose) {
+            let Some((key, kind)) = solid.held else {
+                continue;
+            };
+            let Some(state) = server.body_get_direct_state(solid.body.get_rid()) else {
+                continue;
+            };
+            let mass = KINDS[kind].mass_kg.min(STIFF_AS_KG);
+            for blow in blows(&state, mass) {
+                let hurt = self.hurt.entry(key).or_default();
+                let middle = blow.middle();
+                let marked =
+                    hurt.wreck
+                        .take(&KINDS[kind], point(middle), point(blow.push), blow.speed);
+                let at = state.get_transform() * middle;
+                if blow.speed > LOUD_MPS && loudest.is_none_or(|(speed, _)| blow.speed > speed) {
+                    loudest = Some((blow.speed, at));
+                }
+                if !marked {
+                    continue;
+                }
+                match key {
+                    Key::Moving(id) if hurt.honk_in.is_none() => {
+                        hurt.honk_in = Some(0.5 + (id % 8) as f32 * 0.12);
+                    }
+                    Key::Parked(index) if hurt.alarm_s <= 0.0 => {
+                        let style = scramble(index) >> 9;
+                        if style % 100 < ALARMED {
+                            hurt.alarm_s = ALARM_S;
+                            alarms.push((at, (style & 0xFFFF) as i32));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if let Some((_, at)) = loudest {
+            self.startle(at);
+        }
+        for (at, style) in alarms {
+            self.signals().alarmed().emit(at, style, f64::from(ALARM_S));
+        }
+    }
+
+    /// Drivers whose car still runs go back to their lane.
+    fn drive_on(&mut self, player: &Gd<RigidBody3D>) {
+        let Some(streets) = &mut self.streets else {
+            return;
+        };
+        let ready: HashMap<u32, f32> = streets
+            .traffic
+            .cars()
+            .filter(|c| c.doing == Doing::Loose)
+            .map(|c| (c.id, c.still_s - (c.style % 40) as f32 * 0.07))
+            .collect();
+        let player = Footprint::new(&player.get_global_transform(), 1.95, 1.95, 0.83);
+        for solid in self.solids.iter_mut().filter(|s| s.loose) {
+            let Some((Key::Moving(id), kind)) = solid.held else {
+                continue;
+            };
+            let key = Key::Moving(id);
+            let at = solid.body.get_global_transform();
+            let able = ready.get(&id).is_some_and(|still| *still > DAZED_S)
+                && at.basis.col_b().y > 0.96
+                && self.hurt.get(&key).is_none_or(|h| h.wreck.drives())
+                && !footprint(&at, kind).touches(&player, ROOM_M);
+            if able && let Some(above) = streets.traffic.rejoin(id) {
+                solid.loose = false;
+                solid.body.set_freeze_enabled(true);
+                self.level.insert(key, [above, 0.0]);
+                if let Some(hurt) = self.hurt.get_mut(&key) {
+                    // Ready to complain about the next one.
+                    hurt.honk_in = None;
+                }
+            }
+        }
+    }
+
+    /// Horns and alarms of the cars that were hit.
+    fn react(&mut self, delta: f32) {
+        self.quiet_s += delta;
+        let Some(streets) = &self.streets else {
+            return;
+        };
+        let mut honks = Vec::new();
+        for (key, hurt) in &mut self.hurt {
+            hurt.alarm_s = (hurt.alarm_s - delta).max(0.0);
+            let (Key::Moving(id), Some(left)) = (key, &mut hurt.honk_in) else {
+                continue;
+            };
+            let due = *left > 0.0 && *left <= delta;
+            *left -= delta;
+            if due && let Some(car) = streets.traffic.cars().find(|c| c.id == *id) {
+                honks.push((vector(car.pose.front), (car.style & 0xFFFF) as i32));
+            }
+        }
+        for (at, style) in honks {
+            self.signals().honked().emit(at, style);
         }
     }
 
@@ -766,6 +980,26 @@ fn read_streets(
     })
 }
 
+/// The cars physics has, for those on foot to mind: heading where they slide.
+fn sliding(solids: &[Solid]) -> Vec<Body> {
+    solids
+        .iter()
+        .filter(|s| s.loose)
+        .map(|s| {
+            let velocity = s.body.get_linear_velocity();
+            let ahead = -s.body.get_global_transform().basis.col_c();
+            let speed = velocity.x.hypot(velocity.z);
+            let way = if speed > 1.0 { velocity } else { ahead };
+            let size = way.x.hypot(way.z).max(1e-3);
+            Body {
+                at: point(s.body.get_global_position()),
+                heading: [way.x / size, way.z / size],
+                speed,
+            }
+        })
+        .collect()
+}
+
 fn vector([x, y, z]: [f32; 3]) -> Vector3 {
     Vector3::new(x, y, z)
 }
@@ -810,8 +1044,8 @@ fn write(buffer: &mut Vec<f32>, car: &Drawn, at: Transform3D) {
     buffer.extend([
         car.rolled,
         car.steer,
-        car.lights as f32,
-        (car.style >> 8 & 0xFFF) as f32 / 4096.0,
+        (car.lights | (car.style >> 8 & SHARE_STEPS) << SHARE_SHIFT) as f32,
+        car.wreck as f32,
     ]);
 }
 

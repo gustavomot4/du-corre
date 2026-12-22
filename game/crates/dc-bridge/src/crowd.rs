@@ -32,13 +32,20 @@ impl Crowd {
         (Self { people, drawer }, node)
     }
 
-    pub fn update(&mut self, delta: f32, clock: f64, player: &Body, cars: Vec<CarView>) {
+    pub fn update(
+        &mut self,
+        delta: f32,
+        clock: f64,
+        player: &Body,
+        loose: &[Body],
+        cars: Vec<CarView>,
+    ) {
         let near = |c: &CarView| {
             let [x, _, z] = c.pose.front;
             (x - player.at[0]).hypot(z - player.at[2]) < CARS_REACH_M * 2.0
         };
         let cars: Vec<CarView> = cars.into_iter().filter(near).collect();
-        self.people.update(delta, clock, player, &cars);
+        self.people.update(delta, clock, player, loose, &cars);
     }
 
     /// Writes whoever `seen` says is in the picture.

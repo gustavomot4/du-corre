@@ -26,6 +26,12 @@ const RUN: f32 = 5.6;
 const LEAP_M: f32 = 2.8;
 /// Half the size of the player's car, with shoulder room, m.
 const CAR_HALF: [f32; 2] = [2.35, 1.25];
+/// A crash turns heads up to here, m, and scares whoever is this close.
+const HEARD_M: f32 = 32.0;
+const SCARED_M: f32 = 13.0;
+/// Of those, this many stay to film it, and for how long, s.
+const FILMING: f32 = 0.4;
+const FILMING_S: [f32; 2] = [7.0, 18.0];
 
 #[derive(Debug, Clone, Copy)]
 pub struct CrowdSettings {
@@ -127,6 +133,8 @@ struct Person {
     rest_s: f32,
     waited_s: f32,
     fear_s: f32,
+    /// What they look at while standing still.
+    watching: Option<Point>,
 }
 
 /// Where one end of a crossing leads.
@@ -322,26 +330,57 @@ impl People {
     }
 
     /// `clock` is the one of the traffic lights.
-    pub fn update(&mut self, dt: f32, clock: f64, player: &Body, cars: &[CarView]) {
+    /// Something crashed at `at`: those close to it freeze, others look, and
+    /// some take the phone out. Nobody stops in the middle of a crossing.
+    pub fn startle(&mut self, at: Point) {
+        for person in &mut self.people {
+            let away = distance(person.at, at);
+            let busy = matches!(person.leg, Leg::Straight { on_road: true, .. });
+            if away > HEARD_M || busy {
+                continue;
+            }
+            person.watching = Some(at);
+            if away < SCARED_M {
+                person.fear_s = person.fear_s.max(FEAR_S);
+            }
+            let stay = if self.chance.share() < FILMING {
+                self.chance.between(FILMING_S[0], FILMING_S[1])
+            } else {
+                self.chance.between(0.8, 3.0)
+            };
+            person.rest_s = person.rest_s.max(stay);
+        }
+    }
+
+    /// `loose` are the cars physics has, each heading where it slides.
+    pub fn update(&mut self, dt: f32, clock: f64, player: &Body, loose: &[Body], cars: &[CarView]) {
         let dt = dt.clamp(0.0, 0.1);
         self.look_around(player);
         self.renew(player);
-        let leaders: HashMap<u32, (Leg, f32, f32)> = self
+        let leaders: HashMap<u32, _> = self
             .people
             .iter()
-            .map(|p| (p.id, (p.leg, p.rest_s, p.waited_s)))
+            .map(|p| (p.id, (p.leg, p.rest_s, p.waited_s, p.watching)))
             .collect();
         for i in 0..self.people.len() {
             let mut person = self.people[i].clone();
             match person.with.map(|id| leaders.get(&id)) {
-                Some(Some((leg, rest, waited))) if person.fear_s <= 0.0 => {
-                    (person.leg, person.rest_s, person.waited_s) = (*leg, *rest, *waited);
+                Some(Some((leg, rest, waited, watching))) if person.fear_s <= 0.0 => {
+                    (person.leg, person.rest_s) = (*leg, *rest);
+                    (person.waited_s, person.watching) = (*waited, *watching);
                 }
                 Some(None) => person.with = None,
                 _ => {}
             }
             self.step(&mut person, dt, clock, cars);
-            self.flee(&mut person, dt, player);
+            person.fear_s = (person.fear_s - dt).max(0.0);
+            let mut chased = flee(&mut person, dt, player);
+            for car in loose {
+                chased |= flee(&mut person, dt, car);
+            }
+            if !chased {
+                calm_down(&mut person, dt, player);
+            }
             self.people[i] = person;
         }
     }
@@ -430,6 +469,7 @@ impl People {
             rest_s: 0.0,
             waited_s: 0.0,
             fear_s: 0.0,
+            watching: None,
         });
         self.people.len() - 1
     }
@@ -513,11 +553,17 @@ impl People {
                 (from, direction(from, to))
             }
         };
+        let line_way = way;
         let waiting = matches!(person.leg, Leg::Kerb { .. });
         let goal = if still || waiting { 0.0 } else { pace };
         person.speed += (goal - person.speed) * (dt * 6.0).min(1.0);
+        if person.rest_s <= 0.0 {
+            person.watching = None;
+        }
         if person.fear_s > 0.0 {
             way = person.heading;
+        } else if let Some(spot) = person.watching {
+            way = direction(person.at, spot);
         }
         // People turn on their heels, but not in one frame.
         let turn = (dt * 7.0).min(1.0);
@@ -540,7 +586,7 @@ impl People {
             own
         };
         person.aside += (own - person.aside) * (dt * 1.4).min(1.0);
-        let side = right(way);
+        let side = right(line_way);
         let target = [
             at[0] + side[0] * person.aside + person.leap[0],
             at[1],
@@ -607,52 +653,56 @@ impl People {
                 car.speed < 0.5 || ahead < 0.0 || to[0].hypot(to[1]) > 8.0 + car.speed * needed
             })
     }
+}
 
-    /// Out of the player's way.
-    fn flee(&mut self, person: &mut Person, dt: f32, player: &Body) {
-        let to = [person.at[0] - player.at[0], person.at[2] - player.at[2]];
-        let side = right(player.heading);
-        let (along, across) = (dot(to, player.heading), dot(to, side));
-        let level = (person.at[1] - player.at[1]).abs() < 3.0;
-        let going = along * player.speed.signum();
-        let danger = level
-            && player.speed.abs() > 2.2
-            && across.abs() < 1.9
-            && going > -1.0
-            && going < player.speed.abs() * 1.25 + 2.5;
-        let away = if across == 0.0 { 1.0 } else { across.signum() };
-        if danger {
-            person.fear_s = FEAR_S;
-            person.speed = RUN;
-            person.heading = side.map(|v| v * away);
-            let far = person.leap[0].hypot(person.leap[1]);
-            if far < LEAP_M {
-                for k in 0..2 {
-                    person.leap[k] += side[k] * away * RUN * dt;
-                }
-            }
-        } else if person.fear_s > 0.0 {
-            person.fear_s -= dt;
-            person.speed = 0.0;
-            // Looks at who did that.
-            let back = to[0].hypot(to[1]).max(0.1);
-            person.heading = to.map(|v| -v / back);
-        } else {
-            let far = person.leap[0].hypot(person.leap[1]);
-            let less = (1.0 - dt * 1.1 / far.max(0.01)).max(0.0);
-            person.leap = person.leap.map(|v| v * less);
-        }
-        // Whatever happens, never inside the car.
-        let inside = level && along.abs() < CAR_HALF[0] && across.abs() < CAR_HALF[1];
-        if inside {
-            let push = (CAR_HALF[1] - across.abs()) * away;
+/// Out of the way of a car. Tells whether they had to run.
+fn flee(person: &mut Person, dt: f32, car: &Body) -> bool {
+    let to = [person.at[0] - car.at[0], person.at[2] - car.at[2]];
+    let side = right(car.heading);
+    let (along, across) = (dot(to, car.heading), dot(to, side));
+    let level = (person.at[1] - car.at[1]).abs() < 3.0;
+    let going = along * car.speed.signum();
+    let danger = level
+        && car.speed.abs() > 2.2
+        && across.abs() < 1.9
+        && going > -1.0
+        && going < car.speed.abs() * 1.25 + 2.5;
+    let away = if across == 0.0 { 1.0 } else { across.signum() };
+    if danger {
+        person.fear_s = FEAR_S;
+        person.speed = RUN;
+        person.heading = side.map(|v| v * away);
+        let far = person.leap[0].hypot(person.leap[1]);
+        if far < LEAP_M {
             for k in 0..2 {
-                person.leap[k] += side[k] * push;
-                person.at[k * 2] += side[k] * push;
+                person.leap[k] += side[k] * away * RUN * dt;
             }
-            person.fear_s = person.fear_s.max(FEAR_S * 0.5);
         }
     }
+    // Whatever happens, never inside the car.
+    let inside = level && along.abs() < CAR_HALF[0] && across.abs() < CAR_HALF[1];
+    if inside {
+        let push = (CAR_HALF[1] - across.abs()) * away;
+        for k in 0..2 {
+            person.leap[k] += side[k] * push;
+            person.at[k * 2] += side[k] * push;
+        }
+        person.fear_s = person.fear_s.max(FEAR_S * 0.5);
+    }
+    danger
+}
+
+/// Nothing coming: looks at who did that, then back to the line.
+fn calm_down(person: &mut Person, dt: f32, player: &Body) {
+    if person.fear_s > 0.0 {
+        person.speed = 0.0;
+        let culprit = person.watching.unwrap_or(player.at);
+        person.heading = direction(person.at, culprit);
+        return;
+    }
+    let far = person.leap[0].hypot(person.leap[1]);
+    let less = (1.0 - dt * 1.1 / far.max(0.01)).max(0.0);
+    person.leap = person.leap.map(|v| v * less);
 }
 
 /// Where someone arriving at `end` of a crossing goes next.
@@ -714,7 +764,7 @@ mod tests {
     fn run(people: &mut People, seconds: f32, player: &Body, mut each: impl FnMut(&People, f64)) {
         for k in 0..(seconds * 60.0) as usize {
             let clock = k as f64 / 60.0;
-            people.update(1.0 / 60.0, clock, player, &[]);
+            people.update(1.0 / 60.0, clock, player, &[], &[]);
             each(people, clock);
         }
     }
@@ -765,7 +815,7 @@ mod tests {
         let mut scared = 0;
         for k in 0..600 {
             car.at[0] += car.speed / 60.0;
-            people.update(1.0 / 60.0, f64::from(k) / 60.0, &car, &[]);
+            people.update(1.0 / 60.0, f64::from(k) / 60.0, &car, &[], &[]);
             for one in people.people() {
                 let to = [one.at[0] - car.at[0], one.at[2] - car.at[2]];
                 scared += usize::from(one.act == Act::Fleeing);
@@ -776,6 +826,46 @@ mod tests {
             }
         }
         assert!(scared > 0);
+    }
+
+    #[test]
+    fn a_crash_turns_heads_and_then_life_goes_on() {
+        let mut people = People::new(&street(None), CrowdSettings::default());
+        run(&mut people, 3.0, &PARKED, |_, _| {});
+        let spot = [0.0, 0.0, -5.0];
+        people.startle(spot);
+        run(&mut people, 1.0, &PARKED, |_, _| {});
+        let mut looking = 0;
+        for one in people.people().filter(|p| !p.crossing) {
+            if distance(one.at, spot) < SCARED_M {
+                assert!(dot(direction(one.at, spot), one.heading) > 0.9, "{one:?}");
+                assert_ne!(one.act, Act::Walking);
+                looking += 1;
+            }
+        }
+        assert!(looking > 0);
+        run(&mut people, 25.0, &PARKED, |_, _| {});
+        let walking = people.people().filter(|p| p.act == Act::Walking).count();
+        assert!(walking * 2 > people.people().count(), "{walking} walking");
+    }
+
+    #[test]
+    fn a_car_sent_sliding_does_not_run_anybody_over_either() {
+        let mut people = People::new(&street(None), CrowdSettings::default());
+        run(&mut people, 2.0, &PARKED, |_, _| {});
+        let mut car = Body {
+            at: [-60.0, 0.15, -8.0],
+            heading: [1.0, 0.0],
+            speed: 12.0,
+        };
+        for k in 0..480 {
+            car.at[0] += car.speed / 60.0;
+            people.update(1.0 / 60.0, f64::from(k) / 60.0, &PARKED, &[car], &[]);
+            for one in people.people() {
+                let to = [one.at[0] - car.at[0], one.at[2] - car.at[2]];
+                assert!(to[0].abs() > 1.95 || to[1].abs() > 0.83, "{one:?} {car:?}");
+            }
+        }
     }
 
     #[test]

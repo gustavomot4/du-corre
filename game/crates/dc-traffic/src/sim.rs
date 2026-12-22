@@ -26,6 +26,12 @@ const PASSING_M: f32 = 0.93;
 const THINK_S: f32 = 1.0 / 30.0;
 /// A stretch too short to wait in without blocking the junction behind, m.
 const STUB_M: f32 = 8.0;
+/// A driver knocked aside finds the lane again from this far, m, and turned
+/// away from it by no more than this (cosine).
+const REJOIN_M: f32 = 3.4;
+const REJOIN_ALONG: f32 = 0.55;
+/// Slower than this a loose car is standing, m/s.
+const STANDING_MPS: f32 = 0.35;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Settings {
@@ -85,6 +91,8 @@ pub struct CarView {
     pub blink: i8,
     /// How long the player has been keeping it from going on, s.
     pub held_up_s: f32,
+    /// How long it has been standing, s.
+    pub still_s: f32,
     pub doing: Doing,
 }
 
@@ -182,6 +190,13 @@ impl Car {
     fn kind(&self) -> &'static Kind {
         &KINDS[self.kind]
     }
+
+    fn pose(&self) -> Pose {
+        Pose {
+            front: self.front,
+            rear: self.rear,
+        }
+    }
 }
 
 impl Traffic {
@@ -215,16 +230,14 @@ impl Traffic {
             id: car.id,
             kind: car.kind,
             style: car.style,
-            pose: Pose {
-                front: car.front,
-                rear: car.rear,
-            },
+            pose: car.pose(),
             speed: car.speed,
             driven_m: car.driven,
             steer: car.steer,
             braking: car.doing == Doing::Driving && (car.push < -0.6 || car.speed < 0.3),
             blink: self.blink(car),
             held_up_s: car.held_up,
+            still_s: car.idle_s,
             doing: car.doing,
         })
     }
@@ -296,8 +309,63 @@ impl Traffic {
             .iter_mut()
             .find(|c| c.id == id && c.doing == Doing::Loose)
         {
+            let moved = [pose.front[0] - car.front[0], pose.front[2] - car.front[2]];
+            car.driven = (car.driven + dot(moved, pose.heading())) % 1e3;
             (car.front, car.rear, car.speed) = (pose.front, pose.rear, speed);
+            if speed > STANDING_MPS {
+                car.idle_s = 0.0;
+            }
         }
+    }
+
+    /// Lets the driver of a loose car go on, when a lane runs their way right
+    /// there and nobody is in it. Then tells how high above the lane the front
+    /// axle stood, m.
+    pub fn rejoin(&mut self, id: u32) -> Option<f32> {
+        let loose = |c: &Car| c.id == id && c.doing == Doing::Loose;
+        let i = self.cars.iter().position(loose)?;
+        let car = &self.cars[i];
+        let facing = car.pose().heading();
+        let mut best: Option<(u32, f32, f32)> = None;
+        for (index, lane) in self.net.lanes.iter().enumerate() {
+            let Some(near) = lane.line.nearest(car.front, 0.0) else {
+                continue;
+            };
+            let along = dot(lane.line.heading(near.along), facing);
+            let level = (lane.line.at(near.along)[1] - car.front[1]).abs() < 1.5;
+            let closer = best.is_none_or(|(_, _, d)| near.distance < d);
+            if level && along > REJOIN_ALONG && near.distance < REJOIN_M && closer {
+                best = Some((index as u32, near.along, near.distance));
+            }
+        }
+        let (lane, s, _) = best?;
+        let (nose, tail) = (car.kind().nose_m, car.kind().tail_m);
+        let taken = self.cars.iter().any(|c| {
+            let gap = c.s - s;
+            c.doing == Doing::Driving
+                && c.lane == lane
+                && gap < nose + c.kind().tail_m + 0.3
+                && gap > -(tail + c.kind().nose_m + 0.3 + c.speed * 1.5)
+        });
+        if taken {
+            return None;
+        }
+        let here = &self.net.lanes[lane as usize];
+        let at = here.line.at(s);
+        let side = right(here.line.heading(s));
+        let turn = here.turn;
+        let car = &mut self.cars[i];
+        car.aside = dot([car.front[0] - at[0], car.front[2] - at[2]], side);
+        (car.lane, car.s, car.speed, car.push) = (lane, s, 0.0, 0.0);
+        if turn {
+            car.claims.push(Claim {
+                turn: lane,
+                past: None,
+            });
+        }
+        (car.waiting, car.slowed, car.held_up, car.idle_s) = (0.0, 0.0, 0.0, 0.0);
+        car.doing = Doing::Driving;
+        Some(car.front[1] - at[1])
     }
 
     /// Changes how many cars there may be. Those already driving stay until
@@ -1099,6 +1167,60 @@ mod tests {
         });
         let kept = traffic.cars().find(|c| c.id == first.id);
         assert!(kept.is_some_and(|c| c.doing == Doing::Loose && c.pose == first.pose));
+    }
+
+    #[test]
+    fn a_driver_knocked_aside_goes_back_to_the_lane() {
+        let mut traffic = Traffic::new(&cross(), &[], settings(1));
+        traffic.update(0.02, &bystander());
+        let Some(first) = traffic.cars().next() else {
+            panic!("no cars");
+        };
+        let aside = right(first.pose.heading()).map(|v| v * 1.6);
+        let shoved = Pose {
+            front: [
+                first.pose.front[0] + aside[0],
+                first.pose.front[1],
+                first.pose.front[2] + aside[1],
+            ],
+            ..first.pose
+        };
+        traffic.loosen(first.id);
+        traffic.place(first.id, shoved, 0.0);
+        assert!(traffic.rejoin(first.id).is_some());
+        let mut before = traffic.cars().next().map(|c| c.pose.front);
+        let mut driven = 0.0;
+        run(&mut traffic, 6.0, &bystander(), |t| {
+            let Some(car) = t.cars().find(|c| c.id == first.id) else {
+                return;
+            };
+            let step = before.map_or(0.0, |b| distance(b, car.pose.front));
+            assert!(step < 0.4, "jumped {step:.2} m");
+            driven += step;
+            before = Some(car.pose.front);
+        });
+        assert!(driven > 5.0, "{driven:.1} m");
+        assert!(traffic.rejoin(first.id).is_none(), "it is driving already");
+    }
+
+    #[test]
+    fn a_wreck_far_from_any_lane_stays_a_wreck() {
+        let mut traffic = Traffic::new(&cross(), &[], settings(1));
+        traffic.update(0.02, &bystander());
+        let Some(first) = traffic.cars().next() else {
+            panic!("no cars");
+        };
+        traffic.loosen(first.id);
+        let away = |p: Point| [p[0] + 30.0, p[1], p[2] + 30.0];
+        let pose = Pose {
+            front: away(first.pose.front),
+            rear: away(first.pose.rear),
+        };
+        traffic.place(first.id, pose, 0.0);
+        assert!(traffic.rejoin(first.id).is_none());
+        run(&mut traffic, 3.0, &bystander(), |_| {});
+        let still = traffic.cars().find(|c| c.id == first.id);
+        assert!(still.is_some_and(|c| c.still_s > 2.5 && c.doing == Doing::Loose));
     }
 
     #[test]

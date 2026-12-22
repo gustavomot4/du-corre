@@ -13,6 +13,7 @@
 [ext_resource type="Script" path="res://cars/player_car.gd" id="11_player"]
 [ext_resource type="Script" path="res://career/city_career.gd" id="12_career"]
 [ext_resource type="Script" path="res://world/debris.gd" id="13_debris"]
+[ext_resource type="Script" path="res://world/wreck_steam.gd" id="15_steam"]
 
 [sub_resource type="ShaderMaterial" id="Mat_sky"]
 shader = ExtResource("9_sky")
@@ -57,6 +58,10 @@ script = ExtResource("13_debris")
 world_path = NodePath("../World")
 
 [node name="Traffic" type="DcTraffic" parent="."]
+
+[node name="WreckSteam" type="Node3D" parent="."]
+script = ExtResource("15_steam")
+traffic_path = NodePath("../Traffic")
 
 [node name="TrafficSound" type="Node3D" parent="."]
 script = ExtResource("10_sound")
