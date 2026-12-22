@@ -18,9 +18,10 @@ uniform float wetness = 0.0;
 uniform float window_power = 1.0;
 uniform sampler2D lamp_map : filter_linear, repeat_disable, hint_default_black;
 uniform vec4 lamp_area = vec4(0.0, 0.0, 1.0, 1.0);
-uniform vec3 led_color : source_color = vec3(0.80, 0.89, 1.0);
-uniform vec3 sodium_color : source_color = vec3(1.0, 0.62, 0.27);
+uniform vec3 led_color : source_color = vec3(0.86, 0.93, 1.0);
+uniform vec3 sodium_color : source_color = vec3(1.0, 0.69, 0.35);
 uniform float lamp_power = 0.0;
+uniform vec2 lamp_fade = vec2(40.0, 62.0);
 
 varying vec3 at;
 varying vec3 out_dir;
@@ -222,6 +223,6 @@ void fragment() {
 		vec2 light = texture(lamp_map, (probe - lamp_area.xy) / lamp_area.zw).rg;
 		float reach = exp(-max(UV.y - 5.0, 0.0) * 0.16) * 0.8;
 		vec3 lamps = led_color * light.r + sodium_color * light.g;
-		EMISSION += ALBEDO * lamps * lamp_power * reach * smoothstep(30.0, 62.0, distance_m);
+		EMISSION += ALBEDO * lamps * lamp_power * reach * smoothstep(lamp_fade.x, lamp_fade.y, distance_m);
 	}
 }

@@ -134,6 +134,20 @@ func apply_look() -> void:
 	var sky := _environment.sky.sky_material as ShaderMaterial
 	sky.set_shader_parameter("night", 1.0 if night else 0.0)
 	sky.set_shader_parameter("overcast", {"wet": 1.0, "damp": 0.8, "dry": 0.35}[weather])
-	_environment.ambient_light_energy = 1.0 if night else 0.8
-	_environment.fog_light_color = Color(0.047, 0.047, 0.058) if night else Color(0.62, 0.68, 0.75)
-	_environment.fog_density = {"wet": 0.0021, "damp": 0.0011, "dry": 0.0006}[weather]
+	_apply_air(wet)
+
+
+# The air of art/lab/night.gd, thinned out because here one sees much further.
+func _apply_air(wet: float) -> void:
+	var air := _environment
+	air.ambient_light_color = Color("8c9bbd") if night else Color("dce7f2")
+	air.ambient_light_energy = 0.30 if night else 0.68
+	air.tonemap_exposure = 1.08 if night else 0.86
+	air.glow_intensity = 0.51 if night else 0.44
+	air.adjustment_contrast = 1.045 if night else 1.0
+	air.adjustment_saturation = 1.09 if night else 1.0
+	air.fog_light_color = Color("2b3850") if night else Color("aabccc")
+	air.fog_density = lerpf(0.0008, 0.0024, wet)
+	air.volumetric_fog_density = lerpf(0.002, 0.0105, wet) if night else 0.0014
+	air.volumetric_fog_albedo = Color("91a7c4") if night else Color("8595ac")
+	air.volumetric_fog_ambient_inject = 0.095

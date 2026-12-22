@@ -123,23 +123,45 @@ fn block(id: BlockId, far: bool) -> Block {
             }
             let at = |z: f32, up: f32| [x, height(left + x, top + z) + up, z];
             let (a, b) = if side > 0.0 {
-                (z[1], z[0])
-            } else {
                 (z[0], z[1])
+            } else {
+                (z[1], z[0])
             };
             kerb.quad(
                 [at(a, 0.0), at(a, KERB_M), at(b, KERB_M), at(b, 0.0)],
                 [-side, 0.0, 0.0],
                 [[0.0, 0.0]; 4],
             );
-            // One lamp every 32 m, and a wall of offices behind the sidewalk.
-            if (z[0] / 32.0).fract() == 0.0 {
+            let mut plant = |kind, z: f32, aside: f32, yaw: f32| {
+                let p = at(z, KERB_M);
                 props.push(Prop {
-                    kind: PropKind::StreetLight,
-                    position: at(z[0] + 0.01, KERB_M),
-                    yaw: side * std::f32::consts::FRAC_PI_2,
+                    kind,
+                    position: [p[0] + side * aside, p[1], p[2]],
+                    yaw,
                     scale: 1.0,
                 });
+            };
+            if (z[0] / 32.0).fract() == 0.5 {
+                plant(PropKind::Tree, z[0], 1.6, z[0]);
+            }
+            // Four posts around the crossing, each facing who arrives.
+            let gap = top + z[0] - CROSS_Z;
+            if (ROAD_HALF_M..ROAD_HALF_M + CELL_M).contains(&gap) && side > 0.0 {
+                plant(
+                    PropKind::TrafficLight,
+                    z[0] + 0.5,
+                    0.5,
+                    std::f32::consts::PI,
+                );
+            }
+            // One lamp every 32 m, and a wall of offices behind the sidewalk.
+            if (z[0] / 32.0).fract() == 0.0 {
+                plant(
+                    PropKind::StreetLight,
+                    z[0],
+                    0.5,
+                    side * std::f32::consts::FRAC_PI_2,
+                );
             }
             let wall = |z: f32, up: f32| {
                 let p = at(z, up);

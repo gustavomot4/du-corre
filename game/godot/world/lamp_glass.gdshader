@@ -3,8 +3,8 @@
 shader_type spatial;
 
 uniform float power = 0.0;
-uniform vec3 led_color : source_color = vec3(0.80, 0.89, 1.0);
-uniform vec3 sodium_color : source_color = vec3(1.0, 0.62, 0.27);
+uniform vec3 led_color : source_color = vec3(0.86, 0.93, 1.0);
+uniform vec3 sodium_color : source_color = vec3(1.0, 0.69, 0.35);
 
 varying flat float sodium;
 

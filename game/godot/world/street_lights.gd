@@ -11,10 +11,10 @@ const REFRESH_S := 0.12
 ## Lamps mirrored in the wet road, further out than the real lights.
 const GLINTS := 24
 const GLINT_REACH := 170.0
-const LED := Color(0.80, 0.89, 1.0)
-const SODIUM := Color(1.0, 0.62, 0.27)
+const LED := Color(0.86, 0.93, 1.0)
+const SODIUM := Color(1.0, 0.69, 0.35)
 
-@export var energy := 9.0
+@export var energy := 14.0
 @export var world_path: NodePath
 
 var lit := true

@@ -5,7 +5,9 @@ extends RefCounted
 const GROUND := preload("res://world/ground.gdshader")
 const FACADE := preload("res://world/facade.gdshader")
 const ROOF := preload("res://world/roof.gdshader")
-const LAMP_POWER := 1.0
+const Textures := preload("res://world/surface_textures.gd")
+## Measured: with this the lamp map matches the real lights of street_lights.gd.
+const LAMP_POWER := 2.3
 ## kind in ground.gdshader, colour, roughness.
 const GROUNDS := [
 	[0, Color(0.30, 0.305, 0.315), 0.86],
@@ -35,6 +37,10 @@ func _init() -> void:
 			material.set_shader_parameter("tint", GROUNDS[index][1])
 			material.set_shader_parameter("rough", GROUNDS[index][2])
 		all.append(material)
+	var textures := Textures.new().load_all()
+	for key in textures:
+		put(key, textures[key])
+	put(&"photos", not textures.is_empty())
 
 
 func put(key: StringName, value: Variant) -> void:

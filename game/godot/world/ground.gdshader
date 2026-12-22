@@ -1,8 +1,8 @@
 // Streets, sidewalks, lots, grass and water of the generated map. Everything is
-// drawn from the world position, so blocks join without seams and there is
-// nothing to download. `lamp_map` holds the light of every street lamp of the
-// city on the ground (r = white LED, g = sodium); near the camera real lights
-// take over.
+// drawn from the world position, so blocks join without seams. `lamp_map` holds
+// the light of every street lamp of the city on the ground (r = white LED,
+// g = sodium); near the camera real lights take over.
+// The stochastic tiling and the lamp reflections come from art/lab/wet.gdshader.
 shader_type spatial;
 
 const int ASPHALT = 0;
@@ -20,12 +20,19 @@ uniform vec3 tint : source_color = vec3(0.09, 0.092, 0.097);
 uniform float rough = 0.88;
 /// 0 dry, 1 soaked: darker, smoother and with puddles.
 uniform float wetness = 0.0;
+/// Asphalt photographs; without them the grain is drawn.
+uniform bool photos = false;
+uniform sampler2D stone_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
+uniform sampler2D rough_map : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
+uniform sampler2D bump_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lamp_map : filter_linear, repeat_disable, hint_default_black;
 /// World x and z of the lamp map's corner, and its size in metres.
 uniform vec4 lamp_area = vec4(0.0, 0.0, 1.0, 1.0);
-uniform vec3 led_color : source_color = vec3(0.80, 0.89, 1.0);
-uniform vec3 sodium_color : source_color = vec3(1.0, 0.62, 0.27);
+uniform vec3 led_color : source_color = vec3(0.86, 0.93, 1.0);
+uniform vec3 sodium_color : source_color = vec3(1.0, 0.69, 0.35);
 uniform float lamp_power = 0.0;
+/// Where the real lights hand over to the lamp map, m from the camera.
+uniform vec2 lamp_fade = vec2(40.0, 62.0);
 /// Street lamps mirrored in the water film: position and share, colour.
 uniform vec4 glint_at[24];
 uniform vec3 glint_color[24];
@@ -35,6 +42,9 @@ varying vec3 at;
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// The normal map below is laid out on the ground plane.
+	TANGENT = vec3(1.0, 0.0, 0.0);
+	BINORMAL = vec3(0.0, 0.0, -1.0);
 }
 
 float hash(vec2 p) {
@@ -58,8 +68,36 @@ float layers(vec2 p) {
 	return noise(p) * 0.55 + noise(p * 2.7 + 17.0) * 0.3 + noise(p * 7.3 + 5.0) * 0.15;
 }
 
+vec2 shift(vec2 cell) {
+	return vec2(hash(cell), hash(cell + vec2(4.7, 19.3)));
+}
+
+// The same stone in colour, roughness and relief, never repeating: three
+// shifted copies blended over a grid of triangles.
+void stones(vec2 p, vec2 dx, vec2 dy, out vec3 color, out float grain, out vec3 relief) {
+	vec2 grid = vec2(p.x - 0.57735 * p.y, 1.1547 * p.y) / 1.85;
+	vec2 cell = floor(grid);
+	vec2 f = fract(grid);
+	float diagonal = 1.0 - f.x - f.y;
+	vec3 w = vec3(abs(diagonal), f);
+	if (diagonal < 0.0) {
+		cell += 1.0;
+		w.yz = 1.0 - f;
+	}
+	w *= w;
+	w /= dot(w, vec3(1.0));
+	float side = diagonal < 0.0 ? -1.0 : 1.0;
+	vec2 uv = p / 3.0;
+	vec2 a = uv + shift(cell);
+	vec2 b = uv + shift(cell + vec2(side, 0.0));
+	vec2 c = uv + shift(cell + vec2(0.0, side));
+	color = textureGrad(stone_map, a, dx, dy).rgb * w.x + textureGrad(stone_map, b, dx, dy).rgb * w.y + textureGrad(stone_map, c, dx, dy).rgb * w.z;
+	grain = textureGrad(rough_map, a, dx, dy).r * w.x + textureGrad(rough_map, b, dx, dy).r * w.y + textureGrad(rough_map, c, dx, dy).r * w.z;
+	relief = textureGrad(bump_map, a, dx, dy).rgb * w.x + textureGrad(bump_map, b, dx, dy).rgb * w.y + textureGrad(bump_map, c, dx, dy).rgb * w.z;
+}
+
 // A line of the given width on every multiple of `step_m`, without shimmer.
-float grid(vec2 p, vec2 step_m, float width) {
+float grid_lines(vec2 p, vec2 step_m, float width) {
 	vec2 d = abs(fract(p / step_m - 0.5) - 0.5) * step_m;
 	vec2 aa = fwidth(p) + 0.0001;
 	vec2 line = 1.0 - smoothstep(vec2(width) - aa, vec2(width) + aa, d);
@@ -68,93 +106,116 @@ float grid(vec2 p, vec2 step_m, float width) {
 }
 
 void fragment() {
-	vec2 p = at.xz;
-	float far_away = smoothstep(25.0, 90.0, length(VERTEX));
+	vec3 facing = abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	// Kerbs and walls are read along their face, or the texture would smear.
+	vec2 p = facing.y > 0.5 ? at.xz : vec2(facing.x > facing.z ? at.z : at.x, at.y);
+	vec2 dx = dFdx(p) / 3.0;
+	vec2 dy = dFdy(p) / 3.0;
+	float range = length(VERTEX);
+	float distant = smoothstep(25.0, 90.0, range);
 	float large = layers(p * 0.11);
-	float fine = mix(hash(floor(p * 55.0)), 0.5, smoothstep(4.0, 22.0, length(VERTEX)));
+	float flat_ground = smoothstep(0.7, 0.95, facing.y);
+	vec3 stone = vec3(0.09);
+	float grain = 0.7;
+	vec3 relief = vec3(0.5, 0.5, 1.0);
+	if (photos && kind != GRASS && kind != WATER) {
+		stones(p, dx, dy, stone, grain, relief);
+	} else {
+		stone *= 0.8 + 0.4 * mix(hash(floor(p * 55.0)), 0.5, smoothstep(4.0, 22.0, range));
+	}
+	// The photograph's average is 0.1: `detail` is its texture around 1.
+	float detail = dot(stone, vec3(0.333)) / 0.098;
 	vec3 color = tint;
 	float shine = rough;
 	float soak = wetness;
+	float bumps = 0.7;
 
 	if (kind == ASPHALT) {
-		color *= 0.78 + 0.34 * large + 0.16 * (fine - 0.5);
-		// Trenches patched by the water company, and the cracks around them.
-		vec2 cell = floor(p / vec2(9.0, 7.0));
-		vec2 inside_cell = fract(p / vec2(9.0, 7.0));
-		float patched = step(0.86, hash(cell + 3.0));
-		vec2 edge = smoothstep(vec2(0.2), vec2(0.215), inside_cell) * smoothstep(vec2(0.2), vec2(0.215), 1.0 - inside_cell);
-		color *= mix(1.0, 0.72, patched * edge.x * edge.y * (1.0 - 0.5 * far_away));
-		float crack = abs(noise(p * 0.9 + 40.0) - 0.5);
-		color *= mix(1.0, 0.7, (1.0 - smoothstep(0.0, 0.012, crack)) * step(0.45, large) * (1.0 - far_away));
+		color = stone * tint / 0.098;
+		color *= 0.70 + 0.5 * large;
+		// Trenches patched by the water company.
+		vec2 cell = floor(p / vec2(11.0, 8.0));
+		vec2 q = fract(p / vec2(11.0, 8.0)) - vec2(0.5) + (vec2(hash(cell + 8.0), hash(cell + 5.0)) - 0.5) * 0.4;
+		vec2 size = vec2(0.10, 0.12) + 0.12 * vec2(hash(cell), hash(cell + 1.0));
+		float patched = step(0.80, hash(cell + 3.0));
+		float rim = max(abs(q.x) - size.x, abs(q.y) - size.y) * 9.0 + (noise(p * 6.0) - 0.5) * 0.08;
+		color *= mix(1.0, 0.72, patched * (1.0 - smoothstep(-0.03, 0.03, rim)));
+		color *= mix(1.0, 0.65, patched * (1.0 - smoothstep(0.02, 0.09, abs(rim))) * (1.0 - distant));
+		// Oil and rubber in blotches.
+		color *= 1.0 - 0.28 * smoothstep(0.55, 0.8, noise(p * vec2(0.45, 0.37) + 71.0));
+		shine = 0.52 + 0.4 * grain;
 	} else if (kind == COBBLE) {
 		vec2 q = p / vec2(0.2, 0.12);
 		q.x += step(1.0, mod(floor(q.y), 2.0)) * 0.5;
 		vec2 c = fract(q);
 		float joint = step(0.08, c.x) * step(0.1, c.y);
-		float stone = 0.75 + 0.4 * hash(floor(q));
-		color *= mix(mix(0.35, stone, joint), 0.85, far_away);
+		float block = (0.7 + 0.45 * hash(floor(q))) * mix(1.0, detail, 0.4);
+		color *= mix(mix(0.3, block, joint), 0.82, distant);
 	} else if (kind == SIDEWALK) {
-		// Concrete slabs, each cast on its own day.
+		// Concrete slabs, each cast on its own day, some already replaced.
 		float slab = hash(floor(p / 1.5));
-		color *= 0.72 + 0.2 * slab + 0.25 * large + 0.1 * (fine - 0.5);
-		color *= 1.0 - 0.5 * grid(p, vec2(1.5), 0.012);
+		color *= (0.68 + 0.22 * slab + 0.3 * large) * mix(1.0, detail, 0.5);
+		color *= 1.0 - 0.3 * smoothstep(0.6, 0.85, noise(p * 0.8 + 13.0));
+		color *= 1.0 - 0.55 * grid_lines(p, vec2(1.5), 0.012);
 	} else if (kind == KERB) {
-		color *= 0.8 + 0.3 * large;
+		color *= (0.75 + 0.35 * large) * mix(1.0, detail, 0.4);
 	} else if (kind == LOT) {
-		color *= 0.65 + 0.6 * large;
-		color *= 1.0 - 0.25 * grid(p, vec2(4.0), 0.015);
-		soak *= 0.6;
+		color *= (0.55 + 0.7 * large) * mix(1.0, detail, 0.5);
+		color *= 1.0 - 0.25 * grid_lines(p, vec2(4.0), 0.015);
+		soak *= 0.7;
 	} else if (kind == GRASS) {
-		float blades = layers(p * 3.1);
-		color *= 0.5 + 0.7 * blades + 0.35 * large;
-		soak *= 0.25;
+		float blades = mix(layers(p * vec2(9.0, 7.0)), 0.5, distant);
+		color *= 0.35 + 0.9 * blades + 0.4 * large;
+		soak *= 0.2;
 	} else if (kind == WATER) {
-		shine = 0.06;
+		shine = 0.05;
 		soak = 0.0;
-		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(noise(p * 1.7 + TIME * 0.4) - 0.5, 0.0, noise(p * 1.9 - TIME * 0.3) - 0.5, 0.0)).xyz * 0.12);
+		vec2 wave = vec2(noise(p * 1.7 + TIME * 0.4), noise(p * 1.9 - TIME * 0.3)) - 0.5;
+		relief = vec3(0.5 + wave * 0.12, 1.0);
+		bumps = 1.0;
 	} else if (kind == MARKING) {
 		// Paint that traffic has been wearing off for years.
-		color = COLOR.rgb * tint;
-		float worn = layers(p * 1.9);
-		color *= 0.55 + 0.5 * smoothstep(0.25, 0.7, worn);
+		color = COLOR.rgb * tint * (0.85 + 0.15 * detail);
+		float worn = layers(p * 1.9) * 0.6 + 0.4 * noise(p * 23.0);
+		color = mix(color * 0.3, color, smoothstep(0.22, 0.45, worn));
 	} else {
-		color *= 0.7 + 0.45 * large;
+		color *= (0.6 + 0.5 * large) * mix(1.0, detail, 0.5);
 	}
 
 	// Water darkens what it soaks and gathers in the low spots.
-	float puddle = smoothstep(0.56, 0.68, noise(p * 0.21 + 9.0) * 0.7 + noise(p * 0.9) * 0.3) * soak;
-	puddle *= smoothstep(0.85, 0.97, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
-	color *= mix(1.0, 0.55, soak);
-	shine = mix(shine, 0.32 + 0.12 * large, soak);
-	shine = mix(shine, 0.04, puddle);
+	float low = noise(p * 0.23 + 9.0) * 0.62 + noise(p * 0.9) * 0.28 + noise(p * 3.7) * 0.10;
+	float puddle = smoothstep(0.60, 0.70, low + 0.10 * (soak - 0.6)) * smoothstep(0.2, 0.8, soak) * flat_ground;
+	float film = soak * flat_ground * (0.75 + 0.25 * large);
+	color *= 1.0 - 0.38 * film - 0.12 * puddle;
+	shine = mix(shine, 0.20 + 0.22 * grain, film);
+	shine = mix(shine, 0.07, puddle);
 
-	vec3 glow_wet = vec3(0.0);
 	ALBEDO = color;
 	ROUGHNESS = shine;
-	SPECULAR = mix(0.4, 0.6, soak);
+	SPECULAR = 0.5;
+	NORMAL_MAP = relief;
+	NORMAL_MAP_DEPTH = bumps * mix(1.0, 0.35, film) * (1.0 - 0.9 * puddle) * (1.0 - distant) * flat_ground;
 
-	if (soak > 0.05 && lamp_power > 0.0) {
-		// After art/lab/wet.gdshader: the reflection of each lamp, stretched
-		// towards the viewer by the small ripples of the wet road.
+	vec3 glow = vec3(0.0);
+	if (film > 0.05 && lamp_power > 0.0) {
+		// The image of each lamp on the wet road, stretched towards the viewer
+		// and broken up by the stones.
 		vec3 eye = normalize(CAMERA_POSITION_WORLD - at);
-		vec2 ripple = (vec2(noise(p * 9.0), noise(p * 9.0 + 31.0)) - 0.5) * mix(0.10, 0.02, puddle) * (1.0 - far_away);
+		vec2 ripple = (relief.xy - 0.5) * mix(0.34, 0.10, puddle) * (1.0 - distant);
 		vec3 ray = reflect(-eye, normalize(vec3(ripple.x, 1.0, ripple.y)));
-		float spread = mix(0.0020, 0.0005, puddle);
+		float spread = mix(0.0019, 0.00055, puddle);
 		vec3 mirrored = vec3(0.0);
 		for (int i = 0; i < glint_count; i++) {
 			vec3 diff = normalize(glint_at[i].xyz - at) - ray;
-			float error = dot(diff.xz, diff.xz) + diff.y * diff.y * 0.10;
+			float error = dot(diff.xz, diff.xz) + diff.y * diff.y * 0.17;
 			float lobe = spread / (spread + error);
 			mirrored += glint_color[i] * glint_at[i].w * lobe * lobe;
 		}
-		glow_wet = mirrored * soak * soak * mix(0.5, 1.5, puddle) * lamp_power;
+		glow = mirrored * film * film * mix(0.30, 0.95, puddle);
 	}
-	EMISSION = glow_wet;
-
 	if (lamp_power > 0.0) {
-		vec2 light = texture(lamp_map, (p - lamp_area.xy) / lamp_area.zw).rg;
-		vec3 glow = led_color * light.r + sodium_color * light.g;
-		// Within reach of the real lights the map fades out: see street_lights.gd.
-		EMISSION += color * glow * lamp_power * smoothstep(38.0, 62.0, length(VERTEX));
+		vec2 light = texture(lamp_map, (at.xz - lamp_area.xy) / lamp_area.zw).rg;
+		glow += color * (led_color * light.r + sodium_color * light.g) * lamp_power * smoothstep(lamp_fade.x, lamp_fade.y, range);
 	}
+	EMISSION = glow;
 }
