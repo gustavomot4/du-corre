@@ -1,0 +1,117 @@
+# O que se carrega no corre. `kind` decide a regra:
+#   plain    sem segredo
+#   hot      tem pressa: prazo curto, gorjeta maior
+#   fragile  sente freada, curva e buraco
+#   heavy    pesa no carro (`kg`), que anda, freia e vira pior
+# `about` é a fala de quem chamou. Uma linha, na voz da marca (art/brand/MARCA.md).
+
+[[delivery]]
+cargo = "30 esfihas"
+from = "Esfiharia Farol Baixo"
+kind = "hot"
+about = "Tão saindo do forno. Se chegar fria, volta."
+
+[[delivery]]
+cargo = "12 marmitas"
+from = "Pensão da Dona Cida"
+kind = "hot"
+about = "É a obra inteira esperando. Pedreiro com fome é perigoso."
+
+[[delivery]]
+cargo = "Feijoada completa"
+from = "Bar do Seu Osmar"
+kind = "hot"
+about = "Quarta é dia. A laranja vai separada."
+
+[[delivery]]
+cargo = "Pizza meio a meio"
+from = "Forno do Vão"
+kind = "hot"
+about = "Metade calabresa, metade briga. Corre."
+
+[[delivery]]
+cargo = "Bolo de três andares"
+from = "Doceria da Praça"
+kind = "fragile"
+about = "É casamento. Freou forte, acabou o amor."
+
+[[delivery]]
+cargo = "TV de tubo, 29 polegadas"
+from = "Eletrônica Chuvisco"
+kind = "fragile"
+kg = 48
+about = "Funciona. Por enquanto."
+
+[[delivery]]
+cargo = "12 cartelas de ovo"
+from = "Granja do Viaduto"
+kind = "fragile"
+about = "Se virar omelete, você paga."
+
+[[delivery]]
+cargo = "Vidro de vitrine"
+from = "Vidraçaria Transparência"
+kind = "fragile"
+kg = 40
+about = "Não olha para o vidro. Olha para a rua."
+
+[[delivery]]
+cargo = "Aquário com peixe"
+from = "Aquários Fundo do Mar"
+kind = "fragile"
+kg = 25
+about = "O peixe chama Adilson. Ele enjoa."
+
+[[delivery]]
+cargo = "6 sacos de cimento"
+from = "Depósito Laje Pronta"
+kind = "heavy"
+kg = 300
+about = "Cabe. Já coube em carro menor."
+
+[[delivery]]
+cargo = "Motor retificado"
+from = "Retífica Bico Fino"
+kind = "heavy"
+kg = 120
+about = "Vai no banco de trás. Forra que pinga."
+
+[[delivery]]
+cargo = "Caixa de som de baile"
+from = "Equipe Grave Fundo"
+kind = "heavy"
+kg = 160
+about = "Se tocar no caminho, o síndico liga."
+
+[[delivery]]
+cargo = "3 barris de chope"
+from = "Bar do Seu Osmar"
+kind = "heavy"
+kg = 210
+about = "O barril cheio é a entrega. O vazio é problema."
+
+[[delivery]]
+cargo = "Papelada de cartório"
+from = "Despachante Carimbo"
+kind = "plain"
+about = "Firma reconhecida, prazo vencido."
+
+[[delivery]]
+cargo = "Rolo de tecido"
+from = "Confecção Zíper"
+kind = "plain"
+kg = 30
+about = "Ocupa o carro todo e não pesa nada."
+
+[[delivery]]
+cargo = "Uniforme do time"
+from = "Lavanderia Ponto Final"
+kind = "plain"
+about = "Tá limpo. Chega antes do jogo."
+
+[[delivery]]
+cargo = "Pneu usado, 4 peças"
+from = "Borracharia 24 Horas"
+kind = "plain"
+kg = 32
+about = "Usado nada. Experiente."

@@ -1,0 +1,18 @@
+[package]
+name = "dc-career"
+version = "0.1.0"
+description = "Making a living in Du Corre: money, respect, deliveries, street races, track days and the save file."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+dc-tuning.workspace = true
+dc-world.workspace = true
+serde.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

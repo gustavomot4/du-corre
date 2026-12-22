@@ -1,0 +1,60 @@
+# Quem corre na rua. Da primeira para a última, cada um exige mais respeito.
+#   respect  respeito que você precisa ter para ele aceitar
+#   stake    aposta, em reais. Quem ganha leva
+#   pace     1.0 anda no limite do que o piloto automático conhece
+#   parts    peças do carro (game/data/parts)
+
+[[rival]]
+id = "magrao"
+name = "Magrão"
+respect = 0
+stake = 150
+pace = 0.72
+paint = "marginal"
+parts = ["exhaust/mall-tip"]
+talk = "Esse carro anda ou é enfeite?"
+lost = "Tava sem gasolina. Juro."
+
+[[rival]]
+id = "bia"
+name = "Bia Farol"
+respect = 25
+stake = 350
+pace = 0.82
+paint = "ipe"
+parts = ["exhaust/sport-muffler", "intake/sport-filter", "tires/sport", "wheels/five-star"]
+talk = "Trouxe lencinho? Vai precisar."
+lost = "Tá. Hoje foi seu."
+
+[[rival]]
+id = "osmar"
+name = "Seu Osmar"
+respect = 60
+stake = 700
+pace = 0.92
+paint = "trianon"
+parts = ["engine/skimmed-head", "suspension/sport-springs", "tires/sport", "gearbox/short", "wheels/steelies"]
+talk = "Corro aqui desde antes do semáforo, menino."
+lost = "No meu tempo eu ganhava essa."
+
+[[rival]]
+id = "treze"
+name = "Treze"
+respect = 110
+stake = 1400
+pace = 1.0
+paint = "asfalto"
+parts = ["engine/junkyard-swap", "intake/individual-throttles", "exhaust/straight-pipe", "suspension/coilovers", "tires/semi-slick", "brakes/vented-discs", "wheels/mesh"]
+talk = "Dá azar correr comigo. Pra você."
+lost = "Troca o número da minha porta."
+
+[[rival]]
+id = "cida"
+name = "Dona Cida"
+respect = 180
+stake = 3000
+pace = 1.08
+paint = "vinho"
+parts = ["engine/backyard-turbo", "exhaust/straight-pipe", "gearbox/close-ratio", "suspension/coilovers", "tires/semi-slick", "brakes/race-kit", "wheels/turbine"]
+talk = "Comeu? Então bora, que eu tenho novela."
+lost = "Passa em casa domingo. Tem macarrão."

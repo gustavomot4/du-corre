@@ -16,6 +16,7 @@ dc-world = { path = "crates/dc-world" }
 dc-audio = { path = "crates/dc-audio" }
 dc-traffic = { path = "crates/dc-traffic" }
 dc-tuning = { path = "crates/dc-tuning" }
+dc-career = { path = "crates/dc-career" }
 serde = { version = "1.0.230", features = ["derive"] }
 toml = "1.2.3"
 
@@ -24,6 +25,10 @@ toml = "1.2.3"
 opt-level = 3
 
 [profile.dev.package.dc-audio]
+opt-level = 3
+
+# Finding jobs works out dozens of drives across the map at once.
+[profile.dev.package.dc-world]
 opt-level = 3
 
 [workspace.lints.clippy]

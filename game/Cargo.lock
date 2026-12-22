@@ -11,12 +11,23 @@ name = "dc-bridge"
 version = "0.1.0"
 dependencies = [
  "dc-audio",
+ "dc-career",
  "dc-core",
  "dc-traffic",
  "dc-tuning",
  "dc-vehicle",
  "dc-world",
  "godot",
+]
+
+[[package]]
+name = "dc-career"
+version = "0.1.0"
+dependencies = [
+ "dc-tuning",
+ "dc-world",
+ "serde",
+ "toml",
 ]
 
 [[package]]
