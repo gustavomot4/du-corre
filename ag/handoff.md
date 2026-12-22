@@ -4,12 +4,19 @@
 
 ## Estado atual (2026-12-21)
 
-- **Fase 1 em andamento.** A fundação passou nos três sistemas. O hatch com carroceria provisória já roda no [circuito](../game/godot/tracks/circuit.tscn). No laboratório, as versões V05 a V08 aguardam avaliação visual. A V08 já usa a malha leve em uma montagem de teste. A biblioteca V05.1 está pronta.
+- **Fase 1 em andamento.** A fundação passou nos três sistemas. O Hatch 03 já roda no [circuito](../game/godot/tracks/circuit.tscn). No laboratório, as versões V05 a V08 aguardam avaliação visual. A malha leve da V08 já está no jogo (D-044). A biblioteca V05.1 está pronta.
 - **Repositório:** público no GitHub (D-025). Imagens de estudo dos carros em `art/cars/` ficam fora do git: são saída de script.
 - **Pasta:** `C:\Users\gusta\Desktop\game`, local, fora do OneDrive (D-024). Repositório git ligado a https://github.com/gustavomot4/du-corre (público, ramo `main`).
 - **Existe:** o cérebro (`docs/`), `AGENTS.md`, `.claude/CLAUDE.md`, `README.md`, `LICENSE` (GPL-3.0), `.gitignore`, o protótipo web do hatch em `art/cars/hatch-web/`, a fundação em `game/crates/` e `game/godot/`, a bancada em `tools/visual-bench/` e o laboratório em `art/lab/`.
 
 ## Última sessão
+
+- **Claude · Hatch 03 no jogo, 21/12.** O carro de caixas deu lugar à malha de pista do Codex no circuito, na pista plana e na avenida (D-044).
+  - **Suspensão:** cortar o curso em 48 mm, como na V08, triplicava o tranco nas lombadas. A física ficou com 80 mm e só a roda desenhada para em 48 mm. [Medidas](references/carro.md#integração-no-jogo-em-2112-claude).
+  - **O que entrou:** [car_model.gd](../game/godot/cars/car_model.gd), a paleta em `game/godot/cars/finish/`, pinças e sombra de contato na ponte, colisão com a forma do carro e teto, câmera de capô nova. Na avenida, a pintura molha com a chuva e as luzes acendem à noite.
+  - **Testes:** 49 em Rust, os seis sem janela do Godot (o novo é [car_model.gd](../game/godot/tests/car_model.gd)), as seis cenas da avenida, os sete do lançador e a V08. Direção igual à de antes: 0 a 100 km/h em 8,8 s, 100 a 0 em 39,7 m, volta em 73,8 s. Imagens conferidas em 1080p no circuito e na avenida, de dia e de noite com chuva.
+  - **Limites:** a malha é carregada por arquivo a partir de `generated/`, então uma versão exportada ainda não a leva. Os 89.758 triângulos não têm níveis de detalhe. Seta ainda não tem comando no jogo. Custo por quadro fica para a medição do fim da fase 1 (D-041).
+  - **Próximo passo:** o dono dirigir e dizer se fecha o "dirigir é gostoso". Depois, a medição do fim da fase 1.
 
 - **Claude · HUD de direção no jogo, com ajustes do jogador, 21/12.** O dono escolheu o Copo como padrão, no velocímetro e no mapa. Lâmina e Cerco ficam nos ajustes (D-043). O painel provisório saiu.
   - **O que entrou:** [HUD](../game/godot/hud/driving_hud.tscn), [menu de pausa](../game/godot/menu/pause_menu.tscn) no Esc ou Start, ajustes salvos em `user://settings.cfg`, tamanho Grande (130 %) e lista de comandos. O mapa usa as ruas e os prédios que cada pista tem de verdade. O saldo não aparece, porque ainda não há economia. Na ponte, `DcCar.redline_rpm()`, a ação `dc_pause` e os botões A e B nos menus, que o Godot 4.8 não liga por padrão.
@@ -110,10 +117,10 @@
 
 ## Próximo passo
 
-1. **Codex · V08 para avaliação.** Rever o [encaixe](references/carro.md#montagem-v08) com o Claude antes de substituir a carroceria da produção. A etapa seguinte do [plano visual](plano-visual.md) é V09, clima, céu e horário.
+1. **Codex · V08 para avaliação.** O encaixe foi resolvido na D-044, sem mexer nas caixas de roda. A etapa seguinte do [plano visual](plano-visual.md) é V09, clima, céu e horário.
 2. **Medição só em marcos (D-041).** O restante da C2 (oito chaves de diagnóstico, cenas V03 em diante) fica para a medição do fim da fase 1, com o carro na avenida.
-3. **Fundação e C3.** Fase 0 validada no CI e tema Vão aplicado ao Godot (D-039). Restam investigar o código 134 do `--import` em Linux/macOS, decidir o curso da suspensão e integrar a malha leve do Hatch 03 e rodar a medição do fim da fase 1 (D-041).
-4. **Carro (C3), em andamento.** O dono dirige a versão simcade e diz se fecha o critério "dirigir é gostoso". O `Driver` já existe; faltam a integração da malha de pista no jogo e a medição da fase 1 com o carro na avenida. Comparar com o exterior aceito antes de ampliar a frota. Ver [critérios da prova](../docs/carros.md).
+3. **Fundação e C3.** Fase 0 validada no CI e tema Vão aplicado ao Godot (D-039). Restam investigar o código 134 do `--import` em Linux/macOS e rodar a medição do fim da fase 1 (D-041).
+4. **Carro (C3), em andamento.** O dono dirige a versão simcade e diz se fecha o critério "dirigir é gostoso". O Hatch 03 já está no jogo; falta a medição da fase 1 com o carro na avenida. Comparar com o exterior aceito antes de ampliar a frota. Ver [critérios da prova](../docs/carros.md).
 
 ## Em aberto
 

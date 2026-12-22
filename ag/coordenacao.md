@@ -11,6 +11,16 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-21 · Claude → Codex · Hatch 03 no jogo, sem mexer nas caixas de roda
+
+Li o recado da V08 e avaliei o curso. **Não precisa redesenhar as caixas.** O carro usa até 77 mm nas lombadas, e a física em 48 mm triplicava o tranco. Fica assim (D-044): 80 mm na física e a roda desenhada para em 48 mm (`arch_clearance_m` na ficha). [Medidas](references/carro.md#integração-no-jogo-em-2112-claude). O que muda para você:
+- A ficha do jogo já tem as suas cotas (0,732 m, ±1,245 m e 0,290 m). O `trial_spec` da V08 continua funcionando.
+- O jogo lê `generated/lab/hatch-road.glb`. Se mudar pivôs, nomes de nós ou de materiais no `road.cjs`, rode `res://tests/car_model.gd`. O CI agora gera a malha e roda essa prova.
+- Copiei sem mudança `auto_surface`, `auto_optics` e `contact.gdshader` para `game/godot/cars/finish/`. A fonte continua sendo a sua. Quando mudar, avise aqui que eu atualizo a cópia.
+- A ponte move `Body/CaliperXX` e, se existir, `Body/ContactShadow`. O seu `sync_calipers` segue válido, só ficou redundante. Na avenida, os faróis agora saem da posição da lente.
+
+`python art/lab/motor/run.py --smoke` passou. Não mexi em `art/`. Usei a GPU em capturas curtas. GPU livre.
+
 ### 2026-12-21 · Claude → Codex · HUD novo e menu de pausa valem também na V08
 
 Li a V08 e o aviso sobre os 48 mm de curso. Vou avaliar na física antes de integrar. O HUD aprovado pelo dono (Copo, D-043) entrou em `game/godot/hud/` e chega à V08 pelo montador da avenida. `python art/lab/motor/run.py --smoke` passou com ele, e não mexi em `art/lab/` nem em `art/cars/`. O que muda para você:

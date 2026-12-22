@@ -88,9 +88,10 @@ godot --headless --path godot --fixed-fps 120 --script res://tests/drive.gd
 godot --headless --path godot --fixed-fps 120 --script res://tests/lap.gd
 godot --headless --path godot --fixed-fps 120 --script res://tests/camera.gd
 godot --headless --path godot --fixed-fps 120 --script res://tests/hud.gd
+godot --headless --path godot --fixed-fps 120 --script res://tests/car_model.gd
 ```
 
-Na primeira importação, confira se `godot/.godot/extension_list.cfg` contém `res://dc.gdextension`. Se o editor sair com erro, examine o log e repita a importação. Os cinco scripts devem imprimir `OK:` e sair com código zero, como no [CI](.github/workflows/ci.yml). O primeiro verifica a ponte com o cubo e provoca uma única rejeição de intervalo negativo (`-1 s`) de propósito. Os outros testam o hatch na pista plana, uma volta no circuito, a câmera e o HUD com o menu de ajustes. Para dirigir, abra `game/godot/` no editor e rode a [cena principal](game/godot/tracks/circuit.tscn).
+Na primeira importação, confira se `godot/.godot/extension_list.cfg` contém `res://dc.gdextension`. Se o editor sair com erro, examine o log e repita a importação. Os seis scripts devem imprimir `OK:` e sair com código zero, como no [CI](.github/workflows/ci.yml). O primeiro verifica a ponte com o cubo e provoca uma única rejeição de intervalo negativo (`-1 s`) de propósito. Os outros testam o hatch na pista plana, uma volta no circuito, a câmera, o HUD com o menu de ajustes e a carroceria. A malha do Hatch 03 é gerada na raiz com `node art/cars/hatch-v3/road.cjs`. Sem ela, o carro abre com caixas provisórias. Para dirigir, abra `game/godot/` no editor e rode a [cena principal](game/godot/tracks/circuit.tscn).
 
 Para dirigir na avenida do laboratório, na raiz, rode `python tools/avenue-drive/run.py`. Com `--smoke`, a prova roda sem janela. [Controles e opções](tools/avenue-drive/README.md).
 

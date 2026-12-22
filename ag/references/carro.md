@@ -58,7 +58,21 @@ Na notação L/R há um nó por lado. Os materiais da [paleta](../../art/lab/aut
 
 1. Gere o GLB com `node art/cars/hatch-v3/road.cjs` e execute `python art/cars/hatch-v3/fit.py` com NumPy. O relatório em `generated/lab/rounds/V08/encaixe.json` identifica a ficha e a malha por SHA-256. O arco desta malha sobe até 32 mm localmente e o fundo da caixa está a 460 mm do centro.
 2. A prova varre o giro com vinte cilindros por roda, da extensão de 62,123 mm na frente e 53,757 mm atrás até a compressão. À frente usa 141 ângulos de −35° a +35°, dilatando a envoltória para cobrir os intervalos de meio grau. O limite conservador de compressão em mm é 54,407 (FL), 51,334 (FR), 54,034 (RL) e 53,997 (RR). A trajetória de um vértice real confirma interferência aos 80 mm nas oito poses avaliadas.
-3. A cópia de ensaio usa **48 mm** nos dois eixos, com reserva mínima de 3 mm. Para C3, avaliar o curso com a dinâmica do carro ou redesenhar as caixas se for necessário manter 80 mm. Trocar só o GLB deixa a bitola e o raio incompatíveis. A ficha em `game/` permanece intacta.
+3. A cópia de ensaio usa **48 mm** nos dois eixos, com reserva mínima de 3 mm. Para C3, avaliar o curso com a dinâmica do carro ou redesenhar as caixas se for necessário manter 80 mm. Trocar só o GLB deixa a bitola e o raio incompatíveis. **Resolvido na D-044:** a ficha do jogo adotou as cotas da malha, a física ficou com 80 mm e a roda desenhada para em 48 mm (`arch_clearance_m`).
 4. Em repouso, a distância nominal entre pneu e pista é zero. O limite de variação por facetamento durante o giro é 0,895 mm. A prova considera peças rígidas e não mede deformação do pneu, folga interna do aro ou colisões com obstáculos.
+
+### Integração no jogo em 21/12 (Claude)
+
+[car_model.gd](../../game/godot/cars/car_model.gd) monta a mesma malha na [cena do hatch](../../game/godot/cars/test_hatch.tscn). A ponte em Rust move as pinças e a sombra de contato junto com as rodas. Medido no circuito, com a sonda lendo o chão sob cada roda:
+
+| Ensaio | Compressão na frente, 80 mm | Tranco, 80 mm | Tranco com a física em 48 mm |
+|---|---|---|---|
+| Lombada a 20 km/h | 59 mm | 0,3 g | 0,9 g |
+| Lombada a 35 km/h | 71 mm | 0,5 g | 1,7 g |
+| Lombada a 70 km/h | 77 mm | 0,6 g | 2,5 g |
+| Frenagem de 100 km/h | 30 mm | 0,1 g | 0,1 g |
+| Volta completa | 74 mm, 73,8 s | 0,5 g | 1,9 g, 73,8 s |
+
+Mais amortecimento ou mola mais firme não tiraram o tranco. Por isso a roda desenhada para em 48 mm e entra até uns 30 mm no piso por um instante, como um pneu que amassa. Na rampa de salto a compressão passa de 100 mm com qualquer ficha. A colisão agora tem a forma do carro, com teto: dois volumes convexos medidos na malha. **Fontes (D-042):** a montagem V08 em `bdec506` (`road_model.gd`, `auto_finish.gd` e três shaders, GPL-3.0-or-later), reaproveitada com os shaders copiados sem mudança. Nenhum código externo.
 
 **Fontes consultadas (D-042).** Du Corre `8e813ec`, GPL-3.0-or-later, `hatch.js`, `lab.gd`, `night_traffic.gd`, `car_lights.gd`, `VehicleSpec::wheels`, `DcCar::pose_wheels` e o adaptador de `tools/avenue-drive/` forneceram a malha, a convenção e o teste real. Os arquivos de suspensão do VDrift e Godot Advanced Vehicle da tabela acima orientaram a ordem dos movimentos. No glTF-Transform da revisão citada, `packages/functions/src/instance.ts` e `simplify.ts` motivaram conservar os pivôs e reduzir a tesselação já no gerador. A prova das caixas é local. Nenhum código ou ativo de terceiros foi importado.

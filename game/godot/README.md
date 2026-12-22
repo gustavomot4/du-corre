@@ -6,9 +6,15 @@ Projeto principal do jogo em Godot 4.8 (Forward+). A lógica fica em Rust, em `g
 
 A [cena principal](tracks/circuit.tscn) é o circuito de teste (1,6 km), montado em tempo de carga por [circuit_builder.gd](tracks/circuit_builder.gd) com a mesma geometria na malha visual e na colisão: reta principal com trechos de paralelepípedo (`dc_grip = 0.85`) e piso molhado (`0.60`), grampo de 15 m de raio, "S" em subida, crista a 15 m de altura e descida para uma curva inclinada a 8°, zebras elevadas, taludes e gramado com menos aderência (`0.55`), duas lombadas antes da chegada e um pátio asfaltado à esquerda da largada com slalom de oito cones ([cone.tscn](tracks/cone.tscn)) e rampa de salto. A [pista plana](tracks/test_track.tscn) de 3 km continua no projeto para as medições de aceleração, frenagem e curva contínua.
 
-O [hatch de teste](cars/test_hatch.tscn) é um `DcCar`, nó em Rust que lança um raio por roda, lê o `dc_grip` e o `dc_roughness` do piso atingido, entrega o contato ao modelo da `dc-vehicle` e aplica as forças no corpo rígido do Jolt a 120 Hz. Pneus, rodas e transmissão rodam em 4 subpassos (480 Hz). Os gatilhos analógicos têm zona morta curta (5 %) e curva progressiva (suave no início, forte ao fim), com corte suave de motor ao sobrepor freio e acelerador em velocidade. As luzes de freio e de ré são acionadas por [car_lights.gd](cars/car_lights.gd). A ficha do carro está em [hatch.toml](../data/cars/hatch.toml), o tema visual Vão em [vao_theme.tres](shared/theme/vao_theme.tres) e o painel em [driving_hud.tscn](hud/driving_hud.tscn), com três visuais de velocímetro e de mapa (D-043). O Copo é o padrão.
+O [hatch de teste](cars/test_hatch.tscn) é um `DcCar`, nó em Rust que lança um raio por roda, lê o `dc_grip` e o `dc_roughness` do piso atingido, entrega o contato ao modelo da `dc-vehicle` e aplica as forças no corpo rígido do Jolt a 120 Hz. Pneus, rodas e transmissão rodam em 4 subpassos (480 Hz). Os gatilhos analógicos têm zona morta curta (5 %) e curva progressiva (suave no início, forte ao fim), com corte suave de motor ao sobrepor freio e acelerador em velocidade. A ficha do carro está em [hatch.toml](../data/cars/hatch.toml), o tema visual Vão em [vao_theme.tres](shared/theme/vao_theme.tres) e o painel em [driving_hud.tscn](hud/driving_hud.tscn), com três visuais de velocímetro e de mapa (D-043). O Copo é o padrão.
 
-A carroceria é provisória (caixas e cilindros), só para conferir frente, rodas e câmeras. A malha leve do Hatch 03 vem do Codex e entra no lugar mantendo os nomes `WheelFL`, `WheelFR`, `WheelRL`, `WheelRR` e `HoodCamera`.
+A carroceria é a malha de pista do Hatch 03 (D-044), montada na carga por [car_model.gd](cars/car_model.gd), que também cuida da pintura e das luzes. A malha é saída de gerador e fica fora do git. Gere uma vez, na raiz do repositório, com Node:
+
+```powershell
+node art/cars/hatch-v3/road.cjs
+```
+
+Sem ela, o carro abre com uma carroceria provisória de caixas e dirige igual. Os nós `Body`, `WheelFL`, `WheelFR`, `WheelRL`, `WheelRR` e `HoodCamera` são o contrato com a ponte e com a bancada V08.
 
 | Comando | Teclado | Controle |
 |---|---|---|
@@ -56,7 +62,11 @@ godot --headless --path godot --fixed-fps 120 --script res://tests/lap.gd
 godot --headless --path godot --fixed-fps 120 --script res://tests/hud.gd
 ```
 
-O primeiro teste carrega a extensão e o cubo. O segundo dirige o hatch na pista plana pela física real: confere que ele fica parado, faz 0 a 100 km/h, freia em linha reta e vira à esquerda sem capotar, e imprime as medidas. O terceiro entrega o circuito ao piloto automático do carro (`DcCar.follow_route`, em Rust) para completar uma volta inteira com relevo, curvas, pisos de aderência diferente e lombadas. O de HUD confere os visuais, o menu e o arquivo de ajustes. Com `$env:DC_TRACE='1'` o `drive.gd` mostra a telemetria a cada meio segundo. Cada teste imprime uma linha `OK: ...` e sai com código 0. Antes dela, no `smoke.gd`, aparece de propósito a linha `ERROR: DcTestCube: step rejected: time step is negative`, porque o teste confere que um passo de tempo negativo é recusado.
+```powershell
+godot --headless --path godot --fixed-fps 120 --script res://tests/car_model.gd
+```
+
+O primeiro teste carrega a extensão e o cubo. O segundo dirige o hatch na pista plana pela física real: confere que ele fica parado, faz 0 a 100 km/h, freia em linha reta e vira à esquerda sem capotar, e imprime as medidas. O terceiro entrega o circuito ao piloto automático do carro (`DcCar.follow_route`, em Rust) para completar uma volta inteira com relevo, curvas, pisos de aderência diferente e lombadas. O de HUD confere os visuais, o menu e o arquivo de ajustes. O último monta o Hatch 03, passa na lombada e confere que a roda não entra na lataria. Com `$env:DC_TRACE='1'` o `drive.gd` mostra a telemetria a cada meio segundo. Cada teste imprime uma linha `OK: ...` e sai com código 0. Antes dela, no `smoke.gd`, aparece de propósito a linha `ERROR: DcTestCube: step rejected: time step is negative`, porque o teste confere que um passo de tempo negativo é recusado.
 
 O `--import` só é necessário no primeiro uso de cada cópia do repositório: ele cria `.godot/extension_list.cfg`, sem o qual o Godot não carrega a extensão. Para dirigir, abra esta pasta no editor do Godot 4.8 e rode a cena principal (F5).
 

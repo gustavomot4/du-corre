@@ -11,7 +11,9 @@ Em 20/12/2026, o dono gostou do **Hatch 03** e pediu evolução gradual ([D-028]
 
 ## Prova de bancada V08
 
-O [Hatch 03 de pista](../art/lab/README.md#hatch-03-na-avenida-v08) usa o mesmo gerador e tem 89.758 triângulos e quatro pivôs independentes. A bancada em Godot 4.8 usa o carro Rust na avenida, com bitola, entre-eixos, raio e curso específicos da cópia. A prova geométrica encontrou contato aos 80 mm de compressão da ficha original. A montagem de ensaio usa 48 mm. Veja o [mapa de integração](../ag/references/carro.md#montagem-v08) e valide a decisão de suspensão com o Claude antes de adotar qualquer cota na produção.
+O [Hatch 03 de pista](../art/lab/README.md#hatch-03-na-avenida-v08) usa o mesmo gerador e tem 89.758 triângulos e quatro pivôs independentes. A bancada em Godot 4.8 usa o carro Rust na avenida, com bitola, entre-eixos, raio e curso específicos da cópia. A prova geométrica encontrou contato aos 80 mm de compressão da ficha original. A montagem de ensaio usa 48 mm. Veja o [mapa de integração](../ag/references/carro.md#montagem-v08).
+
+Em 21/12 a malha de pista entrou no jogo, com as cotas dela na [ficha do hatch](../game/data/cars/hatch.toml). A física manteve os 80 mm e só a roda desenhada para em 48 mm ([D-044](decisoes.md)).
 
 ## Próxima prova do carro
 
