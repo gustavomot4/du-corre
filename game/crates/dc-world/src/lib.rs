@@ -7,10 +7,15 @@
 
 pub mod block;
 mod codec;
+pub mod loader;
 pub mod manifest;
+mod path;
+pub mod ring;
 pub mod streets;
 
 pub use block::{BLOCK_SIZE_M, Block, BlockId, Collider, Mesh, Prop, PropKind, Surface};
 pub use codec::DecodeError;
+pub use loader::{LoadError, Loaded, Loader};
 pub use manifest::{Manifest, ManifestError, Spawn};
+pub use ring::{Detail, Ring, Step};
 pub use streets::{Street, StreetClass, StreetGraph};
