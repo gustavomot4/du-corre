@@ -5,6 +5,8 @@
 //! stay with the engine's physics (Jolt); `dc-bridge` casts the wheel rays and
 //! applies the forces. See `docs/arquitetura.md`, "Física do carro".
 
+pub mod bodywork;
+pub mod damage;
 pub mod driver;
 pub mod powertrain;
 pub mod route;
@@ -12,6 +14,8 @@ pub mod spec;
 pub mod tire;
 pub mod vehicle;
 
+pub use bodywork::{Panel, Shape};
+pub use damage::{Damage, Handicap, Hit, Mark};
 pub use dc_core::frame;
 pub use driver::{Autopilot, AutopilotTuning, Driver, DriverView};
 pub use powertrain::{Controls, ShiftMode};

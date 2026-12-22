@@ -6,6 +6,7 @@
 
 use dc_core::frame::{FORWARD, RIGHT, UP, Vec3};
 
+use crate::damage::Handicap;
 use crate::powertrain::{self, Controls, Gearbox, Pedals, ShiftMode};
 use crate::spec::{VehicleSpec, WHEEL_COUNT, WheelSetup};
 use crate::tire::{TireInput, TireState};
@@ -177,6 +178,8 @@ pub struct Vehicle {
     spec: VehicleSpec,
     wheels: [WheelSetup; WHEEL_COUNT],
     assists_enabled: bool,
+    /// What crashes took from it. Survives a reset: only a repair helps.
+    handicap: Handicap,
     steer: f32,
     throttle_pedal: f32,
     brake_pedal: f32,
@@ -207,6 +210,7 @@ impl Vehicle {
             spec,
             wheels,
             assists_enabled: true,
+            handicap: Handicap::NONE,
             steer: 0.0,
             throttle_pedal: 0.0,
             brake_pedal: 0.0,
@@ -231,6 +235,10 @@ impl Vehicle {
 
     pub fn set_assists_enabled(&mut self, enabled: bool) {
         self.assists_enabled = enabled;
+    }
+
+    pub fn set_handicap(&mut self, handicap: Handicap) {
+        self.handicap = handicap;
     }
 
     /// Back to rest: wheels stopped, first gear, mode kept.
@@ -331,10 +339,14 @@ impl Vehicle {
         {
             return Err(StepError::NonFiniteInput);
         }
-        let contacts = &contacts.map(|c| WheelContact {
+        let mut contacts = contacts.map(|c| WheelContact {
             grip: c.grip * (1.0 + (self.spec.tire.wet_grip - 1.0) * c.wet.clamp(0.0, 1.0)),
             ..c
         });
+        for (contact, left) in contacts.iter_mut().zip(self.handicap.grip) {
+            contact.grip *= left;
+        }
+        let contacts = &contacts;
         let controls = controls.sanitized();
         let forward_speed = body_velocity.dot(FORWARD);
 
@@ -356,7 +368,8 @@ impl Vehicle {
 
         let (pedals, brake_light) = self.shape_pedals(raw_pedals, &controls, forward_speed, dt_s);
         let steer_angle =
-            self.update_steering(controls.steer, forward_speed, body_velocity, contacts, dt_s);
+            self.update_steering(controls.steer, forward_speed, body_velocity, contacts, dt_s)
+                + self.handicap.pull_rad;
         let loads = self.suspension(contacts);
         self.update_slide(&controls, raw_pedals.throttle, body_velocity, dt_s);
 
@@ -914,7 +927,11 @@ impl Vehicle {
                 rub_max[i] = rub_max[i].max(rubbing * (v_long - wheel_speed).hypot(v_lat));
 
                 let mut drive = if wheel.driven {
-                    engine.axle_torque / driven_count
+                    // Damage takes from the pull, not from the engine braking.
+                    engine
+                        .axle_torque
+                        .min(engine.axle_torque * self.handicap.power)
+                        / driven_count
                 } else {
                     0.0
                 };

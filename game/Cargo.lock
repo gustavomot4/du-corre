@@ -25,6 +25,7 @@ name = "dc-career"
 version = "0.1.0"
 dependencies = [
  "dc-tuning",
+ "dc-vehicle",
  "dc-world",
  "serde",
  "toml",

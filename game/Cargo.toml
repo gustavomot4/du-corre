@@ -27,6 +27,17 @@ opt-level = 3
 [profile.dev.package.dc-audio]
 opt-level = 3
 
+# The physics step and the dents on every vertex of the body, down to the
+# vectors they are made of and the arrays handed to Godot.
+[profile.dev.package.dc-core]
+opt-level = 3
+
+[profile.dev.package.dc-vehicle]
+opt-level = 3
+
+[profile.dev.package.dc-bridge]
+opt-level = 2
+
 # Finding jobs works out dozens of drives across the map at once.
 [profile.dev.package.dc-world]
 opt-level = 3
