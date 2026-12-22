@@ -8,12 +8,13 @@
 use dc_audio::EngineVoice;
 use dc_core::frame::Vec3;
 use dc_vehicle::{
-    Autopilot, AutopilotTuning, Controls, Driver, DriverView, Route, ShiftMode, SpeedPlan, Vehicle,
-    VehicleSpec, WHEEL_COUNT, WheelContact, WheelPose,
+    Autopilot, AutopilotTuning, Controls, Damage, Driver, DriverView, Handicap, Hit, Route,
+    ShiftMode, SpeedPlan, Vehicle, VehicleSpec, WHEEL_COUNT, WheelContact, WheelPose,
 };
 use godot::classes::rigid_body_3d::{CenterOfMassMode, DampMode, FreezeMode};
 use godot::classes::{
-    FileAccess, IRigidBody3D, Input, Node3D, Object, PhysicsRayQueryParameters3D, RigidBody3D,
+    FileAccess, IRigidBody3D, Input, Node3D, Object, PhysicsDirectBodyState3D,
+    PhysicsRayQueryParameters3D, RigidBody3D,
 };
 use godot::prelude::*;
 
@@ -74,6 +75,20 @@ const RACE_TOP_MPS: f32 = 190.0 / 3.6;
 /// A gliding car is carried this far above its route, m.
 const GLIDE_LIFT_M: f32 = 0.05;
 
+/// Contacts of the body looked at in one step.
+const MOST_CONTACTS: i32 = 8;
+/// A push from below on the lower body is the car touching down, not a crash:
+/// this much of it upwards, below this height, m.
+const LANDING_UP: f32 = 0.7;
+const LANDING_BELOW_M: f32 = 0.5;
+/// Speed lost in a contact worth looking at, m/s. Leaning on a wall with the
+/// throttle down stays under it.
+const LIGHT_MPS: f32 = 0.12;
+
+/// How far a wheel with its suspension ruined leans in and points out, rad.
+const BENT_CAMBER_RAD: f32 = 0.13;
+const BENT_TOE_RAD: f32 = 0.05;
+
 /// What a tyre leaves behind: read by the marks, the smoke and the sound.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct TyreTrace {
@@ -108,6 +123,15 @@ pub struct DcCar {
     /// hatch.
     #[export]
     spec_path: GString,
+    /// Crashes dent the body.
+    #[export]
+    #[init(val = true)]
+    takes_damage: bool,
+    /// They also reach the engine and the wheels.
+    #[export]
+    #[init(val = true)]
+    mechanical_damage: bool,
+    damage: Damage,
     vehicle: Option<Vehicle>,
     controls: Controls,
     autopilot: Option<Autopilot>,
@@ -206,10 +230,91 @@ impl IRigidBody3D for DcCar {
         self.controls.shift_down = false;
         self.controls.toggle_shift_mode = false;
     }
+
+    fn integrate_forces(&mut self, state: Option<Gd<PhysicsDirectBodyState3D>>) {
+        let Some(state) = state else {
+            return;
+        };
+        if self.takes_damage && self.gliding.is_none() && state.get_contact_count() > 0 {
+            self.feel_hits(&state);
+        }
+    }
 }
 
 #[godot_api]
 impl DcCar {
+    /// The state of the car changed; see `damage_report`. `crash` is false when
+    /// it was only repaired or put back as it was.
+    #[signal]
+    fn damaged(crash: bool);
+
+    /// A blow at `point`, pushing towards `push`, both in the car's frame, that
+    /// takes `speed` m/s off the car. For scripts and tests: real crashes come
+    /// from the physics.
+    #[func]
+    fn take_hit(&mut self, point: Vector3, push: Vector3, speed: f64) {
+        self.bear(&[Hit {
+            point: to_core(point),
+            half: Vec3::ZERO,
+            push: to_core(push.normalized_or_zero()),
+            speed_mps: speed as f32,
+            scrape_mps: 0.0,
+        }]);
+    }
+
+    /// What is wrong with the car. `engine` and each of `wheels` go from 0, as
+    /// new, to 1. `lamps_out` runs front left, front right, rear left and rear
+    /// right; `lost` left mirror, right mirror, front plate and rear plate.
+    /// `cracks` has windscreen, rear window, left and right doors: where they
+    /// start, with w = 1 if the glass is broken.
+    #[func]
+    fn damage_report(&self) -> VarDictionary {
+        let damage = &self.damage;
+        let flags =
+            |on: &[bool]| -> PackedInt32Array { on.iter().map(|f| i32::from(*f)).collect() };
+        let cracks: PackedVector4Array = (0..4)
+            .map(|pane| {
+                damage
+                    .crack(pane)
+                    .map_or(Vector4::ZERO, |at| Vector4::new(at.x, at.y, at.z, 1.0))
+            })
+            .collect();
+        vdict! {
+            "engine" => damage.engine(),
+            "wheels" => &PackedFloat32Array::from(damage.wheels()),
+            "lamps_out" => &flags(&damage.lamps_out()),
+            "lost" => &flags(&damage.lost()),
+            "cracks" => &cracks,
+            "mechanical" => damage.mechanical(),
+            "bodywork" => damage.bodywork(),
+        }
+    }
+
+    /// How far the body has moved at a point of the car, m.
+    #[func]
+    fn damage_shift(&self, point: Vector3) -> Vector3 {
+        to_godot(self.damage.shift_at(to_core(point)))
+    }
+
+    /// What crashes may do from now on: dent the body, and also reach the engine
+    /// and the wheels. Without the second, what they already suffered stops
+    /// counting while driving.
+    #[func]
+    fn set_damage_mode(&mut self, dents: bool, mechanical: bool) {
+        self.takes_damage = dents;
+        self.mechanical_damage = mechanical;
+        let handicap = self.handicap();
+        if let Some(vehicle) = self.vehicle.as_mut() {
+            vehicle.set_handicap(handicap);
+        }
+    }
+
+    /// As good as new.
+    #[func]
+    fn repair(&mut self) {
+        self.set_damage(Damage::default());
+    }
+
     /// Controls for AI and tests (ignored while `player_controlled`).
     #[func]
     fn set_controls(&mut self, throttle: f64, brake: f64, steer: f64, handbrake: f64) {
@@ -342,8 +447,10 @@ impl DcCar {
         let Some((spec, noise)) = garage.bind().car() else {
             return false;
         };
+        let damage = garage.bind().damage().cloned().unwrap_or_default();
         self.voice = Some(voice_of(&spec, noise));
         self.fit(spec);
+        self.set_damage(damage);
         true
     }
 
@@ -630,6 +737,81 @@ impl DcCar {
         self.voice.clone()
     }
 
+    pub fn damage(&self) -> &Damage {
+        &self.damage
+    }
+
+    fn set_damage(&mut self, damage: Damage) {
+        if damage == self.damage {
+            return;
+        }
+        self.damage = damage;
+        self.suffer(false);
+    }
+
+    /// Lets the damage act on the driving and tells who draws it.
+    fn suffer(&mut self, crash: bool) {
+        let handicap = self.handicap();
+        if let Some(vehicle) = self.vehicle.as_mut() {
+            vehicle.set_handicap(handicap);
+        }
+        self.signals().damaged().emit(crash);
+    }
+
+    fn handicap(&self) -> Handicap {
+        if self.mechanical_damage {
+            self.damage.handicap()
+        } else {
+            Handicap::NONE
+        }
+    }
+
+    fn bear(&mut self, hits: &[Hit]) {
+        let only_looks = !self.mechanical_damage;
+        let mut marked = false;
+        for hit in hits {
+            marked |= self.damage.take(hit, only_looks);
+        }
+        if marked {
+            self.suffer(true);
+        }
+    }
+
+    /// Turns this step's contacts into blows, one for each thing touched: where
+    /// it touched and the speed it took, in the car's frame.
+    fn feel_hits(&mut self, state: &Gd<PhysicsDirectBodyState3D>) {
+        let mass = self.base().get_mass().max(1.0);
+        let to_car = state.get_transform().affine_inverse();
+        let mut blows: Vec<(u64, Blow)> = Vec::new();
+        for i in 0..state.get_contact_count() {
+            let push = to_car.basis * state.get_contact_local_normal(i);
+            let point = to_car * state.get_contact_local_position(i);
+            let impulse = to_car.basis * state.get_contact_impulse(i);
+            let speed = impulse.dot(push) / mass;
+            let landing = push.y > LANDING_UP && point.y < LANDING_BELOW_M;
+            if landing || speed <= 0.0 {
+                continue;
+            }
+            let slide = state.get_contact_local_velocity_at_position(i)
+                - state.get_contact_collider_velocity_at_position(i);
+            let slide = to_car.basis * slide;
+            let slide = (slide - push * slide.dot(push)).length();
+            let who = state.get_contact_collider_id(i);
+            match blows.iter_mut().find(|(other, _)| *other == who) {
+                Some((_, blow)) => blow.add(point, push, speed, slide),
+                None => blows.push((who, Blow::new(point, push, speed, slide))),
+            }
+        }
+        let hits: Vec<Hit> = blows
+            .iter()
+            .filter(|(_, blow)| blow.speed > LIGHT_MPS)
+            .map(|(_, blow)| blow.hit())
+            .collect();
+        if !hits.is_empty() {
+            self.bear(&hits);
+        }
+    }
+
     pub fn tyres(&self) -> &[TyreTrace; WHEEL_COUNT] {
         &self.tyres
     }
@@ -717,6 +899,7 @@ impl DcCar {
         self.unladen = None;
         let mut vehicle = Vehicle::new(spec);
         vehicle.set_assists_enabled(self.assists_enabled);
+        vehicle.set_handicap(self.handicap());
         self.vehicle = Some(vehicle);
         self.pose_wheels();
     }
@@ -731,6 +914,7 @@ impl DcCar {
         base.set_inertia(Vector3::new(ix, iy, iz));
         // A parked car must keep reacting to its springs and to hits.
         base.set_can_sleep(false);
+        base.set_max_contacts_reported(MOST_CONTACTS);
         // The model already has drag and rolling resistance; Godot's default
         // damping would act as a hidden brake on top of them.
         base.set_linear_damp_mode(DampMode::REPLACE);
@@ -850,19 +1034,23 @@ impl DcCar {
             return;
         };
         let poses = *vehicle.wheel_poses();
-        let place = |node: &mut Option<Gd<Node3D>>, angles: Vector3, center: Vec3| {
+        let place = |node: &mut Option<Gd<Node3D>>, basis: Basis, center: Vec3| {
             if let Some(node) = node.as_mut() {
-                let basis = Basis::from_euler(EulerOrder::YXZ, angles);
                 node.set_transform(Transform3D::new(basis, to_godot(center)));
             }
         };
+        let bent = self.damage.wheels();
         let nodes = self.wheels.iter_mut().zip(&mut self.calipers);
-        for ((wheel, caliper), pose) in nodes.zip(poses) {
-            // Spin around the axle (X) first, then steer around Y.
-            let spin = Vector3::new(-pose.spin_rad, pose.steer_rad, 0.0);
-            place(wheel, spin, pose.center);
-            let steer = Vector3::new(0.0, pose.steer_rad, 0.0);
-            place(caliper, steer, pose.center);
+        for (((wheel, caliper), pose), bent) in nodes.zip(poses).zip(bent) {
+            // Spin around the axle (X) first, then lean, then steer around Y. A
+            // bent wheel leans its top into the car and points outwards.
+            let side = pose.center.x.signum();
+            let steer = pose.steer_rad - side * bent * BENT_TOE_RAD;
+            let hub = Basis::from_axis_angle(Vector3::UP, steer)
+                * Basis::from_axis_angle(Vector3::BACK, side * bent * BENT_CAMBER_RAD);
+            let spin = Basis::from_axis_angle(Vector3::RIGHT, -pose.spin_rad);
+            place(wheel, hub * spin, pose.center);
+            place(caliper, hub, pose.center);
         }
         if let Some(shadow) = self.contact_shadow.as_mut() {
             let ground = ground_under(&poses, vehicle.wheel_setups()[0].radius);
@@ -881,6 +1069,46 @@ fn voice_of(spec: &VehicleSpec, exhaust: f32) -> EngineVoice {
         cylinders: 4,
         character: exhaust,
         seed: 0,
+    }
+}
+
+/// The contacts with one thing in one step, added up.
+struct Blow {
+    low: Vector3,
+    high: Vector3,
+    /// Direction times speed lost.
+    push: Vector3,
+    speed: f32,
+    slide: f32,
+}
+
+impl Blow {
+    fn new(point: Vector3, push: Vector3, speed: f32, slide: f32) -> Self {
+        Self {
+            low: point,
+            high: point,
+            push: push * speed,
+            speed,
+            slide,
+        }
+    }
+
+    fn add(&mut self, point: Vector3, push: Vector3, speed: f32, slide: f32) {
+        self.low = self.low.coord_min(point);
+        self.high = self.high.coord_max(point);
+        self.push += push * speed;
+        self.speed += speed;
+        self.slide = self.slide.max(slide);
+    }
+
+    fn hit(&self) -> Hit {
+        Hit {
+            point: to_core((self.low + self.high) * 0.5),
+            half: to_core((self.high - self.low) * 0.5),
+            push: to_core(self.push.normalized_or_zero()),
+            speed_mps: self.speed,
+            scrape_mps: self.slide,
+        }
     }
 }
 
@@ -983,7 +1211,7 @@ impl Feel {
     }
 }
 
-fn to_godot(v: Vec3) -> Vector3 {
+pub(crate) fn to_godot(v: Vec3) -> Vector3 {
     Vector3::new(v.x, v.y, v.z)
 }
 

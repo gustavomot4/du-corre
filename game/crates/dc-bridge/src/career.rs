@@ -4,7 +4,7 @@
 
 use dc_career::{
     CarState, Career, Cargo, DeliveryEvent, DeliveryOffer, DeliveryRun, Dispatch, Medal, Period,
-    Purchase, RaceEvent, RaceOffer, RaceRun, Rival, TrackDay, TrackEvent, Weather, reais,
+    Purchase, RaceEvent, RaceOffer, RaceRun, Repair, Rival, TrackDay, TrackEvent, Weather, reais,
 };
 use dc_tuning::Setup;
 use dc_vehicle::{Route, SpeedPlan};
@@ -133,6 +133,27 @@ impl DcCareer {
         };
         let done = self.life.buy_part(part);
         drop(garage);
+        self.settle(done)
+    }
+
+    /// What the workshop asks for `mechanical` or `bodywork`, in cents.
+    #[func]
+    fn repair_cents(garage: Gd<DcGarage>, what: GString) -> i64 {
+        let garage = garage.bind();
+        garage
+            .damage()
+            .zip(repair_of(&what))
+            .map_or(0, |(damage, repair)| Career::repair_cents(damage, repair))
+    }
+
+    /// As `buy_part`, for a repair. `DcGarage.repair` does it.
+    #[func]
+    fn pay_repair(&mut self, garage: Gd<DcGarage>, what: GString) -> i64 {
+        let damage = garage.bind().damage().cloned();
+        let Some((damage, repair)) = damage.zip(repair_of(&what)) else {
+            return i64::MAX;
+        };
+        let done = self.life.pay_repair(&damage, repair);
         self.settle(done)
     }
 
@@ -616,6 +637,17 @@ fn state_of(car: &Gd<DcCar>) -> CarState {
         speed_mps: car.get_linear_velocity().length(),
         push_mps2: push,
         shake_mps2: shake,
+    }
+}
+
+fn repair_of(what: &GString) -> Option<Repair> {
+    match what.to_string().as_str() {
+        "mechanical" => Some(Repair::Mechanical),
+        "bodywork" => Some(Repair::Bodywork),
+        other => {
+            godot_error!("DcCareer: cannot repair {other}");
+            None
+        }
     }
 }
 

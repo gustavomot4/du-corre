@@ -2,10 +2,10 @@
 //! into dictionaries and a signal; every rule lives over there.
 
 use dc_tuning::{Catalog, Figures, Garage, Look, Paint, Part, Setup, Slot};
-use dc_vehicle::{SpecError, VehicleSpec};
+use dc_vehicle::{Damage, SpecError, VehicleSpec};
 use godot::prelude::*;
 
-use crate::car::DEFAULT_SPEC;
+use crate::car::{DEFAULT_SPEC, DcCar};
 
 /// The only car so far, by the name of its sheet.
 const CAR: &str = "hatch";
@@ -167,6 +167,39 @@ impl DcGarage {
         }
     }
 
+    /// Notes the state the car is in, to save it. Does nothing if it has not
+    /// changed.
+    #[func]
+    fn note_damage(&mut self, car: Gd<DcCar>) {
+        let damage = car.bind().damage().clone();
+        self.set_damage(damage);
+    }
+
+    /// What there is to repair, each 0..1: `{mechanical, bodywork}`.
+    #[func]
+    fn harm(&self) -> VarDictionary {
+        let harm = |of: fn(&Damage) -> f32| self.garage.as_ref().map_or(0.0, |g| of(g.damage()));
+        vdict! {
+            "mechanical" => harm(Damage::mechanical),
+            "bodywork" => harm(Damage::bodywork),
+        }
+    }
+
+    /// Mends what makes it go (`mechanical`) or the body, the lamps and the
+    /// glass (`bodywork`).
+    #[func]
+    fn repair(&mut self, what: GString) {
+        let Some(mut damage) = self.garage.as_ref().map(|g| g.damage().clone()) else {
+            return;
+        };
+        match what.to_string().as_str() {
+            "mechanical" => damage.repair_mechanical(),
+            "bodywork" => damage.repair_bodywork(),
+            other => godot_error!("DcGarage: cannot repair {other}"),
+        }
+        self.set_damage(damage);
+    }
+
     /// Everything on the car as text, for the save file.
     #[func]
     fn saved(&self) -> GString {
@@ -215,6 +248,18 @@ impl DcGarage {
         for id in garage.restore(setup) {
             godot_warn!("DcGarage: {id} no longer exists; the original part is back");
         }
+        self.signals().changed().emit();
+    }
+
+    pub fn damage(&self) -> Option<&Damage> {
+        self.garage.as_ref().map(Garage::damage)
+    }
+
+    fn set_damage(&mut self, damage: Damage) {
+        let Some(garage) = self.garage.as_mut().filter(|g| *g.damage() != damage) else {
+            return;
+        };
+        garage.set_damage(damage);
         self.signals().changed().emit();
     }
 
