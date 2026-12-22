@@ -13,6 +13,9 @@ var duration_s := 60.0
 var rain := true
 var tour_enabled := false
 var scale_3d := 1.0
+# Set for the drivable avenue: the lab scene lives inside it, with its own cache.
+var drive_scene := ""
+var driver: Node
 
 var lab: Node
 var viewport_rid: RID
@@ -44,12 +47,15 @@ func _ready() -> void:
 	phases["engine_to_adapter_ready"] = float(adapter_ready_ms)
 
 	var build_start := Time.get_ticks_usec()
-	var scene: PackedScene = load("res://lab.tscn")
-	lab = scene.instantiate()
-	if not cache_dir.is_empty():
-		# Set before add_child so the lab's _ready already reads the explicit cache.
-		lab.cache = cache_dir
-	add_child(lab)
+	if drive_scene.is_empty():
+		var scene: PackedScene = load("res://lab.tscn")
+		lab = scene.instantiate()
+		if not cache_dir.is_empty():
+			# Set before add_child so the lab's _ready already reads the explicit cache.
+			lab.cache = cache_dir
+		add_child(lab)
+	else:
+		_mount_drive()
 	phases["scene_build"] = (Time.get_ticks_usec() - build_start) / 1000.0
 
 	get_viewport().scaling_3d_scale = scale_3d
@@ -61,7 +67,7 @@ func _ready() -> void:
 	await RenderingServer.frame_post_draw
 	phases["first_frame"] = (Time.get_ticks_usec() - first_start) / 1000.0
 
-	if not rain:
+	if not rain and driver == null:
 		_send_key(KEY_R)
 	if tour_enabled:
 		_start_tour()
@@ -107,6 +113,16 @@ func _parse_args() -> void:
 			"rain": rain = value == "1"
 			"tour": tour_enabled = value == "1"
 			"scale": scale_3d = value.to_float()
+			"drive": drive_scene = value
+
+
+func _mount_drive() -> void:
+	var avenue: Node3D = (load(drive_scene) as PackedScene).instantiate()
+	add_child(avenue)
+	lab = avenue.lab
+	driver = (load("res://bench_drive.gd") as GDScript).new()
+	driver.host = avenue
+	add_child(driver)
 
 
 func _new_buffer(size: int) -> Dictionary:
@@ -276,7 +292,7 @@ func _finish() -> void:
 		"focus_lost_count": focus_lost_count,
 		"rain_emitting": lab.weather.emitting,
 		"wetness": float(wet) if wet != null else null,
-		"tour_starts": tour_starts,
+		"tour_starts": tour_starts if driver == null else driver.laps,
 	}
 	var memory := {
 		"video_mem_used": int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)),

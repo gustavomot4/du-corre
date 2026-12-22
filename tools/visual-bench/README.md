@@ -39,7 +39,13 @@ python tools/visual-bench/report.py generated/visual-bench/c1-AAAAMMDD
 | `--shader-cache cold` | Apaga só o cache de shaders e de pipelines do projeto temporário antes de cada rodada |
 | `--force` | Sobrescreve uma rodada existente. `project` é nome reservado |
 
-Cenário = `<câmera>-<clima>[-s<pct>]`. Câmera: `chase`, `street`, `shop` ou `tour` (vista traseira com o passeio de 5 s repetido). Clima: `rain` ou `dry`. `-s75` desenha o 3D a 75 % e entrega em 1920 × 1080.
+Cenário = `<câmera>-<clima>[-s<pct>]`. Câmera: `chase`, `street`, `shop`, `tour` (vista traseira com o passeio de 5 s repetido) ou `drive`. Clima: `rain` ou `dry`. `-s75` desenha o 3D a 75 % e entrega em 1920 × 1080.
+
+**`drive` mede o jogo, não a cena parada.** Monta em `generated/visual-bench/drive/` a avenida V07 com o Hatch 03, como em [tools/avenue-drive](../avenue-drive/README.md), e compila a ponte otimizada. O piloto automático faz o desvio dos carros parados, puxa o freio de mão e recomeça, sempre com HUD, física a 120 Hz, fumaça, marcas e som. O campo `tour_starts` conta as voltas. Não compare com `chase`: são cenas diferentes.
+
+```powershell
+python tools/visual-bench/bench.py --rodada fase1-AAAAMMDD --scenarios drive-rain,drive-dry
+```
 
 As rodadas são intercaladas: primeiro a rodada 1 de cada cenário, depois a 2. Assim, o aquecimento da placa e as variações de relógio se espalham entre os cenários.
 
@@ -82,5 +88,5 @@ Uma rodada é recusada, com o motivo no relatório, se faltar arquivo, o CSV est
 - **Cache de shaders:** o modo frio apaga só o cache do projeto temporário. O cache do driver AMD continua ativo, então "frio" ainda é parcial. A compilação aparece em `first_frame` e no começo do aquecimento.
 - **Janela:** sem borda e cobrindo o monitor de 1920 × 1080. O Godot a informa como `exclusive_fullscreen`. Com a opção `--borderless`, que o Godot 4.8 ignora, a área útil cai para 1920 × 1061. Por isso a opção vai no `project.godot` temporário.
 - **Custo do medidor:** uma gravação em vetor pré-alocado por quadro, em GDScript. É desprezível diante de quadros de milissegundos, mas não é zero.
-- **Tracy (D-033):** fica para quando houver código Rust por quadro (fase 1, `dc-core`). A bancada não tem Rust, e o Godot oficial não vem compilado com Tracy. Por isso esta medição é externa ao núcleo e não divide o quadro por sistema.
+- **Tracy (D-033):** ainda não integrado. O Godot oficial não vem compilado com Tracy. Por isso esta medição é externa ao núcleo e não divide o quadro por sistema.
 - Só testado no Windows 11 com RX 6600. Em Linux e macOS, o hardware fica como `indisponível` além do que o módulo `platform` informa.
