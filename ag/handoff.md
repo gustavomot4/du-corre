@@ -11,6 +11,13 @@
 
 ## Última sessão
 
+- **Claude · Freio de mão para drift, 21/12.** O dono achou estranho derrapar no freio de mão. A medição confirmou: ou a traseira grudava de volta em 0,8 s, com tranco, ou o carro rodava. Entrou a derrapagem assistida (D-045), em [vehicle.rs](../game/crates/dc-vehicle/src/vehicle.rs) e nos campos `slide_*` do [hatch.toml](../game/data/cars/hatch.toml).
+  - **Medidas a 60 km/h, toque de 0,45 s com gás e volante depois:** derrapa 2,6 s (antes 0,8 s) e não gira para o lado contrário ao sair (antes 27°/s). Segurar 0,8 s com gás para em 49° (antes rodava a 164°). O cavalo de pau continua, segurando a alavanca.
+  - **O que não mudou:** 0 a 100 em 8,8 s, 100 a 0 em 39,7 m, volta em 73,8 s. Com `slide_control = 0`, as manobras comparadas repetem os números antigos.
+  - **Testes:** 53 em Rust (quatro novos), os seis do Godot, com a derrapagem no [drive.gd](../game/godot/tests/drive.gd), as seis cenas da avenida, os do lançador e a V08. Imagens da manobra no circuito.
+  - **Limites:** comandos simulados de teclado; o controle físico e a sensação ficam para o dono. Ainda não há fumaça, marca de pneu nem som, que ajudam a ler a derrapagem.
+  - **Próximo passo:** o dono testar. Se pedir mais ou menos ângulo, mexer em `slide_angle_deg` e `slide_hold_s`.
+
 - **Claude · HUD menor, 21/12.** O dono achou o mapa e o velocímetro muito grandes. O Normal foi a 55 % do tamanho antigo e o Grande a 75 % (antes 100 % e 130 %), nos três visuais. O mostrador do Copo caiu de 41 % para 23 % da altura da tela, e o mapa, de 31 % para 17 %.
   - **Junto:** a margem da borda não encolhe com o tamanho, as letras pequenas cresceram em relação à peça (18 px em 1080p), "MANUAL" coube no copo da marcha e o número do Cerco ganhou fundo escuro próprio, porque podia cair em cima da faixa branca (2,1:1, agora 4,3:1).
   - **Testes:** os seis do Godot, as seis cenas da avenida, os sete do lançador e a V08. O [hud.gd](../game/godot/tests/hud.gd) agora vigia tamanho, margem e letra mínima. Imagens em 1280 × 720, 1080p e 3440 × 1440.
