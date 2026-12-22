@@ -1,0 +1,8 @@
+name = "Relação curta"
+brand = "Engrena"
+about = "Sai do farol na frente. Na Marginal, pede uma sexta marcha que não existe."
+price = 780
+order = 1
+
+[gearbox]
+final_drive = 4.78

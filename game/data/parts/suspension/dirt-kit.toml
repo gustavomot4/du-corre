@@ -1,0 +1,17 @@
+name = "Kit de terra"
+brand = "Serra Acima"
+about = "Mais alta e macia, com curso para subir guia sem pedir licença. Deita nas curvas."
+price = 1450
+order = 4
+mass_kg = 6.0
+drag_area_m2 = 0.03
+
+[suspension]
+lowering_m = -0.035
+front_frequency_scale = 0.88
+rear_frequency_scale = 0.88
+bump_scale = 1.10
+rebound_scale = 1.05
+front_anti_roll_scale = 0.75
+rear_anti_roll_scale = 0.75
+travel_scale = 1.45

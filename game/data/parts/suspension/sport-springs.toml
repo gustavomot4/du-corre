@@ -1,0 +1,14 @@
+name = "Molas esportivas"
+brand = "Baixada"
+about = "Dois dedos mais baixo e mais firme. Dá para usar todo dia."
+price = 560
+order = 2
+
+[suspension]
+lowering_m = 0.022
+front_frequency_scale = 1.14
+rear_frequency_scale = 1.16
+bump_scale = 1.05
+rebound_scale = 1.08
+front_anti_roll_scale = 1.10
+rear_anti_roll_scale = 1.15

@@ -1,0 +1,13 @@
+name = "Colmeia"
+brand = "Tietê Rodas"
+about = "Raios cruzados e borda polida. Coisa de sedã de luxo."
+price = 1750
+order = 3
+mass_kg = -7.0
+
+[wheels]
+inertia_scale = 0.88
+half_track_m = 0.012
+
+[look]
+wheels = "mesh"

@@ -18,11 +18,12 @@ use godot::classes::{
 use godot::prelude::*;
 
 use crate::car_sound::SoundState;
+use crate::garage::DcGarage;
 use crate::input;
 
 /// Built-in car, so the game and the CI run without reading files outside
 /// the Godot project.
-const DEFAULT_SPEC: &str = include_str!("../../../data/cars/hatch.toml");
+pub(crate) const DEFAULT_SPEC: &str = include_str!("../../../data/cars/hatch.toml");
 
 /// Wheel nodes the car looks for among its children, in model order.
 const WHEEL_NODES: [&str; WHEEL_COUNT] = ["WheelFL", "WheelFR", "WheelRL", "WheelRR"];
@@ -110,6 +111,9 @@ pub struct DcCar {
     calipers: [Option<Gd<Node3D>>; WHEEL_COUNT],
     contact_shadow: Option<Gd<Node3D>>,
     tyres: [TyreTrace; WHEEL_COUNT],
+    /// Engine and exhaust to synthesise. Kept apart from the vehicle so that
+    /// trying a part on does not restart the sound.
+    voice: Option<EngineVoice>,
     base: Base<RigidBody3D>,
 }
 
@@ -129,9 +133,8 @@ impl IRigidBody3D for DcCar {
                 return;
             }
         };
-        self.configure_body(&spec);
-        let mut vehicle = Vehicle::new(spec);
-        vehicle.set_assists_enabled(self.assists_enabled);
+        self.voice = Some(voice_of(&spec, 0.0));
+        self.fit(spec);
         let base = self.base().clone();
         for (slot, name) in self.wheels.iter_mut().zip(WHEEL_NODES) {
             *slot = base
@@ -149,7 +152,6 @@ impl IRigidBody3D for DcCar {
         if self.wheels.iter().any(Option::is_none) {
             godot_warn!("DcCar: missing wheel nodes; expected children {WHEEL_NODES:?}");
         }
-        self.vehicle = Some(vehicle);
         self.pose_wheels();
     }
 
@@ -283,6 +285,38 @@ impl DcCar {
         match (self.autopilot.as_ref(), self.last_view.as_ref()) {
             (Some(a), Some(view)) => a.arrived(view),
             _ => false,
+        }
+    }
+
+    /// Puts on everything a garage has for this car. It starts again from rest,
+    /// so call it with the car parked.
+    #[func]
+    fn wear(&mut self, garage: Gd<DcGarage>) -> bool {
+        let Some((spec, noise)) = garage.bind().car() else {
+            return false;
+        };
+        self.voice = Some(voice_of(&spec, noise));
+        self.fit(spec);
+        true
+    }
+
+    /// Like `wear`, with `part` in `slot` instead of what is there (empty for
+    /// the original). The engine keeps its sound until the part is bought.
+    #[func]
+    fn try_on(&mut self, garage: Gd<DcGarage>, slot: GString, part: GString) -> bool {
+        let Some(spec) = garage.bind().car_with(&slot, &part) else {
+            return false;
+        };
+        self.fit(spec);
+        true
+    }
+
+    /// Leaves the car in neutral, so that the throttle only revs the engine.
+    /// `reset_car` puts it back in gear.
+    #[func]
+    fn park(&mut self) {
+        if let Some(vehicle) = self.vehicle.as_mut() {
+            vehicle.park();
         }
     }
 
@@ -485,14 +519,7 @@ impl DcCar {
 
     /// The engine as the synthesis wants it, from the car's spec.
     pub fn engine_voice(&self) -> Option<EngineVoice> {
-        let engine = &self.vehicle.as_ref()?.spec().engine;
-        Some(EngineVoice {
-            idle_rpm: engine.idle_rpm,
-            redline_rpm: engine.redline_rpm,
-            cylinders: 4,
-            character: 0.0,
-            seed: 0,
-        })
+        self.voice.clone()
     }
 
     pub fn tyres(&self) -> &[TyreTrace; WHEEL_COUNT] {
@@ -526,6 +553,16 @@ impl DcCar {
             right: to_core(transform.basis.col_a()),
             velocity: to_core(self.base().get_linear_velocity()),
         }
+    }
+
+    /// Turns this body into the car of `spec`, at rest.
+    fn fit(&mut self, spec: VehicleSpec) {
+        self.configure_body(&spec);
+        self.autopilot = None;
+        let mut vehicle = Vehicle::new(spec);
+        vehicle.set_assists_enabled(self.assists_enabled);
+        self.vehicle = Some(vehicle);
+        self.pose_wheels();
     }
 
     fn configure_body(&mut self, spec: &VehicleSpec) {
@@ -604,6 +641,7 @@ impl DcCar {
                 distance: (position - from).length(),
                 velocity: to_core(to_local * point_velocity),
                 grip,
+                wet: tyre.wet,
             };
         }
         self.feel.update(
@@ -677,6 +715,16 @@ impl DcCar {
                 shadow.set_transform(ground);
             }
         }
+    }
+}
+
+fn voice_of(spec: &VehicleSpec, exhaust: f32) -> EngineVoice {
+    EngineVoice {
+        idle_rpm: spec.engine.idle_rpm,
+        redline_rpm: spec.engine.redline_rpm,
+        cylinders: 4,
+        character: exhaust,
+        seed: 0,
     }
 }
 

@@ -1,0 +1,13 @@
+name = "Turbo de fundo de quintal"
+brand = "Anhangá"
+about = "Até os 2.500 giros não acontece nada. Depois a frente procura o meio-fio."
+price = 4900
+order = 4
+mass_kg = 22.0
+mass_at = [0.0, 0.62, -1.45]
+
+[engine]
+torque = [[1000.0, 0.92], [2400.0, 1.02], [3300.0, 1.62], [5200.0, 1.72], [6400.0, 1.55]]
+
+[look]
+exhaust_noise = 0.25

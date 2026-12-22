@@ -15,6 +15,7 @@ dc-vehicle = { path = "crates/dc-vehicle" }
 dc-world = { path = "crates/dc-world" }
 dc-audio = { path = "crates/dc-audio" }
 dc-traffic = { path = "crates/dc-traffic" }
+dc-tuning = { path = "crates/dc-tuning" }
 serde = { version = "1.0.230", features = ["derive"] }
 toml = "1.2.3"
 

@@ -1,0 +1,9 @@
+name = "Pneu de garoa"
+brand = "Serra Acima"
+about = "Sulco fundo e borracha macia. No seco é comum; no molhado, os outros somem no retrovisor."
+price = 520
+order = 2
+
+[tire]
+friction_scale = 0.98
+wet_scale = 1.22

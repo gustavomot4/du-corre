@@ -1,0 +1,8 @@
+name = "Relação longa"
+brand = "Engrena"
+about = "Gira baixo na estrada e estica cada marcha. Só compensa com motor forte."
+price = 640
+order = 2
+
+[gearbox]
+final_drive = 3.55

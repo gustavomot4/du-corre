@@ -1,0 +1,9 @@
+name = "Câmbio de corrida"
+brand = "Engrena"
+about = "Marchas próximas e engate seco. O giro quase não cai na troca."
+price = 3200
+order = 3
+
+[gearbox]
+ratios = [3.05, 2.05, 1.55, 1.24, 1.02]
+shift_time_scale = 0.45

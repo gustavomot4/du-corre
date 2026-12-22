@@ -13,6 +13,7 @@ dependencies = [
  "dc-audio",
  "dc-core",
  "dc-traffic",
+ "dc-tuning",
  "dc-vehicle",
  "dc-world",
  "godot",
@@ -27,6 +28,16 @@ name = "dc-traffic"
 version = "0.1.0"
 dependencies = [
  "dc-world",
+]
+
+[[package]]
+name = "dc-tuning"
+version = "0.1.0"
+dependencies = [
+ "dc-core",
+ "dc-vehicle",
+ "serde",
+ "toml",
 ]
 
 [[package]]

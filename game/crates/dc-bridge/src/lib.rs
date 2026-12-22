@@ -6,6 +6,7 @@
 mod car;
 mod car_sound;
 mod crowd;
+mod garage;
 mod input;
 mod traffic;
 mod tyre_marks;
@@ -13,6 +14,7 @@ mod world;
 
 pub use car::DcCar;
 pub use car_sound::DcCarSound;
+pub use garage::DcGarage;
 pub use traffic::DcTraffic;
 pub use tyre_marks::DcTyreMarks;
 pub use world::DcWorld;

@@ -1,0 +1,11 @@
+name = "Pneu esportivo"
+brand = "Cola"
+about = "Mais aderência no seco e resposta rápida, sem trair na chuva."
+price = 880
+order = 3
+
+[tire]
+friction_scale = 1.10
+wet_scale = 1.02
+peak_slip_angle_deg = -1.0
+relaxation_scale = 0.85

@@ -1,0 +1,18 @@
+[package]
+name = "dc-tuning"
+version = "0.1.0"
+description = "Parts of Du Corre: what each one changes in a car and what a car with them can do."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+dc-core.workspace = true
+dc-vehicle.workspace = true
+serde.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

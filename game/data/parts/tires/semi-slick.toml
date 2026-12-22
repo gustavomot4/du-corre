@@ -1,0 +1,12 @@
+name = "Semi-slick"
+brand = "Cola"
+about = "Quase liso. No seco parece trilho. Na chuva, reze."
+price = 1980
+order = 4
+
+[tire]
+friction_scale = 1.22
+wet_scale = 0.74
+peak_slip_angle_deg = -2.0
+shape = 0.05
+relaxation_scale = 0.75

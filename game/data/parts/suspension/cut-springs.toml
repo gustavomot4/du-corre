@@ -1,0 +1,13 @@
+name = "Mola cortada"
+brand = "Feito em casa"
+about = "Esmerilhadeira e coragem. Baixou, mas quica e bate no fim do curso em toda valeta."
+price = 0
+order = 1
+
+[suspension]
+lowering_m = 0.040
+front_frequency_scale = 1.12
+rear_frequency_scale = 1.12
+bump_scale = 0.62
+rebound_scale = 0.55
+travel_scale = 0.55

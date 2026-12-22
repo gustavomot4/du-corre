@@ -1,0 +1,10 @@
+name = "Pinças de corrida"
+brand = "Para-Tudo"
+about = "Quatro pistões na frente. Quem decide a distância agora é o pneu."
+price = 2300
+order = 2
+mass_kg = -4.0
+
+[brakes]
+front_scale = 2.3
+rear_scale = 1.9

@@ -1,0 +1,11 @@
+name = "Filtro esportivo"
+brand = "Pulmão"
+about = "Respira melhor em giro alto. Faz mais barulho do que força."
+price = 180
+order = 1
+
+[engine]
+torque = [[1000.0, 1.0], [3500.0, 1.01], [6400.0, 1.04]]
+
+[look]
+exhaust_noise = 0.08

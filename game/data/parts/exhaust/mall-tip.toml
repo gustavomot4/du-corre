@@ -1,0 +1,11 @@
+name = "Ponteira de shopping"
+brand = "Brilho Certo"
+about = "Não anda nada. Mas brilha, e o estacionamento inteiro escuta."
+price = 90
+order = 1
+mass_kg = 1.0
+mass_at = [0.0, 0.25, 1.8]
+
+[look]
+exhaust = "wide"
+exhaust_noise = 0.35

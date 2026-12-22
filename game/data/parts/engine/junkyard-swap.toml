@@ -1,0 +1,12 @@
+name = "Dois litros de ferro-velho"
+brand = "Desmanche São Jorge"
+about = "Motor maior de um sedã batido. Muito torque cedo, corta antes e pesa na frente."
+price = 2400
+order = 3
+mass_kg = 34.0
+mass_at = [0.0, 0.55, -1.35]
+
+[engine]
+torque = [[1000.0, 1.42], [2500.0, 1.42], [4500.0, 1.30], [6100.0, 1.12]]
+redline_rpm = -300.0
+engine_brake_scale = 1.3

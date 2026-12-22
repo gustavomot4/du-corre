@@ -1,0 +1,9 @@
+name = "Freio de mão hidráulico"
+brand = "De Lado"
+about = "Alavanca comprida, trava na hora. Feito para entrar de lado."
+price = 480
+order = 3
+
+[brakes]
+rear_scale = 1.1
+handbrake_scale = 1.9

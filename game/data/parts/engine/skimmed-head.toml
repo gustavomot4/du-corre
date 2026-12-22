@@ -1,0 +1,9 @@
+name = "Cabeçote rebaixado"
+brand = "Retífica do Nico"
+about = "Mais taxa de compressão. Força em qualquer giro, sem mudar o jeito do carro."
+price = 1250
+order = 2
+
+[engine]
+torque = [[1000.0, 1.08], [4000.0, 1.11], [6400.0, 1.09]]
+engine_brake_scale = 1.15

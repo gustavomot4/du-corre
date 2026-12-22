@@ -1,0 +1,13 @@
+name = "Turbina"
+brand = "Futuro do Pretérito"
+about = "Quase fechada, como se imaginava o futuro em 1986. Ajuda um pouco em alta."
+price = 960
+order = 4
+mass_kg = -4.0
+drag_area_m2 = -0.022
+
+[wheels]
+inertia_scale = 0.92
+
+[look]
+wheels = "turbine"

@@ -1,0 +1,13 @@
+name = "Estrela"
+brand = "Tietê Rodas"
+about = "Liga leve de cinco pontas, a roda de todo hatch envenenado de 1995."
+price = 1100
+order = 2
+mass_kg = -9.0
+
+[wheels]
+inertia_scale = 0.84
+half_track_m = 0.008
+
+[look]
+wheels = "star"

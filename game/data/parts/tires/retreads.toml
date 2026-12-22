@@ -1,0 +1,12 @@
+name = "Remold"
+brand = "Segunda Vida"
+about = "Borracha usada com capa nova. Escorrega cedo e avisa antes. Bom para aprender a andar de lado."
+price = 160
+order = 1
+
+[tire]
+friction_scale = 0.84
+wet_scale = 0.92
+peak_slip_angle_deg = 2.0
+shape = -0.04
+relaxation_scale = 1.25

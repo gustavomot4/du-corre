@@ -1,0 +1,13 @@
+name = "Comando bravo"
+brand = "Anhangá"
+about = "Fraco embaixo, acorda depois dos 4 mil giros e corta 500 mais tarde. A marcha lenta fica manca."
+price = 890
+order = 1
+
+[engine]
+torque = [[1000.0, 0.90], [2500.0, 0.95], [4000.0, 1.06], [5500.0, 1.16], [6900.0, 1.22]]
+idle_rpm = 120.0
+redline_rpm = 500.0
+
+[look]
+exhaust_noise = 0.15

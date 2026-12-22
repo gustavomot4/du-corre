@@ -1,0 +1,14 @@
+name = "Quatro borboletas"
+brand = "Pulmão"
+about = "Uma borboleta por cilindro. Resposta de carro de pista, vazio embaixo."
+price = 2100
+order = 2
+mass_kg = 3.0
+mass_at = [0.0, 0.7, -1.5]
+
+[engine]
+torque = [[1000.0, 0.94], [3000.0, 1.0], [5200.0, 1.10], [6400.0, 1.14]]
+redline_rpm = 200.0
+
+[look]
+exhaust_noise = 0.2

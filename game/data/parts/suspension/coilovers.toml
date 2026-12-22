@@ -1,0 +1,17 @@
+name = "Suspensão de rosca"
+brand = "Baixada"
+about = "Baixa, dura e colada no chão. A traseira roda junto. Cada buraco da Augusta vira notícia."
+price = 1900
+order = 3
+mass_kg = -3.0
+drag_area_m2 = -0.012
+
+[suspension]
+lowering_m = 0.036
+front_frequency_scale = 1.34
+rear_frequency_scale = 1.42
+bump_scale = 1.18
+rebound_scale = 1.15
+front_anti_roll_scale = 1.15
+rear_anti_roll_scale = 1.55
+travel_scale = 0.85

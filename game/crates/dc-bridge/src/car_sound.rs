@@ -234,6 +234,8 @@ pub struct DcCarSound {
     car: Option<Gd<DcCar>>,
     pending: Option<JoinHandle<Bank>>,
     players: Option<Players>,
+    /// What `players` sound like, to notice another engine or exhaust.
+    voice: Option<EngineVoice>,
     levels: Levels,
     last_gear: i32,
     since_hit_s: f32,
@@ -256,6 +258,11 @@ impl INode for DcCarSound {
             return;
         };
         if self.players.is_none() && !self.load_bank(&car) {
+            return;
+        }
+        if self.voice != self.voice_of(&car) {
+            // Another engine or exhaust: silence, then its own sound.
+            self.silence();
             return;
         }
         let Some(state) = car.bind().sound_state() else {
@@ -311,14 +318,28 @@ impl DcCarSound {
         f64::from(gain)
     }
 
+    /// The car's engine with this node's exhaust on top of the installed one.
+    fn voice_of(&self, car: &Gd<DcCar>) -> Option<EngineVoice> {
+        let mut voice = car.bind().engine_voice()?;
+        voice.character = 1.0 - (1.0 - self.exhaust) * (1.0 - voice.character);
+        voice.seed = self.seed;
+        Some(voice)
+    }
+
+    fn silence(&mut self) {
+        self.players = None;
+        for mut player in self.base().get_children().iter_shared() {
+            player.queue_free();
+        }
+    }
+
     /// Starts the synthesis once, then collects it. True when ready.
     fn load_bank(&mut self, car: &Gd<DcCar>) -> bool {
         let Some(pending) = self.pending.take() else {
-            let Some(mut voice) = car.bind().engine_voice() else {
+            let Some(voice) = self.voice_of(car) else {
                 return false;
             };
-            voice.character = self.exhaust;
-            voice.seed = self.seed;
+            self.voice = Some(voice.clone());
             self.pending = Some(std::thread::spawn(move || Bank::new(&voice)));
             return false;
         };
