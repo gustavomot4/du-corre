@@ -4,9 +4,9 @@
 //! Lane widths follow the figures osm2streets uses (`osm2lanes`, Apache-2.0,
 //! `typical_lane_width`), checked against what `tools/osm-import` paints.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use dc_world::{Block, Phase, PropKind, Street, StreetClass, StreetGraph};
+use dc_world::{Block, Phase, PropKind, Right, RightOfWay, Street, StreetClass, StreetGraph};
 
 use crate::geometry::{Line, Point, curve, direction, distance, dot};
 
@@ -63,6 +63,8 @@ pub struct Lane {
     pub straight: f32,
     /// The lanes of the same way beside this one, right and left.
     pub beside: [Option<u32>; 2],
+    /// What the signs at its end say. With lights there, those decide.
+    pub right: Right,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -77,6 +79,8 @@ struct Way {
     from: u32,
     to: u32,
     street: usize,
+    /// Arrives at the start of the street.
+    back: bool,
 }
 
 /// How many lanes there are in each direction.
@@ -131,7 +135,49 @@ impl LaneNet {
         }
         net.add_turns(graph, &ways);
         net.place_lights(lights);
+        net.give_rights(graph, &ways);
         net
+    }
+
+    /// Who goes first at the junctions without lights, as the signs have it.
+    fn give_rights(&mut self, graph: &StreetGraph, ways: &[Way]) {
+        // Two carriageways and what joins them are one junction, as they are
+        // for the importer, which puts the lights only around it.
+        const INNER_M: f32 = 30.0;
+        let rights = RightOfWay::new(graph);
+        let mut lit = BTreeSet::new();
+        for way in ways {
+            let near = |lane: &Lane| {
+                let last = lane.stops.last();
+                last.is_some_and(|(s, _)| lane.line.length() - s < INNER_M)
+            };
+            if way.lanes.iter().any(|l| near(&self.lanes[*l as usize])) {
+                lit.insert(way.to);
+            }
+        }
+        let inner: Vec<[u32; 2]> = graph
+            .streets
+            .iter()
+            .filter(|s| s.class != StreetClass::Service && s.points.len() > 1)
+            .filter(|s| Line::new(s.points.clone()).length() < INNER_M)
+            .map(|s| [s.start_node, s.end_node])
+            .collect();
+        loop {
+            let before = lit.len();
+            for ends in &inner {
+                if ends.iter().any(|n| lit.contains(n)) {
+                    lit.extend(ends);
+                }
+            }
+            if lit.len() == before {
+                break;
+            }
+        }
+        for way in ways.iter().filter(|w| !lit.contains(&w.to)) {
+            for lane in &way.lanes {
+                self.lanes[*lane as usize].right = rights.at(way.street, !way.back);
+            }
+        }
     }
 
     fn add_way(
@@ -170,6 +216,7 @@ impl LaneNet {
                 conflicts: Vec::new(),
                 straight: 1.0,
                 beside: [None, None],
+                right: Right::First,
             });
         }
         for pair in lanes.windows(2) {
@@ -186,6 +233,7 @@ impl LaneNet {
             from,
             to,
             street: index,
+            back,
         }
     }
 
@@ -279,6 +327,7 @@ impl LaneNet {
             conflicts: Vec::new(),
             straight,
             beside: [None, None],
+            right: Right::First,
         });
         self.lanes[from as usize].next.push(index);
         index
@@ -404,6 +453,26 @@ pub(crate) mod tests {
             end_node: nodes[1],
             points: ends.iter().map(|p| [p[0], 0.0, p[1]]).collect(),
         }
+    }
+
+    #[test]
+    fn without_lights_one_street_goes_first_and_with_them_none_does() {
+        let arriving = |net: &LaneNet, along_x: bool| -> Vec<Right> {
+            let ways = net.lanes.iter().filter(|l| !l.turn && !l.next.is_empty());
+            ways.filter(|l| (l.line.heading(0.0)[0].abs() > 0.5) == along_x)
+                .map(|l| l.right)
+                .collect()
+        };
+        let bare = LaneNet::build(&cross(), &[]);
+        assert_eq!(arriving(&bare, true), [Right::First; 2]);
+        assert_eq!(arriving(&bare, false), [Right::Stop; 2]);
+        let light = Light {
+            at: [-9.0, 0.0, 4.0],
+            facing: [-1.0, 0.0],
+            phase: phase(false),
+        };
+        let lit = LaneNet::build(&cross(), &[light]);
+        assert_eq!(arriving(&lit, false), [Right::First; 2]);
     }
 
     /// Two two-way streets crossing at the origin, 200 m each way.

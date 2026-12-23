@@ -172,7 +172,8 @@ pub enum PropKind {
     Grove = 16,
     /// What grows below them. Nothing a car or a person would notice.
     Bush = 17,
-    /// The names of two streets on a post at their corner.
+    /// The names of two streets at their corner; `names::NamePlates` in the
+    /// labels says which and how they turn.
     NamePost = 18,
     /// A bus stop where there is no room for the shelter: a board on a post, its
     /// two faces along the street.
@@ -252,6 +253,8 @@ impl PropKind {
             Self::Bin => (0.22, 1.1, 9.0),
             Self::Bags => (0.42, 0.5, 14.0),
             Self::Sign => (0.12, 2.75, 14.0),
+            // Below 3 m, or it would fall like a lamp post.
+            Self::NamePost => (0.1, 2.95, 14.0),
             Self::Phone => (0.36, 2.05, 38.0),
             Self::Cone => (0.2, 0.7, 3.0),
             Self::Table => (0.55, 0.8, 16.0),
@@ -319,9 +322,16 @@ pub struct Prop {
     pub position: [f32; 3],
     pub yaw: f32,
     pub scale: f32,
+    /// What is written on it. Signs: a `names::Face` first. Name posts:
+    /// `names::NamePlates`. `NO_LABEL` where there is nothing.
+    pub labels: [u16; 2],
     /// Traffic lights: when they turn.
     pub phase: Option<Phase>,
 }
+
+pub const NO_LABEL: u16 = 0xFFFF;
+/// Of a prop with nothing written on it.
+pub const BLANK: [u16; 2] = [NO_LABEL; 2];
 
 impl Prop {
     /// A repeatable number from where it stands, to choose how it looks.
@@ -341,6 +351,13 @@ impl Prop {
             PropKind::Grove => GROVE[dice % GROVE.len()].min(of - 1),
             _ => dice % of,
         }
+    }
+
+    /// The labels as the four numbers of 0 to 1 a shader gets for each instance:
+    /// low and high byte of the first, then of the second.
+    pub fn for_plate(&self) -> [f32; 4] {
+        let [a, b] = self.labels.map(u16::to_le_bytes);
+        [a[0], a[1], b[0], b[1]].map(|v| f32::from(v) / 255.0)
     }
 }
 
@@ -381,6 +398,9 @@ impl Block {
             }
             out.f32(prop.yaw);
             out.f32(prop.scale);
+            for label in prop.labels {
+                out.u16(label);
+            }
             Phase::encode(prop.phase.as_ref(), &mut out);
         }
         out.0
@@ -436,6 +456,7 @@ impl Block {
                 position: [input.f32()?, input.f32()?, input.f32()?],
                 yaw: input.f32()?,
                 scale: input.f32()?,
+                labels: [input.u16()?, input.u16()?],
                 phase: Phase::decode(&mut input)?,
             });
         }
@@ -474,6 +495,7 @@ mod tests {
                 position: [1.0, 2.0, 3.0],
                 yaw: -1.5,
                 scale: 1.1,
+                labels: [7, 0x1234],
                 phase: Some(Phase {
                     timing: Timing {
                         cycle_s: 60,
@@ -491,6 +513,29 @@ mod tests {
     #[test]
     fn survives_a_round_trip() {
         assert_eq!(Block::decode(&sample().encode()), Ok(sample()));
+    }
+
+    #[test]
+    fn a_map_of_before_the_labels_asks_to_be_made_again() {
+        let mut old = sample().encode();
+        old[4] = 7;
+        let error = Block::decode(&old);
+        assert_eq!(error, Err(DecodeError::Version(7)));
+        let text = error.map_or_else(|e| e.to_string(), |_| String::new());
+        assert!(text.contains("rebuild the map"), "{text}");
+    }
+
+    #[test]
+    fn a_shader_gets_the_labels_back_whole() {
+        for labels in [[0, 1], [300, 2047], BLANK] {
+            let prop = Prop {
+                labels,
+                ..sample().props[0]
+            };
+            let bytes = prop.for_plate().map(|v| (v * 255.0).round() as u16);
+            let back = [bytes[0] | bytes[1] << 8, bytes[2] | bytes[3] << 8];
+            assert_eq!(back, labels);
+        }
     }
 
     #[test]

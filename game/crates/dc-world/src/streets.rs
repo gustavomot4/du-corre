@@ -48,36 +48,46 @@ pub struct Street {
 /// Room a line of parked cars takes from the carriageway, m.
 pub const PARKED_M: f32 = 2.1;
 
+/// On how many sides cars are left: none, the right one or both. Only the
+/// quieter streets have them, where there is still room to drive.
+pub fn parked_sides(class: StreetClass, width_m: f32, one_way: bool) -> u8 {
+    if !matches!(class, StreetClass::Residential | StreetClass::Tertiary) {
+        return 0;
+    }
+    let lanes = if one_way { 1.0 } else { 2.0 };
+    let spare = width_m - lanes * 2.7;
+    if one_way {
+        u8::from(spare >= PARKED_M) + u8::from(spare >= 2.0 * PARKED_M)
+    } else {
+        // Two-way: each side has its own kerb, or none has.
+        if spare >= 2.0 * PARKED_M - 1.7 { 2 } else { 0 }
+    }
+}
+
+/// The part of the carriageway free to drive on in one direction, as
+/// distances to the right of the centreline seen from that direction:
+/// the inner limit and the one by the kerb, m.
+pub fn clear_room(class: StreetClass, width_m: f32, one_way: bool) -> [f32; 2] {
+    let half = width_m * 0.5;
+    let sides = parked_sides(class, width_m, one_way);
+    let kerb = half - if sides > 0 { PARKED_M } else { 0.0 };
+    let inner = match (one_way, sides) {
+        (false, _) => 0.0,
+        (true, 2) => PARKED_M - half,
+        (true, _) => -half,
+    };
+    [inner, kerb]
+}
+
 impl Street {
-    /// On how many sides cars are left: none, the right one or both. Only the
-    /// quieter streets have them, where there is still room to drive.
+    /// See [`parked_sides`].
     pub fn parked_sides(&self) -> u8 {
-        if !matches!(self.class, StreetClass::Residential | StreetClass::Tertiary) {
-            return 0;
-        }
-        let lanes = if self.one_way { 1.0 } else { 2.0 };
-        let spare = self.width_m - lanes * 2.7;
-        if self.one_way {
-            u8::from(spare >= PARKED_M) + u8::from(spare >= 2.0 * PARKED_M)
-        } else {
-            // Two-way: each side has its own kerb, or none has.
-            if spare >= 2.0 * PARKED_M - 1.7 { 2 } else { 0 }
-        }
+        parked_sides(self.class, self.width_m, self.one_way)
     }
 
-    /// The part of the carriageway free to drive on in one direction, as
-    /// distances to the right of the centreline seen from that direction:
-    /// the inner limit and the one by the kerb, m.
+    /// See [`clear_room`].
     pub fn clear_room(&self) -> [f32; 2] {
-        let half = self.width_m * 0.5;
-        let sides = self.parked_sides();
-        let kerb = half - if sides > 0 { PARKED_M } else { 0.0 };
-        let inner = match (self.one_way, sides) {
-            (false, _) => 0.0,
-            (true, 2) => PARKED_M - half,
-            (true, _) => -half,
-        };
-        [inner, kerb]
+        clear_room(self.class, self.width_m, self.one_way)
     }
 }
 

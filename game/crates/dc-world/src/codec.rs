@@ -45,6 +45,10 @@ impl Writer {
         self.0.push(v);
     }
 
+    pub fn u16(&mut self, v: u16) {
+        self.0.extend_from_slice(&v.to_le_bytes());
+    }
+
     pub fn u32(&mut self, v: u32) {
         self.0.extend_from_slice(&v.to_le_bytes());
     }
@@ -119,6 +123,14 @@ impl<'a> Reader<'a> {
 
     pub fn u8(&mut self) -> Result<u8, DecodeError> {
         Ok(self.take(1)?[0])
+    }
+
+    pub fn u16(&mut self) -> Result<u16, DecodeError> {
+        let bytes = self
+            .take(2)?
+            .try_into()
+            .map_err(|_| DecodeError::Truncated)?;
+        Ok(u16::from_le_bytes(bytes))
     }
 
     pub fn u32(&mut self) -> Result<u32, DecodeError> {

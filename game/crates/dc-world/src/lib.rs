@@ -13,7 +13,9 @@ pub mod lamps;
 pub mod life;
 pub mod loader;
 pub mod manifest;
+pub mod names;
 mod path;
+pub mod priority;
 mod reach;
 pub mod ring;
 pub mod shops;
@@ -23,7 +25,8 @@ pub mod walks;
 
 pub use ahead::Chokepoint;
 pub use block::{
-    BLOCK_SIZE_M, Block, BlockId, Collider, Loose, Mesh, Post, Prop, PropKind, Surface,
+    BLANK, BLOCK_SIZE_M, Block, BlockId, Collider, Loose, Mesh, NO_LABEL, Post, Prop, PropKind,
+    Surface,
 };
 pub use bustle::Bustle;
 pub use codec::DecodeError;
@@ -31,6 +34,8 @@ pub use lamps::LampMap;
 pub use life::{Company, Gathering, Halt, LifeMap, Ride, Source, Spot, Tune, When};
 pub use loader::{LoadError, Loaded, Loader};
 pub use manifest::{Kerbs, Manifest, ManifestError, Spawn};
+pub use names::{Face, NamePlates, NameTable};
+pub use priority::{Right, RightOfWay};
 pub use reach::{Drive, Reach, Stop};
 pub use ring::{Detail, Ring, Step};
 pub use shops::{Brand, Market, Room, Shops, ShopsError, Tone, Trade};

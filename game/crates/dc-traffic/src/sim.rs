@@ -2,6 +2,7 @@
 //! Intelligent Driver Model (Treiber, Hennecke and Helbing, 2000), obeys the
 //! lights and takes a junction only when nobody else is using its way.
 
+use std::cmp::Ordering;
 use std::collections::{HashMap, VecDeque};
 
 use dc_world::signals::small_hours;
@@ -1069,7 +1070,8 @@ impl Traffic {
                 {
                     return false;
                 }
-                // Give way to the busier street and to who goes ahead.
+                // Give way as the signs say, or else to the busier street and
+                // to who goes ahead.
                 let Some(theirs) = other.route.front().filter(|t| lane.conflicts.contains(t))
                 else {
                     continue;
@@ -1077,8 +1079,11 @@ impl Traffic {
                 let theirs = &self.net.lanes[*theirs as usize];
                 let from = &self.net.lanes[other.lane as usize];
                 let own = &self.net.lanes[mine.lane as usize];
-                let first = from.class < own.class
-                    || (from.class == own.class && theirs.straight > lane.straight + 0.3);
+                let first = match (from.right, from.class).cmp(&(own.right, own.class)) {
+                    Ordering::Less => true,
+                    Ordering::Equal => theirs.straight > lane.straight + 0.3,
+                    Ordering::Greater => false,
+                };
                 let left = from.line.length() - other.s;
                 let held = from.stops.iter().any(|(at, phase)| {
                     *at > other.s - 1.0 && phase.signal(self.clock, self.late()) == Signal::Stop
@@ -1537,7 +1542,9 @@ fn drive(net: &LaneNet, car: &mut Car, dt: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lanes::Lane;
     use crate::lanes::tests::{cross, phase, street};
+    use dc_world::Right;
 
     const FAR: Body = Body {
         at: [0.0, 0.0, 60.0],
@@ -1595,6 +1602,42 @@ mod tests {
         });
         // Not a jam: on average each moves at more than a walking pace.
         assert!(driven / 120.0 / 24.0 > 2.0, "{driven}");
+    }
+
+    #[test]
+    fn whoever_has_the_stop_sign_lets_the_other_street_go_first() {
+        // Both streets are alike, so only the shared rule tells them apart.
+        let mut traffic = Traffic::new(&cross(), &[], settings(0));
+        let mut ways = Vec::new();
+        for right in [Right::Stop, Right::First] {
+            let lanes = &traffic.net.lanes;
+            let straight = |t: &u32| lanes[*t as usize].straight > 0.99;
+            let ahead = |l: &Lane| l.next.iter().copied().find(straight);
+            let found = (0u32..).zip(lanes).find_map(|(i, l)| {
+                let own = !l.turn && l.right == right;
+                own.then(|| ahead(l)).flatten().map(|turn| (i, turn))
+            });
+            ways.extend(found);
+        }
+        let [stop, first] = ways[..] else {
+            panic!("{ways:?}");
+        };
+        for (lane, turn) in [stop, first] {
+            let line = &traffic.net.lanes[lane as usize].line;
+            let s = line.length() - 9.0;
+            let (front, rear) = (line.at(s), line.at(s - 2.5));
+            traffic.enter(0, 0, (lane, s), Pose { front, rear }, 6.0);
+            if let Some(car) = traffic.cars.last_mut() {
+                car.route = VecDeque::from([turn]);
+            }
+        }
+        let nobody = HashMap::new();
+        assert!(!traffic.claim(0, stop.1, &[stop.1], 9.0, &nobody));
+        assert!(traffic.claim(1, first.1, &[first.1], 9.0, &nobody));
+        // Once the other is over, or stands, the way is free.
+        traffic.cars[1].claims.clear();
+        traffic.cars[1].speed = 0.0;
+        assert!(traffic.claim(0, stop.1, &[stop.1], 9.0, &nobody));
     }
 
     #[test]

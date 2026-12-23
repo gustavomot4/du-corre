@@ -8,9 +8,9 @@ use std::error::Error;
 use std::path::PathBuf;
 
 use dc_world::{
-    BLOCK_SIZE_M, Block, BlockId, Collider, Crossing, Kerbs, LifeMap, Manifest, Mesh, Phase, Prop,
-    PropKind, Source, Spawn, Spot, Street, StreetClass, StreetGraph, Surface, Timing, Tune, Walk,
-    WalkMap, When,
+    BLANK, BLOCK_SIZE_M, Block, BlockId, Collider, Crossing, Face, Kerbs, LifeMap, Manifest, Mesh,
+    Phase, Prop, PropKind, Source, Spawn, Spot, Street, StreetClass, StreetGraph, Surface, Timing,
+    Tune, Walk, WalkMap, When,
 };
 
 const HALF_BLOCKS: i32 = 4;
@@ -158,6 +158,11 @@ fn block(id: BlockId, far: bool) -> Block {
                     position: [p[0] + side * aside, p[1], p[2]],
                     yaw,
                     scale: 1.0,
+                    labels: if kind == PropKind::Sign {
+                        Face::Limit50.labels()
+                    } else {
+                        BLANK
+                    },
                     phase: (kind == PropKind::TrafficLight).then_some(LIGHTS),
                 });
             };
