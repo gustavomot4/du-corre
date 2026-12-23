@@ -35,7 +35,9 @@ const STRONG_PARTS := [
 ## Enough for a shadow of the right shape, by the start of the name of the mesh.
 const SHADED := ["pintura", "vidro", "pneu"]
 ## Nobody makes these out from further away than this, m.
-const SMALL := ["bolt", "cubo", "freio", "Caliper", "Indicator", "slat", "placa", "lampada", "caixaRoda"]
+const SMALL := [
+	"bolt", "cubo", "freio", "Caliper", "Indicator", "slat", "placa", "lampada", "caixaRoda"
+]
 const SMALL_SEEN_M := 45.0
 ## Where it stands in front of the camera to be drawn for the first time, m.
 const STAGE := Vector3(0.0, -1.2, -7.0)
