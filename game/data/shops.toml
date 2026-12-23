@@ -1,0 +1,1274 @@
+# Tudo o que tem letreiro na cidade: os ramos com os seus nomes, as marcas e o que
+# cada rua costuma vender. O gerador do mapa escolhe daqui (dc_world::shops) e o
+# jogo desenha daqui. Depois de mexer nos nomes, gere o mapa de novo: ele guarda a
+# posição de cada nome na lista. São no máximo 256 nomes.
+#
+# open/close em horas; acima de 24 passa da meia-noite. `room` é o interior visto
+# pelo vidro. Todos os nomes são inventados (D-076 e D-093).
+
+[[trade]]
+id = "lanchonete"
+about = "Balcão, pastel, salgado e caldo de cana"
+board = "#D9261C"
+ink = "#FFD23F"
+open = 7.0
+close = 23.0
+room = "eatery"
+names = [
+    "LANCHES DO TICO",
+    "PASTELARIA PASTEL DE VENTO",
+    "CHURROS RECHEIO DUPLO",
+    "SALGADOS COXA GROSSA",
+    "SORVETERIA ENTREI NUMA FRIA",
+    "LANCHONETE ENCOSTA AÍ",
+    "LANCHES MATA FOME E SEGREDO",
+    "PASTELARIA TÔ FRITO",
+    "CALDO DE CANA ME ESPREME",
+    "LANCHONETE ENGOLE O CHORO",
+    "ESFIHARIA FAROL BAIXO",
+    "LANCHES PÃO COM OVO E ORGULHO",
+    "HOT DOG DUAS SALSICHAS",
+]
+
+[[trade]]
+id = "padaria"
+about = "Padaria, café e doceria"
+board = "#6B3A1E"
+ink = "#F6DFA8"
+open = 5.0
+close = 22.0
+room = "bakery"
+names = [
+    "PADARIA PÃO DURO",
+    "CAFÉ COM FOFOCA",
+    "DOCERIA ADEUS DIETA",
+    "PADARIA SONHO MOLHADO",
+    "PADARIA PÃO QUE O DIABO AMASSOU",
+    "PADARIA BISNAGA DE OURO",
+    "PADARIA MIOLO MOLE",
+    "CONFEITARIA LEVOU BOLO",
+    "PADARIA BAGUETE DO VIZINHO",
+    "FORNO DO VÃO",
+    "DOCERIA DA PRAÇA",
+]
+
+[[trade]]
+id = "quilo"
+about = "Restaurante por quilo e pensão"
+board = "#2E6B34"
+ink = "#FFFFFF"
+open = 11.0
+close = 16.0
+room = "eatery"
+names = [
+    "RESTAURANTE COMI E SAÍ",
+    "RESTAURANTE PESO NA CONSCIÊNCIA",
+    "QUILO DA DONA ENCRENCA",
+    "RESTAURANTE SÓ UM POUQUINHO",
+    "SELF-SERVICE PRATO DE PEDREIRO",
+    "RESTAURANTE BALANÇA MENTIROSA",
+    "RESTAURANTE REPETI TRÊS VEZES",
+    "PENSÃO DA DONA CIDA",
+]
+
+[[trade]]
+id = "pizzaria"
+about = "Pizzaria e cantina"
+board = "#7A1712"
+ink = "#F4E3C1"
+open = 18.0
+close = 24.5
+room = "pizza"
+names = [
+    "CANTINA MASSA DEMAIS",
+    "PIZZARIA ACABOU EM PIZZA",
+    "PIZZARIA A SAIDEIRA",
+    "PIZZARIA MEIA CALABRESA MEIA CULPA",
+    "PIZZARIA BORDA DE DÍVIDA",
+    "FORNO A LENHA FOGO NO RABO",
+    "PIZZARIA DOMINGO SEM LOUÇA",
+    "CANTINA MAMMA MIA QUE CONTA",
+    "PIZZARIA MASSA FINA LÍNGUA SOLTA",
+]
+
+[[trade]]
+id = "churrascaria"
+about = "Churrascaria e rodízio"
+board = "#1E1410"
+ink = "#FF7A2E"
+open = 11.5
+close = 23.5
+room = "pizza"
+names = [
+    "CHURRASCARIA ESPETO CORRIDO DA POLÍCIA",
+    "CHURRASCARIA MAL PASSADO",
+    "CHURRASCARIA PICANHA SÓ NA FOTO",
+    "GRILL LINGUIÇA NA BRASA ALHEIA",
+    "CHURRASCARIA BOI SONSO",
+    "COSTELARIA ENCOSTA NA COSTELA",
+    "RODÍZIO AFROUXA O CINTO",
+]
+
+[[trade]]
+id = "mercadinho"
+about = "Mercadinho, mercearia e empório"
+board = "#F7C600"
+ink = "#A8120C"
+open = 7.0
+close = 22.0
+room = "market"
+names = [
+    "MERCADINHO FIADO SÓ AMANHÃ",
+    "TEMPEROS PIMENTA NO DOS OUTROS",
+    "MERCADINHO TROCO EM BALA",
+    "MERCADO PREÇO DE ONTEM",
+    "MERCEARIA CADERNETA CHEIA",
+    "MERCADO DOIS CAIXAS UM ABERTO",
+    "EMPÓRIO GOURMET É MAIS CARO",
+    "MERCADINHO VALIDADE É OPINIÃO",
+]
+
+[[trade]]
+id = "hortifruti"
+about = "Sacolão e quitanda"
+board = "#2F7D24"
+ink = "#FFF6C8"
+open = 6.5
+close = 20.0
+room = "greengrocer"
+names = [
+    "HORTIFRUTI O PEPINO É SEU",
+    "SACOLÃO APALPA MAS LEVA",
+    "QUITANDA DESCASCA O ABACAXI",
+    "SACOLÃO BANANA PRA VOCÊ",
+    "HORTIFRUTI MAMÃO COM AÇÚCAR",
+    "QUITANDA BATATA QUENTE",
+    "HORTIFRUTI FALA ABOBRINHA",
+]
+
+[[trade]]
+id = "acougue"
+about = "Açougue, avícola e peixaria"
+board = "#B5121B"
+ink = "#FFFFFF"
+open = 8.0
+close = 20.0
+room = "butcher"
+names = [
+    "AÇOUGUE BOI NA LINHA",
+    "PEIXARIA HISTÓRIA DE PESCADOR",
+    "AÇOUGUE A CARNE É FRACA",
+    "CASA DE CARNES OSSO DURO",
+    "AÇOUGUE VACA FOI PRO BREJO",
+    "AÇOUGUE LINGUIÇA DE METRO",
+    "AVÍCOLA PINTO NO LIXO",
+    "GRANJA DO VIADUTO",
+]
+
+[[trade]]
+id = "farmacia"
+about = "Farmácia e drogaria"
+board = "#FFFFFF"
+ink = "#0B7F45"
+open = 7.0
+close = 23.0
+room = "pharmacy"
+names = [
+    "FARMÁCIA SANTO REMÉDIO",
+    "FARMÁCIA EFEITO COLATERAL",
+    "DROGARIA GENÉRICO DO GENÉRICO",
+    "FARMÁCIA SANTA DIPIRONA",
+    "FARMÁCIA CHÁ DA AVÓ",
+    "DROGARIA LÊ A BULA",
+    "FARMÁCIA DOR DE COTOVELO",
+]
+
+[[trade]]
+id = "barbearia"
+about = "Barbearia, com o poste listrado na porta"
+board = "#14161A"
+ink = "#D9B36A"
+open = 9.0
+close = 20.5
+room = "mirrors"
+names = [
+    "BARBEARIA DE BIGODE EM PÉ",
+    "BARBEARIA NAVALHA CEGA",
+    "BARBEARIA CORTE DO JOGADOR",
+    "BARBEARIA SÓ AS PONTINHAS",
+    "BARBEARIA RÉGUA TORTA",
+    "BARBEARIA TAPA NO VISUAL",
+    "BARBEARIA CALVO É VOCÊ",
+]
+
+[[trade]]
+id = "salao"
+about = "Salão de beleza e depilação"
+board = "#B32D65"
+ink = "#FFFFFF"
+open = 9.0
+close = 20.0
+room = "mirrors"
+names = [
+    "CABELEIREIRO CORTA ESSA",
+    "DEPILAÇÃO AI AI AI",
+    "PERUCAS PERDI A CABEÇA",
+    "SALÃO CABELO É O DE MENOS",
+    "STUDIO CHAPINHA NA CHUVA",
+    "SALÃO RAIZ EXPOSTA",
+    "STUDIO LOIRA ATÉ SEGUNDA",
+    "SALÃO FOFOCA COM ESCOVA",
+]
+
+[[trade]]
+id = "manicure"
+about = "Manicure e esmalteria"
+board = "#F5B8CC"
+ink = "#8A1E4E"
+open = 9.0
+close = 20.0
+room = "mirrors"
+names = [
+    "UNHAS DEDO NA CARA",
+    "ESMALTERIA CUTUCOU SANGROU",
+    "MANICURE CUTÍCULA ALHEIA",
+    "UNHAS DEZ DEDOS DE PROSA",
+    "MANICURE MÃO NA RODA",
+    "UNHAS DE GATA BORRALHEIRA",
+]
+
+[[trade]]
+id = "igreja"
+about = "Igreja de porta de loja. A graça é a porta, a cadeira e o som, nunca a fé"
+board = "#F2EFE6"
+ink = "#1D3B73"
+open = 18.5
+close = 22.0
+room = "church"
+names = [
+    "IGREJA PORTA DE AÇO ABERTA",
+    "IGREJA ÚLTIMO AVISO DE HOJE",
+    "COMUNIDADE VOLTA PRA CASA FILHO",
+    "IGREJA CULTO ATÉ MAIS TARDE",
+    "TEMPLO DA CADEIRA DE PLÁSTICO",
+    "IGREJA ALELUIA CHEGOU CEDO",
+    "MINISTÉRIO VIGÍLIA SEM CAFÉ",
+    "IGREJA SOM NO TALO",
+]
+
+[[trade]]
+id = "celular"
+about = "Celular, eletrônica e lan house"
+board = "#5B2BD9"
+ink = "#FFFFFF"
+open = 9.0
+close = 19.5
+room = "niches"
+names = [
+    "CELULAR CAIU NA PRIVADA",
+    "LAN HOUSE CAIU A NET",
+    "CELULAR TELA TRINCADA",
+    "ASSISTÊNCIA LIGA E DESLIGA",
+    "DESBLOQUEIO SEM PERGUNTA",
+    "CELULAR DO EX",
+    "ELETRÔNICA CHUVISCO",
+]
+
+[[trade]]
+id = "loterica"
+about = "Lotérica, longe das cores da rede de verdade"
+board = "#B4128A"
+ink = "#FFFFFF"
+open = 8.0
+close = 18.5
+room = "desk"
+names = [
+    "LOTÉRICA QUASE DEU",
+    "LOTÉRICA FOI NA TRAVE",
+    "LOTÉRICA BOLÃO DA FIRMA",
+    "LOTÉRICA LARGO O EMPREGO",
+    "LOTÉRICA SONHEI COM BICHO",
+    "LOTÉRICA DA PRÓXIMA VAI",
+]
+
+[[trade]]
+id = "pet"
+about = "Pet shop, banho e tosa"
+board = "#0C7484"
+ink = "#FFFFFF"
+open = 9.0
+close = 19.0
+room = "goods"
+names = [
+    "PET SHOP BOM PRA CACHORRO",
+    "PET SHOP LATE QUE EU TOSO",
+    "BANHO E TOSA PULGA ATRÁS DA ORELHA",
+    "PET SHOP CÃO CHUPANDO MANGA",
+    "PET SHOP GATO ESCALDADO",
+    "AGROPET VIRA-LATA DE RAÇA",
+    "AQUÁRIOS FUNDO DO MAR",
+]
+
+[[trade]]
+id = "material"
+about = "Material de construção, vidro e elétrica"
+board = "#F28C1A"
+ink = "#14233B"
+open = 7.5
+close = 18.0
+room = "goods"
+names = [
+    "VIDRAÇARIA NÃO FUI EU",
+    "FERRAGENS ENTROU PELO CANO",
+    "ELÉTRICA CHOQUE DE REALIDADE",
+    "DEPÓSITO PUXADINHO",
+    "DEPÓSITO SÓ FALTA O TETO",
+    "DEPÓSITO AREIA NOS OLHOS",
+    "TINTAS SEGUNDA DEMÃO",
+    "MADEIREIRA PAU PRA TODA OBRA",
+    "DEPÓSITO LAJE PRONTA",
+    "VIDRAÇARIA TRANSPARÊNCIA",
+]
+
+[[trade]]
+id = "oficina"
+about = "Oficina, autopeças e borracharia"
+board = "#F4D000"
+ink = "#141414"
+open = 8.0
+close = 21.0
+room = "garage"
+names = [
+    "AUTOPEÇAS PARAFUSO SOLTO",
+    "BORRACHARIA TÔ MURCHO",
+    "FUNILARIA BATEU GAMOU",
+    "OFICINA É SÓ UM BARULHINHO",
+    "MECÂNICA JUNTA QUEIMADA",
+    "AUTOPEÇAS SOBROU PEÇA",
+    "ESCAPAMENTOS TIRO E QUEDA",
+    "RETÍFICA CABEÇOTE QUENTE",
+    "AUTOPEÇAS REBIMBOCA",
+    "RETÍFICA BICO FINO",
+    "BORRACHARIA 24 HORAS",
+]
+
+[[trade]]
+id = "som"
+about = "Som, alarme e película"
+board = "#0A0A0C"
+ink = "#19E0FF"
+open = 9.0
+close = 22.0
+room = "sound"
+names = [
+    "SOM TREME LATA",
+    "SOM CORNETA DO VIZINHO",
+    "SOM PORTA-MALAS CHEIO",
+    "VIDRO ESCURO NINGUÉM VIU",
+    "SOM GRAVE É ASSUNTO SÉRIO",
+    "ALARMES DISPAROU DE NOVO",
+    "RODAS E SOM CHÃO RASPANDO",
+    "EQUIPE GRAVE FUNDO",
+]
+
+[[trade]]
+id = "oriental"
+about = "Loja e cozinha orientais. Nunca brincar com sotaque nem com gente"
+board = "#B0141C"
+ink = "#F8E7C0"
+open = 10.0
+close = 23.0
+room = "lanterns"
+names = [
+    "LÁMEN ASSOPRA PRIMEIRO",
+    "SUSHI NADA CONTRA",
+    "EMPÓRIO OLHA O WASABI",
+    "YAKISSOBA DA MADRUGADA",
+    "PRESENTES GATO DA SORTE ALHEIA",
+    "MERCEARIA CADÊ O HASHI",
+    "TEMAKERIA ENROLADO NO SERVIÇO",
+    "PRESENTES LANTERNA ACESA",
+]
+
+[[trade]]
+id = "roupas"
+about = "Roupa, sapato e conserto"
+board = "#EDE7DD"
+ink = "#1A1A1A"
+open = 9.0
+close = 20.0
+room = "clothes"
+names = [
+    "BRECHÓ JÁ FOI DE ALGUÉM",
+    "LINGERIE LIGA PRA MIM",
+    "COSTUREIRA SAIA JUSTA",
+    "SAPATARIA PÉ NA JACA",
+    "MODAS COUBE NO PROVADOR",
+    "MODAS TAMANHO ÚNICO MENTIRA",
+    "JEANS DEITA PRA FECHAR",
+    "MODAS NÃO TENHO ROUPA",
+    "CONFECÇÃO ZÍPER",
+]
+
+[[trade]]
+id = "academia"
+about = "Academia e luta"
+board = "#101214"
+ink = "#B7F000"
+open = 5.5
+close = 23.5
+room = "mirrors"
+names = [
+    "ACADEMIA SEGUNDA EU COMEÇO",
+    "ACADEMIA SÓ NA FOTO",
+    "ACADEMIA PAGO E NÃO VOU",
+    "ACADEMIA HOJE É PERNA",
+    "BOXE APANHA QUIETO",
+]
+
+[[trade]]
+id = "papelaria"
+about = "Papelaria, livraria e sebo"
+board = "#1F5FBF"
+ink = "#FFE14D"
+open = 8.5
+close = 19.0
+room = "books"
+names = [
+    "SEBO NAS CANELAS",
+    "LIVRARIA CONTO DO VIGÁRIO",
+    "PAPELARIA PAPEL DE TROUXA",
+    "PAPELARIA CÓPIA DA CÓPIA",
+    "COPIADORA ACABOU O TONER",
+    "PAPELARIA COLA DO AMIGO",
+]
+
+[[trade]]
+id = "vitrine"
+about = "Ótica, relógio, disco, flor, colchão e o resto que se vende em vitrine"
+board = "#2A2A30"
+ink = "#F0E3C4"
+open = 9.0
+close = 20.0
+room = "niches"
+names = [
+    "ÓTICA OLHO GORDO",
+    "DISCOS VIRA O LADO",
+    "RELOJOARIA TÔ ATRASADO",
+    "FLORICULTURA FIZ BESTEIRA",
+    "COLCHÕES SÓ MAIS 5 MINUTINHOS",
+    "COLCHOARIA DORMIU NO PONTO",
+    "MÓVEIS PÉ QUEBRADO",
+    "TUDO POR 1,99 QUASE TUDO",
+    "BRINQUEDOS PILHA NÃO INCLUSA",
+    "JOALHERIA CASA COM SEPARAÇÃO",
+    "INSTRUMENTOS TOCA BAIXO",
+    "PERFUMARIA CHEIRO DE PROBLEMA",
+]
+
+[[trade]]
+id = "arte"
+about = "Tatuagem, galeria e antiquário"
+board = "#1B1B1F"
+ink = "#F07AAE"
+open = 11.0
+close = 21.0
+room = "pictures"
+names = [
+    "TATUAGEM NOME DA EX",
+    "GALERIA ATÉ EU FAÇO",
+    "ANTIQUÁRIO DA SOGRA",
+]
+
+[[trade]]
+id = "lavanderia"
+about = "Lavanderia"
+board = "#2374AE"
+ink = "#FFFFFF"
+open = 8.0
+close = 20.0
+room = "washers"
+names = [
+    "LAVANDERIA ROUPA SUJA",
+    "LAVANDERIA PONTO FINAL",
+]
+
+[[trade]]
+id = "servico"
+about = "Chaveiro, despachante, dentista e quem mais atende atrás de uma mesa"
+board = "#24405A"
+ink = "#F4F1E6"
+open = 9.0
+close = 18.0
+room = "desk"
+names = [
+    "CHAVEIRO MÃO LEVE",
+    "DENTISTA BOCA ABERTA",
+    "DESPACHANTE JEITINHO",
+    "ADVOCACIA FOI SEM QUERER",
+    "IMOBILIÁRIA CHAVE DE CADEIA",
+    "CONTABILIDADE CAIXA DOIS",
+    "AUTOESCOLA SAI DA FRENTE",
+    "TRAGO A PESSOA AMADA",
+    "DESPACHANTE CARIMBO",
+]
+
+[[trade]]
+id = "pernoite"
+about = "O que nunca fecha"
+board = "#3A2350"
+ink = "#FFD9A0"
+open = 0.0
+close = 24.0
+room = "desk"
+names = [
+    "HOTEL ENTRA E SAI",
+    "ESTACIONAMENTO CABE MAIS UM",
+]
+
+[[trade]]
+id = "adulto"
+about = "Vitrine de cortina fechada: a piada fica no letreiro"
+board = "#1A0A18"
+ink = "#FF4FA0"
+open = 10.0
+close = 26.0
+room = "curtain"
+names = [
+    "SEX SHOP ENTREGA DISCRETA",
+]
+
+[[trade]]
+id = "bar"
+about = "Os bares da noite, com neon"
+board = "#050507"
+ink = "#FF4F6A"
+open = 17.0
+close = 29.0
+room = "bar"
+names = [
+    "BOTECO SÓ MAIS UMA",
+    "KARAOKÊ DESAFINADOS",
+    "INFERNINHO DA VOVÓ",
+    "BAR O ESCRITÓRIO",
+    "BAR REUNIÃO ATÉ TARDE",
+    "BAR DO JÁ TÔ INDO",
+    "AMANHÃ EU PARO",
+    "CHOPERIA COLARINHO BRANCO",
+    "CACHAÇARIA ÁGUA BENTA",
+    "ESPETINHO MIAU",
+    "CERVEJARIA LOIRA GELADA",
+    "FORRÓ COXA COM COXA",
+    "PAGODE LAIÁ LAIÁ",
+    "CLUBE PULA A CERCA",
+    "BOATE NÃO LEMBRO",
+    "SINUCA TACO TORTO",
+    "KARAOKÊ MEU VIZINHO ODEIA",
+    "BAR SEM SINAL",
+    "ROCK BAR HEIN",
+    "BAR DO SEU OSMAR",
+    "BAR SAÍ DE CASA",
+    "BOTECO FÍGADO DE AÇO",
+    "BAR ÚLTIMO ÔNIBUS",
+    "DRINKS PAGA O TÁXI",
+    "BOATE PULSEIRINHA",
+    "SAMBA PÉ INCHADO",
+    "WHISKERIA ABRAÇO CARO",
+    "CABARÉ DO DENTE DE OURO",
+    "ADEGA TOMBO CERTO",
+]
+
+[[trade]]
+id = "banca"
+about = "Bancas de jornal"
+board = "#1F5B3A"
+ink = "#FFFFFF"
+open = 6.0
+close = 20.5
+room = "goods"
+names = [
+    "BANCA NOTÍCIA VELHA",
+    "BANCA LÊ E NÃO COMPRA",
+    "BANCA FIGURINHA REPETIDA",
+    "BANCA HORÓSCOPO ERRADO",
+    "BANCA MANCHETE ALHEIA",
+    "BANCA JORNAL DE EMBRULHO",
+]
+
+[[trade]]
+id = "fixo"
+about = "Letreiros que têm um lugar só no mapa"
+board = "#111419"
+ink = "#FFFFFF"
+open = 0.0
+close = 24.0
+room = "goods"
+names = [
+    "RÁDIO E TV GAROA",
+    "METRÔ",
+    "POSTO CARAMELO",
+    "CONVENIÊNCIA 24 E POUCO",
+]
+
+[[trade]]
+id = "vago"
+about = "Ponto vazio, sempre de porta fechada"
+board = "#8C8A84"
+ink = "#1E1E1E"
+open = 0.0
+close = 0.0
+room = "empty"
+names = [
+    "PASSO O PONTO",
+    "ALUGA-SE",
+]
+
+# As marcas da cidade: sátira de rede conhecida, com nome, símbolo e frase próprios.
+# O símbolo é game/godot/world/brands/<id>.svg. Com front = false ela só aparece em
+# anúncio. likes são as ruas onde a marca é mais comum.
+
+[[brand]]
+id = "coroa-quente"
+name = "COROA QUENTE"
+slogan = "PROVOU UMA, VICIOU"
+about = "Hambúrguer"
+board = "#7E1027"
+ink = "#FFF3DC"
+accent = "#F2B03A"
+open = 10.0
+close = 28.0
+room = "chain"
+
+[[brand]]
+id = "big-benga"
+name = "BIG BENGA"
+slogan = "ABRE BEM A BOCA"
+about = "Hambúrguer"
+board = "#3B1248"
+ink = "#F6B90A"
+accent = "#FF5A36"
+open = 0.0
+close = 24.0
+room = "chain"
+
+[[brand]]
+id = "dona-penosa"
+name = "DONA PENOSA"
+slogan = "PELADA, TEMPERADA E QUENTE"
+about = "Frango frito"
+board = "#0E6B5C"
+ink = "#FFF1D6"
+accent = "#FF6B4A"
+open = 10.0
+close = 26.0
+room = "chain"
+
+[[brand]]
+id = "abre-te-esfiha"
+name = "ABRE-TE ESFIHA"
+slogan = "ABERTA OU FECHADA, A GENTE COME"
+about = "Esfiha"
+board = "#1B5FA8"
+ink = "#FFFFFF"
+accent = "#FF9A2E"
+open = 10.0
+close = 26.0
+room = "chain"
+
+[[brand]]
+id = "trinta-centimetros"
+name = "30 CENTÍMETROS"
+slogan = "AQUI TAMANHO É DOCUMENTO"
+about = "Sanduíche"
+board = "#E4572E"
+ink = "#FFF7E8"
+accent = "#17301F"
+open = 9.0
+close = 24.0
+room = "chain"
+
+[[brand]]
+id = "come-quieto"
+name = "COME QUIETO"
+slogan = "ENTREGA PELA PORTA DOS FUNDOS"
+about = "Pizza"
+board = "#16213E"
+ink = "#FFE3B0"
+accent = "#E2362B"
+open = 17.0
+close = 27.0
+room = "pizza"
+
+[[brand]]
+id = "lambe-duas"
+name = "LAMBE DUAS"
+slogan = "DUAS BOLAS E MUITA LÍNGUA"
+about = "Sorvete"
+board = "#FF5F9E"
+ink = "#FFFFFF"
+accent = "#7FE0D0"
+open = 10.0
+close = 23.0
+room = "chain"
+
+[[brand]]
+id = "cafe-na-cama"
+name = "CAFÉ NA CAMA"
+slogan = "FORTE, QUENTE E SEM COMPROMISSO"
+about = "Cafeteria"
+board = "#3A2016"
+ink = "#F7E6CC"
+accent = "#E08A3C"
+open = 6.0
+close = 23.0
+room = "bakery"
+
+[[brand]]
+id = "leva-e-chora"
+name = "LEVA E CHORA"
+slogan = "O PREÇO ENTRA SEM PEDIR LICENÇA"
+about = "Supermercado"
+board = "#F3C300"
+ink = "#4B148C"
+accent = "#E0331F"
+open = 7.0
+close = 24.0
+room = "market"
+
+[[brand]]
+id = "toma-que-passa"
+name = "TOMA QUE PASSA"
+slogan = "ENGOLE QUE MELHORA"
+about = "Farmácia"
+board = "#0C8F5A"
+ink = "#FFFFFF"
+accent = "#FF4D5E"
+open = 0.0
+close = 24.0
+room = "pharmacy"
+
+[[brand]]
+id = "eu-juro"
+name = "BANCO EU JURO"
+slogan = "JURO QUE É POUQUINHO"
+about = "Banco"
+board = "#0D2A4F"
+ink = "#F4D27A"
+accent = "#FFFFFF"
+open = 10.0
+close = 16.0
+room = "desk"
+
+[[brand]]
+id = "ta-mudo"
+name = "TÁ MUDO"
+slogan = "SEMPRE TE DEIXA NA MÃO"
+about = "Telefonia"
+board = "#5A0FC8"
+ink = "#FFFFFF"
+accent = "#C6FF3D"
+open = 9.0
+close = 21.0
+room = "niches"
+
+[[brand]]
+id = "troca-oleo"
+name = "TROCA ÓLEO"
+slogan = "RÁPIDO, DISCRETO E SEM RECIBO"
+about = "Centro automotivo"
+board = "#111111"
+ink = "#FFCE00"
+accent = "#E5362B"
+open = 8.0
+close = 22.0
+room = "garage"
+likes = ["autopecas", "avenida"]
+
+[[brand]]
+id = "bomba-fit"
+name = "BOMBA FIT"
+slogan = "CRESCE TUDO, MENOS AQUILO"
+about = "Academia"
+board = "#15171B"
+ink = "#B7F000"
+accent = "#FF6A3D"
+open = 5.0
+close = 24.0
+room = "mirrors"
+
+[[brand]]
+id = "casa-do-carne"
+name = "CASA DO CARNÊ"
+slogan = "GOZE AGORA, PAGUE ATÉ MORRER"
+about = "Móveis e eletro"
+board = "#00A0A8"
+ink = "#FFFFFF"
+accent = "#FFD400"
+open = 9.0
+close = 21.0
+room = "niches"
+likes = ["centro", "comercio"]
+
+[[brand]]
+id = "tira-facil"
+name = "TIRA FÁCIL"
+slogan = "VESTIR É SÓ O COMEÇO"
+about = "Moda"
+board = "#F4EFE8"
+ink = "#C2123F"
+accent = "#1A1A1A"
+open = 9.0
+close = 21.0
+room = "clothes"
+likes = ["centro", "grife"]
+
+[[brand]]
+id = "leva-ferro"
+name = "LEVA FERRO"
+slogan = "MATERIAL QUE ENTRA FIRME"
+about = "Casa e construção"
+board = "#4A4F57"
+ink = "#FFB000"
+accent = "#FFFFFF"
+open = 8.0
+close = 21.0
+room = "goods"
+likes = ["atacado", "bairro"]
+
+[[brand]]
+id = "rapidinha"
+name = "MOTEL RAPIDINHA"
+slogan = "PERNOITE É OTIMISMO"
+about = "Motel"
+board = "#2A0636"
+ink = "#FF5FB0"
+accent = "#FFD45E"
+open = 0.0
+close = 24.0
+room = "curtain"
+likes = ["noite", "centro"]
+
+[[brand]]
+id = "bico-molhado"
+name = "BICO MOLHADO"
+slogan = "ENCAIXA, ENCHE E SACODE"
+about = "Posto de gasolina"
+board = "#C9141B"
+ink = "#FFFFFF"
+accent = "#FFD21F"
+open = 0.0
+close = 24.0
+room = "goods"
+front = false
+
+[[brand]]
+id = "desce-quadrada"
+name = "DESCE QUADRADA"
+slogan = "VOCÊ JÁ BEBEU PIOR"
+about = "Cerveja"
+board = "#0B5C2E"
+ink = "#FFE9A8"
+accent = "#F2B21B"
+open = 0.0
+close = 24.0
+room = "bar"
+front = false
+
+# O que cada rua vende: chance de cada ramo. A rua entra pelo nome. Sem nome na lista,
+# vale o tipo da rua: avenida, comercio ou bairro. `brands` é a chance de ser marca.
+
+[[market]]
+id = "avenida"
+about = "Avenidas"
+brands = 26
+[market.trades]
+servico = 10
+lanchonete = 7
+padaria = 6
+quilo = 9
+pizzaria = 2
+churrascaria = 1
+mercadinho = 1
+farmacia = 7
+barbearia = 1
+salao = 3
+manicure = 2
+celular = 7
+loterica = 3
+pet = 1
+oriental = 2
+roupas = 9
+academia = 4
+bar = 2
+papelaria = 5
+vitrine = 8
+arte = 3
+lavanderia = 1
+vago = 2
+
+[[market]]
+id = "comercio"
+about = "Ruas de comércio"
+brands = 16
+[market.trades]
+servico = 8
+lanchonete = 8
+padaria = 7
+quilo = 5
+pizzaria = 4
+churrascaria = 2
+mercadinho = 4
+hortifruti = 2
+acougue = 3
+farmacia = 6
+barbearia = 4
+salao = 6
+manicure = 4
+igreja = 2
+celular = 5
+loterica = 3
+pet = 4
+material = 4
+oficina = 2
+som = 1
+oriental = 1
+roupas = 8
+academia = 3
+bar = 3
+papelaria = 4
+vitrine = 5
+arte = 2
+lavanderia = 2
+vago = 3
+
+[[market]]
+id = "bairro"
+about = "Ruas de moradia"
+brands = 4
+[market.trades]
+servico = 4
+lanchonete = 5
+padaria = 8
+quilo = 2
+pizzaria = 5
+churrascaria = 1
+mercadinho = 9
+hortifruti = 5
+acougue = 5
+farmacia = 4
+barbearia = 8
+salao = 10
+manicure = 9
+igreja = 8
+celular = 2
+loterica = 1
+pet = 5
+material = 5
+oficina = 5
+som = 1
+roupas = 3
+academia = 2
+bar = 8
+papelaria = 2
+vitrine = 1
+arte = 1
+lavanderia = 3
+vago = 5
+
+[[market]]
+id = "noite"
+about = "Ruas de bar"
+streets = [
+    "Rua Augusta",
+    "Rua Frei Caneca",
+    "Rua Bela Cintra",
+]
+brands = 14
+[market.trades]
+servico = 6
+lanchonete = 12
+padaria = 5
+quilo = 3
+pizzaria = 7
+churrascaria = 1
+mercadinho = 3
+farmacia = 3
+barbearia = 4
+salao = 4
+manicure = 2
+celular = 2
+pet = 1
+oriental = 3
+roupas = 12
+academia = 2
+bar = 6
+papelaria = 2
+vitrine = 5
+arte = 5
+lavanderia = 2
+pernoite = 3
+adulto = 3
+vago = 3
+
+[[market]]
+id = "liberdade"
+about = "Lojas orientais"
+streets = [
+    "Rua Galvão Bueno",
+    "Rua dos Estudantes",
+    "Rua da Glória",
+    "Praça da Liberdade",
+    "Avenida da Liberdade",
+    "Rua São Joaquim",
+    "Rua Thomáz Gonzaga",
+    "Rua Barão de Iguape",
+    "Rua Conselheiro Furtado",
+]
+brands = 5
+[market.trades]
+servico = 4
+lanchonete = 4
+padaria = 4
+quilo = 3
+mercadinho = 3
+hortifruti = 3
+farmacia = 3
+barbearia = 1
+salao = 4
+manicure = 2
+celular = 3
+loterica = 2
+oriental = 45
+roupas = 3
+academia = 1
+bar = 3
+papelaria = 2
+vitrine = 3
+arte = 2
+lavanderia = 1
+vago = 1
+
+[[market]]
+id = "centro"
+about = "Centro velho"
+streets = [
+    "Rua Direita",
+    "Rua São Bento",
+    "Rua Quinze de Novembro",
+    "Rua Barão de Itapetininga",
+    "Praça da Sé",
+    "Praça da República",
+    "Avenida Ipiranga",
+    "Avenida São João",
+    "Largo do Arouche",
+]
+brands = 18
+[market.trades]
+servico = 12
+lanchonete = 13
+padaria = 5
+quilo = 9
+pizzaria = 1
+churrascaria = 2
+mercadinho = 1
+hortifruti = 1
+farmacia = 5
+barbearia = 3
+salao = 3
+manicure = 1
+igreja = 1
+celular = 9
+loterica = 7
+oriental = 1
+roupas = 10
+academia = 1
+bar = 5
+papelaria = 4
+vitrine = 8
+arte = 5
+pernoite = 5
+adulto = 2
+vago = 5
+
+[[market]]
+id = "autopecas"
+about = "Peça e oficina"
+streets = [
+    "Avenida Duque de Caxias",
+    "Alameda Barão de Limeira",
+    "Rua General Osório",
+]
+brands = 4
+[market.trades]
+servico = 3
+lanchonete = 7
+padaria = 3
+quilo = 2
+churrascaria = 1
+farmacia = 1
+barbearia = 2
+igreja = 1
+celular = 2
+loterica = 1
+material = 2
+oficina = 42
+som = 24
+bar = 4
+pernoite = 2
+vago = 4
+
+[[market]]
+id = "eletronicos"
+about = "Eletrônica"
+streets = [
+    "Rua Santa Ifigênia",
+    "Rua Aurora",
+    "Rua Vitória",
+    "Rua dos Timbiras",
+    "Rua dos Gusmões",
+]
+brands = 4
+[market.trades]
+servico = 8
+lanchonete = 10
+padaria = 3
+quilo = 4
+mercadinho = 1
+farmacia = 1
+barbearia = 1
+celular = 38
+loterica = 3
+material = 3
+oficina = 1
+som = 12
+roupas = 1
+bar = 3
+papelaria = 4
+vitrine = 2
+pernoite = 3
+vago = 3
+
+[[market]]
+id = "atacado"
+about = "Atacado"
+streets = [
+    "Rua Vinte e Cinco de Março",
+    "Rua da Cantareira",
+    "Rua Paula Sousa",
+    "Rua Florêncio de Abreu",
+    "Avenida Mercúrio",
+]
+brands = 6
+[market.trades]
+servico = 6
+lanchonete = 9
+padaria = 2
+quilo = 3
+mercadinho = 8
+hortifruti = 6
+acougue = 2
+farmacia = 1
+salao = 1
+celular = 5
+loterica = 3
+material = 10
+oficina = 1
+oriental = 2
+roupas = 20
+bar = 2
+papelaria = 8
+vitrine = 6
+vago = 3
+
+[[market]]
+id = "cantinas"
+about = "Cantinas do Bixiga"
+streets = [
+    "Rua Treze de Maio",
+    "Rua Rui Barbosa",
+    "Rua Conselheiro Carrão",
+    "Rua Santo Antônio",
+    "Rua Avanhandava",
+]
+brands = 4
+[market.trades]
+servico = 4
+lanchonete = 3
+padaria = 6
+quilo = 2
+pizzaria = 28
+churrascaria = 2
+mercadinho = 4
+hortifruti = 2
+acougue = 2
+farmacia = 2
+barbearia = 4
+salao = 4
+manicure = 3
+igreja = 2
+celular = 1
+loterica = 1
+pet = 2
+material = 2
+oficina = 2
+roupas = 3
+academia = 1
+bar = 12
+papelaria = 1
+vitrine = 2
+arte = 3
+lavanderia = 2
+vago = 3
+
+[[market]]
+id = "grife"
+about = "Loja cara"
+streets = [
+    "Rua Oscar Freire",
+    "Alameda Lorena",
+    "Rua Haddock Lobo",
+]
+brands = 5
+[market.trades]
+servico = 4
+padaria = 8
+quilo = 2
+pizzaria = 2
+mercadinho = 2
+farmacia = 4
+barbearia = 2
+salao = 8
+manicure = 5
+celular = 1
+pet = 3
+oriental = 2
+roupas = 34
+academia = 2
+bar = 1
+papelaria = 1
+vitrine = 16
+arte = 6
+vago = 2
+
+[[market]]
+id = "shopping"
+about = "Conjuntos com lojas embaixo"
+brands = 14
+[market.trades]
+servico = 5
+lanchonete = 3
+padaria = 5
+quilo = 1
+farmacia = 3
+barbearia = 1
+salao = 3
+manicure = 3
+celular = 10
+loterica = 1
+pet = 2
+oriental = 3
+roupas = 30
+papelaria = 6
+vitrine = 18
+arte = 1
+vago = 1
