@@ -78,6 +78,7 @@ func _ready() -> void:
 	_cues = Cues.new()
 	add_child(_cues)
 	_patrol.connect("chased", func(on: bool) -> void: _band.drop = UNDER_POLICE if on else 0.0)
+	_patrol.connect("booked", _on_booked)
 	_hud.get_node("PauseMenu").set("garage_shut", _why_not_now)
 	enter()
 
@@ -255,6 +256,15 @@ func _fail(title: String, about: String) -> void:
 	_rest()
 	_cues.cue("lost")
 	_card.present(title, about, [[Texts.JOB, _money(0)], _balance_row()], Vao.DANGER)
+
+
+# Caught by the police: what they took is no longer to be done.
+func _on_booked(sentence: Dictionary) -> void:
+	if not sentence["lost_job"] and not sentence["lost_race"]:
+		return
+	_stand_still(false)
+	_car.call("carry", 0.0)
+	_rest()
 
 
 # --- Race

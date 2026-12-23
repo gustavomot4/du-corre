@@ -324,8 +324,7 @@ func _paint_details(on: Control) -> void:
 		Vao.text(on, _head, Vector2(124, y), 27, Vao.SOFT)
 		y += 38.0
 	if not _about.is_empty():
-		Vao.paragraph(on, _about, Vector2(124, y - 24), 600, 26, Vao.INK)
-		y += 52.0
+		y += Vao.paragraph(on, _about, Vector2(124, y - 24), 600, 26, Vao.INK) + 22.0
 	for fact: Array in _facts:
 		if (fact[0] as String).is_empty() and (fact[1] as String).length() > 32:
 			Vao.paragraph(on, fact[1], Vector2(124, y - 24), 600, 24, Vao.MUTED)
@@ -336,11 +335,16 @@ func _paint_details(on: Control) -> void:
 		y += 41.0
 
 
-## Balance and respect in the top right corner, the same on every screen.
+## Balance, respect and points on the licence in the top right corner, the same on every screen.
 static func paint_wallet(on: Control, status: Dictionary, money: String) -> void:
 	var right := HORIZONTAL_ALIGNMENT_RIGHT
 	var respect := "%s %d" % [Texts.RESPECT, status["respect"]]
 	var wide := maxf(Vao.width(money, 68), Vao.width(respect, 28)) + 116.0
-	Vao.plate(on, Vector2(1872.0 - wide, 50), Vector2(wide, 136), Color(Vao.NIGHT, 0.86))
+	var points: int = status["licence"]
+	var tall := 178.0 if points > 0 else 136.0
+	Vao.plate(on, Vector2(1872.0 - wide, 50), Vector2(wide, tall), Color(Vao.NIGHT, 0.86))
 	Vao.text(on, money, Vector2(1824, 124), 68, Vao.INK, right)
 	Vao.text(on, respect, Vector2(1814, 166), 28, Vao.SOFT, right)
+	if points > 0:
+		var licence := Texts.LICENCE % [points, status["licence_limit"]]
+		Vao.text(on, licence, Vector2(1804, 208), 28, Vao.DANGER, right)

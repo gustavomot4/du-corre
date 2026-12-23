@@ -53,6 +53,8 @@ Um nome por conceito, em todo o código (D-031). Termo novo entra aqui antes de 
 | giroflex | `lightbar` | |
 | nível de procura | `level` | De 1 a 3, quantas viaturas vêm |
 | multa | `fine` | |
+| pontos na carteira | `licence` | Zeram aos 40, com a reciclagem (`course`) |
+| fiança, pátio | `bail`, `yard` | Só nos níveis que dão cadeia |
 | carreira | `career` | |
 | missão | `mission` | Qualquer atividade com início e fim: `job`, `race`, `track_day` |
 | respeito (a reputação) | `respect` | Sobe com racha vencido e medalha, desce com derrota |

@@ -20,7 +20,11 @@ const NEAREST_M := 45.0
 const PATROL_IN_S := 60.0
 const TOO_NEAR_M := 135.0
 const TRIES := 6
-const HEAD_ON_M := 34.0
+const HEAD_ON_M := 55.0
+## Already on its way when they meet, m/s.
+const HEAD_ON_MPS := 13.0
+## Room for a car at either end of that stretch, m.
+const ROOM_M := 6.0
 ## Jobs on the pager to look for a far place in.
 const JOBS := 4
 
@@ -69,6 +73,7 @@ func _run() -> void:
 	_check_cars()
 	await _check_setting()
 	await _check_ticket()
+	await _check_jail()
 	await _check_escape()
 	await _check_patrol()
 	await _check_radio()
@@ -115,6 +120,7 @@ func _check_ticket() -> void:
 	for line: Dictionary in ticket:
 		total += int(line["cents"])
 	var paid := before - _money()
+	_expect(int((_life.call("status") as Dictionary)["licence"]) > 0, "no points on the licence")
 	_expect(ticket.size() > 0 and ticket[0]["offence"] == "racing", "wrong ticket: %s" % [ticket])
 	_expect(paid > 0 and paid <= total, "the fine of %d took %d cents" % [total, paid])
 	_expect(paid * 2 <= before, "the fine took %d of %d cents" % [paid, before])
@@ -125,6 +131,25 @@ func _check_ticket() -> void:
 	_go_far()
 	_expect(await _until(GONE_IN_S, nobody), "the police never left")
 	print("  pulled over: %d of %d cents, from %.0f m" % [paid, before, _came_from[0]])
+
+
+# The highest levels take the job, the night and a bail.
+func _check_jail() -> void:
+	var career := _city.get_node("Career")
+	career.call("open_pager")
+	career.get("_pager").call("close")
+	career.call("_take_delivery", 0)
+	_expect(not (_life.call("delivery") as Dictionary).is_empty(), "no job to lose")
+	var before: Dictionary = _life.call("status")
+	_patrol.call("_hand_ticket", 4)
+	_expect((_life.call("delivery") as Dictionary).is_empty(), "the job survived the arrest")
+	var out := await _until(20.0, func() -> bool: return bool(_city.call("is_covered")))
+	_expect(out, "nobody let the player out")
+	await _until(20.0, func() -> bool: return not bool(_city.call("is_covered")))
+	var after: Dictionary = _life.call("status")
+	_expect(int(after["day"]) > int(before["day"]), "the night did not go by")
+	_expect(is_equal_approx(_city.get("hour"), 7.0), "out at %.1f h" % _city.get("hour"))
+	_expect(int(after["balance_cents"]) < int(before["balance_cents"]), "the bail was free")
 
 
 func _check_escape() -> void:
@@ -154,7 +179,7 @@ func _check_patrol() -> void:
 		for _i in int(PATROL_IN_S * 12.0):
 			await _steps(10)
 			for patrol: Dictionary in _police.call("patrols"):
-				if float(patrol["speed"]) > 4.0:
+				if float(patrol["speed"]) > 4.0 and _is_clear_ahead(patrol["at"]):
 					met = patrol
 			if not met.is_empty():
 				break
@@ -165,6 +190,7 @@ func _check_patrol() -> void:
 		var at: Transform3D = met["at"]
 		var ahead := at.origin - at.basis.z * HEAD_ON_M
 		_city.call("place_car", Transform3D(at.basis.rotated(Vector3.UP, PI), ahead))
+		_car.linear_velocity = at.basis.z * HEAD_ON_MPS
 		_car.call("set_controls", 0.7, 0.0, 0.0, 0.0)
 		var started := await _until(8.0, func() -> bool: return "started" in _news)
 		_car.call("set_controls", 0.0, 1.0, 0.0, 0.0)
@@ -175,6 +201,14 @@ func _check_patrol() -> void:
 			print("  a patrol minded: %s" % [reasons])
 			return
 	_expect(false, "no patrol minded being met head-on")
+
+
+# Nobody between a patrol and the place to meet it, nor on that place.
+func _is_clear_ahead(at: Transform3D) -> bool:
+	var from := at.origin + Vector3.UP - at.basis.z * ROOM_M
+	var to := at.origin + Vector3.UP - at.basis.z * (HEAD_ON_M + ROOM_M)
+	var ray := PhysicsRayQueryParameters3D.create(from, to)
+	return _city.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
 # A chase that goes past a car at its post: it has to come along.

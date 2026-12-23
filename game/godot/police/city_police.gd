@@ -5,6 +5,8 @@ extends Node3D
 
 ## The player is wanted, or free again.
 signal chased(on: bool)
+## Pulled over, with what it cost as in DcCareer.be_caught.
+signal booked(sentence: Dictionary)
 
 const Vao := preload("res://shared/ui/vao.gd")
 const Texts := preload("res://police/police_texts.gd")
@@ -24,6 +26,8 @@ const SPOTTED_S := 2.6
 const REFRESH_S := 0.1
 ## The car stays put this long while the ticket is written.
 const TICKET_S := 3.0
+## And this long before a night in jail goes by.
+const JAIL_S := 6.0
 ## Between the end of a race and the first siren.
 const TOLD_S := 7.0
 ## The lights reach the player from here, m, and are full at the other end.
@@ -31,7 +35,7 @@ const SPILL_M := Vector2(45.0, 8.0)
 ## The cars are drawn once behind the opening curtain, for this many frames.
 const REHEARSAL := 6
 ## Offences written out on the ticket; the rest goes in one line.
-const LINES := 4
+const LINES := 3
 
 ## Off while the title screen is up.
 var driving := true:
@@ -156,7 +160,7 @@ func _on_news(what: String, level: int) -> void:
 		"escaped":
 			_escape(level)
 		"caught":
-			_hand_ticket()
+			_hand_ticket(level)
 	_refresh = 0.0
 
 
@@ -187,38 +191,89 @@ func _escape(level: int) -> void:
 	_card.present(Texts.ESCAPED, Texts.ESCAPED_ABOUT, rows, Vao.PRIMARY)
 
 
-func _hand_ticket() -> void:
+func _hand_ticket(level: int) -> void:
 	var lines: Array = _police.call("ticket")
+	var points: int = _police.call("points")
 	_end()
 	_cues.cue("lost")
-	var rows := []
 	var total := 0
+	for line: Dictionary in lines:
+		total += int(line["cents"])
+	var rows := _offences(lines)
+	var nights := 0
+	var life := _life()
+	if life == null:
+		rows.append([Texts.SUM, _money(total)])
+		_card.present(Texts.CAUGHT, Texts.CAUGHT_FREE_ABOUT, rows, Vao.DANGER)
+	else:
+		var sentence: Dictionary = life.call("be_caught", level, total, points)
+		nights = sentence["nights"]
+		rows.append_array(_bill(sentence, life.call("status")))
+		var title := Texts.JAILED if nights > 0 else Texts.CAUGHT
+		_card.present(title, _what_came(sentence), rows, Vao.DANGER)
+		if sentence["lost_race"]:
+			_hud.call("notify", Texts.MISSED)
+		booked.emit(sentence)
+	_car.call("hold", true)
+	await get_tree().create_timer(JAIL_S if nights > 0 else TICKET_S, false).timeout
+	if not is_inside_tree():
+		return
+	_car.call("hold", false)
+	_police.call("dismiss")
+	if nights > 0:
+		_let_out(life)
+
+
+func _offences(lines: Array) -> Array:
+	var rows := []
 	var rest := 0
 	for i in lines.size():
 		var line: Dictionary = lines[i]
-		total += int(line["cents"])
 		if i < LINES:
 			rows.append([Texts.offence(line["offence"], line["times"]), _money(line["cents"])])
 		else:
 			rest += int(line["cents"])
 	if rest > 0:
 		rows.append([Texts.OTHERS, _money(rest)])
-	var life := _life()
-	if life == null:
-		rows.append([Texts.SUM, _money(total)])
-		_card.present(Texts.CAUGHT, Texts.CAUGHT_FREE_ABOUT, rows, Vao.DANGER)
-	else:
-		var paid: int = life.call("pay_fine", total)
-		var label := Texts.SUM if paid == total else Texts.LET_OFF
-		rows.append([label, "-" + _money(paid)])
-		var status: Dictionary = life.call("status")
-		rows.append([Texts.TOTAL, _money(status["balance_cents"])])
-		_card.present(Texts.CAUGHT, Texts.CAUGHT_ABOUT, rows, Vao.DANGER)
-	_car.call("hold", true)
-	await get_tree().create_timer(TICKET_S, false).timeout
-	if is_inside_tree():
-		_car.call("hold", false)
-		_police.call("dismiss")
+	return rows
+
+
+# What the law adds to the offences, what was paid and what is left.
+func _bill(sentence: Dictionary, status: Dictionary) -> Array:
+	var rows := []
+	var factor: float = sentence["factor"]
+	if factor > 1.0:
+		rows.append([Texts.RECORD, Texts.TIMES % String.num(factor, 1).replace(".", ",")])
+	for extra: Array in [["bail_cents", Texts.BAIL], ["course_cents", Texts.COURSE]]:
+		if int(sentence[extra[0]]) > 0:
+			rows.append([extra[1], _money(sentence[extra[0]])])
+	var limit: int = status["licence_limit"]
+	var licence: String = Texts.POINTS % [sentence["points"], sentence["licence"], limit]
+	if int(sentence["course_cents"]) > 0:
+		licence = Texts.SUSPENDED
+	rows.append([Texts.LICENCE, licence])
+	var whole: bool = sentence["paid_cents"] == sentence["total_cents"]
+	rows.append([Texts.SUM if whole else Texts.LET_OFF, "-" + _money(sentence["paid_cents"])])
+	rows.append([Texts.TOTAL, _money(status["balance_cents"])])
+	return rows
+
+
+func _what_came(sentence: Dictionary) -> String:
+	var nights: int = sentence["nights"]
+	if nights > 1:
+		return Texts.JAILED_LONG_ABOUT % nights
+	if nights > 0:
+		return Texts.JAILED_ABOUT
+	return Texts.SEIZED_ABOUT if sentence["lost_job"] else Texts.CAUGHT_ABOUT
+
+
+# The nights go by behind the curtain, and the car is back where the day starts.
+func _let_out(life: RefCounted) -> void:
+	var city := get_parent()
+	var status: Dictionary = life.call("status")
+	city.call("cover", "%s   %s" % [Texts.DAY % status["day"], status["clock"]])
+	city.call("set_sky", status["hour"], status["weather"])
+	city.call("restart")
 
 
 func _end() -> void:

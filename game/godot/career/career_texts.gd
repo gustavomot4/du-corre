@@ -6,6 +6,7 @@ extends RefCounted
 const PAGER := "BIPE"
 const BALANCE := "SALDO"
 const RESPECT := "RESPEITO"
+const LICENCE := "CARTEIRA %d DE %d"
 const DAY := "DIA %d"
 const WEATHERS := {"dry": "SECO", "damp": "ASFALTO ÚMIDO", "wet": "CHUVA"}
 const NIGHT := "NOITE"

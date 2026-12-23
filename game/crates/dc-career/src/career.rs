@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::chance::{draw, pick};
 use crate::delivery::{Cargo, DeliveryOffer, Receipt, Trip};
 use crate::dispatch::Course;
+use crate::law::{Arrest, Record, Sentence};
 use crate::money::round_to_real;
 use crate::race::{RaceOffer, Rival};
 use crate::track_day::{Medal, TrackDay};
@@ -43,8 +44,8 @@ const STANDING_MOST: f64 = 0.5;
 const PAINT_CENTS: i64 = 25_000;
 const LOSS_RESPECT: u32 = 4;
 
-/// A ticket never takes more than this share of what the player has.
-const FINE_MOST: f64 = 0.5;
+/// Nobody is let out of jail sooner than this, in game minutes.
+const JAIL_LEAST_MIN: u32 = 6 * 60;
 /// Getting away from the police is talked about, per level of the pursuit.
 const ESCAPE_RESPECT: u32 = 4;
 /// How often somebody calls the police on a race, from this race on.
@@ -124,6 +125,8 @@ pub struct Career {
     parts: BTreeSet<String>,
     #[serde(default)]
     paints: BTreeSet<String>,
+    #[serde(default)]
+    record: Record,
 }
 
 /// The whole save file: the life and the car in it.
@@ -149,6 +152,7 @@ impl Default for Career {
             beaten: BTreeSet::new(),
             parts: BTreeSet::new(),
             paints: BTreeSet::from([Paint::ALL[0].id.to_owned()]),
+            record: Record::default(),
         }
     }
 }
@@ -378,13 +382,38 @@ impl Career {
         self.races >= TOLD_FROM && draw(&[4, self.luck_key()]) < TOLD_ON
     }
 
-    /// Takes a ticket out of the balance, never more than half of it. Returns
-    /// what was paid, in whole reais.
-    pub fn pay_fine(&mut self, cents: i64) -> i64 {
-        let most = (self.balance_cents as f64 * FINE_MOST / 100.0).floor() as i64 * 100;
-        let paid = cents.min(most).max(0);
-        self.balance_cents -= paid;
-        paid
+    /// Points on the licence.
+    pub fn licence(&self) -> u32 {
+        self.record.points
+    }
+
+    /// The player was pulled over: pays, takes the points and, if it got that
+    /// far, wakes up in jail.
+    pub fn be_caught(&mut self, arrest: &Arrest) -> Sentence {
+        let sentence = self.record.sentence(arrest, self.balance_cents, self.day);
+        self.balance_cents -= sentence.paid_cents;
+        for _ in 0..sentence.nights {
+            self.advance(JAIL_LEAST_MIN);
+            self.advance((MORNING_MIN + DAY_MIN - self.clock_min) % DAY_MIN);
+        }
+        sentence
+    }
+
+    /// What the yard asks for a car, or `None` if it is not there.
+    pub fn yard_cents(&self, car: &str) -> Option<i64> {
+        self.record.yard_cents(car, self.day)
+    }
+
+    /// Pays the yard and takes the car home.
+    pub fn free_car(&mut self, car: &str) -> Purchase {
+        let Some(cents) = self.yard_cents(car) else {
+            return Purchase::AlreadyYours;
+        };
+        let done = self.pay(cents);
+        if done == Purchase::Bought {
+            self.record.yard.remove(car);
+        }
+        done
     }
 
     /// Respect for leaving the police behind.
@@ -548,16 +577,42 @@ mod tests {
     }
 
     #[test]
-    fn a_ticket_never_takes_more_than_half() {
+    fn being_caught_costs_money_points_and_sometimes_the_night() {
         let mut life = Career::default();
-        assert_eq!(life.pay_fine(3_000), 3_000);
-        assert_eq!(life.balance_cents(), 9_000);
-        assert_eq!(life.pay_fine(50_000), 4_500);
-        assert_eq!(life.balance_cents(), 4_500);
-        // Half is 22,50: whole reais, to the player's side.
-        assert_eq!(life.pay_fine(50_000), 2_200);
-        life.balance_cents = 100;
-        assert_eq!(life.pay_fine(50_000), 0);
+        let mut arrest = Arrest {
+            level: 1,
+            cents: 3_000,
+            points: 4,
+            car: "hatch",
+            cars: 2,
+        };
+        assert_eq!(life.be_caught(&arrest).paid_cents, 3_000);
+        assert_eq!((life.balance_cents(), life.licence()), (9_000, 4));
+        assert_eq!((life.day(), life.clock_min()), (1, START_MIN));
+
+        arrest.level = 4;
+        assert!(life.be_caught(&arrest).impounded);
+        assert_eq!((life.day(), life.clock_min()), (2, MORNING_MIN));
+        // Caught just before dawn: not out by breakfast.
+        life.clock_min = 5 * 60;
+        life.be_caught(&arrest);
+        assert_eq!((life.day(), life.clock_min()), (3, MORNING_MIN));
+        arrest.level = 5;
+        life.be_caught(&arrest);
+        assert_eq!((life.day(), life.clock_min()), (5, MORNING_MIN));
+
+        // The car waits in the yard until somebody pays, and the file knows.
+        let asked = life.yard_cents("hatch").unwrap_or_default();
+        assert!(asked > 0);
+        life.balance_cents = asked - 1;
+        assert_eq!(life.free_car("hatch"), Purchase::Short(1));
+        let text = life.to_toml(&Setup::stock("hatch")).unwrap_or_default();
+        let read = Career::from_toml(&text).map(|(life, _)| life);
+        assert_eq!(read, Ok(life.clone()));
+        life.balance_cents = asked;
+        assert_eq!(life.free_car("hatch"), Purchase::Bought);
+        assert_eq!((life.balance_cents(), life.yard_cents("hatch")), (0, None));
+
         assert_eq!(life.escape(3), 12);
         assert_eq!(life.respect(), 12);
     }

@@ -8,6 +8,7 @@ mod career;
 mod chance;
 mod delivery;
 mod dispatch;
+mod law;
 mod money;
 mod race;
 mod track_day;
@@ -17,6 +18,7 @@ pub use delivery::{
     CarState, Cargo, CargoKind, DeliveryEvent, DeliveryOffer, DeliveryRun, Receipt, Trip,
 };
 pub use dispatch::{Course, Dispatch, Grid};
+pub use law::{Arrest, LICENCE_LIMIT, Sentence};
 pub use money::reais;
 pub use race::{RaceEvent, RaceOffer, RaceRun, Rival};
 pub use track_day::{Medal, TrackDay, TrackEvent};

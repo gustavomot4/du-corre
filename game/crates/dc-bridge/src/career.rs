@@ -3,8 +3,9 @@
 //! every rule lives over there.
 
 use dc_career::{
-    CarState, Career, Cargo, DeliveryEvent, DeliveryOffer, DeliveryRun, Dispatch, Medal, Period,
-    Purchase, RaceEvent, RaceOffer, RaceRun, Repair, Rival, TrackDay, TrackEvent, Weather, reais,
+    Arrest, CarState, Career, Cargo, DeliveryEvent, DeliveryOffer, DeliveryRun, Dispatch,
+    LICENCE_LIMIT, Medal, Period, Purchase, RaceEvent, RaceOffer, RaceRun, Repair, Rival, TrackDay,
+    TrackEvent, Weather, reais,
 };
 use dc_tuning::Setup;
 use dc_vehicle::{Route, SpeedPlan};
@@ -17,6 +18,11 @@ use crate::world::DcWorld;
 
 /// The jobs on offer are drawn again after the car has gone this far.
 const NEIGHBOURHOOD_M: f32 = 900.0;
+
+/// The only car there is so far. With a second one, the garage will say which
+/// is being driven and how many the player has.
+const CAR: &str = "hatch";
+const CARS: usize = 1;
 
 /// A race being driven, or about to be.
 struct Racing {
@@ -75,7 +81,7 @@ impl DcCareer {
     #[signal]
     fn changed();
 
-    /// `{balance_cents, respect, day, clock, hour, night, weather, deliveries,
+    /// `{balance_cents, respect, licence, licence_limit, day, clock, hour, night, weather, deliveries,
     /// best_lap_s, track_open}`. `clock` is text, `hour` the same as a number,
     /// `weather` one of "dry", "damp" and "wet", `best_lap_s` zero without a lap.
     #[func]
@@ -89,6 +95,8 @@ impl DcCareer {
         vdict! {
             "balance_cents" => self.life.balance_cents(),
             "respect" => i64::from(self.life.respect()),
+            "licence" => i64::from(self.life.licence()),
+            "licence_limit" => i64::from(LICENCE_LIMIT),
             "day" => i64::from(self.life.day()),
             "clock" => format!("{:02}:{:02}", clock / 60, clock % 60).as_str(),
             "hour" => f64::from(clock) / 60.0,
@@ -495,13 +503,45 @@ impl DcCareer {
         self.life.told_on()
     }
 
-    /// Pays a ticket of `cents`, or what can be taken from the player. Returns
-    /// the cents paid.
+    /// The player was pulled over in a pursuit of `level`, with a ticket of
+    /// `cents` and `points`. Pays what there is to pay, and may lose the job
+    /// under way and the night. Returns `{factor, fine_cents, course_cents,
+    /// bail_cents, total_cents, paid_cents, points, licence, nights, lost_job,
+    /// lost_race}`: `factor` is how many times dearer the record made the fine,
+    /// and the course is what a suspended licence costs.
     #[func]
-    fn pay_fine(&mut self, cents: i64) -> i64 {
-        let paid = self.life.pay_fine(cents);
+    fn be_caught(&mut self, level: i64, cents: i64, points: i64) -> VarDictionary {
+        let sentence = self.life.be_caught(&Arrest {
+            level: level.clamp(1, 9) as u8,
+            cents,
+            points: points.clamp(0, i64::from(LICENCE_LIMIT)) as u32,
+            car: CAR,
+            cars: CARS,
+        });
+        let lost_job = sentence.cargo_seized && self.delivery.take().is_some();
+        // The rival waited, and nobody came.
+        let missed = if sentence.nights > 0 {
+            self.racing.take()
+        } else {
+            None
+        };
+        if let Some(race) = &missed {
+            self.life.finish_race(&race.offer, false);
+        }
         self.signals().changed().emit();
-        paid
+        vdict! {
+            "factor" => sentence.factor,
+            "fine_cents" => sentence.fine_cents,
+            "course_cents" => sentence.course_cents,
+            "bail_cents" => sentence.bail_cents,
+            "total_cents" => sentence.total_cents(),
+            "paid_cents" => sentence.paid_cents,
+            "points" => i64::from(sentence.points),
+            "licence" => i64::from(sentence.licence),
+            "nights" => i64::from(sentence.nights),
+            "lost_job" => lost_job,
+            "lost_race" => missed.is_some(),
+        }
     }
 
     /// Respect for getting away from a pursuit of `level`.

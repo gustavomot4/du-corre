@@ -95,10 +95,15 @@ static func text(
 ## Running text in lines no wider than `wide`. `at` is the top left corner.
 static func paragraph(
 	on: CanvasItem, value: String, at: Vector2, wide: float, size: int, color: Color
-) -> void:
+) -> float:
 	var start := at + Vector2(0, body().get_ascent(size))
 	var left := HORIZONTAL_ALIGNMENT_LEFT
 	on.draw_multiline_string(body(), start, value, left, wide, size, -1, color)
+	return paragraph_height(value, wide, size)
+
+
+static func paragraph_height(value: String, wide: float, size: int) -> float:
+	return body().get_multiline_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, wide, size).y
 
 
 ## Filled polygon with a soft one-pixel edge.
