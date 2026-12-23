@@ -8,6 +8,7 @@ shader_type spatial;
 #include "res://world/building_style.gdshaderinc"
 #include "res://world/brands.gdshaderinc"
 #include "res://world/street_glow.gdshaderinc"
+#include "res://world/street_paper.gdshaderinc"
 
 const int WALL = 0;
 const int MOULDING = 1;
@@ -41,11 +42,14 @@ const int EMBLEM = 34;
 const int ADVERT = 35;
 /// `detail` of an emblem that is the cross of a pharmacy.
 const int CROSS = 255;
+const int RACK = 27;
+const int FRIDGE = 28;
+const int SHUTTER = 29;
 
 uniform float night = 1.0;
 uniform float wetness = 0.0;
 uniform float window_power = 1.0;
-/// Hour of the day, for the clock of the avenue.
+/// Hour of the day, for the clock of the avenue and the shutters of the newsstands.
 uniform float hour = 21.0;
 /// Drawn by shop_signs.gd: r = letters, g = trim.
 uniform sampler2D sign_map : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_black;
@@ -54,7 +58,29 @@ varying vec3 at;
 varying vec3 out_dir;
 varying flat vec4 data;
 
+/// When the newsstands go home and come back, and how long a shutter takes, h.
+const vec2 STAND_SHUT = vec2(19.0, 6.0);
+const float SHUTTER_H = 0.15;
+/// The lamp inside them.
+const vec3 STAND_LIGHT = vec3(1.0, 0.86, 0.62);
+
+// 1 when the shutters of a newsstand are down. One in four never sleeps, and
+// life.rs leaves someone selling in the same ones.
+float shutter_down(int seed) {
+	if (seed < 64) {
+		return 0.0;
+	}
+	// Each a little earlier or later than the others.
+	float late = float(seed % 16) * 0.03;
+	float now = mod(hour, 24.0);
+	float down = smoothstep(STAND_SHUT.x + late, STAND_SHUT.x + late + SHUTTER_H, now);
+	return max(down, 1.0 - smoothstep(STAND_SHUT.y - late - SHUTTER_H, STAND_SHUT.y - late, now));
+}
+
 void vertex() {
+	if (int(COLOR.g * 255.0 + 0.5) == SHUTTER) {
+		VERTEX.y += UV.y * (1.0 - shutter_down(int(COLOR.r * 255.0 + 0.5)));
+	}
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	out_dir = NORMAL;
 	data = COLOR;
@@ -81,6 +107,33 @@ float figure(vec2 p, int number, vec2 aa) {
 	return lit;
 }
 
+vec3 stand_tone(int seed) {
+	const vec3 SHEETS[5] = {vec3(0.014, 0.105, 0.042), vec3(0.012, 0.076, 0.250), vec3(0.262, 0.283, 0.305), vec3(0.156, 0.014, 0.023), vec3(0.584, 0.310, 0.012)};
+	return SHEETS[seed % 5];
+}
+
+// Stickers here and there on a wall, with how much of it they hide in `a`. `m` in
+// metres, y up.
+vec4 stuck_paper(vec2 m, vec2 dx, vec2 dy, float s, float share) {
+	const vec2 PLACE = vec2(0.27, 0.16);
+	const vec2 SIZE = vec2(0.18, 0.09);
+	vec2 id = floor(m / PLACE);
+	if (hash(id + s) > share) {
+		return vec4(0.0);
+	}
+	vec2 q = m - (id + 0.5) * PLACE;
+	q -= (vec2(hash(id + 3.1 + s), hash(id + 7.7 + s)) - 0.5) * vec2(0.06, 0.05);
+	float turn = (hash(id + 5.3 + s) - 0.5) * 0.24;
+	mat2 way = mat2(vec2(cos(turn), -sin(turn)), vec2(sin(turn), cos(turn)));
+	q = way * q / SIZE;
+	const vec2 FLIP = vec2(1.0, -1.0);
+	int number = int(hash(id + 11.0 + s) * float(PAPER_STICKERS)) % PAPER_STICKERS;
+	vec4 print = paper_sticker(number, q * FLIP + 0.5, way * dx / SIZE * FLIP, way * dy / SIZE * FLIP);
+	print.rgb = mix(print.rgb, vec3(0.42, 0.40, 0.36), 0.45 * hash(id + 13.0 + s));
+	print.a = smoothstep(0.3, 0.7, print.a) * step(max(abs(q.x), abs(q.y)), 0.5);
+	return print;
+}
+
 void fragment() {
 	int seed = int(data.r * 255.0 + 0.5);
 	int part = int(data.g * 255.0 + 0.5);
@@ -89,6 +142,8 @@ void fragment() {
 	float s = float(seed);
 	float distance_m = length(VERTEX);
 	vec2 m = UV;
+	vec2 dx = dFdx(m);
+	vec2 dy = dFdy(m);
 	vec2 aa = fwidth(m) * 0.7 + 0.0005;
 	float pixel = max(aa.x, aa.y);
 	float up = out_dir.y;
@@ -170,10 +225,27 @@ void fragment() {
 		float sheet = floor(m.x / 1.1);
 		tone *= (0.8 + 0.25 * hash(vec2(sheet, s))) * (1.0 - 0.4 * lines(m.x, 1.1, 0.012, pixel));
 		tone *= mix(0.85 + 0.2 * step(0.5, fract(m.x / 0.18)), 0.95, smoothstep(0.03, 0.1, pixel));
-		vec2 poster = (fract(m / vec2(0.72, 1.1)) - 0.5) * vec2(0.72, 1.1);
-		float pasted = step(0.66, hash(floor(m / vec2(0.72, 1.1)) + s)) * step(0.35, m.y) * step(m.y, 1.9);
-		vec3 paper = 0.22 + 0.16 * cos(6.283 * (hash(floor(m / vec2(2.16, 1.1)) + s) + vec3(0.0, 0.33, 0.67)));
-		tone = mix(tone, paper, pasted * box_edge(poster, vec2(0.33, 0.5), pixel));
+		// Posters come in runs: whoever pastes them has a bucket and a night.
+		const vec2 POSTER = vec2(0.66, 1.0);
+		const vec2 STEP = vec2(0.68, 1.12);
+		vec2 from = m - vec2(0.0, 0.42);
+		vec2 id = floor(from / STEP);
+		vec2 q = (from - id * STEP) / POSTER;
+		float run = floor(id.x / 4.0);
+		vec2 bill = vec2(run, id.y) + s;
+		float bills = 2.0 + floor(hash(bill + 9.0) * 3.0);
+		if (id.y == 0.0 && hash(bill) < 0.62 && id.x - run * 4.0 < bills) {
+			int number = int(hash(bill + 17.0) * float(PAPER_POSTERS)) % PAPER_POSTERS;
+			vec4 print = paper_poster(number, vec2(q.x, 1.0 - q.y), vec2(dx.x, -dx.y) / POSTER, vec2(dy.x, -dy.y) / POSTER);
+			vec3 plain = 0.22 + 0.16 * cos(6.283 * (hash(bill + 5.0) + vec3(0.0, 0.33, 0.67)));
+			float shown = box_edge(q - 0.5, vec2(0.5), pixel / POSTER.x);
+			if (hash(id + s + 3.0) < 0.15) {
+				shown *= step(q.x + q.y * 0.7 + 0.5 * noise(q * 7.0 + id), 1.25);
+			}
+			vec3 paper = mix(plain, print.rgb, print.a);
+			paper = mix(paper, vec3(0.40, 0.385, 0.35), 0.10 + 0.30 * hash(id + s + 6.0));
+			tone = mix(tone, paper * (0.75 + 0.25 * stain), shown);
+		}
 	} else if (part == HEDGE) {
 		// Clipped leaves: light tips over dark gaps, ragged at the top.
 		vec3 q = at * 13.0;
@@ -274,32 +346,30 @@ void fragment() {
 		tone *= light;
 		shine = 0.9;
 	} else if (part == KIOSK) {
-		// Magazines from side to side under a lamp, or posters on grey sheet.
-		if (detail == 0) {
-			vec2 item = vec2(m.x / 0.24, (m.y - 0.35) / 0.34);
-			vec2 id = floor(item);
-			vec2 q = abs(fract(item) - 0.5);
-			float shown = step(0.0, item.y) * step(m.y, 2.05) * step(q.x, 0.45) * step(q.y, 0.45);
-			vec3 cover = 0.26 + 0.24 * cos(6.283 * (hash(id + s) + vec3(0.0, 0.33, 0.67)));
-			cover = mix(cover, vec3(0.5, 0.48, 0.42), step(0.72, hash(id + 7.0)));
-			cover *= 1.0 - 0.6 * step(0.24, fract(item.y)) * step(fract(item.y), 0.55) * step(q.x, 0.25);
-			tone = mix(vec3(0.035), mix(vec3(0.25, 0.23, 0.2), cover, 1.0 - smoothstep(0.05, 0.2, pixel) * 0.5), shown);
-			// The door in the middle, with whoever sells inside.
-			float door = step(abs(m.x - 2.5), 0.5) * step(m.y, 2.05);
-			tone = mix(tone, vec3(0.10, 0.085, 0.07), door);
-			glow = (tone + 0.03) * vec3(1.0, 0.90, 0.72) * mix(0.1, 1.5, night);
+		// Painted sheet, with what the years pasted on it. Lit from inside.
+		vec3 skin = stand_tone(seed);
+		float open = 1.0 - shutter_down(seed);
+		if (detail == 2) {
+			vec2 q = vec2(m.x, 1.0 - m.y);
+			vec4 print = paper_strip(0, q, vec2(dx.x, -dx.y), vec2(dy.x, -dy.y));
+			tone = mix(skin * 0.7, print.rgb, print.a);
+			glow = tone * night * open * 0.45;
+		} else if (detail >= 3) {
+			tone = vec3(0.42, 0.40, 0.35) * (0.85 + 0.2 * stain);
+			glow = tone * STAND_LIGHT * night * open * (detail == 4 ? 0.9 : 0.55);
+			if (detail == 4) {
+				// One tube along the ceiling.
+				glow += vec3(1.0, 0.95, 0.85) * lines(m.y - 0.55, 40.0, 0.04, pixel) * night * open * 2.0;
+			}
 		} else {
-			tone = wall_tone(LANDMARK, seed) * (0.8 + 0.3 * stain) * (1.0 - 0.3 * lines(m.x, 1.25, 0.012, pixel));
-			vec2 id = floor(m / vec2(1.25, 3.0));
-			vec2 q = vec2(fract(m.x / 1.25) - 0.5, (m.y - 1.35) / 1.5);
-			float sheet = step(abs(q.x), 0.42) * step(abs(q.y), 0.5);
-			vec3 ground = 0.24 + 0.20 * cos(6.283 * (hash(id + 3.0) + vec3(0.0, 0.28, 0.6)));
-			vec3 shape = 0.30 + 0.24 * cos(6.283 * (hash(id + 5.0) + 0.4 + vec3(0.0, 0.33, 0.67)));
-			vec3 poster = mix(ground, shape, step(length(q - vec2(0.0, 0.1)), 0.24));
-			poster = mix(poster, vec3(0.5), step(abs(q.y + 0.33), 0.05) * step(abs(q.x), 0.3));
-			tone = mix(tone, poster, sheet);
-			glow = poster * sheet * night * 0.5;
-			shine = 0.5;
+			float fold = lines(m.x, 0.9, 0.010, pixel);
+			tone = skin * (0.72 + 0.34 * stain) * (1.0 - 0.35 * fold);
+			tone = mix(tone, vec3(0.12, 0.075, 0.05), 0.4 * (1.0 - smoothstep(0.0, 0.35, m.y)) * noise(m * 9.0 + s));
+			if (detail == 1 && m.y < 2.0) {
+				vec4 print = stuck_paper(m, dx, dy, s, 0.42);
+				tone = mix(tone, print.rgb * (0.7 + 0.3 * stain), print.a);
+			}
+			shine = 0.6;
 		}
 	} else if (part == BARBER_POLE) {
 		// Red, white and blue that climb for ever while the shop is open.
@@ -339,6 +409,91 @@ void fragment() {
 		glow = tone * vec3(1.0, 0.92, 0.80) * night * (0.25 + 0.85 * cone);
 		tone *= 0.65;
 		shine = 0.7;
+	} else if (part == RACK) {
+		float open = 1.0 - shutter_down(seed);
+		vec3 lamp = STAND_LIGHT * night * open;
+		int what = detail & 7;
+		if (what == 0) {
+			// Covers side by side, their feet on planks a third of a metre apart.
+			const vec2 COVER = vec2(0.21, 0.30);
+			const vec2 STEP = vec2(0.235, 0.34);
+			vec2 from = m - vec2(0.0, 0.35);
+			vec2 id = floor(from / STEP);
+			vec2 q = (from - id * STEP) / COVER;
+			tone = vec3(0.10, 0.085, 0.07);
+			if (from.y > 0.0 && id.y < 5.0) {
+				float dice = hash(id * vec2(1.0, 3.7) + s);
+				int number = int(dice * float(PAPER_COVERS)) % PAPER_COVERS;
+				vec4 print = paper_cover(number, vec2(q.x, 1.0 - q.y), vec2(dx.x, -dx.y) / COVER, vec2(dy.x, -dy.y) / COVER);
+				vec3 plain = 0.26 + 0.24 * cos(6.283 * (dice * 7.0 + vec3(0.0, 0.33, 0.67)));
+				vec2 rim = abs(q - 0.5) - 0.5;
+				vec2 soft = aa / COVER;
+				float shown = (1.0 - smoothstep(-soft.x, soft.x, rim.x)) * (1.0 - smoothstep(-soft.y, soft.y, rim.y));
+				// One in ten was sold.
+				shown *= step(hash(id + s + 40.0), 0.9);
+				tone = mix(tone, mix(plain, print.rgb, print.a), shown);
+			}
+			glow = tone * lamp * 1.25;
+			shine = 0.45;
+		} else if (what == 1) {
+			// Sheets over sheets, tied with string.
+			tone = vec3(0.40, 0.385, 0.34) * (0.78 + 0.3 * step(0.5, fract(m.y / 0.022)) * (1.0 - smoothstep(0.008, 0.03, pixel)));
+			tone *= 1.0 - 0.5 * lines(m.x, 0.17, 0.006, pixel);
+			glow = tone * lamp * 0.8;
+		} else if (what == 2) {
+			// Balls, bags of sweets and plastic dinosaurs, in their net.
+			const vec3 TOYS[8] = {vec3(0.52, 0.030, 0.025), vec3(0.020, 0.130, 0.420), vec3(0.620, 0.380, 0.020), vec3(0.040, 0.300, 0.070), vec3(0.520, 0.090, 0.280), vec3(0.560, 0.170, 0.020), vec3(0.160, 0.060, 0.350), vec3(0.420, 0.430, 0.420)};
+			tone = TOYS[(detail >> 3) % 8];
+			float net = max(lines(m.x + m.y, 0.05, 0.004, pixel), lines(m.x - m.y, 0.05, 0.004, pixel));
+			tone = mix(tone, vec3(0.55), net * 0.6) * (0.75 + 0.5 * noise(m * 16.0));
+			glow = tone * lamp;
+			shine = 0.3;
+		} else if (what == 3) {
+			tone = mix(stand_tone(seed), vec3(0.36, 0.35, 0.32), 0.55) * (0.8 + 0.25 * stain);
+			if (up < 0.5) {
+				vec4 print = stuck_paper(m, dx, dy, s + 60.0, 0.75);
+				tone = mix(tone, print.rgb, print.a);
+			}
+			glow = tone * lamp * 0.8;
+		} else {
+			int page = PAPER_COVERS + int(hash(floor(at.xz * 3.0) + s) * float(PAPER_PAGES)) % PAPER_PAGES;
+			vec4 print = paper_cover(page, vec2(m.x, 1.0 - m.y), vec2(dx.x, -dx.y), vec2(dy.x, -dy.y));
+			tone = mix(vec3(0.40, 0.385, 0.34), print.rgb, print.a);
+			glow = tone * lamp;
+		}
+	} else if (part == FRIDGE) {
+		if (detail == 1) {
+			tone = vec3(0.36, 0.37, 0.38) * (0.85 + 0.2 * stain);
+			glow = tone * STAND_LIGHT * night * (1.0 - shutter_down(seed)) * 0.4;
+			shine = 0.35;
+		} else {
+			// Cans and bottles on five shelves, behind glass.
+			vec2 can = vec2(m.x / 0.07, (m.y - 0.10) / 0.30);
+			vec2 id = floor(can);
+			vec2 q = fract(can);
+			float tall = hash(vec2(floor(id.x / 3.0), id.y) + s) < 0.4 ? 0.82 : 0.5;
+			float row = floor(id.x / 3.0) + id.y * 5.0 + s;
+			vec3 label = 0.28 + 0.26 * cos(6.283 * (hash(vec2(row, 2.0)) + vec3(0.0, 0.33, 0.67)));
+			float full = step(q.y, tall) * step(abs(q.x - 0.5), 0.42) * step(0.0, can.y);
+			label *= 0.65 + 0.5 * (1.0 - abs(q.x - 0.4) * 2.0);
+			tone = mix(vec3(0.30, 0.34, 0.36), label, mix(full, 0.45, smoothstep(0.03, 0.10, pixel)));
+			tone *= 1.0 - 0.5 * lines(m.y - 0.10, 0.30, 0.008, pixel);
+			float rim = max(step(m.x, 0.035), max(step(0.585, m.x), max(step(m.y, 0.08), step(1.80, m.y))));
+			tone = mix(tone, vec3(0.05, 0.10, 0.28), rim);
+			glow = tone * vec3(0.85, 0.95, 1.0) * mix(0.35, 1.5, night) * mix(1.0, 0.4, rim);
+			shine = 0.12;
+		}
+	} else if (part == SHUTTER) {
+		// Ribs that catch the light on their upper half. UV counts down from the roll.
+		float rib = fract(m.y / 0.09);
+		float seen = 1.0 - smoothstep(0.02, 0.07, pixel);
+		tone = vec3(0.145, 0.148, 0.150) * (0.72 + 0.35 * stain) * mix(1.0, 0.65 + 0.6 * rib, seen);
+		// Written over, on two in three.
+		vec2 ink_at = vec2(m.x, 2.15 - m.y);
+		float ink = step(noise(ink_at * vec2(3.0, 5.0) + s), 0.30) * step(0.3, ink_at.y) * step(ink_at.y, 1.7) * step(hash(vec2(s, 71.0)), 0.66);
+		tone = mix(tone, vec3(0.020, 0.020, 0.026), ink * 0.8 * seen);
+		shine = 0.45;
+		metal = 0.4;
 	}
 	if (up > 0.5 && part != HEDGE) {
 		// Whatever lies flat collects dust and moss.
