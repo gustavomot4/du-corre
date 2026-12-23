@@ -115,6 +115,8 @@ fn stand_in(prop: &Prop) -> Vec<([[f32; 3]; 3], [f32; 3])> {
         PropKind::NamePost => ([0.07, 0.24, 0.53], 2.95, 0.6),
         PropKind::Bush => ([0.25, 0.50, 0.12], 0.8, 0.5),
         PropKind::BusTotem => ([0.1, 0.3, 0.95], 2.9, 0.2),
+        PropKind::Lantern => ([0.9, 0.1, 0.05], 6.4, 0.9),
+        PropKind::Gate => ([0.9, 0.1, 0.05], 9.0, 0.3),
     };
     let (s, c) = prop.yaw.sin_cos();
     // Local x to the right, y up, z back.

@@ -178,7 +178,15 @@ pub enum PropKind {
     /// A bus stop where there is no room for the shelter: a board on a post, its
     /// two faces along the street.
     BusTotem = 19,
+    /// The street lamp of Liberdade: paper lanterns on a red post.
+    Lantern = 20,
+    /// A Japanese gate over the whole street, its pillars `GATE_HALF_M` to each
+    /// side at scale 1.
+    Gate = 21,
 }
+
+/// From the middle of a gate to each of its pillars, m.
+pub const GATE_HALF_M: f32 = 5.5;
 
 /// Something light enough for a car to send flying.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -207,7 +215,7 @@ const fn post(x: f32, z: f32, radius_m: f32, height_m: f32) -> Post {
 }
 
 impl PropKind {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 22] = [
         Self::Tree,
         Self::StreetLight,
         Self::TrafficLight,
@@ -228,6 +236,8 @@ impl PropKind {
         Self::Bush,
         Self::NamePost,
         Self::BusTotem,
+        Self::Lantern,
+        Self::Gate,
     ];
 
     /// Nothing to draw or to bump into: only light.
@@ -244,6 +254,7 @@ impl PropKind {
                 | Self::Downlight
                 | Self::Neon
                 | Self::GardenLamp
+                | Self::Lantern
         )
     }
 
@@ -275,6 +286,7 @@ impl PropKind {
             Self::StreetLight => (0.1, 8.2, 62.0),
             Self::TrafficLight => (0.09, 5.2, 55.0),
             Self::GardenLamp => (0.07, 3.6, 30.0),
+            Self::Lantern => (0.09, 6.4, 58.0),
             _ => return None,
         };
         Some(Loose {
@@ -295,10 +307,15 @@ impl PropKind {
         const GARDEN: [Post; 1] = [post(0.0, 0.0, 0.06, 3.5)];
         const BENCH: [Post; 2] = [post(-0.6, 0.0, 0.2, 0.5), post(0.6, 0.0, 0.2, 0.5)];
         const SHELTER: [Post; 2] = [post(-1.7, 0.35, 0.07, 2.5), post(1.7, 0.35, 0.07, 2.5)];
+        const GATE: [Post; 2] = [
+            post(-GATE_HALF_M, 0.0, 0.42, 7.0),
+            post(GATE_HALF_M, 0.0, 0.42, 7.0),
+        ];
         match self {
             Self::Tree => &TREE,
             Self::Grove => &TRUNK,
-            Self::StreetLight => &LIGHT,
+            Self::StreetLight | Self::Lantern => &LIGHT,
+            Self::Gate => &GATE,
             Self::TrafficLight => &SIGNAL,
             Self::Pole => &POLE,
             Self::BusStop => &SHELTER,

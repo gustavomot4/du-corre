@@ -20,6 +20,8 @@ const SPRIGS := 300
 
 var leaves := ShaderMaterial.new()
 var glass := ShaderMaterial.new()
+## Lit from within like the lamps, but the colour of paper.
+var paper := ShaderMaterial.new()
 var bark := ShaderMaterial.new()
 var lens := ShaderMaterial.new()
 ## These three want what CityMaterials gives, and `paper_map` and `brand_map`.
@@ -33,12 +35,15 @@ var name_post := ShaderMaterial.new()
 var _soil := StandardMaterial3D.new()
 var _steel := StandardMaterial3D.new()
 var _dark := StandardMaterial3D.new()
+var _red := StandardMaterial3D.new()
 
 
 func _init() -> void:
 	leaves.shader = preload("res://world/leaves.gdshader")
 	leaves.set_shader_parameter("sprig", Foliage.atlas())
 	glass.shader = preload("res://world/lamp_glass.gdshader")
+	paper.shader = glass.shader
+	paper.set_shader_parameter("sodium_color", Color(1.0, 0.80, 0.52))
 	lens.shader = preload("res://world/signal_lens.gdshader")
 	bark.shader = preload("res://world/bark.gdshader")
 	stop.shader = preload("res://world/bus_stop.gdshader")
@@ -55,6 +60,8 @@ func _init() -> void:
 	_steel.roughness = 0.5
 	_dark.albedo_color = Color(0.03, 0.032, 0.035)
 	_dark.roughness = 0.6
+	_red.albedo_color = Color(0.50, 0.035, 0.022)
+	_red.roughness = 0.42
 
 
 ## `VARIANTS` meshes for each kind, in the order DcWorld wants them.
@@ -77,7 +84,7 @@ func all() -> Array[Mesh]:
 	var grove := GroveMeshes.new(leaves, bark)
 	out.append_array(grove.trees())
 	out.append_array(grove.bushes())
-	for single: Mesh in [_name_post(), _bus_totem()]:
+	for single: Mesh in [_name_post(), _bus_totem(), _lantern(), _gate()]:
 		for i in VARIANTS:
 			out.append(single)
 	return out
@@ -174,6 +181,90 @@ func _garden_lamp() -> Mesh:
 	MeshTools.add(mesh, post, _dark)
 	MeshTools.add(mesh, lit, glass)
 	return mesh
+
+
+# The lamp of Liberdade: four paper lanterns in two pairs, over the street and
+# over the sidewalk. Their middle is LANTERN_M in dc-world, lamps.rs.
+func _lantern() -> Mesh:
+	var post := MeshTools.begin()
+	var trim := MeshTools.begin()
+	var lit := MeshTools.begin()
+	MeshTools.tube(post, Vector3(0, -0.2, 0), Vector3(0, 0.8, 0), 0.13, 0.11, 10)
+	MeshTools.tube(trim, Vector3(0, 0.8, 0), Vector3(0, 0.9, 0), 0.13, 0.12, 10)
+	MeshTools.tube(post, Vector3(0, 0.9, 0), Vector3(0, 6.1, 0), 0.085, 0.06, 10)
+	MeshTools.tube(trim, Vector3(0, 6.1, 0), Vector3(0, 6.35, 0), 0.1, 0.01, 8)
+	for way: float in [-1.0, 1.0]:
+		# The arm rises and turns up at the end, like a roof.
+		var bend := [Vector3(0, 5.65, 0), Vector3(0, 5.8, way * 0.6), Vector3(0, 6.02, way * 1.15)]
+		for i in 2:
+			MeshTools.tube(post, bend[i], bend[i + 1], 0.045, 0.036, 6)
+		for hang: Vector2 in [Vector2(0.42, 5.75), Vector2(0.95, 5.93)]:
+			var top := hang.y - 0.3
+			var at := Vector3(0, top - 0.36, way * hang.x)
+			MeshTools.tube(trim, Vector3(0, hang.y, at.z), Vector3(0, top, at.z), 0.012, 0.012, 4)
+			MeshTools.tube(
+				trim, Vector3(0, top + 0.03, at.z), Vector3(0, top - 0.05, at.z), 0.1, 0.13, 10
+			)
+			MeshTools.egg(lit, at, Vector3(0.23, 0.33, 0.23), Vector2(0, TAU), Vector2(-1.4, 1.4))
+			MeshTools.tube(
+				trim, at + Vector3(0, -0.31, 0), at + Vector3(0, -0.38, 0), 0.12, 0.08, 10
+			)
+	var mesh := ArrayMesh.new()
+	MeshTools.add(mesh, post, _red)
+	MeshTools.add(mesh, trim, _dark)
+	MeshTools.add(mesh, lit, paper)
+	return mesh
+
+
+# The gate over the street in Liberdade. The pillars stand where the posts of
+# PropKind::Gate are, in dc-world, block.rs.
+func _gate() -> Mesh:
+	const HALF := 5.5
+	const TIE := 6.35
+	const TOP := 7.9
+	var red := MeshTools.begin()
+	var black := MeshTools.begin()
+	for way: float in [-1.0, 1.0]:
+		var foot := Vector3(way * HALF, 0, 0)
+		var head := Vector3(way * (HALF - 0.28), TOP, 0)
+		MeshTools.tube(black, foot + Vector3(0, -0.6, 0), foot.lerp(head, 0.12), 0.47, 0.43, 18)
+		MeshTools.tube(red, foot.lerp(head, 0.12), head, 0.37, 0.31, 18)
+		MeshTools.tube(red, head - Vector3(0, 0.26, 0), head, 0.31, 0.44, 18)
+	MeshTools.box(red, Vector3(0, TIE, 0), Vector3(HALF * 2.0 + 1.9, 0.52, 0.3))
+	MeshTools.box(red, Vector3(0, (TIE + TOP) * 0.5, 0), Vector3(0.62, TOP - TIE, 0.24))
+	MeshTools.box(black, Vector3(0, (TIE + TOP) * 0.5 + 0.05, 0), Vector3(0.5, 0.8, 0.3))
+	# The lintel curves up towards its ends, under a black ridge.
+	const PIECES := 14
+	const REACH := HALF + 1.75
+	for i in PIECES:
+		var x := [lerpf(-REACH, REACH, float(i) / PIECES), lerpf(-REACH, REACH, (i + 1.0) / PIECES)]
+		var rise := x.map(func(v: float) -> float: return TOP + 0.62 * pow(absf(v) / REACH, 2.6))
+		_beam(red, x, rise, 0.0, 0.42, 0.3)
+		_beam(red, x, rise, 0.42, 0.72, 0.4)
+		_beam(black, x, rise, 0.72, 0.92, 0.52)
+	var mesh := ArrayMesh.new()
+	MeshTools.add(mesh, red, _red)
+	MeshTools.add(mesh, black, _dark)
+	return mesh
+
+
+# A piece of a lintel from x[0] to x[1], whose underside is at y[0] and y[1].
+func _beam(tool: SurfaceTool, x: Array, y: Array, low: float, high: float, half: float) -> void:
+	var ends := []
+	for i in 2:
+		for corner: Vector2 in [
+			Vector2(low, -half), Vector2(high, -half), Vector2(high, half), Vector2(low, half)
+		]:
+			ends.append(Vector3(x[i], y[i] + corner.x, corner.y))
+	var sides := [
+		[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [3, 2, 1, 0], [4, 5, 6, 7]
+	]
+	for side: Array in sides:
+		var way: Vector3 = (ends[side[1]] - ends[side[0]]).cross(ends[side[2]] - ends[side[0]])
+		for k: int in [0, 2, 1, 0, 3, 2]:
+			tool.set_normal(way.normalized())
+			tool.set_uv(Vector2.ZERO)
+			tool.add_vertex(ends[side[k]])
 
 
 # A round lamp in the ceiling; the origin is where its light comes from.

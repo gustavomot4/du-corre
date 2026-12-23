@@ -25,8 +25,8 @@ pub mod walks;
 
 pub use ahead::Chokepoint;
 pub use block::{
-    BLANK, BLOCK_SIZE_M, Block, BlockId, Collider, Loose, Mesh, NO_LABEL, Post, Prop, PropKind,
-    Surface,
+    BLANK, BLOCK_SIZE_M, Block, BlockId, Collider, GATE_HALF_M, Loose, Mesh, NO_LABEL, Post, Prop,
+    PropKind, Surface,
 };
 pub use bustle::Bustle;
 pub use codec::DecodeError;

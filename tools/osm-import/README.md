@@ -48,6 +48,7 @@ A consulta acima foi reconstruída a partir do conteúdo do extrato em uso e ain
 | `world.toml` | nome, créditos, origem, altitude de referência (817 m), lista de blocos e pontos de partida |
 | `streets.bin` | grafo das ruas: nome, classe, largura, mão e pontos com altura |
 | `walks.bin` | linhas por onde as pessoas andam, nas calçadas e nos parques, e as travessias |
+| `names.bin` | o que está escrito nas placas de rua |
 | `life.bin` | quem fica parado e fazendo o quê, bicicletas, postos da polícia, carros do encontro e fontes de som |
 | `blocks/<x>_<z>.dcb` | bloco completo: malhas, colisores e objetos |
 | `far/<x>_<z>.dcb` | bloco distante: chão e prédios simplificados, sem colisor, com os postes e semáforos do completo |
@@ -84,15 +85,17 @@ A posição é a base do objeto. Com `yaw` 0, a frente é −Z.
 - **Poste de fiação e ponto de ônibus**: na calçada.
 - **Mata (`Grove`) e folhagem (`Bush`)**: só no verde. A primeira também é a árvore de gramado, sem o quadrado de terra das calçadas.
 - **Banco e lâmpada de praça**: ao longo dos caminhos dos parques, virados para eles.
+- **Lanterna e portal**: só na Liberdade. A lanterna fica no lugar do poste de luz. O portal tem a origem no meio da rua e uma coluna de cada lado.
+- **Placas**: nome das ruas na esquina e placas de trânsito. Dois rótulos por objeto dizem o que está escrito.
 - **Objetos leves**: lixeira, sacos de lixo, placa, orelhão e cone, longe de esquina, faixa de pedestre e dos outros objetos. Cada tipo tem um hábito em `HABITS` (`props.rs`), com a distância da guia, o espaçamento e a chance em rua movimentada ou calma. São sorteados, não vêm do mapa. No recorte atual são uns 7.500, com as mesas de bar.
 - **Mesa de bar**: só nas ruas da noite, com três bancos e garrafa.
 - **Neon**: não tem forma. É a luz que a frente de bar joga na calçada, e `scale` guarda a cor.
 
-Quem segura o carro e quem voa está em `PropKind::posts` e `PropKind::loose`, na `dc-world`. O que quebra e voa em velocidade está em `PropKind::breaks`. O formato do bloco está na versão 7, o de pedestres na 3 e o de quem fica na rua na 3: um mapa de versão anterior precisa ser gerado de novo.
+Quem segura o carro e quem voa está em `PropKind::posts` e `PropKind::loose`, na `dc-world`. O que quebra e voa em velocidade está em `PropKind::breaks`. O formato do bloco está na versão 8, o de pedestres na 3 e o de quem fica na rua na 3: um mapa de versão anterior precisa ser gerado de novo.
 
 ### Prédios famosos, bancas, metrô e a noite
 
-- **Prédios famosos** (`landmarks.rs`). A tabela `PLACES` liga o identificador do OSM a um dos 13 desenhos: o conjunto de loja embaixo e lâmina em cima, o banco, a pirâmide com painel de luz, a emissora com antena e relógio, a igreja, os três casarões e outros. Cada um tem paredes próprias em [landmark_looks.gdshaderinc](../../game/godot/world/landmark_looks.gdshaderinc). Marca de empresa é inventada, arquitetura e nome de rua são reais ([regra](../../docs/mapa.md#nomes)). Para acrescentar um: um número em `Landmark`, uma linha em `PLACES`, o desenho em `dress` e a parede no shader.
+- **Prédios famosos** (`landmarks.rs`). A tabela `PLACES` liga o identificador do OSM a um dos 20 desenhos: o conjunto de loja embaixo e lâmina em cima, o banco, a pirâmide com painel de luz, a emissora com antena e relógio, a igreja, os três casarões e outros. Cada um tem paredes próprias em [landmark_looks.gdshaderinc](../../game/godot/world/landmark_looks.gdshaderinc). Marca de empresa é inventada, arquitetura e nome de rua são reais ([regra](../../docs/mapa.md#nomes)). Para acrescentar um: um número em `Landmark`, uma linha em `PLACES`, o desenho em `dress` e a parede no shader.
 - **Bancas e entradas do metrô** (`kiosks.rs`). Ficam nas calçadas largas da Paulista e da Augusta, só onde sobra passagem de 1,7 m, longe de esquina, faixa, ciclovia e casarão. As estações são Consolação, Trianon-Masp e Brigadeiro.
 - **Parques** (`woods.rs`). Todo parque acima de 5 mil m² recebe os caminhos que o OSM traz, com 1,8 a 5 m de largura. Acima de 20 mil m² vira mata, ganha o chão que sobra até a calçada e uma grade em toda a volta, aberta entre dois pilares onde cada caminho passa. `bridge=yes` em um caminho vira passarela com escada.
 - **Semáforos** (`signals.rs`). Cada cruzamento tem ciclo, duração e atraso próprios. Nas avenidas os atrasos formam onda verde.
@@ -100,6 +103,8 @@ Quem segura o carro e quem voa está em `PropKind::posts` e `PropKind::loose`, n
 - **Ruas da noite** (`NIGHT_STREETS`, em `buildings.rs`). Diz a parte das lojas que vira bar: 75 % na Augusta, 30 % na Frei Caneca, 15 % na Bela Cintra. O bar abre a frente toda, ganha neon, placa vertical, varal de lampadinhas, mesas na calçada e mais gente em volta.
 
 ## Como funciona
+
+Antes de tudo, `plan` e `shrink` aproximam os lugares: cada retângulo da lista fica em tamanho real, e o caminho entre eles encurta ([regra](../../docs/mapa.md#a-regra-da-redução)). Todas as posições abaixo já são as do mapa reduzido.
 
 1. **Relevo** (`dem`, `field`). O Copernicus GLO-30 é um modelo de superfície: no centro ele acompanha os telhados. O programa estima quanto os prédios mapeados levantam cada pixel, desconta e ajusta uma superfície rígida por baixo.
 2. **Ruas** (`streets`, `terrain`). As vias viram um grafo com largura e mão. Uma única função de altura, em malha de 4 m, vale para tudo o que toca o chão. Ela é ajustada para a pista ficar plana na transversal e suave no comprimento.
@@ -119,7 +124,8 @@ A mesma entrada sempre dá os mesmos bytes: os sorteios vêm do identificador do
 - **Dois viadutos curtos demais viraram cruzamentos em nível**: o Okuhara Koei e uma das pistas da Bernardino de Campos sobre a 23 de Maio.
 - **Trechos ásperos** perto dos viadutos da região da 23 de Maio, da Treze de Maio e da Martinho Prado. O `verify` lista os piores.
 - **Alturas estimadas** em 446 prédios sem altura nem número de andares. O tipo do prédio e as lojas também são deduzidos quando o mapa não informa.
-- **A borda do mapa é aberta**: nada impede o carro de sair.
+- **A borda é fechada** com tapume, cone e muro. Os prédios de trás são só paisagem.
+- **15 das 791 esquinas** ficam sem o nome de uma das ruas, por falta de lugar para o poste.
 - Prédios que invadiam a pista foram recortados (551) ou descartados (6).
 - Cada prédio pertence inteiro ao bloco do centro dele e pode passar da borda.
 - **Os prédios famosos foram desenhados de memória e de fotos públicas**, sem planta. Proporção e número de vãos são aproximados.

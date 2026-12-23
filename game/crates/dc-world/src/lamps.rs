@@ -56,6 +56,7 @@ pub fn light_of(prop: &Prop, corner: (f32, f32)) -> Option<([f32; 3], u8)> {
         }
         PropKind::Downlight => Some(([x, y, z], LED)),
         PropKind::GardenLamp => Some(([x, y + GARDEN_LAMP_M, z], SODIUM)),
+        PropKind::Lantern => Some(([x, y + LANTERN_M, z], SODIUM)),
         PropKind::Neon => Some(([x, y, z], FIRST_NEON + prop.scale as u8)),
         _ => None,
     }
@@ -63,6 +64,8 @@ pub fn light_of(prop: &Prop, corner: (f32, f32)) -> Option<([f32; 3], u8)> {
 
 /// The globe of a garden lamp, above the ground.
 pub const GARDEN_LAMP_M: f32 = 3.35;
+/// The middle of the lanterns on their post, above the ground.
+pub const LANTERN_M: f32 = 5.1;
 
 impl LampMap {
     /// A dark map covering all these blocks.

@@ -420,6 +420,18 @@ fn props(blocks: &[Block], probe: &Probe, report: &mut Report) {
             c.all += 1;
             // Cones close the streets where the map ends.
             let closes = prop.kind == PropKind::Cone && !probe.within(p, 2.0 * EDGE_M);
+            // The one thing that stands with a leg on each side of the street.
+            if prop.kind == PropKind::Gate {
+                let across = crate::geo::right(crate::props::facing(prop.yaw));
+                let leg = f64::from(dc_world::GATE_HALF_M * prop.scale);
+                for side in [leg, -leg] {
+                    let foot = crate::geo::add(p, crate::geo::mul(across, side));
+                    c.on_road += usize::from(road(foot, y));
+                    c.floating +=
+                        usize::from(probe.floor(foot, y).is_none_or(|f| (f.0 - y).abs() > 0.3));
+                }
+                continue;
+            }
             c.on_road += usize::from(!closes && road(p, y));
             c.floating += usize::from(match prop.kind {
                 // Hangs well above whoever walks below.
@@ -436,7 +448,9 @@ fn props(blocks: &[Block], probe: &Probe, report: &mut Report) {
                 PropKind::Tree | PropKind::Grove => {
                     c.near_kerb += usize::from(ring(1.15).any(|q| road(q, y)))
                 }
-                PropKind::StreetLight | PropKind::Pole => c.turned += usize::from(!road(ahead, y)),
+                PropKind::StreetLight | PropKind::Lantern | PropKind::Pole => {
+                    c.turned += usize::from(!road(ahead, y))
+                }
                 _ => {}
             }
             if ring(0.2).any(|q| probe.wall_between(p, q, y)) {

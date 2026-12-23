@@ -382,6 +382,7 @@ func _show_sky(sky: Dictionary) -> void:
 	_rain_sound.set("rain", sky["rain"])
 	if props != null:
 		(props.get("glass") as ShaderMaterial).set_shader_parameter("power", 9.0 * lamps)
+		(props.get("paper") as ShaderMaterial).set_shader_parameter("power", 3.2 * lamps)
 	var body := car.get_node("Body")
 	body.set("running_lights", dark > LAMPS_ON.x)
 	body.call("set_weather", wet, 0.12)

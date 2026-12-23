@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use dc_world::{BLANK, NameTable, Prop, PropKind, StreetClass};
+use dc_world::{BLANK, GATE_HALF_M, NameTable, Prop, PropKind, StreetClass};
 
 use crate::buildings::{Buildings, NIGHT_STREETS};
 use crate::decks::Decks;
@@ -28,6 +28,15 @@ const TRUNK_M: f64 = 1.3;
 const LIGHT_EVERY_M: f64 = 32.0;
 /// Avenues with the cables underground.
 const BURIED: [&str; 1] = ["Avenida Paulista"];
+/// Where paper lanterns on red posts light the street.
+const LANTERN_STREETS: [&str; 6] = [
+    "Rua Galvão Bueno",
+    "Viaduto Cidade de Osaka",
+    "Rua dos Estudantes",
+    "Rua da Glória",
+    "Rua Thomáz Gonzaga",
+    "Praça da Liberdade",
+];
 /// From the middle of a cycle lane to anything that stands.
 const CYCLE_ROOM_M: f64 = 1.5;
 /// Carriageways at least this wide are lit from both sides.
@@ -303,6 +312,7 @@ pub fn place(scene: &Scene, station: Option<&Station>) -> Set {
     for (i, e) in net.edges.iter().enumerate() {
         street_lights(net, i, e, terrain, plan, &site, &mut placed);
     }
+    gates(net, osm, &site, &ground, &mut placed);
     mapped_trees(osm, &site, &ground, &mut placed);
     for (i, e) in net.edges.iter().enumerate().filter(|(_, e)| !e.bridge) {
         poles(i, e, plan, &site, &ground, &mut placed);
@@ -330,6 +340,15 @@ pub fn place(scene: &Scene, station: Option<&Station>) -> Set {
     }
 
     let wires = Wires::string(&placed.rows, houses);
+    // Only now: until here they are lamps like any other to what keeps away.
+    for (p, prop) in &mut placed.props {
+        let lit = |i: usize| LANTERN_STREETS.contains(&net.edges[i].name.as_str());
+        if prop.kind == PropKind::StreetLight
+            && nearest_edge(net, *p, 14.0, |_| true).is_some_and(lit)
+        {
+            prop.kind = PropKind::Lantern;
+        }
+    }
     let mut props = ByBlock::new();
     for (p, mut prop) in placed.props {
         let id = dc_world::BlockId::containing(p[0] as f32, p[1] as f32);
@@ -521,6 +540,40 @@ fn street_lights(
     }
 }
 
+/// The street whose middle is closest, among those that will do.
+fn nearest_edge(net: &Network, p: P2, reach: f64, fits: impl Fn(&Edge) -> bool) -> Option<usize> {
+    let edges = net.near(p, reach).into_iter();
+    edges
+        .filter(|i| fits(&net.edges[*i]))
+        .map(|i| (net.edges[i].nearest(p).1, i))
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, i)| i)
+}
+
+/// The gates the map marks over a street, with a pillar on each sidewalk. One on a
+/// bridge stands where the ground ends.
+fn gates(net: &Network, osm: &Osm, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut Placed) {
+    let marked = |n: &&crate::osm::Node| n.tags.is("ceremonial_gate", "torii");
+    for n in osm.nodes.iter().filter(marked) {
+        let Some(i) = nearest_edge(net, n.at, 25.0, |e| !e.bridge) else {
+            continue;
+        };
+        let e = &net.edges[i];
+        let (from, to) = (e.trim[0] + 2.0, e.length() - e.trim[1] - 2.0);
+        if from > to {
+            continue;
+        }
+        let (p, d, half) = e.at(e.nearest(n.at).0.clamp(from, to));
+        let out = half + 0.75;
+        let feet = [1.0, -1.0].map(|side| add(p, mul(right(d), side * out)));
+        if feet.iter().all(|q| site.free(*q, 0.3, 0.1)) {
+            // On the lower of the two, so that neither foot hangs.
+            let y = ground(feet[0]).min(ground(feet[1]));
+            placed.put(PropKind::Gate, p, y, d, out / f64::from(GATE_HALF_M));
+        }
+    }
+}
+
 /// Concrete posts with wires, on one side of every street whose cables are not
 /// buried.
 fn poles(
@@ -572,7 +625,8 @@ fn poles(
     }
 }
 
-const AWAY_FROM_POSTS: [(PropKind, f64); 5] = [
+const AWAY_FROM_POSTS: [(PropKind, f64); 6] = [
+    (PropKind::Gate, 9.0),
     (PropKind::StreetLight, 4.0),
     (PropKind::TrafficLight, 6.0),
     (PropKind::BusStop, 4.0),
@@ -798,7 +852,8 @@ fn clutter(
 }
 
 /// What a light thing leaves around everything else.
-pub const AWAY_FROM_ANYTHING: [(PropKind, f64); 13] = [
+pub const AWAY_FROM_ANYTHING: [(PropKind, f64); 14] = [
+    (PropKind::Gate, 7.2),
     (PropKind::Table, 1.9),
     (PropKind::Tree, 1.5),
     (PropKind::StreetLight, 1.2),

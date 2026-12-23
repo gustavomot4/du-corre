@@ -13,7 +13,7 @@ use crate::dressing::{self, Trim};
 use crate::geo::{
     Buckets, P2, Rect, Region, add, dist, draw, hash, inside, lerp, mul, project, right, sub, unit,
 };
-use crate::ground::{KERB_M, Partition};
+use crate::ground::{KERB_M, Partition, is_paved_square};
 use crate::landmarks::Landmark;
 use crate::mesh::{BlockBuilder, Vertex, Wall, quad};
 use crate::osm::Osm;
@@ -129,7 +129,14 @@ struct Place<'a> {
     station: Option<&'a Station>,
     cemeteries: Vec<(Rect, &'a Vec<Vec<P2>>)>,
     parks: Vec<(Rect, &'a Vec<Vec<P2>>)>,
+    /// Squares to walk across.
+    squares: Vec<(Rect, &'a Vec<Vec<P2>>)>,
 }
+
+/// Bare ground this close to a paved square belongs to it.
+const SQUARE_M: f64 = 22.0;
+/// Unless a house stands this close behind it.
+const NEXT_DOOR_M: f64 = 4.0;
 
 fn block_of(p: P2) -> (i32, i32) {
     let id = BlockId::containing(p[0] as f32, p[1] as f32);
@@ -154,6 +161,17 @@ impl Place<'_> {
             .map(|e| (e.nearest(ahead).1 - e.width() / 2.0, e))
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|(_, e)| (hash(e.way as u64), e.name == "Avenida Paulista", e.class))
+    }
+
+    fn by_a_square(&self, p: P2) -> bool {
+        self.squares.iter().any(|(b, rings)| {
+            let sides = rings.iter().flat_map(|r| r.windows(2));
+            b.grown(SQUARE_M).contains(p)
+                && (inside(p, rings)
+                    || sides
+                        .into_iter()
+                        .any(|s| project(p, s[0], s[1]).1 < SQUARE_M))
+        })
     }
 
     /// Lawns have nothing around them; parks do.
@@ -197,11 +215,15 @@ impl Place<'_> {
         if let Some(away) = self.houses.door_ahead(middle, inward) {
             return Edge::Open(away + 0.5);
         }
-        let Some(owner) = self.houses.ahead(middle, inward, LOT_M) else {
+        // What is left between a square and the street is not the garden of the
+        // house on the other side of it.
+        let square = self.by_a_square(middle);
+        let owner = self.houses.ahead(middle, inward, LOT_M);
+        let Some(owner) = owner.filter(|o| !square || o.away < NEXT_DOOR_M) else {
             let grave = self.cemeteries.iter().any(|(b, rings)| {
                 b.contains(middle) && inside(add(middle, mul(inward, 4.0)), rings)
             });
-            if avenue && !grave {
+            if (avenue || square) && !grave {
                 return Edge::Open(12.0);
             }
             return Edge::Fenced(street, empty_lot(street, grave));
@@ -437,6 +459,12 @@ impl Yards {
                 .filter(|a| a.tags.is("leisure", "park"))
                 .map(|a| (Rect::around(a.rings.iter().flatten()), &a.rings))
                 .filter(|(b, _)| (b.max[0] - b.min[0]) * (b.max[1] - b.min[1]) > 6000.0)
+                .collect(),
+            squares: osm
+                .areas
+                .iter()
+                .filter(|a| is_paved_square(a))
+                .map(|a| (Rect::around(a.rings.iter().flatten()), &a.rings))
                 .collect(),
         };
         let blocks: Vec<((i32, i32), &Partition)> =
