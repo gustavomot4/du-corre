@@ -6,6 +6,9 @@
 # hundreds at a time.
 extends RefCounted
 
+## Parts of a stop in bus_stop.gdshader, which reads them from UV2.
+enum StopPart { FRAME, BENCH, STRIP, BOARD, ADVERT, HEADER, LAMP }
+
 const MeshTools := preload("res://world/mesh_tools.gd")
 const ThingMeshes := preload("res://world/thing_meshes.gd")
 const GroveMeshes := preload("res://world/grove_meshes.gd")
@@ -19,10 +22,13 @@ var leaves := ShaderMaterial.new()
 var glass := ShaderMaterial.new()
 var bark := ShaderMaterial.new()
 var lens := ShaderMaterial.new()
+## These three want what CityMaterials gives, and `paper_map` and `brand_map`.
+var stop := ShaderMaterial.new()
+var pole := ShaderMaterial.new()
+var lamp_post := ShaderMaterial.new()
 
 var _soil := StandardMaterial3D.new()
 var _steel := StandardMaterial3D.new()
-var _concrete := StandardMaterial3D.new()
 var _dark := StandardMaterial3D.new()
 
 
@@ -32,13 +38,16 @@ func _init() -> void:
 	glass.shader = preload("res://world/lamp_glass.gdshader")
 	lens.shader = preload("res://world/signal_lens.gdshader")
 	bark.shader = preload("res://world/bark.gdshader")
+	stop.shader = preload("res://world/bus_stop.gdshader")
+	pole.shader = preload("res://world/pole.gdshader")
+	lamp_post.shader = pole.shader
+	lamp_post.set_shader_parameter("steel", true)
+	lamp_post.set_shader_parameter("share", 0.4)
 	_soil.albedo_color = Color(0.14, 0.105, 0.075)
 	_soil.roughness = 1.0
 	_steel.albedo_color = Color(0.33, 0.35, 0.36)
 	_steel.metallic = 0.5
 	_steel.roughness = 0.5
-	_concrete.albedo_color = Color(0.36, 0.35, 0.33)
-	_concrete.roughness = 0.9
 	_dark.albedo_color = Color(0.03, 0.032, 0.035)
 	_dark.roughness = 0.6
 
@@ -63,6 +72,10 @@ func all() -> Array[Mesh]:
 	var grove := GroveMeshes.new(leaves, bark)
 	out.append_array(grove.trees())
 	out.append_array(grove.bushes())
+	# The post with the names of the streets does not have its mesh yet.
+	for single: Mesh in [null, _bus_totem()]:
+		for i in VARIANTS:
+			out.append(single)
 	return out
 
 
@@ -138,7 +151,7 @@ func _street_light() -> Mesh:
 	MeshTools.box(post, top + Vector3(0, 0.08, -LAMP_ARM), Vector3(0.3, 0.1, 0.78))
 	MeshTools.box(lit, top + Vector3(0, 0.02, -LAMP_ARM), Vector3(0.24, 0.03, 0.6))
 	var mesh := ArrayMesh.new()
-	MeshTools.add(mesh, post, _steel)
+	MeshTools.add(mesh, post, lamp_post)
 	MeshTools.add(mesh, lit, glass)
 	return mesh
 
@@ -226,25 +239,72 @@ func _pole(id: int) -> Mesh:
 				5
 			)
 	var mesh := ArrayMesh.new()
-	MeshTools.add(mesh, post, _concrete)
+	MeshTools.add(mesh, post, pole)
 	MeshTools.add(mesh, iron, _dark)
 	if id > 0:
 		MeshTools.add(mesh, grey, _steel)
 	return mesh
 
 
+# The road is at -Z and the buses come from -X, where the advert stands.
 func _bus_stop() -> Mesh:
-	var frame := MeshTools.begin()
-	var panel := MeshTools.begin()
-	for x: float in [-1.7, 1.7]:
-		MeshTools.box(frame, Vector3(x, 1.25, 0.35), Vector3(0.09, 2.5, 0.09))
-	MeshTools.box(frame, Vector3(0, 2.52, -0.1), Vector3(3.9, 0.1, 1.5))
-	MeshTools.box(frame, Vector3(0, 0.48, 0.3), Vector3(2.2, 0.06, 0.38))
-	MeshTools.box(panel, Vector3(0, 2.45, -0.1), Vector3(3.2, 0.03, 0.1))
+	var tool := MeshTools.begin()
+	tool.set_uv2(Vector2(StopPart.FRAME, 0))
+	for x: float in [-1.75, 1.75]:
+		MeshTools.box(tool, Vector3(x, 1.15, 0.36), Vector3(0.09, 2.7, 0.09))
+	MeshTools.box(tool, Vector3(-1.75, 1.15, -0.72), Vector3(0.09, 2.7, 0.07))
+	MeshTools.box(tool, Vector3(0, 2.53, -0.1), Vector3(3.9, 0.09, 1.5))
+	MeshTools.box(tool, Vector3(0, 2.37, -0.83), Vector3(3.9, 0.24, 0.04))
+	MeshTools.box(tool, Vector3(0, 0.86, 0.38), Vector3(3.42, 0.3, 0.03))
+	MeshTools.box(tool, Vector3(0, 2.0, 0.38), Vector3(3.42, 0.05, 0.05))
+	# The box of the advert, and the board of the lines behind those who wait.
+	MeshTools.box(tool, Vector3(-1.75, 1.35, -0.18), Vector3(0.12, 1.85, 1.06))
+	MeshTools.box(tool, Vector3(1.32, 1.5, 0.37), Vector3(0.52, 0.72, 0.05))
+	tool.set_uv2(Vector2(StopPart.BENCH, 0))
+	MeshTools.box(tool, Vector3(0.1, 0.46, 0.16), Vector3(2.2, 0.05, 0.36))
+	for x: float in [-0.8, 1.0]:
+		MeshTools.box(tool, Vector3(x, 0.17, 0.2), Vector3(0.06, 0.54, 0.24))
+	tool.set_uv2(Vector2(StopPart.LAMP, 0))
+	MeshTools.box(tool, Vector3(0.1, 2.46, -0.1), Vector3(3.0, 0.03, 0.1))
+	tool.set_uv2(Vector2(StopPart.STRIP, 0))
+	_sheet(tool, Vector3(0, 2.37, -0.852), Vector2(1.9, 0.18), Vector3.FORWARD)
+	_sheet(tool, Vector3(0, 2.37, -0.808), Vector2(1.9, 0.18), Vector3.BACK)
+	tool.set_uv2(Vector2(StopPart.BOARD, 0))
+	_sheet(tool, Vector3(1.32, 1.5, 0.343), Vector2(0.45, 0.6), Vector3.FORWARD)
+	tool.set_uv2(Vector2(StopPart.ADVERT, 0))
+	_sheet(tool, Vector3(-1.812, 1.35, -0.18), Vector2(1.0, 1.75), Vector3.LEFT)
+	_sheet(tool, Vector3(-1.688, 1.35, -0.18), Vector2(1.0, 1.75), Vector3.RIGHT)
 	var mesh := ArrayMesh.new()
-	MeshTools.add(mesh, frame, _dark)
-	MeshTools.add(mesh, panel, glass)
+	MeshTools.add(mesh, tool, stop)
 	return mesh
+
+
+# Where the sidewalk has no room for a roof. Its board looks along the street.
+func _bus_totem() -> Mesh:
+	var tool := MeshTools.begin()
+	tool.set_uv2(Vector2(StopPart.FRAME, 0))
+	MeshTools.box(tool, Vector3(0, 1.35, 0), Vector3(0.1, 3.1, 0.1))
+	MeshTools.box(tool, Vector3(0, 2.3, 0), Vector3(0.12, 0.88, 0.5))
+	for way: Vector3 in [Vector3.LEFT, Vector3.RIGHT]:
+		tool.set_uv2(Vector2(StopPart.HEADER, 0))
+		_sheet(tool, Vector3(0, 2.6, 0) + way * 0.062, Vector2(0.45, 0.2), way)
+		tool.set_uv2(Vector2(StopPart.BOARD, 0))
+		_sheet(tool, Vector3(0, 2.19, 0) + way * 0.062, Vector2(0.45, 0.6), way)
+	var mesh := ArrayMesh.new()
+	MeshTools.add(mesh, tool, stop)
+	return mesh
+
+
+# An upright quad facing `way`, UV from the top left as seen from there.
+func _sheet(tool: SurfaceTool, center: Vector3, size: Vector2, way: Vector3) -> void:
+	var across := Vector3.UP.cross(way)
+	for corner: Vector2 in [
+		Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)
+	]:
+		tool.set_normal(way)
+		tool.set_uv(corner)
+		var up := Vector3.UP * (0.5 - corner.y) * size.y
+		tool.add_vertex(center + across * (corner.x - 0.5) * size.x + up)
 
 
 # An upright quad facing -Z, UV from the top left as seen from the front.

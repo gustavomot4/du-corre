@@ -1,18 +1,19 @@
 # Draws, once, the lit signs of the buses and of the taxis: one row for each
-# destination and the last for the taxi. Line numbers are invented; the places
-# are neighbourhoods and avenues around the map.
+# destination and the last for the taxi. Line numbers are invented, in the shape
+# of the real ones but starting with a zero; the places are neighbourhoods and
+# avenues around the map.
 extends SubViewport
 
 signal drawn(texture: Texture2D)
 
 const ROW := Vector2(512, 64)
 const ROWS := [
-	"107P  PARAÍSO",
-	"875C  LAPA",
-	"702U  PINHEIROS",
-	"930A  CONSOLAÇÃO",
-	"408J  ACLIMAÇÃO",
-	"669K  SANTO AMARO",
+	"0913-10  PARAÍSO",
+	"0247-10  LAPA",
+	"0318-21  PINHEIROS",
+	"0476-10  CONSOLAÇÃO",
+	"0529-10  ACLIMAÇÃO",
+	"0688-41  SANTO AMARO",
 	"RECOLHE",
 	"TÁXI",
 ]
