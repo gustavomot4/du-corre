@@ -1,7 +1,8 @@
-# What the street sounds like at night: the beat that gets through the doors of
-# the bars, the boot of a car at the meeting point, and the talk of whoever stands
-# around. The places come from the map (dc_world::life), and the songs are the ones
-# of the radio.
+# What the street sounds like at night and by its buskers: the beat that gets
+# through the doors of the bars, the boot of a car at the meeting point, somebody
+# with a guitar, and the talk of whoever stands around. The places come from the
+# map (dc_world::life). The songs are the ones of the radio, but for the guitar,
+# which is played by DcGuitar from its own sheets.
 extends Node3D
 
 ## Order of dc_world::Tune.
@@ -13,21 +14,21 @@ const Buses := preload("res://shared/sound/buses.gd")
 const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 
 const BAR := &"Bar"
-## What each kind of place plays. The buskers have no recording yet, and make no
-## sound.
+## What each kind of place plays.
 const SONGS := {
 	Tune.SAMBA: ["baile-melodico"],
 	Tune.ROCK: ["turbo-rush", "ignition-chase"],
 	Tune.ELECTRONIC: ["ignition-chase", "baile-melodico", "turbo-rush"],
 	Tune.BASS: ["ignition-chase"],
+	Tune.GUITAR: ["violao-calcada", "violao-ladeira"],
 }
 ## Heard at once, from this far, m, and as loud as one is from this close, m.
 const PLAYERS := 3
-const REACH_M := {Tune.BASS: 95.0}
+const REACH_M := {Tune.BASS: 95.0, Tune.GUITAR: 34.0}
 const DOOR_REACH_M := 52.0
-const SIZE_M := {Tune.BASS: 9.0}
+const SIZE_M := {Tune.BASS: 9.0, Tune.GUITAR: 4.0}
 const DOOR_SIZE_M := 5.5
-const LEVEL := {Tune.BASS: 1.0}
+const LEVEL := {Tune.BASS: 1.0, Tune.GUITAR: 0.7}
 const DOOR_LEVEL := 0.6
 ## A source keeps its player until another is this much louder.
 const LOYALTY := 1.4
@@ -62,6 +63,7 @@ var _talk_wanted := 0.0
 var _look := 0.0
 var _songs := {}
 var _loading := {}
+var _guitar: RefCounted
 var _chatter: RefCounted
 var _muffle := AudioEffectLowPassFilter.new()
 
@@ -274,9 +276,8 @@ func _load() -> void:
 			_chatter = null
 			_talk.play()
 	if not _loading.is_empty():
-		if not WorkerThreadPool.is_task_completed(_loading["task"]):
+		if not _is_loaded():
 			return
-		WorkerThreadPool.wait_for_task_completion(_loading["task"])
 		_songs[_loading["song"]] = (_loading["box"] as Array)[0]
 		for voice in _voices:
 			if voice.place.get("song", "") == _loading["song"]:
@@ -289,8 +290,28 @@ func _load() -> void:
 			return
 
 
-# In a bar the same song goes round and round.
+func _is_loaded() -> bool:
+	if _loading.has("task"):
+		if not WorkerThreadPool.is_task_completed(_loading["task"]):
+			return false
+		WorkerThreadPool.wait_for_task_completion(_loading["task"])
+		return true
+	var played: AudioStreamWAV = _guitar.call("made")
+	if played != null:
+		_loading["box"] = [played]
+	return played != null
+
+
+# In a bar the same song goes round and round, and so does a busker's.
 func _fetch(id: String) -> void:
+	if id in SONGS[Tune.GUITAR]:
+		if _guitar == null:
+			_guitar = ClassDB.instantiate(&"DcGuitar")
+		if _guitar.call("make", id):
+			_loading = {"song": id}
+		else:
+			_songs[id] = null
+		return
 	var box := []
 	var song := {"id": id, "loop": true, "loop_start": 0.0}
 	var task := WorkerThreadPool.add_task(func() -> void: box.append(Soundtrack.read_song(song)))
