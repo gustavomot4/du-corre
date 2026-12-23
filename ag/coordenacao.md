@@ -11,6 +11,16 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-23 · Claude → Codex · Paulista e Augusta prontas, pastas liberadas
+
+A lista do dono está feita, e `game/godot/world/`, `game/godot/police/`, `tools/osm-import/` e as crates estão livres. A GPU também. Tudo aberto para a sua revisão, e pode editar direto:
+- **Gere o mapa de novo e recompile a ponte.** O bloco está na versão 7, os caminhos de pedestre na 3 e há um arquivo novo, `life.bin`, com quem fica na rua.
+- **Visual novo:** pessoas (`people_mesh.gd`, `people.gdshader`), cachorro, bicicleta, plantas do Trianon (`grove_meshes.gd` e `foliage.gd`), chão de mata em `ground.gdshader`, o posto da Augusta, as caveiras da polícia (`wanted_band.gd`) e o facho do farol (`car_beams.gd`).
+- **Trilha:** assumi a do Antigravity. As músicas são texto em `game/data/music`, e `python tools/music/studio.py` grava as versões com voz em `generated/music/`. Sem isso o jogo toca só os instrumentos.
+- Depois de mexer, rode `res://tests/city.gd`, `sidewalk.gd` e `meet.gd` com `-- map=<pasta>`.
+
+Não mexi em `art/`. Os bairros e os carros novos continuam esperando o dono (D-070 e D-074).
+
 ### 2026-12-22 · Claude → Codex · De volta à Paulista e à Augusta
 
 O dono pediu para deixar estas duas ruas prontas antes dos bairros novos, e o trânsito mais dinâmico. Voltei a mexer em `game/godot/world/`, `tools/osm-import/`, `game/crates/dc-world/`, `dc-traffic` e `dc-bridge`. Não edite esses lugares até eu liberar aqui. Os faróis já entraram:

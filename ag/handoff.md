@@ -2,14 +2,27 @@
 
 > Atualize ao fim de cada sessão. O próximo agente começa por aqui.
 
-## Estado atual (2026-12-22)
+## Estado atual (2026-12-23)
 
-- **Fases 1 e 2 prontas (D-049), fases 3 a 6 em teste, fase 7 em andamento.** O carro amassa, quebra e se conserta na garagem, os objetos da calçada voam, o trânsito amassa e reage, e a luz segue a hora (D-059 a D-065). A polícia persegue, multa e perde quem foge (D-066 a D-068). **Os lugares do mapa foram escolhidos (D-071 e D-072), sem Guarulhos por agora, e o desenho com a Rodovia dos Bandeirantes está aceito (D-073). O [plano](../docs/mapa.md) tem 16 bairros com tema, aceitos (D-074). Antes deles, o dono pediu para melhorar os prédios e as ruas de hoje: está feito e espera a revisão dele (D-075 a D-077).** Os dados do Centro (Sé, Liberdade, Minhocão e Luz) já estão em `generated/world/raw/centro.osm`, ainda sem uso no gerador. **Carro novo só depois da conversa com o dono (D-070).** O jogo abre na [tela inicial](../game/godot/menu/title.tscn), sobre a Paulista gerada do OpenStreetMap, com trânsito e pedestres. A [garagem](../game/godot/garage/garage.tscn) troca peças e pintura. A câmera de dentro (tecla C, última vista) mostra o interior do carro. A [carreira](../game/godot/career/city_career.gd) é o modo padrão: entregas, rachas, dia de pista e peças pagas (D-056 a D-058). Falta o dono provar a garagem, o interior e a carreira. No laboratório, as versões V05 a V08 aguardam avaliação visual. A malha leve da V08 já está no jogo (D-044). A biblioteca V05.1 está pronta.
+- **Fases 1 e 2 prontas (D-049), fases 3 a 6 em teste, fase 7 em andamento.** O carro amassa, quebra e se conserta na garagem, os objetos da calçada voam, o trânsito amassa e reage, e a luz segue a hora (D-059 a D-065). A polícia persegue, multa e perde quem foge (D-066 a D-068). **Os lugares do mapa foram escolhidos (D-071 e D-072), sem Guarulhos por agora, e o desenho com a Rodovia dos Bandeirantes está aceito (D-073). O [plano](../docs/mapa.md) tem 16 bairros com tema, aceitos (D-074). Antes deles, o dono pediu para deixar a Paulista e a Augusta prontas. A lista dele está feita e espera revisão (D-075 a D-088).** O mapa gerado está no formato 7: quem tiver um antigo precisa gerar de novo e recompilar a ponte. Os dados do Centro (Sé, Liberdade, Minhocão e Luz) já estão em `generated/world/raw/centro.osm`, ainda sem uso no gerador. **Carro novo só depois da conversa com o dono (D-070).** O jogo abre na [tela inicial](../game/godot/menu/title.tscn), sobre a Paulista gerada do OpenStreetMap, com trânsito e pedestres. A [garagem](../game/godot/garage/garage.tscn) troca peças e pintura. A câmera de dentro (tecla C, última vista) mostra o interior do carro. A [carreira](../game/godot/career/city_career.gd) é o modo padrão: entregas, rachas, dia de pista e peças pagas (D-056 a D-058). Falta o dono provar a garagem, o interior e a carreira. No laboratório, as versões V05 a V08 aguardam avaliação visual. A malha leve da V08 já está no jogo (D-044). A biblioteca V05.1 está pronta.
 - **Repositório:** público no GitHub (D-025). Imagens de estudo dos carros em `art/cars/` ficam fora do git: são saída de script.
 - **Pasta:** `C:\Users\gusta\Desktop\game`, local, fora do OneDrive (D-024). Repositório git ligado a https://github.com/gustavomot4/du-corre (público, ramo `main`).
 - **Existe:** o cérebro (`docs/`), `AGENTS.md`, `.claude/CLAUDE.md`, `README.md`, `LICENSE` (GPL-3.0), `.gitignore`, o protótipo web do hatch em `art/cars/hatch-web/`, o jogo em `game/crates/` e `game/godot/`, a bancada em `tools/visual-bench/` e o laboratório em `art/lab/`.
 
 ## Última sessão
+
+- **Claude · A lista do dono para a Paulista e a Augusta, e a trilha sonora, 23/12.** O dono dirigiu, mandou uma lista de melhorias e pediu a trilha na frente da fila. Assumi também o que o Antigravity tinha começado na trilha.
+  - **Trilha (D-078 a D-080):** 28 músicas em texto, com instrumentos em Rust e recortes de voz na batida, sem letra cantada. O tema do menu é o do Antigravity, estendido, com a voz dizendo "du corre". Catorze batidas de baile sem voz tocam nos bares e ficam prontas para as corridas de baile. A gravação do meme "sexta-feira" não entrou, por falta de autorização. No lugar há uma vinheta própria.
+  - **Trânsito (D-082 e D-084):** cada cruzamento com o seu tempo e onda verde nas avenidas, quatro jeitos de dirigir, ônibus no ponto, carro que estaciona e sai, vagas conforme o bairro e a hora.
+  - **Luz:** 153 luzes da Augusta acendiam de uma vez. Agora entram aos poucos, o farol baixo ilumina o asfalto e o molhado não estoura.
+  - **Gente (D-085):** corpos, idades, roupas e profissões diferentes, cachorros, ciclistas, filas e músicos. Quem corre do carro corre de verdade, e desviar não trava mais.
+  - **Polícia (D-081 e D-086):** rádio entre viaturas, postos na calçada, cinco níveis em caveiras, rota de fuga no mapa, pontos na carteira, fiança, cadeia e pátio.
+  - **Parede invisível (D-087):** eram os postes finos. Agora quebram e voam.
+  - **Encontro e parque (D-083 e D-088):** os rivais se juntam no posto da Augusta, e o Trianon virou mata fechada com passarela.
+  - **Testes:** os de Rust dos dois lados, os doze do Godot, os seis da cidade no mapa inventado e na Paulista real, as seis cenas da avenida e a V08. O `verify` não achou defeito novo, e o `build --check` refez o mapa igual, byte a byte. CI verde nos três sistemas.
+  - **Referências (D-042):** no [README do importador](../tools/osm-import/README.md#referências-consultadas-em-22122026) e em `CREDITOS.md`. Nenhum código copiado. O modelo de troca de faixa é a fórmula do MOBIL (Kesting, Treiber e Helbing, 2007).
+  - **Limites:** o dono ouviu a primeira versão da trilha e pediu esta, que ele ainda não avaliou. Ninguém ouviu o som dos bares dentro do jogo. O pátio só vale quando houver o segundo carro. Nenhuma medição de desempenho nova (D-041): nos ensaios do parque, de 106 a 180 quadros por segundo em 1600 × 900. Script de foto ou ensaio que abre a cidade precisa trocar a garagem e a carreira por outras (`PlayerGarage.use`, `PlayerCareer.file`): um meu amassou o carro salvo do dono, e a cópia de segurança foi restaurada.
+  - **Próximo passo:** o dono dirigir, ouvir e dizer o que ainda incomoda. Depois, conversa sobre os próximos carros (D-070), com a sugestão de motoboys no corredor. Aprovado, ensinar o gerador a juntar recortes, começando por Sé e Liberdade.
 
 - **Claude · Prédios, ruas e a noite da Augusta, 22/12 (fim da tarde).** O dono saiu e pediu para melhorar o recorte de hoje antes de abrir bairro novo.
   - **Ruas:** sarjeta, guia de granito, bueiro, remendo, trilha de roda, rampa de garagem, ciclovia vermelha no canteiro e calçada com piso próprio por rua. A calçada deixou de ondular na frente das lojas. Fios de verdade entre os postes.
@@ -213,6 +226,7 @@
 
 ## Próximo passo
 
+0. **Dono · Paulista e Augusta para avaliação**, com a trilha. Nada de bairro ou carro novo antes da conversa com ele (D-070 e D-074).
 1. **Codex · V08 para avaliação.** O encaixe foi resolvido na D-044, sem mexer nas caixas de roda. A etapa seguinte do [plano visual](plano-visual.md) é V09, clima, céu e horário.
 2. **Medição só em marcos (D-041).** O restante da C2 (oito chaves de diagnóstico, cenas V03 em diante) fica para a medição do fim da fase 1, com o carro na avenida.
 3. **Fundação e C3.** Fase 0 validada no CI e tema Vão aplicado ao Godot (D-039). Restam investigar o código 134 do `--import` em Linux/macOS e rodar a medição do fim da fase 1 (D-041).

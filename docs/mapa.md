@@ -108,7 +108,9 @@ Entraram também o museu de vidro leitoso, o centro cultural de vidro, o banco c
 
 A Augusta à noite é a rua mais acesa do mapa: três em cada quatro lojas viram bar, com neon, mesa na calçada e mais gente em volta.
 
-**Falta:** gente de bicicleta na ciclovia, fila na porta dos bares e trânsito mais lento na Augusta à noite.
+Em 23/12/2026 as duas ruas ganharam vida: ciclistas na ciclovia, fila e mesa nos bares, músico, vendedor e segurança na calçada, gente no vão do museu, o posto da Augusta com os carros dos rivais (D-083 e D-085) e o **Parque Trianon como mata fechada**, com portões, caminhos e a passarela sobre a Alameda Santos (D-088).
+
+**Falta:** entrar nas lojas e descer ao metrô. As duas coisas pedem andar a pé, que o jogo não tem.
 
 ## Nomes
 
@@ -116,7 +118,7 @@ Rua, bairro, praça, parque e estação usam o nome real. **Lanchonete, banco, c
 
 ## Ordem
 
-0. ~~Melhorar os prédios e as ruas do recorte de hoje.~~ Feito em 22/12/2026, à espera da revisão do dono.
+0. ~~Melhorar os prédios e as ruas do recorte de hoje.~~ Feito em 22/12/2026. A lista de melhorias do dono para as duas ruas foi feita em 23/12/2026 e espera a revisão dele.
 1. Ensinar o gerador a colar recortes: cada um com a sua posição, relevo que casa na emenda e avenida que continua.
 2. Sé e Liberdade com Minhocão e Duque de Caxias, depois Ibirapuera e Congonhas. Quase todos encostam no mapa de hoje.
 3. Leste e norte: Radial, metrô e trem, estádio, quebrada, Tietê, sambódromo e Jaraguá.
