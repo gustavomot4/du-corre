@@ -1,14 +1,17 @@
 # Headless test of what stands on the sidewalks: every light thing flies when a
-# car hits it, makes its noise and leaves the car going; a post stops a slow car,
-# and a steel one gives way to a fast one.
+# car hits it, keeps what is written on it, makes its noise and leaves the car
+# going; a post stops a slow car, and a steel one gives way to a fast one.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/sidewalk.gd
 # with -- map=<folder>. The folder comes from tools/osm-import or from the toy_map example.
 extends SceneTree
 
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
+const StreetNames := preload("res://world/street_names.gd")
 const CITY := "res://world/paulista.tscn"
 ## In the order of dc_world::PropKind.
-const NAMES := {6: "bin", 7: "rubbish", 8: "sign", 9: "telephone", 10: "cone"}
+const NAMES := {6: "bin", 7: "rubbish", 8: "sign", 9: "telephone", 10: "cone", 18: "name post"}
+## The ones with something written on them.
+const WRITTEN := [8, 18]
 const POSTS_LAYER := 2
 const RUN_UP_M := 7.0
 const SPEED_MPS := 12.0
@@ -44,10 +47,25 @@ func _run() -> void:
 		_failures.append("no map; pass map=<folder>")
 		_finish()
 		return
+	_check_names()
 	for kind: int in NAMES:
 		await _hit_one(kind)
 	await _check_posts()
 	_finish()
+
+
+# Every name has its place in the drawing of the plates, whatever font is there.
+func _check_names() -> void:
+	var texts: PackedStringArray = _world.call("sign_texts")
+	_expect(not texts.is_empty(), "the corners have no names")
+	var atlas: SubViewport = StreetNames.new(texts)
+	_expect(atlas.size.y <= 16384, "%d names do not fit in a texture" % texts.size())
+	for text in texts:
+		var lines: PackedStringArray = atlas.call("lines_of", text)
+		_expect(" ".join(lines) == text, "%s is written %s" % [text, lines])
+		var points: int = atlas.call("fit", lines, 40)
+		_expect(points >= 20, "%s is written too small: %d" % [text, points])
+	atlas.free()
 
 
 func _hit_one(kind: int) -> void:
@@ -67,6 +85,11 @@ func _hit_one(kind: int) -> void:
 		var flew := Vector2(body.global_position.x - at.x, body.global_position.z - at.z).length()
 		_expect(flew > 1.5, "the %s only moved %.1f m" % [NAMES[kind], flew])
 		_expect(body.global_position.y > at.y - 3.0, "the %s fell off the map" % NAMES[kind])
+		var look := body.get_node("Look") as MeshInstance3D
+		var written: Vector4 = look.get_instance_shader_parameter("own_labels")
+		_expect(
+			(written != Vector4.ONE) == (kind in WRITTEN), "the %s says %s" % [NAMES[kind], written]
+		)
 		return
 	_failures.append("no %s could be hit, of %d tried" % [NAMES[kind], tried])
 
@@ -95,7 +118,8 @@ func _check_posts() -> void:
 	var broken := 0
 	_world.connect(
 		"knocked",
-		func(_k: int, _m: Mesh, _a: Transform3D, _s: Vector3, _b: Node) -> void: _knocks += 1
+		func(_k: int, _m: Mesh, _a: Transform3D, _s: Vector3, _b: Node, _l: Vector4) -> void:
+			_knocks += 1
 	)
 	for post: Array in _find_posts():
 		if broken > 1:

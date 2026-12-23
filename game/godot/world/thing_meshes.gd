@@ -1,26 +1,26 @@
 # The light things on the sidewalks, which fly when a car hits them: litter bin,
 # rubbish bags, traffic signs, the telephone under its shell, the cone and the
-# tables of the bars. The
-# origin is on the ground and the front looks to -Z. Painted by vertex, so that
-# each one is a single draw. Sizes to match are in dc_world::PropKind::loose.
+# tables of the bars. The origin is on the ground and the front looks to -Z.
+# Painted by vertex, so that each one is a single draw; only the signs have a
+# shader of their own. Sizes to match are in dc_world::PropKind::loose.
 extends RefCounted
 
 const MeshTools := preload("res://world/mesh_tools.gd")
 const STEEL := Color(0.52, 0.54, 0.55)
 const DARK := Color(0.09, 0.095, 0.1)
 const WHITE := Color(0.93, 0.93, 0.9)
-const RED := Color(0.72, 0.05, 0.05)
-const YELLOW := Color(0.95, 0.68, 0.06)
 const INK := Color(0.03, 0.03, 0.035)
 const PLATE_Y := 2.38
-const PLATE_M := 0.3
+const PLATE_M := 0.31
 const SHELL := Vector3(0, 1.62, 0.02)
 
 var _paint := StandardMaterial3D.new()
 var _bag := StandardMaterial3D.new()
+var _road_sign: Material
 
 
-func _init() -> void:
+func _init(road_sign: Material) -> void:
+	_road_sign = road_sign
 	for skin: StandardMaterial3D in [_paint, _bag]:
 		skin.vertex_color_use_as_albedo = true
 		skin.vertex_color_is_srgb = true
@@ -34,6 +34,7 @@ func all() -> Array[Mesh]:
 	var bin := _bin()
 	var phones := [_phone(Color(0.88, 0.34, 0.05)), _phone(Color(0.09, 0.27, 0.62))]
 	var cone := _cone()
+	var sign_post := _sign()
 	return [
 		bin,
 		bin,
@@ -41,9 +42,9 @@ func all() -> Array[Mesh]:
 		_bags(0),
 		_bags(1),
 		_bags(2),
-		_sign(_no_parking),
-		_sign(_speed_limit),
-		_sign(_people_crossing, true),
+		sign_post,
+		sign_post,
+		sign_post,
 		phones[0],
 		phones[0],
 		phones[1],
@@ -139,113 +140,12 @@ func _blob(tool: SurfaceTool, center: Vector3, radii: Vector3, rng: RandomNumber
 				tool.add_vertex(quad[k])
 
 
-# `face` paints the front; a warning is a square standing on its corner.
-func _sign(face: Callable, warning := false) -> Mesh:
+# A post and one square plate, whose face road_sign.gdshader draws and cuts out.
+func _sign() -> Mesh:
 	var tool := MeshTools.begin()
-	tool.set_color(STEEL)
-	MeshTools.tube(tool, Vector3(0, -0.2, 0.03), Vector3(0, 2.72, 0.03), 0.03, 0.03, 6)
-	var edge := _round(PLATE_M, 4 if warning else 18, Vector2(0, PLATE_Y))
-	# The back is bare metal.
-	tool.set_color(STEEL.darkened(0.2))
-	for i in range(1, edge.size() - 1):
-		for k: int in [0, i + 1, i]:
-			tool.set_normal(Vector3.BACK)
-			tool.set_uv(Vector2.ZERO)
-			tool.add_vertex(Vector3(-edge[k].x, edge[k].y, 0.0))
-	face.call(tool)
-	return _one(tool, _paint)
-
-
-func _no_parking(tool: SurfaceTool) -> void:
-	_ringed(tool)
-	tool.set_color(INK)
-	for bar: Rect2 in [
-		Rect2(-0.085, -0.13, 0.05, 0.26),
-		Rect2(-0.085, 0.085, 0.17, 0.045),
-		Rect2(-0.085, -0.022, 0.14, 0.045),
-		Rect2(-0.085, -0.13, 0.17, 0.045),
-	]:
-		_bar(tool, bar)
-	tool.set_color(RED)
-	_stroke(tool, Vector2(-0.17, 0.17), Vector2(0.17, -0.17), 0.045, -0.009)
-
-
-func _speed_limit(tool: SurfaceTool) -> void:
-	_ringed(tool)
-	tool.set_color(INK)
-	# 40, as painted by the city.
-	_stroke(tool, Vector2(-0.055, 0.12), Vector2(-0.16, -0.03), 0.04)
-	for bar: Rect2 in [
-		Rect2(-0.17, -0.055, 0.16, 0.042),
-		Rect2(-0.075, -0.12, 0.042, 0.24),
-		Rect2(0.03, -0.12, 0.042, 0.24),
-		Rect2(0.12, -0.12, 0.042, 0.24),
-		Rect2(0.03, 0.08, 0.13, 0.04),
-		Rect2(0.03, -0.12, 0.13, 0.04),
-	]:
-		_bar(tool, bar)
-
-
-func _people_crossing(tool: SurfaceTool) -> void:
-	tool.set_color(INK)
-	MeshTools.plate(tool, _round(PLATE_M, 4, Vector2(0, PLATE_Y)), -0.002)
-	tool.set_color(YELLOW)
-	MeshTools.plate(tool, _round(PLATE_M * 0.92, 4, Vector2(0, PLATE_Y)), -0.005)
-	tool.set_color(INK)
-	MeshTools.plate(tool, _round(0.032, 10, Vector2(0.01, PLATE_Y + 0.14)), -0.008)
-	# Someone in the middle of a step.
-	for limb: Array in [
-		[Vector2(0.0, 0.1), Vector2(-0.01, -0.03), 0.055],
-		[Vector2(-0.01, -0.02), Vector2(0.07, -0.15), 0.034],
-		[Vector2(-0.01, -0.02), Vector2(-0.075, -0.15), 0.034],
-		[Vector2(0.0, 0.085), Vector2(0.075, 0.01), 0.024],
-		[Vector2(0.0, 0.085), Vector2(-0.075, 0.015), 0.024],
-	]:
-		_stroke(tool, limb[0], limb[1], limb[2])
-
-
-# The white disc with a red border of every prohibition.
-func _ringed(tool: SurfaceTool) -> void:
-	tool.set_color(RED)
-	MeshTools.plate(tool, _round(PLATE_M, 18, Vector2(0, PLATE_Y)), -0.002)
-	tool.set_color(WHITE)
-	MeshTools.plate(tool, _round(PLATE_M * 0.8, 18, Vector2(0, PLATE_Y)), -0.005)
-
-
-func _bar(tool: SurfaceTool, box: Rect2) -> void:
-	var corners := PackedVector2Array()
-	for corner: Vector2 in [
-		box.position + Vector2(0, box.size.y),
-		box.end,
-		box.position + Vector2(box.size.x, 0),
-		box.position,
-	]:
-		corners.append(corner + Vector2(0, PLATE_Y))
-	MeshTools.plate(tool, corners, -0.008)
-
-
-func _stroke(tool: SurfaceTool, a: Vector2, b: Vector2, wide: float, z := -0.008) -> void:
-	var side := (b - a).normalized().orthogonal() * wide * 0.5
-	var lift := Vector2(0, PLATE_Y)
-	MeshTools.plate(
-		tool,
-		PackedVector2Array(
-			(
-				[a + side + lift, a - side + lift, b - side + lift, b + side + lift]
-				if side.cross(b - a) > 0.0
-				else [a - side + lift, a + side + lift, b + side + lift, b - side + lift]
-			)
-		),
-		z
-	)
-
-
-func _round(radius: float, sides: int, center: Vector2) -> PackedVector2Array:
-	var corners := PackedVector2Array()
-	for i in sides:
-		var a := TAU * i / sides
-		corners.append(center + Vector2(sin(a), cos(a)) * radius)
-	return corners
+	MeshTools.tube(tool, Vector3(0, -0.2, 0.035), Vector3(0, 2.72, 0.035), 0.03, 0.03, 6)
+	MeshTools.panel(tool, Vector3(0, PLATE_Y, 0), Vector2(PLATE_M, PLATE_M) * 2.0)
+	return _one(tool, _road_sign)
 
 
 # A public telephone in its fibreglass shell, on one leg.

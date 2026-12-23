@@ -9,8 +9,8 @@ use std::path::PathBuf;
 
 use dc_world::{
     BLANK, BLOCK_SIZE_M, Block, BlockId, Collider, Crossing, Face, Kerbs, LifeMap, Manifest, Mesh,
-    Phase, Prop, PropKind, Source, Spawn, Spot, Street, StreetClass, StreetGraph, Surface, Timing,
-    Tune, Walk, WalkMap, When,
+    NamePlates, NameTable, Phase, Prop, PropKind, Source, Spawn, Spot, Street, StreetClass,
+    StreetGraph, Surface, Timing, Tune, Walk, WalkMap, When,
 };
 
 const HALF_BLOCKS: i32 = 4;
@@ -32,6 +32,13 @@ const LIGHTS: Phase = Phase {
         sleeps: false,
     },
     second: false,
+};
+
+/// The plates at the corners say the two streets, square to each other.
+const NAMES: [&str; 2] = ["R. da Prova", "Tv. do Teste"];
+const PLATES: NamePlates = NamePlates {
+    names: [1, 0],
+    turn: std::f32::consts::FRAC_PI_2,
 };
 
 /// The ground rolls 3 m up and down.
@@ -158,10 +165,10 @@ fn block(id: BlockId, far: bool) -> Block {
                     position: [p[0] + side * aside, p[1], p[2]],
                     yaw,
                     scale: 1.0,
-                    labels: if kind == PropKind::Sign {
-                        Face::Limit50.labels()
-                    } else {
-                        BLANK
+                    labels: match kind {
+                        PropKind::Sign => Face::Limit50.labels(),
+                        PropKind::NamePost => PLATES.labels(),
+                        _ => BLANK,
                     },
                     phase: (kind == PropKind::TrafficLight).then_some(LIGHTS),
                 });
@@ -171,14 +178,15 @@ fn block(id: BlockId, far: bool) -> Block {
             }
             // Something light between the lamps, one kind after the other.
             if (z[0] / 32.0).fract() == 0.25 {
-                const LIGHT: [PropKind; 5] = [
+                const LIGHT: [PropKind; 6] = [
                     PropKind::Bin,
                     PropKind::Bags,
                     PropKind::Sign,
                     PropKind::Phone,
                     PropKind::Cone,
+                    PropKind::NamePost,
                 ];
-                let turn = ((top + z[0]) / 32.0).rem_euclid(5.0) as usize;
+                let turn = ((top + z[0]) / 32.0).rem_euclid(6.0) as usize;
                 plant(LIGHT[turn], z[0], 0.7, 0.0);
             }
             // Four posts around the crossing, each facing who arrives.
@@ -375,6 +383,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     std::fs::write(folder.join("streets.bin"), streets().encode())?;
     std::fs::write(folder.join("walks.bin"), walks().encode())?;
     std::fs::write(folder.join("life.bin"), life().encode())?;
+    let names = NameTable::new(NAMES.map(str::to_owned));
+    std::fs::write(folder.join("names.bin"), names.encode())?;
     let start_z = HALF_BLOCKS as f32 * BLOCK_SIZE_M - 40.0;
     let x = STREET_X + ROAD_HALF_M * 0.5;
     let manifest = Manifest {

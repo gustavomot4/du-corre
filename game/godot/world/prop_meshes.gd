@@ -26,6 +26,9 @@ var lens := ShaderMaterial.new()
 var stop := ShaderMaterial.new()
 var pole := ShaderMaterial.new()
 var lamp_post := ShaderMaterial.new()
+## `faces` comes from sign_faces.gd, `names` from street_names.gd.
+var road_sign := ShaderMaterial.new()
+var name_post := ShaderMaterial.new()
 
 var _soil := StandardMaterial3D.new()
 var _steel := StandardMaterial3D.new()
@@ -43,6 +46,8 @@ func _init() -> void:
 	lamp_post.shader = pole.shader
 	lamp_post.set_shader_parameter("steel", true)
 	lamp_post.set_shader_parameter("share", 0.4)
+	road_sign.shader = preload("res://world/road_sign.gdshader")
+	name_post.shader = preload("res://world/name_post.gdshader")
 	_soil.albedo_color = Color(0.14, 0.105, 0.075)
 	_soil.roughness = 1.0
 	_steel.albedo_color = Color(0.33, 0.35, 0.36)
@@ -65,15 +70,14 @@ func all() -> Array[Mesh]:
 	for single: Mesh in [_bus_stop(), _downlight()]:
 		for i in VARIANTS:
 			out.append(single)
-	out.append_array(ThingMeshes.new().all())
+	out.append_array(ThingMeshes.new(road_sign).all())
 	var garden := _garden_lamp()
 	for i in VARIANTS:
 		out.append(garden)
 	var grove := GroveMeshes.new(leaves, bark)
 	out.append_array(grove.trees())
 	out.append_array(grove.bushes())
-	# The post with the names of the streets does not have its mesh yet.
-	for single: Mesh in [null, _bus_totem()]:
+	for single: Mesh in [_name_post(), _bus_totem()]:
 		for i in VARIANTS:
 			out.append(single)
 	return out
@@ -305,6 +309,24 @@ func _sheet(tool: SurfaceTool, center: Vector3, size: Vector2, way: Vector3) -> 
 		tool.set_uv(corner)
 		var up := Vector3.UP * (0.5 - corner.y) * size.y
 		tool.add_vertex(center + across * (corner.x - 0.5) * size.x + up)
+
+
+# The names of two streets at their corner, one plate over the other, written on
+# both sides. name_post.gdshader turns the lower one to its street.
+func _name_post() -> Mesh:
+	const PLATE := Vector3(1.2, 0.45, 0.05)
+	var tool := MeshTools.begin()
+	MeshTools.tube(tool, Vector3(0, -0.2, 0), Vector3(0, 2.44, 0), 0.03, 0.03, 6)
+	MeshTools.tube(tool, Vector3(0, 2.44, 0), Vector3(0, 2.95, 0), 0.02, 0.02, 6)
+	for y: float in [2.22, 2.7]:
+		var center := Vector3(0, y, 0)
+		MeshTools.box(tool, center, PLATE)
+		for side: float in [-1.0, 1.0]:
+			var lift := Vector3(0, 0, side * (PLATE.z * 0.5 + 0.002))
+			MeshTools.panel(tool, center + lift, Vector2(PLATE.x, PLATE.y), side > 0.0)
+	var mesh := ArrayMesh.new()
+	MeshTools.add(mesh, tool, name_post)
+	return mesh
 
 
 # An upright quad facing -Z, UV from the top left as seen from the front.

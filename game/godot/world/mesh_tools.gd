@@ -75,6 +75,19 @@ static func egg(
 				tool.add_vertex(center + way * radii)
 
 
+## An upright rectangle with its UV from 1 to 2, from the top left as seen from
+## the front: 0 is left for what has no drawing. It faces -Z, or +Z.
+static func panel(tool: SurfaceTool, center: Vector3, size: Vector2, back := false) -> void:
+	var way := 1.0 if back else -1.0
+	for corner: Vector2 in [
+		Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)
+	]:
+		var aside := (corner - Vector2(0.5, 0.5)) * size * Vector2(way, -1.0)
+		tool.set_normal(Vector3(0, 0, way))
+		tool.set_uv(corner + Vector2.ONE)
+		tool.add_vertex(center + Vector3(aside.x, aside.y, 0))
+
+
 ## A flat shape facing -Z, its corners clockwise as seen from the front.
 static func plate(tool: SurfaceTool, corners: PackedVector2Array, z: float) -> void:
 	for i in range(1, corners.size() - 1):

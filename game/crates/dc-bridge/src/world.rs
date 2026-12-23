@@ -10,8 +10,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use dc_world::{
-    Block, BlockId, Bustle, Collider, Detail, LampMap, Loader, Manifest, Mesh, Prop, PropKind,
-    Ring, Step, StreetClass, StreetGraph, Surface, lamps,
+    BLANK, Block, BlockId, Bustle, Collider, Detail, LampMap, Loader, Manifest, Mesh, NameTable,
+    Prop, PropKind, Ring, Step, StreetClass, StreetGraph, Surface, lamps,
 };
 use godot::classes::image::Format;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
@@ -107,6 +107,8 @@ pub struct DcWorld {
     streets: StreetGraph,
     /// How much paper the posts of each street carry.
     bustle: Bustle,
+    /// What the plates at the corners say.
+    names: NameTable,
     ring: Ring,
     loader: Option<Loader>,
     held: BTreeMap<BlockId, Vec<Detail>>,
@@ -156,8 +158,9 @@ impl INode3D for DcWorld {
 #[godot_api]
 impl DcWorld {
     /// A car hit something light, now off the sidewalk: `kind` as in
-    /// `dc_world::PropKind`, its mesh and place, and `size` with radius, height
-    /// and mass.
+    /// `dc_world::PropKind`, its mesh and place, `size` with radius, height and
+    /// mass, and what is written on it as `own_labels` in
+    /// `sign_labels.gdshaderinc` takes it.
     #[signal]
     fn knocked(
         kind: i64,
@@ -165,6 +168,7 @@ impl DcWorld {
         at: Transform3D,
         size: Vector3,
         by: Gd<RigidBody3D>,
+        labels: Vector4,
     );
 
     /// From now on posts stop this car and light things fly from it.
@@ -217,6 +221,13 @@ impl DcWorld {
                 self.bustle = Bustle::new(&streets);
                 self.streets = streets;
                 self.loader = Some(Loader::new(folder, READERS));
+                // Without them the plates are only blue.
+                let names = read("names.bin")
+                    .and_then(|b| NameTable::decode(&b).map_err(|e| format!("names.bin: {e}")));
+                match names {
+                    Ok(names) => self.names = names,
+                    Err(why) => godot_warn!("DcWorld: {why}"),
+                }
             }
             Err(why) => {
                 godot_warn!("DcWorld: no map in {}: {why}", folder.display());
@@ -306,6 +317,14 @@ impl DcWorld {
             .flat_map(|m| &m.attribution)
             .map(|line| GString::from(line.as_str()))
             .collect()
+    }
+
+    /// What to write in each cell for the plates at the corners, for
+    /// `street_names.gd`. Empty without a map.
+    #[func]
+    fn sign_texts(&self) -> PackedStringArray {
+        let texts = self.names.texts().iter();
+        texts.map(|text| GString::from(text.as_str())).collect()
     }
 
     /// Streets for the HUD's map, as `street_mesh.gd` takes them.
@@ -749,9 +768,16 @@ impl DcWorld {
         }
         for (thing, by) in hit {
             let size = Vector3::new(thing.size.radius_m, thing.size.height_m, thing.size.mass_kg);
-            self.signals()
-                .knocked()
-                .emit(thing.kind as i64, &thing.mesh, thing.at, size, &by);
+            let [x, y, z, w] = thing.prop.for_plate();
+            let labels = Vector4::new(x, y, z, w);
+            self.signals().knocked().emit(
+                thing.kind as i64,
+                &thing.mesh,
+                thing.at,
+                size,
+                &by,
+                labels,
+            );
         }
     }
 }
@@ -828,7 +854,8 @@ fn draw(mesh: &Mesh) -> Gd<ArrayMesh> {
 
 /// The instance colour tells the material what is special about each one:
 /// r is random; g is 1 for sodium lamps; b, on the posts people stick paper on, is
-/// how busy the street is. When a traffic light turns goes in its custom values.
+/// how busy the street is. When a traffic light turns goes in its
+/// custom values, and so does what is written on a sign.
 fn place(
     mesh: &Gd<godot::classes::Mesh>,
     props: &[Prop],
@@ -839,8 +866,8 @@ fn place(
     let mut many = MultiMesh::new_gd();
     many.set_transform_format(TransformFormat::TRANSFORM_3D);
     many.set_use_colors(true);
-    let lights = props.iter().any(|p| p.phase.is_some());
-    many.set_use_custom_data(lights);
+    let told = |p: &Prop| p.phase.is_some() || p.labels != BLANK;
+    many.set_use_custom_data(props.iter().any(told));
     many.set_mesh(mesh);
     many.set_instance_count(props.len() as i32);
     for (i, prop) in props.iter().enumerate() {
@@ -865,8 +892,9 @@ fn place(
             Color::from_rgb(random, f32::from(u8::from(special)), paper)
         };
         many.set_instance_color(i, color);
-        if let Some(phase) = &prop.phase {
-            let [r, g, b, a] = phase.for_lens();
+        if told(prop) {
+            let lens = prop.phase.as_ref().map(|phase| phase.for_lens());
+            let [r, g, b, a] = lens.unwrap_or_else(|| prop.for_plate());
             many.set_instance_custom_data(i, Color::from_rgba(r, g, b, a));
         }
     }

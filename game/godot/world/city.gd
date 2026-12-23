@@ -13,11 +13,16 @@ const PeopleMesh := preload("res://world/people_mesh.gd")
 const BicycleMesh := preload("res://world/bicycle_mesh.gd")
 const DogMesh := preload("res://world/dog_mesh.gd")
 const TrafficSigns := preload("res://world/traffic_signs.gd")
+const SignFaces := preload("res://world/sign_faces.gd")
+const StreetNames := preload("res://world/street_names.gd")
+const StreetPaper := preload("res://world/street_paper.gd")
 const Daylight := preload("res://world/daylight.gd")
 const Trip := preload("res://shared/trip.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
 const CareerTexts := preload("res://career/career_texts.gd")
 const Soundtrack := preload("res://shared/sound/soundtrack.gd")
+## Those of prop_meshes.gd that follow the hour, the rain and the lamps.
+const STREET_MATERIALS := ["leaves", "bark", "stop", "pole", "lamp_post", "road_sign", "name_post"]
 const FALLBACK := "res://tracks/circuit.tscn"
 const WEATHERS := ["wet", "damp", "dry"]
 const WEATHER_NAMES := {"wet": "CHUVA", "damp": "ASFALTO ÚMIDO", "dry": "SECO"}
@@ -93,14 +98,13 @@ func _ready() -> void:
 	_read_arguments()
 	cover(curtain_title if not curtain_title.is_empty() else start_name)
 	props = PropMeshes.new()
-	materials.adopt(props.get("leaves"))
-	materials.adopt(props.get("bark"))
-	var signs := ShopSigns.new()
-	signs.drawn.connect(func(map: Texture2D) -> void: materials.put(&"sign_map", map))
-	add_child(signs)
-	var adverts := BrandSigns.new()
-	adverts.drawn.connect(func(map: Texture2D) -> void: materials.put(&"brand_map", map))
-	add_child(adverts)
+	for key in STREET_MATERIALS:
+		materials.adopt(props.get(key))
+	_draw_once(ShopSigns.new(), &"sign_map")
+	_draw_once(BrandSigns.new(), &"brand_map")
+	_draw_once(StreetPaper.new(), &"paper_map")
+	_draw_once(SignFaces.new(), &"faces")
+	_draw_once(StreetNames.new(world.call("sign_texts")), &"names")
 	materials.put(&"shop_table", ImageTexture.create_from_image(DcShops.table()))
 	world.set("materials", materials.all)
 	world.set("prop_meshes", props.call("all"))
@@ -120,6 +124,12 @@ func _ready() -> void:
 	_patrol.call("open", world, traffic)
 	car.connect("damaged", _on_crash)
 	_rehearse_wires.call_deferred()
+
+
+## Lettering is drawn a single time, by a node of its own, into one texture.
+func _draw_once(sheet: Node, uniform: StringName) -> void:
+	sheet.connect("drawn", func(map: Texture2D) -> void: materials.put(uniform, map))
+	add_child(sheet)
 
 
 func _on_crash(crash: bool) -> void:

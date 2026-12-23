@@ -3,6 +3,9 @@
 # the next car, until something newer needs its place.
 extends Node3D
 
+const LIT := [
+	preload("res://world/lamp_glass.gdshader"), preload("res://world/signal_lens.gdshader")
+]
 const Buses := preload("res://shared/sound/buses.gd")
 
 const GROUND_LAYER := 1
@@ -64,12 +67,17 @@ func count() -> int:
 	return _bodies.size()
 
 
-func _on_knocked(kind: int, mesh: Mesh, at: Transform3D, size: Vector3, by: RigidBody3D) -> void:
+# `labels` keep on it what was written there, as dc_world::Prop has them.
+func _on_knocked(
+	kind: int, mesh: Mesh, at: Transform3D, size: Vector3, by: RigidBody3D, labels: Vector4
+) -> void:
 	var velocity := by.linear_velocity
 	var speed := velocity.length()
 	var post := size.y > POST_M
 	var body := _take(post)
-	_show(body.get_node("Look"), mesh, post)
+	var look := body.get_node("Look") as MeshInstance3D
+	_show(look, mesh, post)
+	look.set_instance_shader_parameter("own_labels", labels)
 	var holder := body.get_node("Shape") as CollisionShape3D
 	(holder.shape as BoxShape3D).size = Vector3(size.x * 2.0, size.y, size.x * 2.0)
 	holder.position = Vector3(0, size.y * 0.5, 0)
@@ -117,11 +125,12 @@ func _take(post: bool) -> RigidBody3D:
 	return body
 
 
-# Lenses and lamps are the only parts with a shader of their own.
+# What shines goes out when its post falls.
 func _show(look: MeshInstance3D, mesh: Mesh, dead: bool) -> void:
 	look.mesh = mesh
 	for i in mesh.get_surface_count():
-		var lamp := dead and mesh.surface_get_material(i) is ShaderMaterial
+		var own := mesh.surface_get_material(i) as ShaderMaterial
+		var lamp := dead and own != null and own.shader in LIT
 		look.set_surface_override_material(i, _off if lamp else null)
 
 
