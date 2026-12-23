@@ -33,6 +33,7 @@ const SURFACES := [
 const WIRES := 13
 
 var all: Array[Material] = []
+var _road: Array[int] = []
 
 
 func _init() -> void:
@@ -42,6 +43,7 @@ func _init() -> void:
 			material.shader = SURFACES[index][0]
 		else:
 			material.shader = GROUND
+			_road.append(index)
 			material.set_shader_parameter("kind", SURFACES[index][0])
 			material.set_shader_parameter("tint", SURFACES[index][1])
 			material.set_shader_parameter("rough", SURFACES[index][2])
@@ -60,6 +62,12 @@ func adopt(material: ShaderMaterial) -> void:
 func put(key: StringName, value: Variant) -> void:
 	for material: ShaderMaterial in all:
 		material.set_shader_parameter(key, value)
+
+
+## The same, only for what lies on the ground.
+func put_road(key: StringName, value: Variant) -> void:
+	for index in _road:
+		(all[index] as ShaderMaterial).set_shader_parameter(key, value)
 
 
 ## `dark` turns the lights on indoors and `lamps` those of the street, 0..1.

@@ -9,7 +9,15 @@ const HEAD_ENERGY := 46.0
 const ONE_LAMP := 0.5
 const NO_LAMP := 0.05
 const LAMP_SIDE := 0.6
-const TAIL := Vector3(0.60, 0.82, 1.98)
+## Off the bodywork, or the car would glow in its own light.
+const TAIL := Vector3(0.52, 0.55, 2.75)
+const TAIL_DIM := 0.1
+const TAIL_BRAKE := 0.85
+## The beam drawn on the road by ground.gdshader: power, how far it gets, m, and
+## what stops it.
+const ROAD_POWER := 2.6
+const ROAD_REACH_M := 46.0
+const STOPS_BEAM := 1 | 2
 
 @export var car_path: NodePath
 
@@ -17,10 +25,16 @@ var lit := true:
 	set(value):
 		lit = value
 		visible = value
+		_light_road()
+
+## Where the road takes the beam from; without it only the real light is there.
+var materials: RefCounted
 
 var _car: Node3D
 var _tails: Array[OmniLight3D] = []
 var _head: SpotLight3D
+var _share := 1.0
+var _reach := ROAD_REACH_M
 
 
 func _ready() -> void:
@@ -46,6 +60,7 @@ func _ready() -> void:
 		tail.position = Vector3(TAIL.x * side, TAIL.y, TAIL.z)
 		tail.omni_range = 4.2
 		tail.light_color = Color(1.0, 0.06, 0.04)
+		tail.light_specular = 0.12
 		add_child(tail)
 		_tails.append(tail)
 	if _car.has_signal("damaged"):
@@ -57,12 +72,41 @@ func _process(_delta: float) -> void:
 	global_transform = _car.get_global_transform_interpolated()
 	var brake := float(_car.call("brake_light"))
 	for tail in _tails:
-		tail.light_energy = lerpf(0.12, 1.4, brake)
+		tail.light_energy = lerpf(TAIL_DIM, TAIL_BRAKE, brake)
+	_light_road()
+
+
+func _physics_process(delta: float) -> void:
+	if materials == null or not lit:
+		return
+	var from := _car.global_transform * HEAD
+	var way := -_car.global_basis.z
+	var query := PhysicsRayQueryParameters3D.create(
+		from, from + way * ROAD_REACH_M, STOPS_BEAM, [(_car as CollisionObject3D).get_rid()]
+	)
+	var found := get_world_3d().direct_space_state.intersect_ray(query)
+	var free := ROAD_REACH_M
+	if not found.is_empty():
+		free = from.distance_to(found["position"]) + 1.5
+	_reach = lerpf(_reach, free, 1.0 - exp(-delta * 14.0))
+
+
+func _light_road() -> void:
+	if materials == null or _car == null:
+		return
+	var at := global_transform * HEAD
+	var way := -global_basis.z
+	way.y = 0.0
+	way = way.normalized()
+	var power := ROAD_POWER * _share if lit else 0.0
+	materials.call("put_road", &"beam_at", Vector4(at.x, at.y - HEAD.y, at.z, power))
+	materials.call("put_road", &"beam_way", Vector4(way.x, 0.0, way.z, _reach))
 
 
 func _on_damaged(_crash: bool) -> void:
 	var out: PackedInt32Array = (_car.call("damage_report") as Dictionary)["lamps_out"]
 	var share: float = [1.0, ONE_LAMP, NO_LAMP][out[0] + out[1]]
+	_share = share
 	_head.light_energy = HEAD_ENERGY * share
 	# What is left comes from the side that still works.
 	_head.position.x = LAMP_SIDE * (out[0] - out[1])

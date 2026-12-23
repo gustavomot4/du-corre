@@ -93,6 +93,7 @@ func _ready() -> void:
 	world.set("prop_meshes", props.call("all"))
 	world.set("prop_variants", PropMeshes.VARIANTS)
 	_lights.set("materials", materials)
+	_beams.set("materials", materials)
 	_open_traffic()
 	_start = _spawn(start_name)
 	apply_look()

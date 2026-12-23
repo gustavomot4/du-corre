@@ -46,7 +46,16 @@ void sky() {
 	vec3 lit = mix(cloud_high, cloud_low, low) * (0.75 + 0.5 * clouds(p * 1.7 + 4.0));
 	// Thin cloud lets the sun through, and its edges burn.
 	color = mix(color + warm, lit + warm * mix(0.75, 0.3, cover), cover);
-	if (!AT_CUBEMAP_PASS) {
+	if (AT_CUBEMAP_PASS) {
+		// What shines mirrors this. In a street the lower sky is buildings, and
+		// under it there is the road: without them every edge would burn.
+		float turn = atan(EYEDIR.x, EYEDIR.z) * 2.6;
+		float roofs = 0.24 + 0.22 * noise(vec2(turn, 3.0)) + 0.10 * noise(vec2(turn * 3.0, 9.0));
+		float town = 1.0 - smoothstep(roofs - 0.05, roofs + 0.05, EYEDIR.y);
+		vec3 walls = (horizon * 0.34 + zenith * 0.12) * (0.8 + 0.4 * noise(vec2(turn * 4.0, EYEDIR.y * 14.0)));
+		vec3 road = horizon * 0.15;
+		color = mix(color, mix(road, walls, smoothstep(-0.05, 0.03, EYEDIR.y)), town);
+	} else {
 		float disc = smoothstep(0.99986, 0.99993, dot(EYEDIR, sun_way));
 		color += sunward * disc * 26.0 * (1.0 - cover * 0.97) * (1.0 - smoothstep(0.7, 0.95, overcast));
 	}

@@ -42,6 +42,10 @@ uniform vec2 lamp_fade = vec2(40.0, 62.0);
 uniform vec4 glint_at[24];
 uniform vec3 glint_color[24];
 uniform int glint_count = 0;
+/// The player's low beam on the road, which real lights graze and barely show:
+/// where the lamps are (w = power) and x, z ahead (w = how far it gets, m).
+uniform vec4 beam_at = vec4(0.0);
+uniform vec4 beam_way = vec4(0.0, 0.0, -1.0, 40.0);
 
 varying vec3 at;
 
@@ -538,11 +542,11 @@ void fragment() {
 
 	// Water darkens what it soaks and gathers in the low spots.
 	float low = noise(p * 0.23 + 9.0) * 0.62 + noise(p * 0.9) * 0.28 + noise(p * 3.7) * 0.10;
-	float puddle = smoothstep(0.60, 0.70, low + 0.10 * (soak - 0.6)) * smoothstep(0.2, 0.8, soak) * flat_ground;
+	float puddle = smoothstep(0.58, 0.74, low + 0.10 * (soak - 0.6)) * smoothstep(0.2, 0.8, soak) * flat_ground;
 	float film = soak * flat_ground * (0.75 + 0.25 * large);
 	color *= 1.0 - 0.38 * film - 0.12 * puddle;
 	shine = mix(shine, 0.20 + 0.22 * grain, film);
-	shine = mix(shine, 0.07, puddle);
+	shine = mix(shine, 0.15, puddle);
 
 	ALBEDO = color;
 	ROUGHNESS = shine;
@@ -557,7 +561,7 @@ void fragment() {
 		vec3 eye = normalize(CAMERA_POSITION_WORLD - at);
 		vec2 ripple = (relief.xy - 0.5) * mix(0.34, 0.10, puddle) * (1.0 - distant);
 		vec3 ray = reflect(-eye, normalize(vec3(ripple.x, 1.0, ripple.y)));
-		float spread = mix(0.0019, 0.00055, puddle);
+		float spread = mix(0.0019, 0.0008, puddle);
 		vec3 mirrored = vec3(0.0);
 		for (int i = 0; i < glint_count; i++) {
 			vec3 diff = normalize(glint_at[i].xyz - at) - ray;
@@ -565,11 +569,27 @@ void fragment() {
 			float lobe = spread / (spread + error);
 			mirrored += glint_color[i] * glint_at[i].w * lobe * lobe;
 		}
-		glow = mirrored * film * film * mix(0.30, 0.95, puddle);
+		// Bright, but never a white hole.
+		mirrored /= 1.0 + 0.55 * max(mirrored.r, max(mirrored.g, mirrored.b));
+		glow = mirrored * film * film * mix(0.30, 0.72, puddle);
 	}
 	if (lamp_power > 0.0) {
 		vec2 light = texture(lamp_map, (at.xz - lamp_area.xy) / lamp_area.zw).rg;
 		glow += color * (led_color * light.r + sodium_color * light.g) * lamp_power * smoothstep(lamp_fade.x, lamp_fade.y, range);
+	}
+	if (beam_at.w > 0.0) {
+		vec2 from = at.xz - beam_at.xz;
+		float ahead_m = dot(from, beam_way.xz);
+		if (ahead_m > 0.3 && ahead_m < beam_way.w && abs(at.y - beam_at.y) < 0.6 + ahead_m * 0.25) {
+			// To the right, and further on that side, to show the kerb.
+			float beside = dot(from, vec2(-beam_way.z, beam_way.x)) - 0.045 * ahead_m;
+			float wide = 0.95 + 0.21 * ahead_m;
+			vec2 lamps = (vec2(beside) + vec2(0.58, -0.58)) / wide;
+			float beam = exp(-lamps.x * lamps.x) + exp(-lamps.y * lamps.y);
+			beam *= smoothstep(0.3, 4.5, ahead_m) * exp(-ahead_m * 0.055);
+			beam *= 1.0 - smoothstep(beam_way.w * 0.55, beam_way.w, ahead_m);
+			glow += color * vec3(1.0, 0.92, 0.78) * beam * beam_at.w * mix(1.0, 0.6, film);
+		}
 	}
 	EMISSION = glow;
 }
