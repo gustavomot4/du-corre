@@ -7,6 +7,7 @@ use std::time::Instant;
 use dc_world::{Block, BlockId, Kerbs, LifeMap, Manifest, StreetGraph, Surface, WalkMap};
 use rayon::prelude::*;
 
+use crate::border::{self, Border};
 use crate::buildings::{self, Buildings, Tally};
 use crate::decks::Decks;
 use crate::error::{ImportError, Result};
@@ -42,6 +43,8 @@ pub struct World {
     pub life: LifeMap,
     pub full: Vec<Block>,
     pub far: Vec<Block>,
+    /// The blocks around the map, only as they look from afar.
+    pub beyond: Vec<Block>,
     pub notes: Notes,
 }
 
@@ -59,6 +62,8 @@ pub struct Notes {
     pub flattened: Vec<String>,
     pub zebras: usize,
     pub fences_m: f64,
+    /// Closed at the edge of the map: streets and the rest.
+    pub closed_m: [f64; 2],
     /// Stretches between two poles with cables.
     pub spans: usize,
     pub areas: BTreeMap<&'static str, f64>,
@@ -86,7 +91,7 @@ pub fn run(options: &Options) -> Result<World> {
     let osm = Osm::join(&files, projection)?;
     drop(files);
     clock.lap("read OpenStreetMap");
-    let source = CITY.source(&options.region.rect()).grown(260.0);
+    let source = CITY.source(&options.region.beyond().rect()).grown(260.0);
     let surface = dem::read(&options.dem, projection, &source)?;
     let world = assemble(
         osm,
@@ -125,7 +130,9 @@ fn assemble(
     (region, plan): (Region, &Plan),
     clock: &mut Clock,
 ) -> Result<World> {
-    let map = region.rect();
+    // One more block around is only seen from inside, but it has to be there.
+    let wide = region.beyond();
+    let map = wide.rect();
     let tagged = buildings::tagged(&osm);
     let heights: Vec<(&Area, f64)> = tagged
         .iter()
@@ -175,10 +182,15 @@ fn assemble(
     let partition = ground::partition(&net, osm, &lanes, &map, &decks.mouths(&net));
     let paving = Paving::new(&net);
     let above = decks.footprint();
-    let mut parts = partition.by_block(region);
+    let all_parts = partition.by_block(wide);
     clock.lap("divide the ground");
 
-    let mut houses = Buildings::build(&tagged, &net, &parts, &above, region, &terrain);
+    let mut houses = Buildings::build(&tagged, &net, &all_parts, &above, wide, &terrain);
+    let (inner, outer): (Vec<_>, Vec<_>) = wide
+        .blocks()
+        .zip(all_parts)
+        .partition(|(id, _)| region.has(*id));
+    let mut parts: Vec<_> = inner.into_iter().map(|(_, part)| part).collect();
     let plan = markings::Plan::new(&net, osm);
     let kiosks = kiosks::place(&kiosks::Scene {
         net: &net,
@@ -192,7 +204,8 @@ fn assemble(
         projection,
     });
     houses.add(kiosks);
-    let by_block = houses.by_block();
+    let mut by_block = houses.by_block();
+    border::bring_in(&mut by_block, &houses, region);
     let station = Station::find(osm, &terrain).map(|s| {
         let [x, z] = s.middle();
         (BlockId::containing(x as f32, z as f32), s)
@@ -234,6 +247,14 @@ fn assemble(
     clock.lap("crossings and props");
     let life = life::build(&scene, station.as_ref(), &mut props);
     clock.lap("who stays in the streets");
+    let border = Border::find(&border::Around {
+        region,
+        parts: &parts,
+        houses: &houses,
+        decks: &decks,
+    });
+    border.warn(&terrain, &mut props);
+    clock.lap("where the map ends");
     let walks = walks::build(&scene, &partition.road, &props, &life);
     clock.lap("walks");
 
@@ -259,6 +280,7 @@ fn assemble(
                 station.emit(&terrain, true, &mut full);
             }
             wires.emit(*id, &mut full);
+            border.emit(*id, &terrain, &decks, &mut full);
             markings::paint(
                 &mut full,
                 &plan.within(&bounds, false),
@@ -294,6 +316,21 @@ fn assemble(
         })
         .collect();
     let (full, far) = made.into_iter().unzip();
+    let beyond: Vec<Block> = outer
+        .par_iter()
+        .map(|(id, part)| {
+            let bounds = Region::one(*id).rect();
+            let mut distant = BlockBuilder::new(*id);
+            far::ground(&mut distant, part, &bounds, &terrain);
+            for deck in &decks.list {
+                deck.emit(&net, &paving, &mut distant, &bounds, &terrain, false);
+            }
+            for i in by_block.get(&(id.x, id.z)).into_iter().flatten() {
+                houses.emit_far(*i, &net, &terrain, &mut distant);
+            }
+            distant.finish()
+        })
+        .collect();
     clock.lap("blocks");
 
     let streets = graph::streets(&net, region, &terrain, &decks);
@@ -316,6 +353,7 @@ fn assemble(
             base_altitude_m: base as f32,
             kerbs: Kerbs::Centre,
             blocks: blocks.iter().map(|b| [b.x, b.z]).collect(),
+            beyond: outer.iter().map(|(b, _)| [b.x, b.z]).collect(),
             spawns,
         },
         streets,
@@ -323,6 +361,7 @@ fn assemble(
         life,
         full,
         far,
+        beyond,
         notes: Notes {
             gain: recovery.gain,
             shrunk: [shrunk.kept, shrunk.dropped],
@@ -342,6 +381,7 @@ fn assemble(
                 .collect(),
             zebras: plan.zebras.len(),
             fences_m: yards.length(),
+            closed_m: border.length(),
             spans: wires.spans,
             steps: Vec::new(),
         },
@@ -378,7 +418,11 @@ pub fn files(world: &World) -> Result<Vec<(String, Vec<u8>)>> {
         ("walks.bin".to_owned(), world.walks.encode()),
         ("life.bin".to_owned(), world.life.encode()),
     ];
-    for (folder, blocks) in [("blocks", &world.full), ("far", &world.far)] {
+    for (folder, blocks) in [
+        ("blocks", &world.full),
+        ("far", &world.far),
+        ("far", &world.beyond),
+    ] {
         let bytes: Vec<_> = blocks
             .par_iter()
             .map(|b| (format!("{folder}/{}.dcb", b.id.name()), b.encode()))
@@ -426,8 +470,19 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
             pick(t.len().saturating_sub(1)),
         )
     };
-    let _ = writeln!(s, "blocks: {}", world.full.len());
-    for (what, blocks) in [("full", &world.full), ("far", &world.far)] {
+    let _ = writeln!(
+        s,
+        "blocks: {}, and {} around them seen from afar; {:.0} m of street and {:.0} m of lots closed at the edge",
+        world.full.len(),
+        world.beyond.len(),
+        world.notes.closed_m[0],
+        world.notes.closed_m[1],
+    );
+    for (what, blocks) in [
+        ("full", &world.full),
+        ("far", &world.far),
+        ("beyond", &world.beyond),
+    ] {
         let (sum, median, worst) = count(blocks);
         let _ = writeln!(
             s,

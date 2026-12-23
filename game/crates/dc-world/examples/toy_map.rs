@@ -379,6 +379,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         origin_lat: 0.0,
         origin_lon: 0.0,
         base_altitude_m: 0.0,
+        beyond: Vec::new(),
         blocks: ids.iter().map(|id| [id.x, id.z]).collect(),
         spawns: vec![Spawn {
             name: "Rua da Prova".to_owned(),

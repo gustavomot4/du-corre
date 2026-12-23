@@ -103,6 +103,7 @@ pub struct DcWorld {
     follow: Option<Gd<Node3D>>,
     manifest: Option<Manifest>,
     ids: Vec<BlockId>,
+    beyond: Vec<BlockId>,
     streets: StreetGraph,
     ring: Ring,
     loader: Option<Loader>,
@@ -208,6 +209,7 @@ impl DcWorld {
         match opened {
             Ok((manifest, streets)) => {
                 self.ids = manifest.block_ids().collect();
+                self.beyond = manifest.beyond_ids().collect();
                 self.lamp_map = Some(LampMap::new(&self.ids));
                 self.manifest = Some(manifest);
                 self.streets = streets;
@@ -444,12 +446,14 @@ impl DcWorld {
         for (id, detail) in loader.want([]) {
             forget(&mut self.held, id, detail);
         }
-        let steps = self.ring.plan(
-            &self.ids,
-            &self.held,
-            (position.x, position.z),
-            (ahead.x, ahead.z),
-        );
+        let (here, soon) = ((position.x, position.z), (ahead.x, ahead.z));
+        let mut steps = self.ring.plan(&self.ids, &self.held, here, soon);
+        // Nobody gets to where the map has ended, so there is no full version.
+        let only_far = Ring {
+            full_m: f32::NEG_INFINITY,
+            ..self.ring
+        };
+        steps.extend(only_far.plan(&self.beyond, &self.held, here, soon));
         let mut wanted = Vec::new();
         let mut dropped = Vec::new();
         for step in steps {

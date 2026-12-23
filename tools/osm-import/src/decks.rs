@@ -208,6 +208,11 @@ impl Decks {
         self.list.iter().any(|d| d.near(p, margin))
     }
 
+    /// Height of a deck, by its place in the list.
+    pub fn top(&self, deck: usize, p: P2) -> f64 {
+        self.list[deck].surface.height(p)
+    }
+
     /// Height of the side strip of a bridge, where the point is on it.
     pub fn strip_height(&self, edge: usize, p: P2) -> Option<f64> {
         let own = *self.of_edge.get(&edge)?;
@@ -695,7 +700,7 @@ impl Deck {
         }
     }
 
-    fn near(&self, p: P2, margin: f64) -> bool {
+    pub fn near(&self, p: P2, margin: f64) -> bool {
         self.bounds.contains(p)
             && self.outline.iter().any(|rings| {
                 crate::geo::inside(p, rings)

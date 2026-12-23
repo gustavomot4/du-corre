@@ -224,8 +224,9 @@ fn the_same_input_gives_the_same_bytes() {
         build::files(&WORLD).unwrap(),
         build::files(&make()).unwrap(),
     );
-    // The index, the streets, the walks, who stays, and two files a block.
-    assert_eq!(a.len(), 4 + 2 * 4);
+    // The index, the streets, the walks, who stays, two files a block and one for
+    // each of those around the map.
+    assert_eq!(a.len(), 4 + 2 * 4 + 12);
     assert!(a == b);
 }
 
@@ -586,4 +587,33 @@ fn a_large_park_is_a_forest_with_open_gates_and_paths_people_take() {
         WORLD.walks.walks.iter().any(|w| w.points.iter().any(near))
     };
     assert!(strolls(-160.0, 165.0) && strolls(-195.0, 190.0) && !strolls(-120.0, 160.0));
+}
+
+#[test]
+fn nobody_leaves_the_map() {
+    let probe = probe();
+    let terrain_at = |p: P2| probe.floors(p).first().map(|f| f.0);
+    for k in 0..4 * 512 {
+        // A step of a metre at a time, from well inside to the outline.
+        let along = f64::from(k % 512) - 255.5;
+        let at = |out: f64| match k / 512 {
+            0 => [along, out],
+            1 => [along, -out],
+            2 => [out, along],
+            _ => [-out, along],
+        };
+        let steps: Vec<P2> = (0..12).map(|s| at(244.5 + f64::from(s))).collect();
+        let crossed = (1..steps.len()).any(|s| {
+            terrain_at(steps[s]).is_some_and(|y| probe.wall_between(steps[s - 1], steps[s], y))
+        });
+        assert!(crossed, "open at {:?}", steps[11]);
+    }
+    assert_eq!(WORLD.beyond.len(), 12);
+    assert_eq!(WORLD.manifest.beyond.len(), 12);
+    assert!(
+        WORLD
+            .beyond
+            .iter()
+            .all(|b| b.colliders.is_empty() && !b.meshes.is_empty())
+    );
 }

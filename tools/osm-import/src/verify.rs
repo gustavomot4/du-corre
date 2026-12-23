@@ -15,6 +15,8 @@ use crate::error::{ImportError, Result};
 use crate::geo::{P2, dist, dot, draw, lerp, sub, unit};
 
 const CELL_M: f64 = 4.0;
+/// The map ends behind its hoardings, this wide with their cones.
+const EDGE_M: f64 = 3.5;
 
 /// One solid triangle in the world frame.
 type Triangle = ([[f64; 3]; 3], Surface);
@@ -23,6 +25,7 @@ type Triangle = ([[f64; 3]; 3], Surface);
 pub struct Probe {
     floors: HashMap<(i32, i32), Vec<Triangle>>,
     walls: HashMap<(i32, i32), Vec<[[f64; 3]; 3]>>,
+    ids: BTreeSet<BlockId>,
 }
 
 fn is_floor(s: Surface) -> bool {
@@ -30,10 +33,21 @@ fn is_floor(s: Surface) -> bool {
 }
 
 impl Probe {
+    /// On the map, with a margin all around.
+    fn within(&self, p: P2, margin: f64) -> bool {
+        [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)]
+            .iter()
+            .all(|(x, z)| {
+                let (x, z) = (p[0] + x * margin, p[1] + z * margin);
+                self.ids.contains(&BlockId::containing(x as f32, z as f32))
+            })
+    }
+
     pub fn new(blocks: &[Block]) -> Self {
         let mut out = Self {
             floors: HashMap::new(),
             walls: HashMap::new(),
+            ids: blocks.iter().map(|b| b.id).collect(),
         };
         for block in blocks {
             let (ox, oz) = block.id.origin();
@@ -253,6 +267,8 @@ fn ride(probe: &Probe, legs: &[Vec<[f32; 3]>], side: f64) -> Ride {
         }
         carry = s - length;
     }
+    // The last metres before the end of the map are behind a hoarding.
+    points.retain(|(p, _)| probe.within(*p, EDGE_M));
     let mut r = Ride {
         metres: points.len(),
         low: f64::MAX,
@@ -402,7 +418,9 @@ fn props(blocks: &[Block], probe: &Probe, report: &mut Report) {
                 })
             };
             c.all += 1;
-            c.on_road += usize::from(road(p, y));
+            // Cones close the streets where the map ends.
+            let closes = prop.kind == PropKind::Cone && !probe.within(p, 2.0 * EDGE_M);
+            c.on_road += usize::from(!closes && road(p, y));
             c.floating += usize::from(match prop.kind {
                 // Hangs well above whoever walks below.
                 // Over the door of its bar, at the height of the sign.

@@ -41,6 +41,9 @@ pub struct Manifest {
     pub kerbs: Kerbs,
     /// Blocks on disk: `blocks/<x>_<z>.dcb` in full, `far/<x>_<z>.dcb` simplified.
     pub blocks: Vec<[i32; 2]>,
+    /// Only in `far/`: what one sees over the walls where the map ends.
+    #[serde(default)]
+    pub beyond: Vec<[i32; 2]>,
     pub spawns: Vec<Spawn>,
 }
 
@@ -81,6 +84,10 @@ impl Manifest {
     pub fn block_ids(&self) -> impl Iterator<Item = BlockId> + '_ {
         self.blocks.iter().map(|[x, z]| BlockId { x: *x, z: *z })
     }
+
+    pub fn beyond_ids(&self) -> impl Iterator<Item = BlockId> + '_ {
+        self.beyond.iter().map(|[x, z]| BlockId { x: *x, z: *z })
+    }
 }
 
 #[cfg(test)]
@@ -95,6 +102,7 @@ mod tests {
             origin_lon: -46.65,
             base_altitude_m: 800.0,
             kerbs: Kerbs::Outskirts,
+            beyond: vec![[1, 0]],
             blocks: vec![[0, 0], [-1, 2]],
             spawns: vec![Spawn {
                 name: "Av. Paulista".to_owned(),

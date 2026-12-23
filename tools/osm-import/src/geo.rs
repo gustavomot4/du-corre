@@ -174,6 +174,33 @@ impl Region {
             .filter(move |id| self.has(*id))
     }
 
+    /// This and one more block all around, gaps included. The list of what is
+    /// still left out lives as long as the program, which asks for it once.
+    pub fn beyond(self) -> Self {
+        let near = |x: i32, z: i32| {
+            (-1..=1).any(|dx| {
+                (-1..=1).any(|dz| {
+                    self.has(BlockId {
+                        x: x + dx,
+                        z: z + dz,
+                    })
+                })
+            })
+        };
+        let gaps: Vec<Self> = (self.z0 - 1..=self.z1 + 1)
+            .flat_map(|z| (self.x0 - 1..=self.x1 + 1).map(move |x| (x, z)))
+            .filter(|(x, z)| !near(*x, *z))
+            .map(|(x, z)| Self::one(BlockId { x, z }))
+            .collect();
+        Self {
+            x0: self.x0 - 1,
+            x1: self.x1 + 1,
+            z0: self.z0 - 1,
+            z1: self.z1 + 1,
+            gaps: Vec::leak(gaps),
+        }
+    }
+
     /// Inside, and at least `margin` metres from where the map ends.
     pub fn holds(self, p: P2, margin: f64) -> bool {
         let side = f64::from(BLOCK_SIZE_M);
