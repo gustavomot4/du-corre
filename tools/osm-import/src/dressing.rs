@@ -9,7 +9,8 @@ use crate::geo::{P2, add, dist, dot, draw, inside, lerp, mul, right, sub, unit};
 use crate::mesh::{BlockBuilder, Vertex, quad};
 use crate::poly;
 use crate::streets::Network;
-use crate::style::{self, Guard, Style};
+use crate::style::{Guard, Style};
+use crate::trades::Sells;
 
 /// `g` channel of `Surface::Trim`: what it is made of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,7 +54,19 @@ pub enum Trim {
     Stairs = 25,
     /// The sides of a newsstand: 0 magazines, 1 posters.
     Kiosk = 26,
+    /// The striped pole of a barber. UV goes once round it, from 0 to 1, and up
+    /// in metres.
+    Pole = 33,
+    /// A square with the symbol of a brand (`Shops::brands`), or the cross of a
+    /// pharmacy, `CROSS`. UV from 0 to 1.
+    Emblem = 34,
+    /// The advert of a brand, four times as wide as tall. UV in metres from its
+    /// lower left corner; the kind of building gives way to its width, of 16 m.
+    Advert = 35,
 }
+
+/// `Trim::Emblem` of a pharmacy without a brand.
+pub const CROSS: u8 = 255;
 
 /// Colour channels of a trim: seed, material, one number of its own and the
 /// kind of building it hangs on.
@@ -164,20 +177,75 @@ pub fn board(
     colors: u8,
     turned: bool,
 ) {
-    let n = right(unit(sub(b, a)));
     let color = [0, Trim::Sign as u8, cell, colors];
-    let v = [(a, 0, 0), (b, 1, 0), (b, 1, 1), (a, 0, 1)].map(|(p, i, j): (P2, usize, usize)| {
-        let (s, t) = (i as f64, j as f64);
-        Vertex {
-            at: [p[0], y[j], p[1]],
-            normal: [n[0], 0.0, n[1]],
-            uv: if turned { [t, 1.0 - s] } else { [crop[i], t] },
-            color,
+    let uv = |s: f64, t: f64| {
+        if turned {
+            [t, 1.0 - s]
+        } else {
+            [crop[0] + s * (crop[1] - crop[0]), t]
         }
+    };
+    upright(block, [a, b], y, color, uv);
+}
+
+/// A flat face read from `a` to `b`. `uv` takes shares of its width and height.
+fn upright(
+    block: &mut BlockBuilder,
+    [a, b]: [P2; 2],
+    y: [f64; 2],
+    color: [u8; 4],
+    uv: impl Fn(f64, f64) -> [f64; 2],
+) {
+    let n = right(unit(sub(b, a)));
+    let v = [(a, 0.0, 0), (b, 1.0, 0), (b, 1.0, 1), (a, 0.0, 1)].map(|(p, s, j)| Vertex {
+        at: [p[0], y[j], p[1]],
+        normal: [n[0], 0.0, n[1]],
+        uv: uv(s, j as f64),
+        color,
     });
     for t in quad(v) {
         block.draw(Surface::Trim, t);
     }
+}
+
+/// The advert of a brand over a face, read from `a` to `b`, or upwards when
+/// turned.
+pub fn advert(block: &mut BlockBuilder, ends: [P2; 2], y: [f64; 2], brand: u8, turned: bool) {
+    let across = dist(ends[0], ends[1]);
+    let rise = y[1] - y[0];
+    let wide = if turned { rise } else { across };
+    // Whole decimetres first, so that no size falls on either side of a half.
+    let share = ((wide * 10.0).round() / 160.0 * 255.0).round();
+    let share = share.clamp(1.0, 255.0) as u8;
+    let color = [0, Trim::Advert as u8, brand, share];
+    upright(block, ends, y, color, |s, t| {
+        if turned {
+            [t * rise, (1.0 - s) * across]
+        } else {
+            [s * across, t * rise]
+        }
+    });
+}
+
+/// The symbol of a brand, or `CROSS`, over a square face.
+pub fn emblem(block: &mut BlockBuilder, ends: [P2; 2], y: [f64; 2], which: u8, kind: Kind) {
+    let color = [0, Trim::Emblem as u8, which, kind as u8];
+    upright(block, ends, y, color, |s, t| [s, t]);
+}
+
+/// The two faces of a blade that stands out of a wall, each read from the left:
+/// `at` is on the wall, `out` where the blade begins and ends, `half` its
+/// thickness.
+fn blade(at: P2, along: P2, outward: P2, out: [f64; 2], half: f64) -> [[P2; 2]; 2] {
+    [1.0, -1.0].map(|k| {
+        let face = mul(along, half * k);
+        let ends = out.map(|o| add(at, add(mul(outward, o), face)));
+        if dot(right(sub(ends[1], ends[0])), face) > 0.0 {
+            ends
+        } else {
+            [ends[1], ends[0]]
+        }
+    })
 }
 
 /// Seeds for the draws of one building.
@@ -187,6 +255,14 @@ const AWNING: u64 = 42;
 const ROOFTOP: u64 = 43;
 const UNITS: u64 = 1000;
 const NEON: u64 = 60;
+const BLADE: u64 = 47;
+/// The square blade of a brand: from the wall, and over the pavement.
+const BLADE_OUT_M: [f64; 2] = [0.12, 0.77];
+const BLADE_M: [f64; 2] = [2.5, 3.15];
+/// Left at the ends of a wall for the plates with the names of the streets.
+const CORNER_FREE_M: f64 = 1.5;
+/// From the edge of a front to the pole, on the pillar beside the door.
+const POLE_IN_M: f64 = 0.14;
 /// First of the four neon colours of a sign, in trim.gdshader.
 const FIRST_NEON: u8 = 4;
 /// A style of bars.gdshader.
@@ -210,14 +286,12 @@ pub fn dress(
     }
     let style = body.style();
     ledges(body, sides, parapet, style, block);
-    // Counted as in `Body::faces`, and as the shader does.
-    let mut shops = 0;
     for (side, fronts) in sides.iter().zip(fronts) {
         if side.front && body.floors > 3 {
             balconies(houses, body, side, style, block);
         }
-        shelter(body, side, (fronts, shops), net, style, block);
-        shops += open(fronts);
+        trade_marks(houses, body, side, fronts, net, block);
+        shelter(houses, body, side, fronts, net, block);
     }
     units(body, sides, style, block);
     rooftop(body, style, block);
@@ -346,23 +420,145 @@ fn balconies(houses: &Buildings, body: &Body, side: &Side, style: Style, block: 
     }
 }
 
-fn open(fronts: &[Front]) -> u32 {
-    fronts.iter().filter(|f| f.open).count() as u32
+/// What hangs out of the wall to be seen from afar instead of a sign.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Mark {
+    Pole,
+    Emblem(u8),
 }
 
-/// Canopies of concrete over whole rows of shops, or an awning for each, after
-/// `before` shops on other sides.
-fn shelter(
+fn mark_of(houses: &Buildings, front: &Front) -> Option<Mark> {
+    match front.sells {
+        _ if !front.open || front.night => None,
+        Sells::Brand(brand) => Some(Mark::Emblem(brand)),
+        Sells::Name(cell) => match houses.shops.trade_of(cell)?.id.as_str() {
+            "barbearia" => Some(Mark::Pole),
+            "farmacia" => Some(Mark::Emblem(CROSS)),
+            _ => None,
+        },
+    }
+}
+
+/// The striped pole of every barber, and a square blade for the pharmacies and
+/// for most shops of the brands.
+pub fn trade_marks(
+    houses: &Buildings,
     body: &Body,
     side: &Side,
-    (fronts, before): (&[Front], u32),
+    fronts: &[Front],
     net: &Network,
-    style: Style,
+    block: &mut BlockBuilder,
+) {
+    let along = unit(sub(side.q, side.p));
+    let length = dist(side.p, side.q);
+    for (k, front) in fronts.iter().enumerate() {
+        let span = front.share.map(|t| t * length);
+        let at = |s: f64| add(side.p, mul(along, s));
+        match mark_of(houses, front) {
+            Some(Mark::Pole) => {
+                let s = (span[0] + POLE_IN_M).min(span[1]);
+                pole(at(s), side.outward, front, body, block);
+            }
+            Some(Mark::Emblem(which)) => {
+                let brand = which != CROSS;
+                if brand && draw(body.seed ^ (k as u64 + 1) << 40, BLADE) > 0.9 {
+                    continue;
+                }
+                let free = |s: &f64| {
+                    let tip = add(at(*s), mul(side.outward, BLADE_OUT_M[1]));
+                    (CORNER_FREE_M..=length - CORNER_FREE_M).contains(s)
+                        && !net.on_carriageway(tip, 0.25, false)
+                        && !houses.blocked(tip, 0.1)
+                };
+                let spots = [span[0] + 0.3, span[1] - 0.3, (span[0] + span[1]) / 2.0];
+                let Some(s) = spots.into_iter().find(free) else {
+                    continue;
+                };
+                let y = [front.sill + BLADE_M[0], front.sill + BLADE_M[1]];
+                Shelf {
+                    a: at(s - 0.04),
+                    b: at(s + 0.04),
+                    outward: side.outward,
+                    out: BLADE_OUT_M,
+                    y,
+                    v0: y[0],
+                }
+                .emit(
+                    block,
+                    Surface::Trim,
+                    FRONT | BACK | TOP | BOTTOM,
+                    paint(0, Trim::Metal, 0, Kind::Shop),
+                );
+                for ends in blade(at(s), along, side.outward, BLADE_OUT_M, 0.042) {
+                    emblem(block, ends, y, which, body.kind);
+                }
+            }
+            None => {}
+        }
+    }
+}
+
+/// Eight sides between two caps that hold it to the wall.
+fn pole(at: P2, outward: P2, front: &Front, body: &Body, block: &mut BlockBuilder) {
+    const SIDES: usize = 8;
+    const RADIUS_M: f64 = 0.08;
+    const OUT_M: f64 = 0.18;
+    let along = right(outward);
+    let middle = add(at, mul(outward, OUT_M));
+    let y = [front.sill + 1.55, front.sill + 2.25];
+    let color = paint(body.style().seed, Trim::Pole, front.sells.byte(), body.kind);
+    let corner = |k: usize, j: usize| {
+        let share = k as f64 / SIDES as f64;
+        let (s, c) = (share * std::f64::consts::TAU).sin_cos();
+        let p = add(middle, [c * RADIUS_M, s * RADIUS_M]);
+        Vertex {
+            at: [p[0], y[j], p[1]],
+            normal: [c, 0.0, s],
+            uv: [share, y[j] - y[0]],
+            color,
+        }
+    };
+    for k in 0..SIDES {
+        for t in quad([
+            corner(k, 0),
+            corner(k + 1, 0),
+            corner(k + 1, 1),
+            corner(k, 1),
+        ]) {
+            block.draw(Surface::Trim, t);
+        }
+    }
+    for low in [y[0] - 0.05, y[1]] {
+        Shelf {
+            a: sub(at, mul(along, 0.1)),
+            b: add(at, mul(along, 0.1)),
+            outward,
+            out: [0.0, OUT_M + 0.1],
+            y: [low, low + 0.05],
+            v0: low,
+        }
+        .emit(
+            block,
+            Surface::Trim,
+            FRONT | ENDS | TOP | BOTTOM,
+            paint(0, Trim::Metal, 0, Kind::Shop),
+        );
+    }
+}
+
+/// Canopies of concrete over whole rows of shops, or an awning for each.
+fn shelter(
+    houses: &Buildings,
+    body: &Body,
+    side: &Side,
+    fronts: &[Front],
+    net: &Network,
     block: &mut BlockBuilder,
 ) {
     if fronts.is_empty() {
         return;
     }
+    let style = body.style();
     let slab = draw(body.seed, CANOPY) < if body.floors > 2 { 0.55 } else { 0.25 };
     // As deep as the sidewalk allows.
     let middle = lerp(side.p, side.q, 0.5);
@@ -374,10 +570,12 @@ fn shelter(
         return;
     }
     for (k, front) in fronts.iter().enumerate() {
-        if front.night && front.open {
+        if !front.open {
+            continue;
+        }
+        if front.night {
             let below = if slab { depth - 0.15 } else { 0.3 };
-            let name = style::bar_name(before + open(&fronts[..=k]), style.seed);
-            night_life(body, side, (front, name), k as u64, below, block);
+            night_life(body, side, front, k as u64, below, block);
         }
         let (a, b) = (
             lerp(side.p, side.q, front.share[0]),
@@ -401,7 +599,10 @@ fn shelter(
                 FRONT | ENDS | TOP | BOTTOM,
                 paint(style.seed, Trim::Canopy, 0, style.kind),
             );
-        } else if draw(body.seed, AWNING + 100 * (k as u64 + 1)) < 0.34 {
+        } else if draw(body.seed, AWNING + 100 * (k as u64 + 1)) < 0.34
+            // Cloth would hide the blade.
+            && !matches!(mark_of(houses, front), Some(Mark::Emblem(_)))
+        {
             awning(front, [a, b], side.outward, depth.min(1.2), style, k, block);
         }
     }
@@ -411,7 +612,7 @@ fn shelter(
 fn night_life(
     body: &Body,
     side: &Side,
-    (front, name): (&Front, u8),
+    front: &Front,
     k: u64,
     below: f64,
     block: &mut BlockBuilder,
@@ -442,16 +643,8 @@ fn night_life(
             FRONT | BACK | TOP | BOTTOM,
             paint(0, Trim::Metal, 0, Kind::Shop),
         );
-        for k in [1.0, -1.0] {
-            let face = mul(along, 0.065 * k);
-            let ends = [add(at(0.12, near), face), add(at(0.12, far), face)];
-            // Read from the left on either side.
-            let out = right(sub(ends[1], ends[0]));
-            let ends = if dot(out, face) > 0.0 {
-                ends
-            } else {
-                [ends[1], ends[0]]
-            };
+        let name = front.sells.byte();
+        for ends in blade(at(0.12, 0.0), along, side.outward, [near, far], 0.065) {
             board(block, ends, y, [0.0, 1.0], name, colors, true);
         }
     }

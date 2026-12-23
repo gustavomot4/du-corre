@@ -193,6 +193,10 @@ impl Place<'_> {
         if self.houses.blocked(add(middle, mul(inward, 0.35)), 0.45) {
             return Edge::Closed;
         }
+        // Nobody rents a shop behind a wall.
+        if let Some(away) = self.houses.door_ahead(middle, inward) {
+            return Edge::Open(away + 0.5);
+        }
         let Some(owner) = self.houses.ahead(middle, inward, LOT_M) else {
             let grave = self.cemeteries.iter().any(|(b, rings)| {
                 b.contains(middle) && inside(add(middle, mul(inward, 4.0)), rings)

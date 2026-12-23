@@ -4,9 +4,10 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use dc_world::{Block, BlockId, Kerbs, LifeMap, Manifest, StreetGraph, Surface, WalkMap};
+use dc_world::{Block, BlockId, Kerbs, LifeMap, Manifest, Shops, StreetGraph, Surface, WalkMap};
 use rayon::prelude::*;
 
+use crate::adverts;
 use crate::border::{self, Border};
 use crate::buildings::{self, Buildings, Tally};
 use crate::decks::Decks;
@@ -21,6 +22,7 @@ use crate::shrink::{self, Plan};
 use crate::station::Station;
 use crate::streets::Network;
 use crate::terrain::Terrain;
+use crate::trades::{Markets, Stock};
 use crate::woods::Woods;
 use crate::yards::{self, Yards};
 use crate::{dem, far, graph, ground, life, markings, props, trench, walks};
@@ -66,6 +68,10 @@ pub struct Notes {
     pub closed_m: [f64; 2],
     /// Stretches between two poles with cables.
     pub spans: usize,
+    /// Who rents the shops, as a table, and streets of shops.toml that the map
+    /// does not have.
+    pub table: String,
+    pub missing: Vec<String>,
     pub areas: BTreeMap<&'static str, f64>,
     pub steps: Vec<(&'static str, f64)>,
 }
@@ -133,6 +139,7 @@ fn assemble(
     // One more block around is only seen from inside, but it has to be there.
     let wide = region.beyond();
     let map = wide.rect();
+    let shops = Shops::shipped()?;
     let tagged = buildings::tagged(&osm);
     let heights: Vec<(&Area, f64)> = tagged
         .iter()
@@ -185,7 +192,7 @@ fn assemble(
     let all_parts = partition.by_block(wide);
     clock.lap("divide the ground");
 
-    let mut houses = Buildings::build(&tagged, &net, &all_parts, &above, wide, &terrain);
+    let mut houses = Buildings::build(&tagged, &net, &all_parts, &above, wide, &terrain, &shops);
     let (inner, outer): (Vec<_>, Vec<_>) = wide
         .blocks()
         .zip(all_parts)
@@ -204,9 +211,20 @@ fn assemble(
         projection,
     });
     houses.add(kiosks);
+    let markets = Markets::new(&shops, &net, |p| shrunk.back(p))?;
+    let mut stock = Stock::new(&shops);
+    houses.stock(&net, &terrain, &markets, &mut stock);
+    let scene = adverts::Scene {
+        net: &net,
+        terrain: &terrain,
+        houses: &houses,
+        markets: &markets,
+    };
+    let panels = adverts::place(&scene, &mut stock);
+    houses.advertise(panels);
     let mut by_block = houses.by_block();
     border::bring_in(&mut by_block, &houses, region);
-    let station = Station::find(osm, &terrain).map(|s| {
+    let station = Station::find(osm, &terrain, &shops).map(|s| {
         let [x, z] = s.middle();
         (BlockId::containing(x as f32, z as f32), s)
     });
@@ -383,6 +401,8 @@ fn assemble(
             fences_m: yards.length(),
             closed_m: border.length(),
             spans: wires.spans,
+            table: stock.tally.table(&shops),
+            missing: markets.missing,
             steps: Vec::new(),
         },
     })
@@ -562,6 +582,12 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
         })
         .sum();
     let _ = writeln!(s, "shop fronts: {fronts}");
+    s.push_str(&n.table);
+    let _ = writeln!(
+        s,
+        "streets of shops.toml not on this map: {}",
+        n.missing.join(", ")
+    );
     let _ = writeln!(
         s,
         "yards: {:.1} km of walls and railings; {} spans of cables",

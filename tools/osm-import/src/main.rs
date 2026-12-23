@@ -1,5 +1,6 @@
 //! `osm-import`: OpenStreetMap and an elevation model in, map blocks out.
 
+mod adverts;
 mod border;
 mod build;
 mod buildings;
@@ -23,6 +24,8 @@ mod plan;
 mod poly;
 mod preview;
 mod props;
+#[cfg(test)]
+mod shop_tests;
 mod shrink;
 mod signals;
 mod station;
@@ -31,6 +34,7 @@ mod style;
 mod terrain;
 #[cfg(test)]
 mod tests;
+mod trades;
 mod trench;
 mod verify;
 mod walks;

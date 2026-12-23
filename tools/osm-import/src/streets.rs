@@ -171,10 +171,50 @@ pub struct Crossing {
     pub below_along: f64,
 }
 
+/// A street for people only, a "calçadão". Shops look at it, and nothing else
+/// here knows it: it has no traffic, no kerb and no markings.
+#[derive(Debug, Clone)]
+pub struct Mall {
+    pub name: String,
+    pub points: Vec<P2>,
+}
+
+impl Mall {
+    /// Nearest point and how far it is.
+    pub fn nearest(&self, p: P2) -> (P2, f64) {
+        let pieces = self.points.windows(2).map(|w| {
+            let (t, d) = project(p, w[0], w[1]);
+            (lerp(w[0], w[1], t), d)
+        });
+        pieces
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .unwrap_or((p, f64::MAX))
+    }
+}
+
+/// Every way for people with a name of its own. Squares count by their outline,
+/// which runs along the buildings around them.
+fn malls_of(osm: &Osm) -> Vec<Mall> {
+    let is_mall = |t: &Tags| t.is("highway", "pedestrian") && !t.yes("tunnel") && t.layer() == 0;
+    osm.ways
+        .iter()
+        .filter(|w| is_mall(&w.tags))
+        .filter_map(|w| {
+            let points = osm.points(w);
+            let name = w.tags.get("name")?.to_owned();
+            (points.len() > 1).then_some(Mall { name, points })
+        })
+        .collect()
+}
+
 #[derive(Debug, Default)]
 pub struct Network {
     pub edges: Vec<Edge>,
     pub nodes: Vec<Junction>,
+    pub malls: Vec<Mall>,
+    /// Malls by where they run, and the junctions where a street crosses.
+    malls_near: Buckets,
+    corners: Buckets,
     /// Bridges turned into crossings at street level.
     pub flattened: Vec<usize>,
     /// Edges by where their carriageway is.
@@ -508,7 +548,34 @@ impl Network {
         network.flatten_bridges();
         network.trim_junctions();
         network.land_bridges();
+        network.malls = malls_of(osm);
+        for (i, mall) in network.malls.iter().enumerate() {
+            for w in mall.points.windows(2) {
+                network.malls_near.insert(i, &Rect::around(w));
+            }
+        }
+        for (i, node) in network.nodes.iter().enumerate() {
+            if node.ends.len() > 2 {
+                network.corners.insert(i, &Rect::around([&node.at]));
+            }
+        }
         network
+    }
+
+    /// The nearest mall within `reach`, with its nearest point.
+    pub fn mall_near(&self, p: P2, reach: f64) -> Option<(usize, P2, f64)> {
+        let near = self.malls_near.near(p, reach).into_iter().map(|i| {
+            let (q, d) = self.malls[i].nearest(p);
+            (i, q, d)
+        });
+        near.filter(|m| m.2 < reach)
+            .min_by(|a, b| a.2.total_cmp(&b.2))
+    }
+
+    /// Whether streets cross within `reach` of a point.
+    pub fn at_corner(&self, p: P2, reach: f64) -> bool {
+        let mut near = self.corners.near(p, reach).into_iter();
+        near.any(|i| dist(self.nodes[i].at, p) < reach)
     }
 
     /// A ramp leaves a viaduct halfway along, up in the air, often without being

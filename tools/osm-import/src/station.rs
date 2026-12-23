@@ -5,7 +5,7 @@
 //! Its own frame: u along the wall at the back of the lot, v from there towards
 //! the crossing, metres.
 
-use dc_world::{Company, Surface, Tune, When};
+use dc_world::{Company, Shops, Surface, Tune, When};
 
 use crate::buildings::Kind;
 use crate::dressing::{self, BACK, BOTTOM, ENDS, FRONT, Shelf, TOP, Trim};
@@ -27,9 +27,9 @@ const ISLAND: [[f64; 2]; 2] = [[4.4, 12.2], [8.35, 9.25]];
 const COLUMNS: [P2; 2] = [[5.3, 8.8], [11.3, 8.8]];
 const PUMPS: [P2; 2] = [[7.2, 8.8], [9.4, 8.8]];
 const TOTEM: P2 = [4.9, 15.6];
-/// Cells of shop_signs.gd: the name, the shop, and one with an empty margin.
-const SIGN_NAME: u8 = 36;
-const SIGN_SHOP: u8 = 37;
+/// Names of shops.toml.
+const SIGN_NAME: &str = "POSTO CARAMELO";
+const SIGN_SHOP: &str = "CONVENIÊNCIA 24 E POUCO";
 /// White on orange, in trim.gdshader.
 const ORANGE: u8 = 8;
 
@@ -69,6 +69,8 @@ pub struct Station {
     bounds: Rect,
     /// Of the ground, at the highest corner of the canopy.
     base: f64,
+    /// Cells of the name and of the shop.
+    signs: [u8; 2],
 }
 
 /// A handful of people, where they stand and where they look.
@@ -79,7 +81,7 @@ pub struct Party {
 }
 
 impl Station {
-    pub fn find(osm: &Osm, terrain: &Terrain) -> Option<Self> {
+    pub fn find(osm: &Osm, terrain: &Terrain, shops: &Shops) -> Option<Self> {
         let area = osm.areas.iter().find(|a| a.id == WAY)?;
         let ring: Vec<_> = area.rings.first()?.iter().map(|p| poly::pt(*p)).collect();
         let ring: Vec<P2> = poly::simplify_ring(&ring, 0.3)
@@ -107,6 +109,7 @@ impl Station {
             bounds: Rect::around(area.rings.iter().flatten()),
             lot: area.rings.clone(),
             base: 0.0,
+            signs: [shops.cell(SIGN_NAME)?, shops.cell(SIGN_SHOP)?],
         };
         let corners = CANOPY[0].map(|u| CANOPY[1].map(|v| [u, v]));
         found.base = corners
@@ -241,7 +244,8 @@ impl Station {
         let y = [base + CEILING_M, base + CEILING_M + FASCIA_M];
         let roof = self.shelf(CANOPY[0], CANOPY[1], y);
         roof.emit(block, Surface::Trim, TOP | BOTTOM, paint(Trim::Sheet, 1));
-        let plain = [0, Trim::Sign as u8, SIGN_SHOP, ORANGE];
+        let [sign_name, sign_shop] = self.signs;
+        let plain = [0, Trim::Sign as u8, sign_shop, ORANGE];
         for t in roof.triangles(FRONT | BACK | ENDS, plain) {
             // Any one point without letters gives the bare board.
             let bare = t.map(|v| crate::mesh::Vertex {
@@ -250,7 +254,7 @@ impl Station {
             });
             block.draw(Surface::Trim, bare);
         }
-        let name = (SIGN_NAME, [0.0, 1.0], false);
+        let name = (sign_name, [0.0, 1.0], false);
         self.sign([5.2, 11.4], CANOPY[1][1] + 0.02, y, name, block);
         self.sign([11.4, 5.2], CANOPY[1][0] - 0.02, y, name, block);
         for p in COLUMNS {
@@ -273,7 +277,7 @@ impl Station {
         );
         totem.emit(block, Surface::Trim, all, paint(Trim::Sheet, 0));
         solid(&totem, FRONT | BACK | ENDS, block);
-        let name = (SIGN_NAME, [0.0, 1.0], true);
+        let name = (sign_name, [0.0, 1.0], true);
         let u = [TOTEM[0] - 0.42, TOTEM[0] + 0.42];
         let y = [high + 0.6, high + 6.4];
         self.sign(u, TOTEM[1] + 0.16, y, name, block);
@@ -303,7 +307,7 @@ impl Station {
         glass.emit(block, Surface::Trim, FRONT, paint(Trim::Window, 0));
         let band = self.shelf(SHOP[0], [front, front + 0.35], [base + 2.6, base + 3.3]);
         band.emit(block, Surface::Trim, all, paint(Trim::Sheet, 1));
-        let shop_name = (SIGN_SHOP, [0.0, 1.0], false);
+        let shop_name = (sign_shop, [0.0, 1.0], false);
         let y = [base + 2.65, base + 3.25];
         self.sign([5.6, 10.4], front + 0.37, y, shop_name, block);
 

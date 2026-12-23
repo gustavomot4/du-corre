@@ -5,7 +5,7 @@
 //! Each one is built in a frame of its own: x to the right as seen from the
 //! avenue, y up from its sidewalk, z away from the avenue.
 
-use dc_world::Surface;
+use dc_world::{Shops, Surface};
 
 use crate::buildings::{Body, CONCRETE, FRONT, Kind, Side};
 use crate::dressing::{self, Shelf, Trim};
@@ -69,14 +69,14 @@ pub fn is_repeated(id: i64) -> bool {
 }
 
 const AVENUE: &str = "Avenida Paulista";
-/// Cells of shop_signs.gd.
-const SIGN_BANK: u8 = 28;
-const SIGN_DINER: u8 = 29;
-const SIGN_BROADCASTER: u8 = 30;
-const SIGN_METRO: u8 = 31;
-const SIGN_NEWS: u8 = 32;
+/// Names of shops.toml that have one place of their own.
+const SIGN_BROADCASTER: &str = "RÁDIO E TV GAROA";
+const SIGN_METRO: &str = "METRÔ";
+const SIGN_NEWS: &str = "BANCA NOTÍCIA VELHA";
+/// Brands of shops.toml.
+const BRAND_BANK: &str = "eu-juro";
+const BRAND_DINER: &str = "big-benga";
 /// Colours of a sign, in trim.gdshader.
-const GOLD_ON_COPPER: u8 = 0;
 const YELLOW_ON_RED: u8 = 1;
 const WHITE_ON_NAVY: u8 = 2;
 const WHITE_ON_BLUE: u8 = 3;
@@ -273,6 +273,7 @@ fn unit3(a: P3) -> P3 {
 struct Model<'a> {
     f: Frame,
     landmark: Landmark,
+    shops: &'a Shops,
     /// Close to the camera; otherwise only what shapes the skyline.
     near: bool,
     block: &'a mut BlockBuilder,
@@ -514,11 +515,25 @@ impl Model<'_> {
         );
     }
 
-    /// A board with a name, read from `a` to `b`. Turned ones read upwards.
-    fn sign(&mut self, a: P3, b: P3, y: P2, cell: u8, colors: u8, turned: bool) {
+    /// A board with a name of shops.toml, read from `a` to `b`. Turned ones read
+    /// upwards.
+    fn sign(&mut self, a: P3, b: P3, y: P2, name: &str, colors: u8, turned: bool) {
+        let Some(cell) = self.shops.cell(name) else {
+            return;
+        };
         let ends = [self.f.plan(a[0], a[2]), self.f.plan(b[0], b[2])];
         let y = y.map(|y| y + self.f.y);
         dressing::board(self.block, ends, y, [0.0, 1.0], cell, colors, turned);
+    }
+
+    /// The advert of a brand, four times as long as wide, as `sign`.
+    fn advert(&mut self, [a, b]: [P2; 2], y: P2, brand: &str, turned: bool) {
+        let brand = self.shops.brand(brand).and_then(|b| u8::try_from(b).ok());
+        if let Some(brand) = brand {
+            let ends = [a, b].map(|p| self.f.plan(p[0], p[1]));
+            let y = y.map(|y| y + self.f.y);
+            dressing::advert(self.block, ends, y, brand, turned);
+        }
     }
 
     /// Steps the whole width, down towards the avenue from `z`.
@@ -789,30 +804,21 @@ impl Model<'_> {
         let frame = self.trim(Trim::Metal, 0);
         self.cuboid(
             [board[0] - 0.1, board[1] + 0.1],
-            [11.2, 12.8],
+            [10.9, 13.5],
             [z, z + 0.35],
             frame,
         );
         for x in [board[0] + 1.0, board[1] - 1.0] {
-            self.cuboid([x, x + 0.15], [8.7, 11.2], [z + 0.1, z + 0.25], frame);
+            self.cuboid([x, x + 0.15], [8.7, 10.9], [z + 0.1, z + 0.25], frame);
         }
-        let p = |x: f64, z: f64| [x, 0.0, z];
-        self.sign(
-            p(board[0], z - 0.03),
-            p(board[1], z - 0.03),
-            [11.3, 12.7],
-            SIGN_DINER,
-            YELLOW_ON_RED,
-            false,
-        );
-        self.sign(
-            p(board[1], z + 0.38),
-            p(board[0], z + 0.38),
-            [11.3, 12.7],
-            SIGN_DINER,
-            YELLOW_ON_RED,
-            false,
-        );
+        // The first shop of the brand.
+        let y = [11.0, 13.4];
+        for ends in [
+            [[board[0], z - 0.03], [board[1], z - 0.03]],
+            [[board[1], z + 0.38], [board[0], z + 0.38]],
+        ] {
+            self.advert(ends, y, BRAND_DINER, false);
+        }
     }
 
     fn church(&mut self, body: &Body) {
@@ -1058,12 +1064,15 @@ impl Model<'_> {
         for (a, b, z) in [(x[0], x[1], 0.05), (x[1], x[0], 0.17)] {
             let (a, b) = (self.f.plan(a, z), self.f.plan(b, z));
             let y = y.map(|y| y + self.f.y);
+            let Some(cell) = self.shops.cell(SIGN_METRO) else {
+                continue;
+            };
             dressing::board(
                 self.block,
                 [a, b],
                 y,
                 [0.31, 0.69],
-                SIGN_METRO,
+                cell,
                 WHITE_ON_BLUE,
                 false,
             );
@@ -1074,22 +1083,8 @@ impl Model<'_> {
         let w = self.f.size[0];
         // Upright beside the corner, on both sides of it.
         let y = [5.0, 17.0];
-        self.sign(
-            [w - 3.4, 0.0, -0.75],
-            [w - 1.9, 0.0, -0.75],
-            y,
-            SIGN_BANK,
-            GOLD_ON_COPPER,
-            true,
-        );
-        self.sign(
-            [w + 0.75, 0.0, 1.9],
-            [w + 0.75, 0.0, 3.4],
-            y,
-            SIGN_BANK,
-            GOLD_ON_COPPER,
-            true,
-        );
+        self.advert([[w - 4.4, -0.75], [w - 1.4, -0.75]], y, BRAND_BANK, true);
+        self.advert([[w + 0.75, 1.4], [w + 0.75, 4.4]], y, BRAND_BANK, true);
     }
 }
 
@@ -1099,12 +1094,13 @@ pub fn dress(
     body: &Body,
     sides: &[Side],
     net: &Network,
-    near: bool,
+    (shops, near): (&Shops, bool),
     block: &mut BlockBuilder,
 ) {
     let mut m = Model {
         f: Frame::new(landmark, body, net),
         landmark,
+        shops,
         near,
         block,
     };
@@ -1213,6 +1209,16 @@ pub fn annexes(landmark: Landmark, body: &Body, net: &Network) -> Vec<Body> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_fixed_sign_is_in_the_list_of_shops() {
+        let shops = Shops::shipped();
+        assert!(shops.is_ok_and(|s| {
+            let names = [SIGN_BROADCASTER, SIGN_METRO, SIGN_NEWS];
+            let brands = [BRAND_BANK, BRAND_DINER];
+            names.iter().all(|n| s.cell(n).is_some()) && brands.iter().all(|b| s.brand(b).is_some())
+        }));
+    }
 
     #[test]
     fn every_place_is_listed_once() {

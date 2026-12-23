@@ -20,13 +20,13 @@ use crate::verify::{Probe, borders};
 use crate::{ground, poly};
 
 const REGION: Region = Region::new(-1, 0, -1, 0);
-const AS_IS: Plan = Plan {
+pub const AS_IS: Plan = Plan {
     places: &[],
     streets: &[],
     gone: &[],
 };
 
-fn hillside(p: P2) -> f64 {
+pub fn hillside(p: P2) -> f64 {
     800.0 + 0.055 * p[1] + 3.0 * (p[0] / 90.0).sin()
 }
 
@@ -357,13 +357,13 @@ fn a_bridge_is_a_deck_over_its_own_ground() {
 }
 
 /// Corners in the world, their UVs and the colour of the triangle.
-type Painted = ([[f64; 3]; 3], [[f32; 2]; 3], [u8; 4]);
+pub type Painted = ([[f64; 3]; 3], [[f32; 2]; 3], [u8; 4]);
 
-fn facades(blocks: &[Block]) -> Vec<Painted> {
+pub fn facades(blocks: &[Block]) -> Vec<Painted> {
     painted(blocks, Surface::Facade)
 }
 
-fn painted(blocks: &[Block], surface: Surface) -> Vec<Painted> {
+pub fn painted(blocks: &[Block], surface: Surface) -> Vec<Painted> {
     let mut out = Vec::new();
     for b in blocks {
         let (ox, oz) = b.id.origin();

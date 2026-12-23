@@ -28,6 +28,10 @@ pub enum ImportError {
     Png(#[from] png::EncodingError),
     #[error("no street called {0:?} in the map; cannot place a spawn on it")]
     MissingStreet(&'static str),
+    #[error(transparent)]
+    Shops(#[from] dc_world::ShopsError),
+    #[error("shops.toml has no market {0:?}")]
+    NoMarket(&'static str),
     #[error("thread pool: {0}")]
     Threads(#[from] rayon::ThreadPoolBuildError),
     #[error("{0}")]
