@@ -172,6 +172,11 @@ pub enum PropKind {
     Grove = 16,
     /// What grows below them. Nothing a car or a person would notice.
     Bush = 17,
+    /// The names of two streets on a post at their corner.
+    NamePost = 18,
+    /// A bus stop where there is no room for the shelter: a board on a post, its
+    /// two faces along the street.
+    BusTotem = 19,
 }
 
 /// Something light enough for a car to send flying.
@@ -201,7 +206,7 @@ const fn post(x: f32, z: f32, radius_m: f32, height_m: f32) -> Post {
 }
 
 impl PropKind {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 20] = [
         Self::Tree,
         Self::StreetLight,
         Self::TrafficLight,
@@ -220,6 +225,8 @@ impl PropKind {
         Self::GardenLamp,
         Self::Grove,
         Self::Bush,
+        Self::NamePost,
+        Self::BusTotem,
     ];
 
     /// Nothing to draw or to bump into: only light.
@@ -248,6 +255,8 @@ impl PropKind {
             Self::Phone => (0.36, 2.05, 38.0),
             Self::Cone => (0.2, 0.7, 3.0),
             Self::Table => (0.55, 0.8, 16.0),
+            Self::NamePost => (0.12, 2.95, 14.0),
+            Self::BusTotem => (0.12, 2.9, 42.0),
             _ => return None,
         };
         Some(Loose {

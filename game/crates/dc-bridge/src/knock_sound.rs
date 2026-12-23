@@ -41,7 +41,9 @@ fn sound_of(kind: PropKind) -> Option<Knock> {
         PropKind::Bin => Some(Knock::Bin),
         PropKind::Bags => Some(Knock::Bags),
         // Folding tables are sheet metal, like the signs.
-        PropKind::Sign | PropKind::Table => Some(Knock::Sign),
+        PropKind::Sign | PropKind::Table | PropKind::NamePost | PropKind::BusTotem => {
+            Some(Knock::Sign)
+        }
         PropKind::Phone => Some(Knock::Phone),
         PropKind::Cone => Some(Knock::Cone),
         PropKind::StreetLight | PropKind::TrafficLight | PropKind::GardenLamp => Some(Knock::Phone),

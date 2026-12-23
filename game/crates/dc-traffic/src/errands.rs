@@ -2,7 +2,7 @@
 //! out at the kerb with the hazard lights on, a car that parks and another that
 //! leaves its place.
 
-use dc_world::{Block, PropKind};
+use dc_world::{Block, Prop, PropKind};
 
 use crate::geometry::{Point, dot, right};
 use crate::lanes::LaneNet;
@@ -24,7 +24,8 @@ impl Places {
     /// The bus stops standing in a block of the map.
     pub fn add_block(&mut self, block: &Block) {
         let (x, z) = block.id.origin();
-        let stops = block.props.iter().filter(|p| p.kind == PropKind::BusStop);
+        let stop = |p: &&Prop| matches!(p.kind, PropKind::BusStop | PropKind::BusTotem);
+        let stops = block.props.iter().filter(stop);
         self.bus_stops
             .extend(stops.map(|p| [x + p.position[0], p.position[1], z + p.position[2]]));
     }

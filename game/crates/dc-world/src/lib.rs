@@ -7,6 +7,7 @@
 
 mod ahead;
 pub mod block;
+mod bustle;
 mod codec;
 pub mod lamps;
 pub mod life;
@@ -24,6 +25,7 @@ pub use ahead::Chokepoint;
 pub use block::{
     BLOCK_SIZE_M, Block, BlockId, Collider, Loose, Mesh, Post, Prop, PropKind, Surface,
 };
+pub use bustle::Bustle;
 pub use codec::DecodeError;
 pub use lamps::LampMap;
 pub use life::{Company, Gathering, Halt, LifeMap, Ride, Source, Spot, Tune, When};

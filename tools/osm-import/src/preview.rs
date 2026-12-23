@@ -5,6 +5,7 @@ use std::path::Path;
 use dc_world::{Block, Prop, PropKind, Surface};
 
 use crate::buildings::SHOP;
+use crate::dressing::Trim;
 use crate::error::{ImportError, Result};
 
 pub struct Image {
@@ -46,7 +47,7 @@ fn base_color(s: Surface, data: [u8; 4]) -> [f32; 3] {
         Surface::Water => [0.25, 0.45, 0.70],
         Surface::Marking => [0, 1, 2].map(|k| f32::from(data[k]) / 255.0),
         Surface::Concrete => [0.80, 0.55, 0.80],
-        Surface::Trim => [0.90, 0.88, 0.82],
+        Surface::Trim => trim_color(data[1]),
         Surface::Bars | Surface::Wire => [0.15, 0.15, 0.17],
         Surface::Facade | Surface::Roof => {
             if data[1] & SHOP != 0 {
@@ -73,6 +74,23 @@ fn camera(p: [f32; 3], eye: [f32; 3], yaw: f32, pitch: f32) -> [f32; 3] {
     [x, d[1] * cp - f * sp, f * cp + d[1] * sp]
 }
 
+/// The parts of the kiosks, one from another.
+fn trim_color(part: u8) -> [f32; 3] {
+    const KIOSK: u8 = Trim::Kiosk as u8;
+    const RACK: u8 = Trim::Rack as u8;
+    const FRIDGE: u8 = Trim::Fridge as u8;
+    const ADVERT: u8 = Trim::Advert as u8;
+    const SIGN: u8 = Trim::Sign as u8;
+    match part {
+        KIOSK => [0.20, 0.42, 0.30],
+        RACK => [0.95, 0.45, 0.55],
+        FRIDGE => [0.70, 0.92, 1.0],
+        ADVERT => [0.95, 0.75, 0.10],
+        SIGN => [0.85, 0.15, 0.12],
+        _ => [0.90, 0.88, 0.82],
+    }
+}
+
 /// Rough shapes where props stand, only to check places and directions: every
 /// one has a part that sticks out towards its local -Z.
 fn stand_in(prop: &Prop) -> Vec<([[f32; 3]; 3], [f32; 3])> {
@@ -95,6 +113,8 @@ fn stand_in(prop: &Prop) -> Vec<([[f32; 3]; 3], [f32; 3])> {
         PropKind::GardenLamp => ([0.2, 0.2, 0.2], 3.4, 0.2),
         PropKind::Grove => ([0.08, 0.30, 0.10], 9.0 * prop.scale, 0.0),
         PropKind::Bush => ([0.25, 0.50, 0.12], 0.8, 0.5),
+        PropKind::NamePost => ([0.1, 0.25, 0.7], 2.95, 0.3),
+        PropKind::BusTotem => ([0.1, 0.3, 0.95], 2.9, 0.2),
     };
     let (s, c) = prop.yaw.sin_cos();
     // Local x to the right, y up, z back.
@@ -179,6 +199,11 @@ impl Image {
                 let n = mesh.normals[t[0] as usize];
                 let sun = (n[0] * -0.45 + n[1] * 0.75 + n[2] * -0.48).max(0.0);
                 let shade = 0.45 + 0.6 * sun;
+                let data = mesh.colors[t[0] as usize];
+                // By day the newsstands are open.
+                if mesh.surface == Surface::Trim && data[1] == Trim::Shutter as u8 {
+                    continue;
+                }
                 let mut color =
                     base_color(mesh.surface, mesh.colors[t[0] as usize]).map(|c| c * shade);
                 // Neighbouring shop fronts in two shades: u counts them.

@@ -10,8 +10,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use dc_world::{
-    Block, BlockId, Collider, Detail, LampMap, Loader, Manifest, Mesh, Prop, PropKind, Ring, Step,
-    StreetClass, StreetGraph, Surface, lamps,
+    Block, BlockId, Bustle, Collider, Detail, LampMap, Loader, Manifest, Mesh, Prop, PropKind,
+    Ring, Step, StreetClass, StreetGraph, Surface, lamps,
 };
 use godot::classes::image::Format;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
@@ -105,6 +105,8 @@ pub struct DcWorld {
     ids: Vec<BlockId>,
     beyond: Vec<BlockId>,
     streets: StreetGraph,
+    /// How much paper the posts of each street carry.
+    bustle: Bustle,
     ring: Ring,
     loader: Option<Loader>,
     held: BTreeMap<BlockId, Vec<Detail>>,
@@ -212,6 +214,7 @@ impl DcWorld {
                 self.beyond = manifest.beyond_ids().collect();
                 self.lamp_map = Some(LampMap::new(&self.ids));
                 self.manifest = Some(manifest);
+                self.bustle = Bustle::new(&streets);
                 self.streets = streets;
                 self.loader = Some(Loader::new(folder, READERS));
             }
@@ -653,7 +656,7 @@ impl DcWorld {
             }
             Job::Place(index, props) => {
                 if let Some(mesh) = self.prop_meshes.get(index).flatten() {
-                    let mut many = place(&mesh, &props, id);
+                    let mut many = place(&mesh, &props, id, &self.bustle);
                     let light = props.first().is_some_and(|p| p.kind.loose().is_some());
                     many.set_visibility_range_end(if light {
                         self.thing_reach_m
@@ -824,9 +827,14 @@ fn draw(mesh: &Mesh) -> Gd<ArrayMesh> {
 }
 
 /// The instance colour tells the material what is special about each one:
-/// r is random; g is 1 for sodium lamps. When a traffic light turns goes in its
-/// custom values.
-fn place(mesh: &Gd<godot::classes::Mesh>, props: &[Prop], id: BlockId) -> Gd<MultiMeshInstance3D> {
+/// r is random; g is 1 for sodium lamps; b, on the posts people stick paper on, is
+/// how busy the street is. When a traffic light turns goes in its custom values.
+fn place(
+    mesh: &Gd<godot::classes::Mesh>,
+    props: &[Prop],
+    id: BlockId,
+    bustle: &Bustle,
+) -> Gd<MultiMeshInstance3D> {
     let corner = id.origin();
     let mut many = MultiMesh::new_gd();
     many.set_transform_format(TransformFormat::TRANSFORM_3D);
@@ -844,11 +852,17 @@ fn place(mesh: &Gd<godot::classes::Mesh>, props: &[Prop], id: BlockId) -> Gd<Mul
         };
         let random = (prop.dice() >> 8 & 0xFF) as f32 / 255.0;
         // These are painted by their vertices, which this multiplies.
-        let painted = matches!(prop.kind, PropKind::Bench | PropKind::Cloth);
-        let color = if painted || prop.kind.loose().is_some() {
+        let painted = matches!(prop.kind, PropKind::Bench | PropKind::Cloth)
+            || (prop.kind.loose().is_some() && prop.kind != PropKind::BusTotem);
+        let color = if painted {
             Color::WHITE
         } else {
-            Color::from_rgb(random, f32::from(u8::from(special)), 0.0)
+            let paper = if matches!(prop.kind, PropKind::Pole | PropKind::StreetLight) {
+                bustle.at([corner.0 + prop.position[0], corner.1 + prop.position[2]])
+            } else {
+                0.0
+            };
+            Color::from_rgb(random, f32::from(u8::from(special)), paper)
         };
         many.set_instance_color(i, color);
         if let Some(phase) = &prop.phase {
