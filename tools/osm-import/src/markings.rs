@@ -525,7 +525,9 @@ impl Plan {
             .find(|s| from_end(*s) < e.trim[slot] + 20.0)
             .unwrap_or_else(|| from_end(e.trim[slot] + 1.2));
         for before in [8.0, 25.0] {
-            let half = e.at(line).2;
+            // The street may widen on its way to the junction.
+            let back = before + ARROW_M / 2.0;
+            let half = e.at(if forward { line - back } else { line + back }).2;
             for (ways, middle) in turns.iter().zip(&middles).filter(|(w, _)| w.any()) {
                 let place = (line, before + ARROW_M, middle * half);
                 if self.letters(net, i, e, forward, place, &lettering::arrow(*ways)) {
