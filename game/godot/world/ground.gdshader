@@ -204,7 +204,8 @@ vec3 worn_road(vec2 st, vec4 data, vec2 world, float pixel, float range) {
 	}
 	if (near > 0.0) {
 		// Joints between the passes of the paver, sealed with tar.
-		float joint = min(abs(x + 0.5 * lane), abs(x - 0.5 * lane));
+		// With its sign, or the wave draws the seam twice.
+		float joint = x - 0.5 * lane * sign(x);
 		out_look.x *= 1.0 - 0.38 * seam(joint, st.x, 0.016, seed + floor(across + 0.5) * 7.0, pixel) * open * near;
 		float tile = floor(st.x / 9.0);
 		float bent = (hash(vec2(tile, seed + 51.0)) - 0.5) * 6.0;
