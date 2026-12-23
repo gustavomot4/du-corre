@@ -13,6 +13,11 @@ const FREE_S := 0.5
 ## mass / (mass + YIELD_KG).
 const YIELD_KG := 120.0
 const HIT_HEIGHT_M := 0.5
+## Taller than this it is a post: it holds the car back more, stays behind and
+## its light goes out.
+const POST_M := 3.0
+const POST_PULL := 2.3
+const POST_SHARE := 0.45
 const LOUD_KMH := 60.0
 
 @export var world_path: NodePath
@@ -21,6 +26,7 @@ var _bodies: Array[RigidBody3D] = []
 var _free_until: Array[float] = []
 var _voices: Array[AudioStreamPlayer3D] = []
 var _noises: RefCounted
+var _off := StandardMaterial3D.new()
 var _next := 0
 var _clock := 0.0
 
@@ -32,6 +38,8 @@ func _ready() -> void:
 		return
 	world.connect("knocked", _on_knocked)
 	_noises = ClassDB.instantiate("DcKnockSound")
+	_off.albedo_color = Color(0.12, 0.12, 0.12)
+	_off.roughness = 0.3
 	for _i in VOICES:
 		var voice := AudioStreamPlayer3D.new()
 		voice.unit_size = 9.0
@@ -56,8 +64,9 @@ func count() -> int:
 func _on_knocked(kind: int, mesh: Mesh, at: Transform3D, size: Vector3, by: RigidBody3D) -> void:
 	var velocity := by.linear_velocity
 	var speed := velocity.length()
-	var body := _take()
-	(body.get_node("Look") as MeshInstance3D).mesh = mesh
+	var post := size.y > POST_M
+	var body := _take(post)
+	_show(body.get_node("Look"), mesh, post)
 	var holder := body.get_node("Shape") as CollisionShape3D
 	(holder.shape as BoxShape3D).size = Vector3(size.x * 2.0, size.y, size.x * 2.0)
 	holder.position = Vector3(0, size.y * 0.5, 0)
@@ -71,7 +80,7 @@ func _on_knocked(kind: int, mesh: Mesh, at: Transform3D, size: Vector3, by: Rigi
 	aside -= way * aside.dot(way)
 	aside.y = 0.0
 	body.linear_velocity = (
-		velocity * 1.05
+		velocity * (POST_SHARE if post else 1.05)
 		+ Vector3.UP * clampf(speed * 0.16, 0.5, 3.6)
 		+ aside.limit_length(1.0) * speed * 0.2
 	)
@@ -79,7 +88,7 @@ func _on_knocked(kind: int, mesh: Mesh, at: Transform3D, size: Vector3, by: Rigi
 	body.reset_physics_interpolation()
 
 	var mass := size.z
-	by.apply_central_impulse(-velocity * mass * 0.6)
+	by.apply_central_impulse(-velocity * mass * (POST_PULL if post else 0.6))
 	if by.has_method("take_hit"):
 		var to_car := by.global_transform.affine_inverse()
 		var point := to_car * at.origin
@@ -89,19 +98,28 @@ func _on_knocked(kind: int, mesh: Mesh, at: Transform3D, size: Vector3, by: Rigi
 	_play(kind, at.origin, speed)
 
 
-# The next body of the ring, still and out of everybody's way.
-func _take() -> RigidBody3D:
+# The next body of the ring, still and out of everybody's way. A post stays so:
+# lying across the street it would hold every car.
+func _take(post: bool) -> RigidBody3D:
 	if _bodies.size() < MOST:
 		_bodies.append(_make())
 		_free_until.append(0.0)
 		_next = _bodies.size() - 1
 	var body := _bodies[_next]
-	_free_until[_next] = _clock + FREE_S
+	_free_until[_next] = INF if post else _clock + FREE_S
 	_next = (_next + 1) % MOST
 	body.collision_layer = 0
 	body.collision_mask = GROUND_LAYER
 	body.sleeping = false
 	return body
+
+
+# Lenses and lamps are the only parts with a shader of their own.
+func _show(look: MeshInstance3D, mesh: Mesh, dead: bool) -> void:
+	look.mesh = mesh
+	for i in mesh.get_surface_count():
+		var lamp := dead and mesh.surface_get_material(i) is ShaderMaterial
+		look.set_surface_override_material(i, _off if lamp else null)
 
 
 func _make() -> RigidBody3D:

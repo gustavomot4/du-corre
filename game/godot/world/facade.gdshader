@@ -103,7 +103,8 @@ vec3 picture(vec2 q, float luck) {
 	return mix(ground, other, shape) * (0.75 + 0.5 * noise(q * 9.0 + luck * 70.0));
 }
 
-// What is sold under each of the 28 names, which decides the inside.
+// What is sold under each name, which decides the inside: the first 28 names of
+// shop_signs.gd, then those from FIRST_MORE on.
 const int GOODS = 0;
 const int EATERY = 1;
 const int MIRRORS = 2;
@@ -112,7 +113,14 @@ const int BOOKS = 4;
 const int NICHES = 5;
 const int WASHERS = 6;
 const int PICTURES = 7;
-const int TRADES[28] = {1, 1, 0, 3, 1, 4, 1, 5, 0, 2, 3, 0, 5, 6, 1, 4, 1, 5, 3, 3, 0, 1, 2, 7, 1, 5, 0, 7};
+const int SHOPS = 60;
+const int FIRST_MORE = 38;
+const int TRADES[SHOPS] = {
+	1, 1, 0, 3, 1, 4, 1, 5, 0, 2, 3, 0, 5, 6, 1, 4, 1, 5, 3, 3, 0, 1, 2, 7, 1, 5, 0, 7, 1, 1,
+	0, 0, 0, 5, 5, 3, 2, 3, 2, 5, 5, 5, 7, 3, 3, 3, 3, 0, 3, 1, 2, 3, 1, 1, 0, 0, 2, 5, 0, 7
+};
+/// Three bars from the 33rd name on and the rest from the 70th.
+const int NIGHT_NAMES = 20;
 
 // Goods on the walls, in rows, with a clear band above.
 vec3 shelves(vec2 q, float luck, int trade) {
@@ -665,14 +673,14 @@ void fragment() {
 		vec3 brand = 0.5 + 0.5 * cos(6.283 * (hash(vec2(index, s + 5.0)) + vec3(0.0, 0.33, 0.67)));
 		brand = mix(vec3(dot(brand, vec3(0.33))), brand, 0.75);
 		vec3 inside = mix(vec3(1.0, 0.82, 0.58), vec3(0.86, 0.94, 1.0), step(0.5, hash(vec2(index, s + 2.0))));
-		// The last names of the picture belong to the night.
-		const int BARS[10] = {1, 4, 6, 14, 16, 18, 24, 33, 34, 35};
-		float drawn = hash(vec2(index, s + 31.0));
-		int name = bar_front ? BARS[int(drawn * 9.99)] : int(drawn * 27.99);
+		// No name twice in a building. Bars as in style.rs, for their blade signs.
+		int number = int(index + 0.5);
+		int drawn = bar_front ? (seed * 7 + number * 3) % NIGHT_NAMES : (seed * 23 + number * 17) % SHOPS;
+		int name = bar_front ? drawn + (drawn < 3 ? 33 : 67) : drawn + (drawn < 28 ? 0 : FIRST_MORE - 28);
 		vec3 view = vec3(0.45);
 		if (open > 0.5 && pane > 0.0) {
 			vec3 enter = vec3(clamp(q, vec2(0.0), vec2(width, 3.1)), 0.0);
-			view = bar_front ? bar_light(ray, outside, enter, vec3(width, 3.1, 6.0), luck) : shop_light(ray, outside, enter, vec3(width, 3.1, 5.0), luck, TRADES[min(name, 27)]);
+			view = bar_front ? bar_light(ray, outside, enter, vec3(width, 3.1, 6.0), luck) : shop_light(ray, outside, enter, vec3(width, 3.1, 5.0), luck, TRADES[bar_front ? 0 : drawn]);
 		}
 		// Glass panes with posts, one of them the door.
 		float panes = max(2.0, floor(width / 1.4));

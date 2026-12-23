@@ -9,6 +9,8 @@ const ShopSigns := preload("res://world/shop_signs.gd")
 const OpeningCurtain := preload("res://world/opening_curtain.gd")
 const TrafficCars := preload("res://world/traffic_cars.gd")
 const PeopleMesh := preload("res://world/people_mesh.gd")
+const BicycleMesh := preload("res://world/bicycle_mesh.gd")
+const DogMesh := preload("res://world/dog_mesh.gd")
 const TrafficSigns := preload("res://world/traffic_signs.gd")
 const Daylight := preload("res://world/daylight.gd")
 const Trip := preload("res://shared/trip.gd")
@@ -51,6 +53,8 @@ var materials := CityMaterials.new()
 var props: RefCounted
 var traffic_cars := TrafficCars.new()
 var people := PeopleMesh.new()
+var bicycles := BicycleMesh.new()
+var dogs := DogMesh.new()
 
 var _start := Transform3D.IDENTITY
 var _floor := 0.0
@@ -217,6 +221,8 @@ func _open_traffic() -> void:
 	traffic.set("meshes", traffic_cars.all(traffic.call("kinds")))
 	traffic.set("ground_mesh", traffic_cars.ground())
 	traffic.set("person_mesh", people.build())
+	traffic.set("bicycle_mesh", bicycles.build())
+	traffic.set("dog_mesh", dogs.build())
 	var signs := TrafficSigns.new()
 	signs.drawn.connect(traffic_cars.set_signs)
 	add_child(signs)
@@ -344,6 +350,7 @@ func _show_sky(sky: Dictionary) -> void:
 	traffic.set("hour", fposmod(sky["hour"], 24.0))
 	traffic_cars.set_look(dark, wet)
 	people.set_look(dark, wet)
+	bicycles.set_look(dark)
 	_rain.emitting = sky["rain"] > 0.02
 	_rain.visible = _rain.emitting
 	_rain.amount_ratio = sky["rain"]

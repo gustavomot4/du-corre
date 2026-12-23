@@ -18,6 +18,7 @@ use crate::landmarks::Landmark;
 use crate::mesh::{BlockBuilder, Vertex, Wall, quad};
 use crate::osm::Osm;
 use crate::poly::{self, Shapes};
+use crate::station::Station;
 use crate::streets::Network;
 use crate::style::Style;
 use crate::terrain::Terrain;
@@ -100,6 +101,8 @@ pub struct Yards {
     runs: BTreeMap<(i32, i32), Vec<Run>>,
     /// Every wall on the plan, to keep trees out of them.
     walls: Vec<[P2; 2]>,
+    /// Where nothing may stand, though it is open: its box and its outline.
+    kept_clear: Option<(Rect, Vec<Vec<P2>>)>,
     index: Buckets,
     gardens: Vec<Shapes>,
     forecourts: Vec<Shapes>,
@@ -110,6 +113,7 @@ struct Place<'a> {
     houses: &'a Buildings,
     decks: &'a Decks,
     pavement: HashMap<(i32, i32), Vec<Vec<P2>>>,
+    station: Option<&'a Station>,
     cemeteries: Vec<(Rect, &'a Vec<Vec<P2>>)>,
     parks: Vec<(Rect, &'a Vec<Vec<P2>>)>,
 }
@@ -163,6 +167,13 @@ impl Place<'_> {
             return Edge::Closed;
         };
         if class == StreetClass::Service {
+            return Edge::Open(0.0);
+        }
+        // Cars come and go.
+        if self
+            .station
+            .is_some_and(|s| s.holds(add(middle, inward), 0.6))
+        {
             return Edge::Open(0.0);
         }
         if self.houses.blocked(add(middle, mul(inward, 0.35)), 0.45) {
@@ -379,12 +390,14 @@ impl Yards {
         houses: &Buildings,
         decks: &Decks,
         osm: &Osm,
+        station: Option<&Station>,
     ) -> Self {
         let rings = |s: &Shapes| s.iter().flat_map(poly::to_rings).collect::<Vec<_>>();
         let place = Place {
             net,
             houses,
             decks,
+            station,
             pavement: region
                 .blocks()
                 .zip(parts)
@@ -445,6 +458,7 @@ impl Yards {
         Self {
             runs: blocks.iter().map(|b| b.0).zip(runs).collect(),
             walls,
+            kept_clear: station.map(Station::outline),
             index,
             gardens,
             forecourts,
@@ -469,8 +483,13 @@ impl Yards {
             });
     }
 
-    /// Whether something this wide would stand in a wall.
+    /// Whether something this wide would stand in a wall, or where cars come
+    /// and go.
     pub fn blocked(&self, p: P2, margin: f64) -> bool {
+        let clear = self.kept_clear.as_ref();
+        if clear.is_some_and(|(bounds, lot)| bounds.contains(p) && inside(p, lot)) {
+            return true;
+        }
         self.index.near(p, margin).into_iter().any(|i| {
             let [a, b] = self.walls[i];
             project(p, a, b).1 < margin

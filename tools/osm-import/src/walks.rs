@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use dc_world::{Crossing, Prop, PropKind, Walk, WalkMap};
+use dc_world::{Crossing, LifeMap, Prop, PropKind, Walk, WalkMap};
 use rayon::prelude::*;
 
 use crate::buildings::NIGHT_STREETS;
@@ -25,6 +25,8 @@ const LONGEST_GAP_M: f64 = 6.0;
 const BODY_M: f64 = 0.34;
 /// Where people wait to cross, from the kerb.
 const WAIT_M: f64 = 0.9;
+/// Round someone who stays in the same place.
+const PERSON_M: f64 = 0.2;
 
 /// What stands on the pavement, by cells of a few metres.
 struct Clutter(HashMap<(i32, i32), Vec<(P2, f64)>>);
@@ -39,7 +41,7 @@ impl Clutter {
         )
     }
 
-    fn new(props: &BTreeMap<(i32, i32), Vec<Prop>>) -> Self {
+    fn new(props: &BTreeMap<(i32, i32), Vec<Prop>>, life: &LifeMap) -> Self {
         let mut cells: HashMap<_, Vec<_>> = HashMap::new();
         for ((x, z), list) in props {
             let (x, z) = dc_world::BlockId { x: *x, z: *z }.origin();
@@ -52,10 +54,16 @@ impl Clutter {
                 let radius = match prop.kind {
                     PropKind::BusStop => 1.7,
                     PropKind::Tree => 0.3,
+                    PropKind::Cloth => 1.0,
+                    PropKind::Bench => 0.7,
                     kind => kind.loose().map_or(0.15, |l| f64::from(l.radius_m)),
                 };
                 cells.entry(Self::cell(p)).or_default().push((p, radius));
             }
+        }
+        for spot in life.gatherings.iter().flat_map(|g| &g.spots) {
+            let p = [f64::from(spot.at[0]), f64::from(spot.at[2])];
+            cells.entry(Self::cell(p)).or_default().push((p, PERSON_M));
         }
         Self(cells)
     }
@@ -72,7 +80,12 @@ impl Clutter {
     }
 }
 
-pub fn build(scene: &Scene, road: &Shapes, props: &BTreeMap<(i32, i32), Vec<Prop>>) -> WalkMap {
+pub fn build(
+    scene: &Scene,
+    road: &Shapes,
+    props: &BTreeMap<(i32, i32), Vec<Prop>>,
+    life: &LifeMap,
+) -> WalkMap {
     let site = Site::new(
         scene.parts,
         scene.region,
@@ -81,7 +94,7 @@ pub fn build(scene: &Scene, road: &Shapes, props: &BTreeMap<(i32, i32), Vec<Prop
         scene.lanes,
         scene.yards,
     );
-    let clutter = Clutter::new(props);
+    let clutter = Clutter::new(props, life);
     let ok = |p: P2| clutter.clear(p) && site.walkable(p, BODY_M);
     let walks = LANES_M
         .par_iter()

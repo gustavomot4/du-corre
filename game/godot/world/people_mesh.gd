@@ -1,4 +1,4 @@
-# Builds the one body everybody on the sidewalks shares: about 1,700 triangles
+# Builds the one body everybody on the sidewalks shares: about 2,700 triangles
 # in a standing pose, facing -Z, with every garment and bag any of them may
 # have. people.gdshader hides what a person does not wear, picks the colours
 # and moves the limbs.
@@ -18,6 +18,12 @@ const HAIR := 4
 const BAG := 5
 const CANOPY := 6
 const STEEL := 7
+## A bottle, or the wood of a guitar.
+const WARE := 8
+const CAP_CLOTH := 9
+const LEATHER := 10
+const SCREEN := 11
+const SHIRT := 12
 ## What only some have, in COLOR.b.
 const ALWAYS := 0
 const BACKPACK := 1
@@ -25,7 +31,19 @@ const LONG_HAIR := 2
 const UMBRELLA := 3
 const HANDBAG := 4
 const SKIRT := 5
-const STEPS := 8.0
+const DRINK := 6
+const GUITAR := 7
+const BUN := 8
+const CURLS := 9
+const CAP := 10
+const BRIEFCASE := 11
+const BOX := 12
+const BLAZER := 13
+const PHONE := 14
+const COLLAR := 15
+const PONYTAIL := 16
+const SHORT_HAIR := 17
+const STEPS := 32.0
 const RIBS := 8
 
 var material := ShaderMaterial.new()
@@ -55,6 +73,11 @@ func build() -> Mesh:
 	_backpack()
 	_handbag()
 	_umbrella()
+	_bottle()
+	_guitar()
+	_hairstyles()
+	_cap()
+	_work_things()
 	_tool.index()
 	_tool.generate_normals()
 	_tool.set_material(material)
@@ -182,6 +205,18 @@ func _arm(side: float) -> void:
 		8,
 		_mark(limb, SKIN)
 	)
+	# The thumb.
+	_loft(
+		[
+			[Vector3(x * 1.03, 0.878, -0.026), 0.009, 0.010],
+			[Vector3(x * 0.98, 0.848, -0.046), 0.009, 0.010],
+			[Vector3(x * 0.98, 0.822, -0.052), 0.005, 0.006],
+		],
+		Vector3.RIGHT,
+		Vector3.BACK,
+		6,
+		_mark(limb, SKIN)
+	)
 
 
 func _trunk() -> void:
@@ -265,6 +300,19 @@ func _head() -> void:
 		6,
 		_mark(HEAD, SKIN)
 	)
+	for side: float in [-1.0, 1.0]:
+		_loft(
+			[
+				[Vector3(side * 0.069, 1.575, 0.000), 0.004, 0.008],
+				[Vector3(side * 0.078, 1.600, 0.004), 0.007, 0.016],
+				[Vector3(side * 0.082, 1.622, 0.008), 0.007, 0.017],
+				[Vector3(side * 0.074, 1.640, 0.006), 0.003, 0.008],
+			],
+			Vector3.RIGHT,
+			Vector3.BACK,
+			6,
+			_mark(HEAD, SKIN)
+		)
 	# Hair sits over the skull and leaves the face free.
 	_column(
 		[
@@ -277,7 +325,7 @@ func _head() -> void:
 			[1.742, 0.018, 0.024, 0.0, 0.010],
 		],
 		12,
-		_mark(HEAD, HAIR)
+		_mark(HEAD, HAIR, SHORT_HAIR)
 	)
 	_column(
 		[
@@ -346,6 +394,44 @@ func _handbag() -> void:
 	)
 
 
+# Hangs from the right hand so that it stands upright once people.gdshader has
+# bent the arm by this much in all.
+func _bottle() -> void:
+	const BENT := 1.85
+	var hand := Vector3(0.213, 0.812, -0.022)
+	var axis := Vector3(0, cos(BENT), -sin(BENT))
+	var rings := []
+	for r: Array in [
+		[-0.075, 0.026], [-0.070, 0.031], [0.055, 0.031], [0.095, 0.014], [0.150, 0.012]
+	]:
+		rings.append([hand + axis * r[0], r[1], r[1]])
+	_loft(rings, Vector3.RIGHT, Vector3.RIGHT.cross(axis), 7, _mark(ARM + 1, WARE, DRINK))
+
+
+# Across the belly, with the neck up to the left hand.
+func _guitar() -> void:
+	var axis := Vector3(-0.93, 0.36, 0).normalized()
+	var across := Vector3(axis.y, -axis.x, 0)
+	var middle := Vector3(0.09, 0.99, -0.205)
+	var rings := []
+	for r: Array in [
+		[-0.200, 0.06, 0.035],
+		[-0.185, 0.13, 0.045],
+		[-0.110, 0.185, 0.047],
+		[-0.030, 0.165, 0.045],
+		[0.040, 0.118, 0.043],
+		[0.110, 0.130, 0.042],
+		[0.180, 0.132, 0.040],
+		[0.225, 0.075, 0.036],
+		[0.232, 0.026, 0.018],
+		[0.560, 0.022, 0.014],
+		[0.565, 0.034, 0.012],
+		[0.680, 0.036, 0.010],
+	]:
+		rings.append([middle + axis * r[0], r[1], r[2]])
+	_loft(rings, across, Vector3.BACK, 12, _mark(TRUNK, WARE, GUITAR), 1.4)
+
+
 # In the right hand of people.gdshader's umbrella pose.
 func _umbrella() -> void:
 	var foot := Vector3(0.196, 1.12, -0.335)
@@ -379,3 +465,139 @@ func _umbrella() -> void:
 			_tool.set_smooth_group(1)
 			_face(c[3], c[2], c[1], c[0])
 			_tool.set_smooth_group(0)
+
+
+func _hairstyles() -> void:
+	_column(
+		[
+			[1.690, 0.016, 0.018, 0.0, 0.088],
+			[1.704, 0.034, 0.036, 0.0, 0.094],
+			[1.728, 0.040, 0.041, 0.0, 0.096],
+			[1.752, 0.034, 0.034, 0.0, 0.092],
+			[1.766, 0.014, 0.014, 0.0, 0.088],
+		],
+		9,
+		_mark(HEAD, HAIR, BUN)
+	)
+	_column(
+		[
+			[1.560, 0.070, 0.034, 0.0, 0.070],
+			[1.600, 0.104, 0.074, 0.0, 0.050],
+			[1.650, 0.117, 0.106, 0.0, 0.026],
+			[1.690, 0.119, 0.118, 0.0, 0.012],
+			[1.735, 0.106, 0.110, 0.0, 0.008],
+			[1.775, 0.074, 0.080, 0.0, 0.008],
+			[1.795, 0.030, 0.034, 0.0, 0.010],
+		],
+		12,
+		_mark(HEAD, HAIR, CURLS)
+	)
+	_loft(
+		[
+			[Vector3(0, 1.700, 0.084), 0.016, 0.014],
+			[Vector3(0, 1.690, 0.118), 0.026, 0.022],
+			[Vector3(0, 1.600, 0.140), 0.030, 0.026],
+			[Vector3(0, 1.490, 0.142), 0.024, 0.020],
+			[Vector3(0, 1.410, 0.138), 0.008, 0.008],
+		],
+		Vector3.RIGHT,
+		Vector3(0, 0.4, 0.9).normalized(),
+		8,
+		_mark(HEAD, HAIR, PONYTAIL)
+	)
+
+
+func _cap() -> void:
+	_column(
+		[
+			[1.652, 0.085, 0.100, 0.0, 0.002],
+			[1.690, 0.084, 0.099, 0.0, 0.003],
+			[1.726, 0.066, 0.078, 0.0, 0.006],
+			[1.750, 0.030, 0.036, 0.0, 0.008],
+			[1.754, 0.008, 0.009, 0.0, 0.008],
+		],
+		12,
+		_mark(HEAD, CAP_CLOTH, CAP)
+	)
+	_loft(
+		[
+			[Vector3(0, 1.662, -0.070), 0.074, 0.007],
+			[Vector3(0, 1.660, -0.120), 0.066, 0.006],
+			[Vector3(0, 1.652, -0.155), 0.044, 0.005],
+			[Vector3(0, 1.648, -0.168), 0.016, 0.003],
+		],
+		Vector3.RIGHT,
+		Vector3.DOWN,
+		8,
+		_mark(HEAD, CAP_CLOTH, CAP)
+	)
+
+
+# What the day's work hangs on people.
+func _work_things() -> void:
+	_column(
+		[
+			[0.415, 0.024, 0.180, -0.222, 0.0],
+			[0.425, 0.036, 0.195, -0.222, 0.0],
+			[0.700, 0.034, 0.195, -0.222, 0.0],
+			[0.712, 0.022, 0.180, -0.222, 0.0],
+		],
+		8,
+		_mark(ARM, LEATHER, BRIEFCASE),
+		4.0
+	)
+	_loft(
+		[
+			[Vector3(-0.222, 0.705, -0.075), 0.007, 0.009],
+			[Vector3(-0.222, 0.785, -0.045), 0.007, 0.009],
+			[Vector3(-0.222, 0.785, 0.030), 0.007, 0.009],
+			[Vector3(-0.222, 0.705, 0.075), 0.007, 0.009],
+		],
+		Vector3.RIGHT,
+		Vector3(0, 0.7, 0.7),
+		5,
+		_mark(ARM, LEATHER, BRIEFCASE)
+	)
+	_column(
+		[
+			[0.985, 0.185, 0.165, 0.0, 0.340],
+			[0.995, 0.205, 0.185, 0.0, 0.340],
+			[1.440, 0.205, 0.185, 0.0, 0.340],
+			[1.450, 0.185, 0.165, 0.0, 0.340],
+		],
+		12,
+		_mark(TRUNK, BAG, BOX),
+		5.0
+	)
+	_column(
+		[
+			[0.770, 0.176, 0.140, 0.0, 0.006],
+			[0.780, 0.184, 0.147, 0.0, 0.006],
+			[0.880, 0.178, 0.137, 0.0, 0.005],
+			[1.000, 0.160, 0.119, 0.0, 0.0],
+		],
+		14,
+		_mark(TRUNK, TOP, BLAZER),
+		1.15
+	)
+	_column(
+		[
+			[1.445, 0.088, 0.081, 0.0, 0.010],
+			[1.470, 0.071, 0.070, 0.0, 0.005],
+			[1.497, 0.059, 0.061, 0.0, 0.002],
+		],
+		12,
+		_mark(TRUNK, SHIRT, COLLAR)
+	)
+	# In the right hand of the pose that looks at a phone.
+	_column(
+		[
+			[0.770, 0.030, 0.005, 0.205, -0.056],
+			[0.775, 0.034, 0.006, 0.205, -0.056],
+			[0.895, 0.034, 0.006, 0.205, -0.056],
+			[0.900, 0.030, 0.005, 0.205, -0.056],
+		],
+		8,
+		_mark(ARM + 1, SCREEN, PHONE),
+		5.0
+	)

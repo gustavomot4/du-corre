@@ -53,6 +53,16 @@ func all() -> Array[Mesh]:
 		_table(Color(0.86, 0.62, 0.05), 0),
 		_table(Color(0.62, 0.06, 0.05), 1),
 		_table(Color(0.07, 0.2, 0.5), 2),
+		# Neon is only light.
+		null,
+		null,
+		null,
+		_bench(Color(0.42, 0.26, 0.13)),
+		_bench(Color(0.36, 0.23, 0.12)),
+		_bench(Color(0.12, 0.3, 0.2)),
+		_cloth(0),
+		_cloth(1),
+		_cloth(2),
 	]
 
 
@@ -317,6 +327,75 @@ func _table(color: Color, id: int) -> Mesh:
 	for k in 3:
 		var at := Vector3(0.24 * cos(k * 2.3), 0.745, 0.22 * sin(k * 2.3))
 		MeshTools.tube(tool, at, at + Vector3(0, 0.09, 0), 0.024, 0.03, 7)
+	return _one(tool, _paint)
+
+
+# Slats on iron feet. Whoever sits looks at -Z.
+func _bench(wood: Color) -> Mesh:
+	var tool := MeshTools.begin()
+	tool.set_color(DARK)
+	for side: float in [-0.66, 0.66]:
+		MeshTools.box(tool, Vector3(side, 0.02, 0.02), Vector3(0.07, 0.04, 0.52))
+		MeshTools.box(tool, Vector3(side, 0.22, 0.0), Vector3(0.05, 0.4, 0.1))
+		MeshTools.box(tool, Vector3(side, 0.41, -0.01), Vector3(0.05, 0.03, 0.46))
+		MeshTools.tube(tool, Vector3(side, 0.41, 0.2), Vector3(side, 0.86, 0.31), 0.022, 0.018, 5)
+	for k in 5:
+		tool.set_color(wood.lightened(0.05 * (k % 3)))
+		MeshTools.box(tool, Vector3(0, 0.44, -0.2 + 0.095 * k), Vector3(1.7, 0.03, 0.08))
+	for k in 3:
+		tool.set_color(wood.lightened(0.04 * (k % 2)))
+		var rise := 0.56 + 0.125 * k
+		MeshTools.box(
+			tool, Vector3(0, rise, 0.215 + 0.245 * (rise - 0.41)), Vector3(1.7, 0.09, 0.025)
+		)
+	return _one(tool, _paint)
+
+
+# A cloth on the pavement with what is for sale: caps and bags, umbrellas and
+# cases, or books and records.
+func _cloth(id: int) -> Mesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 40 + id
+	var tool := MeshTools.begin()
+	var ground: Color = [Color(0.09, 0.1, 0.3), Color(0.35, 0.05, 0.08), Color(0.12, 0.13, 0.13)][id]
+	tool.set_color(ground)
+	MeshTools.box(tool, Vector3(0, 0.006, 0), Vector3(1.9, 0.012, 1.1))
+	tool.set_color(ground.lightened(0.35))
+	for side: float in [-1.0, 1.0]:
+		MeshTools.box(tool, Vector3(0, 0.0125, 0.5 * side), Vector3(1.84, 0.004, 0.03))
+	for row in 3:
+		for k in 7:
+			var at := Vector3(-0.78 + 0.26 * k, 0.012, -0.34 + 0.34 * row)
+			at += Vector3(rng.randf_range(-0.03, 0.03), 0, rng.randf_range(-0.03, 0.03))
+			tool.set_color(
+				Color.from_hsv(rng.randf(), rng.randf_range(0.2, 0.9), rng.randf_range(0.3, 0.95))
+			)
+			match (id * 2 + row) % 5:
+				0:
+					MeshTools.egg(
+						tool, at, Vector3(0.09, 0.09, 0.1), Vector2(0, TAU), Vector2(0, 1.5)
+					)
+					MeshTools.box(tool, at + Vector3(0, 0.012, -0.12), Vector3(0.14, 0.012, 0.1))
+				1:
+					MeshTools.box(tool, at + Vector3(0, 0.07, 0), Vector3(0.2, 0.14, 0.09))
+				2:
+					MeshTools.tube(
+						tool,
+						at + Vector3(0, 0.03, -0.14),
+						at + Vector3(0, 0.03, 0.12),
+						0.012,
+						0.035,
+						6
+					)
+				3:
+					for n in 2:
+						MeshTools.box(
+							tool,
+							at + Vector3(-0.05 + 0.1 * n, 0.008, 0),
+							Vector3(0.075, 0.016, 0.15)
+						)
+				4:
+					MeshTools.box(tool, at + Vector3(0, 0.016, 0), Vector3(0.17, 0.032, 0.23))
 	return _one(tool, _paint)
 
 

@@ -123,6 +123,19 @@ pub fn tagged(osm: &Osm) -> Vec<Tagged<'_>> {
         .collect()
 }
 
+/// The door of a bar that opens at night.
+#[derive(Debug, Clone, Copy)]
+pub struct NightFront {
+    /// On the wall, at the middle of the opening.
+    pub middle: P2,
+    pub outward: P2,
+    pub along: P2,
+    pub width: f64,
+    pub sill: f64,
+    /// Of its neon.
+    pub color: u8,
+}
+
 /// A solid with a flat foot and a flat top.
 #[derive(Debug, Clone)]
 pub struct Body {
@@ -598,6 +611,17 @@ impl Buildings {
     pub fn neon_lights(&self, net: &Network, terrain: &Terrain) -> Vec<(P2, f64, u8)> {
         const OUT_M: f64 = 0.8;
         const UP_M: f64 = 2.8;
+        self.night_fronts(net, terrain)
+            .into_iter()
+            .map(|f| {
+                let p = add(f.middle, mul(f.outward, OUT_M));
+                (p, f.sill + UP_M, f.color)
+            })
+            .collect()
+    }
+
+    /// The bars, as seen from the street.
+    pub fn night_fronts(&self, net: &Network, terrain: &Terrain) -> Vec<NightFront> {
         let mut out = Vec::new();
         for (i, b) in self.bodies.iter().enumerate() {
             let sides = self.sides(i, net);
@@ -612,9 +636,14 @@ impl Buildings {
                     shops += 1;
                     if front.night {
                         let middle = (front.share[0] + front.share[1]) / 2.0;
-                        let p = add(lerp(side.p, side.q, middle), mul(side.outward, OUT_M));
-                        let color = crate::style::neon(shops, b.style().seed);
-                        out.push((p, front.sill + UP_M, color));
+                        out.push(NightFront {
+                            middle: lerp(side.p, side.q, middle),
+                            outward: side.outward,
+                            along: unit(sub(side.q, side.p)),
+                            width: (front.share[1] - front.share[0]) * dist(side.p, side.q),
+                            sill: front.sill,
+                            color: crate::style::neon(shops, b.style().seed),
+                        });
                     }
                 }
             }

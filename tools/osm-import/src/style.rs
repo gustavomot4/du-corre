@@ -27,6 +27,12 @@ pub fn neon(shop: u32, seed: u8) -> u8 {
     (((q[0] + q[1]) * q[2]).fract() * 5.99) as u8
 }
 
+/// The cell of `shop_signs.gd` with the name of a bar, as in `facade.gdshader`.
+pub fn bar_name(shop: u32, seed: u8) -> u8 {
+    let drawn = (u32::from(seed) * 7 + shop * 3) % 20;
+    (drawn + if drawn < 3 { 33 } else { 67 }) as u8
+}
+
 impl Style {
     /// One of five ways to build each kind.
     pub fn family(self) -> u8 {

@@ -2,6 +2,7 @@
 //! things that fly. `DcWorld` owns both and draws them; see `dc_world::PropKind`
 //! for which is which.
 
+use dc_world::block::BREAKS_MPS;
 use dc_world::{Loose, Prop, PropKind};
 use godot::classes::{
     BoxShape3D, CollisionShape3D, ConcavePolygonShape3D, Mesh, MultiMesh, RigidBody3D, StaticBody3D,
@@ -31,6 +32,7 @@ pub struct Thing {
     pub many: Gd<MultiMesh>,
     pub index: i32,
     pub mesh: Gd<Mesh>,
+    pub prop: Prop,
 }
 
 impl Thing {
@@ -74,7 +76,8 @@ impl Striker {
     /// Which things it is about to run over.
     pub fn meets<'a>(&self, things: impl Iterator<Item = &'a Thing>) -> Vec<usize> {
         let velocity = self.body.get_linear_velocity();
-        if velocity.length() < SLOWEST_MPS {
+        let speed = velocity.length();
+        if speed < SLOWEST_MPS {
             return Vec::new();
         }
         let car = self.body.get_global_transform();
@@ -83,7 +86,8 @@ impl Striker {
         things
             .enumerate()
             .filter(|(_, thing)| {
-                (thing.at.origin - car.origin).length() < REACH_M
+                (speed > BREAKS_MPS || thing.kind.breaks().is_none())
+                    && (thing.at.origin - car.origin).length() < REACH_M
                     && touches(&self.boxes, step, to_car * thing.at.origin, thing.size)
             })
             .map(|(index, _)| index)
@@ -105,8 +109,41 @@ fn touches(boxes: &[(Vector3, Vector3)], step: Vector3, foot: Vector3, size: Loo
     })
 }
 
-/// Every post of a block as one body that only cars touch. `None` without any.
-pub fn posts(props: &[Prop]) -> Option<Gd<StaticBody3D>> {
+/// The posts of a block, all in one body that only cars touch.
+pub struct Posts {
+    props: Vec<Prop>,
+    shape: Gd<ConcavePolygonShape3D>,
+}
+
+impl Posts {
+    /// `None` when nothing in the block has any.
+    pub fn new(props: Vec<Prop>) -> Option<(Self, Gd<StaticBody3D>)> {
+        let faces = faces(&props);
+        if faces.is_empty() {
+            return None;
+        }
+        let mut shape = ConcavePolygonShape3D::new_gd();
+        shape.set_faces(&faces);
+        let mut holder = CollisionShape3D::new_alloc();
+        holder.set_shape(&shape);
+        let mut body = StaticBody3D::new_alloc();
+        body.set_collision_layer(CARS_LAYER);
+        body.set_collision_mask(0);
+        body.add_child(&holder);
+        Some((Self { props, shape }, body))
+    }
+
+    /// One of them came off.
+    pub fn remove(&mut self, prop: &Prop) {
+        let before = self.props.len();
+        self.props.retain(|p| p != prop);
+        if self.props.len() < before {
+            self.shape.set_faces(&faces(&self.props));
+        }
+    }
+}
+
+fn faces(props: &[Prop]) -> PackedVector3Array {
     let mut faces = PackedVector3Array::new();
     for prop in props {
         let place = stand(prop);
@@ -125,18 +162,7 @@ pub fn posts(props: &[Prop]) -> Option<Gd<StaticBody3D>> {
             }
         }
     }
-    if faces.is_empty() {
-        return None;
-    }
-    let mut shape = ConcavePolygonShape3D::new_gd();
-    shape.set_faces(&faces);
-    let mut holder = CollisionShape3D::new_alloc();
-    holder.set_shape(&shape);
-    let mut body = StaticBody3D::new_alloc();
-    body.set_collision_layer(CARS_LAYER);
-    body.set_collision_mask(0);
-    body.add_child(&holder);
-    Some(body)
+    faces
 }
 
 #[cfg(test)]

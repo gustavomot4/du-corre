@@ -9,7 +9,7 @@ use crate::geo::{P2, add, dist, dot, draw, inside, lerp, mul, right, sub, unit};
 use crate::mesh::{BlockBuilder, Vertex, quad};
 use crate::poly;
 use crate::streets::Network;
-use crate::style::{Guard, Style};
+use crate::style::{self, Guard, Style};
 
 /// `g` channel of `Surface::Trim`: what it is made of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -210,11 +210,14 @@ pub fn dress(
     }
     let style = body.style();
     ledges(body, sides, parapet, style, block);
+    // Counted as in `Body::faces`, and as the shader does.
+    let mut shops = 0;
     for (side, fronts) in sides.iter().zip(fronts) {
         if side.front && body.floors > 3 {
             balconies(houses, body, side, style, block);
         }
-        shelter(body, side, fronts, net, style, block);
+        shelter(body, side, (fronts, shops), net, style, block);
+        shops += open(fronts);
     }
     units(body, sides, style, block);
     rooftop(body, style, block);
@@ -343,11 +346,16 @@ fn balconies(houses: &Buildings, body: &Body, side: &Side, style: Style, block: 
     }
 }
 
-/// Canopies of concrete over whole rows of shops, or an awning for each.
+fn open(fronts: &[Front]) -> u32 {
+    fronts.iter().filter(|f| f.open).count() as u32
+}
+
+/// Canopies of concrete over whole rows of shops, or an awning for each, after
+/// `before` shops on other sides.
 fn shelter(
     body: &Body,
     side: &Side,
-    fronts: &[Front],
+    (fronts, before): (&[Front], u32),
     net: &Network,
     style: Style,
     block: &mut BlockBuilder,
@@ -368,7 +376,8 @@ fn shelter(
     for (k, front) in fronts.iter().enumerate() {
         if front.night && front.open {
             let below = if slab { depth - 0.15 } else { 0.3 };
-            night_life(body, side, front, k as u64, below, block);
+            let name = style::bar_name(before + open(&fronts[..=k]), style.seed);
+            night_life(body, side, (front, name), k as u64, below, block);
         }
         let (a, b) = (
             lerp(side.p, side.q, front.share[0]),
@@ -402,7 +411,7 @@ fn shelter(
 fn night_life(
     body: &Body,
     side: &Side,
-    front: &Front,
+    (front, name): (&Front, u8),
     k: u64,
     below: f64,
     block: &mut BlockBuilder,
@@ -416,12 +425,6 @@ fn night_life(
     let tall = (body.top - low - 0.3).min(3.4);
     if luck(0) < 0.6 && tall > 1.6 {
         let along = unit(sub(side.q, side.p));
-        // Bars have the last names of the picture, and some of the others.
-        let cell = if luck(1) < 0.55 {
-            33 + (luck(2) * 3.0) as u8
-        } else {
-            [1, 6, 14, 16, 18, 24][(luck(2) * 6.0) as usize % 6]
-        };
         let colors = FIRST_NEON + (luck(3) * 4.0) as u8;
         let (near, far) = (0.12, 0.12 + tall / 8.0 + 0.1);
         let y = [low, low + tall];
@@ -449,7 +452,7 @@ fn night_life(
             } else {
                 [ends[1], ends[0]]
             };
-            board(block, ends, y, [0.0, 1.0], cell, colors, true);
+            board(block, ends, y, [0.0, 1.0], name, colors, true);
         }
     }
     if luck(4) < 0.7 {

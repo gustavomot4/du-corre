@@ -13,13 +13,14 @@ use crate::markings::{Plan, inside_junction};
 use crate::osm::Osm;
 use crate::paving::CycleLanes;
 use crate::poly;
+use crate::station::Station;
 use crate::streets::{Edge, Network};
 use crate::terrain::Terrain;
 use crate::wires::{Pole, Wires};
 use crate::yards::Yards;
 
 /// From the kerb to the middle of a post.
-const POST_M: f64 = 0.5;
+const POST_M: f64 = 0.7;
 /// From the kerb to a trunk; the limit asked for is 1.2 m.
 const TRUNK_M: f64 = 1.3;
 const LIGHT_EVERY_M: f64 = 32.0;
@@ -96,7 +97,7 @@ impl<'a> Site<'a> {
             && !self.decks.covers(p, margin + 0.5)
     }
 
-    fn on_road(&self, p: P2) -> bool {
+    pub fn on_road(&self, p: P2) -> bool {
         self.cells
             .get(&block_of(p))
             .is_none_or(|c| inside(p, &c.road))
@@ -210,7 +211,7 @@ pub struct Scene<'a> {
 /// Props by block, positions relative to its corner.
 pub type ByBlock = BTreeMap<(i32, i32), Vec<Prop>>;
 
-pub fn place(scene: &Scene) -> (ByBlock, Wires) {
+pub fn place(scene: &Scene, station: Option<&Station>) -> (ByBlock, Wires) {
     let &Scene {
         net,
         osm,
@@ -242,7 +243,8 @@ pub fn place(scene: &Scene) -> (ByBlock, Wires) {
     for (i, e) in net.edges.iter().enumerate().filter(|(_, e)| !e.bridge) {
         clutter(i, e, plan, &site, &ground, &mut placed);
     }
-    for (p, y) in houses.ceiling_lights() {
+    let station = station.map_or_else(Vec::new, Station::lamps);
+    for (p, y) in houses.ceiling_lights().into_iter().chain(station) {
         placed.put(PropKind::Downlight, p, y, [0.0, -1.0], 1.0);
     }
     for (p, y, color) in houses.neon_lights(net, terrain) {

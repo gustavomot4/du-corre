@@ -1,5 +1,6 @@
 # Headless test of what stands on the sidewalks: every light thing flies when a
-# car hits it, makes its noise and leaves the car going, and a post stops it.
+# car hits it, makes its noise and leaves the car going; a post stops a slow car,
+# and a steel one gives way to a fast one.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/sidewalk.gd
 # with -- map=<folder>. The folder comes from tools/osm-import or from the toy_map example.
 extends SceneTree
@@ -11,10 +12,14 @@ const NAMES := {6: "bin", 7: "rubbish", 8: "sign", 9: "telephone", 10: "cone"}
 const POSTS_LAYER := 2
 const RUN_UP_M := 7.0
 const SPEED_MPS := 12.0
+## Below what breaks a steel post, dc_world::BREAKS_MPS.
+const SLOW_MPS := 5.5
+const MOST_POSTS := 10
 
 var _city: Node3D
 var _car: RigidBody3D
 var _world: Node3D
+var _knocks := 0
 var _failures: Array[String] = []
 
 
@@ -41,7 +46,7 @@ func _run() -> void:
 		return
 	for kind: int in NAMES:
 		await _hit_one(kind)
-	await _check_post()
+	await _check_posts()
 	_finish()
 
 
@@ -84,35 +89,65 @@ func _charge(at: Vector3) -> bool:
 	return _things().size() < standing and _car.linear_velocity.length() > SPEED_MPS * 0.6
 
 
-# Feels for a post beside the road and drives into it.
-func _check_post() -> void:
+# Steel posts hold a slow car and give way to a fast one; concrete and trees
+# hold both.
+func _check_posts() -> void:
+	var broken := 0
+	_world.connect(
+		"knocked",
+		func(_k: int, _m: Mesh, _a: Transform3D, _s: Vector3, _b: Node) -> void: _knocks += 1
+	)
+	for post: Array in _find_posts():
+		if broken > 1:
+			break
+		var past := await _ram(post, SLOW_MPS)
+		_expect(past < -1.0 and _knocks == 0, "at walking pace the car went %.1f m past" % past)
+		past = await _ram(post, SPEED_MPS)
+		if _knocks > 0:
+			broken += 1
+			_expect(past > -1.0, "the post fell and still stopped the car at %.1f m" % past)
+		else:
+			_expect(past < -1.0, "the car went %.1f m through a post" % past)
+		var harm: Dictionary = _car.call("damage_report")
+		_expect(harm["bodywork"] > 0.05, "the post left no mark: %s" % harm)
+	_expect(broken > 0, "no post gave way")
+
+
+# Straight at it from the road: how far past it the car ends up, m.
+func _ram(post: Array, speed: float) -> float:
+	var at: Vector3 = post[0]
+	var side: Vector3 = post[1]
+	_car.global_transform = Transform3D(Basis.looking_at(side), at - side * 4.5 - Vector3.UP * 1.0)
+	_car.call("repair")
+	_car.call("reset_car")
+	await _steps(50)
+	_knocks = 0
+	_car.linear_velocity = side * speed
+	await _steps(90)
+	return (_car.global_position - at).dot(side)
+
+
+# Some posts beside the roads around, as [place, way to it from the road].
+func _find_posts() -> Array:
 	var space := _car.get_world_3d().direct_space_state
 	var start: Transform3D = _world.call("nearest_road", _car.global_position)
-	for step in 400:
-		var along := start.origin - start.basis.z * (step * 0.1 - 20.0) + Vector3.UP * 1.2
+	var posts := []
+	for step in 1600:
+		var side := start.basis.x * (1.0 if step % 2 == 0 else -1.0)
+		var along := start.origin - start.basis.z * (step * 0.05 - 40.0) + Vector3.UP * 1.2
 		var query := PhysicsRayQueryParameters3D.create(
-			along, along + start.basis.x * 12.0, POSTS_LAYER, [_car.get_rid()]
+			along, along + side * 12.0, POSTS_LAYER, [_car.get_rid()]
 		)
 		var found := space.intersect_ray(query)
 		if found.is_empty() or not found["collider"] is StaticBody3D:
 			continue
-		var post: Vector3 = found["position"]
-		var side := start.basis.x
-		# From the road, straight at it.
-		_car.global_transform = Transform3D(
-			Basis.looking_at(side), post - side * 4.5 - Vector3.UP * 1.0
-		)
-		_car.call("repair")
-		_car.call("reset_car")
-		await _steps(50)
-		_car.linear_velocity = side * SPEED_MPS
-		await _steps(90)
-		var past := (_car.global_position - post).dot(side)
-		_expect(past < -1.0, "the car went %.1f m through a post" % past)
-		var harm: Dictionary = _car.call("damage_report")
-		_expect(harm["bodywork"] > 0.05, "the post left no mark: %s" % harm)
-		return
-	_failures.append("no post beside the road")
+		var place: Vector3 = found["position"]
+		if posts.all(func(post: Array) -> bool: return place.distance_to(post[0]) > 3.0):
+			posts.append([place, side])
+		if posts.size() == MOST_POSTS:
+			break
+	_expect(not posts.is_empty(), "no post beside the road")
+	return posts
 
 
 func _things() -> PackedVector4Array:
@@ -131,7 +166,7 @@ func _expect(condition: bool, message: String) -> void:
 
 func _finish() -> void:
 	if _failures.is_empty():
-		print("OK: light things fly, posts stay")
+		print("OK: light things fly, steel posts fall only to a fast car")
 	for failure in _failures:
 		push_error("sidewalk: " + failure)
 	quit(0 if _failures.is_empty() else 1)

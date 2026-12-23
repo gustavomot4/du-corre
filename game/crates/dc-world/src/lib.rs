@@ -8,6 +8,7 @@
 pub mod block;
 mod codec;
 pub mod lamps;
+pub mod life;
 pub mod loader;
 pub mod manifest;
 mod path;
@@ -22,6 +23,7 @@ pub use block::{
 };
 pub use codec::DecodeError;
 pub use lamps::LampMap;
+pub use life::{Company, Gathering, Halt, LifeMap, Ride, Source, Spot, Tune, When};
 pub use loader::{LoadError, Loaded, Loader};
 pub use manifest::{Manifest, ManifestError, Spawn};
 pub use reach::{Drive, Reach, Stop};

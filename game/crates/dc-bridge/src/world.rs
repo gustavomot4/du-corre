@@ -24,7 +24,7 @@ use godot::classes::{
 use godot::prelude::*;
 
 use crate::car::{GRIP_META, ROUGHNESS_META};
-use crate::street_things::{Striker, Thing, posts};
+use crate::street_things::{Posts, Striker, Thing};
 use crate::traffic::CARS_LAYER;
 
 /// Threads reading and decoding blocks.
@@ -63,6 +63,7 @@ struct Standing {
     ready: bool,
     /// What a car can still knock over.
     things: Vec<Thing>,
+    posts: Option<Posts>,
 }
 
 /// Loads the map in blocks around the node it follows.
@@ -546,7 +547,7 @@ impl DcWorld {
         let mut groups: BTreeMap<usize, Vec<Prop>> = BTreeMap::new();
         for prop in props.iter().filter(|p| !p.kind.is_shapeless()) {
             let first = prop.kind as usize * variants;
-            let index = first + scatter(prop.position) as usize % variants;
+            let index = first + prop.dice() as usize % variants;
             // Kinds that look all the same are drawn together.
             let same = self.prop_meshes.get(first) == self.prop_meshes.get(index);
             groups
@@ -560,11 +561,10 @@ impl DcWorld {
             .collect()
     }
 
-    /// Both versions of a block carry its lamps; the first to arrive counts.
+    /// Both versions of a block carry its lamps; only the first to arrive goes
+    /// into the map.
     fn note_lamps(&mut self, block: &Block) {
-        if self.lamps.contains_key(&block.id) {
-            return;
-        }
+        let known = self.lamps.contains_key(&block.id);
         let corner = block.id.origin();
         let lamps: Vec<_> = block
             .props
@@ -575,7 +575,8 @@ impl DcWorld {
         if lamps.is_empty() {
             return;
         }
-        if let Some(map) = self.lamp_map.as_mut() {
+        // A block that comes back has its broken lamps mended.
+        if !known && let Some(map) = self.lamp_map.as_mut() {
             map.add(block);
             self.lamps_changed = true;
         }
@@ -631,8 +632,11 @@ impl DcWorld {
         match job {
             Job::Collide(collider) => node.add_child(&self.body(&collider)),
             Job::Posts(props) => {
-                if let Some(body) = posts(&props) {
+                if let Some((posts, body)) = Posts::new(props) {
                     node.add_child(&body);
+                    if let Some(standing) = self.standing.get_mut(&(id, detail)) {
+                        standing.posts = Some(posts);
+                    }
                 }
             }
             Job::Draw(mesh) => {
@@ -653,7 +657,10 @@ impl DcWorld {
                         self.prop_reach_m
                     });
                     node.add_child(&many);
-                    if light && let Some(standing) = self.standing.get_mut(&(id, detail)) {
+                    let gives = props.first().is_some_and(|p| p.kind.breaks().is_some());
+                    if (light || gives)
+                        && let Some(standing) = self.standing.get_mut(&(id, detail))
+                    {
                         standing.things.extend(things(&mesh, &many, &props, id));
                     }
                 }
@@ -720,6 +727,15 @@ impl DcWorld {
                 for index in striker.meets(standing.things.iter()).into_iter().rev() {
                     let mut thing = standing.things.swap_remove(index);
                     thing.hide();
+                    if let Some(posts) = standing.posts.as_mut() {
+                        posts.remove(&thing.prop);
+                    }
+                    // Whatever light it gave is gone.
+                    if let Some((at, _)) = lamps::light_of(&thing.prop, id.origin())
+                        && let Some(lamps) = self.lamps.get_mut(id)
+                    {
+                        lamps.retain(|(lamp, _)| lamp.distance_to(vector(at)) > 0.05);
+                    }
                     hit.push((thing, striker.body.clone()));
                 }
             }
@@ -750,11 +766,12 @@ fn things(
             let at = stand(prop);
             Some(Thing {
                 kind: prop.kind,
-                size: prop.kind.loose()?,
+                size: prop.kind.loose().or(prop.kind.breaks())?,
                 at: Transform3D::new(at.basis, at.origin + Vector3::new(x, 0.0, z)),
                 many: many.clone(),
                 index: index as i32,
                 mesh: mesh.clone(),
+                prop: *prop,
             })
         })
         .collect()
@@ -802,13 +819,6 @@ fn draw(mesh: &Mesh) -> Gd<ArrayMesh> {
     out
 }
 
-/// A repeatable number from a position, for variety.
-fn scatter([x, _, z]: [f32; 3]) -> u32 {
-    let h = x.to_bits().wrapping_mul(0x9E37_79B1) ^ z.to_bits().rotate_left(15);
-    let h = (h ^ (h >> 15)).wrapping_mul(0x85EB_CA77);
-    h ^ (h >> 13)
-}
-
 /// The instance colour tells the material what is special about each one:
 /// r is random; g is 1 for sodium lamps. When a traffic light turns goes in its
 /// custom values.
@@ -828,9 +838,10 @@ fn place(mesh: &Gd<godot::classes::Mesh>, props: &[Prop], id: BlockId) -> Gd<Mul
             PropKind::TrafficLight => false,
             _ => lamps::light_of(prop, corner).is_some_and(|(_, color)| color == lamps::SODIUM),
         };
-        let random = (scatter(prop.position) >> 8 & 0xFF) as f32 / 255.0;
-        // Light things are painted by their vertices, which this multiplies.
-        let color = if prop.kind.loose().is_some() {
+        let random = (prop.dice() >> 8 & 0xFF) as f32 / 255.0;
+        // These are painted by their vertices, which this multiplies.
+        let painted = matches!(prop.kind, PropKind::Bench | PropKind::Cloth);
+        let color = if painted || prop.kind.loose().is_some() {
             Color::WHITE
         } else {
             Color::from_rgb(random, f32::from(u8::from(special)), 0.0)

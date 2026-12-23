@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
 use dc_world::{
-    BLOCK_SIZE_M, Block, BlockId, Manifest, Prop, PropKind, Street, StreetGraph, Surface, WalkMap,
+    BLOCK_SIZE_M, Block, BlockId, Company, LifeMap, Manifest, Prop, PropKind, Street, StreetGraph,
+    Surface, WalkMap,
 };
 use dc_world::{Phase, Signal};
 use rayon::prelude::*;
@@ -475,6 +476,62 @@ fn on_foot(map: &WalkMap, probe: &Probe, report: &mut Report) {
     );
 }
 
+/// Those who stay stand on solid ground, and nobody inside a wall or on a road.
+fn staying(map: &LifeMap, probe: &Probe, report: &mut Report) {
+    let (mut all, mut wrong) = (0, 0);
+    let mut by_company: BTreeMap<u8, usize> = BTreeMap::new();
+    for g in &map.gatherings {
+        *by_company.entry(g.company as u8).or_default() += 1;
+        // The first of a queue is the door itself.
+        let door = usize::from(g.company == Company::Queue);
+        for spot in g.spots.iter().skip(door) {
+            let p = [f64::from(spot.at[0]), f64::from(spot.at[2])];
+            let y = f64::from(spot.at[1]);
+            let floor = probe.floor(p, y);
+            let firm = floor.is_some_and(|f| {
+                (f.0 - y).abs() < 0.06 && !matches!(f.1, Surface::Asphalt | Surface::Cobble)
+            });
+            let reach = [[0.2, 0.0], [-0.2, 0.0], [0.0, 0.2], [0.0, -0.2]];
+            let walled = reach
+                .iter()
+                .any(|d| probe.wall_between(p, crate::geo::add(p, *d), y + 0.2));
+            all += 1;
+            if !firm || walled {
+                wrong += 1;
+                println!(
+                    "     {:?} at ({:.1}, {:.1}): floor {floor:?} for {y:.2}, wall {walled}",
+                    g.company, p[0], p[1]
+                );
+            }
+        }
+    }
+    report.check(
+        wrong == 0,
+        &format!("{all} people stay, {by_company:?} by company: {wrong} badly placed"),
+    );
+    for ride in &map.rides {
+        let off = ride.points.iter().filter(|p| {
+            let at = [f64::from(p[0]), f64::from(p[2])];
+            let floor = probe.floor(at, f64::from(p[1]));
+            floor.is_none_or(|f| (f.0 - f64::from(p[1])).abs() > 0.12)
+        });
+        let off = off.count();
+        report.check(
+            off * 100 < ride.points.len(),
+            &format!(
+                "bicycle lane of {} points and {} lights: {off} points off the ground",
+                ride.points.len(),
+                ride.halts.len()
+            ),
+        );
+    }
+    println!(
+        "     {} sources of sound, {} cars to be seen",
+        map.sources.len(),
+        map.shown.len()
+    );
+}
+
 /// Streets that cross must not be green together.
 fn lights(blocks: &[Block], report: &mut Report) {
     let all: Vec<(P2, P2, Phase)> = blocks
@@ -578,6 +635,10 @@ pub fn run(out: &Path) -> Result<()> {
     let bytes = std::fs::read(&path).map_err(ImportError::io(&path))?;
     let walks = WalkMap::decode(&bytes).map_err(|source| ImportError::Decode { path, source })?;
     on_foot(&walks, &probe, &mut report);
+    let path = out.join("life.bin");
+    let bytes = std::fs::read(&path).map_err(ImportError::io(&path))?;
+    let life = LifeMap::decode(&bytes).map_err(|source| ImportError::Decode { path, source })?;
+    staying(&life, &probe, &mut report);
     lights(&blocks, &mut report);
 
     let map = |p: P2| ids.contains(&BlockId::containing(p[0] as f32, p[1] as f32));

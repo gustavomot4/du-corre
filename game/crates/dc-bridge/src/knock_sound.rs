@@ -44,6 +44,7 @@ fn sound_of(kind: PropKind) -> Option<Knock> {
         PropKind::Sign | PropKind::Table => Some(Knock::Sign),
         PropKind::Phone => Some(Knock::Phone),
         PropKind::Cone => Some(Knock::Cone),
+        PropKind::StreetLight | PropKind::TrafficLight | PropKind::GardenLamp => Some(Knock::Phone),
         _ => None,
     }
 }
@@ -55,7 +56,8 @@ mod tests {
     #[test]
     fn everything_that_flies_makes_a_noise() {
         for kind in PropKind::ALL {
-            assert_eq!(sound_of(kind).is_some(), kind.loose().is_some(), "{kind:?}");
+            let flies = kind.loose().or(kind.breaks()).is_some();
+            assert_eq!(sound_of(kind).is_some(), flies, "{kind:?}");
         }
     }
 }

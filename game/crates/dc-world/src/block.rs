@@ -6,7 +6,7 @@ use crate::signals::Phase;
 pub const BLOCK_SIZE_M: f32 = 256.0;
 
 const MAGIC: &[u8; 4] = b"DCBK";
-const VERSION: u32 = 5;
+const VERSION: u32 = 6;
 
 /// Block (x, z) covers `[x, x + 1) × 256 m` east and `[z, z + 1) × 256 m` south.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -157,6 +157,12 @@ pub enum PropKind {
     /// What a neon sign sheds on the street: `position` is the light itself and
     /// `scale` the colour, as in `facade.gdshader`. It has no shape of its own.
     Neon = 12,
+    /// Slats on iron feet, 1.7 m long; one sits looking at -Z.
+    Bench = 13,
+    /// What a street seller spreads on the ground, 1.9 by 1.1 m.
+    Cloth = 14,
+    /// The low lamp of a park.
+    GardenLamp = 15,
 }
 
 /// Something light enough for a car to send flying.
@@ -186,7 +192,7 @@ const fn post(x: f32, z: f32, radius_m: f32, height_m: f32) -> Post {
 }
 
 impl PropKind {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 16] = [
         Self::Tree,
         Self::StreetLight,
         Self::TrafficLight,
@@ -200,6 +206,9 @@ impl PropKind {
         Self::Cone,
         Self::Table,
         Self::Neon,
+        Self::Bench,
+        Self::Cloth,
+        Self::GardenLamp,
     ];
 
     /// Nothing to draw or to bump into: only light.
@@ -211,7 +220,11 @@ impl PropKind {
     pub fn is_light(self) -> bool {
         matches!(
             self,
-            Self::StreetLight | Self::TrafficLight | Self::Downlight | Self::Neon
+            Self::StreetLight
+                | Self::TrafficLight
+                | Self::Downlight
+                | Self::Neon
+                | Self::GardenLamp
         )
     }
 
@@ -233,12 +246,31 @@ impl PropKind {
         })
     }
 
-    /// What does not move when a car hits it.
+    /// Steel posts give way to a car faster than [`BREAKS_MPS`]: they come off at
+    /// the foot and fly like everything else.
+    pub fn breaks(self) -> Option<Loose> {
+        let (radius_m, height_m, mass_kg) = match self {
+            Self::StreetLight => (0.1, 8.2, 62.0),
+            Self::TrafficLight => (0.09, 5.2, 55.0),
+            Self::GardenLamp => (0.07, 3.6, 30.0),
+            _ => return None,
+        };
+        Some(Loose {
+            radius_m,
+            height_m,
+            mass_kg,
+        })
+    }
+
+    /// What does not move when a car hits it, or only when it goes fast; see
+    /// [`PropKind::breaks`].
     pub fn posts(self) -> &'static [Post] {
         const TREE: [Post; 1] = [post(0.0, 0.0, 0.2, 2.8)];
         const LIGHT: [Post; 1] = [post(0.0, 0.0, 0.1, 6.0)];
         const SIGNAL: [Post; 1] = [post(0.0, 0.0, 0.085, 5.0)];
         const POLE: [Post; 1] = [post(0.0, 0.0, 0.17, 6.0)];
+        const GARDEN: [Post; 1] = [post(0.0, 0.0, 0.06, 3.5)];
+        const BENCH: [Post; 2] = [post(-0.6, 0.0, 0.2, 0.5), post(0.6, 0.0, 0.2, 0.5)];
         const SHELTER: [Post; 2] = [post(-1.7, 0.35, 0.07, 2.5), post(1.7, 0.35, 0.07, 2.5)];
         match self {
             Self::Tree => &TREE,
@@ -246,10 +278,15 @@ impl PropKind {
             Self::TrafficLight => &SIGNAL,
             Self::Pole => &POLE,
             Self::BusStop => &SHELTER,
+            Self::Bench => &BENCH,
+            Self::GardenLamp => &GARDEN,
             _ => &[],
         }
     }
 }
+
+/// Slower than this a steel post stops the car, m/s.
+pub const BREAKS_MPS: f32 = 7.0;
 
 /// Something repeated many times and drawn as instances. `yaw` turns around +Y
 /// from -Z, positive to the left, as in `dc_core::frame`.
@@ -262,6 +299,16 @@ pub struct Prop {
     pub scale: f32,
     /// Traffic lights: when they turn.
     pub phase: Option<Phase>,
+}
+
+impl Prop {
+    /// A repeatable number from where it stands, to choose how it looks.
+    pub fn dice(&self) -> u32 {
+        let [x, _, z] = self.position;
+        let h = x.to_bits().wrapping_mul(0x9E37_79B1) ^ z.to_bits().rotate_left(15);
+        let h = (h ^ (h >> 15)).wrapping_mul(0x85EB_CA77);
+        h ^ (h >> 13)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -421,8 +468,12 @@ mod tests {
                 kind.loose().is_none() || kind.posts().is_empty(),
                 "{kind:?}"
             );
-            // Whatever gives light at night stays where it is.
+            // Whatever gives light stays where it is until its post breaks.
             assert!(!(kind.is_light() && kind.loose().is_some()), "{kind:?}");
+            assert!(
+                kind.breaks().is_none() || kind.posts().len() == 1,
+                "{kind:?}"
+            );
         }
     }
 

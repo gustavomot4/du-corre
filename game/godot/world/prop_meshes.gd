@@ -54,6 +54,9 @@ func all() -> Array[Mesh]:
 		for i in VARIANTS:
 			out.append(single)
 	out.append_array(ThingMeshes.new().all())
+	var garden := _garden_lamp()
+	for i in VARIANTS:
+		out.append(garden)
 	return out
 
 
@@ -130,6 +133,22 @@ func _street_light() -> Mesh:
 	MeshTools.box(lit, top + Vector3(0, 0.02, -LAMP_ARM), Vector3(0.24, 0.03, 0.6))
 	var mesh := ArrayMesh.new()
 	MeshTools.add(mesh, post, _steel)
+	MeshTools.add(mesh, lit, glass)
+	return mesh
+
+
+# The globe on a post along the paths of a park.
+func _garden_lamp() -> Mesh:
+	var post := MeshTools.begin()
+	var lit := MeshTools.begin()
+	MeshTools.tube(post, Vector3(0, -0.2, 0), Vector3(0, 0.35, 0), 0.11, 0.09, 8)
+	MeshTools.tube(post, Vector3(0, 0.35, 0), Vector3(0, 3.1, 0), 0.05, 0.038, 8)
+	MeshTools.tube(post, Vector3(0, 3.1, 0), Vector3(0, 3.18, 0), 0.05, 0.12, 8)
+	MeshTools.tube(post, Vector3(0, 3.52, 0), Vector3(0, 3.6, 0), 0.13, 0.02, 8)
+	var round_globe := Vector3(0.19, 0.19, 0.19)
+	MeshTools.egg(lit, Vector3(0, 3.35, 0), round_globe, Vector2(0, TAU), Vector2(-1.5, 1.5))
+	var mesh := ArrayMesh.new()
+	MeshTools.add(mesh, post, _dark)
 	MeshTools.add(mesh, lit, glass)
 	return mesh
 

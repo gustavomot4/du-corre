@@ -5,11 +5,18 @@
 use std::collections::HashMap;
 
 use dc_world::signals::small_hours;
-use dc_world::{Crossing, WalkMap};
+use dc_world::{Company, Crossing, LifeMap, WalkMap};
 
 use crate::chance::Chance;
 use crate::geometry::{Line, Point, direction, distance, dot, lerp, right};
 use crate::sim::{Body, CarView};
+
+mod gather;
+mod steer;
+
+use gather::Group;
+pub use steer::Dog;
+use steer::Goal;
 
 /// Length of the pieces the lines are cut into to choose where people appear, m.
 const PIECE_M: f32 = 20.0;
@@ -24,15 +31,20 @@ const KEEP_RIGHT_M: f32 = 0.3;
 const LIVELY: f32 = 3.0;
 const LIVELY_M: f32 = 13.0;
 const STANDING_ABOUT: f32 = 0.45;
-/// Fear lasts this long after the danger is gone, s.
-const FEAR_S: f32 = 1.6;
+/// A crash close by freezes people for this long, s.
+const SHOCK_S: f32 = 1.6;
 const RUN: f32 = 5.6;
-/// Nobody runs further than this from their line, m.
-const LEAP_M: f32 = 2.8;
-/// Half the size of the player's car, with shoulder room, m.
-const CAR_HALF: [f32; 2] = [2.35, 1.25];
+/// To one's place in a queue, m/s.
+const STROLL: f32 = 1.05;
 /// A crash turns heads up to here, m, and scares whoever is this close.
 const HEARD_M: f32 = 32.0;
+/// How fast one pose gives way to another, per second.
+const POSE_IN: f32 = 4.5;
+const POSE_OUT: f32 = 8.0;
+/// Whoever left the line may be this far behind their place on it, m.
+const BEHIND_M: f32 = 1.6;
+/// Of those who just walk, this share walks a dog.
+const WITH_DOG: f32 = 0.11;
 const SCARED_M: f32 = 13.0;
 /// Of those, this many stay to film it, and for how long, s.
 const FILMING: f32 = 0.4;
@@ -68,6 +80,32 @@ pub enum Act {
     Waiting,
     /// Running from the player, or still scared.
     Fleeing,
+    /// In a circle of friends, glass in hand.
+    Talking,
+    /// On a stool or a bench.
+    Sitting,
+    /// On the ground, knees up.
+    Resting,
+    /// The guitar.
+    Playing,
+    /// A fist for whoever almost ran them over.
+    Angry,
+}
+
+/// What someone does for a living, or was doing today: it dresses them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    Casual,
+    /// Suit and briefcase.
+    Office,
+    Guard,
+    Runner,
+    /// Dressed for the night.
+    Party,
+    /// A big box on the back.
+    Courier,
+    /// Sweeps the streets, in orange.
+    Sweeper,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -81,6 +119,11 @@ pub struct PersonView {
     /// Steps taken, in cycles of two.
     pub gait: f32,
     pub act: Act,
+    pub role: Role,
+    /// What the body shows and how much of it: one pose turns into another
+    /// little by little, 0..1.
+    pub pose: (Act, f32),
+    pub dog: Option<Dog>,
     /// On a carriageway, where cars have to stop for them.
     pub crossing: bool,
 }
@@ -117,6 +160,21 @@ enum Leg {
         crossing: u32,
         end: usize,
     },
+    /// Has a place of their own in a gathering.
+    Stay {
+        group: u32,
+        place: u32,
+    },
+    /// Through the door the queue was for.
+    Enter {
+        group: u32,
+    },
+}
+
+impl Leg {
+    fn stays(&self) -> bool {
+        matches!(self, Self::Stay { .. } | Self::Enter { .. })
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -128,8 +186,18 @@ struct Person {
     /// Walks beside this other one, to the left.
     with: Option<u32>,
     aside: f32,
-    /// Away from the line, on the ground, while fleeing and after.
-    leap: [f32; 2],
+    role: Role,
+    /// Off the line, moving by `vel`.
+    free: bool,
+    vel: [f32; 2],
+    /// The side they run to.
+    away: [f32; 2],
+    close_call: bool,
+    /// Behind the place on the line where they should be, and away from it, m.
+    behind_m: f32,
+    astray_m: f32,
+    pose: (Act, f32),
+    dog: Option<Dog>,
     at: Point,
     heading: [f32; 2],
     speed: f32,
@@ -156,6 +224,8 @@ struct Piece {
     to: f32,
     weight: f32,
     lively: bool,
+    /// A sidewalk of the avenue.
+    wide: bool,
 }
 
 pub struct People {
@@ -175,6 +245,8 @@ pub struct People {
     filled: bool,
     /// The small hours, when some traffic lights sleep.
     late: bool,
+    night: bool,
+    groups: Vec<Group>,
     people: Vec<Person>,
     next_id: u32,
 }
@@ -295,6 +367,7 @@ impl People {
                 pieces.push(Piece {
                     middle,
                     lively,
+                    wide: map.walks[i].kerb_m >= 4.0,
                     walk: i as u32,
                     from,
                     to,
@@ -315,10 +388,20 @@ impl People {
             around_at: None,
             filled: false,
             late: false,
+            night: false,
+            groups: Vec::new(),
             people: Vec::new(),
             next_id: 0,
             lines,
         }
+    }
+
+    /// Adds those who stay somewhere.
+    pub fn with_life(mut self, life: &LifeMap) -> Self {
+        let finder = Finder::new(&self.lines);
+        let groups = life.gatherings.iter();
+        self.groups = groups.map(|g| Group::new(g.clone(), &finder)).collect();
+        self
     }
 
     pub fn people(&self) -> impl Iterator<Item = PersonView> + '_ {
@@ -329,26 +412,67 @@ impl People {
             heading: p.heading,
             speed: p.speed,
             gait: p.gait,
-            act: match p.leg {
-                _ if p.fear_s > 0.0 => Act::Fleeing,
-                _ if p.rest_s > 0.0 => Act::Idle,
-                Leg::Kerb { .. } => Act::Waiting,
-                _ => Act::Walking,
-            },
+            act: self.act(p),
+            role: p.role,
+            pose: p.pose,
+            dog: p.dog,
             crossing: matches!(p.leg, Leg::Straight { on_road: true, .. }),
         })
+    }
+
+    fn act(&self, p: &Person) -> Act {
+        if p.fear_s > 0.0 {
+            return match p.speed > 1.2 || p.close_call {
+                true if p.speed < 0.6 && p.style >> 17 & 3 == 0 => Act::Angry,
+                true => Act::Fleeing,
+                false => Act::Waiting,
+            };
+        }
+        if p.free {
+            return Act::Walking;
+        }
+        if let Leg::Stay { group, place } = p.leg
+            && p.speed < 0.3
+        {
+            let company = self.groups[group as usize].gathering.company;
+            let host = place == 0;
+            match company {
+                Company::Table => return Act::Sitting,
+                Company::Floor => return Act::Resting,
+                Company::Busker if host => return Act::Playing,
+                _ if p.rest_s > 0.0 => return Act::Idle,
+                Company::Talk => return Act::Talking,
+                Company::Seller if host => return Act::Talking,
+                Company::Busker | Company::Seller | Company::Guard => return Act::Waiting,
+                // The wait is long.
+                Company::Queue => {
+                    return match p.style >> 3 & 3 {
+                        0 | 1 => Act::Idle,
+                        2 => Act::Talking,
+                        _ => Act::Waiting,
+                    };
+                }
+            }
+        }
+        match p.leg {
+            _ if p.rest_s > 0.0 => Act::Idle,
+            Leg::Kerb { .. } => Act::Waiting,
+            _ => Act::Walking,
+        }
     }
 
     /// Everyone leaves; the next update brings others.
     pub fn clear(&mut self) {
         self.people.clear();
+        self.groups.iter_mut().for_each(Group::close);
         self.filled = false;
         self.around_at = None;
     }
 
-    /// Hour of the day, 0..24.
-    pub fn set_hour(&mut self, hour: f32) {
+    /// Hour of the day, 0..24, and whether the lamps are on.
+    pub fn set_hour(&mut self, hour: f32, night: bool) {
         self.late = small_hours(hour);
+        self.night = night;
     }
 
     /// Something crashed at `at`: those close to it freeze, others look, and
@@ -362,7 +486,7 @@ impl People {
             }
             person.watching = Some(at);
             if away < SCARED_M {
-                person.fear_s = person.fear_s.max(FEAR_S);
+                person.fear_s = person.fear_s.max(SHOCK_S);
             }
             let stay = if self.chance.share() < FILMING {
                 self.chance.between(FILMING_S[0], FILMING_S[1])
@@ -378,11 +502,13 @@ impl People {
         let dt = dt.clamp(0.0, 0.1);
         self.look_around(player);
         self.renew(player);
+        self.tend_gatherings(dt, player);
         let leaders: HashMap<u32, _> = self
             .people
             .iter()
             .map(|p| (p.id, (p.leg, p.rest_s, p.waited_s, p.watching)))
             .collect();
+        let places: Vec<Point> = self.people.iter().map(|p| p.at).collect();
         for i in 0..self.people.len() {
             let mut person = self.people[i].clone();
             match person.with.map(|id| leaders.get(&id)) {
@@ -393,17 +519,32 @@ impl People {
                 Some(None) => person.with = None,
                 _ => {}
             }
-            self.step(&mut person, dt, clock, cars);
+            let goal = self.plan(&mut person, dt, clock, cars);
             person.fear_s = (person.fear_s - dt).max(0.0);
-            let mut chased = flee(&mut person, dt, player);
-            for car in loose {
-                chased |= flee(&mut person, dt, car);
+            if person.fear_s > 0.0 && person.watching.is_none() {
+                person.watching = Some(player.at);
             }
-            if !chased {
-                calm_down(&mut person, dt, player);
+            let around = std::iter::once(player).chain(loose);
+            steer::go(&mut person, dt, &goal, around, &places, i);
+            let (shown, amount) = person.pose;
+            let act = self.act(&person);
+            person.pose = if act == shown {
+                (shown, (amount + dt * POSE_IN).min(1.0))
+            } else if amount > 0.0 {
+                (shown, (amount - dt * POSE_OUT).max(0.0))
+            } else {
+                (act, 0.0)
+            };
+            if let Some(dog) = &mut person.dog {
+                dog.follow(person.at, person.heading, person.speed, dt);
             }
             self.people[i] = person;
         }
+        let groups = &self.groups;
+        self.people.retain(|p| match p.leg {
+            Leg::Enter { group } => distance(p.at, groups[group as usize].spot(0).at) > 0.1,
+            _ => true,
+        });
     }
 
     // --- who is there ---
@@ -432,8 +573,9 @@ impl People {
         let total = self.around.last().map_or(0.0, |(_, sum)| *sum);
         let wanted = ((total / self.settings.spacing_m.max(2.0)) as usize).min(self.settings.most);
         let tries = if self.filled { 6 } else { wanted * 6 };
+        let staying = self.staying();
         for _ in 0..tries {
-            if self.people.len() >= wanted {
+            if self.people.len() >= wanted + staying {
                 break;
             }
             self.arrive(player, total);
@@ -449,7 +591,8 @@ impl People {
         };
         let piece = &self.pieces[index as usize];
         let (walk, s) = (piece.walk, self.chance.between(piece.from, piece.to));
-        let idle = if piece.lively { STANDING_ABOUT } else { 0.13 };
+        let (lively, wide) = (piece.lively, piece.wide);
+        let idle = if lively { STANDING_ABOUT } else { 0.13 };
         let at = self.lines[walk as usize].at(s);
         let away = distance(at, player.at);
         let ahead = dot(direction(player.at, at), player.heading) > 0.5;
@@ -462,7 +605,18 @@ impl People {
             return;
         }
         let way = if self.chance.share() < 0.5 { 1.0 } else { -1.0 };
+        let role = self.role_at(lively, wide);
         let leader = self.join(Leg::Along { walk, s, way }, at, None);
+        self.dress(leader, role);
+        if role == Role::Casual && !lively && self.chance.share() < WITH_DOG {
+            let one = &mut self.people[leader];
+            one.heading = self.lines[walk as usize].heading(s).map(|v| v * way);
+            one.dog = Some(Dog::beside(at, one.heading));
+            return;
+        }
+        if role == Role::Runner {
+            return;
+        }
         if self.chance.share() < idle {
             self.people[leader].rest_s = self.chance.between(8.0, 45.0);
         }
@@ -470,6 +624,7 @@ impl People {
             let (id, pace) = (self.people[leader].id, self.people[leader].pace);
             let friend = self.join(Leg::Along { walk, s, way }, at, Some(id));
             self.people[friend].pace = pace;
+            self.dress(friend, role);
         }
     }
 
@@ -483,7 +638,15 @@ impl People {
             leg,
             with,
             aside: KEEP_RIGHT_M,
-            leap: [0.0; 2],
+            role: Role::Casual,
+            free: false,
+            vel: [0.0; 2],
+            away: [0.0; 2],
+            close_call: false,
+            behind_m: 0.0,
+            astray_m: 0.0,
+            pose: (Act::Walking, 0.0),
+            dog: None,
             at,
             heading: [0.0, 1.0],
             speed: pace,
@@ -496,13 +659,57 @@ impl People {
         self.people.len() - 1
     }
 
+    /// Who one meets there at this hour.
+    fn role_at(&mut self, lively: bool, wide: bool) -> Role {
+        // Office, runner, party, courier, sweeper.
+        let odds = match (self.night, lively, wide) {
+            (true, true, _) => [0.05, 0.0, 0.52, 0.05, 0.0],
+            (true, false, true) => [0.16, 0.05, 0.10, 0.05, 0.03],
+            (true, false, false) => [0.06, 0.04, 0.08, 0.05, 0.0],
+            (false, _, true) => [0.36, 0.05, 0.0, 0.05, 0.04],
+            (false, _, false) => [0.10, 0.05, 0.0, 0.04, 0.03],
+        };
+        let roles = [
+            Role::Office,
+            Role::Runner,
+            Role::Party,
+            Role::Courier,
+            Role::Sweeper,
+        ];
+        let mut left = self.chance.share();
+        for (role, odds) in roles.into_iter().zip(odds) {
+            left -= odds;
+            if left < 0.0 {
+                return role;
+            }
+        }
+        Role::Casual
+    }
+
+    fn dress(&mut self, person: usize, role: Role) {
+        let pace = match role {
+            Role::Runner => self.chance.between(2.5, 3.1),
+            Role::Office => self.chance.between(1.3, 1.8),
+            Role::Sweeper => self.chance.between(0.7, 1.0),
+            _ => self.people[person].pace,
+        };
+        self.people[person].role = role;
+        self.people[person].pace = pace;
+    }
+
     // --- what each of them does ---
 
-    fn step(&mut self, person: &mut Person, dt: f32, clock: f64, cars: &[CarView]) {
+    /// Moves their plans on and tells where those put them.
+    fn plan(&mut self, person: &mut Person, dt: f32, clock: f64, cars: &[CarView]) -> Goal {
         let still = person.rest_s > 0.0 || person.fear_s > 0.0;
         person.rest_s = (person.rest_s - dt).max(0.0);
         let pace = if still { 0.0 } else { person.pace };
-        let step = pace * dt;
+        // The line waits for whoever had to leave it.
+        let step = match person.free {
+            true if person.behind_m > BEHIND_M => 0.0,
+            true => pace * dt * steer::LAG,
+            false => pace * dt,
+        };
         let (at, mut way) = match &mut person.leg {
             Leg::Along { walk, s, way } => {
                 let line = &self.lines[*walk as usize];
@@ -574,32 +781,38 @@ impl People {
                 }
                 (from, direction(from, to))
             }
+            Leg::Stay { group, place } => {
+                let spot = self.groups[*group as usize].spot(*place);
+                (spot.at, spot.heading)
+            }
+            Leg::Enter { group } => {
+                let door = self.groups[*group as usize].spot(0);
+                (door.at, door.heading.map(|v| -v))
+            }
         };
         let line_way = way;
         let waiting = matches!(person.leg, Leg::Kerb { .. });
-        let goal = if still || waiting { 0.0 } else { pace };
-        person.speed += (goal - person.speed) * (dt * 6.0).min(1.0);
-        if person.rest_s <= 0.0 {
+        let stays = person.leg.stays();
+        // Someone with a place walks only to get there.
+        let away = distance(person.at, at);
+        if stays && person.fear_s <= 0.0 && away > 0.15 {
+            way = direction(person.at, at);
+        }
+        let goal = if still || waiting || stays && away < 0.1 {
+            0.0
+        } else if stays {
+            STROLL
+        } else {
+            pace
+        };
+        if person.rest_s <= 0.0 && person.fear_s <= 0.0 {
             person.watching = None;
         }
-        if person.fear_s > 0.0 {
-            way = person.heading;
-        } else if let Some(spot) = person.watching {
-            way = direction(person.at, spot);
-        }
-        // People turn on their heels, but not in one frame.
-        let turn = (dt * 7.0).min(1.0);
-        let blend = [0, 1].map(|k| person.heading[k] + (way[k] - person.heading[k]) * turn);
-        let size = blend[0].hypot(blend[1]);
-        person.heading = if size > 0.05 {
-            blend.map(|v| v / size)
-        } else {
-            [way[1], -way[0]]
-        };
         // Whoever waits spreads along the kerb instead of standing in a pile.
         let spread = (person.style % 64) as f32 / 63.0 * 2.6 - 1.3;
         let own = match person.leg {
             Leg::Along { .. } => KEEP_RIGHT_M,
+            Leg::Stay { .. } | Leg::Enter { .. } => 0.0,
             _ => spread,
         };
         let own = if person.with.is_some() {
@@ -609,20 +822,17 @@ impl People {
         };
         person.aside += (own - person.aside) * (dt * 1.4).min(1.0);
         let side = right(line_way);
-        let target = [
-            at[0] + side[0] * person.aside + person.leap[0],
-            at[1],
-            at[2] + side[1] * person.aside + person.leap[1],
-        ];
-        // Changing from one line to another is a walk, not a jump.
-        let gap = distance(person.at, target);
-        let most = (person.speed.max(0.8) * 1.6 + RUN * person.fear_s.min(1.0)) * dt;
-        person.at = if gap < most || gap > 6.0 {
-            target
-        } else {
-            lerp(person.at, target, most / gap)
-        };
-        person.gait = (person.gait + person.speed * dt / (0.9 + 0.33 * person.speed)) % 64.0;
+        Goal {
+            at: [
+                at[0] + side[0] * person.aside,
+                at[1],
+                at[2] + side[1] * person.aside,
+            ],
+            way: line_way,
+            look: way,
+            pace: goal,
+            stays,
+        }
     }
 
     /// At the end of a line: the one beside it, or back.
@@ -679,56 +889,6 @@ impl People {
     }
 }
 
-/// Out of the way of a car. Tells whether they had to run.
-fn flee(person: &mut Person, dt: f32, car: &Body) -> bool {
-    let to = [person.at[0] - car.at[0], person.at[2] - car.at[2]];
-    let side = right(car.heading);
-    let (along, across) = (dot(to, car.heading), dot(to, side));
-    let level = (person.at[1] - car.at[1]).abs() < 3.0;
-    let going = along * car.speed.signum();
-    let danger = level
-        && car.speed.abs() > 2.2
-        && across.abs() < 1.9
-        && going > -1.0
-        && going < car.speed.abs() * 1.25 + 2.5;
-    let away = if across == 0.0 { 1.0 } else { across.signum() };
-    if danger {
-        person.fear_s = FEAR_S;
-        person.speed = RUN;
-        person.heading = side.map(|v| v * away);
-        let far = person.leap[0].hypot(person.leap[1]);
-        if far < LEAP_M {
-            for k in 0..2 {
-                person.leap[k] += side[k] * away * RUN * dt;
-            }
-        }
-    }
-    // Whatever happens, never inside the car.
-    let inside = level && along.abs() < CAR_HALF[0] && across.abs() < CAR_HALF[1];
-    if inside {
-        let push = (CAR_HALF[1] - across.abs()) * away;
-        for k in 0..2 {
-            person.leap[k] += side[k] * push;
-            person.at[k * 2] += side[k] * push;
-        }
-        person.fear_s = person.fear_s.max(FEAR_S * 0.5);
-    }
-    danger
-}
-
-/// Nothing coming: looks at who did that, then back to the line.
-fn calm_down(person: &mut Person, dt: f32, player: &Body) {
-    if person.fear_s > 0.0 {
-        person.speed = 0.0;
-        let culprit = person.watching.unwrap_or(player.at);
-        person.heading = direction(person.at, culprit);
-        return;
-    }
-    let far = person.leap[0].hypot(person.leap[1]);
-    let less = (1.0 - dt * 1.1 / far.max(0.01)).max(0.0);
-    person.leap = person.leap.map(|v| v * less);
-}
-
 /// Where someone arriving at `end` of a crossing goes next.
 fn land(map: &WalkMap, finder: &Finder, own: usize, c: &Crossing, end: usize) -> Landing {
     let at = c.ends[end];
@@ -759,13 +919,13 @@ fn land(map: &WalkMap, finder: &Finder, own: usize, c: &Crossing, end: usize) ->
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::lanes::tests::phase;
     use dc_world::Walk;
 
     /// Two sidewalks along x with a crossing between them at x = 0.
-    fn street(light: Option<bool>) -> WalkMap {
+    pub fn street(light: Option<bool>) -> WalkMap {
         let line = |z: f32, kerb_m| Walk {
             points: (-10..=10).map(|k| [k as f32 * 10.0, 0.15, z]).collect(),
             kerb_m,
@@ -798,13 +958,18 @@ mod tests {
         assert!(many[1] > 3 * few[1], "{few:?} {many:?}");
     }
 
-    const PARKED: Body = Body {
+    pub const PARKED: Body = Body {
         at: [0.0, 0.0, 40.0],
         heading: [1.0, 0.0],
         speed: 0.0,
     };
 
-    fn run(people: &mut People, seconds: f32, player: &Body, mut each: impl FnMut(&People, f64)) {
+    pub fn run(
+        people: &mut People,
+        seconds: f32,
+        player: &Body,
+        mut each: impl FnMut(&People, f64),
+    ) {
         for k in 0..(seconds * 60.0) as usize {
             let clock = k as f64 / 60.0;
             people.update(1.0 / 60.0, clock, player, &[], &[]);
@@ -842,7 +1007,8 @@ mod tests {
             for one in p.people() {
                 if let Some(old) = before.insert(one.id, one.at) {
                     let moved = distance(old, one.at) * 60.0;
-                    assert!(moved < 3.2, "{moved:.1} m/s: {one:?}");
+                    let most = if one.role == Role::Runner { 4.4 } else { 3.2 };
+                    assert!(moved < most, "{moved:.1} m/s: {one:?}");
                 }
             }
         });
@@ -872,6 +1038,99 @@ mod tests {
             }
         }
         assert!(scared > 0);
+    }
+
+    #[test]
+    fn people_walk_around_a_car_left_on_the_sidewalk() {
+        let mut people = People::new(&street(None), CrowdSettings::default());
+        let car = Body {
+            at: [20.0, 0.15, -8.0],
+            heading: [0.96, 0.28],
+            speed: 0.0,
+        };
+        let mut before: HashMap<u32, PersonView> = HashMap::new();
+        let mut passed = std::collections::HashSet::new();
+        let (mut steps, mut slides) = (0, 0);
+        for k in 0..60 * 90 {
+            people.update(1.0 / 60.0, f64::from(k) / 60.0, &car, &[], &[]);
+            for one in people.people() {
+                let to = [one.at[0] - car.at[0], one.at[2] - car.at[2]];
+                let along = dot(to, car.heading);
+                let across = dot(to, right(car.heading));
+                if k > 120 {
+                    let inside = along.abs() < 2.0 && across.abs() < 0.8;
+                    assert!(!inside, "{one:?} is in the car");
+                }
+                if let Some(old) = before.insert(one.id, one)
+                    && k > 120
+                {
+                    let moved = distance(old.at, one.at) * 60.0;
+                    // Turning back at the end of the street is another matter.
+                    let still = one.speed < 0.5 || one.at[0].abs() > 90.0;
+                    assert!(moved < 4.4, "{moved:.1} m/s: {one:?}");
+                    steps += 1;
+                    slides += usize::from((moved - one.speed).abs() > 0.9 && !still);
+                    let turned = dot(old.heading, one.heading);
+                    assert!(turned > 0.96, "snaps {turned}: {one:?}");
+                    if (old.at[0] - car.at[0]) * to[0] < 0.0 && one.at[2] < 0.0 {
+                        passed.insert(one.id);
+                    }
+                }
+            }
+        }
+        // The feet take a few frames to stop.
+        assert!(slides * 200 < steps, "{slides} of {steps}");
+        assert!(passed.len() > 12, "only {} got past", passed.len());
+    }
+
+    #[test]
+    fn whoever_runs_from_a_car_really_moves_and_then_walks_back() {
+        let mut people = People::new(&street(None), CrowdSettings::default());
+        run(&mut people, 2.0, &PARKED, |_, _| {});
+        let mut car = Body {
+            at: [-95.0, 0.15, -7.4],
+            heading: [1.0, 0.0],
+            speed: 16.0,
+        };
+        let mut before: HashMap<u32, PersonView> = HashMap::new();
+        let (mut ran, mut in_place) = (0, 0);
+        for k in 0..60 * 11 {
+            car.at[0] += car.speed / 60.0;
+            people.update(1.0 / 60.0, f64::from(k) / 60.0, &car, &[], &[]);
+            for one in people.people() {
+                if let Some(old) = before.insert(one.id, one)
+                    && one.act == Act::Fleeing
+                    && one.speed > 2.0
+                {
+                    let moved = distance(old.at, one.at) * 60.0;
+                    ran += 1;
+                    in_place += usize::from(moved < one.speed * 0.5);
+                    assert!(moved < 12.0, "{moved:.1} m/s: {one:?}");
+                }
+            }
+        }
+        assert!(ran > 200 && in_place * 50 < ran, "{in_place} of {ran}");
+        car.at = PARKED.at;
+        car.speed = 0.0;
+        run(&mut people, 9.0, &car, |_, _| {});
+        let lost = people.people.iter().filter(|p| p.free).count();
+        assert_eq!(lost, 0, "still off their line");
+    }
+
+    #[test]
+    fn dogs_keep_close_to_their_owners() {
+        let mut people = People::new(&street(None), CrowdSettings::default());
+        let mut dogs = 0;
+        run(&mut people, 60.0, &PARKED, |p, _| {
+            for one in p.people() {
+                if let Some(dog) = one.dog {
+                    dogs += 1;
+                    let far = distance(dog.at, one.at);
+                    assert!((0.25..1.5).contains(&far), "{far}: {one:?}");
+                }
+            }
+        });
+        assert!(dogs > 1000, "{dogs}");
     }
 
     #[test]

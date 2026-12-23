@@ -196,7 +196,7 @@ const CYCLE_HALF_M: f64 = 1.25;
 /// The mapped cycle lanes.
 #[derive(Debug, Default)]
 pub struct CycleLanes {
-    lines: Vec<Vec<P2>>,
+    pub lines: Vec<Vec<P2>>,
 }
 
 impl CycleLanes {

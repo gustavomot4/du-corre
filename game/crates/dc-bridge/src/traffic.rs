@@ -11,11 +11,11 @@ use std::sync::mpsc::{Receiver, channel};
 use std::thread::JoinHandle;
 
 use dc_traffic::{
-    Body, CarView, CrowdSettings, Doing, KINDS, Light, PATROL, People, Places, Pose, Settings,
-    Spots, Traffic, Verdict, Wreck,
+    Body, CarView, CrowdSettings, Doing, KINDS, Light, PATROL, People, Places, Pose, Riders,
+    Settings, Spots, Traffic, Verdict, Wreck,
 };
 use dc_world::signals::small_hours;
-use dc_world::{Block, Manifest, StreetGraph, WalkMap};
+use dc_world::{Block, LifeMap, Manifest, Source, Spot, StreetGraph, WalkMap};
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::node::PhysicsInterpolationMode;
 use godot::classes::rigid_body_3d::FreezeMode;
@@ -105,7 +105,10 @@ struct Streets {
     traffic: Traffic,
     spots: Spots,
     /// Until there is something to draw them with.
-    people: Option<People>,
+    /// Until they are drawn.
+    afoot: Option<(People, Riders)>,
+    sources: Vec<Source>,
+    shown: Vec<Spot>,
 }
 
 /// One car as it will be drawn.
@@ -133,6 +136,12 @@ pub struct DcTraffic {
     /// Whoever walks; without it the sidewalks stay empty.
     #[export]
     person_mesh: Option<Gd<Mesh>>,
+    /// Under those who ride along the avenue.
+    #[export]
+    bicycle_mesh: Option<Gd<Mesh>>,
+    /// The dog of those who walk one, `dog_mesh.gd`.
+    #[var]
+    dog_mesh: Option<Gd<Mesh>>,
     /// Never more people than this.
     #[export]
     #[init(val = 240)]
@@ -203,7 +212,7 @@ impl INode3D for DcTraffic {
             let cars = streets.traffic.cars().collect();
             let mut loose = sliding(&self.solids);
             loose.extend(&sirens);
-            crowd.people.set_hour(self.hour);
+            crowd.set_hour(self.hour, self.lights_on);
             crowd.update(delta as f32, clock, &around, &loose, cars);
             let afoot = crowd.people.people().filter(|p| p.crossing);
             streets.traffic.watch_out_for(afoot.map(|p| p.at));
@@ -311,7 +320,7 @@ impl DcTraffic {
             streets.traffic.clear();
         }
         if let Some(crowd) = &mut self.crowd {
-            crowd.people.clear();
+            crowd.clear();
         }
         for solid in &mut self.solids {
             solid.release();
@@ -446,6 +455,47 @@ impl DcTraffic {
         noses.iter().map(|(_, at)| *at).collect()
     }
 
+    /// Where music comes from: `position`, `heading`, `tune` in the order of
+    /// `dc_world::Tune`, `indoors`, and `when`: 0 always, 1 by day, 2 at night.
+    #[func]
+    fn sources(&self) -> Array<VarDictionary> {
+        let sources = self.streets.iter().flat_map(|s| &s.sources);
+        sources
+            .map(|source| {
+                let [hx, hz] = source.spot.heading;
+                vdict! {
+                    "position" => vector(source.spot.at),
+                    "heading" => Vector3::new(hx, 0.0, hz),
+                    "tune" => source.tune as i32,
+                    "when" => source.when as i32,
+                    "indoors" => source.indoors,
+                }
+            })
+            .collect()
+    }
+
+    /// The places of the cars brought to the meeting point, -Z ahead.
+    #[func]
+    fn shown_cars(&self) -> Array<Transform3D> {
+        let spots = self.streets.iter().flat_map(|s| &s.shown);
+        spots
+            .map(|spot| {
+                let [hx, hz] = spot.heading;
+                let basis = Basis::looking_at(Vector3::new(hx, 0.0, hz));
+                Transform3D::new(basis, vector(spot.at))
+            })
+            .collect()
+    }
+
+    /// Whoever rides a bicycle near the player: `position` and `speed`.
+    #[func]
+    fn riders(&self) -> Array<VarDictionary> {
+        let riders = self.crowd.iter().flat_map(|c| c.riders.riders());
+        riders
+            .map(|r| vdict! { "position" => vector(r.at), "speed" => r.speed })
+            .collect()
+    }
+
     /// The people around: `{position: Vector3, speed: float, doing: String,
     /// crossing: bool}`, in no order.
     #[func]
@@ -574,10 +624,13 @@ impl DcTraffic {
             self.base_mut().add_child(&node);
             self.drawers.push(many);
         }
-        let people = self.streets.as_mut().and_then(|s| s.people.take());
-        if let (Some(people), Some(mesh)) = (people, self.person_mesh.clone()) {
-            let (crowd, node) = Crowd::new(people, &mesh);
-            self.base_mut().add_child(&node);
+        let afoot = self.streets.as_mut().and_then(|s| s.afoot.take());
+        if let (Some((people, riders)), Some(mesh)) = (afoot, self.person_mesh.clone()) {
+            let (bicycle, dog) = (self.bicycle_mesh.clone(), self.dog_mesh.clone());
+            let (crowd, nodes) = Crowd::new(people, riders, &mesh, bicycle.as_ref(), dog.as_ref());
+            for node in nodes {
+                self.base_mut().add_child(&node);
+            }
             self.crowd = Some(crowd);
         }
         self.shapes = KINDS
@@ -1110,11 +1163,17 @@ fn read_streets(
     // Without it there are only cars.
     let walks = read("walks.bin").unwrap_or_default();
     let walks = WalkMap::decode(&walks).unwrap_or_default();
+    let life = LifeMap::decode(&read("life.bin").unwrap_or_default()).unwrap_or_default();
     places.lively.clone_from(&walks.lively);
     Ok(Streets {
         traffic: Traffic::new(&graph, &lights, settings).with_places(&places),
         spots: Spots::build(&graph, share),
-        people: Some(People::new(&walks, crowd)),
+        afoot: Some((
+            People::new(&walks, crowd).with_life(&life),
+            Riders::new(&life, crowd.seed),
+        )),
+        sources: life.sources,
+        shown: life.shown,
     })
 }
 

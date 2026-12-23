@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use dc_world::{Block, Manifest, StreetGraph, Surface, WalkMap};
+use dc_world::{Block, BlockId, LifeMap, Manifest, StreetGraph, Surface, WalkMap};
 use rayon::prelude::*;
 
 use crate::buildings::{self, Buildings, Tally};
@@ -16,10 +16,11 @@ use crate::markings::Plan;
 use crate::mesh::BlockBuilder;
 use crate::osm::{Area, Osm};
 use crate::paving::{CycleLanes, Paving};
+use crate::station::Station;
 use crate::streets::Network;
 use crate::terrain::Terrain;
 use crate::yards::Yards;
-use crate::{dem, far, graph, ground, markings, props, trench, walks};
+use crate::{dem, far, graph, ground, life, markings, props, trench, walks};
 
 /// Middle of Avenida Paulista, by MASP.
 pub const ORIGIN: (f64, f64) = (-23.5614, -46.6559);
@@ -41,6 +42,7 @@ pub struct World {
     pub manifest: Manifest,
     pub streets: StreetGraph,
     pub walks: WalkMap,
+    pub life: LifeMap,
     pub full: Vec<Block>,
     pub far: Vec<Block>,
     pub notes: Notes,
@@ -178,8 +180,13 @@ fn assemble(
     });
     houses.add(kiosks);
     let by_block = houses.by_block();
+    let station = Station::find(osm, &terrain).map(|s| {
+        let [x, z] = s.middle();
+        (BlockId::containing(x as f32, z as f32), s)
+    });
+    let (at, station) = station.unzip();
     clock.lap("buildings");
-    let yards = Yards::build(&parts, region, &net, &houses, &decks, osm);
+    let yards = Yards::build(&parts, region, &net, &houses, &decks, osm, station.as_ref());
     yards.plant(&mut parts);
     clock.lap("yards");
 
@@ -195,9 +202,11 @@ fn assemble(
         lanes: &lanes,
         yards: &yards,
     };
-    let (props, wires) = props::place(&scene);
+    let (mut props, wires) = props::place(&scene, station.as_ref());
     clock.lap("crossings and props");
-    let walks = walks::build(&scene, &partition.road, &props);
+    let life = life::build(&scene, station.as_ref(), &mut props);
+    clock.lap("who stays in the streets");
+    let walks = walks::build(&scene, &partition.road, &props, &life);
     clock.lap("walks");
 
     let blocks: Vec<_> = region.blocks().collect();
@@ -222,6 +231,10 @@ fn assemble(
                 houses.emit(*i, &net, &terrain, &mut full);
             }
             yards.emit(*id, &terrain, &mut full);
+            let station = station.as_ref().filter(|_| at == Some(*id));
+            if let Some(station) = station {
+                station.emit(&terrain, true, &mut full);
+            }
             wires.emit(*id, &mut full);
             markings::paint(
                 &mut full,
@@ -250,6 +263,9 @@ fn assemble(
             }
             for i in mine {
                 houses.emit_far(*i, &net, &terrain, &mut distant);
+            }
+            if let Some(station) = station {
+                station.emit(&terrain, false, &mut distant);
             }
             (full.finish(), distant.finish())
         })
@@ -280,6 +296,7 @@ fn assemble(
         },
         streets,
         walks,
+        life,
         full,
         far,
         notes: Notes {
@@ -334,6 +351,7 @@ pub fn files(world: &World) -> Result<Vec<(String, Vec<u8>)>> {
         ),
         ("streets.bin".to_owned(), world.streets.encode()),
         ("walks.bin".to_owned(), world.walks.encode()),
+        ("life.bin".to_owned(), world.life.encode()),
     ];
     for (folder, blocks) in [("blocks", &world.full), ("far", &world.far)] {
         let bytes: Vec<_> = blocks

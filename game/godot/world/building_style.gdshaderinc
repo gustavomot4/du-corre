@@ -11,9 +11,9 @@ const int PAINTED = 6;
 const int GALLERY = 7;
 const int LANDMARK = 8;
 
-/// One name in the picture made by shop_signs.gd, two columns of 20 rows. The last
+/// One name in the picture made by shop_signs.gd, two columns of 46 rows. The last
 /// two rows are the tags of the walls.
-const vec2 SIGN_CELL = vec2(0.5, 0.05);
+const vec2 SIGN_CELL = vec2(0.5, 1.0 / 46.0);
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);

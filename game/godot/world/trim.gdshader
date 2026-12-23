@@ -203,15 +203,15 @@ void fragment() {
 		shine = 0.45;
 	} else if (part == SIGN) {
 		// UV goes from 0 to 1 over a board whose name is in `detail`.
-		const vec3 BOARDS[8] = {vec3(0.050, 0.022, 0.012), vec3(0.400, 0.012, 0.010), vec3(0.012, 0.030, 0.110), vec3(0.010, 0.050, 0.190), vec3(0.020, 0.008, 0.016), vec3(0.008, 0.014, 0.022), vec3(0.022, 0.012, 0.006), vec3(0.008, 0.018, 0.010)};
-		const vec3 LETTERS[8] = {vec3(1.0, 0.62, 0.20), vec3(1.0, 0.62, 0.04), vec3(0.85, 0.92, 1.0), vec3(0.92, 0.95, 1.0), vec3(1.0, 0.10, 0.48), vec3(0.10, 0.78, 1.0), vec3(1.0, 0.45, 0.06), vec3(0.15, 1.0, 0.38)};
-		int colors = kind % 8;
+		const vec3 BOARDS[9] = {vec3(0.050, 0.022, 0.012), vec3(0.400, 0.012, 0.010), vec3(0.012, 0.030, 0.110), vec3(0.010, 0.050, 0.190), vec3(0.020, 0.008, 0.016), vec3(0.008, 0.014, 0.022), vec3(0.022, 0.012, 0.006), vec3(0.008, 0.018, 0.010), vec3(0.520, 0.125, 0.008)};
+		const vec3 LETTERS[9] = {vec3(1.0, 0.62, 0.20), vec3(1.0, 0.62, 0.04), vec3(0.85, 0.92, 1.0), vec3(0.92, 0.95, 1.0), vec3(1.0, 0.10, 0.48), vec3(0.10, 0.78, 1.0), vec3(1.0, 0.45, 0.06), vec3(0.15, 1.0, 0.38), vec3(1.0, 0.95, 0.86)};
+		int colors = kind % 9;
 		vec2 cell = vec2(float(detail % 2), float(detail / 2));
 		vec2 ink = texture(sign_map, (cell + vec2(clamp(m.x, 0.004, 0.996), 1.0 - clamp(m.y, 0.02, 0.98))) * SIGN_CELL).rg;
 		float marks = max(ink.r, ink.g * 0.5);
 		vec3 board = BOARDS[colors];
 		tone = mix(board, LETTERS[colors] * 0.6, marks);
-		glow = (board * 0.9 + LETTERS[colors] * marks * (colors > 3 ? 2.6 : 1.7)) * mix(0.12, 1.0, night);
+		glow = (board * 0.9 + LETTERS[colors] * marks * (colors > 3 && colors < 8 ? 2.6 : 1.7)) * mix(0.12, 1.0, night);
 		shine = 0.4;
 	} else if (part == CLOCK) {
 		tone = vec3(0.012, 0.012, 0.014);

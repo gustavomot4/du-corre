@@ -212,7 +212,8 @@ fn the_same_input_gives_the_same_bytes() {
         build::files(&WORLD).unwrap(),
         build::files(&make()).unwrap(),
     );
-    assert_eq!(a.len(), 3 + 2 * 4);
+    // The index, the streets, the walks, who stays, and two files a block.
+    assert_eq!(a.len(), 4 + 2 * 4);
     assert!(a == b);
 }
 

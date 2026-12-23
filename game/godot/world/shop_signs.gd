@@ -8,47 +8,100 @@ signal drawn(texture: Texture2D)
 const Vao := preload("res://shared/ui/vao.gd")
 ## Cells of 8:1, two columns; the last TAG_ROWS rows hold square tags instead.
 const COLUMNS := 2
-const ROWS := 20
+const ROWS := 46
 const TAG_ROWS := 2
 const CELL := Vector2(1024, 128)
 const NAMES := [
-	"PADARIA FLOR DO IPÊ",
+	"PADARIA PÃO DURO",
 	"LANCHES DO TICO",
-	"FARMÁCIA BOA HORA",
-	"CHAVEIRO 24 HORAS",
-	"PASTELARIA DA FEIRA",
-	"SEBO TRAÇA FELIZ",
-	"BAR DO NONÔ",
-	"ÓTICA BEM VISTA",
-	"AUTOPEÇAS PISTÃO",
-	"CABELEIREIRO NAVALHA",
-	"LOTÉRICA DO TREVO",
-	"MERCADINHO 3 PRIMOS",
-	"SAPATARIA PASSO FIRME",
-	"LAVANDERIA ESPUMA",
-	"CANTINA DA ZITA",
-	"LIVRARIA PÁGINA UM",
-	"CAFÉ COADO",
-	"DISCOS AGULHA",
-	"HOTEL MIRANTE",
-	"ESTACIONAMENTO 24H",
-	"PAPELARIA LÁPIS & CIA",
-	"DOCERIA DA PRAÇA",
-	"ACADEMIA FERRO BRUTO",
-	"TATUAGEM TRAÇO FINO",
-	"PIZZARIA FORNO ACESO",
-	"RELOJOARIA PONTEIRO",
-	"FLORES DA ALAMEDA",
-	"GALERIA DO VÃO",
-	# From here on each has its place: landmarks.rs, and the bars of the night.
-	"BANCO IPÊ",
+	"FARMÁCIA SANTO REMÉDIO",
+	"CHAVEIRO MÃO LEVE",
+	"PASTELARIA PASTEL DE VENTO",
+	"SEBO NAS CANELAS",
+	"RESTAURANTE COMI E SAÍ",
+	"ÓTICA OLHO GORDO",
+	"AUTOPEÇAS PARAFUSO SOLTO",
+	"CABELEIREIRO CORTA ESSA",
+	"LOTÉRICA QUASE DEU",
+	"MERCADINHO FIADO SÓ AMANHÃ",
+	"SAPATARIA PÉ NA JACA",
+	"LAVANDERIA ROUPA SUJA",
+	"CANTINA MASSA DEMAIS",
+	"LIVRARIA CONTO DO VIGÁRIO",
+	"CAFÉ COM FOFOCA",
+	"DISCOS VIRA O LADO",
+	"HOTEL ENTRA E SAI",
+	"ESTACIONAMENTO CABE MAIS UM",
+	"PAPELARIA PAPEL DE TROUXA",
+	"DOCERIA ADEUS DIETA",
+	"ACADEMIA SEGUNDA EU COMEÇO",
+	"TATUAGEM NOME DA EX",
+	"PIZZARIA ACABOU EM PIZZA",
+	"RELOJOARIA TÔ ATRASADO",
+	"FLORICULTURA FIZ BESTEIRA",
+	"GALERIA ATÉ EU FAÇO",
+	# Each of these ten has its place: landmarks.rs, station.rs, and three bars.
+	"BANCO EU JURO",
 	"TICO MIL",
 	"RÁDIO E TV GAROA",
 	"METRÔ",
-	"BANCA DO ZECA",
-	"BOTECO 1999",
-	"KARAOKÊ NEON",
-	"INFERNINHO",
+	"BANCA NOTÍCIA VELHA",
+	"BOTECO SÓ MAIS UMA",
+	"KARAOKÊ DESAFINADOS",
+	"INFERNINHO DA VOVÓ",
+	"POSTO CARAMELO",
+	"CONVENIÊNCIA 24 E POUCO",
+	# More shops, whose trades are in facade.gdshader.
+	"AÇOUGUE BOI NA LINHA",
+	"PEIXARIA HISTÓRIA DE PESCADOR",
+	"PET SHOP BOM PRA CACHORRO",
+	"BORRACHARIA TÔ MURCHO",
+	"ELÉTRICA CHOQUE DE REALIDADE",
+	"COLCHÕES SÓ MAIS 5 MINUTINHOS",
+	"COSTUREIRA SAIA JUSTA",
+	"DENTISTA BOCA ABERTA",
+	"DEPILAÇÃO AI AI AI",
+	"DESPACHANTE JEITINHO",
+	"VIDRAÇARIA NÃO FUI EU",
+	"CELULAR CAIU NA PRIVADA",
+	"BRECHÓ JÁ FOI DE ALGUÉM",
+	"LINGERIE LIGA PRA MIM",
+	"MÓVEIS PÉ QUEBRADO",
+	"ADVOCACIA FOI SEM QUERER",
+	"IMOBILIÁRIA CHAVE DE CADEIA",
+	"CONTABILIDADE CAIXA DOIS",
+	"AUTOESCOLA SAI DA FRENTE",
+	"TUDO POR 1,99 QUASE TUDO",
+	"LAN HOUSE CAIU A NET",
+	"SORVETERIA ENTREI NUMA FRIA",
+	"BARBEARIA DE BIGODE EM PÉ",
+	"TRAGO A PESSOA AMADA",
+	"CHURROS RECHEIO DUPLO",
+	"SALGADOS COXA GROSSA",
+	"FUNILARIA BATEU GAMOU",
+	"TEMPEROS PIMENTA NO DOS OUTROS",
+	"PERUCAS PERDI A CABEÇA",
+	"COLCHOARIA DORMIU NO PONTO",
+	"FERRAGENS ENTROU PELO CANO",
+	"ANTIQUÁRIO DA SOGRA",
+	# And more bars.
+	"BAR O ESCRITÓRIO",
+	"BAR REUNIÃO ATÉ TARDE",
+	"BAR DO JÁ TÔ INDO",
+	"AMANHÃ EU PARO",
+	"CHOPERIA COLARINHO BRANCO",
+	"CACHAÇARIA ÁGUA BENTA",
+	"ESPETINHO MIAU",
+	"CERVEJARIA LOIRA GELADA",
+	"FORRÓ COXA COM COXA",
+	"PAGODE LAIÁ LAIÁ",
+	"CLUBE PULA A CERCA",
+	"BOATE NÃO LEMBRO",
+	"SINUCA TACO TORTO",
+	"KARAOKÊ MEU VIZINHO ODEIA",
+	"BAR SEM SINAL",
+	"ROCK BAR HEIN",
+	"PIZZARIA A SAIDEIRA",
 ]
 
 var _canvas := Node2D.new()
@@ -124,12 +177,14 @@ func _draw_sign(index: int, cell: Rect2) -> void:
 
 
 # Straight, tall and narrow, the way São Paulo's walls are written on. The
-# strokes are random and spell nothing.
+# strokes are random and spell nothing. None of them may look like a bolt, and no
+# two in a row are the same: side by side they would draw a hateful sign.
 func _draw_tag(index: int, cell: Rect2) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 900 + index * 17
 	var count := rng.randi_range(4, 6)
 	var step := (cell.size.x - 40.0) / count
+	var shape := index
 	for i in count:
 		var left := cell.position.x + 22.0 + i * step
 		var right := left + step * 0.66
@@ -138,12 +193,19 @@ func _draw_tag(index: int, cell: Rect2) -> void:
 		var mid := lerpf(top, low, rng.randf_range(0.35, 0.65))
 		var strokes: Array = [
 			[Vector2(left, low), Vector2(left, top), Vector2(right, mid), Vector2(right, low)],
-			[Vector2(right, top), Vector2(left, mid), Vector2(right, mid), Vector2(left, low)],
+			[Vector2(right, top), Vector2(left, top), Vector2(left, low), Vector2(right, low)],
 			[Vector2(left, top), Vector2(left, low), Vector2(right, low - 18), Vector2(right, top)],
 			[Vector2(left, low), Vector2((left + right) * 0.5, top), Vector2(right, low)],
-			[Vector2(left, top), Vector2(right, top), Vector2(left, low), Vector2(right, low)],
+			[
+				Vector2(left, low),
+				Vector2(left, top),
+				Vector2(right, top),
+				Vector2(right, mid),
+				Vector2(left, mid)
+			],
 		]
-		var line: Array = strokes[rng.randi() % strokes.size()]
+		shape = (shape + rng.randi_range(1, strokes.size() - 1)) % strokes.size()
+		var line: Array = strokes[shape]
 		_canvas.draw_polyline(PackedVector2Array(line), Color.RED, 9.0, true)
 		if rng.randf() < 0.5:
 			_canvas.draw_line(Vector2(left, mid), Vector2(right, mid - 14), Color.RED, 8.0, true)
