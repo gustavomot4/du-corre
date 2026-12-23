@@ -1,0 +1,124 @@
+# Beat fino, do Espírito Santo: boca, lata e metal correndo, com quase nada de grave.
+title = "Fininho de Vitória"
+artist = "DJ Agulha"
+moods = ["party"]
+bpm = 145
+seed = 306
+form = ["intro", "beat", "beat2", "fall", "beat3", "beat4", "fall", "beat2", "beat4", "outro"]
+drop_bar = 4
+
+[finish]
+echo_steps = 2
+echo_back = 0.25
+room_s = 0.8
+drive = 1.2
+
+[track.kick]
+voice = "kick"
+gain = 0.76
+shape = { tune_hz = 58, body_s = 0.09, push_s = 0.06, click = 0.8 }
+riff.main = "X..X..X...X..X.. X..X..X...X.X.x."
+riff.one = "X..............."
+
+[track.mouth]
+voice = "mouth"
+gain = 0.69
+room = 0.08
+echo = 0.04
+riff.main = "x..hx.h.x..hx.hh"
+riff.dense = "x.hhx.h.xh.hx.hh x.hhx.h.xhxhxhhh"
+
+[track.tin]
+voice = "tin"
+gain = 0.44
+pan = 0.25
+room = 0.08
+shape = { low_hz = 900, high_hz = 1500, ring_s = 0.035 }
+riff.main = "x.xh..x.x.xh.hx."
+riff.dense = "xhx.xhx.xh.xhxhh"
+
+[track.metal]
+voice = "cowbell"
+gain = 0.36
+pan = -0.2
+echo = 0.15
+room = 0.08
+duck = 0.2
+shape = { ring_s = 0.045, tone_hz = 4200 }
+riff.main = "G5! . G5 . Bb5! . G5 G5 . G5! . C6 . Bb5! G5 . | G5! . G5 . Bb5! . G5 G5 . F5! . G5 . D6! C6 Bb5"
+
+[track.needle]
+voice = "whistle"
+gain = 0.16
+duck = 0.2
+echo = 0.25
+room = 0.12
+shape = { drive = 1.3, breath = 0.02 }
+riff.main = "G6! .:2 G6 .:2 Bb6! .:2 G6 .:2 F6! . G6 ."
+
+[track.snap]
+voice = "clap"
+gain = 1.94
+room = 0.12
+shape = { clap = 1.0, snare = 0.2 }
+riff.main = "...X..X....X..X."
+riff.roll = "...X..X.x.xXrrrr"
+
+[track.hat]
+voice = "hat"
+gain = 0.65
+shape = { tone_hz = 9500 }
+riff.main = "orotororotorotor"
+
+[track.bass]
+voice = "bass"
+gain = 0.60
+duck = 0.4
+shape = { fall_s = 0.04, ring_s = 0.12 }
+riff.main = "G2!:1 .:5 G2:1 .:3 Bb2:1 .:2 F2:1 .:2"
+
+[track.riser]
+voice = "riser"
+gain = 0.28
+room = 0.2
+riff.main = "G3:16"
+
+[track.crash]
+voice = "crash"
+gain = 0.52
+room = 0.2
+riff.main = "x............... ................ ................ ................"
+
+[part.intro]
+bars = 4
+play = { mouth = "main", tin = "main" }
+end = { snap = "roll", riser = "main" }
+
+[part.beat]
+bars = 8
+play = { kick = "main", mouth = "main", tin = "main", snap = "main", needle = "main" }
+end = { snap = "roll" }
+
+[part.beat2]
+bars = 8
+play = { kick = "main", mouth = "main", tin = "main", snap = "main", metal = "main", hat = "main", bass = "main", crash = "main" }
+end = { snap = "roll" }
+
+[part.fall]
+bars = 4
+play = { mouth = "main", needle = "main", kick = "one" }
+end = { snap = "roll", riser = "main" }
+
+[part.beat3]
+bars = 8
+play = { kick = "main", snap = "main", metal = "main", bass = "main", crash = "main", mouth = "dense", tin = "dense" }
+end = { snap = "roll" }
+
+[part.beat4]
+bars = 8
+play = { kick = "main", snap = "main", metal = "main", hat = "main", bass = "main", needle = "main", mouth = "dense", tin = "dense" }
+end = { snap = "roll" }
+
+[part.outro]
+bars = 4
+play = { mouth = "main", tin = "main" }

@@ -1,0 +1,135 @@
+# Beat bolha, da Baixada: a melodia é feita de bolhas estourando em cima de quase nada. Lá menor.
+title = "Bolha d'Água"
+artist = "DJ Tampinha"
+moods = ["party"]
+bpm = 138
+seed = 303
+form = ["intro", "beat", "beat2", "fall", "beat3", "beat4", "fall", "beat2", "beat4", "outro"]
+drop_bar = 4
+
+[finish]
+echo_steps = 3
+echo_back = 0.35
+room_s = 1.0
+drive = 1.2
+
+[track.kick]
+voice = "kick"
+gain = 0.94
+shape = { tune_hz = 48, body_s = 0.13, push_s = 0.09 }
+riff.main = "X..x....X..x..X. X..x....X.X...x."
+riff.one = "X..............."
+
+[track.bass]
+voice = "bass"
+gain = 0.72
+duck = 0.6
+shape = { fall_s = 0.05 }
+riff.main = "A1!:2 .:6 A1:2 .:4 C2:2 | A1!:2 .:6 G1:2 .:2 E1:4"
+
+[track.bubble]
+voice = "bubble"
+gain = 0.71
+duck = 0.25
+echo = 0.2
+room = 0.08
+shape = { rise = 1.2, climb_s = 0.045, ring_s = 0.055, wide = 0.45 }
+riff.main = "A4! . A4 C5! . A4 E5!:2 . D5 . C5! . A4 G4:2 | A4! . A4 C5! . E5 G5!:2 . E5 . D5! . C5 A4:2"
+riff.dense = "A4! A4 C5 A4! . E5 A4 C5! . A4 D5 A4! C5 . G4 A4 | A4! A4 C5 A4! . G5 E5 C5! . A4 D5 A4! E5 D5 C5 G4"
+riff.drip = "A5,:4 E5,:4 C6,:6 A5,:2 | G5,:4 E5,:8 D5,:4"
+
+[track.low]
+voice = "bubble"
+gain = 0.74
+duck = 0.3
+room = 0.05
+shape = { rise = 0.7, climb_s = 0.07, ring_s = 0.1, wide = 0.1 }
+riff.main = "A2!:3 A2:3 C3:2 .:3 A2:3 G2:2"
+
+[track.clap]
+voice = "clap"
+gain = 0.77
+room = 0.12
+shape = { clap = 0.7 }
+riff.main = "...X..X....X..X."
+riff.roll = "...X..X.x.xXxxrr"
+
+[track.tin]
+voice = "tin"
+gain = 0.28
+pan = -0.3
+room = 0.1
+riff.main = "x..x.h..x..x.h.h"
+
+[track.hat]
+voice = "hat"
+gain = 0.62
+riff.main = "o,h,o,h,o,h,o,h,"
+
+[track.snap]
+voice = "drum"
+gain = 0.41
+pan = 0.3
+room = 0.2
+shape = { tune_hz = 1900, sweep = 0.02, ring_s = 0.018, stick = 0.8, stick_hz = 2600 }
+riff.main = "....x.......x..."
+
+[track.glass]
+voice = "bell"
+gain = 0.28
+duck = 0.3
+echo = 0.35
+room = 0.3
+shape = { ratio = 3, metal = 0.5, ring_s = 0.3 }
+riff.main = "A5:3 E5:3 C5:10 | G5:3 D5:3 B4:10"
+
+[track.riser]
+voice = "riser"
+gain = 0.39
+room = 0.2
+riff.main = "A3:16"
+
+[track.boom]
+voice = "boom"
+gain = 0.84
+riff.main = "X............... ................ ................ ................"
+
+[track.crash]
+voice = "crash"
+gain = 0.52
+room = 0.2
+riff.main = "x............... ................ ................ ................"
+
+[part.intro]
+bars = 4
+play = { bubble = "drip", snap = "main", glass = "main" }
+end = { clap = "roll", riser = "main" }
+
+[part.beat]
+bars = 8
+play = { kick = "main", bass = "main", bubble = "main", clap = "main", snap = "main", boom = "main" }
+end = { clap = "roll" }
+
+[part.beat2]
+bars = 8
+play = { kick = "main", bass = "main", bubble = "main", low = "main", clap = "main", tin = "main", hat = "main", crash = "main" }
+end = { clap = "roll" }
+
+[part.fall]
+bars = 4
+play = { bubble = "drip", low = "main", kick = "one", snap = "main" }
+end = { clap = "roll", riser = "main" }
+
+[part.beat3]
+bars = 8
+play = { kick = "main", bass = "main", low = "main", clap = "main", tin = "main", boom = "main", crash = "main", bubble = "dense" }
+end = { clap = "roll" }
+
+[part.beat4]
+bars = 8
+play = { kick = "main", bass = "main", low = "main", clap = "main", tin = "main", hat = "main", glass = "main", crash = "main", bubble = "dense" }
+end = { clap = "roll" }
+
+[part.outro]
+bars = 4
+play = { bubble = "drip", low = "main", snap = "main" }

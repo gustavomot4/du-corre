@@ -6,7 +6,7 @@
 
 use std::thread::JoinHandle;
 
-use dc_music::{Mood, Recording, Song};
+use dc_music::{Recording, Song};
 use godot::classes::AudioStreamWav;
 use godot::prelude::*;
 
@@ -33,7 +33,7 @@ impl DcMusic {
                 let moods: PackedStringArray = song
                     .moods
                     .iter()
-                    .map(|mood| GString::from(name(*mood)))
+                    .map(|mood| GString::from(mood.name()))
                     .collect();
                 vdict! {
                     "id" => song.id.as_str(),
@@ -103,14 +103,5 @@ impl Drop for DcMusic {
         if let Some(pending) = self.pending.take() {
             let _ = pending.join();
         }
-    }
-}
-
-const fn name(mood: Mood) -> &'static str {
-    match mood {
-        Mood::Menu => "menu",
-        Mood::Street => "street",
-        Mood::Race => "race",
-        Mood::Chase => "chase",
     }
 }

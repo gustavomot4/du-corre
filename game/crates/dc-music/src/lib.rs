@@ -9,6 +9,7 @@
 //! The drums, the 808, the cowbell and the low brass began as the instruments
 //! Antigravity wrote for the first three songs, kept because the owner liked them.
 
+mod baile;
 mod drums;
 mod effects;
 mod instrument;

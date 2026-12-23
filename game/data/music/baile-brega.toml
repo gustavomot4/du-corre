@@ -1,0 +1,122 @@
+# Brega funk, do Recife: a batida da lata no contratempo e teclado de brega. Lá menor.
+title = "Brega da Lata"
+artist = "DJ Mangue"
+moods = ["party"]
+bpm = 164
+seed = 312
+form = ["intro", "beat", "beat2", "fall", "beat3", "beat4", "fall", "beat2", "beat4", "outro"]
+drop_bar = 4
+
+[finish]
+echo_steps = 4
+echo_back = 0.25
+room_s = 1.2
+drive = 1.2
+
+[track.kick]
+voice = "kick"
+gain = 0.95
+shape = { tune_hz = 50, body_s = 0.15, push_s = 0.1 }
+riff.main = "X.....X.....X... X.....X.....X.x."
+riff.one = "X..............."
+
+[track.tin]
+voice = "tin"
+gain = 0.56
+room = 0.12
+shape = { low_hz = 620, high_hz = 980, ring_s = 0.06 }
+riff.main = "....H.....H..... ....H.....H...x."
+riff.dense = "..x.H..x..H..x.. ..x.H..x..H.x.xh"
+
+[track.snare]
+voice = "clap"
+gain = 1.00
+room = 0.12
+shape = { clap = 0.4 }
+riff.main = "........X......."
+riff.roll = "........X...xxXX"
+
+[track.bass]
+voice = "bass"
+gain = 0.60
+duck = 0.55
+shape = { fall_s = 0.1, slide_s = 0.06 }
+riff.main = "A1!:6 A1:6 A1:4 | F1!:6 F1:6 F1:4 | C2!:6 C2:6 C2:4 | G1!:6 G1:6 ~G#1:4"
+
+[track.keys]
+voice = "stab"
+gain = 1.17
+duck = 0.35
+echo = 0.1
+room = 0.15
+shape = { bright = 1.1, ring_s = 0.12 }
+riff.main = ".:4 A3+C4+E4!:2 .:4 A3+C4+E4:2 .:4 | .:4 F3+A3+C4!:2 .:4 F3+A3+C4:2 .:4 | .:4 G3+C4+E4!:2 .:4 G3+C4+E4:2 .:4 | .:4 G3+B3+D4!:2 .:4 G#3+B3+E4:2 .:4"
+
+[track.lead]
+voice = "lead"
+gain = 0.94
+duck = 0.35
+echo = 0.2
+room = 0.18
+shape = { square = 0.3, cutoff_hz = 2800, wide = 0.01, vibrato = 0.008 }
+riff.main = "E5:4 D5:2 C5:4 A4:2 C5:4 | A4:6 C5:6 F5:4 | E5:4 D5:2 E5:4 G5:2 E5:4 | D5:6 B4:6 G#4:4"
+
+[track.hat]
+voice = "hat"
+gain = 0.78
+riff.main = "o.o.o.o.o.o.o.o."
+riff.dense = "o,oro,o,o,oto,o,"
+
+[track.bubble]
+voice = "bubble"
+gain = 0.58
+duck = 0.3
+echo = 0.15
+shape = { rise = 0.9 }
+riff.main = "A4!:2 .:2 C5:2 .:4 E5!:2 .:2 D5:2"
+
+[track.riser]
+voice = "riser"
+gain = 0.35
+room = 0.2
+riff.main = "A3:16"
+
+[track.crash]
+voice = "crash"
+gain = 0.54
+room = 0.2
+riff.main = "x............... ................ ................ ................"
+
+[part.intro]
+bars = 4
+play = { tin = "main", lead = "main" }
+end = { snare = "roll", riser = "main" }
+
+[part.beat]
+bars = 8
+play = { kick = "main", tin = "main", snare = "main", bass = "main", keys = "main", hat = "main" }
+end = { snare = "roll" }
+
+[part.beat2]
+bars = 8
+play = { kick = "main", tin = "main", snare = "main", bass = "main", keys = "main", lead = "main", crash = "main", hat = "dense" }
+end = { snare = "roll" }
+
+[part.fall]
+bars = 4
+play = { keys = "main", bubble = "main", kick = "one" }
+end = { snare = "roll", riser = "main" }
+
+[part.beat3]
+bars = 8
+play = { kick = "main", snare = "main", bass = "main", bubble = "main", crash = "main", tin = "dense", hat = "dense" }
+end = { snare = "roll" }
+
+[part.beat4]
+bars = 8
+play = { kick = "main", snare = "main", bass = "main", keys = "main", lead = "main", bubble = "main", tin = "dense", hat = "dense" }
+end = { snare = "roll" }
+
+[part.outro]
+bars = 4
+play = { tin = "main", keys = "main", kick = "main" }

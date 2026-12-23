@@ -1,0 +1,135 @@
+# Bruxaria: o lado escuro do mandelão. Coro, caixinha de música, trítono e tudo estourado. Mi com quinta diminuta.
+title = "Bruxaria da Meia-Noite"
+artist = "DJ Vela Preta"
+moods = ["party", "chase"]
+bpm = 142
+seed = 305
+form = ["intro", "beat", "beat2", "fall", "beat3", "beat4", "fall", "beat2", "beat4", "outro"]
+drop_bar = 4
+
+[finish]
+echo_back = 0.38
+room_s = 2.0
+drive = 1.9
+
+[track.kick]
+voice = "kick"
+gain = 0.88
+shape = { tune_hz = 44, body_s = 0.18, push_s = 0.13, click = 0.6 }
+riff.main = "X..X..X.X..X.... X..X..X.X..X.xx."
+riff.one = "X..............."
+
+[track.bass]
+voice = "bass"
+gain = 0.81
+duck = 0.62
+shape = { dirt = 0.5, grit = 0.6 }
+riff.main = "E1!:3 E1:3 F1:2 E1!:3 Bb1:3 A1:2 | E1!:3 E1:3 F1:2 E1!:3 G1:3 F1:2"
+
+[track.choir]
+voice = "pad"
+gain = 0.41
+duck = 0.5
+room = 0.45
+shape = { choir = 1.0, rise_s = 0.2 }
+riff.main = "E3+B3+E4:32 F3+C4+F4:16 E3+Bb3+E4:16"
+riff.hits = "E3+Bb3+E4:3 .:5 F3+C4+F4:3 .:5 E3+Bb3+E4:3 .:13"
+
+[track.box]
+voice = "bell"
+gain = 0.27
+duck = 0.25
+echo = 0.35
+room = 0.35
+shape = { ratio = 4, metal = 0.35, ring_s = 0.35 }
+riff.main = "E5:2 G5:2 Bb5:2 G5:2 F5:2 E5:2 Bb4:4 | E5:2 G5:2 Bb5:2 C6:2 Bb5:4 .:4"
+
+[track.scream]
+voice = "whistle"
+gain = 0.14
+duck = 0.35
+echo = 0.2
+room = 0.2
+shape = { drive = 2.6, breath = 0.2, dive = -0.25, dive_s = 0.06 }
+riff.main = "E6!:3 .:3 Bb6!:2 .:3 A6!:3 F6:2 | E6!:3 .:3 F6!:2 .:8"
+
+[track.organ]
+voice = "lead"
+gain = 0.45
+duck = 0.5
+echo = 0.15
+room = 0.2
+shape = { square = 0.7, scream = 0.5, cutoff_hz = 1900, wide = 0.012 }
+riff.main = "E4! . E4 . E4! . F4 . E4! . Bb4 . A4! . F4 . | E4! . E4 . E4! . F4 . G4! . F4 . E4:2 .:2"
+
+[track.clap]
+voice = "clap"
+gain = 0.77
+room = 0.18
+shape = { clap = 0.5 }
+riff.main = "...X..X....X..X."
+riff.roll = "...X..X.xxxxrrtt"
+
+[track.hat]
+voice = "hat"
+gain = 0.59
+riff.main = "o,h,o,h,o,hro,h,"
+
+[track.siren]
+voice = "siren"
+gain = 0.14
+echo = 0.3
+room = 0.4
+shape = { rate_hz = 0.4, reach = 0.5 }
+riff.main = "B4,:16 B4,:16 .:16 .:16"
+
+[track.riser]
+voice = "riser"
+gain = 0.28
+room = 0.2
+riff.main = "E3:16"
+
+[track.boom]
+voice = "boom"
+gain = 0.92
+riff.main = "X............... ................ ................ ................"
+
+[track.crash]
+voice = "crash"
+gain = 0.49
+room = 0.2
+riff.main = "x............... ................ ................ ................"
+
+[part.intro]
+bars = 4
+play = { box = "main", choir = "main", boom = "main", siren = "main" }
+end = { clap = "roll", riser = "main" }
+
+[part.beat]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", organ = "main", boom = "main" }
+end = { clap = "roll" }
+
+[part.beat2]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", organ = "main", hat = "main", scream = "main", crash = "main", choir = "hits" }
+end = { clap = "roll" }
+
+[part.fall]
+bars = 4
+play = { box = "main", choir = "main", siren = "main", kick = "one" }
+end = { clap = "roll", riser = "main" }
+
+[part.beat3]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", hat = "main", box = "main", boom = "main", crash = "main" }
+end = { clap = "roll" }
+
+[part.beat4]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", hat = "main", box = "main", scream = "main", organ = "main", choir = "main", crash = "main" }
+end = { clap = "roll" }
+
+[part.outro]
+bars = 4
+play = { box = "main", choir = "main", kick = "one" }

@@ -21,8 +21,10 @@ const LAYERS := ["place", "race", "chase"]
 ## The first song heard when the game opens.
 const THEME := "du-corre"
 ## How loud each moment is next to the engine, and how fast it takes over, s.
-const GAINS := {"menu": 1.5, "street": 0.9, "race": 1.15, "chase": 1.2}
-const FADES := {"menu": 1.2, "street": 2.4, "race": 0.5, "chase": 0.25}
+const GAINS := {"menu": 1.5, "street": 0.9, "race": 1.15, "chase": 1.2, "party": 1.15}
+const FADES := {"menu": 1.2, "street": 2.4, "race": 0.5, "chase": 0.25, "party": 0.5}
+## Moments that come without a warning, and always have a song waiting.
+const AHEAD := ["menu", "street", "race", "chase"]
 const SKIP_S := 0.35
 ## The game is paused: the song steps back.
 const PAUSED_GAIN := 0.45
@@ -232,7 +234,7 @@ func _load_ahead() -> void:
 			else:
 				_loading["play"] = true
 		return
-	var order: Array = [_mood] + GAINS.keys()
+	var order: Array = [_mood] + AHEAD
 	for mood_now: String in order:
 		if mood_now.is_empty() or _ready_for.has(mood_now):
 			continue

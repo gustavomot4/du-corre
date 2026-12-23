@@ -1,0 +1,133 @@
+# Beat mandelão, dos fluxos de São Paulo: bumbo estourado, tom de lata e uma nota que não sai da cabeça.
+# Fá frígio.
+title = "Mandelão do Escadão"
+artist = "DJ Ladeira"
+moods = ["party"]
+bpm = 132
+seed = 301
+form = ["intro", "beat", "beat2", "fall", "beat3", "beat4", "fall", "beat3", "beat5", "outro"]
+drop_bar = 4
+
+[finish]
+echo_back = 0.25
+room_s = 0.9
+drive = 1.7
+
+[track.kick]
+voice = "kick"
+gain = 0.97
+shape = { tune_hz = 46, body_s = 0.17, push_s = 0.12, click = 0.7 }
+riff.main = "X.....X.X..X.... X.....X.X..X..x."
+riff.one = "X..............."
+riff.roll = "X.....X.X.X.xxXX"
+
+[track.bass]
+voice = "bass"
+gain = 0.69
+duck = 0.6
+shape = { dirt = 0.35, fall_s = 0.06 }
+riff.main = "F1!:3 .:3 F1:2 F1!:3 F1:3 Gb1:2 | F1!:3 .:3 F1:2 Ab1!:3 Gb1:3 F1:2"
+
+[track.clap]
+voice = "clap"
+gain = 0.80
+room = 0.08
+shape = { clap = 0.4, snare = 1.0 }
+riff.main = "...X..X....X..X."
+riff.roll = "...X..X.xxXxXrrr"
+
+[track.tom]
+voice = "drum"
+gain = 0.43
+room = 0.06
+shape = { tune_hz = 150, sweep = 0.9, ring_s = 0.11, stick = 0.7 }
+riff.main = "x..x..h.x..x.hh."
+riff.dense = "x.xx.xh.x.xx.hhh"
+
+[track.hat]
+voice = "hat"
+gain = 0.76
+riff.main = "..o...o...o...o."
+riff.dense = "o,h,o,h,o,h,orh,"
+
+[track.tone]
+voice = "lead"
+gain = 0.31
+duck = 0.45
+echo = 0.12
+room = 0.06
+shape = { square = 1, scream = 0.55, cutoff_hz = 2400, wide = 0.003, vibrato = 0.0, fall_s = 0.03 }
+riff.main = "F4! F4 . F4! . F4 Gb4!:2 F4! F4 . F4! . Ab4 Gb4!:2 | F4! F4 . F4! . F4 Gb4!:2 C5! . Bb4 . Ab4 . Gb4!:2"
+riff.low = "F3! F3 . F3! . F3 Gb3!:2 F3! F3 . F3! . Ab3 Gb3!:2"
+
+[track.answer]
+voice = "bubble"
+gain = 0.71
+duck = 0.4
+echo = 0.2
+shape = { rise = 0.8, ring_s = 0.05 }
+riff.main = ".:8 F5! . F5 . Ab5!:2 Gb5:2 | .:8 C6! . Bb5 . Ab5:2 F5:2"
+
+[track.stab]
+voice = "stab"
+gain = 1.18
+duck = 0.4
+room = 0.15
+shape = { bright = 1.2, ring_s = 0.14 }
+riff.main = "F3+Ab3+C4:16 .:16 Gb3+Bb3+Db4:16 .:16"
+
+[track.riser]
+voice = "riser"
+gain = 0.33
+room = 0.2
+riff.main = "F3:16"
+
+[track.boom]
+voice = "boom"
+gain = 0.98
+riff.main = "X............... ................ ................ ................"
+
+[track.crash]
+voice = "crash"
+gain = 0.52
+room = 0.2
+riff.main = "x............... ................ ................ ................"
+
+[part.intro]
+bars = 4
+play = { tone = "low", clap = "main", boom = "main" }
+end = { clap = "roll", riser = "main" }
+
+[part.beat]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", tom = "main", tone = "main", boom = "main" }
+end = { clap = "roll" }
+
+[part.beat2]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", tom = "main", tone = "main", hat = "main", answer = "main", crash = "main" }
+end = { clap = "roll", kick = "roll" }
+
+[part.fall]
+bars = 4
+play = { tone = "low", kick = "one", answer = "main", stab = "main" }
+end = { clap = "roll", riser = "main", kick = "-" }
+
+[part.beat3]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", stab = "main", hat = "main", boom = "main", crash = "main", tom = "dense", tone = "low" }
+end = { clap = "roll" }
+
+[part.beat4]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", stab = "main", tone = "main", answer = "main", tom = "dense", hat = "dense" }
+end = { clap = "roll", kick = "roll" }
+
+[part.beat5]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", tone = "main", answer = "main", crash = "main", boom = "main", tom = "dense", hat = "dense" }
+end = { clap = "roll" }
+
+[part.outro]
+bars = 4
+play = { kick = "main", tom = "main", clap = "main" }

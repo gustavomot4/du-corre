@@ -3,7 +3,7 @@
 //! ```toml
 //! title = "Nome"
 //! artist = "Quem toca"
-//! moods = ["menu", "street"]     # menu, street, race, chase
+//! moods = ["menu", "street"]     # menu, street, race, chase, party
 //! bpm = 128
 //! form = ["intro", "hook", "hook"]
 //!
@@ -50,10 +50,18 @@ pub enum Mood {
     Race,
     /// With the police behind.
     Chase,
+    /// Coming out of a bar or of a street party: only the beat, no voices.
+    Party,
 }
 
 impl Mood {
-    pub const ALL: [Mood; 4] = [Mood::Menu, Mood::Street, Mood::Race, Mood::Chase];
+    pub const ALL: [Mood; 5] = [
+        Mood::Menu,
+        Mood::Street,
+        Mood::Race,
+        Mood::Chase,
+        Mood::Party,
+    ];
 
     /// Name in the files and in the scripts.
     pub fn name(self) -> &'static str {
@@ -62,6 +70,7 @@ impl Mood {
             Mood::Street => "street",
             Mood::Race => "race",
             Mood::Chase => "chase",
+            Mood::Party => "party",
         }
     }
 }

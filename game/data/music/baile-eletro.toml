@@ -1,0 +1,118 @@
+# Eletrofunk, do Paraná: bumbo reto de festa, grave no contratempo e serra larga. Fá menor.
+title = "Eletrofunk na BR"
+artist = "DJ Araucária"
+moods = ["party"]
+bpm = 130
+seed = 313
+form = ["intro", "beat", "beat2", "fall", "beat3", "beat4", "fall", "beat2", "beat4", "outro"]
+drop_bar = 4
+
+[finish]
+echo_back = 0.3
+room_s = 1.6
+drive = 1.25
+
+[track.kick]
+voice = "kick"
+gain = 1.00
+shape = { tune_hz = 48, body_s = 0.15, push_s = 0.12 }
+riff.main = "X...X...X...X..."
+riff.funk = "X..x....X.X....."
+riff.one = "X..............."
+riff.roll = "X...X...X.X.xxxx"
+
+[track.bass]
+voice = "bass"
+gain = 1.12
+duck = 0.75
+shape = { grit = 0.8, fall_s = 0.04 }
+riff.main = ".:2 F1!:2 .:2 F1!:2 .:2 F1!:2 .:2 F1!:2 | .:2 Db1!:2 .:2 Db1!:2 .:2 Eb1!:2 .:2 Eb1!:2"
+riff.funk = "F1!:3 .:5 F1:2 Ab1:3 G1:3"
+
+[track.saws]
+voice = "pad"
+gain = 0.49
+duck = 0.75
+room = 0.2
+shape = { cutoff_hz = 5200, rise_s = 0.005, fall_s = 0.05, wide = 0.014 }
+riff.main = "F3+C4+F4+Ab4:3 F3+C4+F4+Ab4:3 F3+C4+F4+Ab4:2 F3+C4+F4+Ab4:3 F3+C4+F4+Ab4:3 .:2 | Db3+Ab3+Db4+F4:3 Db3+Ab3+Db4+F4:3 Db3+Ab3+Db4+F4:2 Eb3+Bb3+Eb4+G4:3 Eb3+Bb3+Eb4+G4:3 .:2"
+
+[track.lead]
+voice = "lead"
+gain = 1.19
+duck = 0.5
+echo = 0.22
+room = 0.15
+shape = { square = 0.4, cutoff_hz = 3400, wide = 0.01, bite = 1.2 }
+riff.main = "F5:2 . C5 F5:2 Ab5:2 G5:2 . F5 Eb5:2 C5:2 | Db5:2 . F5 Ab5:2 F5:2 G5:2 . Bb5 G5:2 Eb5:2"
+
+[track.clap]
+voice = "clap"
+gain = 0.99
+room = 0.16
+shape = { clap = 0.8 }
+riff.main = "....X.......X..."
+riff.funk = "...X..X....X..X."
+riff.roll = "x...x...x.x.xxrr"
+
+[track.hat]
+voice = "hat"
+gain = 0.68
+riff.main = ".,h,.,h,.,h,.,h,"
+
+[track.skin]
+voice = "skin"
+gain = 0.56
+room = 0.08
+riff.main = "...H..X....H..X."
+
+[track.riser]
+voice = "riser"
+gain = 0.37
+room = 0.2
+riff.main = "F3:16"
+
+[track.boom]
+voice = "boom"
+gain = 0.87
+riff.main = "X............... ................ ................ ................"
+
+[track.crash]
+voice = "crash"
+gain = 0.50
+room = 0.2
+riff.main = "x............... ................ ................ ................"
+
+[part.intro]
+bars = 4
+play = { kick = "main", hat = "main", lead = "main" }
+end = { clap = "roll", riser = "main" }
+
+[part.beat]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", hat = "main", saws = "main", boom = "main" }
+end = { clap = "roll", kick = "roll" }
+
+[part.beat2]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", hat = "main", saws = "main", lead = "main", crash = "main" }
+end = { clap = "roll", kick = "roll" }
+
+[part.fall]
+bars = 4
+play = { lead = "main", saws = "main", kick = "one" }
+end = { clap = "roll", riser = "main" }
+
+[part.beat3]
+bars = 8
+play = { kick = "funk", bass = "funk", clap = "funk", skin = "main", hat = "main", lead = "main", crash = "main", boom = "main" }
+end = { clap = "roll" }
+
+[part.beat4]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", hat = "main", saws = "main", lead = "main", skin = "main", crash = "main" }
+end = { clap = "roll", kick = "roll" }
+
+[part.outro]
+bars = 4
+play = { kick = "main", hat = "main", bass = "main" }

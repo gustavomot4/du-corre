@@ -5,7 +5,7 @@ extends SceneTree
 const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 const Buses := preload("res://shared/sound/buses.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
-const MOODS := ["menu", "street", "race", "chase"]
+const MOODS := ["menu", "street", "race", "chase", "party"]
 const MOST_WAIT_S := 60.0
 
 var _failures := 0

@@ -7,7 +7,7 @@ use dc_audio::SAMPLE_RATE;
 use dc_audio::noise::Rng;
 use serde::Deserialize;
 
-use crate::{drums, effects, keys, tones};
+use crate::{baile, drums, effects, keys, tones};
 
 pub(crate) const RATE: f32 = SAMPLE_RATE as f32;
 /// The widest chord a riff can ask for.
@@ -67,6 +67,8 @@ pub(crate) enum Voice {
     Shaker,
     /// Mouth percussion of funk: `x` "tum", `h` "tcha".
     Mouth,
+    /// Tin can of brega funk: `x` low, `h` high.
+    Tin,
     Bass,
     Cowbell,
     Brass,
@@ -81,6 +83,11 @@ pub(crate) enum Voice {
     /// One voice with glide: the whistle of g-funk, the scream of the automotivo.
     Lead,
     Flute,
+    Berimbau,
+    /// Drops that climb while they fade.
+    Bubble,
+    /// From a referee's whistle to the piercing "tuim".
+    Whistle,
     Crash,
     /// Noise that climbs for as long as the note lasts.
     Riser,
@@ -96,7 +103,7 @@ impl Voice {
         use Voice::*;
         matches!(
             self,
-            Kick | Skin | Agogo | Clap | Hat | Drum | Shaker | Mouth | Crash | Boom
+            Kick | Skin | Agogo | Clap | Hat | Drum | Shaker | Mouth | Tin | Crash | Boom
         )
     }
 
@@ -110,6 +117,10 @@ impl Voice {
             Voice::Drum => Box::new(drums::Drum::new(knobs, rng)),
             Voice::Shaker => Box::new(drums::Shaker::new(knobs, rng)),
             Voice::Mouth => Box::new(drums::Mouth::new(knobs, rng)),
+            Voice::Tin => Box::new(baile::Tin::new(knobs, rng)),
+            Voice::Berimbau => Box::new(baile::Berimbau::new(knobs, rng)),
+            Voice::Bubble => Box::new(baile::Bubble::new(knobs)),
+            Voice::Whistle => Box::new(baile::Whistle::new(knobs, rng)),
             Voice::Bass => Box::new(tones::Bass::new(knobs)),
             Voice::Cowbell => Box::new(tones::Cowbell::new(knobs)),
             Voice::Brass => Box::new(tones::Brass::new(knobs)),
