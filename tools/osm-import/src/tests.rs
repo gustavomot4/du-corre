@@ -31,7 +31,7 @@ fn hillside(p: P2) -> f64 {
 
 fn map() -> (Osm, Raster, Projection) {
     let projection = Projection::new(build::ORIGIN.0, build::ORIGIN.1);
-    let points: [(i64, P2, &str); 33] = [
+    let points: [(i64, P2, &str); 37] = [
         (1, [-250.0, -20.0], ""),
         (2, [0.0, -20.0], r#"<tag k="highway" v="traffic_signals"/>"#),
         (3, [250.0, -20.0], ""),
@@ -50,10 +50,15 @@ fn map() -> (Osm, Raster, Projection) {
         (15, [90.0, 20.0], ""),
         (16, [90.0, 45.0], ""),
         (17, [60.0, 45.0], ""),
-        (18, [-200.0, 150.0], ""),
-        (19, [-90.0, 150.0], ""),
-        (20, [-90.0, 240.0], ""),
-        (21, [-200.0, 240.0], ""),
+        // A park large enough for a forest, and its paths.
+        (18, [-250.0, 130.0], ""),
+        (19, [-80.0, 130.0], ""),
+        (20, [-80.0, 250.0], ""),
+        (21, [-250.0, 250.0], ""),
+        (40, [-160.0, 130.0], ""),
+        (41, [-160.0, 200.0], ""),
+        (42, [-90.0, 215.0], ""),
+        (43, [-230.0, 180.0], ""),
         // Sticks out over the avenue: has to be cut.
         (22, [-120.0, -60.0], ""),
         (23, [-100.0, -60.0], ""),
@@ -131,6 +136,12 @@ fn map() -> (Osm, Raster, Projection) {
         &[("building", "office"), ("height", "60")],
     );
     way(112, &[18, 19, 20, 21, 18], &[("leisure", "park")]);
+    way(
+        117,
+        &[40, 41, 42],
+        &[("highway", "footway"), ("width", "3")],
+    );
+    way(118, &[41, 43], &[("highway", "footway")]);
     way(
         113,
         &[22, 23, 24, 25, 22],
@@ -545,4 +556,33 @@ fn props_stand_clear_and_the_lights_are_seen_from_afar() {
     );
     // Three arms stop at the signal; the wide one-way arm has a light on each side.
     assert_eq!(kinds[&PropKind::TrafficLight], 4);
+}
+
+#[test]
+fn a_large_park_is_a_forest_with_open_gates_and_paths_people_take() {
+    let probe = probe();
+    let count = |kind: PropKind| {
+        let props = WORLD.full.iter().flat_map(|b| &b.props);
+        props.filter(|p| p.kind == kind).count()
+    };
+    assert!(count(PropKind::Grove) > 250, "{}", count(PropKind::Grove));
+    assert!(count(PropKind::Bush) > count(PropKind::Grove));
+    assert!(count(PropKind::Bench) > 5 && count(PropKind::GardenLamp) > 5);
+    // Paved all the way, between leaves.
+    let floor = |p: P2| probe.floors(p).last().copied().unwrap();
+    for z in [128.0, 140.0, 170.0, 199.0] {
+        assert_eq!(floor([-160.0, z]).1, Surface::Sidewalk, "{z}");
+    }
+    assert_eq!(floor([-164.0, 165.0]).1, Surface::Grass);
+    // The railing stops whoever does not come through the gate.
+    let wall = |x: f64| {
+        let mut steps = (0..40).map(|k| 120.0 + f64::from(k) * 0.4);
+        steps.any(|z| probe.wall_between([x, z], [x, z + 0.4], floor([x, z]).0))
+    };
+    assert_eq!([-160.0, -150.0, -175.0].map(wall), [false, true, true]);
+    let strolls = |x: f64, z: f64| {
+        let near = |p: &[f32; 3]| dist([f64::from(p[0]), f64::from(p[2])], [x, z]) < 4.0;
+        WORLD.walks.walks.iter().any(|w| w.points.iter().any(near))
+    };
+    assert!(strolls(-160.0, 165.0) && strolls(-195.0, 190.0) && !strolls(-120.0, 160.0));
 }

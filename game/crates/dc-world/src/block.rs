@@ -6,7 +6,7 @@ use crate::signals::Phase;
 pub const BLOCK_SIZE_M: f32 = 256.0;
 
 const MAGIC: &[u8; 4] = b"DCBK";
-const VERSION: u32 = 6;
+const VERSION: u32 = 7;
 
 /// Block (x, z) covers `[x, x + 1) × 256 m` east and `[z, z + 1) × 256 m` south.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -163,6 +163,11 @@ pub enum PropKind {
     Cloth = 14,
     /// The low lamp of a park.
     GardenLamp = 15,
+    /// A tree of the forest or of a lawn, without the square of soil that street
+    /// trees have.
+    Grove = 16,
+    /// What grows below them. Nothing a car or a person would notice.
+    Bush = 17,
 }
 
 /// Something light enough for a car to send flying.
@@ -192,7 +197,7 @@ const fn post(x: f32, z: f32, radius_m: f32, height_m: f32) -> Post {
 }
 
 impl PropKind {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 18] = [
         Self::Tree,
         Self::StreetLight,
         Self::TrafficLight,
@@ -209,6 +214,8 @@ impl PropKind {
         Self::Bench,
         Self::Cloth,
         Self::GardenLamp,
+        Self::Grove,
+        Self::Bush,
     ];
 
     /// Nothing to draw or to bump into: only light.
@@ -266,6 +273,7 @@ impl PropKind {
     /// [`PropKind::breaks`].
     pub fn posts(self) -> &'static [Post] {
         const TREE: [Post; 1] = [post(0.0, 0.0, 0.2, 2.8)];
+        const TRUNK: [Post; 1] = [post(0.0, 0.0, 0.24, 4.0)];
         const LIGHT: [Post; 1] = [post(0.0, 0.0, 0.1, 6.0)];
         const SIGNAL: [Post; 1] = [post(0.0, 0.0, 0.085, 5.0)];
         const POLE: [Post; 1] = [post(0.0, 0.0, 0.17, 6.0)];
@@ -274,6 +282,7 @@ impl PropKind {
         const SHELTER: [Post; 2] = [post(-1.7, 0.35, 0.07, 2.5), post(1.7, 0.35, 0.07, 2.5)];
         match self {
             Self::Tree => &TREE,
+            Self::Grove => &TRUNK,
             Self::StreetLight => &LIGHT,
             Self::TrafficLight => &SIGNAL,
             Self::Pole => &POLE,
@@ -308,6 +317,17 @@ impl Prop {
         let h = x.to_bits().wrapping_mul(0x9E37_79B1) ^ z.to_bits().rotate_left(15);
         let h = (h ^ (h >> 15)).wrapping_mul(0x85EB_CA77);
         h ^ (h >> 13)
+    }
+
+    /// Which of the `of` meshes of its kind this one is.
+    pub fn variant(&self, of: usize) -> usize {
+        // Palms, the last of the forest trees, are the rare ones.
+        const GROVE: [usize; 7] = [0, 1, 0, 1, 0, 1, 2];
+        let dice = self.dice() as usize;
+        match self.kind {
+            PropKind::Grove => GROVE[dice % GROVE.len()].min(of - 1),
+            _ => dice % of,
+        }
     }
 }
 

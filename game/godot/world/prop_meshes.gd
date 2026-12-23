@@ -1,5 +1,6 @@
 # Builds the meshes repeated all over the map: trees, street lamps, traffic
-# lights, poles, bus stops and, from thing_meshes.gd, what cars knock over. The
+# lights, poles, bus stops and, from thing_meshes.gd, what cars knock over and,
+# from grove_meshes.gd, what grows in the parks. The
 # order and the meaning of -Z follow dc_world::PropKind. Trees grow like the
 # ones in art/lab/canopy.gd, thinned to one mesh each because the city shows
 # hundreds at a time.
@@ -7,6 +8,8 @@ extends RefCounted
 
 const MeshTools := preload("res://world/mesh_tools.gd")
 const ThingMeshes := preload("res://world/thing_meshes.gd")
+const GroveMeshes := preload("res://world/grove_meshes.gd")
+const Foliage := preload("res://world/foliage.gd")
 const VARIANTS := 3
 const LAMP_HEIGHT := 8.2
 const LAMP_ARM := 1.8
@@ -25,7 +28,7 @@ var _dark := StandardMaterial3D.new()
 
 func _init() -> void:
 	leaves.shader = preload("res://world/leaves.gdshader")
-	leaves.set_shader_parameter("sprig", _sprig())
+	leaves.set_shader_parameter("sprig", Foliage.atlas())
 	glass.shader = preload("res://world/lamp_glass.gdshader")
 	lens.shader = preload("res://world/signal_lens.gdshader")
 	bark.shader = preload("res://world/bark.gdshader")
@@ -57,6 +60,9 @@ func all() -> Array[Mesh]:
 	var garden := _garden_lamp()
 	for i in VARIANTS:
 		out.append(garden)
+	var grove := GroveMeshes.new(leaves, bark)
+	out.append_array(grove.trees())
+	out.append_array(grove.bushes())
 	return out
 
 
@@ -101,7 +107,7 @@ func _tree(id: int) -> Mesh:
 			lerpf(0.45, 1.15, clampf((at.y - 3.5) / (height - 3.0), 0, 1))
 			* rng.randf_range(0.7, 1.2)
 		)
-		_card(
+		Foliage.card(
 			crown,
 			at,
 			turn,
@@ -249,61 +255,3 @@ func _face(tool: SurfaceTool, center: Vector3, size: Vector2) -> void:
 		tool.set_normal(Vector3.FORWARD)
 		tool.set_uv(corner)
 		tool.add_vertex(center + Vector3((0.5 - corner.x) * size.x, (0.5 - corner.y) * size.y, 0))
-
-
-func _card(
-	tool: SurfaceTool, at: Vector3, turn: Basis, size: Vector2, shade: float, out: Vector3
-) -> void:
-	for corner: Vector2 in [
-		Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)
-	]:
-		# Normals from the crown, not the card: the tree is lit as one volume.
-		tool.set_normal(out)
-		tool.set_uv(corner)
-		tool.set_uv2(Vector2(shade, 0))
-		tool.add_vertex(
-			at + turn * Vector3((corner.x - 0.5) * size.x, (0.5 - corner.y) * size.y, 0)
-		)
-
-
-# A leafy branch end, drawn once at start: many small leaves around three twigs.
-func _sprig() -> Texture2D:
-	const SIZE := 256
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	var image := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
-	# Leaf-coloured everywhere, or the edges would turn dark in the mipmaps.
-	image.fill(Color(0.6, 0.6, 0.6, 0.0))
-	var foot := Vector2(SIZE * 0.5, SIZE - 6)
-	for twig: Vector2 in [Vector2(128, 24), Vector2(46, 84), Vector2(212, 78)]:
-		for k in 60:
-			var p := foot.lerp(twig, k / 60.0)
-			image.fill_rect(Rect2i(int(p.x) - 1, int(p.y) - 1, 2, 2), Color(0.35, 0.3, 0.25))
-		for i in 15:
-			var t := 0.28 + 0.74 * i / 14.0
-			var base := foot.lerp(twig, minf(t, 1.0))
-			var side := 1.0 if i % 2 else -1.0
-			var turn := side * rng.randf_range(0.5, 1.25) * (0.15 if i == 14 else 1.0)
-			var way := (twig - foot).normalized().rotated(turn) * rng.randf_range(34, 48)
-			_leaf(image, base, way, rng.randf_range(0.72, 1.0))
-	image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
-
-
-func _leaf(image: Image, start: Vector2, way: Vector2, tone: float) -> void:
-	var box := Rect2(start, Vector2.ZERO).expand(start + way).grow(12)
-	box = box.intersection(Rect2(1, 1, image.get_width() - 2, image.get_height() - 2))
-	for y in range(int(box.position.y), int(box.end.y)):
-		for x in range(int(box.position.x), int(box.end.x)):
-			var v := Vector2(x, y) - start
-			var t := way.dot(v) / way.length_squared()
-			if t < 0.0 or t > 1.0:
-				continue
-			var across := way.cross(v) / way.length()
-			if absf(across) > pow(sin(t * PI), 0.8) * 10.0 * (1.15 - 0.4 * t):
-				continue
-			# One half catches more light; the rib is a thin line.
-			var shade := tone * (0.62 + 0.2 * t + (0.13 if across > 0.0 else 0.0))
-			if absf(across) < 0.8:
-				shade *= 0.8
-			image.set_pixel(x, y, Color(shade, shade, shade))

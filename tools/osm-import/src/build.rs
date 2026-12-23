@@ -19,7 +19,8 @@ use crate::paving::{CycleLanes, Paving};
 use crate::station::Station;
 use crate::streets::Network;
 use crate::terrain::Terrain;
-use crate::yards::Yards;
+use crate::woods::Woods;
+use crate::yards::{self, Yards};
 use crate::{dem, far, graph, ground, life, markings, props, trench, walks};
 
 /// Middle of Avenida Paulista, by MASP.
@@ -186,9 +187,23 @@ fn assemble(
     });
     let (at, station) = station.unzip();
     clock.lap("buildings");
-    let yards = Yards::build(&parts, region, &net, &houses, &decks, osm, station.as_ref());
+    let woods = Woods::find(osm, &parts, region, &terrain);
+    woods.widen(&mut parts, region);
+    let yards = Yards::build(
+        &parts,
+        region,
+        osm,
+        &yards::Around {
+            net: &net,
+            houses: &houses,
+            decks: &decks,
+            woods: &woods,
+            station: station.as_ref(),
+        },
+    );
     yards.plant(&mut parts);
-    clock.lap("yards");
+    woods.lay(&mut parts, region);
+    clock.lap("yards and parks");
 
     let scene = props::Scene {
         net: &net,
@@ -201,6 +216,7 @@ fn assemble(
         plan: &plan,
         lanes: &lanes,
         yards: &yards,
+        woods: &woods,
     };
     let (mut props, wires) = props::place(&scene, station.as_ref());
     clock.lap("crossings and props");
@@ -231,6 +247,7 @@ fn assemble(
                 houses.emit(*i, &net, &terrain, &mut full);
             }
             yards.emit(*id, &terrain, &mut full);
+            woods.emit(*id, &mut full);
             let station = station.as_ref().filter(|_| at == Some(*id));
             if let Some(station) = station {
                 station.emit(&terrain, true, &mut full);

@@ -569,23 +569,16 @@ pub fn put(props: &mut ByBlock, kind: PropKind, p: P2, spot: Spot) {
 /// What props leave around them for people who stay.
 fn girth(kind: PropKind) -> Option<f64> {
     match kind {
-        PropKind::Downlight | PropKind::Neon => None,
+        PropKind::Downlight | PropKind::Neon | PropKind::Bush => None,
         PropKind::BusStop => Some(2.0),
         PropKind::Bench => Some(0.95),
-        PropKind::Tree => Some(0.45),
+        PropKind::Tree | PropKind::Grove => Some(0.45),
         kind => Some(kind.loose().map_or(0.2, |l| f64::from(l.radius_m))),
     }
 }
 
 pub fn build(scene: &Scene, station: Option<&Station>, props: &mut ByBlock) -> LifeMap {
-    let site = Site::new(
-        scene.parts,
-        scene.region,
-        scene.houses,
-        scene.decks,
-        scene.lanes,
-        scene.yards,
-    );
+    let site = Site::new(scene);
     let mut town = Town {
         scene,
         site,

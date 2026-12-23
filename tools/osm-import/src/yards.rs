@@ -22,6 +22,7 @@ use crate::station::Station;
 use crate::streets::Network;
 use crate::style::Style;
 use crate::terrain::Terrain;
+use crate::woods::Woods;
 
 /// Pieces the front of a lot is decided in.
 const PIECE_M: f64 = 1.6;
@@ -95,6 +96,8 @@ struct Run {
     luck: u64,
     /// Walls between this lot and the next, from the ends inwards.
     returns: Vec<[P2; 2]>,
+    /// Where the paths of a park go through, with their gates always open.
+    openings: Vec<[f64; 2]>,
 }
 
 pub struct Yards {
@@ -108,10 +111,20 @@ pub struct Yards {
     forecourts: Vec<Shapes>,
 }
 
+/// What the lots lie between.
+pub struct Around<'a> {
+    pub net: &'a Network,
+    pub houses: &'a Buildings,
+    pub decks: &'a Decks,
+    pub woods: &'a Woods,
+    pub station: Option<&'a Station>,
+}
+
 struct Place<'a> {
     net: &'a Network,
     houses: &'a Buildings,
     decks: &'a Decks,
+    woods: &'a Woods,
     pavement: HashMap<(i32, i32), Vec<Vec<P2>>>,
     station: Option<&'a Station>,
     cemeteries: Vec<(Rect, &'a Vec<Vec<P2>>)>,
@@ -149,7 +162,8 @@ impl Place<'_> {
         let park = self
             .parks
             .iter()
-            .position(|(b, rings)| b.contains(deep) && inside(deep, rings));
+            .position(|(b, rings)| b.contains(deep) && inside(deep, rings))
+            .or_else(|| self.woods.holds(deep).then_some(self.parks.len()));
         match (park, self.street(middle, outward)) {
             (Some(i), Some(_)) if !self.decks.covers(middle, 2.0) => {
                 Edge::Fenced(i as u64, park_front())
@@ -386,17 +400,21 @@ impl Yards {
     pub fn build(
         parts: &[Partition],
         region: Region,
-        net: &Network,
-        houses: &Buildings,
-        decks: &Decks,
         osm: &Osm,
-        station: Option<&Station>,
+        &Around {
+            net,
+            houses,
+            decks,
+            woods,
+            station,
+        }: &Around,
     ) -> Self {
         let rings = |s: &Shapes| s.iter().flat_map(poly::to_rings).collect::<Vec<_>>();
         let place = Place {
             net,
             houses,
             decks,
+            woods,
             station,
             pavement: region
                 .blocks()
@@ -562,15 +580,24 @@ fn fronts_of(ring: &[P2], place: &Place, green: bool, open: &mut Shapes) -> Vec<
             end += 1;
         }
         if let Edge::Fenced(luck, front) = pieces[k].3 {
+            let first = out.len();
             let next = &pieces[end % n].3;
             let before = &pieces[(k + n - 1) % n].3;
             out.extend(runs_along(
                 &pieces[k..end],
                 luck,
                 front,
-                [matches!(before, Edge::Open(_)), *next != Edge::Closed],
+                [
+                    !green && matches!(before, Edge::Open(_)),
+                    !green && *next != Edge::Closed,
+                ],
                 place,
             ));
+            if green {
+                for run in &mut out[first..] {
+                    run.open_for(place.woods);
+                }
+            }
         }
         k = end;
     }
@@ -610,6 +637,7 @@ fn runs_along(
                 front,
                 luck,
                 returns: Vec::new(),
+                openings: Vec::new(),
             }),
         }
     }
@@ -656,6 +684,8 @@ enum Fill {
     Fence,
     Gate(Trim),
     Wicket,
+    /// Between two pillars, its leaves pushed inwards.
+    Opening,
 }
 
 impl Run {
@@ -672,9 +702,32 @@ impl Run {
         self.line.last().map_or([0.0; 2], |l| l.0)
     }
 
+    /// Leaves room for every path that crosses it.
+    fn open_for(&mut self, woods: &Woods) {
+        for w in self.line.windows(2) {
+            let gates = woods.gates(w[0].0, w[1].0);
+            self.openings
+                .extend(gates.into_iter().map(|g| g.map(|s| w[0].1 + s)));
+        }
+        if !self.openings.is_empty() {
+            self.front.gate = None;
+        }
+    }
+
     /// Fence, gates and fence again, along the front.
     fn fills(&self) -> Vec<(f64, f64, Fill)> {
         let length = self.length();
+        if !self.openings.is_empty() {
+            let mut out = Vec::new();
+            let mut s = 0.0;
+            for [from, to] in &self.openings {
+                out.push((s, *from, Fill::Fence));
+                out.push((*from, *to, Fill::Opening));
+                s = *to;
+            }
+            out.push((s, length, Fill::Fence));
+            return out;
+        }
         let Some((wide, trim)) = self.front.gate else {
             return vec![(0.0, length, Fill::Fence)];
         };
@@ -723,6 +776,10 @@ impl Run {
         let paint = |trim: Trim, detail: u8| dressing::paint(front.seed, trim, detail, front.kind);
         for (from, to, fill) in self.fills() {
             if to - from < 0.03 {
+                continue;
+            }
+            if fill == Fill::Opening {
+                self.pillars(from, to, terrain, block);
                 continue;
             }
             // Cut at the bends and where the ground asks for it.
@@ -775,6 +832,7 @@ impl Run {
                         );
                         panel.solid(front.height(), block);
                     }
+                    Fill::Opening => {}
                 }
             }
             if front.guardhouse && fill == Fill::Wicket {
@@ -802,6 +860,57 @@ impl Run {
                 panel.boxed([-FOOT_M, 2.1], THICK_M, [false; 2], paint(trim, 0), block);
                 panel.solid(2.1, block);
             }
+        }
+    }
+
+    /// The two pillars of an open gate, and its leaves along the path inside.
+    fn pillars(&self, from: f64, to: f64, terrain: &Terrain, block: &mut BlockBuilder) {
+        const SIDE_M: f64 = 0.52;
+        let front = &self.front;
+        let paint = |trim: Trim, detail: u8| dressing::paint(front.seed, trim, detail, front.kind);
+        let inward = mul(self.outward, -1.0);
+        let tall = front.height() + 0.35;
+        let leaf = ((to - from) / 2.0).min(1.7);
+        for (s, k) in [(from, -1.0), (to, 1.0)] {
+            // A path along the end of the railing leaves room for one only.
+            if (k < 0.0 && s < 0.01) || (k > 0.0 && s > self.length() - 0.01) {
+                continue;
+            }
+            let (a, b) = (self.at(s), self.at(s + k * SIDE_M));
+            let floor = terrain.height(a) + KERB_M;
+            let around = dressing::FRONT | dressing::BACK | dressing::ENDS;
+            let shelf = |grow: f64, y: [f64; 2]| {
+                let d = mul(unit(sub(b, a)), grow);
+                dressing::Shelf {
+                    a: sub(a, d),
+                    b: add(b, d),
+                    outward: self.outward,
+                    out: [-SIDE_M / 2.0 - grow, SIDE_M / 2.0 + grow],
+                    y: y.map(|v| floor + v),
+                    v0: floor,
+                }
+            };
+            let body = shelf(0.0, [-FOOT_M, tall]);
+            body.emit(block, Surface::Trim, around, paint(Trim::Stone, 0));
+            for t in body.triangles(around, [0; 4]) {
+                block.collide(Surface::Concrete, t);
+            }
+            shelf(0.07, [tall, tall + 0.14]).emit(
+                block,
+                Surface::Trim,
+                around | dressing::TOP | dressing::BOTTOM,
+                paint(Trim::Moulding, 0),
+            );
+            // Pushed all the way in, out of everybody's way.
+            let hinge = add(a, mul(inward, SIDE_M / 2.0));
+            let side = mul(unit(sub(b, a)), 0.12);
+            let ends = [add(hinge, side), add(add(hinge, side), mul(inward, leaf))];
+            Panel::new(ends[0], ends[1], 0.0, unit(side), terrain).sheet(
+                [0.06, front.height()],
+                Surface::Bars,
+                paint(Trim::Metal, POINTED_BARS),
+                block,
+            );
         }
     }
 
@@ -1033,7 +1142,20 @@ mod tests {
             },
             luck: 77,
             returns: Vec::new(),
+            openings: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_path_through_a_railing_leaves_an_opening_between_two_fences() {
+        let mut run = run(20.0);
+        run.openings = vec![[4.0, 7.0], [12.0, 15.0]];
+        run.front.gate = None;
+        let fills = run.fills();
+        assert_eq!(fills.len(), 5);
+        assert!(fills.windows(2).all(|w| w[0].1 == w[1].0));
+        assert_eq!(fills[1], (4.0, 7.0, Fill::Opening));
+        assert_eq!(fills[4], (15.0, 20.0, Fill::Fence));
     }
 
     #[test]

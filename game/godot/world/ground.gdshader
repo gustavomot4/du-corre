@@ -270,6 +270,24 @@ float city_tile(vec2 p, float pixel) {
 	return mix(within(d, 0.0, pixel * 2.5), 0.5, smoothstep(0.10, 0.30, pixel));
 }
 
+// The colour of the fallen leaf nearest to a point.
+vec3 fallen(vec2 p) {
+	float tone = hash(floor(p / 0.11) + 5.0);
+	return mix(vec3(0.115, 0.062, 0.024), vec3(0.21, 0.135, 0.045), tone) * (0.65 + 0.5 * hash(floor(p / 0.11)));
+}
+
+// Whether a fallen leaf covers it; `rare` goes from 0, everywhere, to 1.
+float leaves_on(vec2 p, float rare, float pixel) {
+	vec2 cell = floor(p / 0.11);
+	vec2 q = fract(p / 0.11) - 0.28 - 0.44 * shift(cell);
+	float turn = 6.283 * hash(cell + 9.0);
+	q = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * q;
+	float leaf = within(length(q * vec2(1.0, 1.9)), 0.16 + 0.17 * hash(cell + 3.0), pixel / 0.11);
+	// They gather in some places.
+	float here = 0.7 * hash(cell + 13.0) + 0.6 * noise(p * 0.55 + 27.0);
+	return leaf * step(rare, here) * mix(1.0, 0.4, smoothstep(0.012, 0.05, pixel));
+}
+
 // The pavement somebody chose for a stretch. rgb = colour, a = shine.
 vec4 paving_of(int style, vec2 st, vec2 world, float luck, float pixel, float detail) {
 	float seen = 1.0 - smoothstep(0.02, 0.10, pixel);
@@ -338,6 +356,32 @@ vec4 paving_of(int style, vec2 st, vec2 world, float luck, float pixel, float de
 	color *= (0.88 + 0.2 * hash(floor(q))) * (0.9 + 0.25 * mix(hash(floor(world * 160.0)), 0.5, smoothstep(0.004, 0.012, pixel)));
 	vec2 edge = (0.5 - abs(fract(q) - 0.5)) * size;
 	return vec4(color * (1.0 - 0.4 * seen * within(min(edge.x, edge.y), 0.003, pixel)), 0.5);
+}
+
+// Small stones between the trees, green in the joints, with leaves blown over.
+vec4 park_path(vec2 p, float pixel) {
+	float seen = 1.0 - smoothstep(0.02, 0.10, pixel);
+	vec2 q = p / 0.075;
+	q.x += 0.5 * mod(floor(q.y), 2.0) + 0.3 * hash(vec2(floor(q.y), 3.0));
+	vec3 color = mix(vec3(0.20, 0.19, 0.17), vec3(0.31, 0.295, 0.26), mix(hash(floor(q)), 0.5, 1.0 - seen));
+	vec2 edge = 0.5 - abs(fract(q) - 0.5);
+	float joint = seen * within(min(edge.x, edge.y), 0.09, pixel / 0.075);
+	color = mix(color, vec3(0.045, 0.06, 0.025), joint * (0.4 + 0.6 * noise(p * 0.7)));
+	float moss = smoothstep(0.55, 0.8, noise(p * 0.45 + 40.0));
+	color = mix(color, vec3(0.07, 0.10, 0.035), 0.45 * moss);
+	color = mix(color, fallen(p), 0.85 * leaves_on(p, 0.80, pixel));
+	return vec4(color, mix(0.7, 0.9, moss));
+}
+
+// Bare soil, dead leaves, and moss where some light comes down.
+vec3 forest_floor(vec2 p, float blades, float large, float distant) {
+	float pixel = max(fwidth(p.x) + fwidth(p.y), 0.0008) * 0.5;
+	vec3 soil = vec3(0.062, 0.041, 0.024) * (0.55 + 0.9 * blades);
+	float light = smoothstep(0.5, 0.75, noise(p * 0.21 + 17.0) * 0.65 + noise(p * 1.3) * 0.35);
+	vec3 low = vec3(0.045, 0.075, 0.018) * (0.4 + 1.1 * blades);
+	vec3 color = mix(soil, low, light);
+	float dead = mix(leaves_on(p, 0.42, pixel), 0.4, distant);
+	return mix(color, fallen(p) * (0.6 + 0.5 * large), dead * (1.0 - 0.6 * light));
 }
 
 int pavement_style(int street, float luck) {
@@ -411,6 +455,8 @@ void fragment() {
 			// The cycle lane: red paint between two white lines.
 			look = vec4(vec3(0.255, 0.062, 0.042) * (0.85 + 0.3 * large), 0.8);
 			look.rgb *= mix(1.0, 0.8, smoothstep(0.5, 0.75, noise(p * 2.3)));
+		} else if (paved == 5) {
+			look = park_path(p, pixel);
 		} else if (!known || paved == 3 || clear_m < 0.05) {
 			// Corners, refuges and squares belong to the city hall: slabs laid along
 			// the axes of the map.
@@ -524,6 +570,10 @@ void fragment() {
 	} else if (kind == GRASS) {
 		float blades = mix(layers(p * vec2(9.0, 7.0)), 0.5, distant);
 		color *= 0.35 + 0.9 * blades + 0.4 * large;
+		if (street.g > 0.0) {
+			color = forest_floor(p, blades, large, distant);
+			shine = 0.95;
+		}
 		soak *= 0.2;
 	} else if (kind == WATER) {
 		shine = 0.05;

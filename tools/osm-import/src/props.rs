@@ -17,6 +17,7 @@ use crate::station::Station;
 use crate::streets::{Edge, Network};
 use crate::terrain::Terrain;
 use crate::wires::{Pole, Wires};
+use crate::woods::Woods;
 use crate::yards::Yards;
 
 /// From the kerb to the middle of a post.
@@ -35,6 +36,8 @@ struct Cell {
     road: Vec<Vec<P2>>,
     grass: Vec<Vec<P2>>,
     pavement: Vec<Vec<P2>>,
+    wood: Vec<Vec<P2>>,
+    path: Vec<Vec<P2>>,
 }
 
 /// What a candidate is tested against.
@@ -45,6 +48,7 @@ pub struct Site<'a> {
     decks: &'a Decks,
     lanes: &'a CycleLanes,
     yards: &'a Yards,
+    woods: &'a Woods,
 }
 
 fn block_of(p: P2) -> (i32, i32) {
@@ -53,14 +57,17 @@ fn block_of(p: P2) -> (i32, i32) {
 }
 
 impl<'a> Site<'a> {
-    pub fn new(
-        parts: &[Partition],
-        region: Region,
-        houses: &'a Buildings,
-        decks: &'a Decks,
-        lanes: &'a CycleLanes,
-        yards: &'a Yards,
-    ) -> Self {
+    pub fn new(scene: &Scene<'a>) -> Self {
+        let &Scene {
+            parts,
+            region,
+            houses,
+            decks,
+            lanes,
+            yards,
+            woods,
+            ..
+        } = scene;
         let rings = |s: &poly::Shapes| s.iter().flat_map(poly::to_rings).collect::<Vec<_>>();
         let cells = region
             .blocks()
@@ -72,6 +79,8 @@ impl<'a> Site<'a> {
                         road: rings(&part.road),
                         grass: rings(&part.grass),
                         pavement: rings(&part.pavement),
+                        wood: rings(&part.wood),
+                        path: rings(&part.path),
                     },
                 )
             })
@@ -83,6 +92,7 @@ impl<'a> Site<'a> {
             decks,
             lanes,
             yards,
+            woods,
         }
     }
 
@@ -95,6 +105,23 @@ impl<'a> Site<'a> {
                 .is_some_and(|c| inside(p, &c.pavement))
             && !self.houses.blocked(p, margin)
             && !self.decks.covers(p, margin + 0.5)
+            && !self.woods.blocked(p, margin)
+    }
+
+    /// On a path through a park, or on the sidewalk it leads to.
+    pub fn strollable(&self, p: P2, margin: f64) -> bool {
+        let path = |c: &Cell| inside(p, &c.path);
+        self.walkable(p, margin)
+            || (self.map.grown(-3.0).contains(p)
+                && self.cells.get(&block_of(p)).is_some_and(path)
+                && !self.houses.blocked(p, margin)
+                && !self.woods.blocked(p, margin))
+    }
+
+    fn in_wood(&self, p: P2) -> bool {
+        self.cells
+            .get(&block_of(p))
+            .is_some_and(|c| inside(p, &c.wood))
     }
 
     pub fn on_road(&self, p: P2) -> bool {
@@ -121,6 +148,7 @@ impl<'a> Site<'a> {
             && !self.houses.blocked(p, wall)
             && !self.yards.blocked(p, wall.min(0.7))
             && !self.decks.covers(p, 2.5)
+            && !self.woods.blocked(p, wall.min(0.7))
             && self.lanes.distance(p) > CYCLE_ROOM_M
     }
 
@@ -206,6 +234,7 @@ pub struct Scene<'a> {
     pub plan: &'a Plan,
     pub lanes: &'a CycleLanes,
     pub yards: &'a Yards,
+    pub woods: &'a Woods,
 }
 
 /// Props by block, positions relative to its corner.
@@ -215,16 +244,13 @@ pub fn place(scene: &Scene, station: Option<&Station>) -> (ByBlock, Wires) {
     let &Scene {
         net,
         osm,
-        parts,
-        region,
         houses,
-        decks,
         terrain,
         plan,
-        lanes,
-        yards,
+        woods,
+        ..
     } = scene;
-    let site = Site::new(parts, region, houses, decks, lanes, yards);
+    let site = Site::new(scene);
     let ground = |p: P2| terrain.height(p) + KERB_M;
     let mut placed = Placed::default();
 
@@ -238,6 +264,8 @@ pub fn place(scene: &Scene, station: Option<&Station>) -> (ByBlock, Wires) {
         poles(i, e, plan, &site, &ground, &mut placed);
         street_trees(i, e, plan, &site, &ground, &mut placed);
     }
+    park_furniture(woods, &site, &ground, &mut placed);
+    forest(woods, &site, &ground, &mut placed);
     park_trees(osm, &site, &ground, &mut placed);
     // Last, so that what a car can knock over never takes a tree's place.
     for (i, e) in net.edges.iter().enumerate().filter(|(_, e)| !e.bridge) {
@@ -490,17 +518,21 @@ fn tree(
     placed: &mut Placed,
 ) {
     let mut limits = AWAY_FROM_POSTS.to_vec();
-    limits.push((PropKind::Tree, spacing));
-    if site.free(q, 1.2, 1.2) && !placed.crowded(q, &limits) {
+    limits.extend([
+        (PropKind::Tree, spacing),
+        (PropKind::Grove, spacing),
+        (PropKind::Bench, 1.3),
+        (PropKind::GardenLamp, 1.3),
+    ]);
+    if site.free(q, 1.2, 1.2) && !site.woods.covers(q, 1.6) && !placed.crowded(q, &limits) {
         let turn = draw(seed, 21) * std::f64::consts::TAU;
         let facing = [turn.cos(), turn.sin()];
-        placed.put(
-            PropKind::Tree,
-            q,
-            ground(q),
-            facing,
-            0.8 + 0.6 * draw(seed, 22),
-        );
+        let kind = if site.on_grass(q) || site.in_wood(q) {
+            PropKind::Grove
+        } else {
+            PropKind::Tree
+        };
+        placed.put(kind, q, ground(q), facing, 0.8 + 0.6 * draw(seed, 22));
     }
 }
 
@@ -767,8 +799,125 @@ fn park_trees(osm: &Osm, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut 
                 0.0
             };
             if draw(seed, 3) < share {
-                tree(q, seed, 5.0, site, ground, placed);
+                // Not in the way of whoever crosses the square.
+                if site.woods.off_path(q, 0.6).is_none() {
+                    tree(q, seed, 5.0, site, ground, placed);
+                }
             }
+        }
+    }
+}
+
+/// Benches and lamps along the paths of the parks, looking at them.
+fn park_furniture(woods: &Woods, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut Placed) {
+    const LAMP_EVERY_M: f64 = 17.0;
+    const BENCH_EVERY_M: f64 = 12.0;
+    let rows = [
+        (PropKind::GardenLamp, LAMP_EVERY_M, 0.35, 9.0),
+        (PropKind::Bench, BENCH_EVERY_M, 0.42, 6.0),
+    ];
+    for (kind, every, aside, apart) in rows {
+        for (i, path) in woods.paths.iter().enumerate() {
+            let mut s = every * 0.4;
+            let mut from = 0.0;
+            let mut k = 0u64;
+            for w in path.line.windows(2) {
+                let length = dist(w[0], w[1]);
+                while s < from + length {
+                    let seed = 0xbe << 48 | (i as u64) << 20 | k << 4 | kind as u64;
+                    let d = unit(sub(w[1], w[0]));
+                    let p = add(w[0], mul(d, s - from));
+                    let first = if (k + i as u64).is_multiple_of(2) {
+                        1.0
+                    } else {
+                        -1.0
+                    };
+                    for side in [first, -first] {
+                        let out = mul(right(d), side);
+                        let q = add(p, mul(out, path.half + aside));
+                        // Out of the way where another path comes in.
+                        let clear = woods
+                            .off_path(q, 3.0)
+                            .is_none_or(|away| away > aside - 0.08);
+                        let limits = [
+                            (kind, apart),
+                            (PropKind::GardenLamp, 1.7),
+                            (PropKind::Bench, 1.7),
+                            (PropKind::Tree, 1.3),
+                            (PropKind::Grove, 1.3),
+                        ];
+                        let green = site.in_wood(q) || site.on_grass(q);
+                        if clear && green && site.free(q, 2.0, 0.9) && !placed.crowded(q, &limits) {
+                            placed.put(kind, q, ground(q), mul(out, -1.0), 1.0);
+                            break;
+                        }
+                    }
+                    k += 1;
+                    s += every * (0.85 + 0.3 * draw(seed, 1));
+                }
+                from += length;
+            }
+        }
+    }
+}
+
+/// Trees that close above the paths, and what grows in their shade: thick
+/// where people see it from, thin where nobody goes.
+fn forest(woods: &Woods, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut Placed) {
+    let kinds = [
+        // Cell, share, room to the paths, to the others and to the walls.
+        (PropKind::Grove, 4.6, 0.92, 0.55, 3.1, 1.2),
+        (PropKind::Bush, 1.9, 0.75, 0.55, 1.15, 0.75),
+    ];
+    for (kind, step, share, room, apart, wall) in kinds {
+        let (nx, nz) = (
+            ((site.map.max[0] - site.map.min[0]) / step) as u64,
+            ((site.map.max[1] - site.map.min[1]) / step) as u64,
+        );
+        for (j, i) in (0..nz).flat_map(|j| (0..nx).map(move |i| (j, i))) {
+            let seed = (0xf0e + kind as u64) << 48 | j << 24 | i;
+            let q = [
+                site.map.min[0] + (i as f64 + 0.1 + 0.8 * draw(seed, 1)) * step,
+                site.map.min[1] + (j as f64 + 0.1 + 0.8 * draw(seed, 2)) * step,
+            ];
+            if !site.in_wood(q) {
+                continue;
+            }
+            let away = woods.off_path(q, 9.0).unwrap_or(9.0);
+            // The undergrowth thins out away from the light of the paths, but
+            // closes the view through the railing.
+            let edge = site.yards.blocked(q, 3.0);
+            let share = match kind {
+                PropKind::Bush if edge => 0.95,
+                PropKind::Bush => share * (1.1 - 0.075 * away),
+                _ => share,
+            };
+            let limits = [
+                (kind, apart),
+                (PropKind::Tree, apart),
+                (
+                    PropKind::Grove,
+                    if kind == PropKind::Bush { 0.6 } else { apart },
+                ),
+                (PropKind::Bench, 1.35),
+                (PropKind::GardenLamp, 1.0),
+            ];
+            if away < room
+                || draw(seed, 3) > share
+                || !site.free(q, 1.2, wall)
+                || site.woods.covers(q, 1.6)
+                || placed.crowded(q, &limits)
+            {
+                continue;
+            }
+            let turn = draw(seed, 21) * std::f64::consts::TAU;
+            let tall = draw(seed, 22);
+            let scale = match kind {
+                PropKind::Bush => 0.7 + 0.75 * tall,
+                // Many stay low; a few come out above all others.
+                _ => 0.72 + 0.35 * tall + 0.45 * tall.powi(4),
+            };
+            placed.put(kind, q, ground(q), [turn.cos(), turn.sin()], scale);
         }
     }
 }

@@ -15,7 +15,13 @@ const SKIRT_M: f64 = 4.0;
 pub fn ground(block: &mut BlockBuilder, part: &Partition, bounds: &Rect, terrain: &Terrain) {
     let road = poly::simplify(&part.road, 0.7);
     let rest = poly::subtract(&poly::rect(bounds), &road);
-    let green = poly::keep_larger_than(poly::simplify(&part.grass, 2.0), 150.0);
+    let green = if part.wood.is_empty() {
+        part.grass.clone()
+    } else {
+        // The paths of a forest do not show from afar.
+        poly::join(&poly::join(&part.grass, &part.wood), &part.path)
+    };
+    let green = poly::keep_larger_than(poly::simplify(&green, 2.0), 150.0);
     let layers = [
         (Surface::Asphalt, road, 0.0),
         (Surface::Grass, poly::intersect(&rest, &green), KERB_M),

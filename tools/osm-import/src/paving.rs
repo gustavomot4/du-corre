@@ -13,6 +13,8 @@ use crate::streets::{Edge, Network};
 
 /// Ground that belongs to no street: the shader falls back to the map's axes.
 pub const PLAIN: [u8; 4] = [0; 4];
+/// In `g` of the grass surface: leaves on bare soil instead of a lawn.
+pub const LITTER: [u8; 4] = [0, 1, 0, 0];
 /// Streets further than this say nothing about the ground.
 const REACH_M: f64 = 16.0;
 /// Around the node between two stretches of the same street.
@@ -28,6 +30,8 @@ pub enum Pavement {
     /// Medians and refuges.
     Island = 3,
     Cycle = 4,
+    /// Between the trees of a park.
+    Path = 5,
 }
 
 /// What a vertex of the ground carries besides its place.

@@ -93,6 +93,8 @@ fn stand_in(prop: &Prop) -> Vec<([[f32; 3]; 3], [f32; 3])> {
         PropKind::Bench => ([0.5, 0.35, 0.2], 0.5, 0.7),
         PropKind::Cloth => ([0.8, 0.3, 0.5], 0.1, 0.9),
         PropKind::GardenLamp => ([0.2, 0.2, 0.2], 3.4, 0.2),
+        PropKind::Grove => ([0.08, 0.30, 0.10], 9.0 * prop.scale, 0.0),
+        PropKind::Bush => ([0.25, 0.50, 0.12], 0.8, 0.5),
     };
     let (s, c) = prop.yaw.sin_cos();
     // Local x to the right, y up, z back.
@@ -115,7 +117,7 @@ fn stand_in(prop: &Prop) -> Vec<([[f32; 3]; 3], [f32; 3])> {
             out.push(([v(f[0]), v(f[2]), v(f[3])], color));
         }
     };
-    if prop.kind == PropKind::Tree {
+    if matches!(prop.kind, PropKind::Tree | PropKind::Grove) {
         let r = 2.0 * prop.scale;
         block([-0.15, 0.15], [0.0, 3.0], [-0.15, 0.15]);
         block([-r, r], [3.0, height], [-r * 0.5, r * 0.5]);

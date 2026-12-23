@@ -12,6 +12,7 @@ use crate::ground::KERB_M;
 use crate::poly::{self, Shapes};
 use crate::props::{Scene, Site};
 use crate::terrain::Terrain;
+use crate::woods;
 
 /// From the kerb. The first clears the posts, and the trunks by half a metre.
 const LANES_M: [f64; 5] = [2.05, 3.2, 4.6, 6.2, 7.9];
@@ -45,7 +46,8 @@ impl Clutter {
         let mut cells: HashMap<_, Vec<_>> = HashMap::new();
         for ((x, z), list) in props {
             let (x, z) = dc_world::BlockId { x: *x, z: *z }.origin();
-            let lights = [PropKind::Downlight, PropKind::Neon];
+            // Leaves give way.
+            let lights = [PropKind::Downlight, PropKind::Neon, PropKind::Bush];
             for prop in list.iter().filter(|p| !lights.contains(&p.kind)) {
                 let p = [
                     f64::from(prop.position[0] + x),
@@ -53,7 +55,7 @@ impl Clutter {
                 ];
                 let radius = match prop.kind {
                     PropKind::BusStop => 1.7,
-                    PropKind::Tree => 0.3,
+                    PropKind::Tree | PropKind::Grove => 0.3,
                     PropKind::Cloth => 1.0,
                     PropKind::Bench => 0.7,
                     kind => kind.loose().map_or(0.15, |l| f64::from(l.radius_m)),
@@ -96,17 +98,10 @@ pub fn build(
     props: &BTreeMap<(i32, i32), Vec<Prop>>,
     life: &LifeMap,
 ) -> WalkMap {
-    let site = Site::new(
-        scene.parts,
-        scene.region,
-        scene.houses,
-        scene.decks,
-        scene.lanes,
-        scene.yards,
-    );
+    let site = Site::new(scene);
     let clutter = Clutter::new(props, life);
     let ok = |p: P2| clutter.clear(p) && site.walkable(p, BODY_M);
-    let walks = LANES_M
+    let mut walks: Vec<Walk> = LANES_M
         .par_iter()
         .flat_map(|kerb| {
             let rings: Vec<Vec<P2>> = poly::offset(road, *kerb)
@@ -123,6 +118,16 @@ pub fn build(
                 .collect::<Vec<_>>()
         })
         .collect();
+    let stroll = |p: P2| clutter.clear(p) && site.strollable(p, BODY_M);
+    walks.extend(
+        woods::strolls(scene.woods, &stroll)
+            .iter()
+            .map(|line| Walk {
+                points: settle(line, scene.terrain),
+                kerb_m: woods::STROLL_KERB_M,
+            }),
+    );
+    walks.extend(woods::over(scene.woods));
     WalkMap {
         walks,
         crossings: crossings(scene, &site),

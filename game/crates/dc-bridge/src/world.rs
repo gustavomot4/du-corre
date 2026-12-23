@@ -547,7 +547,7 @@ impl DcWorld {
         let mut groups: BTreeMap<usize, Vec<Prop>> = BTreeMap::new();
         for prop in props.iter().filter(|p| !p.kind.is_shapeless()) {
             let first = prop.kind as usize * variants;
-            let index = first + prop.dice() as usize % variants;
+            let index = first + prop.variant(variants);
             // Kinds that look all the same are drawn together.
             let same = self.prop_meshes.get(first) == self.prop_meshes.get(index);
             groups

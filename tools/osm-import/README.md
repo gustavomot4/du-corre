@@ -1,6 +1,6 @@
 # Importador do mapa (`osm-import`)
 
-Transforma o OpenStreetMap e o relevo do Copernicus nos blocos de mapa do jogo, nas ruas para o trânsito (`streets.bin`) e nos caminhos de pedestre (`walks.bin`). Hoje cobre a Avenida Paulista e o entorno: 143 blocos de 256 m (x de −6 a 6, z de −5 a 5), com origem perto do MASP. O formato de saída é o de [`dc-world`](../../game/crates/dc-world/src/block.rs).
+Transforma o OpenStreetMap e o relevo do Copernicus nos blocos de mapa do jogo, nas ruas para o trânsito (`streets.bin`), nos caminhos de pedestre (`walks.bin`) e em quem fica na rua (`life.bin`). Hoje cobre a Avenida Paulista e o entorno: 143 blocos de 256 m (x de −6 a 6, z de −5 a 5), com origem perto do MASP. O formato de saída é o de [`dc-world`](../../game/crates/dc-world/src/block.rs).
 
 ## Comandos
 
@@ -47,6 +47,8 @@ A consulta acima foi reconstruída a partir do conteúdo do extrato em uso e ain
 |---|---|
 | `world.toml` | nome, créditos, origem, altitude de referência (817 m), lista de blocos e pontos de partida |
 | `streets.bin` | grafo das ruas: nome, classe, largura, mão e pontos com altura |
+| `walks.bin` | linhas por onde as pessoas andam, nas calçadas e nos parques, e as travessias |
+| `life.bin` | quem fica parado e fazendo o quê, bicicletas, postos da polícia, carros do encontro e fontes de som |
 | `blocks/<x>_<z>.dcb` | bloco completo: malhas, colisores e objetos |
 | `far/<x>_<z>.dcb` | bloco distante: chão e prédios simplificados, sem colisor, com os postes e semáforos do completo |
 
@@ -56,7 +58,7 @@ Eixos do Godot: X para leste, Y para cima, Z para sul, em metros. As posições 
 
 | Superfície | UV | Cor do vértice |
 |---|---|---|
-| Asfalto, paralelepípedo, calçada, lote, grama, água | metros ao longo da rua; metros a partir do eixo, na pista, ou da guia, na calçada | r = semente, g = faixas ou tipo de calçada, b = distância até a esquina (255 = 25,5 m), a = meia pista em 1/8 m ou largura da calçada em 1/16 m. Com a = 0 não há rua por perto |
+| Asfalto, paralelepípedo, calçada, lote, grama (g = 1 na mata), água | metros ao longo da rua; metros a partir do eixo, na pista, ou da guia, na calçada | r = semente, g = faixas ou tipo de calçada, b = distância até a esquina (255 = 25,5 m), a = meia pista em 1/8 m ou largura da calçada em 1/16 m. Com a = 0 não há rua por perto |
 | Faixas pintadas | (x, z) do mundo | a cor da tinta: branca (235, 235, 228) ou amarela (230, 170, 40) |
 | Guia | metros ao longo da guia; altura sobre o asfalto | branco |
 | Fachada comum | metros ao longo do contorno; altura sobre a calçada do lado da rua | r = semente, g = tipo e sinais, b = andares, a = vão que cabe na parede |
@@ -80,16 +82,21 @@ A posição é a base do objeto. Com `yaw` 0, a frente é −Z.
 - **Semáforo**: na calçada direita, junto à linha de retenção, de frente para quem chega. Vias de mão única com 9 m ou mais têm um de cada lado.
 - **Árvore**: as mapeadas, mais as sorteadas em calçadas largas, canteiros, praças e parques. Escala de 0,8 a 1,4 e pelo menos 1,2 m da guia.
 - **Poste de fiação e ponto de ônibus**: na calçada.
+- **Mata (`Grove`) e folhagem (`Bush`)**: só no verde. A primeira também é a árvore de gramado, sem o quadrado de terra das calçadas.
+- **Banco e lâmpada de praça**: ao longo dos caminhos dos parques, virados para eles.
 - **Objetos leves**: lixeira, sacos de lixo, placa, orelhão e cone, longe de esquina, faixa de pedestre e dos outros objetos. Cada tipo tem um hábito em `HABITS` (`props.rs`), com a distância da guia, o espaçamento e a chance em rua movimentada ou calma. São sorteados, não vêm do mapa. No recorte atual são uns 7.500, com as mesas de bar.
 - **Mesa de bar**: só nas ruas da noite, com três bancos e garrafa.
 - **Neon**: não tem forma. É a luz que a frente de bar joga na calçada, e `scale` guarda a cor.
 
-Quem segura o carro e quem voa está em `PropKind::posts` e `PropKind::loose`, na `dc-world`. O formato do bloco está na versão 4 e o de pedestres, na 2: um mapa de versão anterior precisa ser gerado de novo.
+Quem segura o carro e quem voa está em `PropKind::posts` e `PropKind::loose`, na `dc-world`. O que quebra e voa em velocidade está em `PropKind::breaks`. O formato do bloco está na versão 7, o de pedestres na 3 e o de quem fica na rua na 3: um mapa de versão anterior precisa ser gerado de novo.
 
 ### Prédios famosos, bancas, metrô e a noite
 
 - **Prédios famosos** (`landmarks.rs`). A tabela `PLACES` liga o identificador do OSM a um dos 13 desenhos: o conjunto de loja embaixo e lâmina em cima, o banco, a pirâmide com painel de luz, a emissora com antena e relógio, a igreja, os três casarões e outros. Cada um tem paredes próprias em [landmark_looks.gdshaderinc](../../game/godot/world/landmark_looks.gdshaderinc). Marca de empresa é inventada, arquitetura e nome de rua são reais ([regra](../../docs/mapa.md#nomes)). Para acrescentar um: um número em `Landmark`, uma linha em `PLACES`, o desenho em `dress` e a parede no shader.
 - **Bancas e entradas do metrô** (`kiosks.rs`). Ficam nas calçadas largas da Paulista e da Augusta, só onde sobra passagem de 1,7 m, longe de esquina, faixa, ciclovia e casarão. As estações são Consolação, Trianon-Masp e Brigadeiro.
+- **Parques** (`woods.rs`). Todo parque acima de 5 mil m² recebe os caminhos que o OSM traz, com 1,8 a 5 m de largura. Acima de 20 mil m² vira mata, ganha o chão que sobra até a calçada e uma grade em toda a volta, aberta entre dois pilares onde cada caminho passa. `bridge=yes` em um caminho vira passarela com escada.
+- **Semáforos** (`signals.rs`). Cada cruzamento tem ciclo, duração e atraso próprios. Nas avenidas os atrasos formam onda verde.
+- **Quem fica na rua** (`life.rs`, `station.rs`). Os lugares são testados contra as mesmas paredes e objetos da calçada.
 - **Ruas da noite** (`NIGHT_STREETS`, em `buildings.rs`). Diz a parte das lojas que vira bar: 75 % na Augusta, 30 % na Frei Caneca, 15 % na Bela Cintra. O bar abre a frente toda, ganha neon, placa vertical, varal de lampadinhas, mesas na calçada e mais gente em volta.
 
 ## Como funciona
@@ -100,8 +107,8 @@ Quem segura o carro e quem voa está em `PropKind::posts` e `PropKind::loose`, n
 4. **Divisão do chão** (`poly`, `ground`). Pista, calçada, lote e verde são recortados sem sobra nem sobreposição e fatiados nos triângulos da malha de altura. Por isso não há fresta entre superfícies nem entre blocos.
 5. **Desenho da rua** (`paving`, `markings`). Cada ponto do chão sabe a que distância está da guia e da esquina. Disso saem sarjeta, trilha de roda, remendo, bueiro e o piso de cada calçada.
 6. **Prédios** (`buildings`, `style`, `dressing`, `landmarks`). Um byte por prédio decide família, cor, vão, sacada, marquise e o que há no telhado.
-7. **Lotes e fios** (`yards`, `wires`). Muro, portão, grade e jardim fecham a frente de casas e apartamentos. Os cabos ligam um poste ao outro.
-8. **Bancas e objetos** (`kiosks`, `props`), depois os blocos distantes (`far`), os caminhos (`walks`) e o grafo (`graph`).
+7. **Lotes, parques e fios** (`yards`, `woods`, `wires`). Muro, portão, grade e jardim fecham a frente de casas e apartamentos. Os parques recebem caminhos e mata. Os cabos ligam um poste ao outro.
+8. **Bancas e objetos** (`kiosks`, `props`), depois os blocos distantes (`far`), quem fica na rua (`life`), os caminhos (`walks`) e o grafo (`graph`).
 
 A mesma entrada sempre dá os mesmos bytes: os sorteios vêm do identificador do OSM e as contas de polígono usam números inteiros.
 
@@ -143,6 +150,9 @@ Lidas nos clones de `generated/references/`. Nenhum código foi copiado.
 | osm2streets | `fc119c47dac5`, Apache-2.0 | `geometry/mod.rs`, `pretrimmed.rs` | Não usado: os cruzamentos saem da união das pistas |
 | building-generator | `c6e662360dbd`, MIT | `house_opening_layout.gd` | Aproveitada a ideia de ajustar as colunas de janelas ao comprimento da parede. Implementação própria |
 | streets-gl | a mesma | `getFacadeParamsFromTags.ts` | Aproveitada a ideia de família de material e cor saindo das etiquetas do mapa |
+| OSM2World | a mesma | `TreeModule.java` | Consultado em 23/12 para a altura das árvores de mata e o quanto variam. A distribuição daqui segue os caminhos, que ele não considera |
+| ProtonScatter | `7198cc00078e`, MIT | `create_inside_poisson.gd` | Não usado: a grade com sorteio e distância mínima, que já existia, dá o mesmo resultado e repete sempre igual |
+| ez-tree | `dcf309bd86bd`, MIT | `tree.js` | Aproveitada a ideia de galho que abre para o lado e depois sobe para a luz, em `grove_meshes.gd`. Implementação própria |
 | OSM2World | a mesma | `PowerModule.java` | Só localizado: os cabos partem de `art/lab/power_grid.gd`, do próprio projeto |
 
 Para bar, banca, metrô e prédio famoso não há referência no catálogo. O desenho é próprio. A calçada parte de `art/lab/walk.gdshader`.

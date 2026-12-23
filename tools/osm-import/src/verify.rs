@@ -415,7 +415,9 @@ fn props(blocks: &[Block], probe: &Probe, report: &mut Report) {
             });
             let ahead = crate::geo::add(p, crate::geo::mul(crate::props::facing(prop.yaw), 1.5));
             match prop.kind {
-                PropKind::Tree => c.near_kerb += usize::from(ring(1.15).any(|q| road(q, y))),
+                PropKind::Tree | PropKind::Grove => {
+                    c.near_kerb += usize::from(ring(1.15).any(|q| road(q, y)))
+                }
                 PropKind::StreetLight | PropKind::Pole => c.turned += usize::from(!road(ahead, y)),
                 _ => {}
             }

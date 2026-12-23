@@ -7,7 +7,7 @@ use rayon::prelude::*;
 use crate::geo::{P2, Rect, Region, add, cross, dist, dot, lerp, mul, right, sub, unit};
 use crate::mesh::{BlockBuilder, Vertex, WHITE, Wall};
 use crate::osm::{Area, Osm};
-use crate::paving::{CycleLanes, Laid, PLAIN, Pavement, Paving};
+use crate::paving::{CycleLanes, LITTER, Laid, PLAIN, Pavement, Paving};
 use crate::poly::{self, Pt, Shape, Shapes, pt};
 use crate::streets::{Edge, Network};
 use crate::terrain::{CELL_M, Terrain};
@@ -43,6 +43,9 @@ pub struct Partition {
     pub cycle: Shapes,
     pub cycle_road: Shapes,
     pub grass: Shapes,
+    /// The floor of a forest, and the paths through parks; see woods.rs.
+    pub wood: Shapes,
+    pub path: Shapes,
     pub water: Shapes,
     pub lot: Shapes,
     /// Asphalt, cobble and gutter together, whose outline is the kerb.
@@ -53,7 +56,7 @@ pub struct Partition {
 
 impl Partition {
     /// Everything that covers the ground, without gaps or overlaps.
-    pub fn layers(&self) -> [(Layer, &Shapes); 10] {
+    pub fn layers(&self) -> [(Layer, &Shapes); 12] {
         [
             (Layer::Road(Surface::Asphalt), &self.asphalt),
             (Layer::Road(Surface::Cobble), &self.cobble),
@@ -63,6 +66,8 @@ impl Partition {
             (Layer::Walk(Some(Pavement::Island)), &self.island),
             (Layer::Walk(Some(Pavement::Cycle)), &self.cycle),
             (Layer::Bare(Surface::Grass), &self.grass),
+            (Layer::Litter, &self.wood),
+            (Layer::Walk(Some(Pavement::Path)), &self.path),
             (Layer::Bare(Surface::Water), &self.water),
             (Layer::Bare(Surface::Lot), &self.lot),
         ]
@@ -79,6 +84,8 @@ impl Partition {
             cycle: f(&self.cycle),
             cycle_road: f(&self.cycle_road),
             grass: f(&self.grass),
+            wood: f(&self.wood),
+            path: f(&self.path),
             water: f(&self.water),
             lot: f(&self.lot),
             road: f(&self.road),
@@ -126,6 +133,7 @@ pub enum Layer {
     Walk(Option<Pavement>),
     Kerb(u8),
     Bare(Surface),
+    Litter,
 }
 
 impl Layer {
@@ -134,6 +142,7 @@ impl Layer {
             Self::Road(s) | Self::Bare(s) => s,
             Self::Walk(_) => Surface::Sidewalk,
             Self::Kerb(_) => Surface::Kerb,
+            Self::Litter => Surface::Grass,
         }
     }
 
@@ -156,12 +165,15 @@ impl Layer {
     fn lay(self, paving: &Paving, t: [P2; 3]) -> [Laid; 3] {
         match self {
             Self::Road(_) => paving.road(t, false),
+            // Paths follow no street: their stones lie along the axes of the map.
+            Self::Walk(Some(Pavement::Path)) => t.map(|p| (p, [0, Pavement::Path as u8, 0, 0])),
             Self::Walk(kind) => paving.walk(t, kind, false),
             Self::Kerb(part) => paving.walk(t, None, false).map(|(uv, mut data)| {
                 data[1] = part;
                 (uv, data)
             }),
             Self::Bare(_) => t.map(|p| (p, PLAIN)),
+            Self::Litter => t.map(|p| (p, LITTER)),
         }
     }
 }
@@ -420,6 +432,8 @@ pub fn partition(
         sidewalk: left(&pavement),
         island: left(&island),
         grass: left(&grass),
+        wood: Shapes::new(),
+        path: Shapes::new(),
         water: left(&water),
         lot: left(&lot),
         stones,
