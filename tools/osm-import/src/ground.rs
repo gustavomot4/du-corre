@@ -249,6 +249,31 @@ pub fn ribbon(e: &Edge, from: f64, to: f64, extra: f64, out: &mut Shapes) {
     }
 }
 
+/// Half of a street for people, under the walls on both sides.
+const MALL_HALF_M: f64 = 6.0;
+
+/// What people walk on where cars do not go.
+fn malls(net: &Network) -> Shapes {
+    let mut pieces = Shapes::new();
+    for w in net.malls.iter().flat_map(|m| m.points.windows(2)) {
+        if dist(w[0], w[1]) < 0.01 {
+            continue;
+        }
+        // Longer by its own half, which fills the bends.
+        let along = mul(unit(sub(w[1], w[0])), MALL_HALF_M);
+        let across = right(along);
+        let (a, b) = (sub(w[0], along), add(w[1], along));
+        let ring = [
+            add(a, across),
+            add(b, across),
+            sub(b, across),
+            sub(a, across),
+        ];
+        pieces.push(poly::piece(&ring));
+    }
+    poly::union(&pieces)
+}
+
 fn bands(net: &Network, extra: impl Fn(&Edge) -> Option<f64>) -> Shapes {
     let mut pieces = Shapes::new();
     for e in &net.edges {
@@ -376,7 +401,8 @@ pub fn partition(
                             || a.tags
                                 .is_any("area:highway", &["footway", "traffic_island"])
                     });
-                    poly::close(&poly::join(&bands, &squares), 1.0)
+                    let walks = poly::join(&poly::join(&bands, &squares), &malls(net));
+                    poly::close(&walks, 1.0)
                 },
             )
         },

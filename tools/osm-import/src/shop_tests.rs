@@ -250,13 +250,18 @@ fn a_street_for_people_has_shops_and_a_house_may_have_one() {
     let fronts = fronts(&WORLD.full);
     let mall = |f: &&Face| (f.middle()[1] + 92.0).abs() < 1.0;
     assert!(fronts.iter().filter(mall).count() >= 12);
+    // Paved from one row of shops to the other.
+    let probe = Probe::new(&WORLD.full);
+    for k in 0..40 {
+        let at = [-195.0 + 10.0 * f64::from(k), -100.0 + f64::from(k % 9 - 4)];
+        assert_eq!(probe.floors(at)[0].1, Surface::Sidewalk, "{at:?}");
+    }
     let homes: Vec<&Face> = fronts
         .iter()
         .filter(|f| f.color[1] & 15 == Kind::House as u8)
         .collect();
     // Of the 96 houses.
     assert!((3..25).contains(&homes.len()), "{}", homes.len());
-    let probe = Probe::new(&WORLD.full);
     for f in homes {
         assert_eq!(f.color[1] & (BRAND | NIGHT_LIFE), 0);
         // Nothing between the sidewalk and the door.
