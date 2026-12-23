@@ -12,7 +12,7 @@ use crate::dressing::{self, Trim};
 use crate::geo::{
     Buckets, P2, Rect, Region, add, area2, dist, dot, inside, lerp, mul, project, right, sub, unit,
 };
-use crate::ground::{KERB_M, Partition};
+use crate::ground::{KERB_M, Partition, is_paved_square};
 use crate::mesh::{BlockBuilder, Vertex, Wall, quad};
 use crate::osm::{Osm, Tags, Way};
 use crate::poly::{self, Shapes};
@@ -87,7 +87,7 @@ impl Woods {
         let parks: Vec<(Rect, Vec<Vec<P2>>, f64)> = osm
             .areas
             .iter()
-            .filter(|a| a.tags.is("leisure", "park"))
+            .filter(|a| a.tags.is("leisure", "park") && !is_paved_square(a))
             .map(|a| {
                 // Inner rings run the other way round, or are listed apart.
                 let area: f64 = a.rings.iter().map(|r| area2(r).abs() / 2.0).sum();

@@ -18,6 +18,8 @@ const SPEED_MPS := 12.0
 ## Below what breaks a steel post, dc_world::BREAKS_MPS.
 const SLOW_MPS := 5.5
 const MOST_POSTS := 10
+## Some stand behind a tree or a post, out of reach of a straight run.
+const MOST_TRIES := 14
 
 var _city: Node3D
 var _car: RigidBody3D
@@ -73,7 +75,7 @@ func _hit_one(kind: int) -> void:
 	_expect(noise != null, "the %s makes no noise" % NAMES[kind])
 	var tried := 0
 	for thing: Vector4 in _things():
-		if int(thing.x) != kind or tried == 6:
+		if int(thing.x) != kind or tried == MOST_TRIES:
 			continue
 		tried += 1
 		var at := Vector3(thing.y, thing.z, thing.w)

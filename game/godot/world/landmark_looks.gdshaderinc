@@ -14,6 +14,13 @@ const int ROSE_HOUSE = 9;
 const int DINER = 10;
 const int CHURCH = 11;
 const int PYRAMID_FOOT = 12;
+const int CATHEDRAL = 16;
+const int OPERA = 17;
+const int WHITE_TOWER = 18;
+const int PINK_TOWER = 19;
+const int WAVE = 20;
+const int FINNED_TOWER = 21;
+const int STATION = 22;
 
 struct Wall {
 	vec3 tone;
@@ -87,6 +94,15 @@ float arched(vec2 p, vec2 low, vec2 high, float round_head, vec2 aa) {
 	vec2 c = vec2(low.x + r, high.y - r);
 	float head = step(c.y, p.y) * smoothstep(r - aa.x, r + aa.x, length(p - c));
 	return straight * (1.0 - head * round_head);
+}
+
+// The same under two arcs that meet in a point.
+float pointed(vec2 p, vec2 low, vec2 high, vec2 aa) {
+	float r = (high.x - low.x) * 0.5;
+	float spring = high.y - r * 1.732;
+	vec2 q = vec2(abs(p.x - low.x - r) + r, p.y - spring);
+	float head = step(spring, p.y) * smoothstep(2.0 * r - aa.x, 2.0 * r + aa.x, length(q));
+	return box(p, low, high, aa) * (1.0 - head);
 }
 
 Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outside, vec3 along, vec2 aa, float stain, bool front) {
@@ -244,23 +260,108 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		w.glow = glass.glow * window * (1.0 - post);
 		return w;
 	}
+	if (which == WAVE) {
+		// Shelves of concrete from end to end, three to a floor, over dark glass.
+		const float SHELF = 1.03;
+		float storey = SHELF * 3.0;
+		vec3 shelf = fins(m.yx, slope.yx, SHELF, 0.17, 0.95, pixel);
+		vec2 end = shelf.zy;
+		float soft = smoothstep(0.18, 0.55, pixel);
+		float level = floor(end.y / storey);
+		vec2 q = vec2(mod(end.x, bay), end.y - level * storey);
+		vec2 room = vec2(floor(end.x / bay), level);
+		float lit = night * step(hash(room + s), 0.36) * mix(0.5, 1.0, hash(room + 8.0));
+		vec3 lamp = mix(warm, cool, step(0.72, hash(room + 5.0)));
+		Wall glass = pane_of(ray, outside, q, vec2(bay, storey), room, m.y, vec3(0.2), 0.0, lit, lamp, false, blur);
+		float solid = max(step(q.y, 0.95), lines(end.x, bay, 0.10, pixel));
+		vec3 concrete = w.tone * cast_concrete(m, pixel) * (0.72 + 0.4 * stain);
+		vec3 behind = mix(glass.tone, concrete * 0.42, solid);
+		float shown = mix(shelf.x, 0.44, soft);
+		w.tone = mix(behind, concrete * mix(0.5 + 0.62 * shelf.x, 1.0, soft), smoothstep(0.0, 0.1, shown) * mix(1.0, 0.62, soft));
+		w.shine = mix(0.12, 0.88, max(solid, step(0.05, shelf.x)));
+		w.glow = glass.glow * (1.0 - solid) * (1.0 - smoothstep(0.0, 0.1, shown) * mix(1.0, 0.45, soft));
+		return w;
+	}
+	if (which == FINNED_TOWER) {
+		float storey = 3.55;
+		vec3 fin = fins(m, slope, bay, 0.16, 0.62, pixel);
+		float level = floor(fin.z / storey);
+		vec2 q = vec2(mod(fin.y, bay * 4.0), fin.z - level * storey);
+		vec2 room = vec2(floor(fin.y / (bay * 4.0)), level);
+		float lit = night * 0.85 * step(hash(room + s), hash(vec2(level, s)) < 0.2 ? 0.7 : 0.20);
+		Wall glass = pane_of(ray, outside, q, vec2(bay * 4.0, storey), room, m.y, vec3(0.13, 0.12, 0.10), 0.30, lit, cool, true, blur);
+		float slab = within(abs(q.y), 0.5, pixel);
+		float shown = mix(fin.x, 0.36, blur);
+		vec3 metal = w.tone * (0.8 + 0.3 * stain);
+		w.tone = mix(mix(glass.tone, metal * 0.55, slab), metal * mix(0.55 + 0.75 * fin.x, 1.0, blur), smoothstep(0.0, 0.1, shown) * mix(1.0, 0.5, blur));
+		float solid = max(slab, step(0.05, fin.x));
+		w.shine = mix(0.08, 0.5, solid);
+		w.metal = glass.metal * (1.0 - solid);
+		w.glow = glass.glow * (1.0 - solid);
+		return w;
+	}
+	if (which == WHITE_TOWER || which == PINK_TOWER) {
+		bool white = which == WHITE_TOWER;
+		float foot = white ? 9.0 : 7.5;
+		float storey = white ? 3.45 : 3.2;
+		bool lobby = m.y < foot;
+		float level = lobby ? -1.0 : floor((m.y - foot) / storey);
+		float wide = lobby ? bay * 2.0 : bay;
+		vec2 p = vec2(mod(m.x, wide), lobby ? m.y : m.y - foot - level * storey);
+		vec2 room = vec2(floor(m.x / wide), level);
+		float half_wide = lobby ? wide * 0.34 : (white ? 0.62 : 0.55);
+		vec2 low = vec2(wide * 0.5 - half_wide, lobby ? 0.0 : 0.85);
+		vec2 high = vec2(wide * 0.5 + half_wide, lobby ? foot - 1.6 : storey - 0.45);
+		float there = lobby ? 1.0 : step(foot + (level + 1.0) * storey, top - 0.6);
+		float hole = box(p, low, high, aa) * there;
+		vec2 q = p + slope * 0.22;
+		float pane = hole * box(q, low, high, aa);
+		float lit = night * (lobby ? 1.0 : 0.85 * step(hash(room + s), 0.24));
+		Wall glass = pane_of(ray, outside, q, vec2(wide, lobby ? foot : storey), room, m.y, vec3(0.2), 0.0, lit, lobby ? warm : mix(cool, warm, step(0.5, hash(room + 5.0))), true, blur);
+		float post = max(within(abs(q.x - wide * 0.5), 0.035, pixel), within(abs(q.y - high.y + 0.62), 0.03, pixel));
+		vec3 wall = w.tone;
+		if (white) {
+			// Piers from the street to the sky; what is between them lies back.
+			float between = within(abs(p.x - wide * 0.5), half_wide + 0.12, pixel);
+			wall *= mix(1.0, 0.70, between * float(!lobby));
+		} else {
+			// Granite below, and a moulding every so many floors.
+			wall = mix(wall, vec3(0.120, 0.070, 0.060), float(lobby));
+			wall = mix(wall, vec3(0.50, 0.40, 0.33), within(abs(mod(m.y - foot, storey * 7.0)), 0.28, pixel) * float(!lobby));
+			wall = mix(wall, vec3(0.50, 0.40, 0.33) * 0.9, box(p, low - vec2(0.12), high + vec2(0.12, 0.16), aa) * there * float(!lobby));
+		}
+		w.tone = mix(mix(wall, wall * 0.5, hole), mix(glass.tone, vec3(0.16), post), pane);
+		w.shine = mix(0.85, mix(0.08, 0.5, post), pane);
+		w.glow = glass.glow * pane * (1.0 - post);
+		if (white) {
+			// Washed with light from each setback, like every night since 1947.
+			float step_y = m.y < 95.0 ? m.y : (m.y < 128.0 ? m.y - 95.0 : m.y - 128.0);
+			w.glow += wall * vec3(1.0, 0.95, 0.86) * night * (0.10 + 0.75 * exp(-step_y * 0.07) * step(95.0, m.y)) * (1.0 - pane);
+		}
+		return w;
+	}
 
-	// The old houses and the church: tall openings with mouldings in plaster.
-	float foot = which == DINER ? 0.0 : (which == OLD_MANSION ? 1.1 : 1.0);
+	// The old houses and the churches: tall openings with mouldings in plaster.
+	bool holy = which == CHURCH || which == CATHEDRAL;
+	bool grand = which == OPERA || which == STATION;
+	float foot = which == DINER ? 0.0 : (which == OLD_MANSION ? 1.1 : (grand ? 1.4 : 1.0));
 	float storey = which == OLD_MANSION ? 3.1 : (which == ROSE_HOUSE ? 4.0 : (which == DINER ? 4.35 : 10.5));
+	storey = which == OPERA ? 6.6 : (which == STATION ? 6.2 : (which == CATHEDRAL ? 14.6 : storey));
 	float level = floor((m.y - foot) / storey);
 	vec2 p = vec2(mod(m.x, bay), m.y - foot - level * storey);
 	vec2 room = vec2(floor(m.x / bay), level);
 	float c = bay * 0.5;
-	float half_wide = min(which == CHURCH ? 0.75 : (which == DINER ? 0.72 : 0.55), c - 0.3);
-	vec2 low = vec2(c - half_wide, which == CHURCH ? 2.4 : 0.55);
-	vec2 high = vec2(c + half_wide, storey * (which == CHURCH ? 0.80 : 0.78));
+	float half_wide = min(grand ? 1.15 : (which == CATHEDRAL ? 1.0 : (which == CHURCH ? 0.75 : (which == DINER ? 0.72 : 0.55))), c - 0.3);
+	vec2 low = vec2(c - half_wide, holy ? 2.4 : 0.55);
+	vec2 high = vec2(c + half_wide, storey * (holy ? 0.80 : 0.78));
 	float round_head = which == ROSE_HOUSE ? 0.0 : (which == DINER ? 0.6 : 1.0);
 	float there = step(0.0, m.y - foot) * step(m.y + storey - p.y, top + 0.9) * step(0.35, half_wide);
-	float hole = arched(p, low, high, round_head, aa) * there;
-	float around = arched(p, low - vec2(0.17, 0.14), high + vec2(0.17, 0.17), round_head, aa) * there;
+	bool gothic = which == CATHEDRAL;
+	float hole = (gothic ? pointed(p, low, high, aa) : arched(p, low, high, round_head, aa)) * there;
+	vec2 rim = gothic ? vec2(0.30, 0.42) : vec2(0.17, 0.17);
+	float around = (gothic ? pointed(p, low - vec2(0.30, 0.2), high + rim, aa) : arched(p, low - vec2(0.17, 0.14), high + rim, round_head, aa)) * there;
 	vec2 q = p + slope * 0.24;
-	float pane = hole * arched(q, low, high, round_head, aa);
+	float pane = hole * (gothic ? pointed(q, low, high, aa) : arched(q, low, high, round_head, aa));
 	vec3 light = trim_tone(LANDMARK, which) * mix(stain, 1.0, 0.3);
 	vec3 wall = w.tone;
 	if (which == OLD_MANSION) {
@@ -268,13 +369,20 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		float worn = smoothstep(0.76, 0.82, noise(m * vec2(0.55, 0.8) + 3.0) + 0.12 * noise(m * 5.0));
 		wall = mix(wall, vec3(0.205, 0.140, 0.105) * brick_work(m, pixel), worn * 0.7);
 		wall *= mix(0.55, 1.0, smoothstep(0.0, 2.2, m.y + noise(m * 1.3)));
-	} else if (which == ROSE_HOUSE && level < 1.0) {
+	} else if ((which == ROSE_HOUSE || which == OPERA) && level < 1.0) {
 		wall *= 1.0 - 0.28 * lines(m.y - foot, 0.5, 0.025, pixel);
+	} else if (which == STATION) {
+		wall *= brick_work(m, pixel);
+	} else if (gothic) {
+		// Blocks of granite, darker where the rain runs.
+		float course = lines(m.y, 0.62, 0.018, pixel);
+		float joint = lines(m.x + 0.6 * step(0.5, fract(m.y / 1.24)), 1.2, 0.018, pixel);
+		wall *= (0.86 + 0.22 * hash(floor(vec2(m.x / 1.2, m.y / 0.62)))) * (1.0 - 0.30 * max(course, joint));
 	}
 	// The plinth, the belt between the floors and a flat pilaster at each bay.
 	wall = mix(wall, light * 0.62, 1.0 - step(0.0, m.y - foot));
 	float belt = max(within(abs(m.y - foot - storey), 0.17, pixel), within(abs(m.y - foot), 0.09, pixel));
-	belt = max(belt, which == CHURCH ? within(p.x, 0.3, pixel) : 0.0);
+	belt = max(belt, which == OPERA ? within(min(p.x, bay - p.x), 0.26, pixel) : which == CHURCH ? within(p.x, 0.3, pixel) : 0.0);
 	wall = mix(wall, light * (0.85 + 0.2 * step(m.y - foot - storey, 0.0)), belt);
 	wall = mix(wall, light, around);
 	float lit_share = which == DINER ? 1.0 : (which == OLD_MANSION ? 0.10 : 0.55);
@@ -282,12 +390,12 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 	Wall glass = pane_of(ray, outside, q, vec2(bay, storey), room, m.y, vec3(0.2), 0.0, lit, warm, false, blur);
 	float bars = max(within(abs(q.x - c), 0.035, pixel), lines(q.y - low.y, 0.62, 0.02, pixel));
 	vec3 leaf = which == OLD_MANSION ? vec3(0.085, 0.060, 0.045) : vec3(0.40, 0.39, 0.36);
-	if (which == CHURCH) {
+	if (holy) {
 		// Lead and coloured glass.
 		vec2 bit = floor(vec2(q.x / 0.16, q.y / 0.24));
 		vec3 stained = 0.35 + 0.35 * cos(6.283 * (hash(bit) + vec3(0.0, 0.33, 0.67)));
 		glass.tone = stained * 0.12;
-		glass.glow = stained * night * 0.55;
+		glass.glow = stained * night * (gothic ? 0.9 : 0.55);
 		bars = max(lines(q.x, 0.16, 0.008, pixel), lines(q.y, 0.24, 0.008, pixel));
 		leaf = vec3(0.03);
 	} else if (which == OLD_MANSION && hash(room + 21.0) < 0.55) {
@@ -304,7 +412,15 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		// Flood lights in the garden.
 		vec3 flood = which == DINER ? vec3(1.0, 0.80, 0.52) : vec3(1.0, 0.86, 0.66);
 		float power = which == DINER ? 0.55 : 1.0;
-		w.glow += wall * flood * night * power * (0.26 * exp(-m.y * 0.16) + 0.05) * (1.0 - pane);
+		// The tall ones have theirs at every ledge.
+		float up = m.y;
+		if (gothic || which == STATION) {
+			up = mod(m.y, 16.5) * 0.8;
+			power = 1.5;
+		} else if (which == OPERA) {
+			power = 2.2;
+		}
+		w.glow += wall * flood * night * power * (0.26 * exp(-up * 0.16) + 0.05) * (1.0 - pane);
 	}
 	return w;
 }

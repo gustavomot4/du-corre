@@ -366,6 +366,22 @@ pub fn is_green(a: &Area) -> bool {
         ))
 }
 
+/// Squares of stone that the map calls parks: Praça da Sé, Pátio do Colégio, Largo
+/// São Bento, Praça da Liberdade and Praça Roosevelt, this one in two pieces.
+const PAVED_SQUARES: [i64; 6] = [
+    75_488_634,
+    205_784_139,
+    340_291_912,
+    237_212_801,
+    161_217_162,
+    1_445_720_975,
+];
+
+/// A square to walk across, with trees here and there.
+pub fn is_paved_square(a: &Area) -> bool {
+    PAVED_SQUARES.contains(&a.id)
+}
+
 /// `mouths` is ground left out, where a bridge takes off.
 pub fn partition(
     net: &Network,
@@ -397,10 +413,16 @@ pub fn partition(
                     let squares = matching(osm, |a| {
                         (a.tags.is_any("highway", &["pedestrian", "footway"])
                             && a.tags.is("area", "yes"))
-                            || a.tags.is("place", "square")
+                            // Praça da República is one, and all garden.
+                            || (a.tags.is("place", "square") && !is_green(a))
+                            || is_paved_square(a)
                             || a.tags
                                 .is_any("area:highway", &["footway", "traffic_island"])
                     });
+                    let beds = matching(osm, |a| {
+                        is_green(a) && !a.tags.is("leisure", "park") && !is_paved_square(a)
+                    });
+                    let squares = poly::subtract(&squares, &beds);
                     let walks = poly::join(&poly::join(&bands, &squares), &malls(net));
                     poly::close(&walks, 1.0)
                 },

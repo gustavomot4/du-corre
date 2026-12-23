@@ -63,6 +63,9 @@ pub enum Trim {
     Fridge = 28,
     /// Rolls up by day. UV is metres along it and below its top.
     Shutter = 29,
+    /// UV from -1 to 1 over it: 0 the round window of the cathedral, 1 a door under
+    /// a pointed arch, 2 the flag of the state.
+    Rose = 30,
     /// The striped pole of a barber. UV goes once round it, from 0 to 1, and up
     /// in metres.
     Pole = 33,

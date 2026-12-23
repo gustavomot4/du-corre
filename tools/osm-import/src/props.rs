@@ -8,7 +8,7 @@ use dc_world::{BLANK, NameTable, Prop, PropKind, StreetClass};
 use crate::buildings::{Buildings, NIGHT_STREETS};
 use crate::decks::Decks;
 use crate::geo::{P2, Rect, Region, add, dist, draw, inside, mul, right, sub, unit, yaw_of};
-use crate::ground::{KERB_M, Partition, is_green, sidewalk_width};
+use crate::ground::{KERB_M, Partition, is_green, is_paved_square, sidewalk_width};
 use crate::markings::{Plan, inside_junction};
 use crate::osm::Osm;
 use crate::paving::CycleLanes;
@@ -832,6 +832,7 @@ fn park_trees(osm: &Osm, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut 
     });
     let dense =
         of(&|a| is_green(a) && (a.tags.is("natural", "wood") || a.tags.is("leisure", "park")));
+    let squares = of(&is_paved_square);
     let graves = of(&|a| a.tags.is("landuse", "cemetery") || a.tags.is("amenity", "grave_yard"));
     let within = |p: P2, list: &[(Rect, &Vec<Vec<P2>>)]| {
         list.iter()
@@ -853,6 +854,8 @@ fn park_trees(osm: &Osm, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut 
                 0.45
             } else if within(q, &graves) {
                 0.2
+            } else if within(q, &squares) {
+                0.16
             } else {
                 0.0
             };

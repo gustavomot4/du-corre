@@ -45,6 +45,7 @@ const int CROSS = 255;
 const int RACK = 27;
 const int FRIDGE = 28;
 const int SHUTTER = 29;
+const int ROSE = 30;
 
 uniform float night = 1.0;
 uniform float wetness = 0.0;
@@ -289,6 +290,80 @@ void fragment() {
 		vec3 board = BOARDS[colors];
 		tone = mix(board, LETTERS[colors] * 0.6, marks);
 		glow = (board * 0.9 + LETTERS[colors] * marks * (colors > 3 && colors < 8 ? 2.6 : 1.7)) * mix(0.12, 1.0, night);
+		shine = 0.4;
+	} else if (part == ROSE) {
+		float r = length(m);
+		if (detail == 2) {
+			// Thirteen stripes, a red corner and a white disc in it.
+			vec2 q = vec2(m.x, m.y + 0.10 * sin(m.x * 4.0 - TIME * 3.0) * (m.x + 1.0));
+			tone = mix(vec3(0.02), vec3(0.62), step(0.5, fract((1.0 - q.y) * 3.25 + 0.5)));
+			vec2 corner = abs(q - vec2(-0.66, 0.54)) - vec2(0.34, 0.46);
+			if (max(corner.x, corner.y) < 0.0) {
+				tone = mix(vec3(0.42, 0.01, 0.015), vec3(0.62), step(length((q - vec2(-0.66, 0.54)) * vec2(1.5, 1.0)), 0.34));
+			}
+			tone *= 0.85 + 0.2 * sin(m.x * 4.0 - TIME * 3.0);
+			if (abs(q.y) > 1.0) {
+				discard;
+			}
+			glow = tone * night * 0.35;
+			shine = 0.9;
+		} else {
+			vec3 stone = wall_tone(LANDMARK, seed) * (0.8 + 0.25 * stain);
+			float soft = max(fwidth(r), 0.004);
+			vec2 bit = floor(m * vec2(26.0, 30.0));
+			vec3 stained = 0.35 + 0.35 * cos(6.283 * (hash(bit) + vec3(0.0, 0.33, 0.67)));
+			float open;
+			if (detail == 0) {
+				// Twelve petals round a small flower.
+				float turn = abs(fract(atan(m.y, m.x) / 6.2832 * 12.0) - 0.5) * r * 0.52;
+				float petals = smoothstep(0.022 + soft, 0.022, 0.13 * r - turn + 0.012);
+				petals = (1.0 - petals) * step(0.36, r) * step(r, 0.84);
+				open = max(petals, (1.0 - smoothstep(0.26, 0.26 + soft, r)) * step(0.03, abs(m.x)) * step(0.03, abs(m.y)));
+				if (r > 1.0) {
+					discard;
+				}
+				stone *= 1.0 - 0.45 * smoothstep(0.03 + soft, 0.03, abs(r - 0.93));
+				tone = mix(stone, stained * 0.12, open);
+				glow = stained * open * night * 1.1;
+			} else {
+				// Arches one inside the other, and two leaves of dark wood.
+				vec2 q = vec2(abs(m.x), m.y);
+				float arc = m.y < 0.05 ? q.x : max(q.x, length(vec2(q.x + 1.0, (m.y - 0.05) * 1.82)) - 1.0);
+				if (arc > 1.0) {
+					discard;
+				}
+				float ring = fract(arc * 7.0);
+				tone = stone * mix(0.45, 1.05, ring) * mix(0.55, 1.0, arc);
+				if (arc < 0.52) {
+					tone = m.y < 0.08 ? vec3(0.055, 0.032, 0.018) * (0.7 + 0.5 * step(0.08, fract(q.x * 9.0))) : stained * 0.10;
+					tone *= 1.0 - 0.7 * smoothstep(0.03, 0.01, q.x);
+					glow = m.y < 0.08 ? vec3(0.0) : stained * night * 0.8;
+				}
+				glow += tone * vec3(1.0, 0.80, 0.52) * night * 0.5;
+			}
+			shine = 0.85;
+		}
+	} else if (part == CLOCK && detail == 1) {
+		// A white dial with two hands, lit from behind.
+		vec2 q = m * 2.0 - 1.0;
+		float r = length(q);
+		float soft = fwidth(r) + 0.01;
+		if (r > 1.0) {
+			discard;
+		}
+		vec2 turn = -6.2832 * vec2(mod(hour, 12.0) / 12.0, fract(hour)) + 1.5708;
+		float ink = 0.0;
+		for (int k = 0; k < 2; k++) {
+			vec2 way = vec2(cos(turn[k]), sin(turn[k]));
+			float along = dot(q, way);
+			float off = abs(dot(q, vec2(-way.y, way.x)));
+			ink = max(ink, (1.0 - smoothstep(0.045, 0.045 + soft, off)) * step(-0.12, along) * step(along, k == 0 ? 0.50 : 0.78));
+		}
+		float mark = abs(fract(atan(q.y, q.x) / 6.2832 * 12.0 + 0.5) - 0.5) * r;
+		ink = max(ink, (1.0 - smoothstep(0.05, 0.05 + soft, mark)) * step(0.72, r) * step(r, 0.88));
+		ink = max(ink, smoothstep(0.93, 0.93 + soft, r));
+		tone = mix(vec3(0.58, 0.56, 0.50), vec3(0.02), ink);
+		glow = vec3(1.0, 0.90, 0.66) * (1.0 - ink) * night * 1.3;
 		shine = 0.4;
 	} else if (part == CLOCK) {
 		tone = vec3(0.012, 0.012, 0.014);

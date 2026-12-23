@@ -5,6 +5,8 @@
 //! Each one is built in a frame of its own: x to the right as seen from the
 //! avenue, y up from its sidewalk, z away from the avenue.
 
+mod centre;
+
 use dc_world::{Shops, Surface};
 
 use crate::buildings::{Body, CONCRETE, FRONT, Kind, Side};
@@ -44,9 +46,19 @@ pub enum Landmark {
     Newsstand = 13,
     MetroStairs = 14,
     MetroTotem = 15,
+    /// Of the old centre, in `centre.rs`: Catedral da Sé, Theatro Municipal,
+    /// Edifício Altino Arantes, Edifício Martinelli, Edifício Copan, Edifício
+    /// Itália and Estação da Luz.
+    Cathedral = 16,
+    Opera = 17,
+    WhiteTower = 18,
+    PinkTower = 19,
+    Wave = 20,
+    FinnedTower = 21,
+    Station = 22,
 }
 
-const PLACES: [(i64, Landmark); 13] = [
+const PLACES: [(i64, Landmark); 20] = [
     (258_418_502, Landmark::Podium),
     (1_218_038_200, Landmark::Slab),
     (300_541_049, Landmark::Bank),
@@ -60,10 +72,35 @@ const PLACES: [(i64, Landmark); 13] = [
     (406_706_669, Landmark::Diner),
     (316_590_804, Landmark::Church),
     (407_381_485, Landmark::PyramidFoot),
+    (8_093_737, Landmark::Cathedral),
+    (46_927_931, Landmark::Opera),
+    (191_607_149, Landmark::WhiteTower),
+    (191_607_150, Landmark::PinkTower),
+    (8_100_248, Landmark::Wave),
+    (251_211_619, Landmark::FinnedTower),
+    (8_105_832, Landmark::Station),
 ];
 
 /// Outlines drawn twice, and pieces of what is modelled here.
-const REPEATED: [i64; 4] = [1_041_613_184, 115_800_661, 407_381_494, 407_381_509];
+const REPEATED: [i64; 16] = [
+    1_041_613_184,
+    115_800_661,
+    407_381_494,
+    407_381_509,
+    // Towers, naves and domes of the centre.
+    394_932_554,
+    394_932_555,
+    394_932_556,
+    394_932_557,
+    394_932_558,
+    421_318_690,
+    425_691_323,
+    425_691_363,
+    425_691_378,
+    425_691_380,
+    453_409_290,
+    1_466_919_862,
+];
 
 pub fn is_repeated(id: i64) -> bool {
     REPEATED.contains(&id)
@@ -109,6 +146,13 @@ impl Landmark {
             Self::Newsstand => Some(STAND_ROOF_M),
             Self::MetroStairs => Some(1.05),
             Self::MetroTotem => Some(3.5),
+            Self::Cathedral => Some(17.0),
+            Self::Opera => Some(17.5),
+            Self::WhiteTower => Some(96.0),
+            Self::PinkTower => Some(87.2),
+            Self::Wave => Some(115.0),
+            Self::FinnedTower => Some(158.0),
+            Self::Station => Some(14.5),
             _ => None,
         }
     }
@@ -123,13 +167,19 @@ impl Landmark {
             Self::MilkGlass => 1.2,
             Self::GlassTower => 1.25,
             Self::Church => 3.4,
+            Self::Cathedral => 5.6,
+            Self::Opera | Self::Station => 4.4,
+            Self::WhiteTower => 2.3,
+            Self::PinkTower => 2.7,
+            Self::Wave => 3.0,
+            Self::FinnedTower => 1.1,
             _ => 2.9,
         }
     }
 
     pub fn parapet(self) -> f64 {
         match self {
-            Self::Podium | Self::Broadcaster | Self::Treasury => 1.0,
+            Self::Podium | Self::Broadcaster | Self::Treasury | Self::Wave => 1.0,
             _ => 0.0,
         }
     }
@@ -142,6 +192,18 @@ impl Landmark {
     /// Small, and on the sidewalk.
     pub fn is_kiosk(self) -> bool {
         matches!(self, Self::Newsstand | Self::MetroStairs | Self::MetroTotem)
+    }
+
+    /// Where the front looks, when that is not the avenue.
+    fn looks(self) -> Option<P2> {
+        match self {
+            Self::Cathedral => Some([0.41, -0.91]),
+            Self::Opera => Some([-0.58, 0.81]),
+            Self::WhiteTower => Some([-0.68, 0.73]),
+            Self::PinkTower => Some([0.48, -0.88]),
+            Self::Station => Some([0.27, -0.96]),
+            _ => None,
+        }
     }
 
     pub fn has_shops(self) -> bool {
@@ -173,7 +235,10 @@ impl Frame {
             })
             .min_by(|a, b| a.0.total_cmp(&b.0));
         let along = body.longest_side();
-        let toward = avenue.map_or(along, |(_, p)| unit(sub(p, middle)));
+        let toward = landmark
+            .looks()
+            .or_else(|| avenue.map(|(_, p)| unit(sub(p, middle))))
+            .unwrap_or(along);
         // The side of the outline that looks at the avenue most squarely. A kiosk
         // always lies along its kerb, even with a corner close by.
         let ends = if landmark.is_kiosk() { 2 } else { 4 };
@@ -1461,8 +1526,17 @@ pub fn dress(
         Landmark::Newsstand => m.newsstand(body, net),
         Landmark::MetroStairs => m.metro_stairs(),
         Landmark::MetroTotem => m.metro_totem(),
-        Landmark::Treasury | Landmark::MilkGlass | Landmark::GlassTower | Landmark::PyramidFoot => {
-        }
+        Landmark::Cathedral => m.cathedral(),
+        Landmark::Opera => m.opera(),
+        Landmark::WhiteTower => m.white_tower(),
+        Landmark::PinkTower => m.pink_tower(body.top - body.street),
+        Landmark::Station => m.station(body.top - body.street),
+        Landmark::Treasury
+        | Landmark::MilkGlass
+        | Landmark::GlassTower
+        | Landmark::PyramidFoot
+        | Landmark::Wave
+        | Landmark::FinnedTower => {}
     }
     // Cornices, the marquise of the podium and the balustrades of the mansions.
     let top = body.top + landmark.parapet();
@@ -1472,6 +1546,9 @@ pub fn dress(
         Landmark::Slab => &[(-0.6, 0.0, 0.25)],
         l if l.is_mansion() => &[(-0.45, 0.0, 0.45), (-0.75, -0.45, 0.2)],
         Landmark::Church => &[(-0.5, 0.0, 0.4)],
+        Landmark::Cathedral | Landmark::PinkTower => &[(-0.6, 0.2, 0.5)],
+        Landmark::Opera | Landmark::Station => &[(-0.5, 0.0, 0.6), (-0.95, -0.5, 0.25)],
+        Landmark::WhiteTower | Landmark::FinnedTower => &[(-0.8, 0.3, 0.3)],
         _ => &[],
     };
     for side in sides {
