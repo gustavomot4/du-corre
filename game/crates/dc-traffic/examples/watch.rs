@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::error::Error;
 use std::path::PathBuf;
 
-use dc_traffic::{Body, KINDS, Light, Places, Settings, Spots, Traffic};
+use dc_traffic::{Body, KINDS, Light, Places, Settings, Spots, Traffic, parked_share};
 use dc_world::{Block, Manifest, StreetGraph, WalkMap};
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -34,7 +34,19 @@ fn main() -> Result<(), Box<dyn Error>> {
         lights.len(),
         places.bus_stops.len()
     );
-    let mut spots = Spots::build(&graph, 0.62);
+    let mut spots = Spots::build(&graph, &places.lively);
+    spots.settle(
+        |bars| parked_share(manifest.kerbs, hour, bars),
+        None,
+        |_| false,
+    );
+    println!(
+        "{} of {} places at the kerb are taken",
+        (0..spots.all.len() as u32)
+            .filter(|s| spots.is_taken(*s))
+            .count(),
+        spots.all.len()
+    );
     let mut traffic = Traffic::new(&graph, &lights, Settings::default()).with_places(&places);
     let night = !(6.5..18.5).contains(&hour);
     traffic.set_hour(hour, night);
@@ -58,6 +70,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut stuck: HashMap<u32, f32> = HashMap::new();
     let mut touching: HashMap<(u32, u32), f32> = HashMap::new();
     let mut blinks: BTreeMap<i8, std::collections::HashSet<u32>> = BTreeMap::new();
+    type Manners = BTreeMap<String, (std::collections::HashSet<u32>, (f64, f64), u32)>;
+    let mut manners = Manners::new();
+    let mut aside: HashMap<u32, f32> = HashMap::new();
     let (mut most, mut least, mut parked, mut left) = (0, usize::MAX, 0, 0);
     let began = std::time::Instant::now();
     for step in 0..steps {
@@ -81,6 +96,13 @@ fn main() -> Result<(), Box<dyn Error>> {
                 standing += 1;
             }
             speed += f64::from(car.speed);
+            let of = manners.entry(format!("{:?}", car.manner)).or_default();
+            of.0.insert(car.id);
+            if car.speed > 2.0 {
+                of.1 = (of.1.0 + f64::from(car.speed), of.1.1 + 1.0);
+            }
+            let before = aside.insert(car.id, car.aside_m.abs());
+            of.2 += u32::from(car.aside_m.abs() > 1.5 && before.is_some_and(|b| b <= 1.5));
             blinks.entry(car.blink).or_default().insert(car.id);
             let longest = stuck.entry(car.id).or_default();
             *longest = longest.max(car.still_s);
@@ -118,6 +140,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         began.elapsed().as_secs_f64() * 1000.0 / steps as f64,
     );
     println!("{parked} parked, {left} left their place");
+    for (manner, (count, sum, changes)) in &manners {
+        println!(
+            "  {manner}: {} cars, {:.1} km/h while moving, {changes} lane changes",
+            count.len(),
+            sum.0 / sum.1.max(1.0) * 3.6
+        );
+    }
     for (blink, who) in &blinks {
         println!("  blinking {blink}: {} cars", who.len());
     }

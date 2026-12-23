@@ -12,10 +12,10 @@ use std::thread::JoinHandle;
 
 use dc_traffic::{
     Body, CarView, CrowdSettings, Doing, KINDS, Light, PATROL, People, Places, Pose, Riders,
-    Settings, Spots, Traffic, Verdict, Wreck,
+    Settings, Spots, Traffic, Verdict, Wreck, parked_share,
 };
 use dc_world::signals::small_hours;
-use dc_world::{Block, LifeMap, Manifest, Source, Spot, StreetGraph, WalkMap};
+use dc_world::{Block, Kerbs, LifeMap, Manifest, Source, Spot, StreetGraph, WalkMap};
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::node::PhysicsInterpolationMode;
 use godot::classes::rigid_body_3d::FreezeMode;
@@ -71,6 +71,8 @@ const POST: u32 = 1 << 31;
 /// many steps.
 const POST_HIDDEN_M: f32 = 320.0;
 const POST_TICKS: u32 = 240;
+/// Cars left at the kerb come and go with the hour further than this, m.
+const KERB_HIDDEN_M: f32 = 220.0;
 
 /// Bits of the third custom value, read by `traffic_car.gdshader`. Above them
 /// comes the car's own random share.
@@ -111,8 +113,8 @@ type Reading = (Receiver<Result<Streets, String>>, JoinHandle<()>);
 struct Streets {
     traffic: Traffic,
     spots: Spots,
+    kerbs: Kerbs,
     /// Until there is something to draw them with.
-    /// Until they are drawn.
     afoot: Option<(People, Riders)>,
     sources: Vec<Source>,
     shown: Vec<Spot>,
@@ -157,9 +159,9 @@ pub struct DcTraffic {
     #[export]
     #[init(val = 110)]
     most: i32,
-    /// Part of the parking places that is taken.
+    /// Of the cars usually left along the kerb at this hour, how many there are.
     #[export]
-    #[init(val = 0.62)]
+    #[init(val = 1.0)]
     parked_share: f32,
     /// Whether cars can be hit. Without it the player goes through them.
     #[export]
@@ -269,6 +271,10 @@ impl INode3D for DcTraffic {
         {
             self.parked_at = None;
         }
+        if self.ticks.is_multiple_of(POST_TICKS) {
+            let near = point(player.get_global_position());
+            self.settle_kerbs(Some((near, KERB_HIDDEN_M)));
+        }
         self.move_bodies(delta as f32);
         self.feel_contacts(&player, delta as f32);
         self.take_blows(player.get_global_position());
@@ -309,11 +315,10 @@ impl DcTraffic {
             most: self.most_people.max(0) as usize,
             ..CrowdSettings::default()
         };
-        let share = self.parked_share;
         let (send, receive) = channel();
         // Every block is read for its traffic lights, which takes a while.
         let reader = std::thread::spawn(move || {
-            let _ = send.send(read_streets(&folder, settings, crowd, share));
+            let _ = send.send(read_streets(&folder, settings, crowd));
         });
         self.reading = Some((receive, reader));
     }
@@ -343,6 +348,13 @@ impl DcTraffic {
         self.level.clear();
         self.hurt.clear();
         self.parked_at = None;
+    }
+
+    /// Cars at the kerb as the hour asks for, near the player too: only for
+    /// when nobody can see the streets.
+    #[func]
+    fn settle(&mut self) {
+        self.settle_kerbs(None);
     }
 
     /// Something crashed at `position`: whoever is on foot around it looks.
@@ -634,9 +646,25 @@ impl DcTraffic {
         match result {
             Ok(streets) => {
                 self.streets = Some(streets);
+                self.settle_kerbs(None);
                 self.prepare();
             }
             Err(why) => godot_warn!("DcTraffic: no traffic: {why}"),
+        }
+    }
+
+    /// Fills the kerbs for this hour, but for what is closer than some metres
+    /// to `seen`.
+    fn settle_kerbs(&mut self, seen: Option<([f32; 3], f32)>) {
+        let Some(streets) = &mut self.streets else {
+            return;
+        };
+        let (hour, scale, kerbs) = (self.hour, self.parked_share, streets.kerbs);
+        let share = |bars| parked_share(kerbs, hour, bars) * scale;
+        let hurt = &self.hurt;
+        let kept = |spot| hurt.contains_key(&Key::Parked(spot));
+        if streets.spots.settle(share, seen, kept) {
+            self.parked_at = None;
         }
     }
 
@@ -1184,7 +1212,6 @@ fn read_streets(
     folder: &std::path::Path,
     settings: Settings,
     crowd: CrowdSettings,
-    share: f32,
 ) -> Result<Streets, String> {
     let read = |name: &str| std::fs::read(folder.join(name)).map_err(|e| format!("{name}: {e}"));
     let text = String::from_utf8(read("world.toml")?).map_err(|e| e.to_string())?;
@@ -1205,13 +1232,14 @@ fn read_streets(
     let walks = WalkMap::decode(&walks).unwrap_or_default();
     let life = LifeMap::decode(&read("life.bin").unwrap_or_default()).unwrap_or_default();
     places.lively.clone_from(&walks.lively);
-    let mut spots = Spots::build(&graph, share);
+    let mut spots = Spots::build(&graph, &places.lively);
     for post in &life.posts {
         spots.add_post(post.at, post.heading);
     }
     Ok(Streets {
         traffic: Traffic::new(&graph, &lights, settings).with_places(&places),
         spots,
+        kerbs: manifest.kerbs,
         afoot: Some((
             People::new(&walks, crowd).with_life(&life),
             Riders::new(&life, crowd.seed),

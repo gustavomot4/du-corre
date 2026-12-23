@@ -8,8 +8,8 @@ use std::error::Error;
 use std::path::PathBuf;
 
 use dc_world::{
-    BLOCK_SIZE_M, Block, BlockId, Collider, Crossing, Manifest, Mesh, Phase, Prop, PropKind, Spawn,
-    Street, StreetClass, StreetGraph, Surface, Timing, Walk, WalkMap,
+    BLOCK_SIZE_M, Block, BlockId, Collider, Crossing, Kerbs, Manifest, Mesh, Phase, Prop, PropKind,
+    Spawn, Street, StreetClass, StreetGraph, Surface, Timing, Walk, WalkMap,
 };
 
 const HALF_BLOCKS: i32 = 4;
@@ -329,6 +329,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let start_z = HALF_BLOCKS as f32 * BLOCK_SIZE_M - 40.0;
     let x = STREET_X + ROAD_HALF_M * 0.5;
     let manifest = Manifest {
+        kerbs: Kerbs::Outskirts,
         name: "Mapa de teste".to_owned(),
         attribution: vec!["Mapa inventado, sem dados de terceiros".to_owned()],
         origin_lat: 0.0,

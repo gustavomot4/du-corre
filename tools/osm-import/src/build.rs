@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use dc_world::{Block, BlockId, LifeMap, Manifest, StreetGraph, Surface, WalkMap};
+use dc_world::{Block, BlockId, Kerbs, LifeMap, Manifest, StreetGraph, Surface, WalkMap};
 use rayon::prelude::*;
 
 use crate::buildings::{self, Buildings, Tally};
@@ -291,6 +291,7 @@ fn assemble(
             origin_lat: projection.lat0,
             origin_lon: projection.lon0,
             base_altitude_m: base as f32,
+            kerbs: Kerbs::Centre,
             blocks: blocks.iter().map(|b| [b.x, b.z]).collect(),
             spawns,
         },

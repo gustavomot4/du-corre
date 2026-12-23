@@ -14,6 +14,19 @@ pub struct Spawn {
     pub yaw: f32,
 }
 
+/// What kind of place it is, as far as cars left along the kerb go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kerbs {
+    /// Offices and car parks: a few cars by day, hardly any at night.
+    #[default]
+    Centre,
+    /// Well-off homes, each with its own garage.
+    Homes,
+    /// The outskirts, where the street is the garage.
+    Outskirts,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
@@ -24,6 +37,8 @@ pub struct Manifest {
     pub origin_lon: f64,
     /// Altitude of y = 0, metres above sea level.
     pub base_altitude_m: f32,
+    #[serde(default)]
+    pub kerbs: Kerbs,
     /// Blocks on disk: `blocks/<x>_<z>.dcb` in full, `far/<x>_<z>.dcb` simplified.
     pub blocks: Vec<[i32; 2]>,
     pub spawns: Vec<Spawn>,
@@ -79,6 +94,7 @@ mod tests {
             origin_lat: -23.56,
             origin_lon: -46.65,
             base_altitude_m: 800.0,
+            kerbs: Kerbs::Outskirts,
             blocks: vec![[0, 0], [-1, 2]],
             spawns: vec![Spawn {
                 name: "Av. Paulista".to_owned(),

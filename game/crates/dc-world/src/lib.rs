@@ -25,7 +25,7 @@ pub use codec::DecodeError;
 pub use lamps::LampMap;
 pub use life::{Company, Gathering, Halt, LifeMap, Ride, Source, Spot, Tune, When};
 pub use loader::{LoadError, Loaded, Loader};
-pub use manifest::{Manifest, ManifestError, Spawn};
+pub use manifest::{Kerbs, Manifest, ManifestError, Spawn};
 pub use reach::{Drive, Reach, Stop};
 pub use ring::{Detail, Ring, Step};
 pub use signals::{Phase, Signal, Timing};

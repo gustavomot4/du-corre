@@ -3,11 +3,26 @@
 use crate::chance::Chance;
 use crate::kinds::Kind;
 
+/// The four kinds of driver anybody meets on the way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Manner {
+    /// All day, a long gap ahead, and never through a yellow light.
+    Careful,
+    Usual,
+    /// Always late: close behind, first off the line, quick on the horn.
+    Quick,
+    /// Sews through the lanes: any gap will do, and no turn signal.
+    Weaver,
+}
+
 /// How somebody drives.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Temper {
+    pub manner: Manner,
     /// Part of the usual speed they go at.
     pub pace: f32,
+    /// Picking up speed, m/s².
+    pub pull: f32,
     /// Kept to whoever is ahead, s and m.
     pub headway_s: f32,
     pub gap_m: f32,
@@ -17,22 +32,87 @@ pub struct Temper {
     pub nerve: f32,
     /// What a freer lane must be worth to them, m/s².
     pub itch: f32,
+    /// Braking they put others through for it, m/s².
+    pub rude: f32,
+    /// How fast they change lanes, and between which gaps, as parts of what is
+    /// usual.
+    pub swerve: f32,
+    pub squeeze: f32,
+    /// How long they put up with something, as a part of what is usual.
+    pub patience: f32,
 }
 
 impl Temper {
-    /// Most people are alike; some are in a hurry and some have all day.
-    pub fn draw(chance: &mut Chance, kind: &Kind) -> Self {
-        let hurry = (chance.share() + chance.share() + chance.share()) / 3.0;
-        let hurry = if chance.share() < 0.12 { 1.0 } else { hurry };
+    /// Late at night there are fewer drivers, and more of them in a hurry.
+    pub fn draw(chance: &mut Chance, kind: &Kind, hour: f32) -> Self {
+        let night = !(5.5..21.0).contains(&hour);
+        // Whoever carries people or papers behaves.
+        let steady = kind.bus || kind.pace < 1.0;
+        let (careful, quick, weaver) = match (steady, night) {
+            (true, _) => (0.30, 0.0, 0.0),
+            (false, false) => (0.24, 0.17, 0.09),
+            (false, true) => (0.16, 0.24, 0.17),
+        };
+        let pick = chance.share();
+        let manner = if pick < weaver {
+            Manner::Weaver
+        } else if pick < weaver + quick {
+            Manner::Quick
+        } else if pick < weaver + quick + careful {
+            Manner::Careful
+        } else {
+            Manner::Usual
+        };
+        Self::of(manner, chance, kind)
+    }
+
+    pub fn of(manner: Manner, chance: &mut Chance, kind: &Kind) -> Self {
+        // From all the time in the world, 0, to none at all, 1.
+        let hurry = match manner {
+            Manner::Careful => chance.between(0.0, 0.22),
+            Manner::Usual => chance.between(0.32, 0.68),
+            Manner::Quick => chance.between(0.85, 1.0),
+            Manner::Weaver => 1.0,
+        };
         let mix = |calm: f32, rushed: f32| calm + (rushed - calm) * hurry;
-        Self {
-            pace: mix(0.74, 1.30) * kind.pace,
-            headway_s: mix(1.75, 0.80),
-            gap_m: mix(2.5, 1.15),
-            react_s: mix(1.3, 0.15) * chance.between(0.7, 1.3),
+        let usual = Self {
+            manner,
+            pace: mix(0.74, 1.28) * kind.pace,
+            pull: mix(1.35, 2.15),
+            headway_s: mix(1.85, 0.80),
+            gap_m: mix(2.8, 1.15),
+            react_s: mix(1.4, 0.15) * chance.between(0.7, 1.3),
             nerve: mix(4.2, 1.8),
-            itch: mix(1.3, 0.15),
+            itch: mix(1.4, 0.15),
+            rude: mix(1.0, 1.8),
+            swerve: mix(0.75, 1.35),
+            squeeze: mix(1.25, 0.8),
+            patience: mix(1.7, 0.45),
+        };
+        match manner {
+            Manner::Weaver => Self {
+                pace: chance.between(1.38, 1.52) * kind.pace,
+                pull: 2.7,
+                headway_s: 0.65,
+                itch: 0.02,
+                rude: 3.2,
+                swerve: 2.4,
+                squeeze: 0.42,
+                ..usual
+            },
+            // Stays in lane unless it makes a real difference.
+            Manner::Careful => Self {
+                itch: 3.0,
+                squeeze: 1.5,
+                ..usual
+            },
+            _ => usual,
         }
+    }
+
+    /// Whether others are told about the next move.
+    pub fn signals(&self) -> bool {
+        self.manner != Manner::Weaver
     }
 }
 
@@ -73,19 +153,31 @@ mod tests {
     use super::*;
     use crate::kinds::KINDS;
 
-    #[test]
-    fn drivers_differ_and_none_is_reckless() {
+    fn drawn(kind: usize, hour: f32) -> Vec<Temper> {
         let mut chance = Chance::new(3);
-        let all: Vec<Temper> = (0..500)
-            .map(|_| Temper::draw(&mut chance, &KINDS[0]))
-            .collect();
-        for t in &all {
-            assert!((0.7..1.35).contains(&t.pace), "{t:?}");
-            assert!(t.headway_s >= 0.8 && t.gap_m > 1.1 && t.react_s > 0.1);
+        (0..1000)
+            .map(|_| Temper::draw(&mut chance, &KINDS[kind], hour))
+            .collect()
+    }
+
+    fn part(all: &[Temper], manner: Manner) -> f32 {
+        all.iter().filter(|t| t.manner == manner).count() as f32 / all.len() as f32
+    }
+
+    #[test]
+    fn there_is_every_kind_of_driver_and_none_is_blind() {
+        let day = drawn(0, 15.0);
+        for t in &day {
+            assert!((0.7..1.55).contains(&t.pace), "{t:?}");
+            assert!(t.headway_s >= 0.6 && t.gap_m > 1.1 && t.react_s > 0.1);
         }
-        let quick = all.iter().filter(|t| t.pace > 1.15).count();
-        let slow = all.iter().filter(|t| t.pace < 0.92).count();
-        assert!(quick > 50 && slow > 50, "{quick} {slow}");
+        assert!((0.15..0.33).contains(&part(&day, Manner::Careful)));
+        assert!((0.05..0.14).contains(&part(&day, Manner::Weaver)));
+        let night = drawn(0, 23.0);
+        assert!(part(&night, Manner::Weaver) > part(&day, Manner::Weaver));
+        // A bus with passengers does not sew through the traffic.
+        let bus = KINDS.iter().position(|k| k.bus).unwrap_or_default();
+        assert_eq!(part(&drawn(bus, 23.0), Manner::Weaver), 0.0);
     }
 
     #[test]

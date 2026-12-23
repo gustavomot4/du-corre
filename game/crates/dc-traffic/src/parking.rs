@@ -1,8 +1,9 @@
-//! Cars left along the kerb of the quieter streets, always in the same places.
+//! Cars left along the kerb of the quieter streets: always in the same places,
+//! more or fewer of them with the hour and the neighbourhood.
 
 use std::collections::HashMap;
 
-use dc_world::StreetGraph;
+use dc_world::{Kerbs, StreetGraph};
 
 use crate::chance::Chance;
 use crate::geometry::{Line, Point, Pose, dot};
@@ -17,12 +18,87 @@ const AXLES_M: f32 = 2.49;
 /// around the place: a car could not get past.
 const BEND_REACH_M: f32 = 9.0;
 const BEND: f32 = 0.94;
+/// People leave the car this close to the street of the bars, m.
+const BARS_M: f32 = 110.0;
+/// One street fills up more than the next by this much either way.
+const STREETS: f32 = 0.35;
+
+/// Part of the places that is taken by the hour: (hour, part).
+type Day = [(f32, f32); 8];
+const CENTRE: Day = [
+    (0.0, 0.10),
+    (6.0, 0.08),
+    (8.5, 0.30),
+    (11.0, 0.40),
+    (16.0, 0.38),
+    (19.0, 0.22),
+    (21.0, 0.14),
+    (24.0, 0.10),
+];
+const HOMES: Day = [
+    (0.0, 0.26),
+    (6.0, 0.26),
+    (8.5, 0.18),
+    (11.0, 0.16),
+    (16.0, 0.17),
+    (19.0, 0.25),
+    (21.0, 0.28),
+    (24.0, 0.26),
+];
+const OUTSKIRTS: Day = [
+    (0.0, 0.94),
+    (6.0, 0.90),
+    (8.5, 0.64),
+    (11.0, 0.56),
+    (16.0, 0.60),
+    (19.0, 0.80),
+    (21.0, 0.92),
+    (24.0, 0.94),
+];
+/// Around the bars, wherever they are.
+const BARS: Day = [
+    (0.0, 0.95),
+    (3.0, 0.60),
+    (5.0, 0.08),
+    (11.0, 0.30),
+    (17.0, 0.40),
+    (20.0, 0.85),
+    (21.5, 0.95),
+    (24.0, 0.95),
+];
+
+/// The part of the places that is taken at `hour`, 0..24.
+pub fn parked_share(kerbs: Kerbs, hour: f32, by_the_bars: bool) -> f32 {
+    let at = |day: &Day| {
+        let hour = hour.rem_euclid(24.0);
+        day.windows(2)
+            .find(|w| hour <= w[1].0)
+            .map_or(day[0].1, |w| {
+                let t = (hour - w[0].0) / (w[1].0 - w[0].0);
+                w[0].1 + (w[1].1 - w[0].1) * t
+            })
+    };
+    let here = at(match kerbs {
+        Kerbs::Centre => &CENTRE,
+        Kerbs::Homes => &HOMES,
+        Kerbs::Outskirts => &OUTSKIRTS,
+    });
+    if by_the_bars {
+        here.max(at(&BARS))
+    } else {
+        here
+    }
+}
 
 /// The places at the kerb, found by where they are.
 #[derive(Debug, Default)]
 pub struct Spots {
     pub all: Vec<Pose>,
     taken: Vec<bool>,
+    /// The first places to be taken have the lowest rank, and whether each is
+    /// by the bars.
+    rank: Vec<f32>,
+    by_the_bars: Vec<bool>,
     /// The place behind and the one ahead, for whoever stands there.
     beside: Vec<[Option<u32>; 2]>,
     /// Kind and style of the cars that came later.
@@ -40,8 +116,9 @@ fn cell(p: Point) -> (i32, i32) {
 }
 
 impl Spots {
-    /// `share` of the places are taken.
-    pub fn build(graph: &StreetGraph, share: f32) -> Self {
+    /// All the places, still empty. `bars` runs along the streets that are full
+    /// of people at night, x and z.
+    pub fn build(graph: &StreetGraph, bars: &[[f32; 2]]) -> Self {
         let mut spots = Self::default();
         for (i, street) in graph.streets.iter().enumerate() {
             let sides = street.parked_sides();
@@ -52,10 +129,11 @@ impl Spots {
             }
             let mut chance = Chance::new(0x9A2C ^ (i as u64) << 20);
             let count = (room / SPOT_M) as usize;
+            let liked = chance.between(1.0 - STREETS, 1.0 + STREETS);
             for side in 0..sides {
                 let mut before: Option<u32> = None;
                 for k in 0..count {
-                    let taken = chance.share() <= share;
+                    let rank = chance.share() / liked;
                     let s = CORNER_M
                         + (k as f32 + 0.5) * room / count as f32
                         + chance.between(-0.35, 0.35);
@@ -79,7 +157,10 @@ impl Spots {
                         .push(spots.all.len() as u32);
                     let own = spots.all.len() as u32;
                     spots.all.push(Pose { front, rear });
-                    spots.taken.push(taken);
+                    spots.taken.push(false);
+                    spots.rank.push(rank);
+                    let near = |q: &[f32; 2]| (q[0] - a[0]).hypot(q[1] - a[2]) < BARS_M;
+                    spots.by_the_bars.push(bars.iter().any(near));
                     // Ahead is where they face, whichever way the street runs.
                     let (behind, ahead) = if turned { (1, 0) } else { (0, 1) };
                     spots.beside.push([None; 2]);
@@ -92,6 +173,34 @@ impl Spots {
             }
         }
         spots
+    }
+
+    /// Fills and empties the places as `share` says, given whether they are by
+    /// the bars. Those closer than some metres to a point stay as they are, as
+    /// do the ones that are `kept`. True if anything changed.
+    pub fn settle(
+        &mut self,
+        share: impl Fn(bool) -> f32,
+        seen: Option<(Point, f32)>,
+        kept: impl Fn(u32) -> bool,
+    ) -> bool {
+        let shares = [share(false), share(true)];
+        let mut any = false;
+        for spot in 0..self.all.len() {
+            let own = spot as u32;
+            let wanted = self.rank[spot] < shares[usize::from(self.by_the_bars[spot])];
+            if wanted == self.taken[spot] || self.posts.contains(&own) || kept(own) {
+                continue;
+            }
+            let at = self.all[spot].front;
+            if seen.is_some_and(|(p, m)| (at[0] - p[0]).hypot(at[2] - p[2]) < m) {
+                continue;
+            }
+            self.taken[spot] = wanted;
+            self.guests.remove(&own);
+            any = true;
+        }
+        any
     }
 
     /// A police car stands here, with its middle `at`, and always comes back.
@@ -109,6 +218,8 @@ impl Spots {
         self.cells.entry(cell(front)).or_default().push(own);
         self.all.push(Pose { front, rear });
         self.taken.push(true);
+        self.rank.push(0.0);
+        self.by_the_bars.push(false);
         self.beside.push([None; 2]);
         self.guests.insert(own, (PATROL, scramble(own)));
         self.posts.push(own);
@@ -229,12 +340,14 @@ mod tests {
         let quiet = street(StreetClass::Residential, 8.0, false, [0, 1], ends);
         let avenue = street(StreetClass::Primary, 13.0, true, [0, 1], ends);
         assert_eq!((quiet.parked_sides(), avenue.parked_sides()), (2, 0));
-        let spots = Spots::build(
+        let mut spots = Spots::build(
             &StreetGraph {
                 streets: vec![quiet],
             },
-            1.0,
+            &[],
         );
+        assert!(spots.near([0.0, 0.0, 60.0], 300.0).is_empty());
+        spots.settle(|_| 9.0, None, |_| false);
         assert!(spots.all.len() > 25, "{}", spots.all.len());
         for pose in &spots.all {
             let p = pose.middle();
@@ -248,8 +361,46 @@ mod tests {
     }
 
     #[test]
+    fn the_centre_empties_at_night_and_the_outskirts_fill_up() {
+        for k in 0..=240 {
+            let hour = k as f32 * 0.1;
+            let (rich, poor) = (
+                parked_share(Kerbs::Homes, hour, false),
+                parked_share(Kerbs::Outskirts, hour, false),
+            );
+            assert!(rich * 1.9 < poor, "{hour}: {rich} {poor}");
+        }
+        let centre = |hour, bars| parked_share(Kerbs::Centre, hour, bars);
+        assert!(centre(22.5, false) < 0.15 && centre(14.0, false) > 0.3);
+        assert!(centre(22.5, true) > 0.9 && centre(14.0, true) < 0.45);
+    }
+
+    #[test]
+    fn cars_come_and_go_with_the_hour_out_of_sight() {
+        let ends = [[0.0, 0.0], [0.0, 600.0]];
+        let graph = StreetGraph {
+            streets: vec![street(StreetClass::Residential, 8.0, false, [0, 1], ends)],
+        };
+        // The bars are at the far end.
+        let mut spots = Spots::build(&graph, &[[0.0, 600.0]]);
+        let share = |bars| if bars { 5.0 } else { 0.0 };
+        assert!(spots.settle(share, None, |_| false));
+        let (near, far) = ([0.0, 0.0, 100.0], [0.0, 0.0, 600.0]);
+        assert!(spots.near(near, 100.0).is_empty() && spots.near(far, 80.0).len() > 20);
+        // Whatever the player can see waits, and so does a car somebody needs.
+        let seen = Some((far, 90.0));
+        let before = spots.near(far, 88.0);
+        spots.settle(|_| 0.0, seen, |_| false);
+        assert_eq!(spots.near(far, 88.0), before);
+        let kept = before[0];
+        spots.settle(|_| 0.0, None, |s| s == kept);
+        assert_eq!(spots.near(far, 700.0), [kept]);
+        assert!(!spots.settle(|_| 0.0, None, |s| s == kept));
+    }
+
+    #[test]
     fn a_post_is_manned_again_once_nobody_looks() {
-        let mut spots = Spots::build(&StreetGraph::default(), 1.0);
+        let mut spots = Spots::build(&StreetGraph::default(), &[]);
         spots.add_post([10.0, 0.0, 0.0], [0.0, 1.0]);
         let post = spots.posts()[0];
         assert_eq!(spots.look(post).0, PATROL);

@@ -192,6 +192,7 @@ func set_sky(new_hour: float, new_weather: String) -> void:
 	weather = new_weather
 	if is_node_ready():
 		apply_look()
+		traffic.call("settle")
 
 
 ## The same, little by little: the sun walks and the rain comes or goes.
