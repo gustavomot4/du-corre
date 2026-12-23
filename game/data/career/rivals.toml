@@ -3,6 +3,7 @@
 #   stake    aposta, em reais. Quem ganha leva
 #   pace     1.0 anda no limite do que o piloto automático conhece
 #   parts    peças do carro (game/data/parts)
+#   boss     é o chefe: a corrida tem música própria
 
 [[rival]]
 id = "magrao"
@@ -51,6 +52,7 @@ lost = "Troca o número da minha porta."
 [[rival]]
 id = "cida"
 name = "Dona Cida"
+boss = true
 respect = 180
 stake = 3000
 pace = 1.08

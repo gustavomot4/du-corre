@@ -111,7 +111,7 @@ var _list: MenuList
 
 
 func _ready() -> void:
-	Soundtrack.of(get_tree()).call("arrive", "menu")
+	Soundtrack.of(get_tree()).call("arrive", "garage")
 	_store = PlayerGarage.shared()
 	_garage = _store.get("garage")
 	if _garage == null:

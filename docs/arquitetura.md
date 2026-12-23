@@ -1,6 +1,6 @@
 # Arquitetura
 
-> Em código: `dc-core`, `dc-vehicle`, `dc-audio`, `dc-music`, `dc-world`, `dc-traffic`, `dc-police`, `dc-tuning`, `dc-career`, `dc-bridge` e a ferramenta `osm-import`.
+> Em código: `dc-core`, `dc-vehicle`, `dc-audio`, `dc-world`, `dc-traffic`, `dc-police`, `dc-tuning`, `dc-career`, `dc-bridge` e a ferramenta `osm-import`.
 
 ## Visão geral em camadas
 
@@ -65,7 +65,6 @@ Versões fixadas (D-039): Rust 1.100.1 em `game/rust-toolchain.toml`, edição 2
 | `dc-tuning` | Peças, encaixes, como cada peça altera os parâmetros do `dc-vehicle` | `dc-core`, `dc-vehicle` |
 | `dc-career` | Dinheiro, respeito, entregas, rachas, dia de pista, relógio e salvamento | `dc-tuning`, `dc-world` |
 | `dc-audio` | Som do carro calculado por código | — |
-| `dc-music` | Trilha: lê as músicas de `game/data/music` e toca os instrumentos | `dc-audio` |
 | `dc-traffic` | Faixas, motoristas, vagas e pedestres | `dc-world` |
 | `dc-police` | Desconfiança, perseguição, multa, de onde vem a viatura e quem a dirige | `dc-vehicle`, `dc-world` |
 | `dc-world` | Formato dos blocos do mapa, grafo de ruas, regras de carregamento, luz dos postes | — |
@@ -113,10 +112,10 @@ Como está na fase 1: o raio de cada roda sai do topo do curso da suspensão; a 
 
 ## Som
 
-- Todo som é **calculado por código** na crate `dc-audio`, sem gravações (D-046). Ela não conhece o Godot: devolve laços prontos, sempre iguais para a mesma semente.
+- Todo efeito sonoro é **calculado por código** na crate `dc-audio`, sem gravações (D-046). Ela não conhece o Godot: devolve laços prontos, sempre iguais para a mesma semente.
 - O motor é um conjunto de laços em rotações fixas, cada um com e sem carga. O `DcCarSound`, na ponte, mistura os dois mais próximos e ajusta o tom pela rotação. Os laços começam e mudam de velocidade entre os mesmos dois passos do misturador (`AudioServer.lock`), porque fora de fase um cancela o outro e a nota perde até 10 dB.
-- A trilha é texto: cada música em `game/data/music` traz instrumentos, riffs, forma e versos (D-078). `dc-music` toca os instrumentos, e o [estúdio](../tools/music/README.md) canta por cima e grava o ogg que o jogo prefere. Sem o ogg, o jogo toca a versão sem voz.
-- O nó `Soundtrack` mora acima das cenas, por isso a música atravessa a troca delas. Cada cena só diz qual é o momento (menu, rua, racha, fuga), e o mais forte escolhe a música.
+- A trilha são gravações do dono, fora do Git (D-094). [songs.toml](../game/data/music/songs.toml) diz o momento de cada uma, e o [preparo](../tools/music/README.md) corta, fecha o loop, iguala o volume e grava os `.ogg` e a lista que o jogo lê. Sem eles, o jogo roda sem música.
+- O nó `Soundtrack` mora acima das cenas, por isso a música atravessa a troca delas. Cada cena só diz qual é o momento (abertura, menu, garagem, rua, racha, chefe, fuga, derrota), e o mais forte escolhe a música. A rua vira dia ou noite conforme a hora da cidade.
 - Dois canais de som, `World` e `Music`, têm volumes separados nos ajustes. Tudo o que é da rua e do carro toca no `World`.
 - Pneu, piso e vento vêm do que cada roda informa (`TyreTrace`): quanto a borracha raspa, a carga, a água, a terra e a aspereza. A fumaça e as marcas leem os mesmos números, então imagem e som nunca discordam.
 

@@ -348,7 +348,8 @@ func _race(delta: float) -> void:
 	match news:
 		"3", "2", "1":
 			# The strongest part of the song falls on the start.
-			Soundtrack.of(get_tree()).call("want", "race", "race", 3.0)
+			var mood := "story" if bool(_life.call("race")["boss"]) else "race"
+			Soundtrack.of(get_tree()).call("want", "race", mood, 3.0)
 			_band.count(news)
 			_cues.cue("count")
 		"go":
@@ -400,6 +401,8 @@ func _settle(news: String) -> void:
 		_patrol.call("tell_on", "racing")
 	_rest()
 	_cues.cue("paid" if won else "lost")
+	if not won:
+		Soundtrack.of(get_tree()).call("mourn")
 	var title := Texts.WON if won else Texts.LOST
 	var about: String = "“%s”" % race["lost_talk"] if won else Texts.LOST_ABOUT
 	if news == "strayed":

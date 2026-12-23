@@ -2,8 +2,8 @@
 # change. Each scene says what the moment is with `want`, and the strongest moment
 # picks the song: a chase beats a race, and a race beats the place.
 #
-# The songs with voices come from tools/music, outside the repository. A missing
-# one is played by DcMusic (Rust) with instruments only.
+# The songs are recordings, kept outside the repository: tools/music prepares them
+# from game/data/music/songs.toml. Without them the game runs without music.
 extends Node
 
 ## A song has just come in.
@@ -15,27 +15,48 @@ const SongCard := preload("res://shared/sound/song_card.gd")
 
 const NAME := "Soundtrack"
 const FOLDER := "res://../../generated/music/"
+const LIST := "songs.json"
 const NEXT := "dc_next_song"
 ## From the weakest to the strongest.
-const LAYERS := ["place", "race", "chase"]
-## The first song heard when the game opens.
-const THEME := "du-corre"
+const LAYERS := ["place", "race", "chase", "end"]
 ## How loud each moment is next to the engine, and how fast it takes over, s.
-const GAINS := {"menu": 1.5, "street": 0.9, "race": 1.15, "chase": 1.2, "party": 1.15}
-const FADES := {"menu": 1.2, "street": 2.4, "race": 0.5, "chase": 0.25, "party": 0.5}
+const GAINS := {
+	"intro": 1.3,
+	"menu": 1.3,
+	"garage": 1.0,
+	"night": 0.85,
+	"day": 0.95,
+	"race": 1.2,
+	"story": 1.2,
+	"chase": 1.3,
+	"defeat": 1.3,
+}
+const FADES := {
+	"intro": 0.4,
+	"menu": 1.2,
+	"garage": 1.6,
+	"night": 2.4,
+	"day": 2.4,
+	"race": 0.5,
+	"story": 0.5,
+	"chase": 0.25,
+	"defeat": 0.3,
+}
 ## Moments that come without a warning, and always have a song waiting.
-const AHEAD := ["menu", "street", "race", "chase"]
+const AHEAD := ["menu", "night", "day", "race", "chase", "defeat", "story", "garage"]
 const SKIP_S := 0.35
 ## The game is paused: the song steps back.
 const PAUSED_GAIN := 0.45
 ## A song left halfway goes on from there if the moment comes back.
-const RESUMES := ["menu", "street"]
+const RESUMES := ["menu", "garage", "night", "day"]
 
 ## Without a screen nobody is listening: songs are picked, but not loaded.
 var silent := DisplayServer.get_name() == "headless"
+## It is night in the street, which has a theme of its own.
+var late := false
 
 var _songs: Array[Dictionary] = []
-var _maker: RefCounted = ClassDB.instantiate(&"DcMusic")
+var _opened := false
 var _wants := {}
 var _leads := {}
 var _mood := ""
@@ -71,8 +92,7 @@ static func of(tree: SceneTree) -> Node:
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Buses.open()
-	if _maker != null:
-		_songs.assign(_maker.call("songs"))
+	_songs.assign(_read_list())
 	for i in 2:
 		var player := AudioStreamPlayer.new()
 		player.bus = Buses.MUSIC
@@ -103,11 +123,33 @@ func want(layer: String, mood_now: String, lead_s := -1.0) -> void:
 		return
 	_wants[layer] = mood_now
 	_leads[mood_now] = lead_s
+	if not mood_now.is_empty() and layer != "end":
+		# Whoever is running again has not lost anything yet.
+		_wants.erase("end")
 
 
 ## A new place opens: whatever was going on in the last one is over.
 func arrive(mood_now: String) -> void:
 	_wants = {"place": mood_now}
+
+
+## The title screen: the first time it opens the game, with the overture, until the
+## player touches something.
+func open() -> void:
+	arrive("menu" if _opened else "intro")
+	_opened = true
+
+
+## The player is there: the overture gives way to the song of the menu.
+func greet() -> void:
+	if _wants.get("place", "") == "intro":
+		arrive("menu")
+
+
+## It went wrong: a short farewell over everything, and then the street again.
+func mourn() -> void:
+	_wants.erase("end")
+	want("end", "defeat")
 
 
 ## The song of the street makes room for music that comes from a place, from 0 to
@@ -121,7 +163,7 @@ func mood() -> String:
 	return _mood
 
 
-## The song being played: id, title, artist, moods, length and drop.
+## The song being played: id, title, moods, radio, loop, loop_start, length and drop.
 func song() -> Dictionary:
 	return _song
 
@@ -133,7 +175,8 @@ func songs() -> Array[Dictionary]:
 
 ## Leaves this song for another one of the same moment.
 func skip() -> void:
-	if _mood.is_empty() or _songs.is_empty():
+	greet()
+	if _mood.is_empty() or _songs.filter(_fits.bind(_mood)).size() < 2:
 		return
 	_leads[_mood] = -1.0
 	_fade_s = SKIP_S
@@ -151,7 +194,7 @@ func _process(delta: float) -> void:
 	_follow()
 	_load_ahead()
 	var level: float = GAINS.get(_mood, 1.0) * (PAUSED_GAIN if get_tree().paused else 1.0)
-	if _mood == "street":
+	if _mood == "night" or _mood == "day":
 		level *= 1.0 - _aside
 	for i in _players.size():
 		var player := _players[i]
@@ -164,7 +207,18 @@ func _process(delta: float) -> void:
 		return
 	var front := _players[_front]
 	if not front.playing and not front.stream_paused:
-		_bring(_mood)
+		_go_on()
+
+
+# A song came to its end. The ones that open and close something play only once.
+func _go_on() -> void:
+	match _mood:
+		"intro":
+			greet()
+		"defeat":
+			_wants.erase("end")
+		_:
+			_bring(_mood)
 
 
 func _follow() -> void:
@@ -173,6 +227,8 @@ func _follow() -> void:
 		var mood_now: String = _wants.get(layer, "")
 		if not mood_now.is_empty():
 			wanted = mood_now
+	if wanted == "street":
+		wanted = "night" if late else "day"
 	if wanted == _mood:
 		return
 	if RESUMES.has(_mood) and _players[_front].playing:
@@ -205,7 +261,7 @@ func _bring(mood_now: String) -> void:
 	var next: Dictionary = _ready_for[mood_now]
 	_ready_for.erase(mood_now)
 	var lead: float = _leads.get(mood_now, -1.0)
-	var drop: float = next["song"]["drop"]
+	var drop: float = next["song"].get("drop", 0.0)
 	if mood_now == "chase" and lead < 0.0:
 		# Nobody waits for an introduction with a siren behind.
 		lead = 0.0
@@ -223,7 +279,8 @@ func _start(song_now: Dictionary, stream: AudioStream, at_s: float) -> void:
 		player.stream = stream
 		player.volume_linear = 0.0
 		player.play(at_s)
-	_card.show_song(song_now, _mood == "menu")
+	if song_now["radio"]:
+		_card.show_song(song_now, _mood == "menu")
 	started.emit(song_now)
 
 
@@ -232,10 +289,15 @@ func _load_ahead() -> void:
 	if silent or _songs.is_empty():
 		return
 	if _loading.has("song"):
-		var stream := _loaded()
-		if stream == null:
+		if not WorkerThreadPool.is_task_completed(_loading["task"]):
 			return
-		_ready_for[_loading["mood"]] = {"song": _loading["song"], "stream": stream}
+		WorkerThreadPool.wait_for_task_completion(_loading["task"])
+		var stream: AudioStream = (_loading["box"] as Array)[0]
+		if stream == null:
+			push_warning("soundtrack: could not read %s" % _loading["song"]["id"])
+			_songs.erase(_loading["song"])
+		else:
+			_ready_for[_loading["mood"]] = {"song": _loading["song"], "stream": stream}
 		var play: bool = _loading.get("play", false)
 		_loading = {}
 		if play:
@@ -259,51 +321,49 @@ func _load(mood_now: String) -> void:
 		return
 	_loading["mood"] = mood_now
 	_loading["song"] = next
-	var path := ProjectSettings.globalize_path(FOLDER + str(next["id"]) + ".ogg")
-	if FileAccess.file_exists(path):
-		var box := []
-		_loading["box"] = box
-		_loading["task"] = WorkerThreadPool.add_task(
-			func() -> void: box.append(AudioStreamOggVorbis.load_from_file(path))
-		)
-	else:
-		_maker.call("make", next["id"])
+	var box := []
+	_loading["box"] = box
+	_loading["task"] = WorkerThreadPool.add_task(func() -> void: box.append(read_song(next)))
 
 
-func _loaded() -> AudioStream:
-	if not _loading.has("task"):
-		return _maker.call("made")
-	if not WorkerThreadPool.is_task_completed(_loading["task"]):
+## A song ready to play, which takes a moment. Null when it is not there.
+static func read_song(song_now: Dictionary) -> AudioStreamOggVorbis:
+	var path := ProjectSettings.globalize_path(FOLDER + str(song_now["id"]) + ".ogg")
+	if not FileAccess.file_exists(path):
 		return null
-	WorkerThreadPool.wait_for_task_completion(_loading["task"])
-	_loading.erase("task")
-	var stream: AudioStream = (_loading["box"] as Array)[0]
-	if stream == null:
-		push_warning("soundtrack: could not read %s" % _loading["song"]["id"])
-		_maker.call("make", _loading["song"]["id"])
+	var stream := AudioStreamOggVorbis.load_from_file(path)
+	if stream != null:
+		stream.loop = song_now["loop"]
+		stream.loop_offset = song_now["loop_start"]
 	return stream
 
 
-## The next song of a moment. Every one plays once before any comes back.
+static func _read_list() -> Array:
+	var path := ProjectSettings.globalize_path(FOLDER + LIST)
+	if not FileAccess.file_exists(path):
+		return []
+	var list: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return list if list is Array else []
+
+
+## The next song of a moment: its theme, and then the radio in any order. Every one
+## plays once before any comes back.
 func _draw(mood_now: String) -> Dictionary:
 	var queue: Array = _queues.get(mood_now, [])
 	if queue.is_empty():
 		queue = _songs.filter(_fits.bind(mood_now))
 		queue.shuffle()
-		if not _queues.has(mood_now):
-			# The theme opens the first round.
-			queue.sort_custom(
-				func(a: Dictionary, b: Dictionary) -> bool:
-					return a["id"] == THEME and b["id"] != THEME
-			)
-		elif queue.size() > 1 and queue[0]["id"] == _song.get("id", ""):
+		queue.sort_custom(
+			func(a: Dictionary, b: Dictionary) -> bool: return not a["radio"] and b["radio"]
+		)
+		if queue.size() > 1 and queue[0]["id"] == _song.get("id", ""):
 			queue.push_back(queue.pop_front())
 		_queues[mood_now] = queue
 	return {} if queue.is_empty() else queue.pop_front()
 
 
 func _fits(song_now: Dictionary, mood_now: String) -> bool:
-	return (song_now["moods"] as PackedStringArray).has(mood_now)
+	return mood_now in song_now["moods"]
 
 
 func _on_setting_changed(key: String) -> void:

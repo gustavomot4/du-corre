@@ -1,7 +1,7 @@
-# What the street sounds like at night and by its buskers: the beat that gets
-# through the doors of the bars, the boot of a car at the meeting point, somebody
-# with a guitar, and the talk of whoever stands around. The places come from the
-# map (dc_world::life), and the songs from game/data/music.
+# What the street sounds like at night: the beat that gets through the doors of
+# the bars, the boot of a car at the meeting point, and the talk of whoever stands
+# around. The places come from the map (dc_world::life), and the songs are the ones
+# of the radio.
 extends Node3D
 
 ## Order of dc_world::Tune.
@@ -13,22 +13,21 @@ const Buses := preload("res://shared/sound/buses.gd")
 const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 
 const BAR := &"Bar"
-## What each kind of place plays. The dark ones (choirs, lost bells, whistles) stay
-## out: through a wall, on an empty street, they sound like a haunting.
+## What each kind of place plays. The buskers have no recording yet, and make no
+## sound.
 const SONGS := {
-	Tune.SAMBA: ["baile-rasteirinha", "baile-tamborzao", "baile-brega", "baile-150"],
-	Tune.ROCK: ["baile-eletro", "baile-automotivo", "baile-tamborzao"],
-	Tune.ELECTRONIC: ["baile-mandelao", "baile-bolha", "baile-fino", "baile-berimbau"],
-	Tune.BASS: ["baile-automotivo"],
-	Tune.GUITAR: ["violao-calcada", "violao-ladeira"],
+	Tune.SAMBA: ["baile-melodico"],
+	Tune.ROCK: ["turbo-rush", "ignition-chase"],
+	Tune.ELECTRONIC: ["ignition-chase", "baile-melodico", "turbo-rush"],
+	Tune.BASS: ["ignition-chase"],
 }
 ## Heard at once, from this far, m, and as loud as one is from this close, m.
 const PLAYERS := 3
-const REACH_M := {Tune.BASS: 95.0, Tune.GUITAR: 34.0}
+const REACH_M := {Tune.BASS: 95.0}
 const DOOR_REACH_M := 52.0
-const SIZE_M := {Tune.BASS: 9.0, Tune.GUITAR: 4.0}
+const SIZE_M := {Tune.BASS: 9.0}
 const DOOR_SIZE_M := 5.5
-const LEVEL := {Tune.BASS: 1.0, Tune.GUITAR: 0.7}
+const LEVEL := {Tune.BASS: 1.0}
 const DOOR_LEVEL := 0.6
 ## A source keeps its player until another is this much louder.
 const LOYALTY := 1.4
@@ -63,7 +62,6 @@ var _talk_wanted := 0.0
 var _look := 0.0
 var _songs := {}
 var _loading := {}
-var _maker: RefCounted
 var _chatter: RefCounted
 var _muffle := AudioEffectLowPassFilter.new()
 
@@ -276,13 +274,14 @@ func _load() -> void:
 			_chatter = null
 			_talk.play()
 	if not _loading.is_empty():
-		var stream := _loaded()
-		if stream != null:
-			_songs[_loading["song"]] = stream
-			for voice in _voices:
-				if voice.place.get("song", "") == _loading["song"]:
-					_start(voice)
-			_loading = {}
+		if not WorkerThreadPool.is_task_completed(_loading["task"]):
+			return
+		WorkerThreadPool.wait_for_task_completion(_loading["task"])
+		_songs[_loading["song"]] = (_loading["box"] as Array)[0]
+		for voice in _voices:
+			if voice.place.get("song", "") == _loading["song"]:
+				_start(voice)
+		_loading = {}
 		return
 	for voice in _voices:
 		if not voice.place.is_empty() and not _songs.has(voice.place["song"]):
@@ -290,36 +289,12 @@ func _load() -> void:
 			return
 
 
+# In a bar the same song goes round and round.
 func _fetch(id: String) -> void:
-	_loading = {"song": id}
-	var path := ProjectSettings.globalize_path(Soundtrack.FOLDER + id + ".ogg")
-	if FileAccess.file_exists(path):
-		var box := []
-		_loading["box"] = box
-		_loading["task"] = WorkerThreadPool.add_task(
-			func() -> void: box.append(AudioStreamOggVorbis.load_from_file(path))
-		)
-		return
-	if _maker == null:
-		_maker = ClassDB.instantiate(&"DcMusic")
-	_maker.call("make", id)
-
-
-func _loaded() -> AudioStream:
-	if not _loading.has("task"):
-		var made: AudioStreamWAV = _maker.call("made")
-		if made != null:
-			made.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			made.loop_end = made.data.size() / 4
-		return made
-	if not WorkerThreadPool.is_task_completed(_loading["task"]):
-		return null
-	WorkerThreadPool.wait_for_task_completion(_loading["task"])
-	_loading.erase("task")
-	var stream: AudioStreamOggVorbis = (_loading["box"] as Array)[0]
-	if stream != null:
-		stream.loop = true
-	return stream
+	var box := []
+	var song := {"id": id, "loop": true, "loop_start": 0.0}
+	var task := WorkerThreadPool.add_task(func() -> void: box.append(Soundtrack.read_song(song)))
+	_loading = {"song": id, "box": box, "task": task}
 
 
 # --- Who talks, and who listens

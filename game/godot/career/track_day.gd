@@ -30,6 +30,7 @@ var _length := 0.0
 func _ready() -> void:
 	var career := PlayerCareer.active()
 	set_physics_process(false)
+	Soundtrack.of(get_tree()).set("late", false)
 	Soundtrack.of(get_tree()).call("arrive", "street")
 	if career == null or not Trip.track_day:
 		return

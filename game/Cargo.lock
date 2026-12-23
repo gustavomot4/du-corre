@@ -13,7 +13,6 @@ dependencies = [
  "dc-audio",
  "dc-career",
  "dc-core",
- "dc-music",
  "dc-police",
  "dc-traffic",
  "dc-tuning",
@@ -36,15 +35,6 @@ dependencies = [
 [[package]]
 name = "dc-core"
 version = "0.1.0"
-
-[[package]]
-name = "dc-music"
-version = "0.1.0"
-dependencies = [
- "dc-audio",
- "serde",
- "toml",
-]
 
 [[package]]
 name = "dc-police"

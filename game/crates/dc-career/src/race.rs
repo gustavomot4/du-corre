@@ -36,6 +36,9 @@ pub struct Rival {
     pub parts: Vec<String>,
     pub talk: String,
     pub lost: String,
+    /// The one everybody else answers to.
+    #[serde(default)]
+    pub boss: bool,
 }
 
 impl Rival {

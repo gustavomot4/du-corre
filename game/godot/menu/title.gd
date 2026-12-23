@@ -121,6 +121,8 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if is_open() and event.is_pressed():
+		Soundtrack.of(get_tree()).call("greet")
 	if is_open() and _page != "main" and event.is_action_pressed("ui_cancel"):
 		_show("main")
 		get_viewport().set_input_as_handled()
@@ -146,7 +148,11 @@ func _open_stage(scene: String) -> void:
 
 
 func _set_driving(on: bool) -> void:
-	Soundtrack.of(get_tree()).call("arrive", "street" if on else "menu")
+	var music := Soundtrack.of(get_tree())
+	if on:
+		music.call("arrive", "street")
+	else:
+		music.call("open")
 	_car.set("player_controlled", on)
 	if not on:
 		_car.call("set_controls", 0.0, 0.0, 0.0, 1.0)

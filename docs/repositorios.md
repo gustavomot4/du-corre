@@ -93,9 +93,9 @@ Versões no dia do levantamento: **Godot 4.8-stable** (10/12/2026) e **gdext v0.
 | Repositório | Licença | Ativo | Para quê | Veredito |
 |---|---|---|---|---|
 | [ange-yaghi/engine-sim](https://github.com/ange-yaghi/engine-sim) | MIT | pouco (2024) | Simula o motor a combustão e gera o ronco de verdade | estudar: pesado para rodar no jogo, mas pode **gravar os roncos fora do jogo**, um por motor, para tocar em tempo real |
-| [thewh1teagle/kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) | MIT, modelo Apache-2.0 | sim | Vozes em português e japonês que rodam na máquina | **usar**: canta a trilha em `tools/music`, fora do jogo |
-| [OHF-Voice/piper1-gpl](https://github.com/OHF-Voice/piper1-gpl) | GPL-3.0-or-later, vozes cadu e faber em CC0 | sim | Fala em português que roda na máquina | **usar**: palavras curtas da trilha em `tools/music`, fora do jogo |
-| [spotify/pedalboard](https://github.com/spotify/pedalboard) | GPL-3.0 | sim | Efeitos de estúdio em Python | **usar**: mixa a trilha em `tools/music` |
+| [thewh1teagle/kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) | MIT, modelo Apache-2.0 | sim | Vozes em português e japonês que rodam na máquina | saiu em 23/12/2026: cantava a trilha antiga (D-094) |
+| [OHF-Voice/piper1-gpl](https://github.com/OHF-Voice/piper1-gpl) | GPL-3.0-or-later, vozes cadu e faber em CC0 | sim | Fala em português que roda na máquina | saiu em 23/12/2026: falava na trilha antiga (D-094) |
+| [spotify/pedalboard](https://github.com/spotify/pedalboard) | GPL-3.0 | sim | Efeitos de estúdio em Python | **usar**: grava os `.ogg` em `tools/music` |
 | [Speechrezz/Le-Phonk](https://github.com/Speechrezz/Le-Phonk) | MIT | sim | Distorção de phonk | estudar |
 | [Jayquan75/reliquia-funk-2-samples](https://github.com/Jayquan75/reliquia-funk-2-samples) | sem licença | — | Amostras de funk | fora: sem licença, não pode ser usado |
 

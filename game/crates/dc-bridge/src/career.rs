@@ -448,6 +448,7 @@ impl DcCareer {
                 "paint" => rival.paint.as_str(),
                 "parts" => &parts,
                 "lost_talk" => rival.lost.as_str(),
+                "boss" => rival.boss,
                 "clock_s" => race.run.clock_s(),
                 "player_m" => race.player_m,
                 "rival_m" => race.rival_m,

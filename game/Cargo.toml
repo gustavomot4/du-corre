@@ -14,7 +14,6 @@ dc-core = { path = "crates/dc-core" }
 dc-vehicle = { path = "crates/dc-vehicle" }
 dc-world = { path = "crates/dc-world" }
 dc-audio = { path = "crates/dc-audio" }
-dc-music = { path = "crates/dc-music" }
 dc-traffic = { path = "crates/dc-traffic" }
 dc-tuning = { path = "crates/dc-tuning" }
 dc-career = { path = "crates/dc-career" }
@@ -27,9 +26,6 @@ toml = "1.2.3"
 opt-level = 3
 
 [profile.dev.package.dc-audio]
-opt-level = 3
-
-[profile.dev.package.dc-music]
 opt-level = 3
 
 # The physics step and the dents on every vertex of the body, down to the

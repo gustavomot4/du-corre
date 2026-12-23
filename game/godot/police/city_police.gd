@@ -204,6 +204,7 @@ func _hand_ticket(level: int) -> void:
 	var points: int = _police.call("points")
 	_end()
 	_cues.cue("lost")
+	Soundtrack.of(get_tree()).call("mourn")
 	var total := 0
 	for line: Dictionary in lines:
 		total += int(line["cents"])

@@ -1,6 +1,6 @@
 # Headless test of the night in the street: the rivals' cars wait at the meeting
 # point, give when hit and are gone by day; tonight's race leaves from there; and
-# the music of the bars, of the open boot and of the guitar is heard near them.
+# the music of the bars and of the open boot is heard near them.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/meet.gd -- map=<folder>
 # The folder is as in tests/city.gd.
 extends SceneTree
@@ -15,7 +15,6 @@ const RIVALS := 5
 const NEAR_MEETING_M := 270.0
 ## Samba, rock and electronic, in the order of dc_world::Tune.
 const MUSIC := [0, 1, 2]
-const GUITAR := 5
 
 var _city: Node3D
 var _car: RigidBody3D
@@ -118,20 +117,13 @@ func _check_sound() -> void:
 	var bars := sources.filter(
 		func(s: Dictionary) -> bool: return s["indoors"] and s["tune"] in MUSIC
 	)
-	var guitars := sources.filter(func(s: Dictionary) -> bool: return s["tune"] == GUITAR)
-	if bars.is_empty() or guitars.is_empty():
-		_expect(false, "the map has %d bars and %d guitars" % [bars.size(), guitars.size()])
+	if bars.is_empty():
+		_expect(false, "the map has no bars")
 		return
 	var filter := AudioServer.get_bus_effect(AudioServer.get_bus_index(&"Bar"), 0)
 	var far := await _hear_from(bars[0], 32.0, filter)
 	var near := await _hear_from(bars[0], 4.0, filter)
 	_expect(near > far * 1.8, "the door does not open the sound: %.0f, %.0f Hz" % [far, near])
-	var busker: Dictionary = guitars[0]
-	_stand_at(_beside(busker, 5.0))
-	# What was heard before fades first.
-	await _wait(3.5)
-	var guitar := _heard(func(p: Dictionary) -> bool: return p["position"] == busker["position"])
-	_expect(float(guitar.get("level", 0.0)) > 0.5, "the guitar is not heard")
 	_expect(here.is_finite(), "the meeting point has no place")
 
 

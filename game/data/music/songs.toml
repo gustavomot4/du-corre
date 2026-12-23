@@ -1,0 +1,108 @@
+# As músicas do jogo, e o momento de cada uma (D-094).
+#
+# Os arquivos de áudio ficam fora do Git. `python tools/music/prepare.py <pasta>`
+# lê os originais, corta, emenda o loop, iguala o volume e grava em generated/music.
+#
+#   file    nome do original, na pasta do dono
+#   moods   quando toca: intro, menu, garage, night, day, race, chase, story, defeat
+#   bpm     andamento medido no arquivo, que nem sempre é o do nome
+#   loop    true: gira sem parar, do primeiro tempo forte até antes do fim
+#   drop    segundo em que a música explode. Sem ele, o programa procura
+#   radio   true: música de rádio. O nome aparece na tela
+#
+# Uma música com loop é o tema do momento e abre a fila. As de rádio vêm depois,
+# quando o jogador troca de música.
+
+[[song]]
+id = "intro"
+file = "BGM_01_INTRO_88bpm.m4a"
+title = "Bloodline Anthem"
+moods = ["intro"]
+bpm = 88.0
+
+[[song]]
+id = "menu"
+file = "BGM_02_MENU_95bpm.m4a"
+title = "Car Audio"
+moods = ["menu"]
+bpm = 94.0
+loop = true
+
+[[song]]
+id = "garage"
+file = "BGM_03_GARAGEM_84bpm.m4a"
+title = "Garagem"
+moods = ["garage"]
+bpm = 84.0
+loop = true
+
+[[song]]
+id = "night-street"
+file = "BGM_04_RUA_NOITE_90bpm.m4a"
+title = "Night Street"
+moods = ["night"]
+bpm = 90.0
+loop = true
+
+[[song]]
+id = "race"
+file = "bgm_05_racha_150bpm.ogg.m4a"
+title = "Racha"
+moods = ["race"]
+bpm = 150.0
+loop = true
+
+[[song]]
+id = "chase"
+file = "BGM_06_FUGA_144bpm.m4a"
+title = "Fuga"
+moods = ["chase"]
+bpm = 143.0
+loop = true
+
+[[song]]
+id = "story"
+file = "bgm_07b_cutscene_78bpm.ogg.m4a"
+title = "Vendetta"
+moods = ["story"]
+bpm = 80.0
+loop = true
+
+[[song]]
+id = "defeat"
+file = "SFX_08_DERROTA_74bpm.m4a"
+title = "Defeat"
+moods = ["defeat"]
+bpm = 74.0
+
+[[song]]
+id = "baile-melodico"
+file = "music - Baile Melódico.m4a"
+title = "Baile Melódico"
+moods = ["menu", "day", "night"]
+bpm = 133.3
+radio = true
+
+[[song]]
+id = "ignition-chase"
+file = "music - Ignition Chase.m4a"
+title = "Ignition Chase"
+moods = ["menu", "day", "night"]
+bpm = 150.0
+radio = true
+
+[[song]]
+id = "lluvia-en-cristal"
+file = "music - Lluvia En Cristal.m4a"
+title = "Lluvia En Cristal"
+moods = ["menu", "day", "night"]
+bpm = 84.0
+radio = true
+
+[[song]]
+id = "turbo-rush"
+file = "music - Turbo Rush.m4a"
+title = "Turbo Rush"
+moods = ["menu", "day", "night"]
+bpm = 140.0
+radio = true

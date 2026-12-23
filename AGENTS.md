@@ -57,7 +57,7 @@ As regras completas estão em [padroes.md](docs/padroes.md) e os nomes dos conce
 |---|---|---|
 | `game/` | Workspace Rust (`game/crates/`), [projeto Godot 4.8](game/godot/README.md) com a tela inicial, a cidade, a carreira, a garagem e as pistas, [ficha do hatch](game/data/cars/hatch.toml), [peças](game/data/parts/), [corres e rivais](game/data/career/) e [músicas](game/data/music/) | fases 1 e 2 prontas, fases 3 a 6 em teste, fase 7 em andamento |
 | `art/` | Frente visual do Codex (D-035): propostas de HUD (`hud/`, do Claude), marca (`brand/`, com `MARCA.md`, `DESIGN.md`, logos, fontes e o gerador), carros (`cars/`: hatches e protótipo web), laboratório Godot (`lab/`), cenas do Blender (`blender/`) e as correções do dono (`correcoes.md`) | existe |
-| `tools/` | Bancada de medição (`visual-bench/`), avenida dirigível (`avenue-drive/`), biblioteca de consulta (`references/`), gerador do mapa (`osm-import/`) e estúdio da trilha (`music/`) | existe |
+| `tools/` | Bancada de medição (`visual-bench/`), avenida dirigível (`avenue-drive/`), biblioteca de consulta (`references/`), gerador do mapa (`osm-import/`) e preparo da trilha (`music/`) | existe |
 | `docs/` | O jogo em texto: visão, arquitetura, decisões, roadmap, padrões, componentes, glossário | existe |
 | `ag/` | Operação dos agentes: handoff, roteador, quadro de coordenação, fichas de tarefa e planos | existe |
 | `generated/` | Saídas locais e clones em `references/`, ignorados pelo Git | existe |
@@ -105,7 +105,7 @@ Para dirigir na avenida do laboratório, na raiz, rode `python tools/avenue-driv
 
 ### Trilha sonora
 
-`python tools/music/studio.py` toca, mixa e grava as músicas de `game/data/music` em `generated/music/`, com os recortes de voz na batida. `--check` lê tudo e confere vozes e recortes, sem gravar. Sem os arquivos, o jogo toca a versão sem voz. [Como escrever uma música](tools/music/README.md).
+As músicas são gravações do dono e ficam fora do Git (D-094). `python tools/music/prepare.py <pasta dos originais>` corta, fecha o loop, iguala o volume e grava em `generated/music/`. O momento de cada uma está em `game/data/music/songs.toml`. Sem os arquivos, o jogo roda sem música. [Detalhes e direitos](tools/music/README.md).
 
 ### Arte e laboratório
 

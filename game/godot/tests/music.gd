@@ -1,12 +1,16 @@
-# The soundtrack: every moment has songs, the strongest moment wins, a song left
-# halfway comes back, and the choices of the player reach the right channel.
+# The soundtrack: every moment has its song, the strongest moment wins, a song left
+# halfway comes back, the overture and the farewell play only once, and the choices
+# of the player reach the right channel. The recordings are not in the repository:
+# the list is invented here, and the real one is checked when it is there.
 extends SceneTree
 
 const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 const Buses := preload("res://shared/sound/buses.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
-const MOODS := ["menu", "street", "race", "chase", "party"]
-const MOST_WAIT_S := 60.0
+const MOODS := ["intro", "menu", "garage", "night", "day", "race", "chase", "story", "defeat"]
+const ONCE := ["intro", "defeat"]
+const RADIO := ["menu", "day", "night"]
+const RADIO_SONGS := 3
 
 var _failures := 0
 var _track: Node
@@ -21,66 +25,148 @@ func _run() -> void:
 	_track = Soundtrack.of(self)
 	await process_frame
 	_expect(Soundtrack.of(self) == _track, "there are two soundtracks")
-	_check_songs()
+	_check_recordings()
 	_track.set("silent", true)
+	_stock()
+	await _check_opening()
 	await _check_moments()
+	await _check_farewell()
 	await _check_round()
 	_check_volume()
-	await _check_sound()
 	DirAccess.remove_absolute("user://test_music.cfg")
 	if _failures == 0:
 		print("OK: the soundtrack follows the game")
 	quit(_failures)
 
 
-func _check_songs() -> void:
+func _check_recordings() -> void:
 	var songs: Array = _track.call("songs")
-	_expect(songs.size() >= 12, "only %d songs" % songs.size())
+	if songs.is_empty():
+		print("  no recordings here: see tools/music")
+		return
 	for mood: String in MOODS:
 		var fit := songs.filter(func(song: Dictionary) -> bool: return mood in song["moods"])
-		_expect(fit.size() >= 2, "%s has %d songs" % [mood, fit.size()])
+		_expect(not fit.is_empty(), "%s has no song" % mood)
 	for song: Dictionary in songs:
-		_expect(song["length"] > 60.0, "%s is too short" % song["id"])
+		var stream := Soundtrack.read_song(song)
+		if stream == null:
+			_expect(false, "%s cannot be read" % song["id"])
+			continue
+		_expect(absf(stream.get_length() - song["length"]) < 0.1, "%s was cut" % song["id"])
 		_expect(song["drop"] < song["length"] * 0.5, "%s takes off too late" % song["id"])
+		_expect(stream.loop == song["loop"], "%s does not know how to end" % song["id"])
+		if song["loop"]:
+			var turn: float = song["length"] - stream.loop_offset
+			_expect(turn > 60.0, "%s goes round every %.0f s" % [song["id"], turn])
+	print("  %d recordings" % songs.size())
+
+
+# One theme for each moment, and a few songs of the radio.
+func _stock() -> void:
+	var songs: Array[Dictionary] = []
+	for mood: String in MOODS:
+		if mood != "day":
+			songs.append(_song(mood, [mood], false, mood not in ONCE))
+	for i in RADIO_SONGS:
+		songs.append(_song("radio-%d" % i, RADIO, true, false))
+	_track.set("_songs", songs)
+	_track.set("_queues", {})
+
+
+func _song(id: String, moods: Array, radio: bool, loop: bool) -> Dictionary:
+	return {
+		"id": id,
+		"title": id,
+		"moods": moods,
+		"radio": radio,
+		"loop": loop,
+		"loop_start": 0.0,
+		"drop": 10.0,
+		"length": 100.0,
+	}
+
+
+func _check_opening() -> void:
+	_track.call("open")
+	await _frames(2)
+	_expect(_id() == "intro", "the game opens with %s" % _id())
+	_track.call("greet")
+	await _frames(2)
+	_expect(_id() == "menu", "after the overture comes %s" % _id())
+	_track.call("greet")
+	_track.call("open")
+	await _frames(2)
+	_expect(_id() == "menu", "the overture plays twice")
+	_expect(not _track.get("_card").call("is_showing"), "the theme is announced as radio")
 
 
 func _check_moments() -> void:
-	_track.call("arrive", "menu")
+	_track.call("arrive", "garage")
 	await _frames(2)
-	_expect(_id() == "du-corre", "the game opens with %s" % _id())
-	_expect(_track.get("_card").call("is_showing"), "nobody says what is playing")
+	_expect(_id() == "garage", "the garage plays %s" % _id())
 	_track.call("arrive", "street")
 	await _frames(2)
-	_expect(_plays("street"), "the street plays %s" % _id())
+	_expect(_track.call("mood") == "day" and _song_now()["radio"], "the day plays %s" % _id())
+	_expect(_track.get("_card").call("is_showing"), "nobody says what the radio plays")
+	var before := _id()
+	_track.set("late", true)
+	await _frames(2)
+	_expect(_track.call("mood") == "night" and _id() == before, "the night cut a song short")
+	_press("dc_next_song")
+	await _frames(2)
+	_expect(_id() == "night", "the night has %s for a theme" % _id())
 	_track.call("want", "race", "race", 3.0)
 	await _frames(2)
-	_expect(_plays("race"), "the race plays %s" % _id())
+	_expect(_id() == "race", "the race plays %s" % _id())
 	_track.call("want", "chase", "chase", 0.0)
 	await _frames(2)
-	_expect(_plays("chase"), "the chase plays %s" % _id())
+	_expect(_id() == "chase", "the chase plays %s" % _id())
 	_track.call("want", "race", "")
 	await _frames(2)
 	_expect(_track.call("mood") == "chase", "the end of the race stopped the chase")
 	_track.call("want", "chase", "")
 	await _frames(2)
-	_expect(_track.call("mood") == "street", "the street did not come back")
-
-
-## Skipping goes through every song before any comes back.
-func _check_round() -> void:
-	_track.call("arrive", "race")
+	_expect(_track.call("mood") == "night", "the street did not come back")
+	_track.call("want", "race", "story", 3.0)
 	await _frames(2)
-	var fit: Array = (_track.call("songs") as Array).filter(
-		func(song: Dictionary) -> bool: return "race" in song["moods"]
-	)
+	_expect(_id() == "story", "the boss plays %s" % _id())
+	_track.call("want", "race", "")
+
+
+func _check_farewell() -> void:
+	_track.call("mourn")
+	await _frames(2)
+	_expect(_id() == "defeat", "defeat plays %s" % _id())
+	_track.call("_go_on")
+	await _frames(2)
+	_expect(_track.call("mood") == "night", "defeat goes on after its song")
+	_track.call("mourn")
+	await _frames(2)
+	_track.call("want", "chase", "chase", 0.0)
+	await _frames(2)
+	_track.call("want", "chase", "")
+	await _frames(2)
+	_expect(_track.call("mood") == "night", "defeat came back after a chase")
+
+
+## Skipping goes through every song before any comes back, and a moment with a single
+## song keeps it.
+func _check_round() -> void:
+	_track.call("arrive", "menu")
+	await _frames(2)
 	var heard := {}
-	for _i in fit.size() * 2:
+	for _i in (RADIO_SONGS + 1) * 2:
 		var before := _id()
 		_press("dc_next_song")
 		await _frames(2)
 		_expect(_id() != before, "skipping kept %s" % before)
 		heard[_id()] = true
-	_expect(heard.size() == fit.size(), "heard %d of %d songs" % [heard.size(), fit.size()])
+	_expect(heard.size() == RADIO_SONGS + 1, "heard %d songs" % heard.size())
+	_track.call("arrive", "garage")
+	await _frames(2)
+	_press("dc_next_song")
+	await _frames(2)
+	_expect(_id() == "garage", "skipping left the garage without its song")
 
 
 func _check_volume() -> void:
@@ -93,33 +179,12 @@ func _check_volume() -> void:
 	_expect(is_equal_approx(AudioServer.get_bus_volume_linear(music), 1.0), "music below full")
 
 
-func _check_sound() -> void:
-	var maker: RefCounted = ClassDB.instantiate(&"DcMusic")
-	_expect(not maker.call("make", "no-such-song"), "made a song that does not exist")
-	_expect(maker.call("make", "vao"), "could not start a song")
-	_expect(not maker.call("make", "vao"), "made two songs at a time")
-	var stream: AudioStreamWAV = null
-	var start := Time.get_ticks_msec()
-	while stream == null and Time.get_ticks_msec() - start < MOST_WAIT_S * 1000.0:
-		await process_frame
-		stream = maker.call("made")
-	_expect(stream != null, "the song never came")
-	if stream == null:
-		return
-	_expect(stream.stereo, "the song is not in stereo")
-	_expect(stream.get_length() > 90.0, "the song has %.1f s" % stream.get_length())
-	var loudest := 0
-	for i in range(0, stream.data.size() - 1, 9973 * 2):
-		loudest = maxi(loudest, absi(stream.data.decode_s16(i)))
-	_expect(loudest > 4000, "the song is silent (%d)" % loudest)
+func _song_now() -> Dictionary:
+	return _track.call("song")
 
 
 func _id() -> String:
-	return (_track.call("song") as Dictionary).get("id", "")
-
-
-func _plays(mood: String) -> bool:
-	return _track.call("mood") == mood and mood in (_track.call("song") as Dictionary)["moods"]
+	return _song_now().get("id", "")
 
 
 func _press(action: String) -> void:

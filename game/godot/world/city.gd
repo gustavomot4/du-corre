@@ -375,6 +375,7 @@ func _show_sky(sky: Dictionary) -> void:
 	var late := Daylight.is_night(sky["hour"])
 	_meet.set("night", late)
 	_street_sound.set("night", late)
+	Soundtrack.of(get_tree()).set("late", late)
 	_rain.emitting = sky["rain"] > 0.02
 	_rain.visible = _rain.emitting
 	_rain.amount_ratio = sky["rain"]

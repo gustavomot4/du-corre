@@ -1,10 +1,10 @@
-# The name of the song that has just come in, at the bottom of the screen for a
+# The name of the song that has just come in on the radio, at the bottom of the screen for a
 # few seconds. It never takes a click nor covers the gauges.
 extends CanvasLayer
 
 const Vao := preload("res://shared/ui/vao.gd")
 
-const LABEL := "TOCANDO"
+const LABEL := "NA RÁDIO"
 const SHOWN_S := 5.0
 const SLIDE_S := 0.45
 const HEIGHT := 92.0
@@ -14,7 +14,7 @@ const FOOT := 1036.0
 const CENTRE := 960.0
 const CENTRE_ON_MENU := 1420.0
 const TITLE_SIZE := 34
-const ARTIST_SIZE := 22
+const LABEL_SIZE := 22
 const BARS := 4
 const BARS_W := 58.0
 
@@ -68,8 +68,7 @@ func _paint(on: CanvasItem) -> void:
 	if _song.is_empty():
 		return
 	var title: String = str(_song["title"]).to_upper()
-	var artist: String = "%s   %s" % [LABEL, str(_song["artist"]).to_upper()]
-	var words := maxf(Vao.width(title, TITLE_SIZE), Vao.width(artist, ARTIST_SIZE))
+	var words := maxf(Vao.width(title, TITLE_SIZE), Vao.width(LABEL, LABEL_SIZE))
 	var wide := words + BARS_W + 86.0
 	var rise := (1.0 - _presence()) * 26.0
 	var left := _centre - wide * 0.5
@@ -91,7 +90,7 @@ func _paint(on: CanvasItem) -> void:
 	)
 	_paint_bars(on, Vector2(left + 38.0, top + HEIGHT - 24.0))
 	var x := left + 38.0 + BARS_W + 22.0
-	Vao.text(on, artist, Vector2(x + 6.0, top + 34.0), ARTIST_SIZE, Vao.MUTED)
+	Vao.text(on, LABEL, Vector2(x + 6.0, top + 34.0), LABEL_SIZE, Vao.MUTED)
 	Vao.text(on, title, Vector2(x, top + 74.0), TITLE_SIZE, Vao.INK)
 
 
