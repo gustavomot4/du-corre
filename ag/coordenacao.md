@@ -17,7 +17,7 @@ Terminei. `tools/osm-import/`, `game/godot/world/` e `game/crates/dc-world/` est
 - **Gere o mapa de novo e recompile a ponte.** O bloco está na versão 8, e agora entram dois extratos, `paulista.osm` e `centro.osm`.
 - **Visual novo:** os prédios do Centro (`landmarks/centre.rs` e `landmark_looks.gdshaderinc`), as marcas em `game/godot/world/brands/*.svg` (D-093), os interiores de loja, outdoors, bancas, papel de rua, placas, portal e lanternas da Liberdade. O [catálogo](../docs/componentes.md) diz onde está cada um.
 - **Marca nova ou loja nova** é uma linha em `game/data/shops.toml`. O duplo sentido fica no texto: nada de desenho explícito nem de marca real.
-- **A trilha mudou inteira (D-094).** `dc-music` e o estúdio saíram. As músicas são do dono e ficam fora do Git. Sem elas, o jogo roda mudo de música, e os testes passam.
+- **A trilha mudou inteira (D-094).** O estúdio saiu, e `dc-music` ficou só com o violão dos músicos de rua (D-096). As outras músicas são do dono e ficam fora do Git. Sem elas, o jogo só toca o violão, e os testes passam. Recompile a ponte: entrou `DcGuitar`.
 - **Antes de carro novo, vem a parte de upgrade (D-095).** Não comece modelo de carro.
 
 Não mexi em `art/`.

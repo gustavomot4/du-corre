@@ -31,7 +31,7 @@ O momento de cada uma está em [songs.toml](../../game/data/music/songs.toml).
 | Fuga | Fuga | 143 | loop, já no ponto forte |
 | Racha perdido ou preso | Defeat | 74 | uma vez, 22 segundos, e a rua volta |
 
-De rádio: Baile Melódico, Ignition Chase, Lluvia En Cristal e Turbo Rush. São também as que saem dos bares e do porta-malas do ponto de encontro, menos a Lluvia. Os músicos de calçada estão sem som até haver uma gravação de violão.
+De rádio: Baile Melódico, Ignition Chase, Lluvia En Cristal e Turbo Rush. São também as que saem dos bares e do porta-malas do ponto de encontro, menos a Lluvia. Os músicos de calçada tocam violão por código, com as músicas escritas em `game/data/music/violao-*.toml` (D-096). Este preparo não mexe nelas.
 
 ## Como o loop é escolhido
 

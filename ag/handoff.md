@@ -5,7 +5,7 @@
 ## Estado atual (2026-12-23)
 
 - **Fases 1 a 6 prontas, com aprovação provisória do dono (D-091). Fase 7 em andamento.** O jogo tem carreira, garagem, polícia, trânsito, dano e uma cidade de 13 km²: Paulista, Augusta, Centro e Liberdade, com os bairros reduzidos (D-092). O [plano do mapa](../docs/mapa.md) mira cerca de 30 km². **Ordem do dono: primeiro melhorar a parte de upgrade do carro, só depois modelar outros carros (D-095).** O mapa gerado está no formato 8. Quem tiver um antigo precisa gerar de novo, com os extratos `paulista.osm` e `centro.osm`, e recompilar a ponte.
-- **Trilha:** são gravações do dono, fora do Git (D-094). Em outra máquina, o jogo roda sem música até alguém rodar o [preparo](../tools/music/README.md) com a pasta dos originais.
+- **Trilha:** são gravações do dono, fora do Git (D-094). Em outra máquina, o jogo roda sem música até alguém rodar o [preparo](../tools/music/README.md) com a pasta dos originais. Só o violão dos músicos de rua é tocado por código (D-096).
 - **Repositório:** público no GitHub (D-025). Imagens de estudo dos carros em `art/cars/` ficam fora do git: são saída de script.
 - **Pasta:** `C:\Users\gusta\Desktop\game`, local, fora do OneDrive (D-024). Repositório git ligado a https://github.com/gustavomot4/du-corre (público, ramo `main`).
 - **Existe:** o cérebro (`docs/`), `AGENTS.md`, `.claude/CLAUDE.md`, `README.md`, `LICENSE` (GPL-3.0), `.gitignore`, o protótipo web do hatch em `art/cars/hatch-web/`, o jogo em `game/crates/` e `game/godot/`, a bancada em `tools/visual-bench/` e o laboratório em `art/lab/`.
@@ -16,8 +16,8 @@
   - **Mapa reduzido (D-092):** [shrink.rs](../tools/osm-import/src/shrink.rs) encurta o caminho entre os lugares sem estreitar rua. O mapa foi de 9,4 para 13 km², com a borda fechada por obra e muro e paisagem atrás.
   - **Centro e Liberdade:** sete prédios com desenho próprio ([centre.rs](../tools/osm-import/src/landmarks/centre.rs)), cinco praças de pedra, calçadões, Minhocão, portal e lanternas.
   - **Lojas e marcas (D-093):** [shops.toml](../game/data/shops.toml) guarda ramos, nomes e vinte marcas com logo em SVG. Interiores por ramo, outdoor, banca com capa de revista, lambe-lambe, ponto de ônibus, placa de rua e de trânsito, PARE no asfalto.
-  - **Trilha (D-094):** doze músicas, uma por momento, com loop fechado em compasso inteiro pelo [prepare.py](../tools/music/prepare.py). Saíram a crate `dc-music`, o estúdio e as 28 músicas em texto. O chefe é a Dona Cida (`boss` em [rivals.toml](../game/data/career/rivals.toml)).
-  - **Som da rua:** as conversas foram refeitas sem voz que se destaque. Os músicos de calçada estão mudos até haver uma gravação de violão. Motor, pneu, chuva e buzina continuam por código.
+  - **Trilha (D-094):** doze músicas, uma por momento, com loop fechado em compasso inteiro pelo [prepare.py](../tools/music/prepare.py). Saíram o estúdio e 26 das 28 músicas em texto. O chefe é a Dona Cida (`boss` em [rivals.toml](../game/data/career/rivals.toml)).
+  - **Som da rua:** as conversas foram refeitas sem voz que se destaque. O violão dos músicos de calçada saiu por engano junto com a trilha antiga e voltou igual, na crate `dc-music`, agora só com ele (D-096). Conferido amostra por amostra com o código anterior e ouvido no jogo ao lado de dois músicos. A corda é a de Karplus e Strong, e nenhum código de fora foi copiado. Motor, pneu, chuva e buzina continuam por código.
   - **Carro:** buzina, farol baixo e alto. Quem está na frente abre passagem.
   - **Corrigido no caminho:** o teste de calçada desistia depois de seis orelhões fora de alcance.
   - **Equipe (D-036):** duas leituras de especificação e uma crítica, depois três construções em paralelo (lojas e placas em esforço alto, papel de rua em médio), todas no modelo da sessão. Integração, mapa, prédios e trilha pelo coordenador.
