@@ -1,16 +1,38 @@
 # O mapa do jogo
 
-> Estado: a lista de lugares e o tamanho reduzido foram escolhidos pelo dono em 22/12/2026 (D-071), e no mesmo dia ele gostou de mais cinco (D-072). Guarulhos ficou de fora por agora. As ligações e a rodovia foram aceitas no mesmo dia (D-073). Os 16 bairros com tema são o mapa oficial (D-074). O recorte que já existe está em [mapa-prototipo.md](mapa-prototipo.md).
+> Estado: os lugares foram escolhidos pelo dono em 22/12/2026 (D-071 a D-074), com 16 bairros, um tema em cada. Em 23/12 ele pediu bairros menores: **tamanho real só no que é muito importante** (D-092). A Paulista, a Augusta, o Centro e a Liberdade já existem. O resto espera a aprovação dele. O recorte do primeiro protótipo está em [mapa-prototipo.md](mapa-prototipo.md).
 
 ## A regra da redução
 
-**Os lugares ficam em tamanho real. O que encolhe é o caminho entre eles.** Rua, prédio e carro encolhidos estragam a direção, porque a faixa fica estreita e a curva fecha demais. Por isso o mapa é feito de recortes reais do OpenStreetMap, aproximados uns dos outros e ligados por trechos curtos das avenidas que já os ligam de verdade.
+1. **Rua, calçada, prédio e carro nunca encolhem.** Faixa estreita e curva fechada demais estragam a direção.
+2. **O que é muito importante fica 1 para 1:** Paulista, Augusta, o miolo da Sé e da Liberdade, a pista de Interlagos e a ponte estaiada.
+3. **Cada bairro traz só o que dá a cara dele:** as ruas mais conhecidas, os prédios famosos e o que se faz ali. Quarteirão comum entre dois lugares sai do mapa, e o resto se aproxima.
+4. **A cidade continua na vista.** Onde o mapa acaba, a rua fecha com obra ou tapume, e os prédios seguem atrás, só como paisagem.
 
-O mapa fica com uns 93 km², nove vezes o de hoje, contando as marginais e a rodovia, e com nada a mais de 10 km do meio em cada eixo. O esquema aceito falava em 68 km², antes de desenhar com as ruas reais. Para isso a origem sai do MASP e vai para o centro do mapa novo. Assim a precisão das posições continua boa sem a origem flutuante.
+O alvo do mapa inteiro é de **cerca de 30 km²**. Hoje são 13. O desenho anterior, com os bairros quase inteiros, somava 93.
+
+O gerador já faz isso (`shrink.rs`): [plan.rs](../tools/osm-import/src/plan.rs) diz os retângulos que ficam em tamanho real, quanto cada um andou e quais ruas ligam um ao outro. As ruas de ligação encurtam sem estreitar.
+
+| Parte | Tamanho | Estado |
+|---|---|---|
+| Paulista e Augusta | 9,4 km² | pronta |
+| Centro e Liberdade | 3,8 km² | pronta, falta o dono avaliar |
+| Ibirapuera e Moema | 2,5 km² | proposta |
+| Marginal Tietê e sambódromo | 2,5 km² | proposta |
+| Marginal Pinheiros e ponte estaiada | 2 km² | proposta |
+| Interlagos | 2 km² | proposta |
+| Brás e Mooca | 1,5 km² | proposta |
+| Radial Leste | 1,5 km² | proposta |
+| Itaquera | 1,5 km² | proposta |
+| Congonhas | 1,5 km² | proposta |
+| Pico do Jaraguá | 1,5 km² | proposta |
+| Rodovia dos Bandeirantes | 1,5 km² | proposta |
+| Brasilândia | 1 km² | proposta |
+| Vila Madalena | 0,5 km² | proposta |
 
 ## Os lugares
 
-| Recorte | O que entra | Distância real do MASP | No jogo, dirigindo |
+| Recorte | O que entra | Distância real do MASP | No jogo, antes da D-092 |
 |---|---|---|---|
 | Paulista e Augusta | O recorte de hoje, com mais detalhe | 0 | 0 |
 | Sé e Liberdade | Praça e catedral, prédios antigos, lanternas e portal | 2 a 3 km | sem redução |
@@ -25,6 +47,8 @@ O mapa fica com uns 93 km², nove vezes o de hoje, contando as marginais e a rod
 | Sambódromo | Reta de 530 m para arrancada, ao lado do Tietê | 5 km | 5 km |
 | Minhocão | A via elevada entre os prédios, perto do fim da Augusta | 2 km | sem redução |
 | Rua do som e acessório | Duque de Caxias, no Centro, com as lojas de peça do jogo | 3 km | sem redução |
+
+Com a D-092 os caminhos encurtam mais. A coluna da direita é o teto, e a medida nova sai junto com cada bairro.
 
 Detalhes de um ou dois quarteirões, no caminho dos outros: Mercadão, Estação da Luz, o beco dos grafites da Vila Madalena e os galpões da Mooca e do Brás.
 
@@ -57,11 +81,9 @@ O dono pediu que cada bairro tenha um tema, como zona industrial e zona de morro
 
 A **Brasilândia** entrou por sugestão nossa. Entre os lugares medidos no relevo real, ela só perde para o Jaraguá: ladeira média de 23 %, contra 13 % na Paulista e 11 % em Itaquera, e chão de 749 a 876 m. Os números anteriores (21 %, de 743 a 975 m) eram de Pirituba e Taipas, medidos por engano no lugar dela, e foram refeitos. O relevo Copernicus inclui o topo dos prédios, então os números servem para comparar, não como medida exata da rua.
 
-**Tamanho.** Com ruas e relevo reais em todos os bairros, a soma dá 93 km² e uns 1.540 km de rua. O maior é a Marginal Tietê (17 km²), seguida dos Jardins com a Vila Madalena (9 km²). Se pesar na hora de gerar, a folga está nas marginais e em Interlagos.
-
 ## Os recortes
 
-Cada recorte é um pedaço do OpenStreetMap levado inteiro para outro lugar, sem girar nem mudar de escala. O deslocamento é em km, com x para leste e z para o sul, a partir do MASP. As divisas exatas estão no desenho, em `generated/world/preview/mapa-oficial/`, e as ruas baixadas, em `generated/world/raw/bairros/`. As duas pastas ficam só no computador do dono.
+Coordenadas do desenho de 22/12, que ainda servem para saber de onde sai cada bairro. **Os deslocamentos serão refeitos com a redução.** Cada recorte é um pedaço do OpenStreetMap levado para outro lugar, sem girar nem mudar de escala. O deslocamento é em km, com x para leste e z para o sul, a partir do MASP. As divisas exatas estão no desenho, em `generated/world/preview/mapa-oficial/`, e as ruas baixadas, em `generated/world/raw/bairros/`. As duas pastas ficam só no computador do dono.
 
 | Recorte | Bairros | Latitude real | Longitude real | Deslocamento (x, z) |
 |---|---|---|---|---|
@@ -110,7 +132,17 @@ A Augusta à noite é a rua mais acesa do mapa: três em cada quatro lojas viram
 
 Em 23/12/2026 as duas ruas ganharam vida: ciclistas na ciclovia, fila e mesa nos bares, músico, vendedor e segurança na calçada, gente no vão do museu, o posto da Augusta com os carros dos rivais (D-083 e D-085) e o **Parque Trianon como mata fechada**, com portões, caminhos e a passarela sobre a Alameda Santos (D-088).
 
-**Falta:** entrar nas lojas e descer ao metrô. As duas coisas pedem andar a pé, que o jogo não tem.
+## Centro e Liberdade
+
+Prontos em 23/12/2026, no mesmo mapa da Paulista. Ficam em tamanho real o miolo da Sé e da Liberdade e a faixa do Minhocão ao São Bento. A Luz chegou 400 m mais perto, e o Mercadão, 230 m.
+
+- **Prédios com desenho próprio:** Catedral da Sé, Theatro Municipal, Copan, Edifício Itália, Altino Arantes, Martinelli e Estação da Luz, com o relógio.
+- **Praças de pedra:** Sé, Pátio do Colégio, São Bento, Roosevelt e Liberdade. A da República é jardim, com os lagos.
+- **Liberdade:** o portal vermelho no começo do viaduto, lanternas de papel em poste vermelho em cinco ruas e lojas orientais.
+- **Minhocão** por cima da Amaral Gurgel, com o mundo de baixo na sombra, e as lojas de som e peça da Duque de Caxias.
+- **Calçadões** sem carro no triângulo velho.
+
+**Falta nas duas partes:** entrar nas lojas e descer ao metrô. As duas coisas pedem andar a pé, que o jogo não tem.
 
 ## Nomes
 
@@ -119,12 +151,12 @@ Rua, bairro, praça, parque e estação usam o nome real. **Lanchonete, banco, c
 ## Ordem
 
 0. ~~Melhorar os prédios e as ruas do recorte de hoje.~~ Feito em 22/12/2026. A lista de melhorias do dono para as duas ruas foi feita em 23/12/2026 e espera a revisão dele.
-1. Ensinar o gerador a colar recortes: cada um com a sua posição, relevo que casa na emenda e avenida que continua.
-2. Sé e Liberdade com Minhocão e Duque de Caxias, depois Ibirapuera e Congonhas. Quase todos encostam no mapa de hoje.
-3. Leste e norte: Radial, metrô e trem, estádio, quebrada, Tietê, sambódromo e Jaraguá.
-4. Sul: Marginal Pinheiros, ponte estaiada e autódromo. O dia de pista da carreira passa para lá.
-5. O que falta da Paulista e da Augusta, na lista acima.
+1. ~~Ensinar o gerador a encolher o caminho e aproximar lugares.~~ Feito em 23/12/2026.
+2. ~~Centro, Liberdade e Minhocão.~~ Feito em 23/12/2026, à espera do dono.
+3. A parte de melhorar o carro vem antes do carro novo (D-095). Os próximos bairros são combinados com o dono (D-070). A sugestão é Ibirapuera e Congonhas, que encostam no mapa de hoje.
+4. Leste e norte: Radial, metrô e trem, estádio, quebrada, Tietê, sambódromo e Jaraguá.
+5. Sul: Marginal Pinheiros, ponte estaiada e autódromo. O dia de pista da carreira passa para lá.
 
 ## O que o gerador ainda não faz
 
-Rio, linha de trem, túnel, barranco com grama, casa de laje, ponte com cabos, via elevada longa, estrada de serra e pista de aeroporto. Cada um entra com o primeiro recorte que precisa dele.
+Rio, linha de trem, túnel, barranco com grama, casa de laje, ponte com cabos, estrada de serra e pista de aeroporto. Cada um entra com o primeiro recorte que precisa dele.

@@ -14,7 +14,7 @@ A [carreira](career/city_career.gd) é o modo padrão, e a linha MODO da tela in
 
 **O trânsito também apanha.** O carro atingido amassa, perde lanterna e buzina. Se ainda anda, o motorista volta para a faixa. Se não anda, fica no lugar com o alerta ligado e soltando vapor. Alguns carros estacionados disparam o alarme, e quem está na calçada para para olhar. Bater durante uma entrega estraga a carga, e a barra no topo mostra quanto se perdeu.
 
-**A polícia roda no trânsito.** A viatura que vê velocidade alta, contramão, farol vermelho, derrapagem ou batida vai desconfiando, e o aviso aparece no canto da tela. Quem alivia, escapa. Quem insiste ou bate nela ganha uma perseguição, com até três viaturas. Parar com uma ao lado termina em multa, de no máximo metade do dinheiro. Sumir da vista por uns segundos termina em respeito. No modo livre a multa não cobra. Em AJUSTES, POLÍCIA tira todas de serviço. As cenas estão em [police](police/city_police.gd) e as regras em `dc-police`.
+**A polícia roda no trânsito.** Correr, derrapar ou furar farol deixa a viatura de olho, e o aviso aparece no canto da tela. Batida, contramão demorada ou pancada nela viram perseguição, em cinco níveis e com até dez viaturas. Parar com uma ao lado termina em multa, de no máximo metade do dinheiro. Sumir da vista por uns segundos termina em respeito. No modo livre a multa não cobra. Em AJUSTES, POLÍCIA tira todas de serviço. As cenas estão em [police](police/city_police.gd) e as regras em `dc-police`.
 
 **A luz segue a hora.** Na carreira, o céu anda depois de cada trabalho, da manhã até a noite. No modo livre, F1 troca o clima e F2 passa por cinco horários. Para abrir direto numa hora, acrescente `-- hour=17.5` ao comando da cidade.
 
@@ -43,6 +43,9 @@ Sem ela, o carro abre com uma carroceria provisória de caixas e dirige igual, s
 | Olhar para trás | B | clicar o analógico direito |
 | Endireitar o carro | R | Back |
 | Bipe, na carreira | Tab | direcional para baixo |
+| Buzina | H | clicar o analógico esquerdo |
+| Farol alto e baixo | L | direcional para a esquerda |
+| Próxima música | N | direcional para a direita |
 | Pausa e ajustes do HUD | Esc | Start |
 
 **Drift:** acima de uns 40 km/h, vire e dê um toque curto no freio de mão. Solte e segure o acelerador. Volante para dentro mantém o ângulo, solto endireita, para o lado contrário fecha rápido. Alavanca segurada por cerca de 1 s com o volante virado dá um cavalo de pau.

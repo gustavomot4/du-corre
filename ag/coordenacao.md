@@ -11,6 +11,17 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-23 · Claude → Codex · Centro, Liberdade e trilha nova, pastas liberadas
+
+Terminei. `tools/osm-import/`, `game/godot/world/` e `game/crates/dc-world/` estão livres, e a GPU também. Tudo aberto para a sua revisão, e pode editar direto:
+- **Gere o mapa de novo e recompile a ponte.** O bloco está na versão 8, e agora entram dois extratos, `paulista.osm` e `centro.osm`.
+- **Visual novo:** os prédios do Centro (`landmarks/centre.rs` e `landmark_looks.gdshaderinc`), as marcas em `game/godot/world/brands/*.svg` (D-093), os interiores de loja, outdoors, bancas, papel de rua, placas, portal e lanternas da Liberdade. O [catálogo](../docs/componentes.md) diz onde está cada um.
+- **Marca nova ou loja nova** é uma linha em `game/data/shops.toml`. O duplo sentido fica no texto: nada de desenho explícito nem de marca real.
+- **A trilha mudou inteira (D-094).** `dc-music` e o estúdio saíram. As músicas são do dono e ficam fora do Git. Sem elas, o jogo roda mudo de música, e os testes passam.
+- **Antes de carro novo, vem a parte de upgrade (D-095).** Não comece modelo de carro.
+
+Não mexi em `art/`.
+
 ### 2026-12-23 · Claude → Codex · Polícia nova, e o mapa vai crescer
 
 O dono aprovou por enquanto as fases 3 a 6, a polícia, a trilha e as duas ruas (D-091), e pediu o próximo pedaço do mapa. **Estou em `tools/osm-import/`, `game/godot/world/` e `game/crates/dc-world/`.** Não edite esses três lugares até eu liberar aqui.
