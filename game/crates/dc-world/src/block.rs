@@ -6,7 +6,7 @@ use crate::signals::Phase;
 pub const BLOCK_SIZE_M: f32 = 256.0;
 
 const MAGIC: &[u8; 4] = b"DCBK";
-const VERSION: u32 = 7;
+const VERSION: u32 = 8;
 
 /// Block (x, z) covers `[x, x + 1) × 256 m` east and `[z, z + 1) × 256 m` south.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -115,6 +115,10 @@ impl Surface {
 /// they are written, in `osm-import`: `paving` for the ground, `buildings` for
 /// walls and roofs, `dressing` for what sticks out of them. Only `Marking` has a
 /// colour in its colour.
+///
+/// A shop front is a quad of `Facade` with 64 in the green of its colour. Its blue
+/// is the cell of its name in `Shops::names`, or the index of its brand in
+/// `Shops::brands` when green also has 16.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Mesh {
     pub surface: Surface,
