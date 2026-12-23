@@ -327,10 +327,17 @@ fn the_blade_of_a_shop_hangs_over_the_sidewalk_and_shows_its_brand() {
     }
 }
 
+/// The big ones. A newsstand has its own, never over 5.2 m.
+fn panels(blocks: &[Block]) -> Vec<Face> {
+    let mut all = trims(blocks, Trim::Advert);
+    all.retain(|f| dist(f.ends[0], f.ends[1]) > 6.0);
+    all
+}
+
 #[test]
 fn panels_stand_over_the_roofs_and_are_seen_from_afar_too() {
-    let near = trims(&WORLD.full, Trim::Advert);
-    let far = trims(&WORLD.far, Trim::Advert);
+    let near = panels(&WORLD.full);
+    let far = panels(&WORLD.far);
     assert!(near.len() >= 4, "{}", near.len());
     assert_eq!(near.len(), far.len());
     let shops: Vec<Face> = fronts(&WORLD.full)
@@ -373,7 +380,7 @@ fn no_brand_opens_twice_in_the_same_neighbourhood() {
 
 #[test]
 fn a_wall_under_a_panel_has_no_windows() {
-    for a in trims(&WORLD.full, Trim::Advert) {
+    for a in panels(&WORLD.full) {
         if a.outward[0].abs() < 0.7 {
             continue;
         }

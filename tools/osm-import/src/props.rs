@@ -379,9 +379,24 @@ fn bus_stops(
             continue;
         };
         let q = add(p, mul(outward, kerb + 1.3));
-        let limits = [(PropKind::BusStop, 15.0), (PropKind::TrafficLight, 3.0)];
-        if site.free(q, 0.9, 0.3) && !placed.crowded(q, &limits) {
-            placed.put(PropKind::BusStop, q, ground(q), mul(outward, -1.0), 1.0);
+        let limits = [
+            (PropKind::BusStop, 15.0),
+            (PropKind::BusTotem, 15.0),
+            (PropKind::TrafficLight, 3.0),
+        ];
+        if placed.crowded(q, &limits) {
+            continue;
+        }
+        // People go round the shelter; where they cannot, there is only a post.
+        let behind = add(q, mul(outward, 1.6));
+        let shelter =
+            !n.tags.is("shelter", "no") && site.free(q, 0.9, 0.3) && site.free(behind, 0.9, 0.3);
+        let post = add(p, mul(outward, kerb + 0.45));
+        let toward = mul(outward, -1.0);
+        if shelter {
+            placed.put(PropKind::BusStop, q, ground(q), toward, 1.0);
+        } else if site.free(post, 0.3, 0.3) {
+            placed.put(PropKind::BusTotem, post, ground(post), toward, 1.0);
         }
     }
 }
@@ -439,6 +454,7 @@ fn street_lights(
                     (PropKind::StreetLight, 9.0),
                     (PropKind::TrafficLight, 2.5),
                     (PropKind::BusStop, 3.0),
+                    (PropKind::BusTotem, 1.5),
                 ];
                 if e.bridge {
                     let deck = s > e.landing(0) + 1.0 && s < e.length() - e.landing(1) - 1.0;
@@ -505,6 +521,7 @@ fn poles(
             (PropKind::StreetLight, 6.0),
             (PropKind::TrafficLight, 4.0),
             (PropKind::BusStop, 3.0),
+            (PropKind::BusTotem, 1.5),
             (PropKind::Pole, 14.0),
         ];
         if site.free(q, 0.3, 0.3) && !placed.crowded(q, &limits) {
@@ -521,10 +538,11 @@ fn poles(
     }
 }
 
-const AWAY_FROM_POSTS: [(PropKind, f64); 4] = [
+const AWAY_FROM_POSTS: [(PropKind, f64); 5] = [
     (PropKind::StreetLight, 4.0),
     (PropKind::TrafficLight, 6.0),
     (PropKind::BusStop, 4.0),
+    (PropKind::BusTotem, 1.5),
     (PropKind::Pole, 3.0),
 ];
 
@@ -757,13 +775,14 @@ fn clutter(
 }
 
 /// What a light thing leaves around everything else.
-const AWAY_FROM_ANYTHING: [(PropKind, f64); 11] = [
+const AWAY_FROM_ANYTHING: [(PropKind, f64); 12] = [
     (PropKind::Table, 1.9),
     (PropKind::Tree, 1.5),
     (PropKind::StreetLight, 1.2),
     (PropKind::TrafficLight, 2.0),
     (PropKind::Pole, 1.2),
     (PropKind::BusStop, 3.5),
+    (PropKind::BusTotem, 1.5),
     (PropKind::Bin, 2.5),
     (PropKind::Bags, 3.0),
     (PropKind::Sign, 2.5),

@@ -72,6 +72,9 @@ pub struct Notes {
     /// does not have.
     pub table: String,
     pub missing: Vec<String>,
+    /// Newsstands by street, and the entrances of each metro station.
+    pub stands: BTreeMap<&'static str, usize>,
+    pub metro: Vec<kiosks::Entrance>,
     pub areas: BTreeMap<&'static str, f64>,
     pub steps: Vec<(&'static str, f64)>,
 }
@@ -201,6 +204,7 @@ fn assemble(
     let plan = markings::Plan::new(&net, osm);
     let kiosks = kiosks::place(&kiosks::Scene {
         net: &net,
+        osm,
         plan: &plan,
         parts: &parts,
         region,
@@ -210,7 +214,8 @@ fn assemble(
         terrain: &terrain,
         projection,
     });
-    houses.add(kiosks);
+    houses.add(kiosks.bodies);
+    let (stands, metro) = (kiosks.stands, kiosks.metro);
     let markets = Markets::new(&shops, &net, |p| shrunk.back(p))?;
     let mut stock = Stock::new(&shops);
     houses.stock(&net, &terrain, &markets, &mut stock);
@@ -403,6 +408,8 @@ fn assemble(
             spans: wires.spans,
             table: stock.tally.table(&shops),
             missing: markets.missing,
+            stands,
+            metro,
             steps: Vec::new(),
         },
     })
@@ -526,6 +533,16 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
     let _ = writeln!(s, "drawn triangles: {by_surface:?}");
     let _ = writeln!(s, "solid triangles: {solid:?}");
     let _ = writeln!(s, "props: {props:?}; {} zebra crossings", n.zebras);
+    let _ = writeln!(s, "newsstands: {:?}", n.stands);
+    let doors: Vec<String> = n
+        .metro
+        .iter()
+        .map(|e| {
+            let what = if e.stairs { "stairs" } else { "board" };
+            format!("{} ({:.0}, {:.0}) {what}", e.station, e.at[0], e.at[1])
+        })
+        .collect();
+    let _ = writeln!(s, "metro entrances: {}", doors.join(", "));
     let km = |v: f64| v / 1000.0;
     let length: f64 = world
         .streets

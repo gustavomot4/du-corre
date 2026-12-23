@@ -9,7 +9,7 @@ use dc_world::{Shops, Surface};
 
 use crate::buildings::{Body, CONCRETE, FRONT, Kind, Side};
 use crate::dressing::{self, Shelf, Trim};
-use crate::geo::{P2, add, dist, dot, inside, lerp, mul, right, sub, unit};
+use crate::geo::{P2, add, dist, dot, draw, hash, inside, lerp, mul, right, sub, unit};
 use crate::mesh::{BlockBuilder, Vertex, quad};
 use crate::poly;
 use crate::streets::Network;
@@ -43,6 +43,7 @@ pub enum Landmark {
     /// From `kiosks`, not from the map.
     Newsstand = 13,
     MetroStairs = 14,
+    MetroTotem = 15,
 }
 
 const PLACES: [(i64, Landmark); 13] = [
@@ -72,7 +73,6 @@ const AVENUE: &str = "Avenida Paulista";
 /// Names of shops.toml that have one place of their own.
 const SIGN_BROADCASTER: &str = "RÁDIO E TV GAROA";
 const SIGN_METRO: &str = "METRÔ";
-const SIGN_NEWS: &str = "BANCA NOTÍCIA VELHA";
 /// Brands of shops.toml.
 const BRAND_BANK: &str = "eu-juro";
 const BRAND_DINER: &str = "big-benga";
@@ -106,8 +106,9 @@ impl Landmark {
             Self::Diner => Some(8.7),
             Self::Church => Some(11.5),
             Self::PyramidFoot => Some(6.4),
-            Self::Newsstand => Some(2.6),
+            Self::Newsstand => Some(STAND_ROOF_M),
             Self::MetroStairs => Some(1.05),
+            Self::MetroTotem => Some(3.5),
             _ => None,
         }
     }
@@ -140,7 +141,7 @@ impl Landmark {
 
     /// Small, and on the sidewalk.
     pub fn is_kiosk(self) -> bool {
-        matches!(self, Self::Newsstand | Self::MetroStairs)
+        matches!(self, Self::Newsstand | Self::MetroStairs | Self::MetroTotem)
     }
 
     pub fn has_shops(self) -> bool {
@@ -173,14 +174,17 @@ impl Frame {
             .min_by(|a, b| a.0.total_cmp(&b.0));
         let along = body.longest_side();
         let toward = avenue.map_or(along, |(_, p)| unit(sub(p, middle)));
-        // The side of the outline that looks at the avenue most squarely.
+        // The side of the outline that looks at the avenue most squarely. A kiosk
+        // always lies along its kerb, even with a corner close by.
+        let ends = if landmark.is_kiosk() { 2 } else { 4 };
         let out = [
-            along,
-            mul(along, -1.0),
             right(along),
             mul(right(along), -1.0),
+            along,
+            mul(along, -1.0),
         ]
         .into_iter()
+        .take(ends)
         .max_by(|a, b| dot(*a, toward).total_cmp(&dot(*b, toward)))
         .unwrap_or(along);
         let z = mul(out, -1.0);
@@ -267,6 +271,159 @@ fn cross3(a: P3, b: P3) -> P3 {
 fn unit3(a: P3) -> P3 {
     let l = dot3(a, a).sqrt().max(1e-9);
     a.map(|v| v / l)
+}
+
+/// Where the walls of a newsstand end and how high its shutters go, m.
+const STAND_ROOF_M: f64 = 2.6;
+const STAND_OPEN_M: f64 = 2.15;
+/// How far the racks of its far end stick out.
+const STAND_SIDE_M: f64 = 0.2;
+
+/// Detail of `Trim::Kiosk`.
+#[derive(Clone, Copy)]
+#[repr(u8)]
+enum KioskLook {
+    Body = 0,
+    /// The same with paper pasted on it.
+    Papers = 1,
+    /// What it sells, in big letters.
+    Words = 2,
+    Inside = 3,
+    Ceiling = 4,
+}
+
+/// What is particular to one newsstand.
+struct Stand {
+    w: f64,
+    d: f64,
+    seed: u8,
+    /// The traffic beside it comes from the left of the frame.
+    turned: bool,
+}
+
+impl Stand {
+    fn new(f: &Frame, body: &Body, net: &Network) -> Self {
+        let middle = lerp(body.bounds.min, body.bounds.max, 0.5);
+        let street = net
+            .edges
+            .iter()
+            .map(|e| {
+                let (s, d) = e.nearest(middle);
+                (d, e, s)
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        // Two ways: the lane beside it keeps the kerb on its right.
+        let turned = street.is_some_and(|(_, e, s)| e.one_way && dot(e.at(s).1, f.x) > 0.0);
+        Self {
+            w: f.size[0],
+            d: f.size[1],
+            seed: stand_seed(body),
+            turned,
+        }
+    }
+
+    /// Along the frame, counted from the end the traffic goes to.
+    fn x(&self, v: f64) -> f64 {
+        if self.turned { self.w - v } else { v }
+    }
+}
+
+/// Its name in `shops.toml`, and the brand that pays for the back wall.
+fn stand_names(shops: &Shops, body: &Body) -> (u8, u8) {
+    let luck = |n: u64, of: usize| (draw(body.seed, n) * of as f64) as usize;
+    let name = shops.trade("banca").and_then(|t| {
+        let mut names = shops.cells_of(t);
+        names.nth(luck(83, names.len()))
+    });
+    (name.unwrap_or(0), luck(84, shops.brands.len()) as u8)
+}
+
+/// What trim.gdshader picks the colour and the hours of a stand by.
+fn stand_seed(body: &Body) -> u8 {
+    hash(body.seed) as u8
+}
+
+/// One in four: trim.gdshader leaves the shutters of the same ones up.
+pub fn open_all_night(body: &Body) -> bool {
+    stand_seed(body) < 64
+}
+
+/// The one who sells, and where those who buy stand, each with where they look.
+pub fn at_the_counter(body: &Body, net: &Network) -> ((P2, P2), [(P2, P2); 2]) {
+    let f = Frame::new(Landmark::Newsstand, body, net);
+    let stand = Stand::new(&f, body, net);
+    let (at, z) = (stand.w - 0.95, stand.d);
+    let place = |along: f64, z: f64| f.plan(stand.x(along), z);
+    let toward = mul(f.z, -1.0);
+    (
+        (place(at, (z - 0.95).max(0.36)), f.z),
+        [
+            (place(at - 0.1, z + 0.5), toward),
+            (place(at - 0.85, z + 0.66), toward),
+        ],
+    )
+}
+
+/// An upright rectangle and how its picture lies on it.
+struct Panel {
+    ends: [P2; 2],
+    toward: P2,
+    y: [f64; 2],
+    lay: Lay,
+}
+
+#[derive(Clone, Copy)]
+enum Lay {
+    /// Metres above the floor.
+    Metres,
+    /// Metres above its own foot.
+    Foot,
+    /// Metres below its top.
+    Top,
+    /// From 0 to 1 both ways.
+    Whole,
+}
+
+impl Panel {
+    fn new(ends: [P2; 2], toward: P2, y: [f64; 2]) -> Self {
+        Self {
+            ends,
+            toward,
+            y,
+            lay: Lay::Metres,
+        }
+    }
+
+    fn above_its_foot(self) -> Self {
+        Self {
+            lay: Lay::Foot,
+            ..self
+        }
+    }
+
+    fn below_its_top(self) -> Self {
+        Self {
+            lay: Lay::Top,
+            ..self
+        }
+    }
+
+    fn whole(self) -> Self {
+        Self {
+            lay: Lay::Whole,
+            ..self
+        }
+    }
+
+    fn uv(&self) -> [[f64; 2]; 2] {
+        let (long, [low, high]) = (dist(self.ends[0], self.ends[1]), self.y);
+        match self.lay {
+            Lay::Metres => [[0.0, long], [low, high]],
+            Lay::Foot => [[0.0, long], [0.0, high - low]],
+            Lay::Top => [[0.0, long], [high - low, 0.0]],
+            Lay::Whole => [[0.0, 1.0], [0.0, 1.0]],
+        }
+    }
 }
 
 /// Draws in the frame of one landmark.
@@ -518,9 +675,13 @@ impl Model<'_> {
     /// A board with a name of shops.toml, read from `a` to `b`. Turned ones read
     /// upwards.
     fn sign(&mut self, a: P3, b: P3, y: P2, name: &str, colors: u8, turned: bool) {
-        let Some(cell) = self.shops.cell(name) else {
-            return;
-        };
+        if let Some(cell) = self.shops.cell(name) {
+            self.sign_cell(a, b, y, cell, colors, turned);
+        }
+    }
+
+    /// The same, with the name by its number.
+    fn sign_cell(&mut self, a: P3, b: P3, y: P2, cell: u8, colors: u8, turned: bool) {
         let ends = [self.f.plan(a[0], a[2]), self.f.plan(b[0], b[2])];
         let y = y.map(|y| y + self.f.y);
         dressing::board(self.block, ends, y, [0.0, 1.0], cell, colors, turned);
@@ -992,31 +1153,219 @@ impl Model<'_> {
         );
     }
 
-    fn newsstand(&mut self) {
-        let [w, d] = self.f.size;
-        let h = 2.6;
-        let (racks, posters) = (self.trim(Trim::Kiosk, 0), self.trim(Trim::Kiosk, 1));
-        let walls = [
-            ([0.0, 0.0], [w, 0.0], [0.0, 0.0, -1.0], posters),
-            ([w, 0.0], [w, d], [1.0, 0.0, 0.0], posters),
-            ([w, d], [0.0, d], [0.0, 0.0, 1.0], racks),
-            ([0.0, d], [0.0, 0.0], [-1.0, 0.0, 0.0], posters),
+    /// An upright face of a kiosk, its picture starting on the left of whoever
+    /// looks at it.
+    fn panel(&mut self, panel: &Panel, color: [u8; 4]) {
+        let toward = add(
+            mul(self.f.x, panel.toward[0]),
+            mul(self.f.z, panel.toward[1]),
+        );
+        let [mut a, mut b] = panel.ends;
+        let across = sub(self.f.plan(b[0], b[1]), self.f.plan(a[0], a[1]));
+        if dot(right(across), toward) < 0.0 {
+            (a, b) = (b, a);
+        }
+        let ([u, v], y) = (panel.uv(), panel.y);
+        let n = [panel.toward[0], 0.0, panel.toward[1]];
+        let corner =
+            |p: P2, i: usize, j: usize| self.vertex([p[0], y[j], p[1]], n, [u[i], v[j]], color);
+        let corners = [
+            corner(a, 0, 0),
+            corner(b, 1, 0),
+            corner(b, 1, 1),
+            corner(a, 0, 1),
         ];
-        for (a, b, n, color) in walls {
-            let l = dist(a, b);
-            let v = [(a, 0.0, -0.4), (b, l, -0.4), (b, l, h), (a, 0.0, h)]
-                .map(|(p, u, y)| self.vertex([p[0], y, p[1]], n, [u, y], color));
-            for t in quad(v) {
-                self.block.draw(Surface::Trim, t);
-            }
+        for t in quad(corners) {
+            self.block.draw(Surface::Trim, t);
         }
-        let metal = self.trim(Trim::Moulding, 0);
-        self.cuboid([-0.25, w + 0.25], [h, h + 0.14], [-0.2, d + 0.9], metal);
-        let y = [h + 0.14, h + 0.72];
-        self.cuboid([0.15, w - 0.15], y, [0.4, d - 0.4], metal);
-        for (a, b, z) in [(0.2, w - 0.2, 0.37), (w - 0.2, 0.2, d - 0.37)] {
-            self.sign([a, 0.0, z], [b, 0.0, z], y, SIGN_NEWS, YELLOW_ON_RED, false);
+    }
+
+    /// Open to the walkers and to the end the traffic comes from, with racks on
+    /// the other end and an advert to the street. The shutters are drawn closed:
+    /// trim.gdshader rolls them up by day.
+    fn newsstand(&mut self, body: &Body, net: &Network) {
+        let stand = Stand::new(&self.f, body, net);
+        let (name, brand) = stand_names(self.shops, body);
+        let Stand { w, d, seed, .. } = stand;
+        let x = |v: f64| stand.x(v);
+        let span = |a: f64, b: f64| {
+            let (a, b) = (x(a), x(b));
+            [a.min(b), a.max(b)]
+        };
+        let paint = |part: Trim, detail: u8| dressing::paint(seed, part, detail, Kind::Landmark);
+        let skin = |look: KioskLook| paint(Trim::Kiosk, look as u8);
+        let (street, walkers) = ([0.0, -1.0], [0.0, 1.0]);
+        let ahead = [x(1.0) - x(0.0), 0.0];
+        let behind = mul(ahead, -1.0);
+        let (low, roof, open) = (-0.4, STAND_ROOF_M, STAND_OPEN_M);
+        const FLOOR: f64 = 0.06;
+        const THICK: f64 = 0.1;
+        const JAMB: f64 = 0.2;
+        const SILL: f64 = 0.9;
+        // The fridge stands in the end wall, beside the window.
+        const FRIDGE: [f64; 2] = [0.1, 0.72];
+        let window = [0.85, (d - 0.25).max(0.85)];
+
+        // Outside. The numbers are where it starts and ends, and between what heights.
+        let ends = |at: f64, z: [f64; 2]| [[x(at), z[0]], [x(at), z[1]]];
+        let long = |z: f64, along: [f64; 2]| [[x(along[0]), z], [x(along[1]), z]];
+        let sheet = |ends: [P2; 2], toward: P2, y: P2| Panel::new(ends, toward, y);
+        let (plain, papers) = (skin(KioskLook::Body), skin(KioskLook::Papers));
+        let walls = [
+            (long(0.0, [0.0, w]), street, [low, roof], plain),
+            (ends(0.0, [0.0, d]), behind, [low, roof], papers),
+            (ends(w, [0.0, d]), ahead, [low, SILL], papers),
+            (ends(w, [0.0, window[0]]), ahead, [SILL, open], plain),
+            (ends(w, [window[1], d]), ahead, [SILL, open], plain),
+            (ends(w, [0.0, d]), ahead, [open, roof], plain),
+            (long(d, [0.0, w]), walkers, [low, FLOOR], plain),
+            (long(d, [0.0, w]), walkers, [open, roof], plain),
+            (long(d, [0.0, JAMB]), walkers, [FLOOR, open], plain),
+            (long(d, [w - JAMB, w]), walkers, [FLOOR, open], plain),
+        ];
+        for (ends, toward, y, color) in walls {
+            self.panel(&sheet(ends, toward, y), color);
         }
+        // Big letters right below the roof, to both sides.
+        let middle = [w / 2.0 - 1.76, w / 2.0 + 1.76];
+        for (z, toward) in [(-0.01, street), (d + 0.01, walkers)] {
+            let board = sheet(long(z, middle), toward, [open + 0.005, roof - 0.005]);
+            self.panel(&board.whole(), skin(KioskLook::Words));
+        }
+        let wide = (w - 0.7).min(5.2);
+        let ad = [w / 2.0 - wide / 2.0, w / 2.0 + wide / 2.0];
+        let ad = sheet(long(-0.03, ad), street, [2.06 - wide / 4.0, 2.06]);
+        let shown = [seed, Trim::Advert as u8, brand, (wide * 16.0).round() as u8];
+        self.panel(&ad.above_its_foot(), shown);
+
+        // Inside.
+        let inner = skin(KioskLook::Inside);
+        let covers = paint(Trim::Rack, 0);
+        let (near, far) = (THICK, d - THICK);
+        let rooms = [
+            (long(near, [THICK, w - THICK]), walkers, open, covers),
+            (ends(THICK, [near, far]), ahead, open, covers),
+            (ends(w - THICK, [near, far]), behind, SILL, inner),
+            (ends(w - THICK, [window[1], far]), behind, open, inner),
+            (long(far, [THICK, JAMB]), street, open, inner),
+            (long(far, [w - JAMB, w - THICK]), street, open, inner),
+        ];
+        for (ends, toward, top, color) in rooms {
+            self.panel(&sheet(ends, toward, [FLOOR, top]), color);
+        }
+        for (y, up, color) in [
+            (FLOOR, 1.0, paint(Trim::Concrete, 0)),
+            (open + 0.04, -1.0, skin(KioskLook::Ceiling)),
+        ] {
+            let [a, b] = span(0.0, w);
+            let lid = [[a, y, 0.0], [b, y, 0.0], [b, y, d], [a, y, d]];
+            self.face(Surface::Trim, &lid, [0.0, up, 0.0], color);
+        }
+        let metal = paint(Trim::Metal, 0);
+        for k in 0..4 {
+            // The planks the magazines stand on, a third of a metre apart.
+            let y = 0.33 + 0.34 * f64::from(k);
+            let y = [y, y + 0.02];
+            self.cuboid(span(THICK, w - 0.7), y, [near, near + 0.14], metal);
+            self.cuboid(span(THICK, 0.24), y, [near, far], metal);
+            self.cuboid(span(-0.14, 0.0), y, [0.3, d - 0.3], metal);
+        }
+        let steel = paint(Trim::Fridge, 1);
+        self.cuboid(span(w - 0.68, w - 0.02), [FLOOR, 2.0], FRIDGE, steel);
+        let door = sheet(ends(w + 0.02, FRIDGE), ahead, [0.12, 1.98]);
+        self.panel(&door.above_its_foot(), paint(Trim::Fridge, 0));
+        let front = [d - 0.62, d - 0.14];
+        let counter = paint(Trim::Rack, 3);
+        self.cuboid(span(w - 1.6, w - 0.14), [FLOOR, 0.94], front, counter);
+        for k in 0..3_u8 {
+            let at = 0.32 + 0.44 * f64::from(k);
+            let tall = 0.24 + 0.22 * draw(body.seed, 90 + u64::from(k));
+            let pile = paint(Trim::Rack, 1);
+            self.cuboid(span(at, at + 0.34), [FLOOR, tall], front, pile);
+        }
+        // Balls, bags and dolls hang where both sides can see them.
+        let hung = |k: u8| paint(Trim::Rack, 2 + 8 * (1 + (seed ^ k.wrapping_mul(37)) % 8));
+        for k in 0..5_u8 {
+            let at = 0.4 + (w - 0.9) * f64::from(k) / 5.0;
+            let y = [1.72 + 0.06 * f64::from(k % 2), 2.1];
+            self.cuboid(span(at, at + 0.2), y, [d - 0.32, d - 0.16], hung(k));
+        }
+        // The narrowest ones have no window to hang them in.
+        let more = if window[1] - window[0] > 0.6 {
+            5..8_u8
+        } else {
+            0..0
+        };
+        for k in more {
+            let at = window[0] + 0.06 + (window[1] - window[0]) * f64::from(k - 5) / 3.0;
+            let y = [1.78, 2.1];
+            self.cuboid(span(w - 0.3, w - 0.14), y, [at, at + 0.2], hung(k));
+        }
+
+        // The racks of the far end hang outside, in a shallow cupboard.
+        let cupboard = [0.26, d - 0.26];
+        let shelf = [-STAND_SIDE_M, 0.0];
+        self.panel(&sheet(ends(-0.02, cupboard), behind, [0.3, 2.04]), covers);
+        let sides = [
+            ([0.26, 0.3], [0.26, 2.1]),
+            ([d - 0.3, d - 0.26], [0.26, 2.1]),
+            (cupboard, [2.04, 2.1]),
+        ];
+        for (z, y) in sides {
+            self.cuboid(span(shelf[0], shelf[1]), y, z, plain);
+        }
+
+        // Everything a shutter covers, with v measured down from its roll.
+        let shutter = paint(Trim::Shutter, 0);
+        for (ends, toward, y) in [
+            (long(d - 0.02, [JAMB, w - JAMB]), walkers, [0.0, open]),
+            (ends(w + 0.05, [0.04, d - 0.2]), ahead, [0.0, open]),
+            (ends(-STAND_SIDE_M - 0.01, cupboard), behind, [0.26, 2.06]),
+        ] {
+            self.panel(&sheet(ends, toward, y).below_its_top(), shutter);
+        }
+
+        let slab = span(-0.25, w + 0.25);
+        let eaves = if d < 2.0 { 0.55 } else { 0.9 };
+        self.cuboid(slab, [roof, roof + 0.14], [-0.2, d + eaves], plain);
+        let y = [roof + 0.14, roof + 0.72];
+        self.cuboid([0.15, w - 0.15], y, [0.35, d - 0.35], plain);
+        for (a, b, z) in [(0.2, w - 0.2, 0.32), (w - 0.2, 0.2, d - 0.32)] {
+            let (a, b) = ([a, 0.0, z], [b, 0.0, z]);
+            self.sign_cell(a, b, y, name, YELLOW_ON_RED, false);
+        }
+    }
+
+    /// The board people look for, on its post.
+    fn metro_board(&mut self, z: f64) {
+        let Some(cell) = self.shops.cell(SIGN_METRO) else {
+            return;
+        };
+        let dark = self.trim(Trim::Metal, 0);
+        self.cuboid([0.02, 0.14], [0.0, 3.5], [z - 0.06, z + 0.06], dark);
+        let (x, y) = ([0.14, 1.94], [2.85, 3.45]);
+        self.cuboid(x, y, [z - 0.05, z + 0.05], dark);
+        for (a, b, z) in [(x[0], x[1], z - 0.06), (x[1], x[0], z + 0.06)] {
+            let (a, b) = (self.f.plan(a, z), self.f.plan(b, z));
+            let y = y.map(|y| y + self.f.y);
+            dressing::board(
+                self.block,
+                [a, b],
+                y,
+                [0.31, 0.69],
+                cell,
+                WHITE_ON_BLUE,
+                false,
+            );
+        }
+    }
+
+    /// Where the stairs do not fit, the board alone.
+    fn metro_totem(&mut self) {
+        let [w, d] = self.f.size;
+        let foot = self.trim(Trim::Concrete, 0);
+        self.cuboid([0.0, w], [-0.4, 0.16], [0.0, d], foot);
+        self.metro_board(d / 2.0);
     }
 
     fn metro_stairs(&mut self) {
@@ -1056,27 +1405,7 @@ impl Model<'_> {
         for t in quad(v) {
             self.block.draw(Surface::Trim, t);
         }
-        // The board people look for.
-        let dark = self.trim(Trim::Metal, 0);
-        self.cuboid([0.02, 0.14], [0.6, 3.5], [0.05, 0.17], dark);
-        let (x, y) = ([0.14, 1.94], [2.85, 3.45]);
-        self.cuboid(x, y, [0.06, 0.16], dark);
-        for (a, b, z) in [(x[0], x[1], 0.05), (x[1], x[0], 0.17)] {
-            let (a, b) = (self.f.plan(a, z), self.f.plan(b, z));
-            let y = y.map(|y| y + self.f.y);
-            let Some(cell) = self.shops.cell(SIGN_METRO) else {
-                continue;
-            };
-            dressing::board(
-                self.block,
-                [a, b],
-                y,
-                [0.31, 0.69],
-                cell,
-                WHITE_ON_BLUE,
-                false,
-            );
-        }
+        self.metro_board(0.11);
     }
 
     fn bank(&mut self) {
@@ -1114,8 +1443,9 @@ pub fn dress(
         Landmark::RoseHouse => m.rose_house(body),
         Landmark::Diner => m.diner(body),
         Landmark::Church => m.church(body),
-        Landmark::Newsstand => m.newsstand(),
+        Landmark::Newsstand => m.newsstand(body, net),
         Landmark::MetroStairs => m.metro_stairs(),
+        Landmark::MetroTotem => m.metro_totem(),
         Landmark::Treasury | Landmark::MilkGlass | Landmark::GlassTower | Landmark::PyramidFoot => {
         }
     }
@@ -1208,13 +1538,15 @@ pub fn annexes(landmark: Landmark, body: &Body, net: &Network) -> Vec<Body> {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used)]
+
     use super::*;
 
     #[test]
     fn every_fixed_sign_is_in_the_list_of_shops() {
         let shops = Shops::shipped();
         assert!(shops.is_ok_and(|s| {
-            let names = [SIGN_BROADCASTER, SIGN_METRO, SIGN_NEWS];
+            let names = [SIGN_BROADCASTER, SIGN_METRO];
             let brands = [BRAND_BANK, BRAND_DINER];
             names.iter().all(|n| s.cell(n).is_some()) && brands.iter().all(|b| s.brand(b).is_some())
         }));
@@ -1228,5 +1560,12 @@ mod tests {
             assert!(PLACES[..i].iter().all(|p| p.0 != *id && p.1 != *landmark));
         }
         assert_eq!(Landmark::of(1), None);
+    }
+
+    #[test]
+    fn the_names_of_the_kiosks_are_in_the_sheet() {
+        let shops = Shops::shipped().unwrap();
+        let stands = shops.trade("banca").map(|t| shops.cells_of(t).len());
+        assert!(stands.is_some_and(|n| n > 3));
     }
 }

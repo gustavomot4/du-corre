@@ -11,6 +11,7 @@ use dc_world::{
 use crate::buildings::{Kind, NightFront};
 use crate::geo::{P2, add, dist, dot, draw, hash, inside, lerp, mul, right, sub, unit, yaw_of};
 use crate::ground::KERB_M;
+use crate::landmarks::{Landmark, at_the_counter, open_all_night};
 use crate::props::{ByBlock, Scene, Site, facing, in_crossing, stations};
 use crate::station::{Station, circle};
 use crate::streets::Edge;
@@ -34,6 +35,8 @@ const STOOL_M: f64 = 0.52;
 const VARIANTS: u32 = 3;
 /// One of these every so many metres of each side of the avenue.
 const SELLERS: (f64, f64) = (64.0, 0.6);
+/// Newsstands with someone buying.
+const BUYERS: f64 = 0.4;
 const BUSKERS: (f64, f64) = (230.0, 0.8);
 const POSTS: (f64, f64) = (300.0, 1.0);
 /// Between two police cars that stand on the avenue, m.
@@ -425,6 +428,29 @@ impl Town<'_> {
         }
     }
 
+    /// Someone behind each counter, and one or two before some of them.
+    fn newsstands(&mut self) {
+        for body in &self.scene.houses.bodies {
+            if body.landmark != Some(Landmark::Newsstand) {
+                continue;
+            }
+            let (seller, buyers) = at_the_counter(body, self.scene.net);
+            let mut people = vec![seller];
+            if draw(body.seed, 91) < BUYERS {
+                let n = 1 + usize::from(draw(body.seed, 92) < 0.4);
+                if self.fits(&buyers[..n]) {
+                    people.extend(&buyers[..n]);
+                }
+            }
+            let when = if open_all_night(body) {
+                When::Always
+            } else {
+                When::Day
+            };
+            self.settle(Company::Seller, when, &people);
+        }
+    }
+
     fn buskers(&mut self) {
         for (i, s, side, seed) in self.along_the_avenue(BUSKERS, 4) {
             let e = &self.scene.net.edges[i];
@@ -604,6 +630,7 @@ pub fn build(scene: &Scene, station: Option<&Station>, props: &mut ByBlock) -> L
     town.bars(&scene.houses.night_fronts(scene.net, scene.terrain));
     // First of all: a car needs more room than anybody.
     town.posts();
+    town.newsstands();
     town.under_the_museum();
     town.buskers();
     town.sellers(props);

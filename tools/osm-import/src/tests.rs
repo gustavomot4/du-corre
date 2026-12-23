@@ -3,10 +3,10 @@
 
 #![allow(clippy::unwrap_used)]
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
-use dc_world::{Block, BlockId, PropKind, Surface};
+use dc_world::{Block, BlockId, Company, PropKind, Surface};
 
 use crate::build::{self, World};
 use crate::buildings::{Kind, NIGHT_LIFE, SHOP};
@@ -32,7 +32,7 @@ pub fn hillside(p: P2) -> f64 {
 
 fn map() -> (Osm, Raster, Projection) {
     let projection = Projection::new(build::ORIGIN.0, build::ORIGIN.1);
-    let points: [(i64, P2, &str); 37] = [
+    let points: [(i64, P2, &str); 41] = [
         (1, [-250.0, -20.0], ""),
         (2, [0.0, -20.0], r#"<tag k="highway" v="traffic_signals"/>"#),
         (3, [250.0, -20.0], ""),
@@ -74,6 +74,19 @@ fn map() -> (Osm, Raster, Projection) {
         (34, [117.0, 20.0], ""),
         (35, [120.0, 23.0], ""),
         (36, [117.0, 23.0], ""),
+        // Two stops, on the wide sidewalk and on a narrow one, and the metro.
+        (44, [100.0, -29.0], r#"<tag k="highway" v="bus_stop"/>"#),
+        (45, [6.0, 60.0], r#"<tag k="highway" v="bus_stop"/>"#),
+        (
+            46,
+            [180.0, -20.0],
+            r#"<tag k="railway" v="station"/><tag k="name" v="Toda Vida"/>"#,
+        ),
+        (
+            47,
+            [190.0, -32.0],
+            r#"<tag k="railway" v="subway_entrance"/>"#,
+        ),
     ];
     let mut xml = String::from("<osm>");
     for (id, p, tags) in points {
@@ -435,12 +448,95 @@ fn bars_face_the_street_of_the_night_and_their_neon_hangs_over_the_door() {
     assert!(lights > 0);
 }
 
+const STAND_PARTS: [Trim; 4] = [Trim::Kiosk, Trim::Rack, Trim::Fridge, Trim::Shutter];
+
+#[test]
+fn every_newsstand_can_close_its_front_and_has_a_colour_of_its_own() {
+    let stands: usize = WORLD.notes.stands.values().sum();
+    assert!(stands > 0);
+    let trims = painted(&WORLD.full, Surface::Trim);
+    // Two triangles for the front, two for the end and two for the racks behind.
+    let shutters: Vec<&Painted> = trims
+        .iter()
+        .filter(|f| f.2[1] == Trim::Shutter as u8)
+        .collect();
+    assert_eq!(shutters.len(), stands * 6);
+    let front = |f: &&&Painted| {
+        let high = f.0.iter().map(|p| p[1]).fold(f64::MIN, f64::max);
+        let low = f.0.iter().map(|p| p[1]).fold(f64::MAX, f64::min);
+        (high - low - 2.15).abs() < 0.01
+    };
+    assert_eq!(shutters.iter().filter(front).count(), stands * 4);
+    for f in &shutters {
+        // Measured down from the roll: the foot of the sheet has the largest v.
+        let foot = (0..3)
+            .min_by(|a, b| f.0[*a][1].total_cmp(&f.0[*b][1]))
+            .unwrap();
+        assert!(f.1[foot][1] > 1.7, "{:?}", f.1);
+    }
+    let seeds: HashSet<u8> = shutters.iter().map(|f| f.2[0]).collect();
+    assert!(stands == 1 || seeds.len() > 1, "{seeds:?}");
+}
+
+#[test]
+fn a_newsstand_has_someone_to_sell_behind_the_counter() {
+    // The sheet of each, by its seed.
+    let mut stands: HashMap<u8, Vec<P2>> = HashMap::new();
+    for (at, _, color) in painted(&WORLD.full, Surface::Trim) {
+        if color[1] == Trim::Kiosk as u8 {
+            let corners = at.map(|p| [p[0], p[2]]);
+            stands.entry(color[0]).or_default().extend(corners);
+        }
+    }
+    let sellers: Vec<P2> = WORLD
+        .life
+        .gatherings
+        .iter()
+        .filter(|g| g.company == Company::Seller)
+        .map(|g| [g.spots[0].at[0], g.spots[0].at[2]].map(f64::from))
+        .collect();
+    for corners in stands.values() {
+        let around = Rect::around(corners.iter());
+        let within = |p: &P2| (0..2).all(|k| p[k] > around.min[k] && p[k] < around.max[k]);
+        assert!(sellers.iter().any(within), "{around:?} {sellers:?}");
+    }
+}
+
+#[test]
+fn a_stop_has_a_shelter_only_where_people_can_go_round_it() {
+    let stops: Vec<(PropKind, P2)> = WORLD
+        .full
+        .iter()
+        .flat_map(|b| {
+            let (x, z) = b.id.origin();
+            b.props.iter().map(move |p| {
+                let at = [p.position[0] + x, p.position[2] + z].map(f64::from);
+                (p.kind, at)
+            })
+        })
+        .filter(|p| matches!(p.0, PropKind::BusStop | PropKind::BusTotem))
+        .collect();
+    let near = |p: P2| stops.iter().find(|s| dist(s.1, p) < 6.0).map(|s| s.0);
+    assert_eq!(near([100.0, -29.0]), Some(PropKind::BusStop));
+    assert_eq!(near([6.0, 60.0]), Some(PropKind::BusTotem));
+}
+
+#[test]
+fn the_metro_has_stairs_where_the_map_has_an_entrance() {
+    let [entrance] = WORLD.notes.metro.as_slice() else {
+        panic!("{:?}", WORLD.notes.metro);
+    };
+    assert_eq!(entrance.station, "Toda Vida");
+    assert!(entrance.stairs, "{entrance:?}");
+    assert!(dist(entrance.at, [190.0, -32.0]) < 60.0, "{entrance:?}");
+}
+
 #[test]
 fn a_newsstand_leaves_room_to_walk_past_it() {
     let probe = probe();
     let corners: Vec<P2> = painted(&WORLD.full, Surface::Trim)
         .into_iter()
-        .filter(|f| f.2[1] == Trim::Kiosk as u8)
+        .filter(|f| STAND_PARTS.iter().any(|part| f.2[1] == *part as u8))
         .flat_map(|(at, _, _)| at.map(|p| [p[0], p[2]]))
         .collect();
     assert!(!corners.is_empty());
