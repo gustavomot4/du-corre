@@ -56,7 +56,7 @@ pub enum Trim {
     /// roof (UV from 0 to 1), 3 the inside, 4 its ceiling.
     Kiosk = 26,
     /// What it sells: 0 covers side by side, 1 newspapers in piles, 3 stickers on
-    /// the counter. With 2 in the low three bits, a thing that hangs, and its
+    /// the counter, 4 a front page (UV from 0 to 1). With 2 in the low three bits, a thing that hangs, and its
     /// colour above them.
     Rack = 27,
     /// 0 the lit door, 1 the steel round it.

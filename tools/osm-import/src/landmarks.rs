@@ -1282,6 +1282,21 @@ impl Model<'_> {
             let tall = 0.24 + 0.22 * draw(body.seed, 90 + u64::from(k));
             let pile = paint(Trim::Rack, 1);
             self.cuboid(span(at, at + 0.34), [FLOOR, tall], front, pile);
+            // Today's, face up, to be read from the sidewalk.
+            let [a, b] = span(at, at + 0.34);
+            let up = [0.0, 1.0, 0.0];
+            let cover = paint(Trim::Rack, 4);
+            let corner =
+                |x: f64, z: usize, uv: P2| self.vertex([x, tall + 0.004, front[z]], up, uv, cover);
+            let page = quad([
+                corner(b, 1, [0.0, 0.0]),
+                corner(a, 1, [1.0, 0.0]),
+                corner(a, 0, [1.0, 1.0]),
+                corner(b, 0, [0.0, 1.0]),
+            ]);
+            for t in page {
+                self.block.draw(Surface::Trim, t);
+            }
         }
         // Balls, bags and dolls hang where both sides can see them.
         let hung = |k: u8| paint(Trim::Rack, 2 + 8 * (1 + (seed ^ k.wrapping_mul(37)) % 8));
