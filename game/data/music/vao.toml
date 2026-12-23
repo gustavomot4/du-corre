@@ -1,6 +1,6 @@
 # Rap de batida antiga: piano elétrico, disco riscado e voz grave. Ré menor.
 title = "Embaixo do Vão"
-artist = "Seu Graveto"
+artist = "Dona Marcha"
 moods = ["street"]
 bpm = 90
 seed = 88
@@ -107,171 +107,89 @@ end = { snare = "fill" }
 bars = 4
 play = { keys = "main", flute = "main", record = "main", bass = "main" }
 
-[[sing]]
+[[adlib]]
 part = "intro"
 bar = 2
-who = "graveto"
-say = "Eh, São Paulo."
-flow = "x-....x-..x-x..."
+pads = { c = "coral" }
+play = "c..............."
+tape = -0.3
 
-[[sing]]
+[[adlib]]
 part = "intro"
 bar = 3
-who = "bonde"
-fx = "disco"
-say = "Du corre"
-flow = "x...x...x-......"
+pads = { d = "du_corre_fundo" }
+play = "........d......."
 
-[[sing]]
+[[adlib]]
 part = "verse"
-bar = 0
-who = "graveto"
-say = "Embaixo do vão a cidade respira,"
-flow = "xx.xxx.xxx.xxx.x"
+bars = [0, 4]
+pads = { c = "coral", d = "coral_curto" }
+play = "c.........d..d.."
+tape = -0.3
 
-[[sing]]
+[[adlib]]
 part = "verse"
-bar = 1
-who = "graveto"
-say = "concreto é silêncio, buzina é mentira."
-flow = "xx.xxx.xxx.xxx.x"
+bars = [1, 5]
+pads = { c = "coral_dois" }
+play = "....c..........."
+tape = -0.3
 
-[[sing]]
+[[adlib]]
 part = "verse"
-bar = 2
-who = "graveto"
-say = "Meu pai consertava motor na calçada,"
-flow = "xx.xxx.xxx.xxx.x"
+bars = [2, 6]
+pads = { c = "coral", d = "coral_curto" }
+play = "c.....d...d....."
+tape = -0.3
 
-[[sing]]
+[[adlib]]
 part = "verse"
-bar = 3
-who = "graveto"
-say = "me deu uma chave e nenhuma estrada."
-flow = "xx.xxx.xx.xx.x.x"
+bars = [3, 7]
+pads = { y = "devagar" }
+play = "....y..........."
 
-[[sing]]
-part = "verse"
-bar = 4
-who = "graveto"
-say = "Então fiz a minha, de noite, no braço,"
-flow = "xx.xxx.xxx.xxx.x"
-
-[[sing]]
-part = "verse"
-bar = 5
-who = "graveto"
-say = "peça por peça, pedaço a pedaço."
-flow = "x.xxx.x.xxx.xx.x"
-
-[[sing]]
-part = "verse"
-bar = 6
-who = "graveto"
-say = "Quem mede o corre por grana não viu"
-flow = "x.xxx.x.xxx.x.x-"
-
-[[sing]]
-part = "verse"
-bar = 7
-who = "graveto"
-say = "o frio das cinco no ponto vazio."
-flow = "xxx.xxx.xxx.xx-x"
-
-[[sing]]
+[[adlib]]
 part = "hook"
 bars = [0, 4]
-who = "dona"
-say = "Vai devagar, mas vai,"
-notes = "A4:3 G4:1 F4:2 A4:4 .:2 G4:2 A4:2 | .:16"
+pad = "ah"
+notes = "A3:3 G3:1 F3:2 A3:4 .:2 G3:2 A3:2 | Bb3:2 A3:2 G3:2 F3:3 D3:2 F3:2 G3:3"
 
-[[sing]]
-part = "hook"
-bar = 1
-who = "dona"
-say = "quem é da rua não cai."
-notes = "Bb4:2 A4:2 G4:2 F4:3 D4:2 F4:2 G4:3"
-
-[[sing]]
-part = "hook"
-bar = 5
-who = "dona"
-say = "quem é da rua não cai."
-notes = "Bb4:2 A4:2 G4:2 F4:3 D4:2 F4:2 G4:3"
-
-[[sing]]
+[[adlib]]
 part = "hook"
 bars = [2, 6]
-who = "dona"
-say = "Vai devagar, mas vai,"
-notes = "A4:3 G4:1 F4:2 D5:4 .:2 C5:2 A4:2 | .:16"
+pad = "ah"
+notes = "A3:3 G3:1 F3:2 D4:4 .:2 C4:2 A3:2 | G3:2 A3:2 G3:2 E3:2 F3:2 E3:6"
 
-[[sing]]
-part = "hook"
+[[adlib]]
+part = "verse2"
+bars = [0, 4]
+pads = { c = "coral_dois", d = "coral_curto" }
+play = "c.........d..d.."
+tape = -0.3
+
+[[adlib]]
+part = "verse2"
+bars = [1, 5]
+pads = { r = "rima", s = "rima_dois" }
+play = "r.......s......."
+tape = 2
+
+[[adlib]]
+part = "verse2"
+bars = [2, 6]
+pads = { c = "coral" }
+play = "c.....c........."
+tape = -0.3
+
+[[adlib]]
+part = "verse2"
 bars = [3, 7]
-who = "dona"
-say = "e volta quando o sol sai."
-notes = "G4:2 A4:2 G4:2 E4:2 F4:2 E4:3 C#4:3"
+pads = { d = "du_corre_fundo" }
+play = "....d..........."
 
-[[sing]]
-part = "verse2"
-bar = 0
-who = "graveto"
-say = "Ganhei apelido de carro na lama,"
-flow = "xx.xxx.xxx.xxx.x"
-
-[[sing]]
-part = "verse2"
-bar = 1
-who = "graveto"
-say = "dormi no volante, chamei ele de cama."
-flow = "xx.xxx.xxxxxxx.x"
-
-[[sing]]
-part = "verse2"
-bar = 2
-who = "graveto"
-say = "A rua ensina sem dar diploma,"
-flow = "xx.xx.xxx.xx.x.x"
-
-[[sing]]
-part = "verse2"
-bar = 3
-who = "graveto"
-say = "cada buraco é um tipo de soma."
-flow = "x.xxx.xx.xxx.x.x"
-
-[[sing]]
-part = "verse2"
-bar = 4
-who = "graveto"
-say = "Vi muito esperto virar estatística,"
-flow = "xx.xxx.xxx.xxx.x"
-
-[[sing]]
-part = "verse2"
-bar = 5
-who = "graveto"
-say = "por isso a pressa pra mim é artística."
-flow = "xx.xx.xxx.xxxx.x"
-
-[[sing]]
-part = "verse2"
-bar = 6
-who = "graveto"
-say = "Farol apagado não quer dizer medo,"
-flow = "xx.xxx.xxx.xxx.x"
-
-[[sing]]
-part = "verse2"
-bar = 7
-who = "graveto"
-say = "é só que a cidade me conta segredo."
-flow = "xx.xxx.xxx.xxx.x"
-
-[[sing]]
+[[adlib]]
 part = "outro"
-bar = 0
-who = "graveto"
-say = "Du corre."
-flow = "x-....x-..x-...."
+bars = [0, 2]
+pads = { c = "coral" }
+play = "c..............."
+tape = -0.3
+fx = "neblina"

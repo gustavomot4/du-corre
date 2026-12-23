@@ -1,18 +1,18 @@
-"""Reads the sung lines of the songs in `game/data/music`.
+"""Reads the voices of the songs in `game/data/music`.
 
 The instruments of those files are read by the Rust crate `dc-music`; the grammar of the
-notes is the same in both. A line of voice is written like this:
+notes is the same in both. Short voices are `[[adlib]]`, read by `pads.py`. A line that is
+really sung or spoken is written like this:
 
     [[sing]]
     part = "hook"          # sung every time this part comes
     bars = [0, 4]          # or `bar = 0`, counted from the start of the part
-    who = "rebite"         # from cast.toml
+    who = "yoru"           # from cast.toml
     say = "a noite não morre."
     flow = "....x.x.x.x.x-x."        # rap: one x per syllable, on a grid of sixteenths
     notes = "D4:3 Eb4:3 D4:2 A3:8"   # or sung: one note per syllable
     lang = "ja"            # Portuguese when missing
-    fx = "longe"           # instead of the usual effect of who sings
-    chop = true            # the DJ hits the pad: every x starts the line again
+    fx = "afinado"         # instead of the usual effect of who sings
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+from pads import Adlib, read_adlib
 from singer import Beat
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,7 +30,7 @@ SONGS = ROOT / "game" / "data" / "music"
 CAST = Path(__file__).resolve().parent / "cast.toml"
 STEPS_PER_BAR = 16
 SEMITONES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
-KNOWN = {"part", "bar", "bars", "who", "say", "flow", "notes", "lang", "fx", "chop", "gain_db"}
+KNOWN = {"part", "bar", "bars", "who", "say", "flow", "notes", "lang", "fx", "gain_db"}
 
 
 @dataclass
@@ -42,7 +43,6 @@ class Line:
     starts_s: list[float]
     """Every moment of the song where the line begins."""
     fx: str | None
-    chop: bool
     gain_db: float
     sung: bool
     throat: float = 0.0
@@ -59,6 +59,7 @@ class Song:
     length_s: float
     drop_s: float
     lines: list[Line]
+    adlibs: list[Adlib]
 
     @property
     def step_s(self) -> float:
@@ -111,11 +112,22 @@ def _read(path: Path) -> Song:
                 beats=beats,
                 starts_s=[(b + bar) * bar_s for b in begins[entry["part"]] for bar in bars],
                 fx=entry.get("fx"),
-                chop=entry.get("chop", False),
                 gain_db=entry.get("gain_db", 0.0),
                 sung="notes" in entry,
             )
         )
+    bars_of = {name: part["bars"] for name, part in sheet["part"].items()}
+    adlibs = [
+        read_adlib(
+            entry,
+            f"{path.stem}, adlib {number}",
+            begins,
+            bars_of,
+            bar_s,
+            lambda text: _melody(text, 1.0, 0.0),
+        )
+        for number, entry in enumerate(sheet.get("adlib", []), 1)
+    ]
     return Song(
         id=path.stem,
         title=sheet["title"],
@@ -125,6 +137,7 @@ def _read(path: Path) -> Song:
         length_s=at * bar_s,
         drop_s=sheet.get("drop_bar", 0) * bar_s,
         lines=lines,
+        adlibs=adlibs,
     )
 
 

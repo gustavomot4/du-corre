@@ -119,7 +119,7 @@ end = { clap = "roll" }
 
 [part.verse]
 bars = 8
-play = { kick = "main", bass = "main", skin = "main", clap = "main", hat = "main", mouth = "main", stab = "main" }
+play = { kick = "main", bass = "main", skin = "main", clap = "main", hat = "main", mouth = "main", stab = "main", scream = "main" }
 end = { clap = "roll" }
 
 [part.verse2]
@@ -141,129 +141,123 @@ end = { clap = "roll", riser = "main", kick = "four" }
 bars = 4
 play = { mouth = "main", stab = "main", hat = "soft", kick = "one" }
 
-[[sing]]
+[[adlib]]
 part = "intro"
-bar = 0
-who = "graveto"
-say = "Quem vem de trás"
-flow = "x...x...x-..x-.."
+bars = [0, 1]
+pads = { r = "rima", s = "rima_dois" }
+play = "r.......s......."
+tape = 1
 
-[[sing]]
+[[adlib]]
 part = "intro"
+bar = 2
+pads = { p = "pisa" }
+play = "p.....p.....p..."
+
+[[adlib]]
+part = "intro"
+bar = 3
+pads = { p = "pisa" }
+play = "p.p.p.p.pppppppp"
+
+[[adlib]]
+part = "drop"
+bars = [0, 4]
+pads = { p = "pisa", v = "vai" }
+play = "P.......p..p..p. ................"
+
+[[adlib]]
+part = "drop"
+bars = [1, 5]
+pads = { h = "hey" }
+play = "............h..."
+tape = -1
+
+[[adlib]]
+part = "drop"
+bars = [2, 6]
+pads = { r = "roda" }
+play = "r............... ................"
+tape = 0.5
+
+[[adlib]]
+part = "drop2"
+bars = [0, 4]
+pads = { v = "vai", a = "acelera" }
+play = "V..v..v.a....... ................"
+
+[[adlib]]
+part = "drop2"
+bars = [1, 5]
+pads = { t = "toma_fino" }
+play = "..t..t....t..t.."
+
+[[adlib]]
+part = "drop2"
+bars = [2, 6]
+pads = { v = "vai_fino" }
+play = "v.v.v.v.v..v..v."
+
+[[adlib]]
+part = "drop2"
+bars = [3, 7]
+pads = { m = "mete_marcha" }
+play = "M..............."
+
+[[adlib]]
+part = "verse"
+bars = [0, 4]
+pads = { r = "rima", s = "rima_dois", t = "rima_tres" }
+play = "r.......s....... t..............."
+tape = 1
+
+[[adlib]]
+part = "verse"
+bars = [2, 6]
+pads = { b = "bate_um" }
+play = "b..b..b.b..b..b."
+
+[[adlib]]
+part = "verse"
+bars = [3, 7]
+pads = { p = "pisa" }
+play = "P..............."
+
+[[adlib]]
+part = "verse2"
+bars = [0, 4]
+pads = { r = "roda" }
+play = "r............... ................"
+tape = 0.5
+
+[[adlib]]
+part = "verse2"
+bars = [2, 6]
+pads = { v = "vai", s = "segura" }
+play = "v..v..v.S......."
+
+[[adlib]]
+part = "verse2"
+bars = [1, 3, 5, 7]
+pads = { h = "hey" }
+play = "............h..."
+tape = -1
+
+[[adlib]]
+part = "break"
+bars = [0, 2]
+pads = { s = "sexta" }
+play = "s..............."
+
+[[adlib]]
+part = "break"
 bar = 1
-who = "graveto"
-say = "come poeira."
-flow = "x..x..x.x-..x..."
+pads = { s = "sexta" }
+play = "s.......s......."
+fx = "montagem"
 
-[[sing]]
-part = "intro"
-bar = 3
-who = "bonde"
-say = "Pisa!"
-flow = "........x.x....."
-
-[[sing]]
-part = "drop"
-bars = [0, 4]
-who = "mandrake"
-say = "Pisa, pisa, pisa fundo,"
-flow = "x.x.x.x.x.x.x-x."
-
-[[sing]]
-part = "drop"
-bars = [2, 6]
-who = "mandrake"
-say = "dois minutos, outro mundo."
-flow = "x.x.x-x.x.x.x-x."
-
-[[sing]]
-part = "drop2"
-bars = [0, 4]
-who = "mandrake"
-say = "Vai, vai, vai, acelera,"
-flow = "x..x..x.x.x.x-x."
-
-[[sing]]
-part = "drop2"
-bars = [2, 6]
-who = "yoru"
-say = "もっと速く!"
-lang = "ja"
-flow = "x..x.x.x-......."
-
-[[sing]]
-part = "drop2"
-bar = 3
-who = "bonde"
-say = "Segura essa fera!"
-flow = "x.x.x.x.x.x-x..."
-
-[[sing]]
-part = "verse"
-bar = 0
-who = "mandrake"
-say = "Quem vem de trás come poeira,"
-flow = "x..x..x-..x.x.x. x-x............."
-
-[[sing]]
-part = "verse"
-bar = 2
-who = "mandrake"
-say = "na Paulista é sexta-feira."
-flow = "x.x.x.x-..x.x.x- x..............."
-
-[[sing]]
-part = "verse"
-bar = 4
-who = "mandrake"
-say = "Meu ponteiro não tem freio,"
-flow = "x.x.x-x...x.x.x- x..............."
-
-[[sing]]
-part = "verse"
-bar = 6
-who = "mandrake"
-say = "quem piscou ficou no meio."
-flow = "x.x.x-....x.x.x. x-x............."
-
-[[sing]]
-part = "verse2"
-bar = 0
-who = "mandrake"
-say = "Sinal verde, som na lata,"
-flow = "x.x.x-x...x.x.x- x..............."
-
-[[sing]]
-part = "verse2"
-bar = 2
-who = "mandrake"
-say = "o do lado é só bravata."
-flow = "x.x.x-x...x.x.x- x..............."
-
-[[sing]]
-part = "verse2"
-bar = 4
-who = "mandrake"
-say = "Terceira, quarta, o vento corta,"
-flow = "x.x-x.x-x..x.x-x .x-x............"
-
-[[sing]]
-part = "verse2"
-bar = 6
-who = "mandrake"
-say = "quem perdeu que feche a porta."
-flow = "x.x.x-....x.x.x. x-x............."
-
-[[sing]]
+[[adlib]]
 part = "break"
-bar = 0
-who = "graveto"
-say = "Quem vem de trás"
-flow = "x...x...x-..x-.."
-
-[[sing]]
-part = "break"
-bar = 2
-who = "graveto"
-say = "fica pra trás."
-flow = "x..x..x.x-......"
+bar = 3
+pads = { p = "pisa" }
+play = "p.p.p.p.pppppppp"

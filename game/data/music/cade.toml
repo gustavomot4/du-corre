@@ -131,123 +131,108 @@ end = { riser = "main", clap = "roll" }
 bars = 4
 play = { box = "main", choir = "main", kick = "one" }
 
-[[sing]]
+[[adlib]]
 part = "intro"
 bar = 0
-who = "neko"
-fx = "longe"
-lang = "ja"
-say = "どこ?どこ?"
-flow = "x...x...x...x..."
+pads = { d = "doko" }
+play = "d.......d......."
 
-[[sing]]
+[[adlib]]
 part = "intro"
 bar = 2
-who = "graveto"
-say = "Cadê? Cadê?"
-flow = "x..x-...x..x-..."
+pads = { c = "cade" }
+play = "c.......c......."
 
-[[sing]]
+[[adlib]]
 part = "drop"
+bars = [0, 2, 4, 6]
+pads = { c = "cade" }
+play = "C..c...c..c....."
+
+[[adlib]]
+part = "drop"
+bars = [1, 5]
+pads = { k = "kieta" }
+play = "K.......k.k.k..."
+
+[[adlib]]
+part = "drop"
+bars = [3, 7]
+pads = { s = "sumiu" }
+play = "S..............."
+
+[[adlib]]
+part = "verse"
 bars = [0, 4]
-who = "graveto"
-say = "Cadê? Cadê? Sumiu, sumiu!"
-flow = "x..x-.x..x-...x. x-..x.x-........"
+pads = { d = "doko" }
+play = "d..d...d..d....."
+fx = "caco"
 
-[[sing]]
-part = "drop"
+[[adlib]]
+part = "verse"
+bars = [1, 5]
+pads = { h = "hai" }
+play = "....h..h....h.h."
+
+[[adlib]]
+part = "verse"
 bars = [2, 6]
-who = "neko"
-lang = "ja"
-say = "捕まえてみろ!"
-flow = "x..x..x.x.x.x-.."
+pads = { r = "roda_meia" }
+play = "r..............."
+tape = 0.5
 
-[[sing]]
-part = "verse"
-bar = 0
-who = "mandrake"
-say = "Procura no beco, ninguém me viu,"
-flow = "x.x.x.x.x-x...x. x.x.x-.........."
-
-[[sing]]
-part = "verse"
-bar = 2
-who = "mandrake"
-say = "procura na ponte, já escapuliu."
-flow = "x.x.x.x.x-x...x. x.x.x.x-........"
-
-[[sing]]
-part = "verse"
-bar = 4
-who = "mandrake"
-say = "Olha o helicóptero, olha a viatura,"
-flow = "x.x.x.x.x.x.x... x.x.x.x.x-x....."
-
-[[sing]]
-part = "verse"
-bar = 6
-who = "mandrake"
-say = "vira fumaça na rua escura."
-flow = "x.x.x.x-x...x.x. x.x-x..........."
-
-[[sing]]
+[[adlib]]
 part = "break"
 bar = 0
-who = "neko"
-lang = "ja"
-say = "鬼さんこちら、"
+pad = "ne"
+notes = "E4:2 G4:2 B4:4 A4:2 G4:2 E4:4 | F4:2 A4:2 C5:2 B4:2 A4:4 E4:4"
+fx = "alma"
+
+[[adlib]]
+part = "break"
+bar = 2
+pad = "ne"
 notes = "E4:2 G4:2 B4:4 A4:2 G4:2 E4:4"
+fx = "neblina"
 
-[[sing]]
-part = "break"
-bar = 1
-who = "neko"
-lang = "ja"
-say = "手の鳴る方へ。"
-notes = "F4:2 A4:2 C5:2 B4:2 A4:4 E4:4"
-
-[[sing]]
+[[adlib]]
 part = "verse2"
-bar = 0
-who = "neko"
-lang = "ja"
-say = "影を踏んでも捕まらない。"
-flow = "x.x.x...x.x-x... x.x.x.x.x.x....."
+bars = [0, 4]
+pad = "ne"
+notes = "E4:2 .:2 E4:2 .:2 F4:2 .:2 E4:2 .:2 | G4:2 F4:2 E4:4 .:8"
 
-[[sing]]
+[[adlib]]
 part = "verse2"
-bar = 2
-who = "neko"
-lang = "ja"
-say = "消えた、消えた、夜の中。"
-flow = "x.x.x...x.x.x... x.x.x.x.x......."
+bars = [2, 6]
+pads = { k = "kieta", h = "hey" }
+play = "k..k...k..h..h.."
 
-[[sing]]
+[[adlib]]
 part = "verse2"
-bar = 4
-who = "mandrake"
-say = "Eles são trinta, eu sou só um,"
-flow = "x.x.x.x-x...x.x. x.x-............"
+bars = [3, 7]
+pads = { c = "cade" }
+play = "c.......c......."
 
-[[sing]]
-part = "verse2"
-bar = 6
-who = "mandrake"
-say = "volta pra base sem pegar nenhum."
-flow = "x.x.x.x-x...x.x. x.x.x-.........."
-
-[[sing]]
+[[adlib]]
 part = "drop2"
 bars = [0, 4]
-who = "graveto"
-chop = true
-say = "Sumiu!"
-flow = "x..x..x...x..x.x"
+pads = { s = "sumiu" }
+play = "s..s..s...s..s.s"
 
-[[sing]]
+[[adlib]]
+part = "drop2"
+bars = [1, 5]
+pads = { k = "kieta" }
+play = "K..............."
+
+[[adlib]]
 part = "drop2"
 bars = [2, 6]
-who = "neko"
-lang = "ja"
-say = "捕まえてみろ!"
-flow = "x..x..x.x.x.x-.."
+pads = { k = "kieta" }
+play = "k..k..k.k.kkkkkk"
+
+[[adlib]]
+part = "outro"
+bar = 1
+pads = { d = "doko" }
+play = "d..............."

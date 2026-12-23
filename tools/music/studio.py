@@ -56,23 +56,21 @@ def enter_venv() -> None:
     sys.exit(subprocess.run([str(python), str(HERE / "studio.py"), *sys.argv[1:]], env=here).returncode)
 
 
-def fetch_models() -> tuple[Path, Path]:
+def fetch(name: str) -> Path:
+    """A voice model or a recording from `models.toml`, checked every time."""
     with (HERE / "models.toml").open("rb") as file:
-        models = tomllib.load(file)
-    found = []
-    for entry in (models["model"], models["voices"]):
-        path = CACHE / "kokoro" / entry["file"]
-        if not path.exists():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            print(f"Fetching {entry['file']} ...", flush=True)
-            ask = urllib.request.Request(entry["url"], headers={"User-Agent": "python-urllib"})
-            with urllib.request.urlopen(ask, timeout=60) as reply:
-                path.write_bytes(reply.read())
-        with path.open("rb") as file:
-            if hashlib.file_digest(file, "sha256").hexdigest() != entry["sha256"]:
-                raise SystemExit(f"{path} is not the expected file. Remove it and run again.")
-        found.append(path)
-    return found[0], found[1]
+        entry = tomllib.load(file)[name]
+    path = CACHE / entry["file"]
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        print(f"Fetching {entry['file']} ...", flush=True)
+        ask = urllib.request.Request(entry["url"], headers={"User-Agent": "python-urllib"})
+        with urllib.request.urlopen(ask, timeout=60) as reply:
+            path.write_bytes(reply.read())
+    with path.open("rb") as file:
+        if hashlib.file_digest(file, "sha256").hexdigest() != entry["sha256"]:
+            raise SystemExit(f"{path} is not the expected file. Remove it and run again.")
+    return path
 
 
 def play_beds(ids: list[str]) -> Path:
@@ -95,7 +93,7 @@ class Booth:
         from singer import Singer
 
         self.cast = cast
-        self.singer = Singer(*fetch_models())
+        self.singer = Singer(fetch("kokoro"), fetch("kokoro-voices"))
         code = (HERE / "singer.py").read_bytes()
         self.stamp = hashlib.sha256(code).hexdigest()[:12]
 
@@ -107,8 +105,6 @@ class Booth:
         """
         for who in {line.who for line in song.lines if line.sung}:
             part = self.cast[who]
-            if part.get("spoken") or "voice" not in part:
-                continue
             lines = [line for line in song.lines if line.who == who and line.sung]
             top = max(beat.hz for line in lines for beat in line.beats)
             speed = 2.0 ** (-part.get("throat", 0.0) / 12.0)
@@ -128,14 +124,14 @@ class Booth:
         from singer import Beat
 
         part = self.cast[who]
-        beats = _pad_beats(line, step_s, self.count(line)) if line.chop else line.beats
+        beats = line.beats
         # A throat of another size: sing higher and faster, then play the tape slower.
         speed = 2.0 ** (-(part.get("throat", 0.0) + line.throat) / 12.0)
         shifted = [
             Beat(b.start_s / speed, b.end_s / speed, b.hz and b.hz * speed, b.slide_to_hz) for b in beats
         ]
         settings = {
-            "melody": 1.0 if line.sung and not part.get("spoken") else 0.0,
+            "melody": 1.0 if line.sung else 0.0,
             "centre_hz": part.get("centre_hz", 140.0) * speed,
             "swing": part.get("swing", 1.0),
             "glide_s": 0.025 if line.sung else 0.03,
@@ -161,57 +157,25 @@ class Booth:
             seed=int(name[:8], 16),
         )
 
-    def count(self, line) -> int:
-        from singer import syllables
+    def word(self, spec: dict, root_hz: float):
+        """One short word for the pads, at the note of the pad or in the voice of talk."""
+        from sheet import Line
+        from singer import Beat, syllables
 
-        return len(syllables(self.singer.phonemes(line.say, line.language)))
+        language = spec.get("lang", "pt-br")
+        count = len(syllables(self.singer.phonemes(spec["say"], language)))
+        pace, sung = spec.get("pace_s", 0.16), "note" in spec
+        beats = [Beat(n * pace, (n + 1) * pace, root_hz if sung else None) for n in range(count)]
+        beats[-1].end_s += pace
+        line = Line(spec["who"], spec["say"], language, beats, [0.0], None, 0.0, sung)
+        return self.take(line, spec["who"], 0.12).audio
 
     def sing(self, line, step_s: float):
         """The line with its effects, and the second where it starts."""
-        from effects import EFFECTS, crowd
+        from effects import EFFECTS
 
-        part = self.cast[line.who]
-        fx = line.fx or part["fx"]
-        if members := part.get("crowd"):
-            takes = [self.take(line, who, step_s) for who in members]
-            wet = crowd(takes) if fx == "galera" else EFFECTS[fx](takes[0])
-            return wet, takes[0].origin_s
         take = self.take(line, line.who, step_s)
-        wet = EFFECTS[fx](take)
-        if line.chop:
-            wet.audio, take.origin_s = _chop(wet.audio, take, line.beats)
-        return wet, take.origin_s
-
-
-def _pad_beats(line, step_s: float, count: int) -> list:
-    """The even beats of a word that will be cut into pads."""
-    from singer import Beat
-
-    each = min(0.19, 1.5 * step_s)
-    return [Beat(n * each, (n + 1) * each) for n in range(count)]
-
-
-def _chop(audio, take, hits):
-    """Starts the word again on every hit, cut by the next one."""
-    import numpy as np
-
-    first = int(max(0.0, -take.origin_s) * RATE)
-    # The hit is the vowel, so the consonant comes a little before.
-    lead = min(first, int(0.07 * RATE))
-    word = audio[:, first - lead :]
-    origin = hits[0].start_s - lead / RATE
-    end = hits[-1].start_s + word.shape[1] / RATE
-    out = np.zeros((2, int((end - origin) * RATE) + 2))
-    fade = int(0.006 * RATE)
-    for hit, after in zip(hits, [*hits[1:], None]):
-        at = int((hit.start_s - lead / RATE - origin) * RATE)
-        size = word.shape[1]
-        if after is not None:
-            size = min(size, int((after.start_s - hit.start_s) * RATE) - fade)
-        piece = word[:, :size].copy()
-        piece[:, -fade:] *= np.linspace(1.0, 0.0, fade)
-        out[:, at : at + size] += piece[:, : out.shape[1] - at]
-    return out, origin
+        return EFFECTS[line.fx or self.cast[line.who]["fx"]](take), take.origin_s
 
 
 # --- Mixing --------------------------------------------------------------------------------
@@ -281,9 +245,10 @@ def mix(song, bed, sung: list) -> tuple:
     voices, echo, room = (np.zeros((2, size)) for _ in range(3))
     words_bed = band(bed, 400.0, 4_000.0)
     clear = []
-    for line, wet, origin_s, level_db in sung:
+    for line, wet, origin_s, level_db, steady in sung:
         audio = wet.audio
         words = np.sqrt((band(audio, 400.0, 4_000.0) ** 2).mean())
+        gain = None
         for start_s in line.starts_s:
             at = int((start_s + origin_s) * RATE)
             skip = max(0, -at)
@@ -291,10 +256,12 @@ def mix(song, bed, sung: list) -> tuple:
             length = min(audio.shape[1] - skip, size - at)
             if length <= 0:
                 continue
-            # The hand on the fader: each line finds its place over what is playing there.
+            # The hand on the fader: each line finds its place over what is playing there. A pad
+            # is part of the beat and keeps the place it found the first time.
             under = np.sqrt((words_bed[:, at : at + length] ** 2).mean())
-            wanted = CLEAR_DB + level_db + line.gain_db - 20 * np.log10(words / max(under, 1e-3))
-            gain = 10 ** (np.clip(wanted, -9.0, 10.0) / 20)
+            if gain is None or not steady:
+                wanted = CLEAR_DB + level_db + line.gain_db - 20 * np.log10(words / max(under, 1e-3))
+                gain = 10 ** (np.clip(wanted, -12.0, 10.0) / 20)
             clear.append((20 * np.log10(gain * words / max(under, 1e-3)), line.say))
             piece = gain * audio[:, skip : skip + length]
             voices[:, at : at + length] += piece
@@ -368,20 +335,25 @@ def write(path: Path, audio) -> None:
     unfinished.replace(path)
 
 
-def produce(song, bed_path: Path, takes: list, cast: dict, stems: bool) -> str:
+def produce(song, bed_path: Path, takes: list, played: list, cast: dict, bank: dict, stems: bool) -> str:
     import numpy as np
 
     bed = read_tape(bed_path)
     sung = []
     for line, take in zip(song.lines, takes):
         wet, origin_s = take.result()
-        sung.append((line, wet, origin_s, cast[line.who].get("level_db", 0.0)))
+        sung.append((line, wet, origin_s, cast[line.who].get("level_db", 0.0), False))
+    for adlib, take in zip(song.adlibs, played):
+        wet, origin_s = take.result()
+        sung.append((adlib, wet, origin_s, bank[adlib.hits[0].pad].get("gain_db", 0.0), True))
     mixed, voices, clear = mix(song, bed, sung)
     done = master(mixed)
     write(OUT / f"{song.id}.ogg", done)
     if stems:
         write(OUT / "stems" / f"{song.id}-voices.ogg", limit(voices * 3.0))
     worst = sorted(clear)[:2]
+    if not sung:
+        clear, worst = [], []
     return (
         f"{song.id:<10} {done.shape[1] / RATE:5.1f} s  {loudness_db(done):5.1f} LUFS  peak {np.abs(done).max():.2f}"
         f"  {len(clear)} lines, hardest to hear: " + ", ".join(f"{db:.0f} dB {say}" for db, say in worst)
@@ -391,11 +363,11 @@ def produce(song, bed_path: Path, takes: list, cast: dict, stems: bool) -> str:
 # --- Command line --------------------------------------------------------------------------
 
 
-def check(songs: list, cast: dict) -> int:
-    from effects import EFFECTS
+def check(songs: list, cast: dict, bank: dict) -> int:
+    from effects import EFFECTS, STYLES
     from singer import Reader, fit
 
-    reader, wrong, lines = Reader(), 0, 0
+    reader, wrong, lines, pads = Reader(), 0, 0, 0
     for song in songs:
         for line in song.lines:
             lines += 1
@@ -403,14 +375,21 @@ def check(songs: list, cast: dict) -> int:
             if line.who not in cast:
                 raise SystemExit(f"{where}: nobody is called {line.who}")
             fx = line.fx or cast[line.who]["fx"]
-            if fx not in EFFECTS and fx != "galera":
+            if fx not in EFFECTS:
                 raise SystemExit(f"{where}: there is no effect {fx}")
             sounds = reader.phonemes(line.say, line.language)
             count = len(fit(sounds, len(line.beats)))
-            if not line.chop and count != len(line.beats):
+            if count != len(line.beats):
                 wrong += 1
                 print(f"{where}: {count} syllables on {len(line.beats)} beats ({sounds})")
-    print(f"{len(songs)} songs, {lines} lines, {wrong} wrong")
+        for adlib in song.adlibs:
+            pads += len(adlib.starts_s)
+            for hit in adlib.hits:
+                if hit.pad not in bank:
+                    raise SystemExit(f"{song.id}: chops.toml has no pad called {hit.pad}")
+            if adlib.fx and adlib.fx not in STYLES:
+                raise SystemExit(f"{song.id}, {adlib.say}: there is no effect {adlib.fx}")
+    print(f"{len(songs)} songs, {lines} lines, {pads} moments of the pads, {wrong} wrong")
     return 1 if wrong else 0
 
 
@@ -422,29 +401,32 @@ def main() -> int:
     parser.add_argument("--stems", action="store_true", help="also write the voices alone")
     options = parser.parse_args()
 
+    from pads import Sampler, load_bank
     from sheet import load_cast, load_songs
 
-    songs, cast = load_songs(options.ids), load_cast()
+    songs, cast, bank = load_songs(options.ids), load_cast(), load_bank()
     if options.list:
         for song in songs:
             singers = sorted({line.who for line in song.lines})
             print(f"{song.id:<10} {song.title}, {song.artist} [{', '.join(song.moods)}] {', '.join(singers)}")
         return 0
     if options.check:
-        return check(songs, cast)
-    if check(songs, cast):
+        return check(songs, cast, bank)
+    if check(songs, cast, bank):
         return 1
     beds = play_beds([song.id for song in songs])
     booth = Booth(cast)
+    sampler = Sampler(bank, booth, fetch)
     for song in songs:
         booth.reach(song)
     # Every line of every song goes to the singers at once, and each song is mixed when its own
     # lines are ready.
     with ThreadPoolExecutor(SINGERS) as singers, ThreadPoolExecutor(MIXERS) as mixers:
         takes = [[singers.submit(booth.sing, line, song.step_s) for line in song.lines] for song in songs]
+        pads = [[singers.submit(sampler.play, adlib, song.step_s) for adlib in song.adlibs] for song in songs]
         work = [
-            mixers.submit(produce, song, beds / f"{song.id}.wav", lines, cast, options.stems)
-            for song, lines in zip(songs, takes)
+            mixers.submit(produce, song, beds / f"{song.id}.wav", lines, played, cast, bank, options.stems)
+            for song, lines, played in zip(songs, takes, pads)
         ]
         for job in work:
             print(job.result(), flush=True)

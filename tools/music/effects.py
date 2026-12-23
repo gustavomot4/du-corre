@@ -13,15 +13,11 @@ from dataclasses import dataclass
 import numpy as np
 from pedalboard import (
     Bitcrush,
-    Chorus,
-    Clipping,
     Compressor,
     Distortion,
-    GSMFullRateCompressor,
     HighpassFilter,
     HighShelfFilter,
     LowpassFilter,
-    LowShelfFilter,
     PeakFilter,
     Pedalboard,
     Phaser,
@@ -149,127 +145,6 @@ def street(take: Take) -> Wet:
     return Wet(spread(body, sides), echo=0.2, room=0.14)
 
 
-def shout(take: Take) -> Wet:
-    voice = clean(take.audio, 170.0, 6.0)
-    rough = dirt(voice, 32.0, 380.0, 5_600.0)
-    body = level(0.55 * voice + rough)
-    sides = [(shifted(rough, 18, 13), 0.34, -0.9), (shifted(rough, -17, 19), 0.34, 0.9)]
-    return Wet(spread(body, sides), echo=0.26, room=0.16)
-
-
-def deep(take: Take) -> Wet:
-    voice = clean(take.audio, 62.0, 4.5)
-    # An octave below, made only of the chest.
-    under = run([LowpassFilter(420.0), LowpassFilter(420.0)], octave_down(take.audio))
-    rough = dirt(voice, 16.0, 200.0, 4_800.0)
-    body = level(voice + 0.4 * rough + 0.35 * level(under))
-    sides = [(shifted(voice, 9, 15), 0.2, -0.7), (shifted(voice, -9, 21), 0.2, 0.7)]
-    return Wet(spread(body, sides), echo=0.14, room=0.12)
-
-
-def octave_down(audio: np.ndarray) -> np.ndarray:
-    """Turns over every second cycle, as the old octave pedals do."""
-    low = run([LowpassFilter(300.0) for _ in range(3)], audio)
-    rising = np.flatnonzero((low[:-1] <= 0) & (low[1:] > 0)) + 1
-    flips = np.zeros(len(low), dtype=np.int64)
-    flips[rising] = 1
-    return low * np.where(np.cumsum(flips) % 2, 1.0, -1.0)
-
-
-def crowd(takes: list[Take]) -> Wet:
-    """Everybody shouts the same thing, nobody at the same time."""
-    rng = np.random.default_rng(takes[0].seed)
-    origin = min(take.origin_s for take in takes)
-    size = max(len(t.audio) + int((t.origin_s - origin) * RATE) for t in takes) + RATE // 6
-    out = np.zeros((2, size))
-    copies = 2
-    for number, take in enumerate(takes):
-        voice = clean(take.audio, 180.0, 4.0)
-        rough = level(voice + 0.45 * dirt(voice, 18.0, 300.0, 5_500.0))
-        for copy in range(copies):
-            place = number * copies + copy
-            pan = 1.8 * (place + 0.5) / (len(takes) * copies) - 0.9
-            again = shifted(rough, rng.uniform(-22, 22), rng.uniform(0, 26))
-            first = int((take.origin_s - origin) * RATE)
-            angle = (pan + 1.0) * np.pi / 4
-            out[:, first : first + len(again)] += np.outer([np.cos(angle), np.sin(angle)], again)
-    takes[0].origin_s = origin
-    return Wet(level(out), echo=0.1, room=0.24)
-
-
-def robot(take: Take) -> Wet:
-    """A vocoder: the words shape a chord of saws on the notes of the line."""
-    clock = np.arange(len(take.audio)) / RATE + take.origin_s
-    hz = np.full(len(clock), take.beats[0].hz or 110.0)
-    for beat in take.beats:
-        hz[clock >= beat.start_s] = beat.hz or 110.0
-    # A little slide between the notes, as on a machine of the time.
-    width = int(0.03 * RATE)
-    hz = np.convolve(np.pad(hz, width, mode="edge"), np.ones(width) / width, "same")[width:-width]
-    turns = np.cumsum(hz) / RATE
-    carrier = np.zeros(len(clock))
-    for ratio, gain in ((0.5, 0.8), (0.503, 0.6), (1.0, 1.0), (1.006, 0.9), (0.994, 0.9), (1.498, 0.4)):
-        carrier += gain * (2.0 * ((turns * ratio + gain) % 1.0) - 1.0)
-    noise = np.random.default_rng(take.seed).normal(0.0, 1.0, len(clock))
-    voice = clean(take.audio, 90.0, 5.0)
-    spoken = level(_vocode(voice, carrier + 0.35 * noise))
-    crushed = run([Distortion(drive_db=9.0), Bitcrush(bit_depth=9), HighShelfFilter(5_000.0, 3.0)], spoken)
-    body = level(spoken + 0.7 * level(crushed) + 0.3 * voice)
-    wide = Pedalboard([Chorus(rate_hz=0.6, depth=0.3, mix=0.5)])(
-        np.stack([body, np.roll(body, 380)]).astype(np.float32), RATE
-    )
-    return Wet(level(wide.astype(np.float64)), echo=0.3, room=0.2)
-
-
-def _vocode(voice: np.ndarray, carrier: np.ndarray, bands: int = 28) -> np.ndarray:
-    size, hop = 1024, 256
-    window = np.hanning(size)
-    count = 1 + max(0, (len(voice) - size)) // hop
-    at = np.arange(count)[:, None] * hop + np.arange(size)
-    padded = max(len(voice), size)
-    voice, carrier = (np.pad(x, (0, padded - len(x))) for x in (voice, carrier))
-    speech = np.abs(np.fft.rfft(voice[at] * window, axis=1))
-    tone = np.fft.rfft(carrier[at] * window, axis=1)
-    hz = np.fft.rfftfreq(size, 1 / RATE)
-    centres = np.geomspace(110.0, 9_500.0, bands)
-    spot = np.interp(np.log(np.maximum(hz, 20.0)), np.log(centres), np.arange(bands))
-    share = np.maximum(0.0, 1.0 - np.abs(spot[:, None] - np.arange(bands)))
-    share[hz < 80.0] = 0.0
-    shape = np.sqrt((speech**2) @ share) @ share.T
-    own = np.sqrt((np.abs(tone) ** 2) @ share) @ share.T
-    made = np.fft.irfft(tone * shape / (own + 1e-3), size, axis=1) * window
-    out = np.zeros(padded)
-    np.add.at(out, at, made)
-    return out
-
-
-def radio(take: Take) -> Wet:
-    """The police centre, with the click of the button and the hiss before the words."""
-    lead, tail = int(0.16 * RATE), int(0.22 * RATE)
-    voice = np.concatenate([np.zeros(lead), clean(take.audio, 300.0, 6.0), np.zeros(tail)])
-    rng = np.random.default_rng(take.seed)
-    hiss = rng.normal(0.0, 0.03, len(voice))
-    hiss[:lead] *= 3.0
-    hiss[-tail:] *= 4.0
-    edge = int(0.004 * RATE)
-    hiss[:edge] += rng.normal(0.0, 0.5, edge)
-    hiss[-edge:] += rng.normal(0.0, 0.5, edge)
-    said = run(
-        [
-            HighpassFilter(480.0),
-            HighpassFilter(480.0),
-            Distortion(drive_db=24.0),
-            GSMFullRateCompressor(),
-            LowpassFilter(2_900.0),
-            LowpassFilter(2_900.0),
-            PeakFilter(1_500.0, 5.0, 1.0),
-        ],
-        voice + hiss,
-    )
-    take.origin_s -= lead / RATE
-    return Wet(np.stack([level(said)] * 2), echo=0.12, room=0.05)
-
-
 def blown(take: Take) -> Wet:
     """Bright and burst, as in phonk."""
     voice = clean(take.audio, 200.0, 5.0)
@@ -289,25 +164,6 @@ def doll(take: Take) -> Wet:
     return Wet(spread(body, sides), echo=0.32, room=0.34)
 
 
-def shadow(take: Take) -> Wet:
-    """A voice from a tape that was left in the sun."""
-    voice = clean(take.audio, 70.0, 5.0)
-    clock = np.arange(len(voice))
-    wow = 42.0 * np.sin(2 * np.pi * 0.7 * clock / RATE) + 7.0 * np.sin(2 * np.pi * 6.1 * clock / RATE)
-    worn = read_at(voice, clock + wow, taps=16)
-    rough = dirt(worn, 26.0, 160.0, 4_200.0)
-    body = level(run([LowShelfFilter(180.0, 3.0), LowpassFilter(6_000.0)], 0.7 * worn + 0.8 * rough))
-    sides = [(shifted(rough, 16, 24), 0.35, -0.9), (shifted(rough, -15, 31), 0.35, 0.9)]
-    return Wet(spread(body, sides), echo=0.26, room=0.34)
-
-
-def far(take: Take) -> Wet:
-    voice = clean(take.audio, 380.0, 2.0)
-    thin = level(run([LowpassFilter(3_200.0), LowpassFilter(3_200.0)], voice))
-    sides = [(shifted(thin, 12, 19), 0.6, -1.0), (shifted(thin, -12, 29), 0.6, 1.0)]
-    return Wet(0.55 * spread(thin, sides), echo=0.6, room=0.8)
-
-
 def tuned(take: Take) -> Wet:
     """Trap singing: hard on the note, wide, with air."""
     voice = clean(take.audio, 120.0, 4.0)
@@ -318,40 +174,62 @@ def tuned(take: Take) -> Wet:
     return Wet(spread(body, sides), echo=0.3, room=0.3)
 
 
-def record(take: Take) -> Wet:
-    """The word under the hand of a DJ: pushed, pulled back and let go."""
-    voice = level(
-        run([HighpassFilter(220.0), Clipping(threshold_db=-14.0), LowpassFilter(5_200.0)], clean(take.audio))
-    )
-    first = max(0, int((take.beats[0].start_s - take.origin_s) * RATE))
-    word = voice[max(0, first - RATE // 40) :]
-    # Speeds of the hand on each sixteenth: forward, back, forward, back, and play.
-    moves = [1.5, -1.5, 1.8, -1.4, 0.9, -1.3, 2.0, -1.2]
-    step = int(take.step_s * RATE)
-    speed = np.concatenate([np.full(step, move) for move in moves] + [np.ones(len(word))])
-    speed = np.convolve(speed, np.hanning(step // 2) / np.hanning(step // 2).sum(), "same")
-    where = np.cumsum(speed) / 1.0
-    where = np.clip(where, 0, len(word) - 1)
-    heard = read_at(word, where, taps=16)
-    # The fader closes a little before each turn of the hand.
-    gate = np.ones(len(heard))
-    for number in range(len(moves)):
-        gate[(number + 1) * step - step // 6 : (number + 1) * step] = 0.0
-    gate = np.convolve(gate, np.ones(128) / 128, "same")
-    take.origin_s = take.beats[0].start_s
-    return Wet(np.stack([level(heard * gate)] * 2), echo=0.1, room=0.06)
+def shaped(audio: np.ndarray, low_hz: float, high_hz: float, lift_hz: float, lift_db: float) -> np.ndarray:
+    """One smooth curve: soft edges at both ends and a bell where the words are."""
+    size = 1 << max(1, len(audio) - 1).bit_length()
+    hz = np.fft.rfftfreq(size, 1 / RATE)
+    low = (hz / low_hz) ** 2
+    high = (high_hz / np.maximum(hz, 1.0)) ** 3
+    bell = 10 ** (lift_db * np.exp(-0.5 * ((hz - lift_hz) / (0.55 * lift_hz)) ** 2) / 20)
+    curve = low / (1.0 + low) * high / (1.0 + high) * bell
+    return np.fft.irfft(np.fft.rfft(audio, size) * curve, size)[: len(audio)]
+
+
+def pad_style(
+    low_hz: float,
+    high_hz: float,
+    lift: tuple[float, float],
+    drive: float,
+    double_ms: float,
+    echo: tuple[int, float],
+    room: float = 0.06,
+) -> Callable[[Take], Wet]:
+    """The sound of the pads of a baile: narrow, driven, doubled on one side, and an echo that
+    jumps from ear to ear every `echo[0]` sixteenths."""
+
+    def treat(take: Take) -> Wet:
+        voice = np.tanh(shaped(take.audio, low_hz, high_hz, *lift) * drive)
+        far = shaped(voice, 380.0, 2_900.0, 1_400.0, 0.0)
+        turn = int(echo[0] * take.step_s * RATE)
+        out = np.zeros((2, len(voice) + 4 * turn + RATE // 20))
+        out[0, : len(voice)] = 0.94 * voice
+        other = read_at(voice, np.arange(int(len(voice) / 1.003_5)) * 1.003_5, taps=16)
+        late = int(double_ms * 0.001 * RATE)
+        out[1, late : late + len(other)] = 0.82 * other
+        for jump, share in enumerate((1.0, 0.52, 0.25, 0.12), 1):
+            out[jump % 2, jump * turn : jump * turn + len(far)] += share * echo[1] * far
+        return Wet(level(out), echo=0.0, room=room)
+
+    return treat
+
+
+STYLES: dict[str, Callable[[Take], Wet]] = {
+    "megafone": pad_style(260.0, 4_800.0, (1_900.0, 4.5), 2.15, 14.0, (3, 0.25)),
+    "montagem": pad_style(230.0, 5_600.0, (2_100.0, 4.0), 2.05, 13.0, (2, 0.26)),
+    "corte": pad_style(195.0, 7_200.0, (2_300.0, 3.0), 1.55, 9.0, (2, 0.18)),
+    "coro": pad_style(240.0, 6_500.0, (2_400.0, 3.0), 1.65, 11.0, (3, 0.30)),
+    "phonk": pad_style(330.0, 3_400.0, (1_650.0, 4.5), 2.35, 16.0, (3, 0.28)),
+    "alma": pad_style(200.0, 4_200.0, (1_400.0, 2.5), 1.45, 18.0, (4, 0.34), 0.22),
+    "neblina": pad_style(420.0, 3_000.0, (1_200.0, 0.0), 1.2, 22.0, (6, 0.5), 0.7),
+    "caco": pad_style(500.0, 9_000.0, (3_000.0, 5.0), 3.6, 7.0, (1, 0.22)),
+}
+"""For the pads (`pads.py`). The first six repeat the voices of the first menu song."""
 
 
 EFFECTS: dict[str, Callable[[Take], Wet]] = {
     "rua": street,
-    "grito": shout,
-    "grave": deep,
-    "robo": robot,
-    "radio": radio,
     "estourada": blown,
     "boneca": doll,
-    "sombra": shadow,
-    "longe": far,
     "afinado": tuned,
-    "disco": record,
 }
+"""For the lines that are sung."""

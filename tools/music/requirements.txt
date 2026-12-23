@@ -2,6 +2,7 @@ numpy==2.5.5
 onnxruntime==1.32.0
 kokoro-onnx==0.6.1
 pedalboard==0.9.26
+piper-tts==1.9.2
 misaki==0.9.4
 # What misaki needs to read Japanese, with the build of Open JTalk that has wheels.
 pyopenjtalk-plus==0.4.1.post11

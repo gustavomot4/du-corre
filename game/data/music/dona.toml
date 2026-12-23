@@ -134,108 +134,88 @@ end = { clap = "fill", riser = "main" }
 bars = 4
 play = { guitar = "main", shaker = "main", agogo = "main", skin = "main" }
 
-[[sing]]
+[[adlib]]
 part = "intro"
 bar = 2
-who = "dona"
-say = "Dá licença, rapaz."
-flow = "x..x.x..x..x.x-."
+pads = { l = "licenca" }
+play = "l..............."
 
-[[sing]]
+[[adlib]]
 part = "hook"
 bars = [0, 4]
-who = "dona"
-say = "Dona da pista, dona da rua,"
-flow = "x.x.x.x-x...x.x. x.x-x..........."
+pads = { d = "dela" }
+play = "D.......d..d..d."
 
-[[sing]]
-part = "hook"
-bars = [2, 6]
-who = "dona"
-say = "quem me alcança ganha a lua."
-flow = "x.x.x.x-x...x.x. x-x............."
-
-[[sing]]
+[[adlib]]
 part = "hook"
 bars = [1, 5]
-who = "bonde"
-say = "Dela!"
-flow = "........x..x...."
+pad = "ie"
+notes = "A3:3 A3:3 D4:2 F4:3 E4:3 D4:2"
 
-[[sing]]
+[[adlib]]
+part = "hook"
+bars = [2, 6]
+pads = { d = "dela", h = "hey" }
+play = "D.......h.....h."
+
+[[adlib]]
 part = "hook"
 bars = [3, 7]
-who = "bonde"
-say = "Vai buscar!"
-flow = "......x.x.x-...."
+pad = "ie"
+notes = "G3:3 G3:3 A3:2 C4:3 A3:5"
 
-[[sing]]
+[[adlib]]
 part = "verse"
-bar = 0
-who = "dona"
-say = "Eu que dirijo, eu que mando,"
-flow = "x.x.x.x-x...x.x. x-x............."
+bars = [0, 4]
+pads = { v = "vem" }
+play = "v..v..v.v......."
 
-[[sing]]
+[[adlib]]
 part = "verse"
-bar = 2
-who = "dona"
-say = "sinal amarelo, eu já tô passando."
-flow = "x.x.x.x.x-x...x. x.x.x.x-x......."
+bars = [1, 5]
+pads = { r = "roda_meia" }
+play = "r..............."
+tape = -0.5
 
-[[sing]]
+[[adlib]]
 part = "verse"
-bar = 4
-who = "dona"
-say = "Chora, chora, retrovisor,"
-flow = "x-x...x-x...x.x. x.x-............"
+bars = [2, 6]
+pads = { c = "chora" }
+play = "C.......c..c..c."
 
-[[sing]]
-part = "verse"
-bar = 6
-who = "dona"
-say = "quem tá atrás não tem motor."
-flow = "x.x.x.x-..x.x.x. x-.............."
-
-[[sing]]
+[[adlib]]
 part = "verse2"
-bar = 0
-who = "dona"
-say = "Falou que mulher não sabe de marcha,"
-flow = "x.x.x.x.x-..x.x. x.x.x-x........."
+bars = [0, 4]
+pads = { l = "licenca" }
+play = "l..............."
 
-[[sing]]
+[[adlib]]
 part = "verse2"
-bar = 2
-who = "dona"
-say = "tomou de terceira, ficou na borracha."
-flow = "x.x.x.x.x-x...x. x.x.x.x-x......."
+bars = [1, 5]
+pads = { h = "hey", b = "bate_um" }
+play = "b..b..b.....h..."
 
-[[sing]]
+[[adlib]]
 part = "verse2"
-bar = 4
-who = "dona"
-say = "Guarda o discurso no porta-malas,"
-flow = "x-x.x.x-x...x.x. x.x-x..........."
+bars = [2, 6]
+pad = "ie"
+notes = "D4:2 .:1 D4:2 .:1 F4:2 D4:8 | .:16"
 
-[[sing]]
-part = "verse2"
-bar = 6
-who = "dona"
-say = "que o meu escape é quem mais fala."
-flow = "x.x.x.x-x...x.x. x.x-x..........."
-
-[[sing]]
+[[adlib]]
 part = "break"
 bar = 0
-who = "dona"
-chop = true
-say = "Chora."
-flow = "x..x..x.x..x..x."
+pads = { c = "chora" }
+play = "c..c..c.c..c..c. c..c..c.c.c.cccc"
 
-[[sing]]
+[[adlib]]
 part = "break"
 bar = 2
-who = "dona"
-say = "Retrovisor."
-flow = "x..x..x.x-......"
+pads = { v = "vem" }
+play = "v...v...v...v... v.v.v.v.vvvvvvvv"
+
+[[adlib]]
+part = "outro"
+bar = 1
+pads = { d = "dela" }
+play = "d..............."
+fx = "neblina"

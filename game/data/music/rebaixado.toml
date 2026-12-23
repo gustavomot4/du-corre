@@ -140,107 +140,102 @@ end = { horn = "main", clap = "double", riser = "main" }
 bars = 4
 play = { bell = "main", snap = "main", bass = "low", whistle = "main" }
 
-[[sing]]
+[[adlib]]
 part = "intro"
-bar = 0
-who = "graveto"
-say = "Escuta o assoalho."
-flow = "x.x.x...x.x.x-x."
+bars = [0, 2]
+pads = { b = "baixou" }
+play = "b..............."
 
-[[sing]]
+[[adlib]]
 part = "intro"
-bar = 2
-who = "graveto"
-say = "Dois dedos do chão."
-flow = "x...x.x...x..... x-.............."
+bar = 3
+pads = { h = "hey" }
+play = "h...h...h.h....."
 
-[[sing]]
+[[adlib]]
 part = "hook"
 bars = [0, 4]
-who = "mandrake"
-say = "Baixa, baixa, baixa a suspensão,"
-flow = "x-x...x-x...x-x. x.x.x-.........."
+pads = { b = "baixou", h = "hey" }
+play = "B...........h..."
 
-[[sing]]
+[[adlib]]
 part = "hook"
-bars = [1, 3, 5, 7]
-who = "bonde"
-say = "Ei! Ei!"
-flow = "........x...x..."
+bars = [1, 5]
+pads = { h = "hey" }
+play = "....h.......h..."
 
-[[sing]]
+[[adlib]]
 part = "hook"
 bars = [2, 6]
-who = "mandrake"
-say = "raspa, raspa, raspa no chão."
-flow = "x-x...x-x...x-x. x.x-............"
+pads = { b = "baixou" }
+play = "b..b..b........."
 
-[[sing]]
+[[adlib]]
+part = "hook"
+bars = [3, 7]
+pads = { v = "vai" }
+play = "....v..v..v....."
+
+[[adlib]]
 part = "verse"
-bar = 0
-who = "rebite"
-say = "Cortei a mola, a minha mãe chorou,"
-flow = "x.x.x.x-x.x.x.x. x.x.x-.........."
+bars = [0, 4]
+pads = { r = "rima", s = "rima_dois", t = "rima_tres" }
+play = "r.......s....... t..............."
+tape = -5
 
-[[sing]]
+[[adlib]]
 part = "verse"
-bar = 2
-who = "rebite"
-say = "passei na lombada e a rua parou."
-flow = "x.x.x.x.x-x.x.x. x.x.x-.........."
+bars = [2, 6]
+pads = { d = "dela" }
+play = "....d.......d..."
 
-[[sing]]
+[[adlib]]
 part = "verse"
-bar = 4
-who = "rebite"
-say = "Roda brilhando, vidro no fumê,"
-flow = "x-x.x.x-x...x-x. x.x.x-.........."
+bars = [3, 7]
+pads = { h = "hey" }
+play = "h...h...h......."
 
-[[sing]]
-part = "verse"
-bar = 6
-who = "rebite"
-say = "o grave bate antes de você me ver."
-flow = "x.x-x.x-..x-x.x. x.x.x.x-........"
-
-[[sing]]
+[[adlib]]
 part = "verse2"
-bar = 0
-who = "dona"
-say = "Treme a calçada, treme o portão,"
-flow = "x-x.x.x-x...x-x. x.x-............"
+bars = [0, 4]
+pads = { r = "roda" }
+play = "r............... ................"
+tape = -0.5
 
-[[sing]]
+[[adlib]]
 part = "verse2"
-bar = 2
-who = "dona"
-say = "o alarme toca no quarteirão."
-flow = "x.x.x.x-x...x.x. x.x-............"
+bars = [2, 6]
+pads = { s = "solta" }
+play = "....s.......s..."
 
-[[sing]]
+[[adlib]]
 part = "verse2"
-bar = 4
-who = "dona"
-say = "Quem anda alto não vê direito,"
-flow = "x-x.x.x-x...x.x. x.x-x..........."
+bars = [3, 7]
+pads = { b = "baixou" }
+play = "b.......b......."
 
-[[sing]]
-part = "verse2"
-bar = 6
-who = "dona"
-say = "carro no chão é questão de respeito."
-flow = "x-x.x.x-....x.x. x.x.x.x-x......."
-
-[[sing]]
+[[adlib]]
 part = "break"
-bar = 0
-who = "robo"
-say = "Baixa mais."
-notes = "G3:4 G3:4 Ab3:8"
+bars = [0, 2]
+pads = { h = "hey" }
+play = "....h.......h..."
 
-[[sing]]
+[[adlib]]
 part = "break"
-bar = 2
-who = "robo"
-say = "Baixa mais."
-notes = "G3:4 G3:4 D3:8"
+bar = 1
+pads = { b = "baixou" }
+play = "b..............."
+fx = "neblina"
+
+[[adlib]]
+part = "break"
+bar = 3
+pads = { h = "hey" }
+play = "h.h.h.h.hhhh...."
+
+[[adlib]]
+part = "outro"
+bar = 1
+pads = { b = "baixou" }
+play = "b..............."
+fx = "neblina"

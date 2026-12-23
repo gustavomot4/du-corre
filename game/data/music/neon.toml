@@ -128,59 +128,87 @@ end = { clap = "roll" }
 bars = 4
 play = { koto = "main", pad = "main" }
 
-[[sing]]
+[[adlib]]
 part = "verse"
-bar = 0
-who = "neko"
-fx = "afinado"
-lang = "ja"
-say = "ネオンの海で、"
-notes = "D5:3 D5:3 C#5:2 B4:4 A4:4 | B4:10 .:6"
+bars = [0, 4]
+pad = "ne"
+notes = "D5:3 D5:3 C#5:2 B4:4 A4:4 | B4:8 .:8"
+fx = "alma"
 
-[[sing]]
+[[adlib]]
 part = "verse"
-bar = 2
-who = "neko"
-fx = "afinado"
-lang = "ja"
-say = "君を探す。"
-notes = "C#5:3 C#5:3 B4:2 A4:4 F#4:4 | B4:10 .:6"
+bars = [2, 6]
+pad = "ne"
+notes = "C#5:3 C#5:3 B4:2 A4:4 F#4:4 | B4:8 .:8"
+fx = "alma"
 
-[[sing]]
+[[adlib]]
 part = "verse"
-bar = 4
-who = "neko"
-fx = "afinado"
-lang = "ja"
-say = "ブレーキはいらない、"
-notes = "D5:2 D5:4 C#5:2 B4:2 B4:2 C#5:4 | E5:4 C#5:6 .:6"
+bars = [3, 7]
+pads = { h = "hai" }
+play = "..........h.h..."
 
-[[sing]]
-part = "verse"
-bar = 6
-who = "neko"
-fx = "afinado"
-lang = "ja"
-say = "夜を飛ばす。"
-notes = "C#5:3 C#5:3 A4:2 A4:4 C#5:4 | B4:10 .:6"
-
-[[sing]]
+[[adlib]]
 part = "lift"
 bar = 0
-who = "neko"
-fx = "afinado"
-lang = "ja"
-say = "信号が青に変わる、"
-notes = "B4:3 D5:5 D5:2 C#5:3 D5:3 | E5:2 E5:4 C#5:3 E5:5 .:2"
+pads = { y = "yoru" }
+play = "y.....y...y..... y.....y...y....."
 
-[[sing]]
+[[adlib]]
 part = "lift"
 bar = 2
-who = "neko"
-fx = "afinado"
-lang = "ja"
-say = "今だけ。"
-notes = "F#5:4 E5:4 C#5:4 E5:4 | .:16"
+pads = { a = "augusta" }
+play = "a.......a......."
+
+[[adlib]]
+part = "lift"
+bar = 3
+pads = { n = "hai" }
+play = "n...n...n.n.nnnn"
+
+[[adlib]]
+part = "verse2"
+bars = [0, 4]
+pad = "ne"
+notes = "D5:3 D5:3 C#5:2 B4:2 A4:2 B4:4 | D5:8 .:8"
+fx = "alma"
+
+[[adlib]]
+part = "verse2"
+bars = [2, 6]
+pads = { a = "augusta", h = "hai" }
+play = "a.........h.h..."
+
+[[adlib]]
+part = "verse2"
+bars = [3, 7]
+pads = { h = "hey" }
+play = "........h......."
+
+[[adlib]]
+part = "hook"
+bars = [1, 3, 5, 7]
+pads = { h = "hey" }
+play = "............h.h."
+
+[[adlib]]
+part = "hook2"
+bars = [0, 4]
+pads = { a = "augusta" }
+play = "a.....a..a..a..."
+
+[[adlib]]
+part = "hook2"
+bars = [2, 6]
+pad = "ne"
+notes = "F#5:3 E5:3 C#5:2 A4:4 C#5:4 | D5:4 B4:10 .:2"
+
+[[adlib]]
+part = "outro"
+bar = 1
+pads = { a = "augusta" }
+play = "a..............."
+fx = "neblina"
 
 [[sing]]
 part = "hook"
@@ -199,57 +227,3 @@ fx = "afinado"
 lang = "ja"
 say = "光の川を渡りたい。"
 notes = "F#5:2 E5:2 C#5:2 A4:2 C#5:4 E5:2 C#5:2 | D5:3 D5:3 C#5:2 B4:8"
-
-[[sing]]
-part = "verse2"
-bar = 0
-who = "neko"
-fx = "afinado"
-lang = "ja"
-say = "窓を開けたら、"
-notes = "D5:3 D5:3 C#5:2 B4:2 A4:2 B4:4 | D5:10 .:6"
-
-[[sing]]
-part = "verse2"
-bar = 2
-who = "neko"
-fx = "afinado"
-lang = "ja"
-say = "雨の匂い。"
-notes = "C#5:3 C#5:3 B4:2 A4:4 F#4:4 | B4:10 .:6"
-
-[[sing]]
-part = "verse2"
-bar = 4
-who = "kumo"
-fx = "afinado"
-lang = "ja"
-say = "帰る場所など、"
-notes = "D4:3 D4:3 B3:2 D4:2 E4:2 F#4:4 | E4:10 .:6"
-
-[[sing]]
-part = "verse2"
-bar = 6
-who = "kumo"
-fx = "afinado"
-lang = "ja"
-say = "地図にはない。"
-notes = "C#4:3 C#4:3 B3:2 A3:4 C#4:4 | D4:10 .:6"
-
-[[sing]]
-part = "hook2"
-bars = [0, 4]
-who = "yoru"
-lang = "ja"
-chop = true
-say = "アウグスタ!"
-flow = "x.x.x.x..x.x..x."
-
-[[sing]]
-part = "hook2"
-bars = [2, 6]
-who = "yoru"
-fx = "afinado"
-lang = "ja"
-say = "朝まで走る。"
-notes = "F#5:3 E5:3 C#5:2 A4:4 C#5:4 | D5:4 B4:10 .:2"

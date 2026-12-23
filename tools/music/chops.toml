@@ -1,0 +1,391 @@
+# Os recortes de voz que os produtores jogam na batida. Nenhum tem mais que duas
+# ou três palavras. Cada um vem de um lugar só:
+#   file   gravação de gente em CC0 (models.toml), com `slice_s` = trecho em segundos
+#   mc     um dos MCs do Piper, `cadu` ou `faber`, falando `say`
+#   who    alguém do cast.toml, falando `say` (ou cantando na nota de `note`)
+# E pode passar por:
+#   tape      semitons na fita: muda a altura e a velocidade juntas, como no baile
+#   bars      estica ou encolhe até caber neste tanto de compassos
+#   hold_s    corta depois deste tempo
+#   reverse   de trás para a frente
+#   root      nota em que o recorte já soa, para tocar em outras com `notes`
+#   pace_s    segundos por sílaba, para quem é do cast.toml
+#   fx        tratamento (STYLES em effects.py)
+#   gain_db   altura na mix, sobre a voz de costume
+
+# --- O bordão ------------------------------------------------------------------------
+
+[du_corre]
+mc = "cadu"
+say = "Du córre!"
+tape = -2
+fx = "megafone"
+
+[du]            # só o começo, para repetir na caixa
+mc = "cadu"
+say = "Du córre!"
+tape = -2
+hold_s = 0.13
+fx = "megafone"
+
+[corre]
+mc = "faber"
+say = "Córre!"
+tape = -1.5
+fx = "montagem"
+
+[du_corre_fundo]
+mc = "cadu"
+say = "Du córre."
+tape = -5
+fx = "alma"
+
+[du_corre_fino]
+mc = "faber"
+say = "Du córre!"
+tape = 6
+fx = "caco"
+gain_db = -2
+
+[du_corre_dela]
+who = "dona"
+say = "Du corre!"
+pace_s = 0.17
+fx = "montagem"
+
+# --- Palavra de quebrada ---------------------------------------------------------------
+
+[vai]
+mc = "faber"
+say = "Vai!"
+tape = -1.5
+fx = "montagem"
+
+[vai_fino]
+mc = "faber"
+say = "Vai!"
+tape = 7
+fx = "caco"
+gain_db = -2
+
+[bora]
+mc = "cadu"
+say = "Bora!"
+tape = -2
+fx = "megafone"
+
+[segura]
+mc = "cadu"
+say = "Segura!"
+tape = -2
+fx = "megafone"
+
+[toma]
+mc = "faber"
+say = "Toma!"
+tape = -1
+fx = "montagem"
+
+[toma_fino]
+mc = "faber"
+say = "Toma!"
+tape = 5
+fx = "caco"
+gain_db = -2
+
+[respeita]
+mc = "faber"
+say = "Respeita o córre!"
+tape = -1.5
+fx = "montagem"
+
+[quebrada]
+mc = "cadu"
+say = "É a quebrada!"
+tape = -2
+fx = "megafone"
+
+[os_cria]
+mc = "faber"
+say = "É os cria!"
+tape = -1.5
+fx = "montagem"
+
+[mete_marcha]
+mc = "cadu"
+say = "Mete marcha!"
+tape = -2
+fx = "megafone"
+
+[acelera]
+mc = "faber"
+say = "Acelera!"
+tape = -1
+fx = "montagem"
+
+[pisa]
+mc = "cadu"
+say = "Pisa!"
+tape = -2
+fx = "megafone"
+
+[sumiu]
+mc = "faber"
+say = "Sumiu!"
+tape = -2
+fx = "megafone"
+
+[cade]
+mc = "cadu"
+say = "Cadê?"
+tape = -2
+fx = "megafone"
+
+[sexta]         # a nossa vinheta de sexta-feira, sem gravação de ninguém
+mc = "faber"
+say = "Sexta-feira!"
+tape = 2
+fx = "megafone"
+
+[ta_como]
+mc = "cadu"
+say = "Hoje é nóis!"
+tape = -1
+fx = "megafone"
+
+[acende]
+mc = "cadu"
+say = "Acende!"
+tape = -3
+fx = "alma"
+
+[baixou]
+mc = "cadu"
+say = "Baixou!"
+tape = -4
+fx = "phonk"
+
+[solta]
+mc = "faber"
+say = "Solta!"
+tape = -1.5
+fx = "montagem"
+
+[atencao]       # a central da polícia, no rádio
+mc = "faber"
+say = "Atenção, viaturas!"
+fx = "phonk"
+
+[nem_viu]
+mc = "cadu"
+say = "Nem viu!"
+tape = -2
+fx = "megafone"
+
+[olha_o_farol]
+who = "dona"
+say = "Olha o farol!"
+fx = "alma"
+
+[devagar]
+who = "dona"
+say = "Devagar."
+pace_s = 0.2
+fx = "alma"
+
+# --- Dona Marcha -----------------------------------------------------------------------
+
+[dela]
+who = "dona"
+say = "Dela!"
+fx = "coro"
+
+[licenca]
+who = "dona"
+say = "Dá licença!"
+fx = "montagem"
+
+[chora]
+who = "dona"
+say = "Chora!"
+fx = "montagem"
+
+[vem]
+who = "dona"
+say = "Vem!"
+fx = "coro"
+
+[ie]            # vogal cantada, para fazer melodia
+who = "dona"
+say = "Iê!"
+note = "A3"
+pace_s = 0.2
+fx = "coro"
+gain_db = -2
+
+[ah]
+who = "dona"
+say = "Ah!"
+note = "A3"
+pace_s = 0.24
+fx = "alma"
+gain_db = -3
+
+# --- Yoru e Neko -----------------------------------------------------------------------
+
+[hashire]       # corre!
+who = "yoru"
+lang = "ja"
+say = "走れ!"
+pace_s = 0.13
+fx = "phonk"
+
+[ikuzo]         # bora!
+who = "yoru"
+lang = "ja"
+say = "行くよ!"
+pace_s = 0.13
+fx = "caco"
+
+[dorifuto]      # drift!
+who = "yoru"
+lang = "ja"
+say = "ドリフト!"
+pace_s = 0.12
+fx = "phonk"
+
+[doko]          # onde?
+who = "neko"
+lang = "ja"
+say = "どこ?"
+pace_s = 0.16
+fx = "neblina"
+
+[kieta]         # sumiu
+who = "neko"
+lang = "ja"
+say = "消えた!"
+pace_s = 0.13
+fx = "caco"
+
+[ne]            # vogal japonesa em nota, para melodia
+who = "yoru"
+lang = "ja"
+say = "ねえ!"
+note = "G4"
+pace_s = 0.15
+fx = "phonk"
+gain_db = -2
+
+[hai]
+who = "neko"
+lang = "ja"
+say = "はい!"
+pace_s = 0.12
+fx = "caco"
+
+[augusta]
+who = "yoru"
+lang = "ja"
+say = "アウグスタ!"
+pace_s = 0.12
+fx = "corte"
+
+[yoru]          # noite
+who = "yoru"
+lang = "ja"
+say = "夜!"
+note = "F#4"
+pace_s = 0.2
+fx = "alma"
+
+# --- Vozes de gente, em CC0 --------------------------------------------------------------
+
+[roda]          # duas voltas de uma roda de funk
+file = "br_funk_loop"
+slice_s = [0.0, 3.692]
+bars = 2
+fx = "corte"
+gain_db = -4
+
+[roda_meia]
+file = "br_funk_loop"
+slice_s = [0.0, 1.846]
+bars = 1
+fx = "corte"
+gain_db = -4
+
+[roda_corte]    # a primeira sílaba dela
+file = "br_funk_loop"
+slice_s = [0.02, 0.42]
+root = "Bb3"
+fx = "corte"
+gain_db = -3
+
+[bate]          # boca de quem bate no microfone
+file = "br_funk_chop"
+slice_s = [0.0, 1.35]
+fx = "corte"
+gain_db = -3
+
+[bate_um]
+file = "br_funk_chop"
+slice_s = [0.48, 0.64]
+fx = "corte"
+gain_db = -4
+
+[hey]
+file = "hey_chant"
+slice_s = [0.02, 0.75]
+root = "D4"
+fx = "coro"
+gain_db = -4
+
+[ei]            # o mesmo grito, só o ataque, que segura nota
+file = "hey_chant"
+slice_s = [0.05, 0.4]
+root = "D4"
+fx = "coro"
+gain_db = -4
+
+[rima]          # um caco de rima, sem frase inteira
+file = "rap_acapella"
+slice_s = [37.43, 38.19]
+tape = -2
+root = "C3"
+fx = "phonk"
+
+[rima_dois]
+file = "rap_acapella"
+slice_s = [38.47, 39.15]
+tape = -2
+root = "C3"
+fx = "phonk"
+
+[rima_tres]
+file = "rap_acapella"
+slice_s = [39.3, 40.55]
+tape = -2
+root = "C3"
+fx = "phonk"
+
+[coral]         # frase de canto, para picar
+file = "trap_phrase"
+slice_s = [0.1, 1.1]
+root = "F4"
+fx = "alma"
+gain_db = -3
+
+[coral_dois]
+file = "trap_phrase"
+slice_s = [3.02, 4.14]
+root = "G4"
+fx = "alma"
+gain_db = -3
+
+[coral_curto]
+file = "trap_phrase"
+slice_s = [2.23, 2.53]
+root = "F4"
+fx = "corte"
+gain_db = -3

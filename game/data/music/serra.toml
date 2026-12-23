@@ -129,94 +129,80 @@ end = { riser = "main", clap = "roll" }
 bars = 4
 play = { choir = "main", bell = "main", tape = "main", cowbell = "hook" }
 
-[[sing]]
+[[adlib]]
 part = "intro"
 bar = 1
-who = "sombra"
-lang = "ja"
-say = "霧の中へ。"
-flow = "x..x..x.x..x..x."
+pads = { y = "yoru" }
+play = "y..............."
+tape = 2
+fx = "neblina"
 
-[[sing]]
+[[adlib]]
 part = "ride"
-bar = 0
-who = "sombra"
-lang = "ja"
-say = "落ちるな、落ちるな、霧の山。"
-flow = "x.x.x.x-..x.x.x. x-..x.x.x.x.x..."
+bars = [0, 2, 4, 6]
+pads = { d = "dorifuto" }
+play = "d..............."
 
-[[sing]]
+[[adlib]]
 part = "ride"
-bar = 2
-who = "sombra"
-lang = "ja"
-say = "カーブの先は誰も見えない。"
-flow = "x-.x.x..x.x.x... x.x.x.x.x.x.x..."
+bars = [1, 5]
+pad = "ne"
+notes = "G#4:4 D#4:4 B4:8"
 
-[[sing]]
+[[adlib]]
 part = "ride"
-bar = 4
-who = "sombra"
-lang = "ja"
-say = "ブレーキを忘れて、"
-flow = "x.x-..x.x...x.x. x.x-............"
+bars = [3, 7]
+pads = { k = "kieta" }
+play = "....k.......k..."
 
-[[sing]]
-part = "ride"
-bar = 6
-who = "sombra"
-lang = "ja"
-say = "闇に溶けていく。"
-flow = "x.x.x...x.x.x.x. x-.............."
-
-[[sing]]
+[[adlib]]
 part = "hook"
 bars = [0, 4]
-who = "yoru"
-lang = "ja"
-chop = true
-say = "ドリフト!"
-flow = "x.x.x.x..x.x.x.x"
+pads = { d = "dorifuto" }
+play = "d.d.d.d..d.d.d.d"
 
-[[sing]]
+[[adlib]]
 part = "hook"
 bars = [2, 6]
-who = "sombra"
-lang = "ja"
-say = "滑れ!"
-flow = "x...x...x-......"
+pads = { h = "hashire" }
+play = "h...h...h......."
 
-[[sing]]
-part = "ride2"
-bar = 0
-who = "yoru"
-lang = "ja"
-say = "月も隠れた、"
-flow = "x.x.x...x.x.x.x."
+[[adlib]]
+part = "hook"
+bars = [3, 7]
+pads = { e = "hey" }
+play = "........e...e..."
+tape = 1
 
-[[sing]]
+[[adlib]]
 part = "ride2"
-bar = 2
-who = "yoru"
-lang = "ja"
-say = "道は濡れてる。"
-flow = "x.x.x...x.x.x.x."
+bars = [0, 4]
+pad = "ne"
+notes = "G#4:2 .:2 G#4:2 .:2 B4:4 A#4:4 | G#4:4 D#4:12"
 
-[[sing]]
+[[adlib]]
 part = "ride2"
-bar = 4
-who = "yoru"
-lang = "ja"
-say = "怖くないなら、"
-flow = "x.x.x.x...x.x.x."
+bars = [2, 6]
+pads = { h = "hashire" }
+play = "h.......h......."
 
-[[sing]]
+[[adlib]]
 part = "ride2"
-bar = 6
-who = "yoru"
-lang = "ja"
-say = "ついておいで。"
-flow = "x.x.x...x.x.x..."
+bars = [3, 7]
+pads = { d = "dorifuto" }
+play = "d..d..d.d.dddddd"
+
+[[adlib]]
+part = "hook2"
+bars = [0, 4]
+pads = { d = "dorifuto" }
+play = "d.d.d.d..d.d.d.d"
+
+[[adlib]]
+part = "hook2"
+bars = [2, 6]
+pads = { k = "kieta", h = "hashire" }
+play = "k..k..k.h......."
 
 [[sing]]
 part = "break"
@@ -233,12 +219,3 @@ who = "yoru"
 lang = "ja"
 say = "風の歌。"
 notes = "G#4:3 B4:3 D#5:4 C#5:3 B4:3"
-
-[[sing]]
-part = "hook2"
-bars = [0, 4]
-who = "yoru"
-lang = "ja"
-chop = true
-say = "ドリフト!"
-flow = "x.x.x.x..x.x.x.x"
