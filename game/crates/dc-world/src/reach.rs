@@ -86,7 +86,7 @@ impl StreetGraph {
     }
 
     /// The legs that leave from each node.
-    fn leaving(&self) -> Vec<Vec<usize>> {
+    pub(crate) fn leaving(&self) -> Vec<Vec<usize>> {
         let mut leaving: Vec<Vec<usize>> = Vec::new();
         for leg in self.legs() {
             let node = self.ends(leg).0 as usize;
@@ -100,7 +100,7 @@ impl StreetGraph {
 
     /// What can be driven right after a leg, and whether it means turning back,
     /// which is for dead ends only.
-    fn after(&self, leg: Leg, leaving: &[Vec<usize>]) -> Vec<(usize, bool)> {
+    pub(crate) fn after(&self, leg: Leg, leaving: &[Vec<usize>]) -> Vec<(usize, bool)> {
         let node = self.ends(leg).1 as usize;
         let onward = leaving.get(node).map_or(&[][..], Vec::as_slice);
         let back = |index: usize| Leg::from_index(index).street == leg.street;
@@ -301,7 +301,7 @@ impl StreetGraph {
     }
 
     /// Nodes a leg leaves from and arrives at.
-    fn ends(&self, leg: Leg) -> (u32, u32) {
+    pub(crate) fn ends(&self, leg: Leg) -> (u32, u32) {
         let street = &self.streets[leg.street];
         if leg.backwards {
             (street.end_node, street.start_node)
@@ -311,7 +311,7 @@ impl StreetGraph {
     }
 
     /// The street nearest to a point (x, z), among those with a marked leg.
-    fn nearest_street(&self, to: [f32; 2], among: Option<&[bool]>) -> Option<usize> {
+    pub(crate) fn nearest_street(&self, to: [f32; 2], among: Option<&[bool]>) -> Option<usize> {
         let away = |street: usize| {
             let points = &self.streets[street].points;
             let (along, _) = project(points, to);
@@ -499,7 +499,7 @@ pub(crate) fn length(line: &[Point]) -> f32 {
 
 /// Distance along a line of the point nearest to `p` (x, z), and the way the
 /// line runs there.
-fn project(line: &[Point], p: [f32; 2]) -> (f32, [f32; 2]) {
+pub(crate) fn project(line: &[Point], p: [f32; 2]) -> (f32, [f32; 2]) {
     let mut best = (f32::INFINITY, 0.0, [1.0, 0.0]);
     let mut walked = 0.0;
     for pair in line.windows(2) {
@@ -516,7 +516,7 @@ fn project(line: &[Point], p: [f32; 2]) -> (f32, [f32; 2]) {
 }
 
 /// Point and direction at a distance along a line.
-fn at(line: &[Point], distance: f32) -> (Point, [f32; 2]) {
+pub(crate) fn at(line: &[Point], distance: f32) -> (Point, [f32; 2]) {
     let mut left = distance.max(0.0);
     let mut last = ([0.0; 3], [1.0, 0.0]);
     for pair in line.windows(2) {

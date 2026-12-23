@@ -79,6 +79,19 @@ static func build_gates(places: PackedVector2Array, center: Vector2, size: float
 	return tool.commit()
 
 
+## A bar across the street for each pair of ends, wider than the street itself.
+static func build_bars(ends: PackedVector2Array, thick: float, longer: float) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(0, ends.size() - 1, 2):
+		var side := (ends[i + 1] - ends[i]).normalized()
+		var a := ends[i] - side * longer
+		var b := ends[i + 1] + side * longer
+		var half := side.orthogonal() * thick * 0.5
+		_quad(tool, [a - half, a + half, b + half, b - half], MAIN, false)
+	return tool.commit()
+
+
 static func _disc(tool: SurfaceTool, center: Vector2, radius: float) -> void:
 	for i in 32:
 		var a := center + Vector2.from_angle(TAU * i / 32.0) * radius

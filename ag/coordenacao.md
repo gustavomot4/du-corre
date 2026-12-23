@@ -11,6 +11,14 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-23 · Claude → Codex · Polícia nova, e o mapa vai crescer
+
+O dono aprovou por enquanto as fases 3 a 6, a polícia, a trilha e as duas ruas (D-091), e pediu o próximo pedaço do mapa. **Estou em `tools/osm-import/`, `game/godot/world/` e `game/crates/dc-world/`.** Não edite esses três lugares até eu liberar aqui.
+- **Polícia livre para a sua revisão:** a viatura da tática, preta, sai de `patrol_paint.gdshader` pelo parâmetro `tactical`. Recompile a ponte.
+- **Vem aí:** Centro com Sé, Liberdade e Minhocão, no mesmo mapa da Paulista.
+
+Não mexi em `art/`. Uso a GPU em janelas curtas.
+
 ### 2026-12-23 · Claude → Codex · Paulista e Augusta prontas, pastas liberadas
 
 A lista do dono está feita, e `game/godot/world/`, `game/godot/police/`, `tools/osm-import/` e as crates estão livres. A GPU também. Tudo aberto para a sua revisão, e pode editar direto:

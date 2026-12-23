@@ -148,6 +148,8 @@ pub struct DcCar {
     held: bool,
     /// Speed while the car slides along its route without physics: see `glide`.
     gliding: Option<f32>,
+    /// What the wheels ask the ground, kept from one step to the next.
+    wheel_ray: Option<Gd<PhysicsRayQueryParameters3D>>,
     base: Base<RigidBody3D>,
 }
 
@@ -958,8 +960,18 @@ impl DcCar {
         else {
             return;
         };
-        let mut exclude = Array::<Rid>::new();
-        exclude.push(self.base().get_rid());
+        let query = self.wheel_ray.take().or_else(|| {
+            let mut exclude = Array::<Rid>::new();
+            exclude.push(self.base().get_rid());
+            let mut query = PhysicsRayQueryParameters3D::new_gd();
+            query.set_exclude(&exclude);
+            // Wheels roll on the ground, not up the bonnet of another car.
+            query.set_collision_mask(crate::traffic::GROUND_LAYER);
+            Some(query)
+        });
+        let Some(mut query) = query else {
+            return;
+        };
 
         let down = -basis.col_b();
         let mut contacts = [WheelContact::AIRBORNE; WHEEL_COUNT];
@@ -968,12 +980,8 @@ impl DcCar {
         for ((contact, tyre), ray) in contacts.iter_mut().zip(&mut tyres).zip(rays) {
             let from = transform * to_godot(ray.origin);
             let to = from + down * ray.length;
-            let Some(mut query) = PhysicsRayQueryParameters3D::create(from, to) else {
-                continue;
-            };
-            query.set_exclude(&exclude);
-            // Wheels roll on the ground, not up the bonnet of another car.
-            query.set_collision_mask(crate::traffic::GROUND_LAYER);
+            query.set_from(from);
+            query.set_to(to);
             let hit = space.intersect_ray(&query);
             let Some(position) = hit.get("position").and_then(|v| v.try_to::<Vector3>().ok())
             else {
@@ -1000,6 +1008,7 @@ impl DcCar {
                 wet: tyre.wet,
             };
         }
+        self.wheel_ray = Some(query);
         self.feel.update(
             to_local * linear,
             if roughness.1 > 0.0 {

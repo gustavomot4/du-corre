@@ -21,6 +21,22 @@ const LIGHT_M := 17.0
 ## Under this it only breathes, as on a patrol.
 const RESTING := 0.12
 const BEAM_POWER := 24.0
+## What is under the bonnet, as in game/data/parts: nobody runs away from them
+## just by flooring it.
+const PARTS := ["engine/skimmed-head", "tires/sport", "brakes/vented-discs"]
+const STRONG_PARTS := [
+	"engine/backyard-turbo",
+	"intake/sport-filter",
+	"gearbox/close-ratio",
+	"tires/sport",
+	"brakes/race-kit",
+	"suspension/sport-springs",
+]
+## Enough for a shadow of the right shape, by the start of the name of the mesh.
+const SHADED := ["pintura", "vidro", "pneu"]
+## Nobody makes these out from further away than this, m.
+const SMALL := ["bolt", "cubo", "freio", "Caliper", "Indicator", "slat", "placa", "lampada", "caixaRoda"]
+const SMALL_SEEN_M := 45.0
 ## Where it stands in front of the camera to be drawn for the first time, m.
 const STAGE := Vector3(0.0, -1.2, -7.0)
 
@@ -35,7 +51,8 @@ var _clock := 0.0
 var _backstage := Transform3D.IDENTITY
 
 
-func build(world: Node3D) -> void:
+## `strong` is the tactical one: more engine, and black instead of white.
+func build(world: Node3D, strong := false) -> void:
 	car = CAR.instantiate() as RigidBody3D
 	car.name = "PatrolCar"
 	car.set("player_controlled", false)
@@ -47,12 +64,18 @@ func build(world: Node3D) -> void:
 	cabin.free()
 	add_child(car)
 	world.call("strikes", car)
+	var garage := ClassDB.instantiate("DcGarage") as RefCounted
+	for part: String in STRONG_PARTS if strong else PARTS:
+		garage.call("install", part.get_slice("/", 0), part)
+	car.call("wear", garage)
 	var paint := car.get_node("Body").call("finish_material", "pintura") as ShaderMaterial
 	if paint != null:
 		paint.shader = PAINT
 		paint.set_shader_parameter("stencil", Stencil.texture())
+		paint.set_shader_parameter("tactical", float(strong))
 	_add_bar()
 	_add_beam()
+	_lighten()
 	siren.position = BAR
 	car.add_child(siren)
 	hurry(false)
@@ -143,6 +166,19 @@ func _add_bar() -> void:
 		light.light_specular = 1.4
 		car.add_child(light)
 		_lights.append(light)
+
+
+# Ten of these at once: each part is one more thing to draw, and once more for
+# every shadow.
+func _lighten() -> void:
+	for node: Node in car.find_children("*", "MeshInstance3D", true, false):
+		var part := node as MeshInstance3D
+		var title := String(part.name)
+		var starts := func(with: String) -> bool: return title.begins_with(with)
+		if not SHADED.any(starts):
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if SMALL.any(starts):
+			part.visibility_range_end = SMALL_SEEN_M
 
 
 func _box(at: Vector3, size: Vector3, material: Material) -> void:

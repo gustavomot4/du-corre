@@ -10,12 +10,12 @@ use crate::watch::{Doings, Watch};
 pub const MOST_LEVEL: u8 = 5;
 
 /// The police still knows where the player is this long after losing sight, s.
-const RADIO_S: f32 = 2.5;
+const RADIO_S: f32 = 3.5;
 /// And this long when they came because somebody called, s.
 const TIP_S: f32 = 14.0;
 /// Time out of sight to get away: at level 1, and more per level, s.
-const SEARCH_S: f32 = 13.0;
-const SEARCH_PER_LEVEL_S: f32 = 5.0;
+const SEARCH_S: f32 = 15.0;
+const SEARCH_PER_LEVEL_S: f32 = 6.0;
 /// Outside the circle they search the time runs this much faster.
 const OUTSIDE: f32 = 1.8;
 /// The circle, m: at first, per second and at most.
@@ -32,6 +32,8 @@ const PULL_OVER_S: f32 = 3.0;
 const HEAT_PER_S: f32 = 1.0 / 45.0;
 const HEAT_PER_OFFENCE: f32 = 0.15;
 const HEAT_PER_RAM: f32 = 0.4;
+/// One crash is one hit, however long the cars scrape along each other, s.
+const SAME_RAM_S: f32 = 2.5;
 /// And for each patrol that saw it go by and came along.
 const HEAT_PER_JOIN: f32 = 0.3;
 /// How fast offences pile up during a chase, compared with a patrol watching.
@@ -94,6 +96,8 @@ pub struct Pursuit {
     door_s: f32,
     fled_s: f32,
     truce_s: f32,
+    /// Until another hit on them counts, s.
+    ram_s: f32,
 }
 
 impl Pursuit {
@@ -166,6 +170,12 @@ impl Pursuit {
         self.heat = (self.heat + HEAT_PER_JOIN).min(f32::from(MOST_LEVEL));
     }
 
+    /// At least this level from now on, once they are after the player.
+    pub fn raise_to(&mut self, level: u8) {
+        let heat = f32::from(level.clamp(1, MOST_LEVEL) - 1);
+        self.heat = self.heat.max(heat);
+    }
+
     /// Forgets everything, as when the player leaves the city.
     pub fn reset(&mut self) {
         *self = Self::default();
@@ -183,8 +193,10 @@ impl Pursuit {
         if self.watch.take_proven(&mut self.tally) {
             self.heat += HEAT_PER_OFFENCE;
         }
-        if scene.doings.rammed {
+        self.ram_s = (self.ram_s - dt_s).max(0.0);
+        if scene.doings.rammed && self.ram_s <= 0.0 {
             self.heat += HEAT_PER_RAM;
+            self.ram_s = SAME_RAM_S;
         }
         let news = match self.phase {
             Phase::Search => self.search(scene, dt_s),
@@ -201,6 +213,7 @@ impl Pursuit {
     fn keep_an_eye(&mut self, scene: &Scene, dt_s: f32) -> Option<News> {
         let seen = scene.seen_from_m.filter(|_| self.truce_s <= 0.0);
         self.watch.look(&scene.doings, seen, dt_s);
+        self.watch.overlook();
         if self.watch.suspicion() < 1.0 {
             return None;
         }
@@ -215,7 +228,7 @@ impl Pursuit {
         self.phase = Phase::Chase;
         self.watch.forget();
         self.known_s = RADIO_S;
-        (self.heat, self.door_s, self.fled_s) = (0.0, 0.0, 0.0);
+        (self.heat, self.door_s, self.fled_s, self.ram_s) = (0.0, 0.0, 0.0, 0.0);
     }
 
     fn chase(&mut self, scene: &Scene, dt_s: f32) -> Option<News> {
@@ -288,11 +301,13 @@ mod tests {
 
     const DT: f32 = 0.1;
 
+    /// Fast and against the traffic.
     fn fast(seen: Option<f32>) -> Scene {
         Scene {
             doings: Doings {
                 speed_mps: 32.0,
                 limit_mps: 15.5,
+                wrong_way: true,
                 ..Doings::default()
             },
             seen_from_m: seen,
@@ -317,7 +332,19 @@ mod tests {
     }
 
     #[test]
-    fn speeding_past_a_patrol_starts_it_and_time_raises_it() {
+    fn a_patrol_lets_a_fast_car_go_by() {
+        let mut pursuit = Pursuit::default();
+        let mut scene = fast(Some(10.0));
+        scene.doings.wrong_way = false;
+        scene.doings.speed_mps = 50.0;
+        assert!(run(&mut pursuit, &scene, 60.0).is_empty());
+        // Until that ends against somebody.
+        scene.doings.crashed_mps = 6.0;
+        assert_eq!(pursuit.update(&scene, DT), Some(News::Started));
+    }
+
+    #[test]
+    fn driving_wildly_starts_it_and_time_raises_it() {
         let mut pursuit = Pursuit::default();
         assert_eq!((pursuit.level(), pursuit.phase()), (0, Phase::Calm));
         let news = run(&mut pursuit, &fast(Some(20.0)), 200.0);
@@ -339,7 +366,7 @@ mod tests {
             run(&mut pursuit, &fast(Some(40.0)), 0.1),
             vec![News::SeenAgain]
         );
-        let news = run(&mut pursuit, &fast(None), 18.0);
+        let news = run(&mut pursuit, &fast(None), 20.0);
         assert_eq!(news, vec![News::LostSight, News::Escaped(1)]);
         // And for a while nobody wants to know.
         assert!(run(&mut pursuit, &fast(Some(20.0)), 5.0).is_empty());
@@ -404,8 +431,9 @@ mod tests {
         ram.doings.rammed = true;
         assert_eq!(pursuit.update(&ram, DT), Some(News::Started));
         assert_eq!(pursuit.ticket().count(Offence::Ramming), 1);
-        let news: Vec<_> = (0..3).filter_map(|_| pursuit.update(&ram, DT)).collect();
-        assert_eq!(news, vec![News::Raised(2)]);
+        // Scraping along for two seconds is still one crash; three are three.
+        assert!(run(&mut pursuit, &ram, 2.0).is_empty());
+        assert_eq!(run(&mut pursuit, &ram, 5.0), vec![News::Raised(2)]);
     }
 
     #[test]

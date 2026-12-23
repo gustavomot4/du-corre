@@ -6,6 +6,8 @@
 use dc_vehicle::frame::Vec3;
 use dc_vehicle::{Aim, Controls, Driver, DriverView, Route, SpeedPlan, VehicleSpec};
 
+use crate::pursuit::MOST_LEVEL;
+
 pub const FEELERS: usize = 9;
 /// Where each feeler points, rad from the nose, positive to the left.
 pub const FEELER_RAD: [f32; FEELERS] = [1.0, 0.62, 0.34, 0.15, 0.0, -0.15, -0.34, -0.62, -1.0];
@@ -15,11 +17,33 @@ const LATERAL_MPS2: f32 = 8.2;
 const BRAKE_MPS2: f32 = 6.5;
 const TOP_MPS: f32 = 52.0;
 /// Pace at level 1 and what each level adds.
-const PACE: f32 = 0.94;
-const PACE_PER_LEVEL: f32 = 0.09;
+const PACE: f32 = 1.0;
+const PACE_PER_LEVEL: f32 = 0.06;
 /// How much faster than the player it closes in from afar, m/s.
-const HASTE_MPS: f32 = 6.0;
-const HASTE_PER_LEVEL_MPS: f32 = 2.5;
+const HASTE_MPS: f32 = 7.0;
+const HASTE_PER_LEVEL_MPS: f32 = 2.0;
+/// From this level on they no longer mind the paint: how much harder they press,
+/// 0 at the first level and at most this.
+const HARDEST: f32 = 2.0;
+/// In front of the player and close enough, the one ahead slows down by this
+/// much, m/s, to stop them on its bumper: up to here ahead and aside, m.
+const BRAKE_CHECK_MPS: f32 = 5.0;
+const IN_FRONT_M: (f32, f32) = (12.0, 1.8);
+/// The push that spins the player round: nose beside their rear wheel, this near
+/// the place it starts from, m, pointing the same way, as a cosine, for a moment,
+/// s, at these speeds, m/s.
+const LINED_UP_M: (f32, f32) = (1.1, 0.6);
+const LINED_UP: f32 = 0.965;
+const LINED_UP_S: f32 = 0.12;
+const SPIN_AT_MPS: (f32, f32) = (7.0, 38.0);
+/// Then it turns into them for this long, s, this much faster than they go, m/s,
+/// to come out this far on the other side, m.
+const PUSH_S: f32 = 1.3;
+const PUSH_MPS: f32 = 5.0;
+const PUSH_ACROSS_M: f32 = 4.0;
+/// Until it tries again: at the first level, and less per level, s.
+const AGAIN_S: f32 = 11.0;
+const AGAIN_PER_LEVEL_S: f32 = 1.8;
 
 const LOOK_M: f32 = 5.0;
 const LOOK_PER_MPS: f32 = 0.4;
@@ -28,6 +52,8 @@ const LOOK_MOST_M: f32 = 24.0;
 const ROOM_M: f32 = 5.0;
 const ROOM_PER_MPS: f32 = 0.9;
 const ROOM_MOST_M: f32 = 40.0;
+/// Traffic that drives on counts as further away by this much of its way, s.
+const YIELD_S: f32 = 1.2;
 /// Leaving the wanted direction, and changing one's mind, cost this per rad.
 const DETOUR_COST: f32 = 0.55;
 const DITHER_COST: f32 = 0.2;
@@ -80,20 +106,26 @@ pub enum Role {
     Behind,
     Beside,
     Ahead,
-    /// The fourth and the fifth: on their left, and waiting for their turn.
+    /// On their left, when there are enough of them.
     OtherSide,
+    /// By a rear wheel, on either side, to push it out.
+    Spin,
+    /// Further back, waiting for a turn.
     Reserve,
 }
 
 impl Role {
-    /// From the nearest car to the furthest.
-    pub const ALL: [Self; 5] = [
-        Self::Behind,
-        Self::Beside,
-        Self::Ahead,
-        Self::OtherSide,
-        Self::Reserve,
-    ];
+    /// Metres ahead of the player and to their right.
+    pub(crate) fn place(self) -> (f32, f32) {
+        match self {
+            Self::Behind => (-8.0, 0.0),
+            Self::Beside => (0.6, 2.7),
+            Self::Ahead => (8.0, 0.0),
+            Self::OtherSide => (-0.8, -2.9),
+            Self::Spin => (-2.7, 1.95),
+            Self::Reserve => (-17.0, 1.2),
+        }
+    }
 }
 
 /// The car being chased.
@@ -116,8 +148,10 @@ pub struct Chaser {
     arrive_mps: f32,
     top_mps: f32,
     quarry: Option<Quarry>,
-    /// Free distance along each of `FEELER_RAD`, m.
+    /// Free distance along each of `FEELER_RAD`, m, and how fast what is there
+    /// goes the same way, m/s.
     feelers: [f32; FEELERS],
+    leaving_mps: [f32; FEELERS],
     /// Direction of the last detour, rad.
     lean: f32,
     /// Side it turns round to, 1 to the left, and whether on the handbrake.
@@ -131,6 +165,13 @@ pub struct Chaser {
     veer_s: f32,
     /// Failed tries in a row, fading.
     tries: f32,
+    /// Beside the rear wheel for how long, s; pushing it out, s, from the right
+    /// (1) or the left; and until the next push, s.
+    lined_up_s: f32,
+    push_s: f32,
+    push_from: f32,
+    again_s: f32,
+    pushes: u32,
 }
 
 impl Chaser {
@@ -146,6 +187,7 @@ impl Chaser {
             top_mps: TOP_MPS,
             quarry: None,
             feelers: [f32::INFINITY; FEELERS],
+            leaving_mps: [0.0; FEELERS],
             lean: 0.0,
             turn: 0.0,
             spinning: false,
@@ -155,12 +197,17 @@ impl Chaser {
             veer: 0.0,
             veer_s: 0.0,
             tries: 0.0,
+            lined_up_s: 0.0,
+            push_s: 0.0,
+            push_from: 1.0,
+            again_s: 0.0,
+            pushes: 0,
         }
     }
 
-    /// How much is at stake, 1 to 3, and what the weather leaves of the grip.
+    /// How much is at stake, and what the weather leaves of the grip.
     pub fn brace(&mut self, level: u8, grip: f32) {
-        self.level = level.clamp(1, 3);
+        self.level = level.clamp(1, MOST_LEVEL);
         self.top_mps = TOP_MPS;
         self.grip = grip.clamp(0.2, 1.2);
     }
@@ -172,6 +219,15 @@ impl Chaser {
 
     pub fn take_role(&mut self, role: Role) {
         self.role = role;
+    }
+
+    pub fn role(&self) -> Role {
+        self.role
+    }
+
+    /// Times it tried to spin the player round.
+    pub fn pushes(&self) -> u32 {
+        self.pushes
     }
 
     /// Drives along `points`, to get there at `arrive_mps`.
@@ -197,6 +253,7 @@ impl Chaser {
     /// Stops where it is.
     pub fn stand_down(&mut self) {
         (self.quarry, self.way) = (None, None);
+        (self.lined_up_s, self.push_s) = (0.0, 0.0);
     }
 
     pub fn is_after_the_player(&self) -> bool {
@@ -213,8 +270,10 @@ impl Chaser {
     }
 
     /// Free distance along each of `FEELER_RAD`, m; infinite where nothing is.
-    pub fn feel(&mut self, free_m: [f32; FEELERS]) {
+    /// What is there may be driving on, `leaving_mps`.
+    pub fn feel(&mut self, free_m: [f32; FEELERS], leaving_mps: [f32; FEELERS]) {
         self.feelers = free_m;
+        self.leaving_mps = leaving_mps.map(|mps| mps.max(0.0));
     }
 
     pub fn is_backing_out(&self) -> bool {
@@ -259,14 +318,19 @@ impl Chaser {
         }
         let way = velocity * (1.0 / pace);
         let right = Vec3::new(-way.z, 0.0, way.x);
-        let hard = f32::from(self.level - 1);
+        let eager = f32::from(self.level - 1);
+        let hard = eager.min(HARDEST);
         // Places are measured from the player: along their way and to its right.
+        let place = self.role.place();
         let (ahead, aside) = match self.role {
-            Role::Behind => (-(8.0 - 2.2 * hard), 0.0),
-            Role::Beside => (0.6, 2.7 - 0.5 * hard),
-            Role::Ahead => (8.0 - hard, 0.7),
-            Role::OtherSide => (-0.8, 0.5 * hard - 2.9),
-            Role::Reserve => (2.2 * hard - 17.0, 1.2),
+            Role::Behind => (place.0 + 2.2 * hard, place.1),
+            Role::Beside => (place.0, place.1 - 0.5 * hard),
+            Role::Ahead => (place.0 - hard, place.1),
+            Role::OtherSide => (place.0, place.1 + 0.5 * hard),
+            // Between two tries it follows like anybody else.
+            Role::Spin if self.again_s > 0.6 => (place.0 - 4.0, place.1),
+            Role::Spin => place,
+            Role::Reserve => (place.0 + 2.2 * hard, place.1),
         };
         let (along, off) = (-gap.dot(way), -gap.dot(right));
         let facing = way.dot(view.forward);
@@ -283,12 +347,14 @@ impl Chaser {
         }
         let side = if off >= 0.0 { 1.0 } else { -1.0 };
         // Falling back from beside them it keeps to its own side.
-        let aside = side
-            * if along.abs() < PAST_M {
-                aside.max(2.7)
-            } else {
-                aside
-            };
+        let aside = match self.role {
+            // The rear wheel on the side it is on.
+            Role::Spin => side * aside,
+            // Pressing from both sides, each keeps to its own.
+            Role::Beside | Role::OtherSide if hard > 0.0 && side * aside > 0.0 => aside,
+            _ if along.abs() < PAST_M && ahead.abs() > PAST_M => side * aside.abs().max(2.7),
+            _ => aside,
+        };
         let lead = (away / 25.0).clamp(0.0, 0.9);
         let mut to = ahead + pace * lead;
         if facing > -0.3 || past {
@@ -297,8 +363,15 @@ impl Chaser {
         }
         let target = quarry.at + way * to + right * aside;
         let short = ahead - along;
-        let haste = HASTE_MPS + HASTE_PER_LEVEL_MPS * hard;
-        let wanted = if past {
+        let haste = HASTE_MPS + HASTE_PER_LEVEL_MPS * eager;
+        let in_front = self.role == Role::Ahead
+            && hard >= HARDEST
+            && (0.0..IN_FRONT_M.0).contains(&along)
+            && off.abs() < IN_FRONT_M.1;
+        let wanted = if in_front {
+            // Theirs is the bumper the player has to push.
+            (pace - BRAKE_CHECK_MPS).max(0.0)
+        } else if past {
             // Lets them come, without standing in the way.
             (pace + short * 0.25).max(SPIN_MPS.0)
         } else if away > 25.0 {
@@ -309,17 +382,55 @@ impl Chaser {
         (target, wanted.clamp(0.0, TOP_MPS))
     }
 
+    /// Pushes the player's rear wheel out when the moment is right. The way to
+    /// drive for that, else nothing.
+    fn push(&mut self, view: &DriverView, quarry: &Quarry, dt_s: f32) -> Option<(Vec3, f32)> {
+        self.again_s = (self.again_s - dt_s).max(0.0);
+        let velocity = Vec3::new(quarry.velocity.x, 0.0, quarry.velocity.z);
+        let pace = velocity.length();
+        if self.role != Role::Spin || !(SPIN_AT_MPS.0..SPIN_AT_MPS.1).contains(&pace) {
+            (self.lined_up_s, self.push_s) = (0.0, 0.0);
+            return None;
+        }
+        let way = velocity * (1.0 / pace);
+        let right = Vec3::new(-way.z, 0.0, way.x);
+        let gap = view.position - quarry.at;
+        let (along, off) = (gap.dot(way), gap.dot(right));
+        if self.push_s <= 0.0 {
+            let (ahead, aside) = Role::Spin.place();
+            let there = (along - ahead).abs() < LINED_UP_M.0
+                && (off.abs() - aside).abs() < LINED_UP_M.1
+                && way.dot(view.forward) > LINED_UP;
+            self.lined_up_s = if there { self.lined_up_s + dt_s } else { 0.0 };
+            if self.lined_up_s < LINED_UP_S || self.again_s > 0.0 {
+                return None;
+            }
+            self.push_s = PUSH_S;
+            self.push_from = if off >= 0.0 { 1.0 } else { -1.0 };
+            self.again_s = AGAIN_S - AGAIN_PER_LEVEL_S * f32::from(self.level);
+            self.pushes += 1;
+        }
+        self.push_s -= dt_s;
+        // Across their tail and out on the other side.
+        let on = along + 5.0 + 0.45 * view.velocity.length();
+        let across = right * (-self.push_from * PUSH_ACROSS_M);
+        Some((quarry.at + way * on + across, pace + PUSH_MPS))
+    }
+
     /// Free room at an angle, as a share of what a driver wants, with what is
     /// beside it counting half.
     fn openness(&self, index: usize, need: f32) -> f32 {
-        let open = |i: usize| (self.feelers[i] / need).clamp(0.0, 1.0);
+        // Somebody driving on makes room as one gets there.
+        let room = |i: usize| self.feelers[i] + self.leaving_mps[i] * YIELD_S;
+        let open = |i: usize| (room(i) / need).clamp(0.0, 1.0);
         let own = open(index);
         let beside = open(index.saturating_sub(1)).min(open((index + 1).min(FEELERS - 1)));
         own.min(0.5 * (own + beside))
     }
 
-    /// The direction to take instead of `wanted`, rad, and the room there, m.
-    fn detour(&mut self, wanted: f32, speed: f32, target_m: f32) -> (f32, f32) {
+    /// The direction to take instead of `wanted`, rad, the room there, m, and how
+    /// fast what is at its end drives on, m/s.
+    fn detour(&mut self, wanted: f32, speed: f32, target_m: f32) -> (f32, f32, f32) {
         let closest = |angle: f32| {
             (0..FEELERS)
                 .min_by(|a, b| {
@@ -334,7 +445,7 @@ impl Chaser {
         let straight = closest(wanted);
         if wanted.abs() > FEELER_RAD[0] + 0.2 || self.openness(straight, need) > 0.97 {
             self.lean = wanted;
-            return (wanted, self.feelers[straight]);
+            return (wanted, self.feelers[straight], self.leaving_mps[straight]);
         }
         let score = |i: usize| {
             self.openness(i, need)
@@ -345,7 +456,7 @@ impl Chaser {
             .max_by(|a, b| score(*a).total_cmp(&score(*b)))
             .unwrap_or(straight);
         self.lean = FEELER_RAD[best];
-        (self.lean, self.feelers[best])
+        (self.lean, self.feelers[best], self.leaving_mps[best])
     }
 
     /// Stuck: backs out, to try again on the side of `bearing`, or on the other
@@ -402,7 +513,10 @@ impl Driver for Chaser {
         }
         let speed = view.forward_speed();
         let going = speed.max(0.0);
+        let push = self.quarry.and_then(|q| self.push(view, &q, dt_s));
+        let pushing = push.is_some();
         let plan = match self.quarry {
+            Some(_) if pushing => push,
             Some(quarry) => {
                 let gap = quarry.at - view.position;
                 let standing = quarry.velocity.length() < SLOW_MPS;
@@ -443,7 +557,7 @@ impl Driver for Chaser {
                 ..Controls::default()
             };
         }
-        let (angle, room) = self.detour(bearing, going, away);
+        let (angle, room, leaving) = self.detour(bearing, going, away);
 
         let look = (LOOK_M + LOOK_PER_MPS * going)
             .min(LOOK_MOST_M)
@@ -452,12 +566,15 @@ impl Driver for Chaser {
         let point = view.position + view.forward * (cos * look) - view.right * (sin * look);
         // The arc through that point is only so wide.
         let bend = look / (2.0 * sin.abs().max(1e-3));
-        wanted = wanted.min((LATERAL_MPS2 * self.pace() * bend).sqrt().max(4.0));
+        if !pushing {
+            wanted = wanted.min((LATERAL_MPS2 * self.pace() * bend).sqrt().max(4.0));
+        }
         wanted = wanted.min(self.top_mps);
         let clear = (room - NOSE_M).max(0.0);
         // What stands beyond the place it goes to is not in the way.
         if self.quarry.is_some() || room < away + 2.0 {
-            wanted = wanted.min((2.0 * BRAKE_MPS2 * self.grip * clear).sqrt() + 1.0);
+            let stop = (2.0 * BRAKE_MPS2 * self.grip * clear).sqrt() + 1.0;
+            wanted = wanted.min(leaving + stop);
         }
         let mut steer = self.aim.towards(view, point, going);
         if angle.abs() > BEHIND_RAD {
@@ -550,7 +667,7 @@ mod tests {
         }
 
         fn step(&mut self, chaser: &mut Chaser) {
-            chaser.feel(self.feelers());
+            chaser.feel(self.feelers(), [0.0; FEELERS]);
             let c = chaser.controls(&self.view(), DT);
             self.still_s = if self.speed.abs() < 0.1 {
                 self.still_s + DT
@@ -623,6 +740,52 @@ mod tests {
         }
         // Bumper to bumper is 4.1 m between the middles.
         assert!(closest < 4.3, "{closest}");
+    }
+
+    #[test]
+    fn it_lines_up_by_the_rear_wheel_and_goes_across() {
+        let (mut toy, mut chaser) = (Toy::new(RIGHT * 2.5, 0.0), chaser());
+        chaser.brace(3, 1.0);
+        chaser.take_role(Role::Spin);
+        let (mut crossed, mut touching) = (false, 0);
+        for tick in 0..60 * 30 {
+            let at = FORWARD * (40.0 + 18.0 * tick as f32 * DT);
+            chaser.go_for(driving_away(at, 18.0));
+            let before = chaser.pushes();
+            toy.step(&mut chaser);
+            let gap = toy.at - at;
+            let (along, off) = (gap.dot(FORWARD), gap.dot(RIGHT));
+            if chaser.pushes() > before {
+                // The nose is past their rear bumper, but not past the wheel.
+                assert!((-3.9..-1.5).contains(&along), "{along}");
+                assert!((1.3..2.6).contains(&off.abs()), "{off}");
+            }
+            // The toy has no body: it drives through the corner it would hit.
+            crossed |= off < 0.0 && chaser.pushes() > 0;
+            touching += usize::from(off.abs() < 1.6 && along.abs() < 3.9);
+        }
+        assert!(crossed && touching > 10, "{crossed} {touching}");
+        assert!((2..6).contains(&chaser.pushes()), "{}", chaser.pushes());
+    }
+
+    #[test]
+    fn the_one_in_front_brakes_and_only_when_it_is_serious() {
+        let gap_after = |level: u8| {
+            let (mut toy, mut chaser) = (Toy::new(FORWARD * 9.0, 0.0), chaser());
+            chaser.brace(level, 1.0);
+            chaser.take_role(Role::Ahead);
+            toy.speed = 15.0;
+            let mut at = Vec3::ZERO;
+            for _ in 0..60 * 4 {
+                chaser.go_for(driving_away(at, 15.0));
+                toy.step(&mut chaser);
+                at += FORWARD * (15.0 * DT);
+            }
+            (toy.at - at).dot(FORWARD)
+        };
+        assert!(gap_after(2) > 5.0, "{}", gap_after(2));
+        // Nobody stops the invented player, so it falls behind them.
+        assert!(gap_after(4) < 3.0, "{}", gap_after(4));
     }
 
     #[test]

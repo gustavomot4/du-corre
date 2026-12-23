@@ -19,10 +19,13 @@ const WantedBand := preload("res://police/wanted_band.gd")
 const ResultCard := preload("res://career/result_card.gd")
 const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 
-## As many as the highest level of a pursuit brings.
+## The ordinary cars, and the stronger ones that come when it gets serious. As
+## many as dc_police::Force ever has out at once.
 const UNITS := 5
-## "Another one saw you" stays up this long, s.
+const STRONG_UNITS := 5
+## "Another one saw you" and "they closed the street" stay up this long, s.
 const SPOTTED_S := 2.6
+const CLOSED_S := 3.6
 const REFRESH_S := 0.1
 ## The car stays put this long while the ticket is written.
 const TICKET_S := 3.0
@@ -55,6 +58,7 @@ var _chasing: Array[PatrolUnit] = []
 var _wanted := false
 var _refresh := 0.0
 var _spotted_left := 0.0
+var _closed_left := 0.0
 var _rehearsal := 0
 var _dark := false
 var _wet := 0.0
@@ -88,13 +92,14 @@ func _exit_tree() -> void:
 
 ## Once the map and the traffic are there.
 func open(world: Node3D, traffic: Node3D) -> void:
-	for i in UNITS:
+	for i in UNITS + STRONG_UNITS:
 		var unit := PatrolUnit.new()
 		unit.name = "Unit%d" % (i + 1)
 		add_child(unit)
-		unit.build(world)
+		var strong := i >= UNITS
+		unit.build(world, strong)
 		_units[unit.car] = unit
-		_police.call("enlist", unit.car)
+		_police.call("enlist", unit.car, strong)
 	_police.call("watch", world, traffic, _car)
 	_rehearsal = REHEARSAL
 
@@ -155,6 +160,9 @@ func _on_news(what: String, level: int) -> void:
 			_cues.cue("count")
 		"spotted":
 			_spotted_left = SPOTTED_S
+		"closed":
+			_closed_left = CLOSED_S
+			_cues.cue("count")
 		"lost":
 			_cues.cue("loaded")
 		"escaped":
@@ -280,6 +288,7 @@ func _end() -> void:
 	_band.clear()
 	_hint.watch(0.0, "")
 	_spotted_left = 0.0
+	_closed_left = 0.0
 	_hud.call("show_police", [], {})
 	if _wanted:
 		_wanted = false
@@ -304,6 +313,7 @@ func _process(delta: float) -> void:
 		_rehearse()
 	_spill_light()
 	_spotted_left -= delta
+	_closed_left -= delta
 	_refresh -= delta
 	if _refresh > 0.0 or not driving:
 		return
@@ -337,7 +347,13 @@ func _chase(status: Dictionary) -> Dictionary:
 	var level: int = status["level"]
 	var words: Array = Texts.LEVELS[clampi(level, 1, Texts.LEVELS.size()) - 1]
 	var count := _chasing.size()
-	var alert := Texts.PULLING_OVER if door > 0.0 else ""
+	var alert := ""
+	if door > 0.0:
+		alert = Texts.PULLING_OVER
+	elif _closed_left > 0.0:
+		alert = Texts.CLOSED
+	elif _spotted_left > 0.0:
+		alert = Texts.SPOTTED
 	return {
 		"level": level,
 		"title": words[0],
@@ -347,7 +363,7 @@ func _chase(status: Dictionary) -> Dictionary:
 		"searching": false,
 		"bar": door if door > 0.0 else -1.0,
 		"bar_label": Texts.DOOR,
-		"alert": Texts.SPOTTED if alert.is_empty() and _spotted_left > 0.0 else alert,
+		"alert": alert,
 	}
 
 

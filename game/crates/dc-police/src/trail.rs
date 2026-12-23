@@ -12,6 +12,10 @@ const JUMP_M: f32 = 20.0;
 /// A chaser joins the trail from this far, m.
 const JOIN_M: f32 = 15.0;
 const LEVEL_M: f32 = 4.0;
+/// Followed in strides of this many crumbs, evened out this many times: nobody
+/// slows down for every twitch of the player's wheel.
+const STRIDE: usize = 3;
+const EVENED: usize = 2;
 
 #[derive(Debug, Clone, Default)]
 pub struct Trail {
@@ -58,8 +62,27 @@ impl Trail {
             let gap = self.crumbs[i] - from;
             gap.x.hypot(gap.z) < JOIN_M && gap.y.abs() < LEVEL_M
         })?;
-        Some(self.crumbs.range(start..known).copied().collect())
+        let crumbs: Vec<Vec3> = self.crumbs.range(start..known).copied().collect();
+        Some(even_out(&crumbs))
     }
+}
+
+/// The same way without the wiggles: both ends stay where they are.
+fn even_out(crumbs: &[Vec3]) -> Vec<Vec3> {
+    let Some(last) = crumbs.last() else {
+        return Vec::new();
+    };
+    let mut way: Vec<Vec3> = crumbs.iter().step_by(STRIDE).copied().collect();
+    if way.last() != Some(last) {
+        way.push(*last);
+    }
+    for _ in 0..EVENED {
+        let before = way.clone();
+        for i in 1..way.len().saturating_sub(1) {
+            way[i] = (before[i - 1] + before[i + 1]) * 0.25 + before[i] * 0.5;
+        }
+    }
+    way
 }
 
 #[cfg(test)]
@@ -82,11 +105,24 @@ mod tests {
         }
         let way = trail.from(Vec3::new(2.0, 0.5, -3.0));
         let way = way.unwrap_or_default();
-        assert!((8..20).contains(&way.len()), "{way:?}");
+        assert!((4..8).contains(&way.len()), "{way:?}");
         assert!(way.iter().all(|p| p.x < 1.0 && p.z <= 40.0), "{way:?}");
         assert!(way.last().is_some_and(|p| p.z > 34.0));
         assert_eq!(trail.from(Vec3::new(0.0, 0.0, 80.0)), None);
         assert_eq!(trail.from(Vec3::new(50.0, 12.0, 0.0)), None);
+    }
+
+    #[test]
+    fn a_wobble_is_not_a_corner() {
+        let mut trail = Trail::default();
+        for i in 0..80 {
+            let aside = if i % 4 < 2 { 0.5 } else { -0.5 };
+            trail.drop_at(Vec3::new(i as f32 * 2.6, 0.0, aside), true);
+        }
+        let way = trail.from(east(10.0)).unwrap_or_default();
+        assert!(way.len() > 20);
+        let inner = &way[2..way.len() - 2];
+        assert!(inner.iter().all(|p| p.z.abs() < 0.3), "{way:?}");
     }
 
     #[test]

@@ -1,7 +1,8 @@
 # Headless test of the police: nobody comes with the setting off; whoever is called
 # comes from out of sight, pulls the player over and hands over a ticket that never
-# takes more than half the money; whoever gets away earns respect; and a patrol in
-# the traffic minds being met on the wrong side of the road.
+# takes more than half the money; whoever gets away earns respect; a street is
+# closed ahead of whoever is wanted enough, out of their sight; and a patrol in the
+# traffic minds being met on the wrong side of the road.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/police.gd -- map=<folder>
 # The folder is as in tests/city.gd.
 extends SceneTree
@@ -11,7 +12,7 @@ const GameSettings := preload("res://shared/settings/game_settings.gd")
 const CITY := "res://world/paulista.tscn"
 const FILE := "user://police_test.toml"
 const SETTINGS := "user://police_test_settings.cfg"
-const CARS := 5
+const CARS := 10
 const CAUGHT_IN_S := 70.0
 const ESCAPED_IN_S := 90.0
 const GONE_IN_S := 70.0
@@ -25,6 +26,11 @@ const HEAD_ON_M := 55.0
 const HEAD_ON_MPS := 13.0
 ## Room for a car at either end of that stretch, m.
 const ROOM_M := 6.0
+## A street has to be closed within this time, s, by cars that stand across it, as
+## a cosine, no nearer than this, m.
+const CLOSED_IN_S := 40.0
+const ACROSS := 0.45
+const CLOSED_FROM_M := 70.0
 ## Jobs on the pager to look for a far place in.
 const JOBS := 4
 
@@ -75,6 +81,7 @@ func _run() -> void:
 	await _check_ticket()
 	await _check_jail()
 	await _check_escape()
+	await _check_closed()
 	await _check_patrol()
 	await _check_radio()
 	_finish()
@@ -169,6 +176,48 @@ func _check_escape() -> void:
 	var won: int = int((_life.call("status") as Dictionary)["respect"]) - before
 	_expect(won > 0, "getting away should earn respect, not %d" % won)
 	_expect(not bool(_patrol.call("is_after_player")), "free again, but still wanted")
+
+
+# Driving on along a street, wanted at a high level.
+func _check_closed() -> void:
+	_news.clear()
+	_city.call("restart")
+	await _steps(60)
+	var at := _car.global_position
+	var ahead := -_car.global_basis.z
+	var street: String = _world.call("street_at", Vector2(at.x, at.z))
+	var way: PackedVector3Array = _world.call("route_along", street, at, ahead)
+	_expect(bool(_car.call("race_route", way, 0.8, 1.0)), "no way along %s" % street)
+	_police.call("call_out", "racing")
+	_police.call("raise_to", 4)
+	var far := INF
+	var closed := false
+	for _i in int(CLOSED_IN_S * 120.0):
+		await physics_frame
+		if "closed" in _news:
+			closed = true
+			break
+		if "caught" in _news:
+			break
+	_expect(closed, "no street was closed: %s" % [_news])
+	if closed:
+		var ends: PackedVector2Array = _status("closed")
+		_expect(ends.size() == 2, "the map shows %d ends of a closed street" % ends.size())
+		var line := (ends[1] - ends[0]).normalized()
+		var across := 0
+		for unit: Dictionary in _police.call("roster"):
+			if unit["duty"] != "Blocking":
+				continue
+			across += 1
+			var car: Node3D = unit["car"]
+			var nose := Vector2(-car.global_basis.z.x, -car.global_basis.z.z)
+			_expect(absf(nose.dot(line)) > ACROSS, "a car is not across the street")
+			far = minf(far, car.global_position.distance_to(_car.global_position))
+		_expect(across > 0 and far > CLOSED_FROM_M, "%d cars, %.0f m away" % [across, far])
+		print("  a street closed by %d, %.0f m ahead" % [across, far])
+	_car.call("stop_autopilot")
+	_patrol.call("reset")
+	_expect((_police.call("roster") as Array).is_empty(), "somebody is still across the street")
 
 
 func _check_patrol() -> void:
@@ -303,5 +352,5 @@ func _finish() -> void:
 	for failure in _failures:
 		printerr("FAIL: ", failure)
 	if _failures.is_empty():
-		print("OK: they come when called, write tickets, lose who hides and mind their streets")
+		print("OK: they come when called, close streets, write tickets and lose who hides")
 	quit(0 if _failures.is_empty() else 1)

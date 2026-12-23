@@ -613,6 +613,22 @@ impl DcTraffic {
         })
     }
 
+    /// Sends away the traffic within `room` metres of `at`. For where nobody
+    /// looks: the cars are simply gone.
+    pub fn clear_street(&mut self, at: Vector3, room: f32) {
+        let Some(streets) = &self.streets else {
+            return;
+        };
+        let near = streets
+            .traffic
+            .cars()
+            .filter(|car| vector(car.pose.middle()).distance_to(at) < room);
+        let ids: Vec<u32> = near.map(|car| car.id).collect();
+        for id in ids {
+            self.take_out(id);
+        }
+    }
+
     /// The patrol leaves the traffic: from here on it is a `DcCar`.
     pub fn take_out(&mut self, id: u32) {
         let key = if Self::is_post(id) {

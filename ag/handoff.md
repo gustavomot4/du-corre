@@ -11,6 +11,15 @@
 
 ## Última sessão
 
+- **Claude · Polícia que cerca, 23/12 (madrugada).** O dono achou a fuga fácil, aprovou por enquanto tudo o que esperava revisão (D-091) e pediu para o mapa crescer.
+  - **Cerco (D-089):** até 10 viaturas, cinco delas da tática. Papéis em volta do jogador, batida para rodar o carro, rua fechada adiante e saídas vigiadas. A tabela de dificuldade está em [squad.rs](../game/crates/dc-police/src/squad.rs).
+  - **Vista grossa (D-090):** ele testou, gostou, e pediu que correr não chamasse a polícia. Velocidade, derrapagem e farol vermelho sozinhos não começam mais perseguição.
+  - **Corrigido no caminho:** com o jogador parado em certas ruas, nenhuma viatura chegava, porque o jogo tentava sempre os mesmos lugares de saída.
+  - **Testes:** os de Rust, os doze do Godot e os seis da cidade no mapa inventado e na Paulista real. O da polícia agora confere a rua fechada.
+  - **Custo, ensaio curto em 1080p, noite com chuva:** de 110 a 144 quadros por segundo sem polícia e de 60 a 77 com 9 ou 10 viaturas, com quedas a 36 nas batidas de várias ao mesmo tempo. Em duas rodadas a placa de vídeo respondeu bem mais devagar com a cena igual, sem causa confirmada, e a média caiu a 28. Os números servem só de guia. A medição de verdade fica para o próximo marco (D-041).
+  - **Referências (D-042):** nenhum projeto do catálogo tem perseguição em rua com trânsito. Desenho próprio, nenhum código copiado.
+  - **Limites:** nos ensaios, o piloto automático quase sempre foi preso em 25 a 60 s do nível 2 em diante. Ele não foge como uma pessoa, então falta o dono dizer se passou do ponto. Rodar o carro de vez aconteceu em poucas das batidas. As outras só tiram do rumo.
+
 - **Claude · A lista do dono para a Paulista e a Augusta, e a trilha sonora, 23/12.** O dono dirigiu, mandou uma lista de melhorias e pediu a trilha na frente da fila. Assumi também o que o Antigravity tinha começado na trilha.
   - **Trilha (D-078 a D-080):** 28 músicas em texto, com instrumentos em Rust e recortes de voz na batida, sem letra cantada. O tema do menu é o do Antigravity, estendido, com a voz dizendo "du corre". Catorze batidas de baile sem voz tocam nos bares e ficam prontas para as corridas de baile. A gravação do meme "sexta-feira" não entrou, por falta de autorização. No lugar há uma vinheta própria.
   - **Trânsito (D-082 e D-084):** cada cruzamento com o seu tempo e onda verde nas avenidas, quatro jeitos de dirigir, ônibus no ponto, carro que estaciona e sai, vagas conforme o bairro e a hora.

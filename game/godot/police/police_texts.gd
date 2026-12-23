@@ -11,9 +11,9 @@ const HOLD_ON := "SEGURA AÍ"
 ## By level: how bad it is, and what being caught costs now (dc_career::law).
 const LEVELS := [
 	["OS HOME TE VIRAM", "DÁ MULTA"],
-	["CHAMARAM REFORÇO", "MULTA E PONTO"],
+	["TÃO FECHANDO RUA", "MULTA E PONTO"],
 	["VEM DE TODO LADO", "LEVAM A CARGA"],
-	["A CIDADE TODA ATRÁS", "DÁ CADEIA"],
+	["A TÁTICA CHEGOU", "DÁ CADEIA"],
 	["NÃO TEM MAIS CONVERSA", "CADEIA EM DOBRO"],
 ]
 const CARS := "VIATURAS"
@@ -21,6 +21,7 @@ const CAR := "VIATURA"
 const SECONDS := "%d S"
 const TO_GO := "PRA SUMIR"
 const SPOTTED := "OUTRA VIATURA TE VIU E CAIU NO RÁDIO"
+const CLOSED := "FECHARAM A RUA NA FRENTE"
 const PULLING_OVER := "ACELERA OU ENCOSTA"
 const DOOR := "RENDIDO"
 const GAP := "SUMIÇO"

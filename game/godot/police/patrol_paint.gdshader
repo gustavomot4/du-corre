@@ -9,6 +9,8 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform vec4 base_color : source_color;
 uniform float wetness;
 uniform float dirt;
+// The tactical cars: graphite where the others are white and black for navy.
+uniform float tactical = 0.0;
 uniform sampler2D stencil : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_black;
 
 varying vec3 panel;
@@ -29,6 +31,9 @@ float grain(vec2 cell) {
 void fragment() {
 	vec3 n = normalize(sheet);
 	vec3 color = patrol_paint(panel, n, stencil);
+	float amber = smoothstep(0.1, 0.3, color.r - color.b);
+	vec3 dark = mix(vec3(0.006, 0.007, 0.009), vec3(0.115, 0.122, 0.13), smoothstep(0.08, 0.6, color.b));
+	color = mix(color, mix(dark, color, amber), tactical);
 	float rough = 0.27 - 0.07 * wetness;
 	float metal = 0.22;
 	float coat = 0.9;

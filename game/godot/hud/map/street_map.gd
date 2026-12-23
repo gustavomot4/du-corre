@@ -29,6 +29,8 @@ const RING_M := 6.0
 const RING_STEPS := 48
 const GATE_M := 13.0
 const ESCAPE_WIDTH_M := 7.0
+## A closed street: how thick its bar is and how far it sticks out, m.
+const BAR_M := Vector2(7.0, 3.0)
 ## The name shows while the car is on the street or just beside it.
 const NAME_REACH_M := 5.0
 
@@ -60,6 +62,9 @@ var _ring_radius := 0.0
 var _escape: MeshInstance2D
 var _gates: MeshInstance2D
 var _watched: MeshInstance2D
+## Streets they closed with cars.
+var _closed: MeshInstance2D
+var _shown_bars := PackedVector2Array()
 var _shown_ways := [PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
 var _alarm: Control
 var _alarmed := false
@@ -93,7 +98,9 @@ func setup(id: String, streets: Array, blocks: Array, raise: float) -> void:
 	_rounds.clear()
 	_ring_radius = 0.0
 	_shown_ways = [PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
+	_shown_bars.clear()
 	# The last one added lies at the bottom.
+	_closed = _add_mark(Vao.DANGER)
 	_watched = _add_mark(Vao.DANGER)
 	_gates = _add_mark(Vao.FREE)
 	_escape = _add_mark(Vao.FREE)
@@ -139,6 +146,12 @@ func show_police(cars: Array, status: Dictionary) -> void:
 		_escape.visible = way.size() > 1
 		if _escape.visible:
 			_escape.mesh = StreetMesh.build_way(way, ESCAPE_WIDTH_M, 0.1)
+	var bars: PackedVector2Array = status.get("closed", none)
+	if bars != _shown_bars:
+		_shown_bars = bars.duplicate()
+		_closed.visible = not bars.is_empty()
+		if _closed.visible:
+			_closed.mesh = StreetMesh.build_bars(bars, BAR_M.x, BAR_M.y)
 	for i in 2:
 		var gates: PackedVector2Array = status.get("gates" if i == 0 else "watched", none)
 		var mark := _gates if i == 0 else _watched
@@ -208,7 +221,7 @@ func follow(car: Node3D) -> void:
 	var yaw := atan2(-ahead.x, -ahead.z)
 	_material.set_shader_parameter("car", at)
 	_material.set_shader_parameter("yaw", yaw)
-	for piece: MeshInstance2D in [_way, _ring, _area, _escape, _gates, _watched]:
+	for piece: MeshInstance2D in [_way, _ring, _area, _escape, _gates, _watched, _closed]:
 		if piece.visible:
 			var material := piece.material as ShaderMaterial
 			material.set_shader_parameter("car", at)

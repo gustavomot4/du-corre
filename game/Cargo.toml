@@ -43,6 +43,10 @@ opt-level = 3
 [profile.dev.package.dc-bridge]
 opt-level = 2
 
+# Ten patrol cars at once, each feeling its way at every step.
+[profile.dev.package.dc-police]
+opt-level = 3
+
 # Finding jobs works out dozens of drives across the map at once.
 [profile.dev.package.dc-world]
 opt-level = 3

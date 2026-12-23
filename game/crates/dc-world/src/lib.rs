@@ -5,6 +5,7 @@
 //! World frame: metres, X east, Y up, Z south (so -Z is north), origin at the
 //! manifest's latitude and longitude, Y zero at its base altitude.
 
+mod ahead;
 pub mod block;
 mod codec;
 pub mod lamps;
@@ -18,6 +19,7 @@ pub mod signals;
 pub mod streets;
 pub mod walks;
 
+pub use ahead::Chokepoint;
 pub use block::{
     BLOCK_SIZE_M, Block, BlockId, Collider, Loose, Mesh, Post, Prop, PropKind, Surface,
 };

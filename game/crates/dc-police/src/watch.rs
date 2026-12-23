@@ -1,24 +1,29 @@
 //! What a patrol makes of what it sees. Suspicion grows with every offence and
 //! fades when the player behaves, so slowing down in time is always a way out.
+//! This is a game about driving fast: going fast, sliding and red lights alone
+//! only make them look. It takes somebody hurt by it to reach for the siren.
 
 use crate::offence::{Offence, Tally};
 
 /// Over the limit by this much nobody bothers, as a ratio.
-const TOLERATED: f32 = 1.5;
+const TOLERATED: f32 = 1.8;
 /// Suspicion per second for each time over the limit, and at most.
 const SPEEDING_PER_S: f32 = 1.1;
 const SPEEDING_MOST: f32 = 1.2;
-const WRONG_WAY_PER_S: f32 = 0.35;
+const WRONG_WAY_PER_S: f32 = 0.22;
 /// Creeping the wrong way out of a garage is fine, m/s.
 const WRONG_WAY_MPS: f32 = 6.0;
 const RECKLESS_PER_S: f32 = 0.5;
 /// Tyres rubbing slower than this are only a brisk corner, m/s.
 const SLIDE_MPS: f32 = 3.5;
-const RED_LIGHT: f32 = 0.6;
+const RED_LIGHT: f32 = 0.35;
 /// For a crash: at the lightest and per m/s it took.
-const CRASH: f32 = 0.12;
-const CRASH_PER_MPS: f32 = 0.09;
+const CRASH: f32 = 0.1;
+const CRASH_PER_MPS: f32 = 0.07;
 const LIGHTEST_CRASH_MPS: f32 = 1.0;
+/// What is only driving, and how far all of it together can get.
+const ONLY_DRIVING: [Offence; 3] = [Offence::Speeding, Offence::Reckless, Offence::RedLight];
+const OVERLOOKED: f32 = 0.6;
 /// Good behaviour takes this much away each second.
 const FORGET_PER_S: f32 = 0.14;
 /// Full attention up to here, m, fading to little at the second distance.
@@ -86,6 +91,17 @@ impl Watch {
             let share = if total > 0.0 { left / total } else { 0.0 };
             for part in &mut self.by {
                 *part *= share;
+            }
+        }
+    }
+
+    /// Nobody starts a chase only because somebody drives fast. During one it all
+    /// goes on the ticket.
+    pub fn overlook(&mut self) {
+        let driving: f32 = ONLY_DRIVING.iter().map(|o| self.by[o.index()]).sum();
+        if driving > OVERLOOKED {
+            for offence in ONLY_DRIVING {
+                self.by[offence.index()] *= OVERLOOKED / driving;
             }
         }
     }
@@ -165,27 +181,44 @@ mod tests {
                 return tick as f32 * DT;
             }
             watch.look(doings, Some(away), DT);
+            watch.overlook();
         }
         f32::INFINITY
     }
 
     #[test]
-    fn a_little_over_the_limit_is_nobodys_business() {
-        assert_eq!(patience(&driving(80.0), 10.0), f32::INFINITY);
-        let (fast, mad) = (
-            patience(&driving(110.0), 10.0),
-            patience(&driving(150.0), 10.0),
+    fn only_driving_fast_is_nobodys_business() {
+        let mut watch = Watch::default();
+        watch.look(&driving(95.0), Some(10.0), DT);
+        assert_eq!(watch.suspicion(), 0.0);
+        let wild = Doings {
+            slide_mps: 8.0,
+            ran_light: true,
+            ..driving(180.0)
+        };
+        assert_eq!(patience(&wild, 10.0), f32::INFINITY);
+    }
+
+    #[test]
+    fn fast_and_against_the_traffic_is_too_much() {
+        let against = |kmh: f32| Doings {
+            wrong_way: true,
+            ..driving(kmh)
+        };
+        let (slow, fast) = (
+            patience(&against(50.0), 10.0),
+            patience(&against(130.0), 10.0),
         );
-        assert!((1.0..3.5).contains(&fast), "{fast}");
-        assert!(mad < fast, "{mad} {fast}");
-        assert!(patience(&driving(110.0), 90.0) > fast * 2.0);
+        assert!((3.5..6.0).contains(&slow), "{slow}");
+        assert!((1.0..3.0).contains(&fast), "{fast}");
+        assert!(patience(&against(130.0), 90.0) > fast * 2.0);
     }
 
     #[test]
     fn slowing_down_in_time_makes_them_forget() {
         let mut watch = Watch::default();
         for _ in 0..30 {
-            watch.look(&driving(110.0), Some(10.0), DT);
+            watch.look(&driving(130.0), Some(10.0), DT);
         }
         let worried = watch.suspicion();
         assert!((0.3..1.0).contains(&worried), "{worried}");
@@ -223,12 +256,19 @@ mod tests {
             ran_light: true,
             ..driving(40.0)
         };
+        // A scratch after it is still nothing, a real crash is not.
         watch.look(&light, Some(15.0), DT);
         assert!(watch.suspicion() < 1.0);
         let crash = Doings {
-            crashed_mps: 4.0,
+            crashed_mps: 8.0,
             ..driving(40.0)
         };
+        let scratch = Doings {
+            crashed_mps: 1.5,
+            ..crash
+        };
+        watch.look(&scratch, Some(15.0), DT);
+        assert!(watch.suspicion() < 1.0);
         watch.look(&crash, Some(15.0), DT);
         assert_eq!(watch.suspicion(), 1.0);
         let mut tally = Tally::default();

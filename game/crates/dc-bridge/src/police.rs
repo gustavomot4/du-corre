@@ -3,17 +3,22 @@
 //! Patrols are ordinary traffic until one of them has seen enough. Then it
 //! becomes a `DcCar` with a `Chaser` at the wheel, and calls the others on the
 //! radio: every patrol the player goes past from then on joins in, those nearby
-//! are sent, and more come from streets the player is not looking at. This node casts the rays that tell who sees whom
-//! and what is in the way, works out the ways through the streets and tells the
-//! scene what happened; the scene owns the cars, the lights and the words.
+//! are sent, and more come from streets the player is not looking at. Others
+//! close a street further on, or stand by the ways out of a search. This node
+//! casts the rays that tell who sees whom and what is in the way, works out the
+//! ways through the streets and tells the scene what happened; the scene owns the
+//! cars, the lights and the words.
 
 use dc_core::frame::Vec3;
 use dc_police::{
-    Cordon, Doings, FEELER_RAD, FEELERS, News, Offence, Phase, Posts, Pursuit, Quarry, Role, Scene,
-    Trail, way_to,
+    Barrier, Cordon, Doings, FEELER_RAD, FEELERS, Force, Hunter, News, Offence, Phase, Posts,
+    Pursuit, Quarry, Role, Scene, Trail, share_out, way_to,
 };
+use dc_world::Chokepoint;
 use godot::classes::node::ProcessMode;
-use godot::classes::{INode3D, Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
+use godot::classes::{
+    INode3D, Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, RigidBody3D,
+};
 use godot::prelude::*;
 
 use crate::car::{DcCar, to_core, to_godot};
@@ -22,7 +27,7 @@ use crate::world::DcWorld;
 
 /// Physics steps between two looks around, two rounds of feelers and two plans.
 const LOOK_TICKS: u32 = 6;
-const FEEL_TICKS: u32 = 3;
+const FEEL_TICKS: u32 = 4;
 const PLAN_TICKS: u32 = 48;
 /// How far a patrol notices the player, and a car that is after them, m.
 const PATROL_SEES_M: f32 = 95.0;
@@ -38,7 +43,7 @@ const SHOWN_M: f32 = 330.0;
 /// How often the way out of a search is worked out again, s.
 const WAY_OUT_S: f32 = 1.5;
 /// With the player in sight this near, it goes straight for them, m.
-const DIRECT_M: f32 = 55.0;
+const DIRECT_M: f32 = 80.0;
 const AT_THE_DOOR_M: f32 = 9.0;
 /// Ground is solid up to about 260 m from the player: further back than this a
 /// car has lost them, m, sooner if it also sees nothing.
@@ -50,22 +55,56 @@ const FELL_BACK_M: f32 = 25.0;
 const WEDGED_S: f32 = 4.0;
 const WEDGED_MPS: f32 = 1.5;
 const WEDGED_M: f32 = 25.0;
-/// Between two cars that join, s; the first after a call comes sooner.
-const BACKUP_S: f32 = 5.0;
+/// Until the first car after a call joins, s.
 const FIRST_S: f32 = 0.8;
 const BACKUP_MPS: f32 = 13.0;
+/// No police this close to the player, m: time for one from behind.
+const ON_THEIR_OWN_M: f32 = 75.0;
 /// From behind it comes in this much faster than the player, m/s.
 const CLOSING_MPS: f32 = 4.0;
 /// Places tried for a car to come from, each time, and how many of those may
 /// have no way to the player.
 const TRIES: usize = 50;
 const TOO_LONG: usize = 4;
+const MOST_PASSED_OVER: usize = 48;
 /// No other car this close to where it comes in, m.
 const ROOM_M: f32 = 8.0;
 /// A place at least this far away may be in plain sight, m.
 const TOO_FAR_TO_TELL_M: f32 = 165.0;
 /// Longest way through the streets worth driving, m.
 const WAY_M: f32 = 900.0;
+/// A street is closed this many metres of driving ahead of the player, at least
+/// this many seconds away and no closer than this in a straight line, m. While
+/// the player crawls, m/s, nobody knows which one to close.
+const CLOSE_M: (f32, f32) = (95.0, 245.0);
+const CLOSE_S: f32 = 4.5;
+const CLOSE_AWAY_M: (f32, f32) = (85.0, 235.0);
+const CRAWLING_MPS: f32 = 6.0;
+/// The best place is this many metres of driving ahead.
+const CLOSE_BEST_M: f32 = 170.0;
+/// Two closed streets are at least this far apart, m.
+const CLOSED_APART_M: f32 = 70.0;
+/// Places looked at each time, and until the next try when none will do, s.
+const CLOSE_TRIES: usize = 24;
+const CLOSE_AGAIN_S: f32 = 1.5;
+/// The first one comes this long after there are enough of them, s.
+const FIRST_CLOSED_S: f32 = 7.0;
+/// Traffic this close to where the cars go is taken off the street, m.
+const CLEARED_M: f32 = 9.0;
+/// The player is past it, m, or went somewhere else: this much further than it
+/// once was, or too long ago, s, and not near, m.
+const PAST_M: f32 = 7.0;
+const AVOIDED_M: f32 = 45.0;
+const STALE_S: f32 = 30.0;
+const STALE_M: f32 = 120.0;
+/// Pushed this far, m, a car no longer closes anything.
+const PUSHED_M: f32 = 2.2;
+/// The edge of a search that is watched, m from its middle, and seconds between
+/// one car and the next.
+const GATES_M: f32 = 165.0;
+const GATE_EVERY_S: f32 = 3.0;
+/// No closer to the player than this, m.
+const GATE_AWAY_M: f32 = 70.0;
 /// Once it is over they drive off at this speed, m/s, and are gone when nobody
 /// looks, beyond this distance, m, or after this long, s.
 const HOME_MPS: f32 = 12.0;
@@ -88,12 +127,16 @@ enum Duty {
     /// Parked out of the world.
     Off,
     Chasing,
+    /// Across a street, waiting for the player.
+    Blocking,
     /// It is over; on its way out of the picture.
     Leaving,
 }
 
 struct Unit {
     car: Gd<DcCar>,
+    /// A stronger one, kept for the higher levels.
+    strong: bool,
     duty: Duty,
     sees: bool,
     gap_m: f32,
@@ -107,6 +150,23 @@ struct Unit {
     unseen_s: f32,
     wedged_s: f32,
     leaving_s: f32,
+}
+
+impl Unit {
+    /// With the siren on, moving or not.
+    fn is_after_the_player(&self) -> bool {
+        matches!(self.duty, Duty::Chasing | Duty::Blocking)
+    }
+}
+
+/// A street they closed, and the cars across it.
+struct Closed {
+    barrier: Barrier,
+    units: Vec<usize>,
+    /// On the edge of a search, not in front of the player.
+    gate: bool,
+    age_s: f32,
+    closest_m: f32,
 }
 
 /// The police of the city.
@@ -132,8 +192,13 @@ pub struct DcPolice {
     nose_was: Option<Vector3>,
     crashed_mps: f32,
     velocity: Vector3,
-    /// Until the next car joins, s.
+    /// Until the next car joins, s, and how many of the best places to come from
+    /// were of no use the last times.
     backup_s: f32,
+    passed_over: usize,
+    closed: Vec<Closed>,
+    /// Until the next street is closed, or the next way out watched, s.
+    close_s: f32,
     /// The best way out of the search and where the streets leave it, free or
     /// watched; and until they are looked at again, s.
     way_out: Vec<Vec3>,
@@ -168,7 +233,8 @@ impl INode3D for DcPolice {
 #[godot_api]
 impl DcPolice {
     /// `what` is "started", "raised", "spotted" (another patrol saw the player
-    /// go by and joins), "lost", "seen", "escaped" or "caught".
+    /// go by and joins), "closed" (a street further on), "lost", "seen", "escaped"
+    /// or "caught".
     #[signal]
     fn news(what: GString, level: i64);
 
@@ -191,11 +257,13 @@ impl DcPolice {
         self.player = Some(player);
     }
 
-    /// One more car for the force. It waits out of the world until needed.
+    /// One more car for the force. It waits out of the world until needed, and a
+    /// `strong` one until things get serious.
     #[func]
-    fn enlist(&mut self, car: Gd<DcCar>) {
+    fn enlist(&mut self, car: Gd<DcCar>, strong: bool) {
         let mut unit = Unit {
             car,
+            strong,
             duty: Duty::Off,
             sees: false,
             gap_m: f32::INFINITY,
@@ -243,6 +311,7 @@ impl DcPolice {
     fn reset(&mut self) {
         self.pursuit.reset();
         self.trail.clear();
+        self.closed.clear();
         self.nose_was = None;
         for index in 0..self.units.len() {
             self.retire(index);
@@ -250,13 +319,15 @@ impl DcPolice {
     }
 
     /// `{phase, level, suspicion, reason, door, search, search_s, center,
-    /// radius, units, unit_ways, rounds, round_ways, way_out, gates, watched}`.
+    /// radius, units, unit_ways, rounds, round_ways, way_out, gates, watched,
+    /// closed}`.
     /// `phase` is "calm", "chase" or "search"; `suspicion`,
     /// `door` (being pulled over) and `search` (time left to get away) go from 0
     /// to 1. `units` holds the cars with the siren on and `rounds` the patrols
     /// nearby that are not after the player: x and z, m, and where each heads.
     /// During a search `way_out` leads out of it, `gates` are the streets that
-    /// leave the circle and `watched` those with police by them.
+    /// leave the circle and `watched` those with police by them. `closed` has both
+    /// ends of each line of cars across a street, one pair after the other.
     #[func]
     fn status(&self) -> VarDictionary {
         let pursuit = &self.pursuit;
@@ -265,7 +336,7 @@ impl DcPolice {
             Phase::Chase => "chase",
             Phase::Search => "search",
         };
-        let chasing = self.units.iter().filter(|u| u.duty == Duty::Chasing);
+        let chasing = self.units.iter().filter(|u| u.is_after_the_player());
         let (units, unit_ways) = seen_from_above(chasing.map(|u| u.car.get_global_transform()));
         let rounds = self.rounds(SHOWN_M).into_iter().map(|(_, at, _)| at);
         let (rounds, round_ways) = seen_from_above(rounds);
@@ -275,6 +346,8 @@ impl DcPolice {
             gates.map(|g| flat(g.0)).collect()
         };
         let (free, watched) = (gates(true), gates(false));
+        let ends = self.closed.iter().flat_map(|c| c.barrier.ends());
+        let closed: PackedVector2Array = ends.map(flat).collect();
         vdict! {
             "phase" => phase,
             "level" => i64::from(pursuit.level()),
@@ -292,7 +365,37 @@ impl DcPolice {
             "way_out" => &way_out,
             "gates" => &free,
             "watched" => &watched,
+            "closed" => &closed,
         }
+    }
+
+    /// For tests: straight to a level, once they are after the player.
+    #[func]
+    fn raise_to(&mut self, level: i64) {
+        self.pursuit
+            .raise_to(u8::try_from(level.clamp(1, 9)).unwrap_or(1));
+    }
+
+    /// For tests: what each car in the streets is doing, `{car, duty, role,
+    /// pushes}`.
+    #[func]
+    fn roster(&self) -> Array<VarDictionary> {
+        let out = self.units.iter().filter(|u| u.duty != Duty::Off);
+        out.map(|unit| {
+            let mut car = unit.car.clone();
+            let mut driven = car.bind_mut();
+            let (role, pushes) = driven.chaser().map_or((String::new(), 0), |c| {
+                (format!("{:?}", c.role()), c.pushes())
+            });
+            drop(driven);
+            vdict! {
+                "car" => &unit.car,
+                "duty" => format!("{:?}", unit.duty),
+                "role" => role,
+                "pushes" => i64::from(pushes),
+            }
+        })
+        .collect()
     }
 
     /// What the player is charged with, dearest first: `{offence, times,
@@ -369,7 +472,7 @@ impl DcPolice {
         else {
             return;
         };
-        let chasing = self.units.iter().filter(|u| u.duty == Duty::Chasing);
+        let chasing = self.units.iter().filter(|u| u.is_after_the_player());
         let police: Vec<Vec3> = chasing
             .map(|u| u.car.get_global_position())
             .chain(rounds.iter().map(|r| r.1.origin))
@@ -423,7 +526,7 @@ impl DcPolice {
                 unit.unseen_s + passed_s
             };
         }
-        let chasing = || self.units.iter().filter(|u| u.duty == Duty::Chasing);
+        let chasing = || self.units.iter().filter(|u| u.is_after_the_player());
         let nearest = |gaps: &mut dyn Iterator<Item = f32>| gaps.min_by(f32::total_cmp);
         let mut watching = witnesses
             .iter()
@@ -452,7 +555,12 @@ impl DcPolice {
         }
         let news = self.pursuit.update(&scene, passed_s);
         if news == Some(News::Started) {
-            self.backup_s = BACKUP_S;
+            self.backup_s = Force::at(1).backup_s;
+            self.close_s = FIRST_CLOSED_S;
+        }
+        if matches!(news, Some(News::LostSight | News::SeenAgain)) {
+            // Everything they had closed was for where the player was going.
+            self.close_s = CLOSE_AGAIN_S;
         }
         if self.pursuit.phase() == Phase::Chase {
             // Whoever saw it comes along, and so does who was hit: by now they
@@ -479,6 +587,7 @@ impl DcPolice {
             }
         }
         self.manage(passed_s);
+        self.close_streets(passed_s);
         self.look_for_a_way_out(passed_s);
         if let Some(news) = news {
             self.tell(news);
@@ -577,9 +686,22 @@ impl DcPolice {
             .count()
     }
 
-    /// How many the radio sends; those who see the player come on their own.
-    fn wanted_units(&self) -> usize {
-        usize::from(self.pursuit.level())
+    /// What the level puts in the streets; those who see the player come on their
+    /// own.
+    fn force(&self) -> Force {
+        Force::at(self.pursuit.level())
+    }
+
+    /// A car that can be sent: a strong one first when things are serious. One
+    /// that was leaving is still a car less than none.
+    fn spare(&self) -> Option<usize> {
+        let serious = self.pursuit.level() > 2;
+        let ready = |i: &usize| self.units[*i].car.bind().is_ready();
+        [Duty::Off, Duty::Leaving].into_iter().find_map(|duty| {
+            let free = (0..self.units.len()).filter(|&i| self.units[i].duty == duty);
+            free.filter(ready)
+                .min_by_key(|&i| self.units[i].strong != serious)
+        })
     }
 
     fn tell(&mut self, news: News) {
@@ -597,22 +719,24 @@ impl DcPolice {
 
     /// A car comes in at `place`, instead of the patrol `id` if there is one.
     fn join(&mut self, place: Transform3D, speed: f32, id: Option<u32>) -> bool {
-        // One that was leaving is still a car less than none.
-        let free = [Duty::Off, Duty::Leaving].into_iter().find_map(|duty| {
-            self.units
-                .iter()
-                .position(|u| u.duty == duty && u.car.bind().is_ready())
-        });
-        let (Some(index), Some(mut traffic)) = (free, self.traffic.clone()) else {
+        let Some(index) = self.spare() else {
             return false;
         };
-        if let Some(id) = id {
+        if let (Some(id), Some(traffic)) = (id, &mut self.traffic) {
             traffic.bind_mut().take_out(id);
         }
+        let returning = self.units[index].duty == Duty::Leaving && id.is_none();
+        let launch = (!returning).then_some((place, speed));
+        self.bring_in(index, Duty::Chasing, launch);
+        true
+    }
+
+    /// Turns the siren of a car on, wherever it is or put where `launch` says,
+    /// going that fast.
+    fn bring_in(&mut self, index: usize, duty: Duty, launch: Option<(Transform3D, f32)>) {
         let (level, grip) = (self.pursuit.level(), self.grip);
         let unit = &mut self.units[index];
-        let returning = unit.duty == Duty::Leaving && id.is_none();
-        unit.duty = Duty::Chasing;
+        unit.duty = duty;
         unit.corners = 0;
         (unit.unseen_s, unit.wedged_s) = (0.0, 0.0);
         (unit.gap_m, unit.closest_m) = (0.0, f32::INFINITY);
@@ -624,7 +748,7 @@ impl DcPolice {
         car.set_collision_mask(GROUND_LAYER | CARS_LAYER);
         {
             let mut driven = car.bind_mut();
-            if !returning {
+            if let Some((place, speed)) = launch {
                 driven.launch(place, speed);
             }
             if let Some(chaser) = driven.chaser() {
@@ -633,9 +757,10 @@ impl DcPolice {
             }
             unit.crashed_mps = driven.crashed_mps();
         }
-        traffic.bind_mut().make_way_for(car.clone().upcast());
+        if let Some(traffic) = &mut self.traffic {
+            traffic.bind_mut().make_way_for(car.clone().upcast());
+        }
         self.signals().joined().emit(&car);
-        true
     }
 
     /// Cars that fell behind leave, others come, and each gets its place.
@@ -644,7 +769,8 @@ impl DcPolice {
         for index in 0..self.units.len() {
             let unit = &mut self.units[index];
             match unit.duty {
-                Duty::Off => {}
+                // `close_streets` minds those across a street.
+                Duty::Off | Duty::Blocking => {}
                 Duty::Chasing => {
                     let (gap, at) = (unit.gap_m, unit.car.get_global_position());
                     let still = unit.car.get_linear_velocity().length() < WEDGED_MPS;
@@ -661,7 +787,7 @@ impl DcPolice {
                     if lost || (wedged && !self.is_in_picture(at)) {
                         self.retire(index);
                         // Outrunning one buys some time.
-                        self.backup_s = self.backup_s.max(BACKUP_S);
+                        self.backup_s = self.backup_s.max(self.force().backup_s);
                     }
                 }
                 Duty::Leaving => {
@@ -679,21 +805,273 @@ impl DcPolice {
             return;
         }
         self.backup_s -= passed_s;
-        if self.backup_s <= 0.0 && self.on_duty() < self.wanted_units() {
+        let force = self.force();
+        if self.backup_s <= 0.0 && self.on_duty() < force.chasing {
             let sent = self.send_patrol() || self.send_backup();
-            self.backup_s = if sent { BACKUP_S } else { 1.0 };
+            self.backup_s = if sent { force.backup_s } else { 1.0 };
         }
-        let mut order: Vec<usize> = (0..self.units.len())
-            .filter(|&i| self.units[i].duty == Duty::Chasing)
-            .collect();
-        order.sort_by(|a, b| self.units[*a].gap_m.total_cmp(&self.units[*b].gap_m));
-        for (index, role) in order.into_iter().zip(Role::ALL) {
-            let grip = self.grip;
+        self.share_places(level);
+    }
+
+    /// Each car after the player gets its place around them.
+    fn share_places(&mut self, level: u8) {
+        let Some(player) = &self.player else {
+            return;
+        };
+        let place = player.get_global_transform();
+        let velocity = player.get_linear_velocity();
+        let way = Vector3::new(velocity.x, 0.0, velocity.z);
+        let way = if way.length() > CRAWLING_MPS {
+            way.normalized()
+        } else {
+            -place.basis.col_c()
+        };
+        let right = way.cross(Vector3::UP);
+        let grip = self.grip;
+        let mut hunting = Vec::new();
+        let mut hunters = Vec::new();
+        for (index, unit) in self.units.iter_mut().enumerate() {
+            if unit.duty != Duty::Chasing {
+                continue;
+            }
+            let gap = unit.car.get_global_position() - place.origin;
+            let mut car = unit.car.clone();
+            let role = car.bind_mut().chaser().map_or(Role::Reserve, |c| c.role());
+            hunting.push(index);
+            hunters.push(Hunter {
+                ahead_m: gap.dot(way),
+                right_m: gap.dot(right),
+                role,
+            });
+        }
+        for (index, role) in hunting.into_iter().zip(share_out(&hunters, level)) {
             if let Some(chaser) = self.units[index].car.bind_mut().chaser() {
                 chaser.brace(level, grip);
                 chaser.take_role(role);
             }
         }
+    }
+
+    // --- closed streets ---
+
+    /// Opens the streets the player is done with, and closes others.
+    fn close_streets(&mut self, passed_s: f32) {
+        let phase = self.pursuit.phase();
+        let Some(player) = self.player.clone() else {
+            return;
+        };
+        if phase == Phase::Calm {
+            self.closed.clear();
+            return;
+        }
+        let at = player.get_global_position();
+        let mut index = 0;
+        while index < self.closed.len() {
+            let closed = &mut self.closed[index];
+            closed.age_s += passed_s;
+            let gap = to_godot(closed.barrier.at).distance_to(at);
+            closed.closest_m = closed.closest_m.min(gap);
+            let past =
+                !closed.gate && gap < STALE_M && closed.barrier.passed_m(to_core(at)) > PAST_M;
+            let found = closed.gate && phase == Phase::Chase;
+            let avoided = gap > closed.closest_m + AVOIDED_M;
+            let stale = closed.age_s > STALE_S && gap > STALE_M;
+            let posts = closed.units.iter().zip(&closed.barrier.cars);
+            let pushed = posts.into_iter().any(|(&unit, post)| {
+                let unit = &self.units[unit];
+                unit.duty != Duty::Blocking
+                    || unit
+                        .car
+                        .get_global_position()
+                        .distance_to(to_godot(post.at))
+                        > PUSHED_M
+            });
+            if past || pushed || found || gap > LOST_M || (!closed.gate && (avoided || stale)) {
+                self.open_street(index, gap > STALE_M);
+            } else {
+                index += 1;
+            }
+        }
+        self.close_s -= passed_s;
+        if self.close_s > 0.0 {
+            return;
+        }
+        let force = self.force();
+        let watched = self.closed.iter().filter(|c| c.gate).count();
+        self.close_s = CLOSE_AGAIN_S;
+        if phase == Phase::Search {
+            if watched < force.gates && self.watch_a_gate(at) {
+                self.close_s = GATE_EVERY_S;
+            }
+        } else if self.closed.len() - watched < force.barriers && self.close_ahead(&player, &force)
+        {
+            self.close_s = force.barrier_every_s;
+        }
+    }
+
+    /// Those who closed a street come after the player, or go away when they are
+    /// too far to be of use.
+    fn open_street(&mut self, index: usize, far: bool) {
+        let closed = self.closed.swap_remove(index);
+        for unit in closed.units {
+            if self.units[unit].duty != Duty::Blocking {
+                continue;
+            }
+            let at = self.units[unit].car.get_global_position();
+            if far && !self.is_in_picture(at) {
+                self.retire(unit);
+            } else {
+                self.units[unit].duty = Duty::Chasing;
+            }
+        }
+    }
+
+    /// Closes a street the player is likely to come through.
+    fn close_ahead(&mut self, player: &Gd<DcCar>, force: &Force) -> bool {
+        let velocity = player.get_linear_velocity();
+        let speed = velocity.x.hypot(velocity.z);
+        let spare = self.spares();
+        if speed < CRAWLING_MPS || spare == 0 {
+            return false;
+        }
+        let Some(world) = self.world.clone() else {
+            return false;
+        };
+        let at = player.get_global_position();
+        let reach = (CLOSE_M.0.max(speed * CLOSE_S), CLOSE_M.1);
+        let heading = [velocity.x / speed, velocity.z / speed];
+        let mut places = world
+            .bind()
+            .graph()
+            .chokepoints([at.x, at.z], heading, reach);
+        let cost = |c: &Chokepoint| (c.away_m - CLOSE_BEST_M).abs() * 0.5 + c.turns_m;
+        places.sort_by(|a, b| cost(a).total_cmp(&cost(b)));
+        let most = force.barrier_cars.min(spare);
+        let right = self.ticks & 64 == 0;
+        let found = places
+            .iter()
+            .take(CLOSE_TRIES)
+            .find_map(|place| self.can_close(place, at, most, force.gap, right));
+        let Some((barrier, grounds)) = found else {
+            return false;
+        };
+        self.close(barrier, &grounds, false);
+        let level = i64::from(self.pursuit.level());
+        self.signals().news().emit("closed", level);
+        true
+    }
+
+    /// Puts a car by a way out of the search that nobody watches yet.
+    fn watch_a_gate(&mut self, at: Vector3) -> bool {
+        let (Some(world), true) = (self.world.clone(), self.spares() > 0) else {
+            return false;
+        };
+        let taken = self.units.iter().filter(|u| u.is_after_the_player());
+        let police: Vec<Vec3> = taken
+            .map(|u| to_core(u.car.get_global_position()))
+            .collect();
+        let cordon = Cordon {
+            center: self.pursuit.last_known(),
+            radius_m: GATES_M,
+            police: &police,
+        };
+        let world = world.bind();
+        let graph = world.graph();
+        let mut gates = cordon.gates(graph);
+        gates.retain(|(gate, free)| *free && to_godot(*gate).distance_to(at) > GATE_AWAY_M);
+        // One side and then another, not one street after the next.
+        let first = (self.ticks / LOOK_TICKS) as usize;
+        let count = gates.len();
+        let places: Vec<Chokepoint> = (0..count.min(CLOSE_TRIES))
+            .filter_map(|i| {
+                let (gate, _) = gates[(first + i * 5) % count];
+                let (at, heading) = graph.nearest_road([gate.x, gate.z])?;
+                // One car in the middle, whatever the width.
+                Some(Chokepoint {
+                    at,
+                    heading,
+                    room_m: 5.0,
+                    away_m: 0.0,
+                    turns_m: 0.0,
+                })
+            })
+            .collect();
+        drop(world);
+        let found = places
+            .iter()
+            .find_map(|place| self.can_close(place, at, 1, false, true));
+        let Some((barrier, grounds)) = found else {
+            return false;
+        };
+        self.close(barrier, &grounds, true);
+        true
+    }
+
+    fn spares(&self) -> usize {
+        let ready = |u: &&Unit| matches!(u.duty, Duty::Off | Duty::Leaving);
+        self.units.iter().filter(ready).count()
+    }
+
+    /// The cars for a closed street and the ground under each, unless the player
+    /// would see them come out of nowhere.
+    fn can_close(
+        &self,
+        place: &Chokepoint,
+        player: Vector3,
+        most: usize,
+        gap: bool,
+        right: bool,
+    ) -> Option<(Barrier, Vec<Vector3>)> {
+        let mut space = self.space()?;
+        let skip = self.player.as_ref()?.get_rid();
+        let barrier = Barrier::across(place, most, gap, right);
+        let at = to_godot(barrier.at);
+        let away = at.distance_to(player);
+        let taken = self.closed.iter().map(|c| to_godot(c.barrier.at));
+        let mut chasing = self.units.iter().filter(|u| u.duty != Duty::Off);
+        if !(CLOSE_AWAY_M.0..CLOSE_AWAY_M.1).contains(&away)
+            || taken
+                .into_iter()
+                .any(|t| t.distance_to(at) < CLOSED_APART_M)
+            || chasing.any(|u| u.car.get_global_position().distance_to(at) < CLEARED_M * 2.0)
+        {
+            return None;
+        }
+        let shown = away < TOO_FAR_TO_TELL_M
+            && self.is_in_picture(at)
+            && sees(&mut space, at, player, skip);
+        if shown {
+            return None;
+        }
+        let grounds: Option<Vec<Vector3>> = barrier
+            .cars
+            .iter()
+            .map(|car| ground_below(&mut space, to_godot(car.at)))
+            .collect();
+        Some((barrier, grounds?))
+    }
+
+    fn close(&mut self, barrier: Barrier, grounds: &[Vector3], gate: bool) {
+        let mut units = Vec::new();
+        for (car, ground) in barrier.cars.iter().zip(grounds) {
+            if let Some(traffic) = &mut self.traffic {
+                traffic.bind_mut().clear_street(*ground, CLEARED_M);
+            }
+            let Some(index) = self.spare() else {
+                break;
+            };
+            let facing = Vector3::new(car.heading[0], 0.0, car.heading[1]);
+            let place = Transform3D::new(Basis::looking_at(facing), *ground + Vector3::UP * 0.05);
+            self.bring_in(index, Duty::Blocking, Some((place, 0.0)));
+            units.push(index);
+        }
+        self.closed.push(Closed {
+            barrier,
+            units,
+            gate,
+            age_s: 0.0,
+            closest_m: f32::INFINITY,
+        });
     }
 
     fn is_in_picture(&self, at: Vector3) -> bool {
@@ -747,10 +1125,13 @@ impl DcPolice {
         let target = to_core(at);
         let towards = to_core(ahead.normalized_or_zero());
         let world = world.bind();
-        // The first one comes up from behind, already at their speed; the others
-        // from ahead.
+        // With nobody close, one comes up from behind, already at their speed;
+        // the others come from ahead.
         let speed = velocity.length();
-        let behind = if others.is_empty() && speed > 3.0 {
+        let alone = others
+            .iter()
+            .all(|o| (*o - target).length() > ON_THEIR_OWN_M);
+        let behind = if alone && speed > 3.0 {
             posts.behind(target, towards)
         } else {
             Vec::new()
@@ -759,6 +1140,8 @@ impl DcPolice {
         let around = posts.around(target, towards, &others);
         let mut found = None;
         let mut too_long = 0;
+        // Not the same few places every time while the player stands still.
+        let around = around.into_iter().skip(self.passed_over);
         for (index, post) in behind.into_iter().chain(around).take(TRIES).enumerate() {
             let place = to_godot(post.at);
             let shown = place.distance_to(at) < TOO_FAR_TO_TELL_M
@@ -790,13 +1173,19 @@ impl DcPolice {
             break;
         }
         drop(world);
+        self.passed_over = if found.is_some() || too_long == 0 {
+            0
+        } else {
+            (self.passed_over + TOO_LONG) % MOST_PASSED_OVER
+        };
         found.is_some_and(|(place, speed)| self.join(place, speed, None))
     }
 
     /// It is over: sirens off, and everybody leaves.
     fn send_home(&mut self) {
+        self.closed.clear();
         for index in 0..self.units.len() {
-            if self.units[index].duty != Duty::Chasing {
+            if !self.units[index].is_after_the_player() {
                 continue;
             }
             let unit = &mut self.units[index];
@@ -873,16 +1262,17 @@ impl DcPolice {
         for index in 0..self.units.len() {
             let turn = self.ticks.wrapping_add(index as u32);
             let unit = &mut self.units[index];
-            if unit.duty == Duty::Off {
+            // Those across a street stand on the handbrake.
+            if matches!(unit.duty, Duty::Off | Duty::Blocking) {
                 continue;
             }
             let mut car = unit.car.clone();
             if turn.is_multiple_of(FEEL_TICKS) {
                 // Who leaves goes round the player like round anybody else.
                 let after = player_rid.filter(|_| unit.duty == Duty::Chasing);
-                let free = feelers(&mut space, &car, after, delta);
+                let (free, leaving) = feelers(&mut space, &car, after, delta);
                 if let Some(chaser) = car.bind_mut().chaser() {
-                    chaser.feel(free);
+                    chaser.feel(free, leaving);
                 }
             }
             if unit.duty == Duty::Leaving {
@@ -1027,14 +1417,15 @@ fn ground_below(space: &mut Gd<PhysicsDirectSpaceState3D>, at: Vector3) -> Optio
     hit.get("position")?.try_to::<Vector3>().ok()
 }
 
-/// Free distance in each direction, from both corners of the front bumper. The
-/// player is not an obstacle: that is who they want.
+/// Free distance in each direction, from both corners of the front bumper, and
+/// how fast what is there drives on. The player is not an obstacle: that is who
+/// they want.
 fn feelers(
     space: &mut Gd<PhysicsDirectSpaceState3D>,
     car: &Gd<DcCar>,
     player: Option<Rid>,
     delta: f32,
-) -> [f32; FEELERS] {
+) -> ([f32; FEELERS], [f32; FEELERS]) {
     let place = car.get_global_transform();
     // Until they are cast again the car will have moved a little.
     let place = place.translated(car.get_linear_velocity() * (delta * FEEL_TICKS as f32 * 0.5));
@@ -1044,7 +1435,16 @@ fn feelers(
         exclude.push(player);
     }
     let speed = car.get_linear_velocity().length();
-    FEELER_RAD.map(|angle| {
+    let mut leaving_mps = [0.0; FEELERS];
+    // One question asked again and again: making a new one costs more than the ray.
+    let query = PhysicsRayQueryParameters3D::create(place.origin, place.origin);
+    let Some(mut query) = query else {
+        return ([f32::INFINITY; FEELERS], leaving_mps);
+    };
+    query.set_collision_mask(GROUND_LAYER | CARS_LAYER);
+    query.set_exclude(&exclude);
+    let free = std::array::from_fn(|index| {
+        let angle: f32 = FEELER_RAD[index];
         let (sin, cos) = angle.sin_cos();
         let way = place.basis * Vector3::new(-sin, 0.0, -cos);
         let ahead = if angle.abs() < 0.4 {
@@ -1056,20 +1456,21 @@ fn feelers(
         let mut free = f32::INFINITY;
         for side in [-1.0, 1.0] {
             let from = place * Vector3::new(BUMPER_M.x * side, BUMPER_M.y, BUMPER_M.z);
-            let Some(mut query) = PhysicsRayQueryParameters3D::create(from, from + way * reach)
-            else {
-                continue;
-            };
-            query.set_collision_mask(GROUND_LAYER | CARS_LAYER);
-            query.set_exclude(&exclude);
+            query.set_from(from);
+            query.set_to(from + way * reach);
             let hit = space.intersect_ray(&query);
             let get = |key: &str| hit.get(key).and_then(|v| v.try_to::<Vector3>().ok());
             if let (Some(at), Some(normal)) = (get("position"), get("normal"))
                 && normal.y < ROAD_UP
+                && from.distance_to(at) < free
             {
-                free = free.min(from.distance_to(at));
+                free = from.distance_to(at);
+                let body = hit.get("collider");
+                let body = body.and_then(|b| b.try_to::<Gd<RigidBody3D>>().ok());
+                leaving_mps[index] = body.map_or(0.0, |b| b.get_linear_velocity().dot(way));
             }
         }
         free
-    })
+    });
+    (free, leaving_mps)
 }
