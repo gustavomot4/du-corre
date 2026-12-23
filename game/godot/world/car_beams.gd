@@ -1,4 +1,4 @@
-# The light a car throws on the road: the low beam and the red glow of the tail
+# The light a car throws on the road: the low or the high beam and the red glow of the tail
 # lamps. The lamps themselves belong to the car's model.
 extends Node3D
 
@@ -17,6 +17,17 @@ const TAIL_BRAKE := 0.85
 ## what stops it.
 const ROAD_POWER := 2.6
 const ROAD_REACH_M := 46.0
+## How fast it dies with the distance, 1/m.
+const ROAD_FALL := 0.055
+const RANGE_M := 75.0
+## The same for the high beam, which looks far ahead instead of at the kerb.
+const HIGH_ENERGY := 130.0
+const HIGH_ROAD_POWER := 4.0
+const HIGH_ROAD_REACH_M := 120.0
+const HIGH_ROAD_FALL := 0.021
+const HIGH_RANGE_M := 165.0
+## Of what the lamps give, how much the rain and the mist throw back.
+const HIGH_HAZE := 0.4
 const STOPS_BEAM := 1 | 2
 
 @export var car_path: NodePath
@@ -35,6 +46,8 @@ var _tails: Array[OmniLight3D] = []
 var _head: SpotLight3D
 var _share := 1.0
 var _reach := ROAD_REACH_M
+var _high := false
+var _patterns: Array[Texture2D] = []
 
 
 func _ready() -> void:
@@ -44,13 +57,15 @@ func _ready() -> void:
 	var head := SpotLight3D.new()
 	head.position = HEAD
 	head.rotation.x = -0.012
-	head.spot_range = 75.0
+	head.spot_range = RANGE_M
 	head.spot_angle = BEAM_ANGLE
 	head.spot_angle_attenuation = 0.4
 	head.spot_attenuation = 0.7
 	head.light_color = Color(1.0, 0.93, 0.82)
 	head.light_energy = HEAD_ENERGY
-	head.light_projector = _low_beam()
+	# Both ready from the start, or the first change of beam would stutter.
+	_patterns = [_low_beam(), _high_beam()]
+	head.light_projector = _patterns[0]
 	head.shadow_enabled = true
 	head.light_specular = 0.15
 	add_child(head)
@@ -73,19 +88,21 @@ func _process(_delta: float) -> void:
 	var brake := float(_car.call("brake_light"))
 	for tail in _tails:
 		tail.light_energy = lerpf(TAIL_DIM, TAIL_BRAKE, brake)
+	_set_high(bool(_car.call("is_high_beam")))
 	_light_road()
 
 
 func _physics_process(delta: float) -> void:
 	if materials == null or not lit:
 		return
+	var reach := HIGH_ROAD_REACH_M if _high else ROAD_REACH_M
 	var from := _car.global_transform * HEAD
 	var way := -_car.global_basis.z
 	var query := PhysicsRayQueryParameters3D.create(
-		from, from + way * ROAD_REACH_M, STOPS_BEAM, [(_car as CollisionObject3D).get_rid()]
+		from, from + way * reach, STOPS_BEAM, [(_car as CollisionObject3D).get_rid()]
 	)
 	var found := get_world_3d().direct_space_state.intersect_ray(query)
-	var free := ROAD_REACH_M
+	var free := reach
 	if not found.is_empty():
 		free = from.distance_to(found["position"]) + 1.5
 	_reach = lerpf(_reach, free, 1.0 - exp(-delta * 14.0))
@@ -98,19 +115,33 @@ func _light_road() -> void:
 	var way := -global_basis.z
 	way.y = 0.0
 	way = way.normalized()
-	var power := ROAD_POWER * _share if lit else 0.0
+	var power := (HIGH_ROAD_POWER if _high else ROAD_POWER) * _share if lit else 0.0
+	var fall := HIGH_ROAD_FALL if _high else ROAD_FALL
 	materials.call("put_road", &"beam_at", Vector4(at.x, at.y - HEAD.y, at.z, power))
-	materials.call("put_road", &"beam_way", Vector4(way.x, 0.0, way.z, _reach))
+	materials.call("put_road", &"beam_way", Vector4(way.x, fall, way.z, _reach))
+
+
+func _set_high(high: bool) -> void:
+	if high == _high:
+		return
+	_high = high
+	_head.light_projector = _patterns[int(high)]
+	_head.spot_range = HIGH_RANGE_M if high else RANGE_M
+	_burn()
+
+
+func _burn() -> void:
+	_head.light_energy = (HIGH_ENERGY if _high else HEAD_ENERGY) * _share
+	_head.light_volumetric_fog_energy = _share * (HIGH_HAZE if _high else 1.0)
 
 
 func _on_damaged(_crash: bool) -> void:
 	var out: PackedInt32Array = (_car.call("damage_report") as Dictionary)["lamps_out"]
 	var share: float = [1.0, ONE_LAMP, NO_LAMP][out[0] + out[1]]
 	_share = share
-	_head.light_energy = HEAD_ENERGY * share
+	_burn()
 	# What is left comes from the side that still works.
 	_head.position.x = LAMP_SIDE * (out[0] - out[1])
-	_head.light_volumetric_fog_energy = share
 	for side in 2:
 		_tails[side].visible = out[2 + side] == 0
 
@@ -134,6 +165,25 @@ func _low_beam() -> Texture2D:
 			var value := below * near * minf(0.62 * (left_lamp + right_lamp) + wide, 1.0)
 			# A little stray light lets signs and trees show above the cut.
 			value = maxf(value, 0.022 * exp(-pow(right / 22.0, 2.0)))
+			image.set_pixel(x, y, Color(value, value, value))
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
+# High beam: one tight spot at the horizon, straight ahead, over a wide and weak
+# spread that keeps the kerbs and what hangs over the street in sight.
+func _high_beam() -> Texture2D:
+	const SIZE := 256
+	var image := Image.create(SIZE, SIZE, false, Image.FORMAT_RGB8)
+	var edge := tan(deg_to_rad(BEAM_ANGLE))
+	for y in SIZE:
+		var down := rad_to_deg(atan((y + 0.5 - SIZE * 0.5) / (SIZE * 0.5) * edge))
+		for x in SIZE:
+			var right := rad_to_deg(atan((x + 0.5 - SIZE * 0.5) / (SIZE * 0.5) * edge))
+			var spot := exp(-pow(right / 7.5, 2.0) - pow((down + 0.2) / 3.6, 2.0))
+			var tall := 5.5 if down < 0.0 else 9.0
+			var spread := 0.26 * exp(-pow(right / 24.0, 2.0) - pow(down / tall, 2.0))
+			var value := minf(0.86 * spot + spread, 1.0)
 			image.set_pixel(x, y, Color(value, value, value))
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)

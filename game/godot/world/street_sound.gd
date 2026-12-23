@@ -13,19 +13,12 @@ const Buses := preload("res://shared/sound/buses.gd")
 const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 
 const BAR := &"Bar"
-## What each kind of place plays.
+## What each kind of place plays. The dark ones (choirs, lost bells, whistles) stay
+## out: through a wall, on an empty street, they sound like a haunting.
 const SONGS := {
 	Tune.SAMBA: ["baile-rasteirinha", "baile-tamborzao", "baile-brega", "baile-150"],
-	Tune.ROCK: ["baile-bruxaria", "baile-eletro", "baile-automotivo", "baile-bh"],
-	Tune.ELECTRONIC:
-	[
-		"baile-mandelao",
-		"baile-bolha",
-		"baile-agudo",
-		"baile-fino",
-		"baile-berimbau",
-		"baile-flauta"
-	],
+	Tune.ROCK: ["baile-eletro", "baile-automotivo", "baile-tamborzao"],
+	Tune.ELECTRONIC: ["baile-mandelao", "baile-bolha", "baile-fino", "baile-berimbau"],
 	Tune.BASS: ["baile-automotivo"],
 	Tune.GUITAR: ["violao-calcada", "violao-ladeira"],
 }
@@ -36,7 +29,7 @@ const DOOR_REACH_M := 52.0
 const SIZE_M := {Tune.BASS: 9.0, Tune.GUITAR: 4.0}
 const DOOR_SIZE_M := 5.5
 const LEVEL := {Tune.BASS: 1.0, Tune.GUITAR: 0.7}
-const DOOR_LEVEL := 0.95
+const DOOR_LEVEL := 0.6
 ## A source keeps its player until another is this much louder.
 const LOYALTY := 1.4
 ## The wall lets only the bass through; at the door it opens up, Hz and m.
@@ -44,10 +37,11 @@ const MUFFLED_HZ := Vector2(260.0, 1500.0)
 const MUFFLED_M := Vector2(34.0, 5.0)
 const FADE_S := 1.1
 const LOOK_S := 0.25
-## Talk is heard from people this close, m, and is full with this many.
-const TALK_M := 26.0
-const TALKERS := 9.0
-const TALK_LEVEL := 0.85
+## Talk is heard from people this close, m, and is full with this many. It stays
+## under the engine at idle: one notices the people, and not what they say.
+const TALK_M := 18.0
+const TALKERS := 12.0
+const TALK_LEVEL := 0.34
 ## Close to a source and slow, the song of the game steps back this much.
 const YIELDS := 0.8
 const YIELD_M := Vector2(30.0, 9.0)
@@ -93,7 +87,7 @@ func _ready() -> void:
 		voice.player = _player()
 		_voices.append(voice)
 	_talk = _player()
-	_talk.unit_size = 6.0
+	_talk.unit_size = 4.0
 	_talk.max_distance = TALK_M * 2.0
 	_talk.panning_strength = 0.5
 	if not silent:

@@ -14,6 +14,7 @@ var redline := 6400.0
 var dial_max := 7000.0
 var warn_rpm := 5700.0
 var hot := false
+var high_beam := false
 ## 1 right after a gear change, fading to 0.
 var shift_flash := 0.0
 
@@ -28,6 +29,7 @@ func read(car: Node, delta: float) -> void:
 	dial_max = ceilf((redline + 400.0) / 1000.0) * 1000.0
 	warn_rpm = redline * WARN_AT
 	hot = rpm >= warn_rpm
+	high_beam = bool(car.call("is_high_beam"))
 	var now := String(car.call("gear_label"))
 	shift_flash = maxf(shift_flash - delta / 0.25, 0.0)
 	if now != gear:

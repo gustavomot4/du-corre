@@ -45,7 +45,7 @@ uniform int glint_count = 0;
 /// The player's low beam on the road, which real lights graze and barely show:
 /// where the lamps are (w = power) and x, z ahead (w = how far it gets, m).
 uniform vec4 beam_at = vec4(0.0);
-uniform vec4 beam_way = vec4(0.0, 0.0, -1.0, 40.0);
+uniform vec4 beam_way = vec4(0.0, 0.055, -1.0, 40.0);
 
 varying vec3 at;
 
@@ -637,7 +637,7 @@ void fragment() {
 			float wide = 0.95 + 0.21 * ahead_m;
 			vec2 lamps = (vec2(beside) + vec2(0.58, -0.58)) / wide;
 			float beam = exp(-lamps.x * lamps.x) + exp(-lamps.y * lamps.y);
-			beam *= smoothstep(0.3, 4.5, ahead_m) * exp(-ahead_m * 0.055);
+			beam *= smoothstep(0.3, 4.5, ahead_m) * exp(-ahead_m * beam_way.y);
 			beam *= 1.0 - smoothstep(beam_way.w * 0.55, beam_way.w, ahead_m);
 			glow += color * vec3(1.0, 0.92, 0.78) * beam * beam_at.w * mix(1.0, 0.6, film);
 		}

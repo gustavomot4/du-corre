@@ -212,6 +212,40 @@ fn loudest_exhaust_still_leaves_headroom() {
     }
 }
 
+/// Words live above 1.5 kHz, in the gaps between syllables, and in a voice louder
+/// than the rest. A crowd heard from the street has none of the three.
+#[test]
+fn nobody_in_the_crowd_can_be_understood() {
+    let crowd = &surface("people talking").samples;
+    let clear = share(crowd, 1_500.0, 20_000.0);
+    assert!(clear < 0.03, "{:.1} % of it is clear", clear * 100.0);
+    let levels: Vec<f32> = crowd
+        .chunks(SAMPLE_RATE as usize / 8)
+        .filter(|chunk| chunk.len() == SAMPLE_RATE as usize / 8)
+        .map(|chunk| db(rms(chunk)))
+        .collect();
+    let mean = levels.iter().sum::<f32>() / levels.len() as f32;
+    let loudest = levels.iter().copied().fold(f32::MIN, f32::max) - mean;
+    let quietest = mean - levels.iter().copied().fold(f32::MAX, f32::min);
+    assert!(
+        loudest < 3.5,
+        "somebody shouts, {loudest:.1} dB over the rest"
+    );
+    assert!(quietest < 4.0, "all go silent, {quietest:.1} dB down");
+    // And yet it is people: the weight is where chests and throats are.
+    assert!(share(crowd, 150.0, 1_000.0) > 0.8);
+}
+
+#[test]
+fn the_horn_has_two_notes_and_cuts_through_the_street() {
+    let horn = dc_audio::horn();
+    assert_eq!(horn.samples.len() as u32, SAMPLE_RATE / 2);
+    let notes = share(&horn.samples, 390.0, 415.0) + share(&horn.samples, 495.0, 515.0);
+    assert!(notes > 0.15, "{notes}");
+    // The ear hears best from 1.5 to 5 kHz, where an engine has little.
+    assert!(share(&horn.samples, 1_500.0, 5_000.0) > 0.2);
+}
+
 #[test]
 fn one_shots_start_and_end_in_silence() {
     for shot in [
@@ -386,18 +420,17 @@ fn rain_is_a_hiss_outside_and_a_drumming_inside() {
 }
 
 #[test]
-fn a_crowd_talks_in_syllables() {
+fn a_crowd_breathes_without_going_quiet() {
     let crowd = &surface("people talking").samples;
     // Voices, neither a rumble nor a hiss.
     let voices = share(crowd, 150.0, 3_500.0);
     assert!(voices > 0.85, "{voices}");
-    // It swells and fades, without ever going quiet.
     let pieces: Vec<f32> = crowd.chunks(SAMPLE_RATE as usize / 10).map(rms).collect();
     let mean = pieces.iter().sum::<f32>() / pieces.len() as f32;
     let least = pieces.iter().copied().fold(f32::INFINITY, f32::min);
     let most = pieces.iter().copied().fold(0.0, f32::max);
     assert!(
-        least > mean * 0.15 && most > mean * 1.4,
+        least > mean * 0.6 && most > mean * 1.15,
         "{least} {mean} {most}"
     );
 }

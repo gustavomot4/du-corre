@@ -1,4 +1,4 @@
-//! Synthesised sounds of Du Corre: engine, tyres, road, wind, rain and one-shots.
+//! Synthesised sounds of Du Corre: engine, tyres, road, wind, rain, horn and one-shots.
 //!
 //! Pure Rust, no engine and no recorded samples: every sound is computed when
 //! the car loads, always the same for the same seed. The caller plays the loops
@@ -11,6 +11,7 @@
 
 pub mod dsp;
 mod engine;
+mod horn;
 pub mod noise;
 mod oneshot;
 mod rain;
@@ -19,6 +20,7 @@ mod talk;
 mod tyre;
 
 pub use engine::{EngineLayer, EngineVoice, LayerMix, engine_layers, mix_engine};
+pub use horn::horn;
 pub use oneshot::{Knock, impact, knock, shift_clunk};
 pub use rain::{WIPE_S, rain_roof, rain_street, wiper_stroke};
 pub use rolling::{COBBLE_ROLL_MPS, ROAD_ROLL_MPS, WIND_MPS, cobble_roll, road_roll, wind};

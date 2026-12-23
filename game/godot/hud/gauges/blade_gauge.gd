@@ -15,6 +15,7 @@ func _key(state: DriveState) -> Array:
 		state.gear,
 		state.automatic,
 		state.hot,
+		state.high_beam,
 		# One step per pixel of blade is as fine as the eye can tell.
 		roundi(state.rpm / state.dial_max * LENGTH),
 		snappedf(state.shift_flash, 0.1),
@@ -84,3 +85,5 @@ func _draw() -> void:
 	var speed := Vector2(-92, -84)
 	Vao.text(self, str(_state.kmh), speed, 224, Vao.INK, HORIZONTAL_ALIGNMENT_RIGHT, 0.8)
 	Vao.text(self, "KM/H", Vector2(-80, -84), 33, Vao.INK, HORIZONTAL_ALIGNMENT_LEFT, 0.95)
+	if _state.high_beam:
+		_paint_high_beam(self, Vector2(-44, -152), 27.0)

@@ -72,11 +72,12 @@ func _process(_delta: float) -> void:
 	if _drawing:
 		_drawing = _bodywork.call("draw")
 	var brake := snappedf(float(_car.call("brake_light")), 0.01)
-	var state := [running_lights, brake, bool(_car.call("reverse_light"))]
+	var high := _car.has_method("is_high_beam") and bool(_car.call("is_high_beam"))
+	var state := [running_lights, brake, bool(_car.call("reverse_light")), high]
 	if state == _lamp_state:
 		return
 	_lamp_state = state
-	_finish.light(running_lights, brake, Finish.Turn.OFF, state[2])
+	_finish.light(running_lights, brake, Finish.Turn.OFF, state[2], high)
 
 
 ## False while the placeholder boxes are showing.

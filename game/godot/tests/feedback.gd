@@ -43,6 +43,13 @@ func _initialize() -> void:
 	_expect(_hear("squeal") < 0.01, "cruising squealed")
 	_expect(_hear("engine") > 0.3 and _hear("road") > 0.02, "the car is silent while moving")
 
+	_car.call("honk", true)
+	await _steps(12)
+	_expect(_hear("horn") > 0.4, "the horn is silent")
+	_car.call("honk", false)
+	await _steps(12)
+	_expect(_hear("horn") < 0.02, "the horn got stuck")
+
 	var dry := await _slide()
 	_expect(_hear("squeal") > 0.15, "no squeal in a dry slide")
 	_expect(dry["smoke"] > 0.5, "no smoke in a dry slide: %s" % dry)

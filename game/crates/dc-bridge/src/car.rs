@@ -148,6 +148,9 @@ pub struct DcCar {
     held: bool,
     /// Speed while the car slides along its route without physics: see `glide`.
     gliding: Option<f32>,
+    /// The horn is being pressed, and the headlights are on high beam.
+    honking: bool,
+    high_beam: bool,
     /// What the wheels ask the ground, kept from one step to the next.
     wheel_ray: Option<Gd<PhysicsRayQueryParameters3D>>,
     base: Base<RigidBody3D>,
@@ -210,6 +213,10 @@ impl IRigidBody3D for DcCar {
             autopilot.controls(&view, delta as f32)
         } else if self.player_controlled {
             let pad = Input::singleton();
+            self.honking = pad.is_action_pressed(input::HORN);
+            if pad.is_action_just_pressed(input::HIGH_BEAM) {
+                self.high_beam = !self.high_beam;
+            }
             if pad.is_action_just_pressed(input::RESET) {
                 self.reset_car();
                 return;
@@ -708,6 +715,29 @@ impl DcCar {
         self.telemetry().is_some_and(|t| t.reverse_light)
     }
 
+    /// Presses or lets go of the horn. The player's own button rules while the
+    /// car is `player_controlled`.
+    #[func]
+    fn honk(&mut self, on: bool) {
+        self.honking = on;
+    }
+
+    #[func]
+    pub fn is_honking(&self) -> bool {
+        self.honking
+    }
+
+    /// Changes between high and low beam.
+    #[func]
+    fn raise_beam(&mut self, high: bool) {
+        self.high_beam = high;
+    }
+
+    #[func]
+    pub fn is_high_beam(&self) -> bool {
+        self.high_beam
+    }
+
     /// True once the vehicle data loaded and the car is simulating.
     #[func]
     fn is_ready_to_drive(&self) -> bool {
@@ -731,6 +761,7 @@ impl DcCar {
             bump: self.feel.bump,
             crash: self.feel.crash,
             tyres: self.tyres,
+            horn: self.honking,
         })
     }
 

@@ -27,6 +27,7 @@ use godot::classes::{
 use godot::prelude::*;
 
 use crate::blow::{MOST_CONTACTS_LYING, blows};
+use crate::car::DcCar;
 use crate::crowd::Crowd;
 
 /// The layer of the ground, and the one of other cars and of posts: wheels must
@@ -53,6 +54,8 @@ const STIFF_AS_KG: f32 = 1500.0;
 /// is news again, s.
 const LOUD_MPS: f32 = 1.0;
 const NEWS_S: f32 = 0.8;
+/// Leaning on the horn counts as another one this often, s.
+const INSIST_S: f32 = 1.6;
 /// Part of the parked cars with an alarm, and how long it goes on, s.
 const ALARMED: u32 = 45;
 const ALARM_S: f32 = 14.0;
@@ -194,6 +197,12 @@ pub struct DcTraffic {
     hurt: HashMap<Key, Hurt>,
     /// Since the last crash people heard, s.
     quiet_s: f32,
+    /// The player's horn and high beam in the last frame, and since when the
+    /// first is heard, s.
+    pressed: [bool; 2],
+    pressed_s: f32,
+    /// Who honks back at the player, and in how long, s.
+    answers: Vec<(f32, u32)>,
     ticks: u32,
     base: Base<Node3D>,
 }
@@ -243,6 +252,7 @@ impl INode3D for DcTraffic {
             self.parked_at = None;
         }
         self.ahead_s = 0.0;
+        self.hear_player(&player, &around, delta as f32);
         self.complain(delta as f32);
         self.react(delta as f32);
         self.draw();
@@ -1176,6 +1186,51 @@ impl DcTraffic {
                     hurt.honk_in = None;
                 }
             }
+        }
+    }
+
+    /// The horn and the high beam of the player: people look, and the driver
+    /// ahead moves over or answers.
+    fn hear_player(&mut self, player: &Gd<RigidBody3D>, body: &Body, delta: f32) {
+        let Ok(car) = player.clone().try_cast::<DcCar>() else {
+            return;
+        };
+        let now = {
+            let car = car.bind();
+            [car.is_honking(), car.is_high_beam()]
+        };
+        let was = std::mem::replace(&mut self.pressed, now);
+        self.pressed_s = if now[0] { self.pressed_s + delta } else { 0.0 };
+        // Leaning on the horn insists.
+        let again = self.pressed_s > INSIST_S;
+        let honks = now[0] && (!was[0] || again);
+        if again {
+            self.pressed_s = 0.0;
+        }
+        if honks && let Some(crowd) = &mut self.crowd {
+            crowd.people.turn_heads(body.at);
+        }
+        let Some(streets) = &mut self.streets else {
+            return;
+        };
+        if (honks || now[1] && !was[1])
+            && let Some(id) = streets.traffic.urge(body)
+            && self.answers.iter().all(|(_, other)| *other != id)
+        {
+            self.answers.push((0.45 + (id % 5) as f32 * 0.1, id));
+        }
+        let mut honks = Vec::new();
+        self.answers.retain_mut(|(left, id)| {
+            *left -= delta;
+            if *left <= 0.0
+                && let Some(car) = streets.traffic.cars().find(|c| c.id == *id)
+            {
+                honks.push((vector(car.pose.front), (car.style & 0xFFFF) as i32));
+            }
+            *left > 0.0
+        });
+        for (at, style) in honks {
+            self.signals().honked().emit(at, style);
         }
     }
 

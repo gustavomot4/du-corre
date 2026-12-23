@@ -34,6 +34,12 @@ const REJOIN_M: f32 = 3.4;
 const REJOIN_ALONG: f32 = 0.55;
 /// Slower than this a loose car is standing, m/s.
 const STANDING_MPS: f32 = 0.35;
+/// A horn or a flash of the lights reaches the car this far ahead, m, and works
+/// on its driver this long, s.
+const URGED_M: f32 = 26.0;
+const URGED_S: f32 = 3.0;
+/// They put up with a lane this much worse, m/s².
+const URGED_ITCH: f32 = -1.2;
 /// A siren is minded from this far behind, m: drivers slow down to this part of
 /// their pace and keep this much to the right, m.
 const SIREN_M: f32 = 48.0;
@@ -173,6 +179,8 @@ struct Car {
     held_up: f32,
     /// Making room for a siren.
     gives_way: bool,
+    /// Still wants to get out of the way of whoever honked or flashed, s.
+    urged_s: f32,
     doing: Doing,
     /// Without moving or without a driver, s.
     idle_s: f32,
@@ -395,6 +403,34 @@ impl Traffic {
     pub fn make_way_for(&mut self, sirens: impl Iterator<Item = Body>) {
         self.sirens.clear();
         self.sirens.extend(sirens);
+    }
+
+    /// Somebody at `from` honks or flashes the lights. The driver right ahead
+    /// wakes up at a green light and looks for a way to let them by. Those in a
+    /// hurry take it badly, and so does whoever cannot move: the id of the one
+    /// who answers.
+    pub fn urge(&mut self, from: &Body) -> Option<u32> {
+        let ahead = |car: &Car| {
+            let gap = [car.rear[0] - from.at[0], car.rear[2] - from.at[2]];
+            let along = dot(gap, from.heading);
+            let across = dot(gap, right(from.heading)).abs();
+            let same = dot(car.pose().heading(), from.heading) > 0.7;
+            (same && (0.0..URGED_M).contains(&along) && across < 1.9).then_some(along)
+        };
+        let (_, car) = self
+            .cars
+            .iter_mut()
+            .filter(|car| car.doing == Doing::Driving)
+            .filter_map(|car| ahead(car).map(|along| (along, car)))
+            .min_by(|a, b| a.0.total_cmp(&b.0))?;
+        car.start_in = car.start_in.min(0.1);
+        let stuck = car.speed < 0.3 && car.waiting > 0.5;
+        let proud = matches!(car.temper.manner, Manner::Quick | Manner::Weaver);
+        if !stuck && !proud {
+            car.urged_s = URGED_S;
+            car.look_in = 0.0;
+        }
+        (stuck || proud).then_some(car.id)
     }
 
     /// Hands a car over to physics.
@@ -645,6 +681,7 @@ impl Traffic {
             slowed: 0.0,
             held_up: 0.0,
             gives_way: false,
+            urged_s: 0.0,
             doing: Doing::Driving,
             idle_s: 0.0,
             gone: false,
@@ -712,6 +749,7 @@ impl Traffic {
                 car.push = 0.0;
             }
             car.look_in -= passed;
+            car.urged_s = (car.urged_s - passed).max(0.0);
             let still = car.speed < 1.0;
             car.waiting = if still && plan.because == Because::Line {
                 car.waiting + passed
@@ -727,7 +765,7 @@ impl Traffic {
             } else {
                 0.0
             };
-            let looks = car.look_in <= 0.0 && plan.because == Because::Car;
+            let looks = car.look_in <= 0.0 && (plan.because == Because::Car || car.urged_s > 0.0);
             if car.slowed > 1.2 * car.temper.patience.max(1.0) {
                 self.change_lane(i, &lanes, player, None);
             } else if looks {
@@ -1139,7 +1177,12 @@ impl Traffic {
                         < -car.temper.rude
                 });
                 gain = then - now;
-                if brakes || gain < car.temper.itch {
+                let itch = if car.urged_s > 0.0 {
+                    URGED_ITCH
+                } else {
+                    car.temper.itch
+                };
+                if brakes || gain < itch {
                     continue;
                 }
             }
@@ -1846,6 +1889,54 @@ mod tests {
         });
         assert!(changes > 25, "{changes} changes");
         assert!(fastest > slowest * 1.25, "{slowest}..{fastest}");
+    }
+
+    #[test]
+    fn a_horn_behind_sends_the_driver_to_another_lane() {
+        let wide = Settings {
+            reach_m: 420.0,
+            spacing_m: 60.0,
+            ..settings(26)
+        };
+        let moved = |honks: bool| {
+            let mut traffic = Traffic::new(&avenue(), &[], wide);
+            run(&mut traffic, 40.0, &bystander(), |_| {});
+            let mut changed = 0;
+            for _ in 0..40 {
+                let Some(car) = traffic.cars().find(|c| {
+                    c.pose.front[0].abs() < 60.0
+                        && c.speed > 4.0
+                        && c.aside_m == 0.0
+                        && c.blink == 0
+                        && matches!(c.manner, Manner::Usual | Manner::Careful)
+                        && !KINDS[c.kind].bus
+                }) else {
+                    run(&mut traffic, 0.5, &bystander(), |_| {});
+                    continue;
+                };
+                if honks {
+                    let heading = car.pose.heading();
+                    let back = |k: usize| car.pose.rear[k] - 9.0 * heading[k / 2];
+                    let behind = Body {
+                        at: [back(0), car.pose.rear[1], back(2)],
+                        heading,
+                        ..FAR
+                    };
+                    assert_eq!(traffic.urge(&behind), None);
+                }
+                run(&mut traffic, 1.5, &bystander(), nobody_touches);
+                let after = traffic.cars().find(|c| c.id == car.id);
+                changed += usize::from(
+                    after.is_some_and(|c| (c.pose.front[2] - car.pose.front[2]).abs() > 0.4),
+                );
+            }
+            changed
+        };
+        let (alone, pushed) = (moved(false), moved(true));
+        assert!(
+            pushed >= alone + 8,
+            "{alone} without a horn, {pushed} with it"
+        );
     }
 
     #[test]

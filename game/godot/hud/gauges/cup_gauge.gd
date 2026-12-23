@@ -14,6 +14,7 @@ const GEAR_RIM := 12.0
 const START := PI * 0.75
 const SWEEP := PI * 1.5
 const LAMP := CENTER + Vector2(-0.7071, -0.7071) * (RADIUS + 10.0)
+const BEAM := CENTER + Vector2(0.7071, -0.7071) * (RADIUS + 10.0)
 
 var _state: DriveState
 var _needle: ShaderMaterial
@@ -55,7 +56,14 @@ func _move(state: DriveState) -> void:
 
 
 func _key(state: DriveState) -> Array:
-	return [state.kmh, state.gear, state.automatic, state.hot, snappedf(state.shift_flash, 0.1)]
+	return [
+		state.kmh,
+		state.gear,
+		state.automatic,
+		state.hot,
+		state.high_beam,
+		snappedf(state.shift_flash, 0.1),
+	]
 
 
 func _redraw(state: DriveState) -> void:
@@ -136,3 +144,5 @@ func _paint_lamp(on: Control) -> void:
 	on.draw_circle(LAMP, 24.0, Color("ff1136") if lit else Color("2c0c10"), true, -1.0, true)
 	var shine := Rect2(LAMP - Vector2(24, 26), Vector2(36, 36))
 	Vao.glow(on, shine, Color("fff3ee") if lit else Color("a34a52", 0.8))
+	if _state.high_beam:
+		_paint_high_beam(on, BEAM, 24.0)

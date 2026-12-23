@@ -34,6 +34,8 @@ fn main() -> io::Result<()> {
         ("road", dc_audio::road_roll(1)),
         ("cobble", dc_audio::cobble_roll(1)),
         ("wind", dc_audio::wind(1)),
+        ("chatter", dc_audio::chatter(3)),
+        ("horn", dc_audio::horn()),
     ];
     let clunk = dc_audio::shift_clunk(1);
     let hit = dc_audio::impact(1);
@@ -74,7 +76,7 @@ fn main() -> io::Result<()> {
         bytes as f32 / 1e6
     );
 
-    let [(_, squeal), _, (_, road), _, (_, wind)] = &loops;
+    let [(_, squeal), _, (_, road), _, (_, wind), ..] = &loops;
     // Players started together, and players that drifted apart.
     for (name, spread) in [("sweep", 0.0), ("sweep_drifted", 0.37)] {
         let excerpt = sweep(&layers, spread, road, wind, &clunk);

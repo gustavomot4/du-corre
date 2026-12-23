@@ -38,6 +38,8 @@ const RUN: f32 = 5.6;
 const STROLL: f32 = 1.05;
 /// A crash turns heads up to here, m, and scares whoever is this close.
 const HEARD_M: f32 = 32.0;
+/// The same for a horn.
+const HORN_M: f32 = 14.0;
 /// How fast one pose gives way to another, per second.
 const POSE_IN: f32 = 4.5;
 const POSE_OUT: f32 = 8.0;
@@ -498,6 +500,21 @@ impl People {
                 self.chance.between(0.8, 3.0)
             };
             person.rest_s = person.rest_s.max(stay);
+        }
+    }
+
+    /// A horn at `at`: heads turn for a moment, and nobody is scared.
+    pub fn turn_heads(&mut self, at: Point) {
+        for person in &mut self.people {
+            let busy = matches!(person.leg, Leg::Straight { on_road: true, .. });
+            if busy || person.fear_s > 0.0 || distance(person.at, at) > HORN_M {
+                continue;
+            }
+            // Not all of them bother.
+            if self.chance.share() < 0.6 {
+                person.watching = Some(at);
+                person.rest_s = person.rest_s.max(self.chance.between(0.5, 1.4));
+            }
         }
     }
 

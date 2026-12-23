@@ -27,6 +27,7 @@ func _key(state: DriveState) -> Array:
 		state.gear,
 		state.automatic,
 		state.hot,
+		state.high_beam,
 		roundi(state.rpm / state.redline * (_outer() - INNER)),
 		snappedf(state.shift_flash, 0.1),
 		half_width,
@@ -57,6 +58,8 @@ func _draw() -> void:
 	Vao.text(self, _state.gear, Vector2(GEAR_X, LINE_Y + 14), 104, tone, center, 0.9)
 	if not _state.automatic:
 		Vao.text(self, "MANUAL", Vector2(GEAR_X, LINE_Y + 50), 33, Vao.INK, center, 0.8)
+	if _state.high_beam:
+		_paint_high_beam(self, Vector2(MIDDLE + 190.0, LINE_Y - 24.0), 27.0)
 
 
 func _shade() -> void:

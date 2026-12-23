@@ -21,6 +21,9 @@ const LOAD_RISE_S: f32 = 0.045;
 const LOAD_FALL_S: f32 = 0.09;
 /// Tyres and wind fade over this time, against clicks and chatter.
 const FADE_S: f32 = 0.06;
+/// A horn starts and stops with its button.
+const HORN_FADE_S: f32 = 0.012;
+const HORN_GAIN: f32 = 0.55;
 /// Fuel cut of the rev limiter: short enough to stutter, not to die.
 const LIMITER_CUT_S: f32 = 0.055;
 /// Horizontal jolt of a crash, m/s²: tyres alone cannot reach the first value.
@@ -48,6 +51,7 @@ pub struct SoundState {
     pub bump: f32,
     pub crash: f32,
     pub tyres: [TyreTrace; 4],
+    pub horn: bool,
 }
 
 /// Gain and pitch of one looping voice.
@@ -66,9 +70,10 @@ enum Track {
     Road,
     Cobble,
     Wind,
+    Horn,
 }
 
-const TRACKS: usize = 6;
+const TRACKS: usize = 7;
 
 /// Everything that sounds this frame. Pure numbers, tested without an engine.
 #[derive(Debug, Clone, Default)]
@@ -138,8 +143,18 @@ impl Levels {
             gain: 0.45 * (speed / 50.0).min(1.3).powi(2),
             pitch: 0.8 + speed / 150.0,
         };
-        let k = blend(dt_s, FADE_S);
-        for (now, next) in self.loops.iter_mut().zip(next) {
+        next[Track::Horn as usize] = Voice {
+            gain: if car.horn { HORN_GAIN } else { 0.0 },
+            pitch: 1.0,
+        };
+        let smooth = blend(dt_s, FADE_S);
+        let snap = blend(dt_s, HORN_FADE_S);
+        for (index, (now, next)) in self.loops.iter_mut().zip(next).enumerate() {
+            let k = if index == Track::Horn as usize {
+                snap
+            } else {
+                smooth
+            };
             now.gain += (next.gain - now.gain) * k;
             now.pitch = next.pitch;
         }
@@ -178,7 +193,7 @@ fn hit(jolt: f32, from: f32, full: f32) -> f32 {
 
 struct Bank {
     engine: Vec<dc_audio::EngineLayer>,
-    loops: [Loop; 5],
+    loops: [Loop; 6],
     clunk: Vec<i16>,
     impact: Vec<i16>,
 }
@@ -194,6 +209,7 @@ impl Bank {
                 dc_audio::road_roll(seed),
                 dc_audio::cobble_roll(seed),
                 dc_audio::wind(seed),
+                dc_audio::horn(),
             ],
             clunk: dc_audio::shift_clunk(seed),
             impact: dc_audio::impact(seed),
@@ -300,7 +316,7 @@ impl DcCarSound {
     }
 
     /// Current gain of a voice, for tests: "engine", "load", "squeal",
-    /// "scrub", "road", "cobble" or "wind".
+    /// "scrub", "road", "cobble", "wind" or "horn".
     #[func]
     fn level(&self, voice: GString) -> f64 {
         let loops = &self.levels.loops;
@@ -314,6 +330,7 @@ impl DcCarSound {
             "road" => loops[Track::Road as usize].gain,
             "cobble" => loops[Track::Cobble as usize].gain,
             "wind" => loops[Track::Wind as usize].gain,
+            "horn" => loops[Track::Horn as usize].gain,
             other => {
                 godot_error!("DcCarSound: no voice called {other}");
                 0.0
@@ -365,8 +382,8 @@ impl DcCarSound {
     }
 
     fn build(&mut self, bank: &Bank) -> Players {
-        let [squeal, scrub, road, cobble, wind] = &bank.loops;
-        let loops = [squeal, squeal, scrub, road, cobble, wind];
+        let [squeal, scrub, road, cobble, wind, horn] = &bank.loops;
+        let loops = [squeal, squeal, scrub, road, cobble, wind, horn];
         let engine = bank
             .engine
             .iter()
@@ -379,7 +396,7 @@ impl DcCarSound {
                 }),
             })
             .collect();
-        let starts = [0.0, 1.4, 0.0, 0.0, 0.0, 0.0];
+        let starts = [0.0, 1.4, 0.0, 0.0, 0.0, 0.0, 0.0];
         let mut players = Players {
             engine,
             loops: loops
@@ -573,6 +590,22 @@ mod tests {
         for track in [Track::Road, Track::Wind] {
             assert!(gain(&fast, track) > 1.8 * gain(&slow, track));
         }
+    }
+
+    #[test]
+    fn the_horn_starts_and_stops_with_the_button() {
+        let mut state = rolling(0.0);
+        let mut levels = settled(&state);
+        state.horn = true;
+        for _ in 0..4 {
+            levels.update(&state, DT_S);
+        }
+        assert!(gain(&levels, Track::Horn) > 0.95 * HORN_GAIN);
+        state.horn = false;
+        for _ in 0..4 {
+            levels.update(&state, DT_S);
+        }
+        assert!(gain(&levels, Track::Horn) < 0.05 * HORN_GAIN);
     }
 
     #[test]

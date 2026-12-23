@@ -19,6 +19,8 @@ const LAMPS := {
 	"farol": 5,
 	"cromado": 6,
 }
+## How much brighter the lens is on high beam.
+const HIGH_BEAM := 1.9
 # Painted details share the bodywork material.
 const ALIASES := {"pinturaDet": "pintura"}
 
@@ -55,9 +57,11 @@ func paint(color: Color, wetness: float, dirt: float) -> void:
 			material.set_shader_parameter("dirt", clampf(dirt, 0.0, 1.0))
 
 
-func light(running: bool, brake: float, turn: Turn, reverse: bool) -> void:
+## `high`: the headlights are on high beam, which also works with the rest off.
+func light(running: bool, brake: float, turn: Turn, reverse: bool, high := false) -> void:
 	var on := float(running)
-	var levels := Vector4(on, on, clampf(brake, 0.0, 1.0), float(reverse))
+	var head := HIGH_BEAM if high else on
+	var levels := Vector4(head, on, clampf(brake, 0.0, 1.0), float(reverse))
 	for key: String in LAMPS:
 		var material := _palette.get(key) as ShaderMaterial
 		if material != null:
