@@ -15,6 +15,7 @@ const Pager := preload("res://career/pager.gd")
 const ResultCard := preload("res://career/result_card.gd")
 const Rival := preload("res://career/rival.gd")
 const Trip := preload("res://shared/trip.gd")
+const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 const PoliceTexts := preload("res://police/police_texts.gd")
 
 const REFRESH_S := 0.1
@@ -324,6 +325,8 @@ func _race(delta: float) -> void:
 	)
 	match news:
 		"3", "2", "1":
+			# The strongest part of the song falls on the start.
+			Soundtrack.of(get_tree()).call("want", "race", "race", 3.0)
 			_band.count(news)
 			_cues.cue("count")
 		"go":
@@ -431,6 +434,7 @@ func _follow_clock() -> void:
 
 
 func _rest() -> void:
+	Soundtrack.of(get_tree()).call("want", "race", "")
 	_stage = Stage.FREE
 	_band.clear()
 	_marker.visible = false

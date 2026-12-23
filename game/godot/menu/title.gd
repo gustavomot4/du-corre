@@ -12,6 +12,7 @@ const GameSettings := preload("res://shared/settings/game_settings.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const Pager := preload("res://career/pager.gd")
+const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 
 const LOGO := "res://../../art/brand/logo-noite.svg"
 const LOGO_RECT := Rect2(118, 118, 610, 142)
@@ -145,6 +146,7 @@ func _open_stage(scene: String) -> void:
 
 
 func _set_driving(on: bool) -> void:
+	Soundtrack.of(get_tree()).call("arrive", "street" if on else "menu")
 	_car.set("player_controlled", on)
 	if not on:
 		_car.call("set_controls", 0.0, 0.0, 0.0, 1.0)

@@ -1,0 +1,246 @@
+# Crunk de carro baixo, com palma, apito e riff de sintetizador. Sol frígio.
+title = "Rebaixado"
+artist = "Bonde do Retorno"
+moods = ["menu", "street"]
+bpm = 102
+seed = 33
+form = ["intro", "hook", "verse", "hook", "verse2", "break", "hook", "hook", "outro"]
+drop_bar = 4
+
+[finish]
+echo_back = 0.25
+room_s = 1.0
+drive = 1.15
+
+[track.kick]
+voice = "kick"
+gain = 0.94
+shape = { tune_hz = 43, body_s = 0.24, push_s = 0.14 }
+riff.main = "X..x..X.X..x.... X..x..X.X...x.x."
+riff.one = "X..............."
+
+[track.bass]
+voice = "bass"
+gain = 0.64
+duck = 0.6
+shape = { dirt = 0.15, slide_s = 0.07 }
+riff.main = "G1!:4 .:2 G1:2 G1!:4 ~Ab1:4 G1!:4 .:2 G1:2 Bb1!:4 ~Ab1:4"
+riff.low = "G1!:14 ~F1:2 G1!:14 ~Ab1:2"
+
+[track.clap]
+voice = "clap"
+gain = 1.73
+room = 0.16
+shape = { clap = 1.0, snare = 0.7 }
+riff.main = "....X.......X..."
+riff.double = "....X..X....X.xx"
+
+[track.snap]
+voice = "drum"
+gain = 0.32
+pan = 0.3
+room = 0.2
+shape = { tune_hz = 1900, sweep = 0.02, ring_s = 0.018, stick = 0.8, stick_hz = 2600 }
+riff.main = "..x...x...x...x."
+
+[track.hat]
+voice = "hat"
+gain = 0.82
+riff.main = "x,o,x,o,x,o,xrt,"
+
+[track.riff]
+voice = "lead"
+gain = 1.63
+duck = 0.35
+echo = 0.1
+room = 0.1
+shape = { square = 0.55, cutoff_hz = 2300, bite = 1.4, wide = 0.009, vibrato = 0.0 }
+riff.main = "G4!:2 . G4 . G4 Ab4!:2 G4:2 .:2 D4!:2 .:2 | G4!:2 . G4 . G4 Bb4!:2 Ab4:2 .:2 G4!:2 .:2"
+
+[track.low]
+voice = "brass"
+gain = 0.48
+duck = 0.4
+room = 0.1
+riff.main = "G3!:2 . G3 . G3 Ab3!:2 G3:2 .:2 D3!:2 .:2 | G3!:2 . G3 . G3 Bb3!:2 Ab3:2 .:2 G3!:2 .:2"
+
+[track.whistle]
+voice = "flute"
+gain = 0.13
+echo = 0.25
+room = 0.3
+shape = { breath = 0.15, slide_s = 0.05 }
+riff.main = "D6:2 ~G6:4 .:10 | .:16 | D6:2 ~G6:2 D6:2 ~G6:4 .:6 | .:16"
+
+[track.tom]
+voice = "drum"
+gain = 0.50
+room = 0.2
+shape = { tune_hz = 88, sweep = 0.7, ring_s = 0.2 }
+riff.main = "................ ..........h.hhxx"
+
+[track.horn]
+voice = "horn"
+gain = 0.22
+echo = 0.25
+room = 0.25
+riff.main = "G4!:2 . G4!:2 . G4!:10"
+
+[track.bell]
+voice = "bell"
+gain = 0.29
+duck = 0.4
+echo = 0.3
+room = 0.25
+riff.main = "G4:4 D5:4 Bb4:4 Ab4:4 | G4:4 D5:4 Eb5:4 D5:4"
+
+[track.riser]
+voice = "riser"
+gain = 0.34
+room = 0.2
+riff.main = "G2:16"
+
+[track.boom]
+voice = "boom"
+gain = 0.61
+riff.main = "X............... ................ ................ ................"
+
+[track.crash]
+voice = "crash"
+gain = 0.46
+room = 0.2
+riff.main = "x............... ................ ................ ................"
+
+[part.intro]
+bars = 4
+play = { bell = "main", snap = "main", bass = "low", whistle = "main" }
+end = { horn = "main", clap = "double" }
+
+[part.hook]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", snap = "main", hat = "main", riff = "main", low = "main", whistle = "main", tom = "main", crash = "main" }
+end = { clap = "double" }
+
+[part.verse]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", snap = "main", hat = "main", bell = "main" }
+end = { clap = "double", kick = "one" }
+
+[part.verse2]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", snap = "main", hat = "main", low = "main" }
+end = { clap = "double", kick = "one" }
+
+[part.break]
+bars = 4
+play = { snap = "main", bass = "low", riff = "main", boom = "main" }
+end = { horn = "main", clap = "double", riser = "main" }
+
+[part.outro]
+bars = 4
+play = { bell = "main", snap = "main", bass = "low", whistle = "main" }
+
+[[sing]]
+part = "intro"
+bar = 0
+who = "graveto"
+say = "Escuta o assoalho."
+flow = "x.x.x...x.x.x-x."
+
+[[sing]]
+part = "intro"
+bar = 2
+who = "graveto"
+say = "Dois dedos do chão."
+flow = "x...x.x...x..... x-.............."
+
+[[sing]]
+part = "hook"
+bars = [0, 4]
+who = "mandrake"
+say = "Baixa, baixa, baixa a suspensão,"
+flow = "x-x...x-x...x-x. x.x.x-.........."
+
+[[sing]]
+part = "hook"
+bars = [1, 3, 5, 7]
+who = "bonde"
+say = "Ei! Ei!"
+flow = "........x...x..."
+
+[[sing]]
+part = "hook"
+bars = [2, 6]
+who = "mandrake"
+say = "raspa, raspa, raspa no chão."
+flow = "x-x...x-x...x-x. x.x-............"
+
+[[sing]]
+part = "verse"
+bar = 0
+who = "rebite"
+say = "Cortei a mola, a minha mãe chorou,"
+flow = "x.x.x.x-x.x.x.x. x.x.x-.........."
+
+[[sing]]
+part = "verse"
+bar = 2
+who = "rebite"
+say = "passei na lombada e a rua parou."
+flow = "x.x.x.x.x-x.x.x. x.x.x-.........."
+
+[[sing]]
+part = "verse"
+bar = 4
+who = "rebite"
+say = "Roda brilhando, vidro no fumê,"
+flow = "x-x.x.x-x...x-x. x.x.x-.........."
+
+[[sing]]
+part = "verse"
+bar = 6
+who = "rebite"
+say = "o grave bate antes de você me ver."
+flow = "x.x-x.x-..x-x.x. x.x.x.x-........"
+
+[[sing]]
+part = "verse2"
+bar = 0
+who = "dona"
+say = "Treme a calçada, treme o portão,"
+flow = "x-x.x.x-x...x-x. x.x-............"
+
+[[sing]]
+part = "verse2"
+bar = 2
+who = "dona"
+say = "o alarme toca no quarteirão."
+flow = "x.x.x.x-x...x.x. x.x-............"
+
+[[sing]]
+part = "verse2"
+bar = 4
+who = "dona"
+say = "Quem anda alto não vê direito,"
+flow = "x-x.x.x-x...x.x. x.x-x..........."
+
+[[sing]]
+part = "verse2"
+bar = 6
+who = "dona"
+say = "carro no chão é questão de respeito."
+flow = "x-x.x.x-....x.x. x.x.x.x-x......."
+
+[[sing]]
+part = "break"
+bar = 0
+who = "robo"
+say = "Baixa mais."
+notes = "G3:4 G3:4 Ab3:8"
+
+[[sing]]
+part = "break"
+bar = 2
+who = "robo"
+say = "Baixa mais."
+notes = "G3:4 G3:4 D3:8"

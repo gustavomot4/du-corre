@@ -16,6 +16,7 @@ const Daylight := preload("res://world/daylight.gd")
 const Trip := preload("res://shared/trip.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
 const CareerTexts := preload("res://career/career_texts.gd")
+const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 const FALLBACK := "res://tracks/circuit.tscn"
 const WEATHERS := ["wet", "damp", "dry"]
 const WEATHER_NAMES := {"wet": "CHUVA", "damp": "ASFALTO ÚMIDO", "dry": "SECO"}
@@ -85,6 +86,7 @@ func _ready() -> void:
 	if not bool(world.call("is_open")):
 		get_tree().change_scene_to_file.call_deferred(FALLBACK)
 		return
+	Soundtrack.of(get_tree()).call("arrive", "street")
 	_read_arguments()
 	cover(curtain_title if not curtain_title.is_empty() else start_name)
 	props = PropMeshes.new()

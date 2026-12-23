@@ -9,6 +9,7 @@ const JobBand := preload("res://career/job_band.gd")
 const ResultCard := preload("res://career/result_card.gd")
 const Pager := preload("res://career/pager.gd")
 const Trip := preload("res://shared/trip.gd")
+const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 
 @export var car_path: NodePath
 @export var track_path: NodePath
@@ -29,6 +30,7 @@ var _length := 0.0
 func _ready() -> void:
 	var career := PlayerCareer.active()
 	set_physics_process(false)
+	Soundtrack.of(get_tree()).call("arrive", "street")
 	if career == null or not Trip.track_day:
 		return
 	Trip.track_day = false
@@ -54,6 +56,7 @@ func _physics_process(delta: float) -> void:
 	var news: Dictionary = _life.call("step_track", fposmod(at - _line_m, _length), delta)
 	match news.get("event", ""):
 		"started":
+			Soundtrack.of(get_tree()).call("want", "race", "race", 0.0)
 			_band.count(Texts.GO)
 		"lap":
 			_band.count(Pager.clock(news["time_s"], true))

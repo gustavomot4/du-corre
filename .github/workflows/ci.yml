@@ -269,6 +269,15 @@ jobs:
           grep -q '^OK: ' title.log || { echo "title test did not print OK"; exit 1; }
           exit "$status"
 
+      # Which song each moment asks for, and the volume of its bus.
+      - name: Soundtrack test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/music.log" --script res://tests/music.gd || status=$?
+          cat music.log
+          grep -q '^OK: ' music.log || { echo "music test did not print OK"; exit 1; }
+          exit "$status"
+
       # Car body: generated mesh or placeholder, wheel arches, calipers, lamps.
       - name: Car model test
         run: |

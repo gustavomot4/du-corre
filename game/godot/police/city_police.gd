@@ -15,6 +15,7 @@ const PlayerCareer := preload("res://shared/career/player_career.gd")
 const Cues := preload("res://career/cues.gd")
 const WantedBand := preload("res://police/wanted_band.gd")
 const ResultCard := preload("res://career/result_card.gd")
+const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 
 ## As many as the highest level of a pursuit brings.
 const UNITS := 5
@@ -145,6 +146,7 @@ func _on_news(what: String, level: int) -> void:
 			_card.dismiss()
 			_band.call_out(Texts.RUN)
 			chased.emit(true)
+			Soundtrack.of(get_tree()).call("want", "chase", "chase", 0.0)
 		"raised":
 			_cues.cue("count")
 		"spotted":
@@ -227,6 +229,7 @@ func _end() -> void:
 	if _wanted:
 		_wanted = false
 		chased.emit(false)
+		Soundtrack.of(get_tree()).call("want", "chase", "")
 
 
 func _life() -> RefCounted:

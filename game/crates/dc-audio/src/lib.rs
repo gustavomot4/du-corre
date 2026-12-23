@@ -9,9 +9,9 @@
 //! layout follows VDrift (`src/carsound.cpp`, GPL-3.0-or-later); the synthesis
 //! is original.
 
-mod dsp;
+pub mod dsp;
 mod engine;
-mod noise;
+pub mod noise;
 mod oneshot;
 mod rain;
 mod rolling;

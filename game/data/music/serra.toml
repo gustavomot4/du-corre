@@ -1,0 +1,244 @@
+# Drift phonk de serra com neblina: grave estourado e cowbell. Sol sustenido menor.
+title = "Serra Velha"
+artist = "Yoru 84"
+moods = ["race", "chase"]
+bpm = 140
+seed = 55
+form = ["intro", "ride", "hook", "ride2", "break", "hook", "hook2", "outro"]
+drop_bar = 4
+
+[finish]
+echo_back = 0.3
+room_s = 1.6
+drive = 1.5
+
+[track.kick]
+voice = "kick"
+gain = 0.83
+shape = { tune_hz = 48, body_s = 0.16, drive = 2.6, push_s = 0.13 }
+riff.main = "X...X...X...X..."
+riff.one = "X..............."
+riff.roll = "X...X...X.X.xxxx"
+
+[track.bass]
+voice = "bass"
+gain = 0.58
+duck = 0.78
+shape = { dirt = 0.9, bend = 0.2 }
+riff.main = "G#1!:4 G#1:4 B1:4 C#2:4 G#1!:4 G#1:4 E1:4 ~D#1:4"
+riff.off = ".:2 G#1!:2 .:2 G#1:2 .:2 B1:2 .:2 C#2:2 .:2 G#1!:2 .:2 G#1:2 .:2 E1:2 .:2 D#1:2"
+
+[track.clap]
+voice = "clap"
+gain = 0.97
+room = 0.12
+shape = { clap = 0.75 }
+riff.main = "....X.......X..."
+riff.roll = "o.o.o.o.xxxxrrtt"
+
+[track.hat]
+voice = "hat"
+gain = 0.59
+riff.main = ".,h,.,h,.,h,.,h,"
+riff.ride = "o,h,o,h,o,h,oth,"
+
+[track.cowbell]
+voice = "cowbell"
+gain = 0.48
+duck = 0.45
+echo = 0.15
+room = 0.1
+shape = { drive = 2.8, ring_s = 0.1, tone_hz = 2900 }
+riff.hook = """
+G#4!:2 G#4 . B4!:2 . G#4 . D#5!:2 . C#5:2 B4:2 | G#4!:2 G#4 . B4!:2 . G#4 . E5!:2 . D#5:2 B4:2
+G#4!:2 G#4 . B4!:2 . G#4 . D#5!:2 . C#5:2 B4:2 | C#5!:2 C#5 . B4:2 . A#4 . G4!:2 . G#4:2 D#4:2"""
+riff.high = """
+G#5!:2 G#5 . D#5!:2 . G#5 . F#5!:2 . E5:2 D#5:2 | G#5!:2 G#5 . D#5!:2 . B4 . C#5!:2 . D#5:2 B4:2
+G#5!:2 G#5 . D#5!:2 . G#5 . F#5!:2 . E5:2 D#5:2 | E5!:2 E5 . D#5:2 . C#5 . B4!:2 . A#4:2 G4:2"""
+
+[track.choir]
+voice = "pad"
+gain = 0.46
+duck = 0.6
+room = 0.45
+shape = { choir = 1, vowel = 0.5, rise_s = 0.35 }
+riff.main = "G#2+D#3+G#3+B3:32 E2+B2+G#3+B3:16 D#2+A#2+G3+A#3:16"
+
+[track.bell]
+voice = "bell"
+gain = 0.30
+duck = 0.4
+echo = 0.35
+room = 0.4
+shape = { ratio = 3.5, metal = 0.9, ring_s = 0.5 }
+riff.main = "G#5:4 D#5:4 B4:8 | G5:4 D#5:4 A#4:8 | E5:4 B4:4 G#4:8 | D#5:16"
+
+[track.tape]
+voice = "dust"
+gain = 0.79
+riff.main = "C4,:16"
+
+[track.riser]
+voice = "riser"
+gain = 0.69
+room = 0.2
+riff.main = "G#2:16"
+
+[track.boom]
+voice = "boom"
+gain = 0.81
+riff.main = "X............... ................ ................ ................"
+
+[track.crash]
+voice = "crash"
+gain = 0.45
+room = 0.2
+riff.main = "x............... ................ ................ ................"
+
+[part.intro]
+bars = 4
+play = { choir = "main", bell = "main", tape = "main", boom = "main" }
+end = { riser = "main", clap = "roll" }
+
+[part.ride]
+bars = 8
+play = { kick = "main", bass = "off", clap = "main", hat = "main", choir = "main", bell = "main", crash = "main" }
+end = { clap = "roll", kick = "roll" }
+
+[part.ride2]
+bars = 8
+play = { kick = "main", bass = "off", clap = "main", hat = "ride", choir = "main" }
+end = { clap = "roll", kick = "roll" }
+
+[part.hook]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", hat = "ride", cowbell = "hook", crash = "main", boom = "main" }
+end = { clap = "roll" }
+
+[part.hook2]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", hat = "ride", cowbell = "high", choir = "main", crash = "main", boom = "main" }
+end = { clap = "roll" }
+
+[part.break]
+bars = 4
+play = { choir = "main", bell = "main", kick = "one", tape = "main" }
+end = { riser = "main", clap = "roll" }
+
+[part.outro]
+bars = 4
+play = { choir = "main", bell = "main", tape = "main", cowbell = "hook" }
+
+[[sing]]
+part = "intro"
+bar = 1
+who = "sombra"
+lang = "ja"
+say = "霧の中へ。"
+flow = "x..x..x.x..x..x."
+
+[[sing]]
+part = "ride"
+bar = 0
+who = "sombra"
+lang = "ja"
+say = "落ちるな、落ちるな、霧の山。"
+flow = "x.x.x.x-..x.x.x. x-..x.x.x.x.x..."
+
+[[sing]]
+part = "ride"
+bar = 2
+who = "sombra"
+lang = "ja"
+say = "カーブの先は誰も見えない。"
+flow = "x-.x.x..x.x.x... x.x.x.x.x.x.x..."
+
+[[sing]]
+part = "ride"
+bar = 4
+who = "sombra"
+lang = "ja"
+say = "ブレーキを忘れて、"
+flow = "x.x-..x.x...x.x. x.x-............"
+
+[[sing]]
+part = "ride"
+bar = 6
+who = "sombra"
+lang = "ja"
+say = "闇に溶けていく。"
+flow = "x.x.x...x.x.x.x. x-.............."
+
+[[sing]]
+part = "hook"
+bars = [0, 4]
+who = "yoru"
+lang = "ja"
+chop = true
+say = "ドリフト!"
+flow = "x.x.x.x..x.x.x.x"
+
+[[sing]]
+part = "hook"
+bars = [2, 6]
+who = "sombra"
+lang = "ja"
+say = "滑れ!"
+flow = "x...x...x-......"
+
+[[sing]]
+part = "ride2"
+bar = 0
+who = "yoru"
+lang = "ja"
+say = "月も隠れた、"
+flow = "x.x.x...x.x.x.x."
+
+[[sing]]
+part = "ride2"
+bar = 2
+who = "yoru"
+lang = "ja"
+say = "道は濡れてる。"
+flow = "x.x.x...x.x.x.x."
+
+[[sing]]
+part = "ride2"
+bar = 4
+who = "yoru"
+lang = "ja"
+say = "怖くないなら、"
+flow = "x.x.x.x...x.x.x."
+
+[[sing]]
+part = "ride2"
+bar = 6
+who = "yoru"
+lang = "ja"
+say = "ついておいで。"
+flow = "x.x.x...x.x.x..."
+
+[[sing]]
+part = "break"
+bar = 0
+who = "yoru"
+lang = "ja"
+say = "聞こえる?"
+notes = "D#5:4 D#5:4 B4:4 G#4:4"
+
+[[sing]]
+part = "break"
+bar = 2
+who = "yoru"
+lang = "ja"
+say = "風の歌。"
+notes = "G#4:3 B4:3 D#5:4 C#5:3 B4:3"
+
+[[sing]]
+part = "hook2"
+bars = [0, 4]
+who = "yoru"
+lang = "ja"
+chop = true
+say = "ドリフト!"
+flow = "x.x.x.x..x.x.x.x"

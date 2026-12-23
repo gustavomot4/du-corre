@@ -9,7 +9,7 @@ const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const DashPrints := preload("res://cars/cabin/dash_prints.gd")
 const TRACK := "res://tracks/test_track.tscn"
 const EYE_ROOM_M := 0.09
-const MASTER := 0
+const WORLD := &"World"
 
 var _failures: Array[String] = []
 var _car: Node3D
@@ -41,7 +41,10 @@ func _run() -> void:
 		await _check_way_out()
 	track.queue_free()
 	await process_frame
-	_expect(AudioServer.get_bus_effect_count(MASTER) == 0, "the sound stayed dull after the scene")
+	_expect(
+		AudioServer.get_bus_effect_count(AudioServer.get_bus_index(WORLD)) == 0,
+		"the sound stayed dull after the scene"
+	)
 	_finish()
 
 
@@ -64,7 +67,10 @@ func _check_view() -> void:
 	_expect(bool(_camera.call("is_cockpit_view")), "the last view should be the driver's seat")
 	_expect(_cabin.visible and bool(_cabin.call("is_occupied")), "the cabin did not show up")
 	_expect(not (_car.get_node("Body") as Node3D).visible, "the closed body is over the eyes")
-	_expect(AudioServer.get_bus_effect_count(MASTER) == 1, "the cabin does not dull the sound")
+	_expect(
+		AudioServer.get_bus_effect_count(AudioServer.get_bus_index(WORLD)) == 1,
+		"the cabin does not dull the sound"
+	)
 	var pictures := _model.find_children("*_mirror", "MeshInstance3D", true, false)
 	_expect(pictures.size() == 3, "%d mirrors instead of 3" % pictures.size())
 
@@ -137,7 +143,10 @@ func _check_way_out() -> void:
 	_camera.call("set_view", 1)
 	await _drive(0.1, 0.0, 0.0, 0.0)
 	_expect(body.visible and not _cabin.visible, "the cabin stayed after leaving it")
-	_expect(AudioServer.get_bus_effect_count(MASTER) == 0, "the sound stayed dull outside")
+	_expect(
+		AudioServer.get_bus_effect_count(AudioServer.get_bus_index(WORLD)) == 0,
+		"the sound stayed dull outside"
+	)
 
 
 func _open_track(cabin_paths: Array) -> Node:

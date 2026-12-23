@@ -1,0 +1,255 @@
+# Trap japonês da Augusta de noite. Si menor, com a sequência G A F#m Bm.
+title = "Neon Augusta"
+artist = "Neko Garoa"
+moods = ["street", "menu"]
+bpm = 148
+seed = 99
+form = ["intro", "verse", "lift", "hook", "verse2", "lift", "hook", "hook2", "outro"]
+drop_bar = 16
+
+[finish]
+echo_steps = 3
+echo_back = 0.35
+room_s = 1.9
+
+[track.kick]
+voice = "kick"
+gain = 0.87
+shape = { tune_hz = 48, body_s = 0.15, push_s = 0.12 }
+riff.main = "X.....X...X..... X.....X...X..x.."
+riff.jersey = "X...X...X..X..X. X...X...X..X..X."
+riff.one = "X..............."
+
+[track.bass]
+voice = "bass"
+gain = 0.60
+duck = 0.6
+shape = { slide_s = 0.06 }
+riff.main = "G1!:10 G1:6 | A1!:10 A1:6 | F#1!:10 F#1:6 | B1!:10 ~A1:6"
+
+[track.clap]
+voice = "clap"
+gain = 1.08
+room = 0.18
+shape = { clap = 0.65 }
+riff.main = "........X......."
+riff.four = "....X.......X..."
+riff.roll = "x...x...x.x.xxrr"
+
+[track.hat]
+voice = "hat"
+gain = 0.89
+shape = { spread = 0.35 }
+riff.main = "o.o.o.oro.o.o.ot o.oro.o.o.o.oror"
+
+[track.saws]
+voice = "pad"
+gain = 0.47
+duck = 0.62
+room = 0.25
+shape = { cutoff_hz = 3600, rise_s = 0.01, fall_s = 0.12, wide = 0.011 }
+riff.main = """
+G3+B3+D4+F#4:6 G3+B3+D4+F#4:6 G3+B3+D4+F#4:4 | A3+C#4+E4+G4:6 A3+C#4+E4+G4:6 A3+C#4+E4+G4:4
+F#3+A3+C#4+E4:6 F#3+A3+C#4+E4:6 F#3+A3+C#4+E4:4 | B3+D4+F#4+A4:6 B3+D4+F#4+A4:6 B3+D4+F#4+A4:4"""
+
+[track.pad]
+voice = "pad"
+gain = 0.32
+duck = 0.4
+room = 0.4
+shape = { cutoff_hz = 1200, rise_s = 0.4, fall_s = 0.5 }
+riff.main = "G3+B3+D4+F#4:16 A3+C#4+E4+G4:16 F#3+A3+C#4+E4:16 B3+D4+F#4+A4:16"
+
+[track.koto]
+voice = "pluck"
+gain = 0.41
+duck = 0.25
+echo = 0.25
+room = 0.3
+shape = { bright = 0.8, ring_s = 0.7, nail = 0.8, body_hz = 360 }
+riff.main = """
+B4:2 D5:2 F#5:2 D5:2 B4:2 D5:2 F#5:2 A5:2 | C#5:2 E5:2 A5:2 E5:2 C#5:2 E5:2 A5:2 G5:2
+A4:2 C#5:2 F#5:2 C#5:2 A4:2 C#5:2 F#5:2 E5:2 | B4:2 D5:2 F#5:2 D5:2 B4:2 F#4:2 D4:2 F#4:2"""
+
+[track.lead]
+voice = "lead"
+gain = 1.11
+duck = 0.4
+echo = 0.25
+room = 0.25
+shape = { square = 0.3, cutoff_hz = 3000, wide = 0.01 }
+riff.main = "F#5:6 E5:2 D5:4 B4:4 | E5:6 D5:2 C#5:4 A4:4 | C#5:6 D5:2 E5:4 C#5:4 | D5:6 ~C#5:2 B4:8"
+
+[track.riser]
+voice = "riser"
+gain = 0.42
+room = 0.25
+riff.main = "B2:16"
+
+[track.boom]
+voice = "boom"
+gain = 0.84
+riff.main = "X............... ................ ................ ................"
+
+[track.crash]
+voice = "crash"
+gain = 0.48
+room = 0.25
+riff.main = "x............... ................ ................ ................"
+
+[part.intro]
+bars = 4
+play = { koto = "main", pad = "main" }
+
+[part.verse]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", hat = "main", koto = "main" }
+
+[part.verse2]
+bars = 8
+play = { kick = "main", bass = "main", clap = "main", hat = "main", koto = "main", pad = "main" }
+
+[part.lift]
+bars = 4
+play = { pad = "main", koto = "main", kick = "one", hat = "main" }
+end = { clap = "roll", riser = "main" }
+
+[part.hook]
+bars = 8
+play = { kick = "jersey", bass = "main", clap = "four", hat = "main", saws = "main", koto = "main", crash = "main", boom = "main" }
+end = { clap = "roll" }
+
+[part.hook2]
+bars = 8
+play = { kick = "jersey", bass = "main", clap = "four", hat = "main", saws = "main", lead = "main", crash = "main", boom = "main" }
+end = { clap = "roll" }
+
+[part.outro]
+bars = 4
+play = { koto = "main", pad = "main" }
+
+[[sing]]
+part = "verse"
+bar = 0
+who = "neko"
+fx = "afinado"
+lang = "ja"
+say = "ネオンの海で、"
+notes = "D5:3 D5:3 C#5:2 B4:4 A4:4 | B4:10 .:6"
+
+[[sing]]
+part = "verse"
+bar = 2
+who = "neko"
+fx = "afinado"
+lang = "ja"
+say = "君を探す。"
+notes = "C#5:3 C#5:3 B4:2 A4:4 F#4:4 | B4:10 .:6"
+
+[[sing]]
+part = "verse"
+bar = 4
+who = "neko"
+fx = "afinado"
+lang = "ja"
+say = "ブレーキはいらない、"
+notes = "D5:2 D5:4 C#5:2 B4:2 B4:2 C#5:4 | E5:4 C#5:6 .:6"
+
+[[sing]]
+part = "verse"
+bar = 6
+who = "neko"
+fx = "afinado"
+lang = "ja"
+say = "夜を飛ばす。"
+notes = "C#5:3 C#5:3 A4:2 A4:4 C#5:4 | B4:10 .:6"
+
+[[sing]]
+part = "lift"
+bar = 0
+who = "neko"
+fx = "afinado"
+lang = "ja"
+say = "信号が青に変わる、"
+notes = "B4:3 D5:5 D5:2 C#5:3 D5:3 | E5:2 E5:4 C#5:3 E5:5 .:2"
+
+[[sing]]
+part = "lift"
+bar = 2
+who = "neko"
+fx = "afinado"
+lang = "ja"
+say = "今だけ。"
+notes = "F#5:4 E5:4 C#5:4 E5:4 | .:16"
+
+[[sing]]
+part = "hook"
+bars = [0, 4]
+who = "yoru"
+fx = "afinado"
+lang = "ja"
+say = "アウグスタ、眠らない。"
+notes = "F#5:3 F#5:3 E5:2 D5:4 B4:4 | E5:2 E5:2 C#5:4 E5:4 F#5:4"
+
+[[sing]]
+part = "hook"
+bars = [2, 6]
+who = "yoru"
+fx = "afinado"
+lang = "ja"
+say = "光の川を渡りたい。"
+notes = "F#5:2 E5:2 C#5:2 A4:2 C#5:4 E5:2 C#5:2 | D5:3 D5:3 C#5:2 B4:8"
+
+[[sing]]
+part = "verse2"
+bar = 0
+who = "neko"
+fx = "afinado"
+lang = "ja"
+say = "窓を開けたら、"
+notes = "D5:3 D5:3 C#5:2 B4:2 A4:2 B4:4 | D5:10 .:6"
+
+[[sing]]
+part = "verse2"
+bar = 2
+who = "neko"
+fx = "afinado"
+lang = "ja"
+say = "雨の匂い。"
+notes = "C#5:3 C#5:3 B4:2 A4:4 F#4:4 | B4:10 .:6"
+
+[[sing]]
+part = "verse2"
+bar = 4
+who = "kumo"
+fx = "afinado"
+lang = "ja"
+say = "帰る場所など、"
+notes = "D4:3 D4:3 B3:2 D4:2 E4:2 F#4:4 | E4:10 .:6"
+
+[[sing]]
+part = "verse2"
+bar = 6
+who = "kumo"
+fx = "afinado"
+lang = "ja"
+say = "地図にはない。"
+notes = "C#4:3 C#4:3 B3:2 A3:4 C#4:4 | D4:10 .:6"
+
+[[sing]]
+part = "hook2"
+bars = [0, 4]
+who = "yoru"
+lang = "ja"
+chop = true
+say = "アウグスタ!"
+flow = "x.x.x.x..x.x..x."
+
+[[sing]]
+part = "hook2"
+bars = [2, 6]
+who = "yoru"
+fx = "afinado"
+lang = "ja"
+say = "朝まで走る。"
+notes = "F#5:3 E5:3 C#5:2 A4:4 C#5:4 | D5:4 B4:10 .:2"

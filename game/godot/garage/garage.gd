@@ -10,6 +10,7 @@ const Trip := preload("res://shared/trip.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
 const Pager := preload("res://career/pager.gd")
 const CareerTexts := preload("res://career/career_texts.gd")
+const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 
 const PAINT := "paint"
 const REPAIR := "repair"
@@ -110,6 +111,7 @@ var _list: MenuList
 
 
 func _ready() -> void:
+	Soundtrack.of(get_tree()).call("arrive", "menu")
 	_store = PlayerGarage.shared()
 	_garage = _store.get("garage")
 	if _garage == null:

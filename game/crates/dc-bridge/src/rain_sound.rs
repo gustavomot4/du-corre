@@ -127,6 +127,8 @@ impl DcRainSound {
     fn player(&mut self, samples: &[i16], looping: bool, gain: f32) -> Gd<AudioStreamPlayer> {
         let mut player = AudioStreamPlayer::new_alloc();
         player.set_stream(&wav(samples, looping));
+        // The street, as opposed to the music: shared/sound/buses.gd.
+        player.set_bus("World");
         player.set_volume_linear(gain);
         self.base_mut().add_child(&player);
         player

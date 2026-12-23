@@ -233,7 +233,7 @@ pub struct DcCarSound {
     /// Audio bus to play on. The sounds have no place in the world, so whoever
     /// uses them for a car further away turns down and pans a bus of its own.
     #[export]
-    #[init(val = StringName::from("Master"))]
+    #[init(val = StringName::from("World"))]
     bus: StringName,
     car: Option<Gd<DcCar>>,
     pending: Option<JoinHandle<Bank>>,

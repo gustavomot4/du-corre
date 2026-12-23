@@ -2,6 +2,8 @@
 # long wail and, when they are close, a quick yelp.
 extends AudioStreamPlayer3D
 
+const Buses := preload("res://shared/sound/buses.gd")
+
 const RATE := 22050
 ## Lowest and highest note, Hz, and the time of one climb and fall, s.
 const LOW := 620.0
@@ -21,6 +23,7 @@ func _ready() -> void:
 	if _wail == null:
 		_wail = _sweep(WAIL_S)
 		_yelp = _sweep(YELP_S)
+	bus = Buses.WORLD
 	unit_size = 13.0
 	max_distance = 420.0
 	volume_db = -7.0

@@ -3,12 +3,16 @@ extends RefCounted
 
 const MenuList := preload("res://shared/ui/menu_list.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
+const LEVELS := {
+	"0": "MUDO", "20": "20 %", "40": "40 %", "60": "60 %", "80": "80 %", "100": "100 %"
+}
 const TITLES := {
 	GameSettings.SPEEDOMETER: "VELOCÍMETRO",
 	GameSettings.MAP: "MAPA",
 	GameSettings.SIZE: "TAMANHO",
 	GameSettings.WANTED: "PROCURADO",
 	GameSettings.VOLUME: "VOLUME",
+	GameSettings.MUSIC: "MÚSICA",
 	GameSettings.DAMAGE: "DANO",
 	GameSettings.POLICE: "POLÍCIA",
 }
@@ -17,8 +21,8 @@ const NAMES := {
 	GameSettings.MAP: {"cup": "COPO", "blade": "LÂMINA", "closing": "CERCO"},
 	GameSettings.SIZE: {"normal": "NORMAL", "large": "GRANDE"},
 	GameSettings.WANTED: {"skulls": "CAVEIRAS", "stars": "ESTRELAS", "sirens": "GIROFLEX"},
-	GameSettings.VOLUME:
-	{"0": "MUDO", "20": "20 %", "40": "40 %", "60": "60 %", "80": "80 %", "100": "100 %"},
+	GameSettings.VOLUME: LEVELS,
+	GameSettings.MUSIC: LEVELS,
 	GameSettings.DAMAGE: {"full": "COMPLETO", "looks": "SÓ NA LATA", "off": "DESLIGADO"},
 	GameSettings.POLICE: {"on": "NA RUA", "off": "DE FOLGA"},
 }

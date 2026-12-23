@@ -4,6 +4,7 @@ extends Node3D
 
 const CAR := preload("res://cars/test_hatch.tscn")
 const CarBeams := preload("res://world/car_beams.gd")
+const Buses := preload("res://shared/sound/buses.gd")
 const BUS := &"Rival"
 ## Wheels only feel for the ground on the first physics layer; other cars are on
 ## the second, as in DcTraffic.
@@ -109,6 +110,7 @@ func _add_sound() -> void:
 		AudioServer.add_bus()
 		index = AudioServer.bus_count - 1
 		AudioServer.set_bus_name(index, BUS)
+		AudioServer.set_bus_send(index, Buses.WORLD)
 		AudioServer.add_bus_effect(index, AudioEffectPanner.new())
 	AudioServer.set_bus_volume_linear(index, 0.0)
 	var sound := ClassDB.instantiate("DcCarSound") as Node

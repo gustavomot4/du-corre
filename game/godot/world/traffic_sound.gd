@@ -3,6 +3,8 @@
 # sounds are made here, from noise and a few notes, when the city opens.
 extends Node3D
 
+const Buses := preload("res://shared/sound/buses.gd")
+
 const RATE := 22050
 const PASSERS := 4
 const HORNS := 3
@@ -39,6 +41,7 @@ func _ready() -> void:
 func _player(stream: AudioStream, size: float, reach: float) -> AudioStreamPlayer3D:
 	var player := AudioStreamPlayer3D.new()
 	player.stream = stream
+	player.bus = Buses.WORLD
 	player.unit_size = size
 	player.max_distance = reach
 	player.attenuation_filter_cutoff_hz = 9000.0

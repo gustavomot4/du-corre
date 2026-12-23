@@ -5,6 +5,7 @@
 extends Node3D
 
 const GameSettings := preload("res://shared/settings/game_settings.gd")
+const Buses := preload("res://shared/sound/buses.gd")
 const MASTER := 0
 ## Heard from the driver's seat with the windows up.
 const CABIN_CUTOFF_HZ := 1700.0
@@ -29,6 +30,7 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	Buses.open()
 	_settings = GameSettings.shared()
 	_settings.connect("changed", _apply_volume)
 	_apply_volume(GameSettings.VOLUME)
@@ -50,20 +52,21 @@ func _apply_volume(key: String) -> void:
 	var share := float(str(_settings.call("value", key))) / 100.0
 	AudioServer.set_bus_mute(MASTER, share <= 0.0)
 	# The ear hears in ratios: squaring makes the steps sound even.
-	AudioServer.set_bus_volume_linear(MASTER, share * share * (CABIN_VOLUME if _inside else 1.0))
+	AudioServer.set_bus_volume_linear(MASTER, share * share)
 
 
 func _on_cabin_occupied(inside: bool) -> void:
 	if inside == _inside:
 		return
 	_inside = inside
+	var street := AudioServer.get_bus_index(Buses.WORLD)
+	AudioServer.set_bus_volume_linear(street, CABIN_VOLUME if inside else 1.0)
 	if inside:
 		_muffler = AudioEffectLowPassFilter.new()
 		_muffler.cutoff_hz = CABIN_CUTOFF_HZ
-		AudioServer.add_bus_effect(MASTER, _muffler)
-	else:
-		for i in range(AudioServer.get_bus_effect_count(MASTER) - 1, -1, -1):
-			if AudioServer.get_bus_effect(MASTER, i) == _muffler:
-				AudioServer.remove_bus_effect(MASTER, i)
-		_muffler = null
-	_apply_volume(GameSettings.VOLUME)
+		AudioServer.add_bus_effect(street, _muffler)
+		return
+	for i in range(AudioServer.get_bus_effect_count(street) - 1, -1, -1):
+		if AudioServer.get_bus_effect(street, i) == _muffler:
+			AudioServer.remove_bus_effect(street, i)
+	_muffler = null

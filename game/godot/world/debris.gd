@@ -3,6 +3,8 @@
 # the next car, until something newer needs its place.
 extends Node3D
 
+const Buses := preload("res://shared/sound/buses.gd")
+
 const GROUND_LAYER := 1
 const CARS_LAYER := 2
 const MOST := 18
@@ -42,6 +44,7 @@ func _ready() -> void:
 	_off.roughness = 0.3
 	for _i in VOICES:
 		var voice := AudioStreamPlayer3D.new()
+		voice.bus = Buses.WORLD
 		voice.unit_size = 9.0
 		voice.max_distance = 120.0
 		add_child(voice)
