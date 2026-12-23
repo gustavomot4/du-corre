@@ -260,6 +260,11 @@ func _bring(mood_now: String) -> void:
 		return
 	var next: Dictionary = _ready_for[mood_now]
 	_ready_for.erase(mood_now)
+	if _is_on(next["song"]) and _songs.filter(_fits.bind(mood_now)).size() > 1:
+		# Loaded before it came on by another way.
+		(_queues[mood_now] as Array).push_back(next["song"])
+		_loading["play"] = true
+		return
 	var lead: float = _leads.get(mood_now, -1.0)
 	var drop: float = next["song"].get("drop", 0.0)
 	if mood_now == "chase" and lead < 0.0:
@@ -356,10 +361,22 @@ func _draw(mood_now: String) -> Dictionary:
 		queue.sort_custom(
 			func(a: Dictionary, b: Dictionary) -> bool: return not a["radio"] and b["radio"]
 		)
-		if queue.size() > 1 and queue[0]["id"] == _song.get("id", ""):
-			queue.push_back(queue.pop_front())
 		_queues[mood_now] = queue
-	return {} if queue.is_empty() else queue.pop_front()
+	if queue.is_empty():
+		return {}
+	# A song goes on from one moment into another, whose draw may have it next.
+	if _is_on(queue[0]):
+		if queue.size() == 1:
+			var others := _songs.filter(_fits.bind(mood_now)).filter(
+				func(other: Dictionary) -> bool: return not _is_on(other)
+			)
+			return queue.pop_front() if others.is_empty() else others.pick_random()
+		queue.push_back(queue.pop_front())
+	return queue.pop_front()
+
+
+func _is_on(song_now: Dictionary) -> bool:
+	return song_now.get("id", "") == _song.get("id", "")
 
 
 func _fits(song_now: Dictionary, mood_now: String) -> bool:

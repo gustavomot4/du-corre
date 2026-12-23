@@ -162,6 +162,14 @@ func _check_round() -> void:
 		_expect(_id() != before, "skipping kept %s" % before)
 		heard[_id()] = true
 	_expect(heard.size() == RADIO_SONGS + 1, "heard %d songs" % heard.size())
+	# The same when the song came along from another moment.
+	for i in RADIO_SONGS * 8:
+		_track.call("arrive", "street" if i % 2 == 0 else "menu")
+		await _frames(2)
+		var before := _id()
+		_press("dc_next_song")
+		await _frames(2)
+		_expect(_id() != before, "skipping after a move kept %s" % before)
 	_track.call("arrive", "garage")
 	await _frames(2)
 	_press("dc_next_song")

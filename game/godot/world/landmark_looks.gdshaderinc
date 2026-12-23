@@ -393,9 +393,12 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 	if (holy) {
 		// Lead and coloured glass.
 		vec2 bit = floor(vec2(q.x / 0.16, q.y / 0.24));
-		vec3 stained = 0.35 + 0.35 * cos(6.283 * (hash(bit) + vec3(0.0, 0.33, 0.67)));
+		const vec3 GLASS[5] = {
+			vec3(0.05, 0.13, 0.62), vec3(0.03, 0.07, 0.38), vec3(0.62, 0.05, 0.04), vec3(0.72, 0.36, 0.06), vec3(0.05, 0.34, 0.14)
+		};
+		vec3 stained = GLASS[int(hash(bit) * 4.99)] * (0.6 + 0.8 * hash(bit + 7.0));
 		glass.tone = stained * 0.12;
-		glass.glow = stained * night * (gothic ? 0.9 : 0.55);
+		glass.glow = stained * night * (gothic ? 1.5 : 0.9);
 		bars = max(lines(q.x, 0.16, 0.008, pixel), lines(q.y, 0.24, 0.008, pixel));
 		leaf = vec3(0.03);
 	} else if (which == OLD_MANSION && hash(room + 21.0) < 0.55) {
