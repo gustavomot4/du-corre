@@ -5,6 +5,7 @@ extends Node3D
 
 const CityMaterials := preload("res://world/city_materials.gd")
 const PropMeshes := preload("res://world/prop_meshes.gd")
+const BrandSigns := preload("res://world/brand_signs.gd")
 const ShopSigns := preload("res://world/shop_signs.gd")
 const OpeningCurtain := preload("res://world/opening_curtain.gd")
 const TrafficCars := preload("res://world/traffic_cars.gd")
@@ -97,6 +98,10 @@ func _ready() -> void:
 	var signs := ShopSigns.new()
 	signs.drawn.connect(func(map: Texture2D) -> void: materials.put(&"sign_map", map))
 	add_child(signs)
+	var adverts := BrandSigns.new()
+	adverts.drawn.connect(func(map: Texture2D) -> void: materials.put(&"brand_map", map))
+	add_child(adverts)
+	materials.put(&"shop_table", ImageTexture.create_from_image(DcShops.table()))
 	world.set("materials", materials.all)
 	world.set("prop_meshes", props.call("all"))
 	world.set("prop_variants", PropMeshes.VARIANTS)

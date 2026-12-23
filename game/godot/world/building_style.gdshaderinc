@@ -11,9 +11,15 @@ const int PAINTED = 6;
 const int GALLERY = 7;
 const int LANDMARK = 8;
 
-/// One name in the picture made by shop_signs.gd, two columns of 46 rows. The last
-/// two rows are the tags of the walls.
-const vec2 SIGN_CELL = vec2(0.5, 1.0 / 46.0);
+/// One name in the picture made by shop_signs.gd: four columns of 68 rows, the last
+/// four of them for the tags of the walls.
+const vec2 SIGN_CELL = vec2(0.25, 1.0 / 68.0);
+const float TAG_HEIGHT = 4.0 / 68.0;
+
+/// Where a name is in that picture; `q` goes from 0 to 1 across and down it.
+vec2 sign_place(int index, vec2 q) {
+	return (vec2(float(index % 4), float(index / 4)) + q) * SIGN_CELL;
+}
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);

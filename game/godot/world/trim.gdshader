@@ -6,6 +6,7 @@
 shader_type spatial;
 
 #include "res://world/building_style.gdshaderinc"
+#include "res://world/brands.gdshaderinc"
 #include "res://world/street_glow.gdshaderinc"
 
 const int WALL = 0;
@@ -35,6 +36,11 @@ const int CLOCK = 23;
 const int LAMP = 24;
 const int STAIRS = 25;
 const int KIOSK = 26;
+const int BARBER_POLE = 33;
+const int EMBLEM = 34;
+const int ADVERT = 35;
+/// `detail` of an emblem that is the cross of a pharmacy.
+const int CROSS = 255;
 
 uniform float night = 1.0;
 uniform float wetness = 0.0;
@@ -206,8 +212,7 @@ void fragment() {
 		const vec3 BOARDS[9] = {vec3(0.050, 0.022, 0.012), vec3(0.400, 0.012, 0.010), vec3(0.012, 0.030, 0.110), vec3(0.010, 0.050, 0.190), vec3(0.020, 0.008, 0.016), vec3(0.008, 0.014, 0.022), vec3(0.022, 0.012, 0.006), vec3(0.008, 0.018, 0.010), vec3(0.520, 0.125, 0.008)};
 		const vec3 LETTERS[9] = {vec3(1.0, 0.62, 0.20), vec3(1.0, 0.62, 0.04), vec3(0.85, 0.92, 1.0), vec3(0.92, 0.95, 1.0), vec3(1.0, 0.10, 0.48), vec3(0.10, 0.78, 1.0), vec3(1.0, 0.45, 0.06), vec3(0.15, 1.0, 0.38), vec3(1.0, 0.95, 0.86)};
 		int colors = kind % 9;
-		vec2 cell = vec2(float(detail % 2), float(detail / 2));
-		vec2 ink = texture(sign_map, (cell + vec2(clamp(m.x, 0.004, 0.996), 1.0 - clamp(m.y, 0.02, 0.98))) * SIGN_CELL).rg;
+		vec2 ink = texture(sign_map, sign_place(detail, vec2(clamp(m.x, 0.004, 0.996), 1.0 - clamp(m.y, 0.02, 0.98)))).rg;
 		float marks = max(ink.r, ink.g * 0.5);
 		vec3 board = BOARDS[colors];
 		tone = mix(board, LETTERS[colors] * 0.6, marks);
@@ -296,6 +301,44 @@ void fragment() {
 			glow = poster * sheet * night * 0.5;
 			shine = 0.5;
 		}
+	} else if (part == BARBER_POLE) {
+		// Red, white and blue that climb for ever while the shop is open.
+		float busy = step(9.0, hour) * step(hour, 20.5);
+		float turn = fract(m.y / 0.36 + m.x / 0.40 - TIME * 0.35 * busy);
+		vec3 stripe = turn < 0.25 ? vec3(0.62, 0.02, 0.02) : (turn > 0.5 && turn < 0.75 ? vec3(0.02, 0.06, 0.42) : vec3(0.82));
+		tone = stripe * 0.8;
+		glow = stripe * mix(0.05, 1.1, night) * mix(0.25, 1.0, busy);
+		shine = 0.2;
+	} else if (part == EMBLEM) {
+		// A square sign that stands out from the wall, UV from 0 to 1.
+		vec2 q = vec2(m.x, 1.0 - m.y);
+		if (detail == CROSS) {
+			vec2 c = abs(m - 0.5);
+			float cross_in = min(max(c.x - 0.15, c.y - 0.42), max(c.x - 0.42, c.y - 0.15));
+			float lit = 1.0 - smoothstep(-aa.x, aa.x, cross_in);
+			// Rings of green tubes light up from the middle out.
+			float beat = 0.55 + 0.45 * step(fract(TIME * 0.5) * 0.6, max(c.x, c.y) + 0.12);
+			float tubes = 0.55 + 0.45 * step(0.5, fract(-cross_in / 0.07));
+			tone = mix(vec3(0.02, 0.03, 0.025), vec3(0.05, 0.45, 0.16), lit);
+			glow = vec3(0.06, 1.0, 0.30) * lit * tubes * beat * mix(0.35, 2.2, night);
+		} else {
+			tone = brand_ad(detail, vec2(q.x * 0.25, q.y), dFdx(q) * vec2(0.25, 1.0), dFdy(q) * vec2(0.25, 1.0));
+			glow = tone * mix(0.10, 1.1, night);
+			tone *= 0.65;
+		}
+		shine = 0.35;
+	} else if (part == ADVERT) {
+		// An outdoor of 4:1, UV in metres from its lower left corner and its width in
+		// a. Paper in strips, with lamps on arms along the foot.
+		float wide = data.a * 255.0 / 16.0;
+		vec2 q = vec2(m.x / wide, 1.0 - m.y * 4.0 / wide);
+		tone = brand_ad(detail, clamp(q, vec2(0.0), vec2(1.0)), dFdx(q), dFdy(q));
+		tone *= (0.90 + 0.12 * noise(m * vec2(0.7, 0.4) + s)) * (1.0 - 0.10 * lines(m.x, wide / 8.0, 0.012, pixel));
+		float lamp = abs(fract(m.x / wide * 4.0) - 0.5) * wide / 4.0;
+		float cone = exp(-pow(lamp / (0.9 + m.y * 0.55), 2.0)) * mix(1.0, 0.55, clamp(m.y / (wide * 0.25), 0.0, 1.0));
+		glow = tone * vec3(1.0, 0.92, 0.80) * night * (0.25 + 0.85 * cone);
+		tone *= 0.65;
+		shine = 0.7;
 	}
 	if (up > 0.5 && part != HEDGE) {
 		// Whatever lies flat collects dust and moss.
@@ -308,7 +351,7 @@ void fragment() {
 	METALLIC = metal;
 	EMISSION = glow * window_power;
 	if (lamp_power > 0.0) {
-		float above = part == CANOPY || part == AWNING ? 3.5 : (part == SIGN || part == CLOCK || part == LAMP ? 12.0 : max(m.y, 0.0));
+		float above = part == CANOPY || part == AWNING ? 3.5 : (part == SIGN || part == CLOCK || part == LAMP || part >= BARBER_POLE ? 12.0 : max(m.y, 0.0));
 		EMISSION += ALBEDO * street_glow(at, out_dir, above, distance_m);
 	}
 }
