@@ -4,7 +4,10 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use dc_world::{Block, BlockId, Kerbs, LifeMap, Manifest, Shops, StreetGraph, Surface, WalkMap};
+use dc_world::{
+    Block, BlockId, Kerbs, LifeMap, Manifest, NameTable, PropKind, Shops, StreetGraph, Surface,
+    WalkMap,
+};
 use rayon::prelude::*;
 
 use crate::adverts;
@@ -25,7 +28,7 @@ use crate::terrain::Terrain;
 use crate::trades::{Markets, Stock};
 use crate::woods::Woods;
 use crate::yards::{self, Yards};
-use crate::{dem, far, graph, ground, life, markings, props, trench, walks};
+use crate::{dem, far, graph, ground, life, markings, plates, props, signs, trench, walks};
 
 /// Middle of Avenida Paulista, by MASP.
 pub const ORIGIN: (f64, f64) = (-23.5614, -46.6559);
@@ -43,6 +46,8 @@ pub struct World {
     pub streets: StreetGraph,
     pub walks: WalkMap,
     pub life: LifeMap,
+    /// What the plates at the corners say.
+    pub names: NameTable,
     pub full: Vec<Block>,
     pub far: Vec<Block>,
     /// The blocks around the map, only as they look from afar.
@@ -66,6 +71,10 @@ pub struct Notes {
     pub fences_m: f64,
     /// Closed at the edge of the map: streets and the rest.
     pub closed_m: [f64; 2],
+    pub plates: plates::Count,
+    pub signs: signs::Count,
+    /// Stop signs written on the asphalt, and arrows.
+    pub painted: [usize; 2],
     /// Stretches between two poles with cables.
     pub spans: usize,
     /// Who rents the shops, as a table, and streets of shops.toml that the map
@@ -201,7 +210,9 @@ fn assemble(
         .zip(all_parts)
         .partition(|(id, _)| region.has(*id));
     let mut parts: Vec<_> = inner.into_iter().map(|(_, part)| part).collect();
-    let plan = markings::Plan::new(&net, osm);
+    // First of all, since who goes first is painted on the asphalt.
+    let (streets, rights) = graph::streets(&net, region, &terrain, &decks);
+    let plan = markings::Plan::new(&net, osm, &rights);
     let kiosks = kiosks::place(&kiosks::Scene {
         net: &net,
         osm,
@@ -266,7 +277,8 @@ fn assemble(
         yards: &yards,
         woods: &woods,
     };
-    let (mut props, wires) = props::place(&scene, station.as_ref());
+    let set = props::place(&scene, station.as_ref());
+    let (mut props, wires) = (set.props, set.wires);
     clock.lap("crossings and props");
     let life = life::build(&scene, station.as_ref(), &mut props);
     clock.lap("who stays in the streets");
@@ -356,7 +368,6 @@ fn assemble(
         .collect();
     clock.lap("blocks");
 
-    let streets = graph::streets(&net, region, &terrain, &decks);
     let spawns = graph::spawns(&net, &terrain)?;
     clock.lap("street graph");
 
@@ -382,6 +393,7 @@ fn assemble(
         streets,
         walks,
         life,
+        names: set.names,
         full,
         far,
         beyond,
@@ -405,6 +417,9 @@ fn assemble(
             zebras: plan.zebras.len(),
             fences_m: yards.length(),
             closed_m: border.length(),
+            plates: set.plates,
+            signs: set.signs,
+            painted: [plan.words, plan.arrows],
             spans: wires.spans,
             table: stock.tally.table(&shops),
             missing: markets.missing,
@@ -444,6 +459,7 @@ pub fn files(world: &World) -> Result<Vec<(String, Vec<u8>)>> {
         ("streets.bin".to_owned(), world.streets.encode()),
         ("walks.bin".to_owned(), world.walks.encode()),
         ("life.bin".to_owned(), world.life.encode()),
+        ("names.bin".to_owned(), world.names.encode()),
     ];
     for (folder, blocks) in [
         ("blocks", &world.full),
@@ -543,6 +559,37 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
         })
         .collect();
     let _ = writeln!(s, "metro entrances: {}", doors.join(", "));
+    let signs: Vec<String> = n
+        .signs
+        .iter()
+        .map(|(face, [asked, stand])| format!("{face:?} {stand} of {asked}"))
+        .collect();
+    let mut a_block: Vec<usize> = world
+        .full
+        .iter()
+        .map(|b| {
+            let signs = b.props.iter().filter(|p| p.kind == PropKind::Sign);
+            signs.count()
+        })
+        .collect();
+    a_block.sort_unstable();
+    let _ = writeln!(
+        s,
+        "signs: {}; median {} and at most {} in a block; {} stop words and {} arrows painted",
+        signs.join(", "),
+        a_block.get(a_block.len() / 2).unwrap_or(&0),
+        a_block.last().unwrap_or(&0),
+        n.painted[0],
+        n.painted[1]
+    );
+    let _ = writeln!(
+        s,
+        "corners: {} posts with {} names; every name shown at {} of {} junctions",
+        n.plates.posts,
+        world.names.texts().len(),
+        n.plates.complete,
+        n.plates.junctions
+    );
     let km = |v: f64| v / 1000.0;
     let length: f64 = world
         .streets

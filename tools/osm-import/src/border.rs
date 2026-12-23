@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use dc_world::{BlockId, Prop, PropKind, Surface};
+use dc_world::{BLANK, BlockId, Prop, PropKind, Surface};
 
 use crate::buildings::{Buildings, Kind};
 use crate::decks::Decks;
@@ -191,6 +191,7 @@ impl Border {
                         ],
                         yaw: yaw_of(s.inward),
                         scale: 1.0,
+                        labels: BLANK,
                         phase: None,
                     });
                 }

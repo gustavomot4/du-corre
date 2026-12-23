@@ -258,7 +258,6 @@ impl PropKind {
             Self::Phone => (0.36, 2.05, 38.0),
             Self::Cone => (0.2, 0.7, 3.0),
             Self::Table => (0.55, 0.8, 16.0),
-            Self::NamePost => (0.12, 2.95, 14.0),
             Self::BusTotem => (0.12, 2.9, 42.0),
             _ => return None,
         };

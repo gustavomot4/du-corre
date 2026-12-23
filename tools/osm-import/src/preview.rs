@@ -112,8 +112,8 @@ fn stand_in(prop: &Prop) -> Vec<([[f32; 3]; 3], [f32; 3])> {
         PropKind::Cloth => ([0.8, 0.3, 0.5], 0.1, 0.9),
         PropKind::GardenLamp => ([0.2, 0.2, 0.2], 3.4, 0.2),
         PropKind::Grove => ([0.08, 0.30, 0.10], 9.0 * prop.scale, 0.0),
+        PropKind::NamePost => ([0.07, 0.24, 0.53], 2.95, 0.6),
         PropKind::Bush => ([0.25, 0.50, 0.12], 0.8, 0.5),
-        PropKind::NamePost => ([0.1, 0.25, 0.7], 2.95, 0.3),
         PropKind::BusTotem => ([0.1, 0.3, 0.95], 2.9, 0.2),
     };
     let (s, c) = prop.yaw.sin_cos();

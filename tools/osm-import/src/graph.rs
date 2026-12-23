@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use dc_world::{Spawn, Street, StreetGraph};
+use dc_world::{Right, RightOfWay, Spawn, Street, StreetGraph};
 
 use crate::decks::Decks;
 use crate::error::{ImportError, Result};
@@ -65,7 +65,17 @@ fn clip(e: &Edge, region: Region) -> Vec<Vec<(P2, f64)>> {
     runs
 }
 
-pub fn streets(net: &Network, region: Region, terrain: &Terrain, decks: &Decks) -> StreetGraph {
+/// Who goes first at both ends of each edge, where there are no lights: read
+/// from the very streets the drivers get, so that they obey what is painted.
+pub type Rights = Vec<[Right; 2]>;
+
+/// The graph the game reads and what it says about the edges of the network.
+pub fn streets(
+    net: &Network,
+    region: Region,
+    terrain: &Terrain,
+    decks: &Decks,
+) -> (StreetGraph, Rights) {
     let mut numbers: BTreeMap<usize, u32> = BTreeMap::new();
     let mut next = 0u32;
     let mut fresh = || {
@@ -73,6 +83,7 @@ pub fn streets(net: &Network, region: Region, terrain: &Terrain, decks: &Decks) 
         next - 1
     };
     let mut out = Vec::new();
+    let mut edges = Vec::new();
     for (i, e) in net.edges.iter().enumerate() {
         for run in clip(e, region) {
             let (Some(first), Some(last)) = (run.first(), run.last()) else {
@@ -92,6 +103,7 @@ pub fn streets(net: &Network, region: Region, terrain: &Terrain, decks: &Decks) 
             } else {
                 fresh()
             };
+            edges.push(i);
             out.push(Street {
                 name: e.name.clone(),
                 class: e.class,
@@ -112,7 +124,16 @@ pub fn streets(net: &Network, region: Region, terrain: &Terrain, decks: &Decks) 
             });
         }
     }
-    StreetGraph { streets: out }
+    let graph = StreetGraph { streets: out };
+    let right = RightOfWay::new(&graph);
+    let mut rights = vec![[Right::First; 2]; net.edges.len()];
+    for (street, i) in edges.into_iter().enumerate() {
+        // An end cut by the edge of the map meets nobody and says nothing.
+        for (slot, own) in rights[i].iter_mut().enumerate() {
+            *own = right.at(street, slot == 1).max(*own);
+        }
+    }
+    (graph, rights)
 }
 
 /// Where to put a car on a street: nearest to `near`, heading like `toward`.

@@ -588,6 +588,7 @@ pub fn put(props: &mut ByBlock, kind: PropKind, p: P2, spot: Spot) {
         ],
         yaw: yaw_of(spot.heading.map(f64::from)),
         scale: 1.0,
+        labels: dc_world::BLANK,
         phase: None,
     });
 }

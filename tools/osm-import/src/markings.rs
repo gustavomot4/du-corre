@@ -3,12 +3,14 @@
 
 use std::collections::BTreeMap;
 
-use dc_world::{Phase, StreetClass, Surface, Timing};
+use dc_world::{Phase, Right, StreetClass, Surface, Timing};
 
 use crate::geo::{P2, Rect, add, dot, mul, right, unit};
+use crate::graph::Rights;
 use crate::ground::{drape, vertex};
+use crate::lettering::{self, ARROW_M, Strokes, Ways};
 use crate::mesh::{BlockBuilder, Vertex};
-use crate::osm::{Node, Osm};
+use crate::osm::{Node, Osm, Way};
 use crate::poly::{self, Shape, Shapes};
 use crate::signals::{self, Site};
 use crate::streets::{Edge, Network};
@@ -39,6 +41,17 @@ pub struct Approach {
     pub phase: Option<Phase>,
 }
 
+/// Traffic that has to give way where there are no lights.
+#[derive(Debug, Clone, Copy)]
+pub struct Halt {
+    pub edge: usize,
+    /// Station of the stop line, painted only for who has to stop.
+    pub at: f64,
+    pub forward: bool,
+    /// Never `Right::First`.
+    pub right: Right,
+}
+
 #[derive(Debug)]
 struct Mark {
     shape: Shape,
@@ -54,6 +67,12 @@ pub struct Plan {
     /// Stretches of each edge taken by a crossing and its stop lines.
     pub clear: Vec<Vec<(f64, f64)>>,
     pub zebras: Vec<Crosswalk>,
+    pub halts: Vec<Halt>,
+    /// By node of the network: it is part of a junction with lights.
+    pub lit: Vec<bool>,
+    /// Words and arrows painted, for the summary.
+    pub words: usize,
+    pub arrows: usize,
 }
 
 /// A painted crossing over the whole width of an edge.
@@ -90,7 +109,7 @@ fn painted_crossing(n: &Node) -> bool {
 }
 
 /// Junction nodes that belong together, each with the lowest index of its group.
-fn groups(net: &Network) -> Vec<usize> {
+pub fn groups(net: &Network) -> Vec<usize> {
     let mut group: Vec<usize> = (0..net.nodes.len()).collect();
     loop {
         let mut changed = false;
@@ -189,8 +208,78 @@ fn elsewhere(net: &Network, edge: usize, p: P2) -> bool {
     })
 }
 
+/// Between how many lanes the paint divides each way of a street.
+fn lanes_each_way(e: &Edge) -> u32 {
+    let lanes = e.lanes.min((e.width() / 2.6) as u32);
+    let own = if e.one_way { lanes } else { lanes / 2 };
+    own.max(1)
+}
+
+/// The middles of those lanes to the right of the centreline as one drives, as
+/// shares of half of the width, from the left one; and how wide they are.
+fn lane_middles(e: &Edge) -> (Vec<f64>, f64) {
+    let n = f64::from(lanes_each_way(e));
+    let middles = (0..lanes_each_way(e)).map(|k| {
+        let t = (f64::from(k) + 0.5) / n;
+        if e.one_way { 2.0 * t - 1.0 } else { t }
+    });
+    let ways = if e.one_way { 1.0 } else { 2.0 };
+    (middles.collect(), e.width() / ways / n)
+}
+
+/// Of those lanes, in metres from the centreline, the ones somebody drives in:
+/// the one by the kerb of a quiet street may be only for parked cars.
+fn driven(e: &Edge, middles: &[f64], width: f64) -> Vec<f64> {
+    let room = dc_world::streets::clear_room(e.class, e.width() as f32, e.one_way);
+    let [inner, kerb] = room.map(f64::from);
+    let left = |m: f64| (m + width / 2.0).min(kerb) - (m - width / 2.0).max(inner);
+    let all = middles.iter().map(|m| m * e.width() / 2.0);
+    let most = all.clone().map(left).fold(0.0, f64::max);
+    // Between two rows of parked cars the way may run along the line.
+    all.filter(|m| left(*m) > 1.8f64.min(most - 0.01)).collect()
+}
+
+/// The ways with `turn:lanes`, by the nodes on them.
+fn arrows_by_node(osm: &Osm) -> BTreeMap<i64, Vec<&Way>> {
+    let mut out: BTreeMap<i64, Vec<&Way>> = BTreeMap::new();
+    let told = |w: &&Way| {
+        ["turn:lanes", "turn:lanes:forward", "turn:lanes:backward"]
+            .iter()
+            .any(|k| w.tags.has(k))
+    };
+    for way in osm.ways.iter().filter(told) {
+        for node in &way.nodes {
+            out.entry(*node).or_default().push(way);
+        }
+    }
+    out
+}
+
+/// What each lane may do at the end of an edge, from the left as drivers see it.
+/// A stretch may be several ways: the one that counts has its last two nodes.
+fn lane_turns(e: &Edge, forward: bool, ways: &BTreeMap<i64, Vec<&Way>>) -> Option<Vec<Ways>> {
+    let mut ids: Vec<i64> = e.nodes.iter().map(|(id, _)| *id).collect();
+    if !forward {
+        ids.reverse();
+    }
+    let [.., before, last] = ids[..] else {
+        return None;
+    };
+    ways.get(&last)?.iter().find_map(|way| {
+        let pair = |a: i64, b: i64| way.nodes.windows(2).any(|w| w == [a, b]);
+        let key = match (pair(before, last), pair(last, before)) {
+            (true, _) if way.tags.has("turn:lanes:forward") => "turn:lanes:forward",
+            (_, true) if way.tags.has("turn:lanes:backward") => "turn:lanes:backward",
+            // Without a side it is for the only way there is.
+            (true, _) | (_, true) if e.one_way => "turn:lanes",
+            _ => return None,
+        };
+        Some(way.tags.get(key)?.split('|').map(Ways::parse).collect())
+    })
+}
+
 impl Plan {
-    pub fn new(net: &Network, osm: &Osm) -> Self {
+    pub fn new(net: &Network, osm: &Osm, rights: &Rights) -> Self {
         let group = groups(net);
         let first = first_ways(net, &group);
         let mut signalled = vec![false; net.nodes.len()];
@@ -209,6 +298,7 @@ impl Plan {
         }
         let mut plan = Self {
             clear: vec![Vec::new(); net.edges.len()],
+            lit: group.iter().map(|g| signalled[*g]).collect(),
             ..Self::default()
         };
         let zebras: Vec<(usize, Zebra)> = net
@@ -252,6 +342,26 @@ impl Plan {
             };
             let phase = phase.map(|(timing, second)| Phase { timing, second });
             plan.zebra(net, *i, e, z, phase);
+        }
+        for (i, e) in net.edges.iter().enumerate() {
+            for (slot, right) in rights[i].into_iter().enumerate() {
+                if right != Right::First {
+                    plan.halt(net, i, e, slot == 1, right);
+                }
+            }
+        }
+        let turns = arrows_by_node(osm);
+        for (i, e) in net.edges.iter().enumerate() {
+            if e.class == StreetClass::Service || inside_junction(net, e) {
+                continue;
+            }
+            for forward in [true, false] {
+                if (forward || !e.one_way)
+                    && let Some(turns) = lane_turns(e, forward, &turns)
+                {
+                    plan.turns(net, i, e, forward, &turns);
+                }
+            }
         }
         for (i, e) in net.edges.iter().enumerate() {
             if e.class == StreetClass::Service {
@@ -320,8 +430,112 @@ impl Plan {
         self.clear[i].push((from, to));
     }
 
+    /// The stop line and the word before it, unless there are lights.
+    fn halt(&mut self, net: &Network, i: usize, e: &Edge, forward: bool, right: Right) {
+        let slot = usize::from(forward);
+        let node = [e.start, e.end][slot];
+        let free = e.length() - e.trim[0] - e.trim[1];
+        if self.lit[node] || inside_junction(net, e) || free < 7.0 {
+            return;
+        }
+        // A crossing by the junction already has a line.
+        let from_end = |s: f64| if forward { e.length() - s } else { s };
+        let painted = self
+            .approaches
+            .iter()
+            .filter(|a| a.edge == i && a.forward == forward && a.phase.is_none())
+            .map(|a| a.at)
+            .find(|s| from_end(*s) < e.trim[slot] + 20.0);
+        let at = painted.unwrap_or_else(|| from_end(e.trim[slot] + 1.2));
+        self.halts.push(Halt {
+            edge: i,
+            at,
+            forward,
+            right,
+        });
+        if right != Right::Stop {
+            return;
+        }
+        if painted.is_none() {
+            let (a, b) = match (e.one_way, forward) {
+                (true, _) => (-0.97, 0.97),
+                (false, true) => (0.04, 0.97),
+                (false, false) => (-0.97, -0.04),
+            };
+            let half = e.at(at).2;
+            let ends = [at - STOP_M / 2.0, at + STOP_M / 2.0];
+            self.strip(e, ends, [(a + b) / 2.0, 0.0], (b - a) * half, false);
+            self.clear[i].push((at - STOP_M, at + STOP_M));
+        }
+        let (middles, width) = lane_middles(e);
+        for aside in driven(e, &middles, width) {
+            let word = lettering::word("PARE", width - 0.5);
+            // Its top is 2 m before the line.
+            if self.letters(net, i, e, forward, (at, 3.8, aside), &word) {
+                self.words += 1;
+            }
+        }
+    }
+
+    /// Paint for whoever drives one way along an edge: `from_line` before a
+    /// station, m, and `aside` to the right of the centreline. False where it
+    /// would not lie on this street alone.
+    fn letters(
+        &mut self,
+        net: &Network,
+        i: usize,
+        e: &Edge,
+        forward: bool,
+        (line, from_line, aside): (f64, f64, f64),
+        strokes: &Strokes,
+    ) -> bool {
+        let sign = if forward { 1.0 } else { -1.0 };
+        let long = strokes.iter().flatten().map(|p| p[1]).fold(0.0, f64::max);
+        let (foot, top) = (line - sign * from_line, line - sign * (from_line - long));
+        let ends = [foot.min(top), foot.max(top)];
+        let crossed = |(a, b): &(f64, f64)| *a < ends[1] && *b > ends[0];
+        if ends[0] < e.trim[0] || ends[1] > e.length() - e.trim[1] {
+            return false;
+        }
+        if self.clear[i].iter().any(crossed) || elsewhere(net, i, e.at(foot).0) {
+            return false;
+        }
+        let travel = mul(e.at((foot + top) / 2.0).1, sign);
+        let at = add(e.at(foot).0, mul(right(travel), aside));
+        for stroke in lettering::lay(strokes, at, travel) {
+            self.push(e, foot, poly::piece(&stroke), false);
+        }
+        true
+    }
+
+    /// The arrows of the lanes, twice before the junction.
+    fn turns(&mut self, net: &Network, i: usize, e: &Edge, forward: bool, turns: &[Ways]) {
+        let slot = usize::from(forward);
+        let (middles, _) = lane_middles(e);
+        // Painted lines that do not agree with the tag would only confuse.
+        if turns.len() != middles.len() || net.nodes[[e.start, e.end][slot]].ends.len() < 3 {
+            return;
+        }
+        let from_end = |s: f64| if forward { e.length() - s } else { s };
+        let line = self
+            .approaches
+            .iter()
+            .filter(|a| a.edge == i && a.forward == forward)
+            .map(|a| a.at)
+            .find(|s| from_end(*s) < e.trim[slot] + 20.0)
+            .unwrap_or_else(|| from_end(e.trim[slot] + 1.2));
+        for before in [8.0, 25.0] {
+            let half = e.at(line).2;
+            for (ways, middle) in turns.iter().zip(&middles).filter(|(w, _)| w.any()) {
+                let place = (line, before + ARROW_M, middle * half);
+                if self.letters(net, i, e, forward, place, &lettering::arrow(*ways)) {
+                    self.arrows += 1;
+                }
+            }
+        }
+    }
+
     fn lanes(&mut self, i: usize, e: &Edge) {
-        let lanes = e.lanes.min((e.width() / 2.6) as u32);
         let start = if e.trim[0] <= 0.5 {
             0.0
         } else {
@@ -353,7 +567,7 @@ impl Plan {
                     self.dashes(e, [a, b], 0.0, true);
                 }
             }
-            let n = if e.one_way { lanes } else { lanes / 2 };
+            let n = lanes_each_way(e);
             for k in 1..n {
                 let t = f64::from(k) / f64::from(n);
                 for side in sides {

@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use dc_world::{Prop, PropKind, StreetClass};
+use dc_world::{BLANK, NameTable, Prop, PropKind, StreetClass};
 
 use crate::buildings::{Buildings, NIGHT_STREETS};
 use crate::decks::Decks;
@@ -19,6 +19,7 @@ use crate::terrain::Terrain;
 use crate::wires::{Pole, Wires};
 use crate::woods::Woods;
 use crate::yards::Yards;
+use crate::{plates, signs};
 
 /// From the kerb to the middle of a post.
 const POST_M: f64 = 0.7;
@@ -51,7 +52,7 @@ pub struct Site<'a> {
     woods: &'a Woods,
 }
 
-fn block_of(p: P2) -> (i32, i32) {
+pub fn block_of(p: P2) -> (i32, i32) {
     let id = dc_world::BlockId::containing(p[0] as f32, p[1] as f32);
     (id.x, id.z)
 }
@@ -157,7 +158,7 @@ impl<'a> Site<'a> {
 
     /// Ground with no carriageway within `kerb`, no building within `wall`, no
     /// cycle lane beside it and no bridge above.
-    fn free(&self, p: P2, kerb: f64, wall: f64) -> bool {
+    pub fn free(&self, p: P2, kerb: f64, wall: f64) -> bool {
         self.region.holds(p, 2.0)
             && !self.on_road(p)
             && (0..16).all(|k| {
@@ -191,7 +192,7 @@ impl<'a> Site<'a> {
 
 /// Everything placed so far, to keep distances.
 #[derive(Default)]
-struct Placed {
+pub struct Placed {
     props: Vec<(P2, Prop)>,
     near: HashMap<(i32, i32), Vec<usize>>,
     /// The poles of each stretch of street, in order.
@@ -209,7 +210,7 @@ impl Placed {
     }
 
     /// Whether anything of a kind listed is closer than its distance (≤ 16 m).
-    fn crowded(&self, p: P2, limits: &[(PropKind, f64)]) -> bool {
+    pub fn crowded(&self, p: P2, limits: &[(PropKind, f64)]) -> bool {
         let (i, j) = Self::key(p);
         (i - 1..=i + 1).any(|i| {
             (j - 1..=j + 1).any(|j| {
@@ -225,7 +226,7 @@ impl Placed {
         })
     }
 
-    fn put(&mut self, kind: PropKind, p: P2, y: f64, facing: P2, scale: f64) {
+    pub fn put(&mut self, kind: PropKind, p: P2, y: f64, facing: P2, scale: f64) {
         self.near
             .entry(Self::key(p))
             .or_default()
@@ -235,9 +236,23 @@ impl Placed {
             position: [0.0, y as f32, 0.0],
             yaw: yaw_of(facing),
             scale: scale as f32,
+            labels: BLANK,
             phase: None,
         };
         self.props.push((p, prop));
+    }
+
+    /// Writes on what was put last.
+    pub fn label(&mut self, labels: [u16; 2]) {
+        if let Some((_, prop)) = self.props.last_mut() {
+            prop.labels = labels;
+        }
+    }
+
+    /// In the order they were put.
+    pub fn of_kind(&mut self, kind: PropKind) -> impl Iterator<Item = &mut Prop> {
+        let all = self.props.iter_mut().map(|(_, prop)| prop);
+        all.filter(move |p| p.kind == kind)
     }
 }
 
@@ -259,7 +274,17 @@ pub struct Scene<'a> {
 /// Props by block, positions relative to its corner.
 pub type ByBlock = BTreeMap<(i32, i32), Vec<Prop>>;
 
-pub fn place(scene: &Scene, station: Option<&Station>) -> (ByBlock, Wires) {
+/// What `place` leaves behind.
+pub struct Set {
+    pub props: ByBlock,
+    pub wires: Wires,
+    /// What the plates at the corners say.
+    pub names: NameTable,
+    pub plates: plates::Count,
+    pub signs: signs::Count,
+}
+
+pub fn place(scene: &Scene, station: Option<&Station>) -> Set {
     let &Scene {
         net,
         osm,
@@ -286,7 +311,10 @@ pub fn place(scene: &Scene, station: Option<&Station>) -> (ByBlock, Wires) {
     park_furniture(woods, &site, &ground, &mut placed);
     forest(woods, &site, &ground, &mut placed);
     park_trees(osm, &site, &ground, &mut placed);
-    // Last, so that what a car can knock over never takes a tree's place.
+    // Last, so that what a car can knock over never takes a tree's place. What
+    // is there to be read goes before the rest.
+    let (names, plates) = plates::place(scene, &site, &ground, &mut placed);
+    let signs = signs::place(scene, &site, &ground, &mut placed);
     for (i, e) in net.edges.iter().enumerate().filter(|(_, e)| !e.bridge) {
         clutter(i, e, plan, &site, &ground, &mut placed);
     }
@@ -302,15 +330,21 @@ pub fn place(scene: &Scene, station: Option<&Station>) -> (ByBlock, Wires) {
     }
 
     let wires = Wires::string(&placed.rows, houses);
-    let mut out = ByBlock::new();
+    let mut props = ByBlock::new();
     for (p, mut prop) in placed.props {
         let id = dc_world::BlockId::containing(p[0] as f32, p[1] as f32);
         let (x, z) = id.origin();
         prop.position[0] = (p[0] - f64::from(x)) as f32;
         prop.position[2] = (p[1] - f64::from(z)) as f32;
-        out.entry((id.x, id.z)).or_default().push(prop);
+        props.entry((id.x, id.z)).or_default().push(prop);
     }
-    (out, wires)
+    Set {
+        props,
+        wires,
+        names,
+        plates,
+        signs,
+    }
 }
 
 /// At the stop line, on the right-hand kerb; wide roads get one on each side.
@@ -654,15 +688,7 @@ struct Habit {
 
 /// In the order they take their places. All of it stays between the kerb and
 /// the first line people walk on.
-const HABITS: [Habit; 6] = [
-    Habit {
-        kind: PropKind::Sign,
-        every_m: 62.0,
-        busy: 0.8,
-        quiet: 0.55,
-        night: 0.8,
-        from_kerb_m: 0.45,
-    },
+const HABITS: [Habit; 5] = [
     Habit {
         kind: PropKind::Phone,
         every_m: 105.0,
@@ -705,7 +731,7 @@ const HABITS: [Habit; 6] = [
     },
 ];
 
-/// Signs, telephones, bins, rubbish and the cones that keep a parking place.
+/// Telephones, bins, rubbish and the cones that keep a parking place.
 fn clutter(
     i: usize,
     e: &Edge,
@@ -719,7 +745,8 @@ fn clutter(
     }
     let quiet = e.class == StreetClass::Residential;
     let night = NIGHT_STREETS[0].0 == e.name;
-    for (h, habit) in HABITS.iter().enumerate() {
+    // From one, as there was a kind before them: the draws stay as they were.
+    for (h, habit) in (1u64..).zip(&HABITS) {
         let share = match (night, quiet) {
             (true, _) => habit.night,
             (_, true) => habit.quiet,
@@ -727,8 +754,7 @@ fn clutter(
         };
         for (n, side) in [1.0, -1.0].into_iter().enumerate() {
             for (k, s) in stations(e, habit.every_m, 4.0).into_iter().enumerate() {
-                let seed =
-                    (e.way as u64) ^ ((i as u64) << 34) ^ ((k * 2 + n) as u64) << 50 ^ h as u64;
+                let seed = (e.way as u64) ^ ((i as u64) << 34) ^ ((k * 2 + n) as u64) << 50 ^ h;
                 if draw(seed, 31) > share {
                     continue;
                 }
@@ -757,9 +783,6 @@ fn clutter(
                         continue;
                     }
                     let facing = match habit.kind {
-                        // Who arrives on this side of the street reads it.
-                        PropKind::Sign if e.one_way || side > 0.0 => mul(d, -1.0),
-                        PropKind::Sign => d,
                         // Whoever calls stands on the sidewalk.
                         PropKind::Phone => outward,
                         _ => {
@@ -775,7 +798,7 @@ fn clutter(
 }
 
 /// What a light thing leaves around everything else.
-const AWAY_FROM_ANYTHING: [(PropKind, f64); 12] = [
+pub const AWAY_FROM_ANYTHING: [(PropKind, f64); 13] = [
     (PropKind::Table, 1.9),
     (PropKind::Tree, 1.5),
     (PropKind::StreetLight, 1.2),
@@ -786,6 +809,7 @@ const AWAY_FROM_ANYTHING: [(PropKind, f64); 12] = [
     (PropKind::Bin, 2.5),
     (PropKind::Bags, 3.0),
     (PropKind::Sign, 2.5),
+    (PropKind::NamePost, 1.6),
     (PropKind::Phone, 2.5),
     (PropKind::Cone, 1.5),
 ];
