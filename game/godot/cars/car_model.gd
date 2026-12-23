@@ -34,6 +34,9 @@ const DEBRIS_LIFE_S := 45.0
 ## Headlights and tail lamps.
 @export var running_lights := false
 
+## A model already read, to be copied: for many cars that share it. Set it before
+## the car enters the tree.
+var model: Node3D
 ## Water on the car, 0 to 1. Set it with set_weather().
 var wetness := 0.0
 
@@ -54,10 +57,12 @@ var _crashed := false
 
 func _ready() -> void:
 	_car = get_parent() as Node3D
-	var model := _load_model()
-	if model != null:
-		_wear(model)
-		model.free()
+	var fresh := (model.duplicate() if model != null else read_model(model_paths)) as Node3D
+	model = null
+	if fresh != null:
+		if _is_whole(fresh):
+			_wear(fresh)
+		fresh.free()
 	set_process(_finish != null and _car.has_method("brake_light"))
 
 
@@ -95,6 +100,13 @@ func dress(look: Dictionary) -> void:
 		return
 	_set_wheels(look.get("wheels", ""))
 	_exhaust.mesh = PartMeshes.exhaust(look.get("exhaust", ""))
+
+
+## The lamps of a car nobody drives.
+func stand(lit: bool) -> void:
+	running_lights = lit
+	if _finish != null:
+		_finish.light(lit, 0.0, Finish.Turn.OFF, false)
 
 
 ## Lets the dents reach a mesh from somewhere else that stands in the car's own
@@ -178,8 +190,9 @@ func _set_wheels(style: String) -> void:
 		(holder.get_node("PlayerWheel") as MeshInstance3D).mesh = mesh
 
 
-func _load_model() -> Node3D:
-	for path in model_paths:
+## The mesh of the car as the generator wrote it, or null without one.
+static func read_model(paths: PackedStringArray) -> Node3D:
+	for path in paths:
 		var full := ProjectSettings.globalize_path(path)
 		if not FileAccess.file_exists(full):
 			continue
@@ -188,26 +201,29 @@ func _load_model() -> Node3D:
 		if document.append_from_file(full, state) != OK:
 			push_warning("CarModel: could not read %s" % full)
 			continue
-		var model := document.generate_scene(state) as Node3D
-		var finish := Finish.new()
-		if _has_parts(model) and finish.bind(model):
-			_finish = finish
-			return model
-		push_warning("CarModel: %s does not follow the car contract" % full)
-		model.free()
+		return document.generate_scene(state) as Node3D
 	return null
 
 
-func _has_parts(model: Node3D) -> bool:
-	return (["Body"] + WHEELS).all(func(part: String) -> bool: return model.has_node(part))
+func _is_whole(fresh: Node3D) -> bool:
+	var finish := Finish.new()
+	if _has_parts(fresh) and finish.bind(fresh):
+		_finish = finish
+		return true
+	push_warning("CarModel: the generated car does not follow the contract")
+	return false
 
 
-func _wear(model: Node3D) -> void:
-	_replace_children(self, model.get_node("Body"))
+func _has_parts(fresh: Node3D) -> bool:
+	return (["Body"] + WHEELS).all(func(part: String) -> bool: return fresh.has_node(part))
+
+
+func _wear(fresh: Node3D) -> void:
+	_replace_children(self, fresh.get_node("Body"))
 	for wheel: String in WHEELS:
 		var holder := _car.get_node_or_null(wheel)
 		if holder != null:
-			_replace_children(holder, model.get_node(wheel))
+			_replace_children(holder, fresh.get_node(wheel))
 			var other := MeshInstance3D.new()
 			other.name = "PlayerWheel"
 			# They are drawn for the right side.

@@ -52,15 +52,18 @@ pub enum Mood {
     Chase,
     /// Coming out of a bar or of a street party: only the beat, no voices.
     Party,
+    /// Somebody with a guitar on the pavement.
+    Busker,
 }
 
 impl Mood {
-    pub const ALL: [Mood; 5] = [
+    pub const ALL: [Mood; 6] = [
         Mood::Menu,
         Mood::Street,
         Mood::Race,
         Mood::Chase,
         Mood::Party,
+        Mood::Busker,
     ];
 
     /// Name in the files and in the scripts.
@@ -71,6 +74,7 @@ impl Mood {
             Mood::Race => "race",
             Mood::Chase => "chase",
             Mood::Party => "party",
+            Mood::Busker => "busker",
         }
     }
 }

@@ -54,7 +54,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("  ({took:?})");
         if career.period() == Period::Night {
             let start = Instant::now();
-            for race in dispatch.races(&graph, &career, &rivals, from, [1.0, 0.0]) {
+            for race in dispatch.races(&graph, &career, &rivals, from, [1.0, 0.0], None) {
                 let drive = &race.course.drive;
                 println!(
                     "  {}: {:.0} m, {:.1} m wide, {} -> {}",

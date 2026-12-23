@@ -49,6 +49,8 @@ pub struct DcCareer {
     rivals: Vec<Rival>,
     /// Where a car can stop, worked out from the first map seen.
     dispatch: Option<Dispatch>,
+    /// Where the cars meet at night, x and z. Not finite without such a place.
+    meeting: Vector2,
     offers: Offers,
     delivery: Option<DeliveryRun>,
     racing: Option<Racing>,
@@ -66,6 +68,7 @@ impl IRefCounted for DcCareer {
             cargos: cargos.unwrap_or_default(),
             rivals: rivals.unwrap_or_default(),
             dispatch: None,
+            meeting: Vector2::INF,
             offers: Offers::default(),
             delivery: None,
             racing: None,
@@ -206,6 +209,29 @@ impl DcCareer {
     fn races(&mut self, world: Gd<DcWorld>, at: Vector3, heading: Vector3) -> Array<VarDictionary> {
         self.look_around(&world.bind(), at, heading);
         self.offers.races.iter().map(describe_race).collect()
+    }
+
+    /// Tonight's races leave from around this place, where the cars meet.
+    #[func]
+    fn meet_at(&mut self, at: Vector3) {
+        self.meeting = Vector2::new(at.x, at.z);
+    }
+
+    /// Everybody who races, from the easiest to the hardest: `{id, name, paint,
+    /// parts}`, for whoever shows their cars.
+    #[func]
+    fn cast(&self) -> Array<VarDictionary> {
+        self.rivals
+            .iter()
+            .map(|r| {
+                vdict! {
+                    "id" => r.id.as_str(),
+                    "name" => r.name.as_str(),
+                    "paint" => r.paint.as_str(),
+                    "parts" => &parts_of(r),
+                }
+            })
+            .collect()
     }
 
     /// The next rival, while the player lacks the respect: `{name, respect}`.
@@ -408,11 +434,7 @@ impl DcCareer {
         let way: PackedVector3Array = course.drive.points.iter().map(point).collect();
         let rival_way: PackedVector3Array = course.rival_way().iter().map(point).collect();
         let grid = course.grid();
-        let parts: PackedStringArray = rival
-            .parts
-            .iter()
-            .map(|p| GString::from(p.as_str()))
-            .collect();
+        let parts = parts_of(rival);
         let mut out = describe_race(&race.offer);
         out.extend_dictionary(
             &vdict! {
@@ -687,7 +709,11 @@ impl DcCareer {
             drawn: Some((key, at)),
             deliveries: dispatch.deliveries(graph, &self.life, &self.cargos, from, facing),
             races: if self.life.period() == Period::Night {
-                dispatch.races(graph, &self.life, &self.rivals, from, facing)
+                let meeting = self
+                    .meeting
+                    .is_finite()
+                    .then_some([self.meeting.x, self.meeting.y]);
+                dispatch.races(graph, &self.life, &self.rivals, from, facing, meeting)
             } else {
                 Vec::new()
             },
@@ -734,8 +760,17 @@ fn describe_job(offer: &DeliveryOffer) -> VarDictionary {
     }
 }
 
+fn parts_of(rival: &Rival) -> PackedStringArray {
+    rival
+        .parts
+        .iter()
+        .map(|p| GString::from(p.as_str()))
+        .collect()
+}
+
 fn describe_race(offer: &RaceOffer) -> VarDictionary {
     vdict! {
+        "id" => offer.rival.id.as_str(),
         "name" => offer.rival.name.as_str(),
         "talk" => offer.rival.talk.as_str(),
         "stake_cents" => offer.rival.stake_cents(),

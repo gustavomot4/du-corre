@@ -16,6 +16,8 @@ const PICKUP_M: Range<f32> = 90.0..650.0;
 const DELIVERY_M: [Range<f32>; 3] = [650.0..1_100.0, 1_100.0..1_800.0, 1_800.0..2_900.0];
 /// A race starts close by and goes this far, m.
 const MEET_M: Range<f32> = 60.0..900.0;
+/// Races leave from a street this close to where the cars meet, m.
+const NEAR_MEETING_M: f32 = 260.0;
 /// Where to look when nowhere that close will do.
 const MEET_FAR_M: Range<f32> = 60.0..2_600.0;
 const RACE_M: Range<f32> = 1_300.0..2_400.0;
@@ -177,7 +179,9 @@ impl Dispatch {
         career.deliveries_for(trips, cargos)
     }
 
-    /// The races on offer tonight.
+    /// The races on offer tonight. They leave from around `meeting`, x and z,
+    /// if there is such a place.
+    #[allow(clippy::too_many_arguments)]
     pub fn races(
         &self,
         graph: &StreetGraph,
@@ -185,6 +189,7 @@ impl Dispatch {
         rivals: &[Rival],
         from: [f32; 2],
         heading: [f32; 2],
+        meeting: Option<[f32; 2]>,
     ) -> Vec<RaceOffer> {
         let Some(here) = graph.reach(from, heading) else {
             return Vec::new();
@@ -196,7 +201,15 @@ impl Dispatch {
                 .filter(|stop| stop.width_m >= TWO_CARS_M)
                 .collect()
         };
-        let near = starts(&MEET_M);
+        let by_the_meeting = |[x, z]: [f32; 2]| -> Vec<&Stop> {
+            let mut all = starts(&(0.0..f32::INFINITY));
+            all.retain(|s| (s.at[0] - x).hypot(s.at[2] - z) < NEAR_MEETING_M);
+            all
+        };
+        let near = meeting
+            .map(by_the_meeting)
+            .filter(|all| !all.is_empty())
+            .unwrap_or_else(|| starts(&MEET_M));
         career
             .rivals(rivals)
             .into_iter()
@@ -355,7 +368,8 @@ mod tests {
         let dispatch = Dispatch::new(&graph);
         let rivals = Rival::shipped().unwrap_or_else(|e| panic!("{e}"));
         let career = Career::default();
-        let races = dispatch.races(&graph, &career, &rivals, [1_000.0, 500.0], [1.0, 0.0]);
+        let from = ([1_000.0, 500.0], [1.0, 0.0]);
+        let races = dispatch.races(&graph, &career, &rivals, from.0, from.1, None);
         assert_eq!(races.len(), 1);
         let course = &races[0].course;
         assert_eq!(course.start.street, "Avenida");
@@ -370,6 +384,24 @@ mod tests {
         let lane = &course.drive.points;
         assert_eq!(line.last(), course.run_off.last());
         assert!(line.contains(&lane[lane.len() - 1]));
+    }
+
+    #[test]
+    fn races_leave_from_where_the_cars_meet() {
+        let graph = grid(20);
+        let dispatch = Dispatch::new(&graph);
+        let rivals = Rival::shipped().unwrap_or_else(|e| panic!("{e}"));
+        let career = Career::default();
+        let from = ([200.0, 1_900.0], [0.0, -1.0]);
+        let meeting = [1_700.0, 600.0];
+        let races = dispatch.races(&graph, &career, &rivals, from.0, from.1, Some(meeting));
+        let at = races[0].course.start.at;
+        let away = (at[0] - meeting[0]).hypot(at[2] - meeting[1]);
+        assert!(away < NEAR_MEETING_M, "{away}");
+        // A place without streets around does not stop anybody.
+        let nowhere = Some([9e4, 9e4]);
+        let races = dispatch.races(&graph, &career, &rivals, from.0, from.1, nowhere);
+        assert_eq!(races.len(), 1);
     }
 
     #[test]

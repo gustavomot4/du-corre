@@ -8,8 +8,9 @@ use std::error::Error;
 use std::path::PathBuf;
 
 use dc_world::{
-    BLOCK_SIZE_M, Block, BlockId, Collider, Crossing, Kerbs, Manifest, Mesh, Phase, Prop, PropKind,
-    Spawn, Street, StreetClass, StreetGraph, Surface, Timing, Walk, WalkMap,
+    BLOCK_SIZE_M, Block, BlockId, Collider, Crossing, Kerbs, LifeMap, Manifest, Mesh, Phase, Prop,
+    PropKind, Source, Spawn, Spot, Street, StreetClass, StreetGraph, Surface, Timing, Tune, Walk,
+    WalkMap, When,
 };
 
 const HALF_BLOCKS: i32 = 4;
@@ -308,6 +309,48 @@ fn walks() -> WalkMap {
     }
 }
 
+/// What tests/meet.gd looks for: five cars side by side in the open behind the
+/// wall, one with its boot open, a bar on the pavement and a guitar.
+fn life() -> LifeMap {
+    let spot = |x: f32, z: f32, heading: [f32; 2]| Spot {
+        at: [x, height(x, z) + KERB_M, z],
+        heading,
+    };
+    let source = |spot, tune, when, indoors| Source {
+        spot,
+        tune,
+        when,
+        indoors,
+    };
+    let wall = STREET_X - ROAD_HALF_M - 5.0;
+    LifeMap {
+        sources: vec![
+            source(
+                spot(70.0, -107.0, [0.0, 1.0]),
+                Tune::Bass,
+                When::Night,
+                false,
+            ),
+            source(
+                spot(wall, 0.0, [1.0, 0.0]),
+                Tune::Electronic,
+                When::Night,
+                true,
+            ),
+            source(
+                spot(wall + 2.0, 170.0, [1.0, 0.0]),
+                Tune::Guitar,
+                When::Always,
+                false,
+            ),
+        ],
+        shown: (0..5)
+            .map(|i| spot(62.0 + 3.0 * i as f32, -110.0, [0.0, -1.0]))
+            .collect(),
+        ..LifeMap::default()
+    }
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let folder: PathBuf = std::env::args()
         .nth(1)
@@ -326,6 +369,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     std::fs::write(folder.join("streets.bin"), streets().encode())?;
     std::fs::write(folder.join("walks.bin"), walks().encode())?;
+    std::fs::write(folder.join("life.bin"), life().encode())?;
     let start_z = HALF_BLOCKS as f32 * BLOCK_SIZE_M - 40.0;
     let x = STREET_X + ROAD_HALF_M * 0.5;
     let manifest = Manifest {

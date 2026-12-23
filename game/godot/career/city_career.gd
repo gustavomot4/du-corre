@@ -58,6 +58,7 @@ var _cues: Cues
 @onready var _traffic: Node3D = _city.get_node("Traffic")
 @onready var _hud: CanvasLayer = _city.get_node("Hud")
 @onready var _patrol: Node3D = _city.get_node("Patrol")
+@onready var _meet_point: Node3D = _city.get_node("Meet")
 
 
 func _ready() -> void:
@@ -79,6 +80,7 @@ func _ready() -> void:
 	add_child(_cues)
 	_patrol.connect("chased", func(on: bool) -> void: _band.drop = UNDER_POLICE if on else 0.0)
 	_patrol.connect("booked", _on_booked)
+	_meet_point.connect("reached", _on_reached)
 	_hud.get_node("PauseMenu").set("garage_shut", _why_not_now)
 	enter()
 
@@ -117,8 +119,17 @@ func open_pager() -> void:
 		return
 	# With a result still on screen the sky may be a job behind the clock.
 	_follow_clock()
+	if bool(_meet_point.call("exists")):
+		_life.call("meet_at", _meet_point.call("place"))
 	_cues.cue("pager")
 	_pager.open()
+
+
+# Everybody who races stands there at night: say so once per visit.
+func _on_reached() -> void:
+	if driving and _life != null and _stage == Stage.FREE and _why_not_now().is_empty():
+		var pad := not Input.get_connected_joypads().is_empty()
+		_hud.call("notify", Texts.MEETING_PAD if pad else Texts.MEETING)
 
 
 # Nobody does business with a siren behind them.
@@ -307,6 +318,7 @@ func _line_up() -> void:
 	_band.clear()
 	_traffic.call("close_streets", true)
 	_patrol.set("off_duty", true)
+	_meet_point.call("lend", race["id"])
 	_car.global_transform = (race["grid"] as Transform3D).translated(Vector3.UP * (LIFT_M - 0.5))
 	_car.call("reset_car")
 	_car.call("hold", true)
@@ -415,6 +427,7 @@ func _let_go(rival: Rival) -> void:
 		func() -> void:
 			if is_instance_valid(rival):
 				rival.queue_free()
+				_meet_point.call("lend", "")
 	)
 
 

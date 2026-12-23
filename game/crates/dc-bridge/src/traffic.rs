@@ -11,7 +11,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::thread::JoinHandle;
 
 use dc_traffic::{
-    Body, CarView, CrowdSettings, Doing, KINDS, Light, PATROL, People, Places, Pose, Riders,
+    Act, Body, CarView, CrowdSettings, Doing, KINDS, Light, PATROL, People, Places, Pose, Riders,
     Settings, Spots, Traffic, Verdict, Wreck, parked_share,
 };
 use dc_world::signals::small_hours;
@@ -521,6 +521,24 @@ impl DcTraffic {
         riders
             .map(|r| vdict! { "position" => vector(r.at), "speed" => r.speed })
             .collect()
+    }
+
+    /// Where people stand or sit talking around `at`: the middle of them, and
+    /// in `w` how many there are, the furthest counting less. Zero without any.
+    #[func]
+    fn talk_around(&self, at: Vector3, reach: f32) -> Vector4 {
+        let mut sum = Vector4::ZERO;
+        for person in self.crowd.iter().flat_map(|c| c.people.people()) {
+            let there = vector(person.at);
+            let share = 1.0 - there.distance_to(at) / reach;
+            if share > 0.0 && matches!(person.act, Act::Talking | Act::Sitting | Act::Resting) {
+                sum += Vector4::new(there.x, there.y, there.z, 1.0) * share;
+            }
+        }
+        if sum.w <= 0.0 {
+            return Vector4::ZERO;
+        }
+        Vector4::new(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w, sum.w)
     }
 
     /// The people around: `{position: Vector3, speed: float, doing: String,

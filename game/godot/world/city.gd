@@ -73,6 +73,8 @@ var _drift := 1.0
 @onready var _lights: Node3D = $StreetLights
 @onready var _beams: Node3D = $CarBeams
 @onready var _patrol: Node3D = $Patrol
+@onready var _meet: Node3D = $Meet
+@onready var _street_sound: Node3D = $StreetSound
 @onready var _rain: GPUParticles3D = $Rain
 @onready var _rain_sound: Node = $RainSound
 @onready var _sun: DirectionalLight3D = $Sun
@@ -354,6 +356,10 @@ func _show_sky(sky: Dictionary) -> void:
 	traffic_cars.set_look(dark, wet)
 	people.set_look(dark, wet)
 	bicycles.set_look(dark)
+	_meet.call("set_look", dark > LAMPS_ON.x, wet)
+	var late := Daylight.is_night(sky["hour"])
+	_meet.set("night", late)
+	_street_sound.set("night", late)
 	_rain.emitting = sky["rain"] > 0.02
 	_rain.visible = _rain.emitting
 	_rain.amount_ratio = sky["rain"]

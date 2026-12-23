@@ -50,6 +50,8 @@ var _left := {}
 var _players: Array[AudioStreamPlayer] = []
 var _front := 0
 var _fade_s := 1.0
+## Somebody else plays close by: 1 leaves this song silent.
+var _aside := 0.0
 var _card: SongCard
 var _settings: RefCounted
 
@@ -108,6 +110,12 @@ func arrive(mood_now: String) -> void:
 	_wants = {"place": mood_now}
 
 
+## The song of the street makes room for music that comes from a place, from 0 to
+## 1. A race or a chase never does.
+func step_back(share: float) -> void:
+	_aside = share
+
+
 ## The moment being played.
 func mood() -> String:
 	return _mood
@@ -143,6 +151,8 @@ func _process(delta: float) -> void:
 	_follow()
 	_load_ahead()
 	var level: float = GAINS.get(_mood, 1.0) * (PAUSED_GAIN if get_tree().paused else 1.0)
+	if _mood == "street":
+		level *= 1.0 - _aside
 	for i in _players.size():
 		var player := _players[i]
 		var goal := level if i == _front and not _mood.is_empty() else 0.0

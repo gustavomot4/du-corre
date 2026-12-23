@@ -16,7 +16,7 @@ python tools/music/studio.py --list          # o que existe
 python tools/music/studio.py --stems racha   # grava também só as vozes
 ```
 
-Na primeira vez, o programa cria um ambiente próprio em `generated/music/.venv` e baixa o que está em [models.toml](models.toml) (cerca de 330 MB, com sha256 conferido). As 26 músicas levam de um a três minutos.
+Na primeira vez, o programa cria um ambiente próprio em `generated/music/.venv` e baixa o que está em [models.toml](models.toml) (cerca de 330 MB, com sha256 conferido). As 28 músicas levam de um a três minutos.
 
 ## A lista
 
@@ -36,6 +36,8 @@ Ninguém canta verso. A voz entra como nas montagens de baile: palavras curtas, 
 | Liberdade, 2 da Manhã | Yoru 84 | japonesa | tela inicial e racha |
 | Serra Velha | Yoru 84 | japonesa | racha e fuga |
 | Neon Augusta | Neko Garoa | japonesa, com um refrão curto | rua e tela inicial |
+
+"Troco no Chapéu" e "Ladeira de Bossa" são de violão sozinho, para os músicos de calçada.
 
 As batidas de baile não têm voz nenhuma. São para os bares e para as corridas no meio do baile. Três já tocam também no racha e na fuga.
 

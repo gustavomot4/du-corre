@@ -35,6 +35,7 @@ fn surfaces() -> &'static [(&'static str, Loop)] {
             ("wind", dc_audio::wind(1)),
             ("rain in the street", dc_audio::rain_street(1)),
             ("rain on the roof", dc_audio::rain_roof(1)),
+            ("people talking", dc_audio::chatter(1)),
         ]
     })
 }
@@ -382,6 +383,23 @@ fn rain_is_a_hiss_outside_and_a_drumming_inside() {
         (spread / pieces.len() as f32).sqrt() / mean
     };
     assert!(unevenness(roof) > 2.0 * unevenness(street));
+}
+
+#[test]
+fn a_crowd_talks_in_syllables() {
+    let crowd = &surface("people talking").samples;
+    // Voices, neither a rumble nor a hiss.
+    let voices = share(crowd, 150.0, 3_500.0);
+    assert!(voices > 0.85, "{voices}");
+    // It swells and fades, without ever going quiet.
+    let pieces: Vec<f32> = crowd.chunks(SAMPLE_RATE as usize / 10).map(rms).collect();
+    let mean = pieces.iter().sum::<f32>() / pieces.len() as f32;
+    let least = pieces.iter().copied().fold(f32::INFINITY, f32::min);
+    let most = pieces.iter().copied().fold(0.0, f32::max);
+    assert!(
+        least > mean * 0.15 && most > mean * 1.4,
+        "{least} {mean} {most}"
+    );
 }
 
 #[test]
