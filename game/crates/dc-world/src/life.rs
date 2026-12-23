@@ -5,7 +5,7 @@ use crate::codec::{DecodeError, Reader, Writer};
 use crate::signals::Phase;
 
 const MAGIC: &[u8; 4] = b"DCLF";
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 /// Part of the day something happens in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,10 +54,12 @@ pub enum Company {
     Seller = 5,
     /// One alone, watching a door or a corner.
     Guard = 6,
+    /// The police, by their car.
+    Officer = 7,
 }
 
 impl Company {
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 8] = [
         Self::Queue,
         Self::Talk,
         Self::Table,
@@ -65,6 +67,7 @@ impl Company {
         Self::Busker,
         Self::Seller,
         Self::Guard,
+        Self::Officer,
     ];
 }
 
@@ -175,6 +178,8 @@ pub struct LifeMap {
     /// Cars brought to the meeting point, at night. The place is the middle of
     /// the car.
     pub shown: Vec<Spot>,
+    /// Where the police keep a car standing on the pavement, its middle.
+    pub posts: Vec<Spot>,
 }
 
 impl LifeMap {
@@ -204,6 +209,7 @@ impl LifeMap {
             }
         }
         Spot::encode_all(&self.shown, &mut out);
+        Spot::encode_all(&self.posts, &mut out);
         out.0
     }
 
@@ -247,6 +253,7 @@ impl LifeMap {
             map.rides.push(Ride { points, halts });
         }
         map.shown = Spot::decode_all(&mut input)?;
+        map.posts = Spot::decode_all(&mut input)?;
         Ok(map)
     }
 }
@@ -303,6 +310,7 @@ mod tests {
                 }],
             }],
             shown: vec![spot(4.0)],
+            posts: vec![spot(5.0), spot(6.0)],
         };
         let bytes = map.encode();
         assert_eq!(LifeMap::decode(&bytes), Ok(map));

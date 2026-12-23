@@ -80,6 +80,20 @@ pub enum Role {
     Behind,
     Beside,
     Ahead,
+    /// The fourth and the fifth: on their left, and waiting for their turn.
+    OtherSide,
+    Reserve,
+}
+
+impl Role {
+    /// From the nearest car to the furthest.
+    pub const ALL: [Self; 5] = [
+        Self::Behind,
+        Self::Beside,
+        Self::Ahead,
+        Self::OtherSide,
+        Self::Reserve,
+    ];
 }
 
 /// The car being chased.
@@ -251,6 +265,8 @@ impl Chaser {
             Role::Behind => (-(8.0 - 2.2 * hard), 0.0),
             Role::Beside => (0.6, 2.7 - 0.5 * hard),
             Role::Ahead => (8.0 - hard, 0.7),
+            Role::OtherSide => (-0.8, 0.5 * hard - 2.9),
+            Role::Reserve => (2.2 * hard - 17.0, 1.2),
         };
         let (along, off) = (-gap.dot(way), -gap.dot(right));
         let facing = way.dot(view.forward);

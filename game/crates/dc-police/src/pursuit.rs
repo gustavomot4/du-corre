@@ -7,7 +7,7 @@ use dc_vehicle::frame::Vec3;
 use crate::offence::{Offence, Tally};
 use crate::watch::{Doings, Watch};
 
-pub const MOST_LEVEL: u8 = 3;
+pub const MOST_LEVEL: u8 = 5;
 
 /// The police still knows where the player is this long after losing sight, s.
 const RADIO_S: f32 = 2.5;
@@ -29,9 +29,11 @@ const AT_THE_DOOR_M: f32 = 9.0;
 const PULL_OVER_S: f32 = 3.0;
 /// Levels gained per second of chase, for each new offence and for each hit on
 /// a police car.
-const HEAT_PER_S: f32 = 1.0 / 50.0;
+const HEAT_PER_S: f32 = 1.0 / 45.0;
 const HEAT_PER_OFFENCE: f32 = 0.15;
 const HEAT_PER_RAM: f32 = 0.4;
+/// And for each patrol that saw it go by and came along.
+const HEAT_PER_JOIN: f32 = 0.3;
 /// How fast offences pile up during a chase, compared with a patrol watching.
 const WRITING: f32 = 0.25;
 /// Every so often not pulling over goes on the ticket, s.
@@ -71,8 +73,8 @@ pub enum News {
     SeenAgain,
     /// They gave up. The level it had reached.
     Escaped(u8),
-    /// Pulled over: see `ticket`.
-    Caught,
+    /// Pulled over: see `ticket`. The level it had reached.
+    Caught(u8),
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -159,6 +161,11 @@ impl Pursuit {
         Some(News::Started)
     }
 
+    /// A patrol on its round came along: the more of them, the worse.
+    pub fn joined_by_patrol(&mut self) {
+        self.heat = (self.heat + HEAT_PER_JOIN).min(f32::from(MOST_LEVEL));
+    }
+
     /// Forgets everything, as when the player leaves the city.
     pub fn reset(&mut self) {
         *self = Self::default();
@@ -233,8 +240,9 @@ impl Pursuit {
             self.door_s = (self.door_s - 1.5 * dt_s).max(0.0);
         }
         if self.door_s >= PULL_OVER_S {
+            let level = self.level();
             self.end();
-            return Some(News::Caught);
+            return Some(News::Caught(level));
         }
         if !standing {
             self.fled_s += dt_s;
@@ -312,8 +320,10 @@ mod tests {
     fn speeding_past_a_patrol_starts_it_and_time_raises_it() {
         let mut pursuit = Pursuit::default();
         assert_eq!((pursuit.level(), pursuit.phase()), (0, Phase::Calm));
-        let news = run(&mut pursuit, &fast(Some(20.0)), 120.0);
-        assert_eq!(news, vec![News::Started, News::Raised(2), News::Raised(3)]);
+        let news = run(&mut pursuit, &fast(Some(20.0)), 200.0);
+        let raised = (2..=MOST_LEVEL).map(News::Raised);
+        let all: Vec<_> = [News::Started].into_iter().chain(raised).collect();
+        assert_eq!(news, all);
         assert_eq!(pursuit.level(), MOST_LEVEL);
         assert!(pursuit.ticket().count(Offence::Fleeing) >= 2);
         assert!(pursuit.ticket().count(Offence::Speeding) >= 1);
@@ -372,7 +382,7 @@ mod tests {
         // A last run for it.
         assert!(run(&mut pursuit, &fast(Some(6.0)), 2.0).is_empty());
         assert_eq!(pursuit.door(), 0.0);
-        assert_eq!(run(&mut pursuit, &stopped, 4.0), vec![News::Caught]);
+        assert_eq!(run(&mut pursuit, &stopped, 4.0), vec![News::Caught(1)]);
         assert_eq!(pursuit.phase(), Phase::Calm);
         assert!(pursuit.ticket().total_cents() > 0);
     }
@@ -396,5 +406,18 @@ mod tests {
         assert_eq!(pursuit.ticket().count(Offence::Ramming), 1);
         let news: Vec<_> = (0..3).filter_map(|_| pursuit.update(&ram, DT)).collect();
         assert_eq!(news, vec![News::Raised(2)]);
+    }
+
+    #[test]
+    fn every_patrol_that_comes_along_makes_it_worse() {
+        let mut pursuit = chased();
+        for _ in 0..4 {
+            pursuit.joined_by_patrol();
+        }
+        assert_eq!(pursuit.level(), 2);
+        for _ in 0..40 {
+            pursuit.joined_by_patrol();
+        }
+        assert_eq!(pursuit.level(), MOST_LEVEL);
     }
 }

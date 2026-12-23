@@ -168,7 +168,7 @@ fn write(data: &mut Vec<f32>, person: &PersonView) {
         0.90 + 0.20 * up
     };
     let tall = match person.role {
-        Role::Guard => tall.max(1.0),
+        Role::Guard | Role::Officer => tall.max(1.0),
         _ => tall,
     };
     let [hx, hz] = person.heading.map(|v| v * tall);

@@ -60,6 +60,8 @@ const DROP_EVERY_M: [f32; 2] = [900.0, 220.0];
 const DROP_S: [f32; 2] = [6.0, 17.0];
 const BUS_S: [f32; 2] = [6.0, 13.0];
 /// How often a parked car near the player leaves or another parks, s, and how
+/// No patrol comes in nearer than this to another, m.
+const PATROLS_APART_M: f32 = 240.0;
 /// far from the player, m.
 const COMINGS_S: [f32; 2] = [5.0, 14.0];
 const COMINGS_M: [f32; 2] = [14.0, 130.0];
@@ -567,7 +569,7 @@ impl Traffic {
         let Some((index, _)) = self.around.get(found).copied() else {
             return;
         };
-        let kind = self.pick_kind(index);
+        let mut kind = self.pick_kind(index);
         let lane = &self.net.lanes[index as usize];
         let (low, high) = (KINDS[kind].tail_m, lane.line.length() - KINDS[kind].nose_m);
         if low > high {
@@ -575,6 +577,11 @@ impl Traffic {
         }
         let s = self.chance.between(low, high);
         let at = lane.line.at(s);
+        // Patrols share the streets out among them.
+        let covered = |c: &Car| c.kind == PATROL && distance(c.front, at) < PATROLS_APART_M;
+        if kind == PATROL && self.cars.iter().any(covered) {
+            kind = 0;
+        }
         let away = distance(at, player.at);
         let ahead = dot(direction(player.at, at), player.heading);
         let hidden = if ahead > 0.6 { 300.0 } else { 130.0 };
@@ -1251,6 +1258,7 @@ impl Traffic {
         let pause = 1.0 / bustle(self.hour).max(0.3);
         self.comings_in = self.chance.between(COMINGS_S[0], COMINGS_S[1]) * pause;
         let mut near = spots.around(player.at, COMINGS_M[1]);
+        near.retain(|s| !spots.posts().contains(s));
         // Whoever comes along for a free place is rare, so half of the time all
         // of those are tried first.
         let first = self.chance.share() < 0.6;

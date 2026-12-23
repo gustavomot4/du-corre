@@ -3,13 +3,24 @@
 extends RefCounted
 
 const WATCHED := "OS HOME TÃO DE OLHO"
-const CHASE := "OS HOME COLARAM"
 const RUN := "VAZA"
 const SEARCH := "PERDERAM VOCÊ DE VISTA"
-const HIDE := "SOME DO CERCO"
-const LEVEL := "NÍVEL %d"
-const CARS := {1: "1 VIATURA", 2: "2 VIATURAS", 3: "3 VIATURAS"}
+const HIDE := "SEGUE O VERDE"
+const OUT := "FORA DO CERCO"
+const HOLD_ON := "SEGURA AÍ"
+## By level: how bad it is, and what the street says about it.
+const LEVELS := [
+	["OS HOME TE VIRAM", "TÁ NA MIRA"],
+	["CHAMARAM REFORÇO", "COLARAM"],
+	["VEM DE TODO LADO", "CERCO"],
+	["A CIDADE TODA ATRÁS", "TÁ LASCADO"],
+	["NÃO TEM MAIS CONVERSA", "É CADEIA"],
+]
+const CARS := "VIATURAS"
+const CAR := "VIATURA"
 const SECONDS := "%d S"
+const TO_GO := "PRA SUMIR"
+const SPOTTED := "OUTRA VIATURA TE VIU E CAIU NO RÁDIO"
 const PULLING_OVER := "ACELERA OU ENCOSTA"
 const DOOR := "RENDIDO"
 const GAP := "SUMIÇO"

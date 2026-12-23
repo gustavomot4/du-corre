@@ -35,6 +35,11 @@ const VARIANTS: u32 = 3;
 /// One of these every so many metres of each side of the avenue.
 const SELLERS: (f64, f64) = (64.0, 0.6);
 const BUSKERS: (f64, f64) = (230.0, 0.8);
+const POSTS: (f64, f64) = (300.0, 1.0);
+/// Between two police cars that stand on the avenue, m.
+const POSTS_APART_M: f64 = 420.0;
+/// Half the length and half the width of one, m.
+const PATROL_M: [f64; 2] = [2.0, 0.9];
 /// How long the kerb of a bicycle lane takes to go up or down, m.
 const RAMP_M: f64 = 1.0;
 
@@ -343,6 +348,42 @@ impl Town<'_> {
         Some((add(p, mul(outward, kerb + away)), outward))
     }
 
+    /// A police car on the pavement with two officers by it.
+    fn posts(&mut self) {
+        for (i, s, side, _) in self.along_the_avenue(POSTS, 5) {
+            let e = &self.scene.net.edges[i];
+            let tried = (0..24).find_map(|k| {
+                let shift = f64::from((k + 1) / 2) * if k % 2 == 0 { 5.0 } else { -5.0 };
+                let (car, outward) = self.beside(e, i, s + shift, side, 1.75)?;
+                // Traffic keeps right, and so do they.
+                let ahead = mul(right(outward), -1.0);
+                let at = |along: f64, out: f64| add(car, add(mul(ahead, along), mul(outward, out)));
+                let flat = [-1.0, -0.5, 0.0, 0.5, 1.0].iter().all(|k| {
+                    [-1.0, 0.0, 1.0].iter().all(|w| {
+                        let p = at(k * PATROL_M[0], w * PATROL_M[1]);
+                        self.site.walkable(p, 0.12) && self.clear(p, 0.15)
+                    })
+                });
+                let people = [
+                    (at(0.9, PATROL_M[1] + 0.55), mul(outward, 1.0)),
+                    (at(0.1, PATROL_M[1] + 0.62), add(ahead, mul(outward, 0.6))),
+                ];
+                let taken = &self.life.posts;
+                let apart = taken
+                    .iter()
+                    .all(|p| dist([f64::from(p.at[0]), f64::from(p.at[2])], car) > POSTS_APART_M);
+                (flat && apart && self.fits(&people)).then_some((car, ahead, people))
+            });
+            if let Some((car, ahead, people)) = tried {
+                self.life.posts.push(self.spot(car, ahead));
+                for along in [-1.4, 0.0, 1.4] {
+                    self.occupy(add(car, mul(ahead, along)), 1.1);
+                }
+                self.settle(Company::Officer, When::Always, &people);
+            }
+        }
+    }
+
     fn sellers(&mut self, props: &mut ByBlock) {
         const CLOTH_M: [f64; 2] = [1.9, 1.1];
         for (i, s, side, seed) in self.along_the_avenue(SELLERS, 3) {
@@ -568,6 +609,8 @@ pub fn build(scene: &Scene, station: Option<&Station>, props: &mut ByBlock) -> L
         town.station(station);
     }
     town.bars(&scene.houses.night_fronts(scene.net, scene.terrain));
+    // First of all: a car needs more room than anybody.
+    town.posts();
     town.under_the_museum();
     town.buskers();
     town.sellers(props);

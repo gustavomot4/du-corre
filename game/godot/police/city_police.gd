@@ -13,11 +13,13 @@ const PoliceHint := preload("res://police/police_hint.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
 const Cues := preload("res://career/cues.gd")
-const JobBand := preload("res://career/job_band.gd")
+const WantedBand := preload("res://police/wanted_band.gd")
 const ResultCard := preload("res://career/result_card.gd")
 
 ## As many as the highest level of a pursuit brings.
-const UNITS := 3
+const UNITS := 5
+## "Another one saw you" stays up this long, s.
+const SPOTTED_S := 2.6
 const REFRESH_S := 0.1
 ## The car stays put this long while the ticket is written.
 const TICKET_S := 3.0
@@ -47,11 +49,12 @@ var _units: Dictionary[RigidBody3D, PatrolUnit] = {}
 var _chasing: Array[PatrolUnit] = []
 var _wanted := false
 var _refresh := 0.0
+var _spotted_left := 0.0
 var _rehearsal := 0
 var _dark := false
 var _wet := 0.0
 var _hint := PoliceHint.new()
-var _band := JobBand.new()
+var _band := WantedBand.new()
 var _card := ResultCard.new()
 var _cues := Cues.new()
 var _settings: RefCounted
@@ -140,10 +143,12 @@ func _on_news(what: String, level: int) -> void:
 		"started":
 			_wanted = true
 			_card.dismiss()
-			_band.count(Texts.RUN)
+			_band.call_out(Texts.RUN)
 			chased.emit(true)
 		"raised":
 			_cues.cue("count")
+		"spotted":
+			_spotted_left = SPOTTED_S
 		"lost":
 			_cues.cue("loaded")
 		"escaped":
@@ -217,7 +222,8 @@ func _hand_ticket() -> void:
 func _end() -> void:
 	_band.clear()
 	_hint.watch(0.0, "")
-	_hud.call("show_police", [], Vector2.ZERO, 0.0)
+	_spotted_left = 0.0
+	_hud.call("show_police", [], {})
 	if _wanted:
 		_wanted = false
 		chased.emit(false)
@@ -239,6 +245,7 @@ func _process(delta: float) -> void:
 	if _rehearsal > 0:
 		_rehearse()
 	_spill_light()
+	_spotted_left -= delta
 	_refresh -= delta
 	if _refresh > 0.0 or not driving:
 		return
@@ -246,6 +253,8 @@ func _process(delta: float) -> void:
 	var status: Dictionary = _police.call("status")
 	if status["phase"] == "calm":
 		_hint.watch(status["suspicion"], status["reason"])
+		# Who is on patrol nearby, before anything happens.
+		_hud.call("show_police", [], status)
 		return
 	_hint.watch(0.0, "")
 	var searching: bool = status["phase"] == "search"
@@ -253,9 +262,7 @@ func _process(delta: float) -> void:
 	var cars: Array[Node3D] = []
 	for unit in _chasing:
 		cars.append(unit.car)
-	var center: Vector3 = status["center"]
-	var radius: float = status["radius"] if searching else 0.0
-	_hud.call("show_police", cars, Vector2(center.x, center.z), radius)
+	_hud.call("show_police", cars, status)
 
 
 func _rehearse() -> void:
@@ -269,31 +276,37 @@ func _rehearse() -> void:
 
 func _chase(status: Dictionary) -> Dictionary:
 	var door: float = snappedf(status["door"], 0.02)
+	var level: int = status["level"]
+	var words: Array = Texts.LEVELS[clampi(level, 1, Texts.LEVELS.size()) - 1]
+	var count := _chasing.size()
+	var alert := Texts.PULLING_OVER if door > 0.0 else ""
 	return {
-		"verb": Texts.CHASE,
-		"place": Texts.RUN,
-		"big": Texts.LEVEL % int(status["level"]),
-		"small": Texts.CARS.get(_chasing.size(), ""),
-		"tone": Vao.DANGER,
-		"big_tone": Vao.INK,
-		"condition": door if door > 0.0 else -1.0,
+		"level": level,
+		"title": words[0],
+		"about": words[1],
+		"big": str(count),
+		"small": Texts.CAR if count == 1 else Texts.CARS,
+		"searching": false,
+		"bar": door if door > 0.0 else -1.0,
 		"bar_label": Texts.DOOR,
-		"bar_tone": Vao.DANGER,
-		"alert": Texts.PULLING_OVER if door > 0.0 else "",
+		"alert": Texts.SPOTTED if alert.is_empty() and _spotted_left > 0.0 else alert,
 	}
 
 
 func _search(status: Dictionary) -> Dictionary:
+	var at := _car.global_position
+	var center: Vector3 = status["center"]
+	var out := Vector2(at.x - center.x, at.z - center.z).length() > float(status["radius"])
 	return {
-		"verb": Texts.SEARCH,
-		"place": Texts.HIDE,
+		"level": status["level"],
+		"title": Texts.OUT if out else Texts.SEARCH,
+		"about": Texts.HOLD_ON if out else Texts.HIDE,
 		"big": Texts.SECONDS % ceili(status["search_s"]),
-		"small": Texts.LEVEL % int(status["level"]),
-		"tone": Vao.PRIMARY,
-		"big_tone": Vao.INK,
-		"condition": snappedf(1.0 - float(status["search"]), 0.01),
+		"small": Texts.TO_GO,
+		"searching": true,
+		"bar": snappedf(1.0 - float(status["search"]), 0.01),
 		"bar_label": Texts.GAP,
-		"bar_tone": Vao.PRIMARY,
+		"alert": "",
 	}
 
 

@@ -55,6 +55,16 @@ impl Offence {
         }
     }
 
+    /// On the player's licence.
+    pub fn points(self) -> u32 {
+        match self {
+            Self::Speeding | Self::Crash | Self::Fleeing => 3,
+            Self::RedLight | Self::WrongWay | Self::Reckless => 4,
+            Self::Ramming => 5,
+            Self::Racing => 7,
+        }
+    }
+
     pub(crate) fn index(self) -> usize {
         self as usize
     }
@@ -88,6 +98,11 @@ impl Tally {
         lines
     }
 
+    /// Each kind counts once: the same evening is the same madness.
+    pub fn points(&self) -> u32 {
+        self.lines().iter().map(|(o, _, _)| o.points()).sum()
+    }
+
     pub fn total_cents(&self) -> i64 {
         self.lines().iter().map(|(_, _, cents)| cents).sum()
     }
@@ -109,5 +124,6 @@ mod tests {
         assert_eq!(lines[0].0, Offence::Speeding);
         assert_eq!(lines[0].1, MOST_TIMES);
         assert_eq!(tally.total_cents(), 3 * 3_500 + 9_000);
+        assert_eq!(tally.points(), 3 + 7);
     }
 }

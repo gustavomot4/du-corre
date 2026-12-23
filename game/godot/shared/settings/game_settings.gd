@@ -11,6 +11,8 @@ const POLICE := "game/police"
 const SPEEDOMETER := "hud/speedometer"
 const MAP := "hud/map"
 const SIZE := "hud/size"
+## What says how much the police wants the player.
+const WANTED := "hud/wanted"
 const VOLUME := "sound/volume"
 ## Valid ids per key. The first one is the default, unless DEFAULTS says other.
 const OPTIONS := {
@@ -20,6 +22,7 @@ const OPTIONS := {
 	SPEEDOMETER: ["cup", "blade", "closing"],
 	MAP: ["cup", "blade", "closing"],
 	SIZE: ["normal", "large"],
+	WANTED: ["skulls", "stars", "sirens"],
 	VOLUME: ["0", "20", "40", "60", "80", "100"],
 }
 const DEFAULTS := {VOLUME: "80"}

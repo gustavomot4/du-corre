@@ -6,6 +6,7 @@ use dc_world::StreetGraph;
 
 use crate::chance::Chance;
 use crate::geometry::{Line, Point, Pose, dot};
+use crate::kinds::{KINDS, PATROL};
 
 const SPOT_M: f32 = 5.6;
 /// Clear of corners, m.
@@ -27,6 +28,8 @@ pub struct Spots {
     /// Kind and style of the cars that came later.
     guests: HashMap<u32, (usize, u32)>,
     cells: HashMap<(i32, i32), Vec<u32>>,
+    /// The places of the police, which are not by any kerb.
+    posts: Vec<u32>,
 }
 
 fn cell(p: Point) -> (i32, i32) {
@@ -89,6 +92,47 @@ impl Spots {
             }
         }
         spots
+    }
+
+    /// A police car stands here, with its middle `at`, and always comes back.
+    pub fn add_post(&mut self, at: Point, heading: [f32; 2]) {
+        let own = self.all.len() as u32;
+        let axles = KINDS[PATROL].axles_m;
+        let axle = |ahead: f32| {
+            [
+                at[0] + heading[0] * ahead,
+                at[1],
+                at[2] + heading[1] * ahead,
+            ]
+        };
+        let (front, rear) = (axle(axles * 0.5), axle(-axles * 0.5));
+        self.cells.entry(cell(front)).or_default().push(own);
+        self.all.push(Pose { front, rear });
+        self.taken.push(true);
+        self.beside.push([None; 2]);
+        self.guests.insert(own, (PATROL, scramble(own)));
+        self.posts.push(own);
+    }
+
+    pub fn posts(&self) -> &[u32] {
+        &self.posts
+    }
+
+    /// Another car takes over the posts far enough `from` somebody. True if any
+    /// did.
+    pub fn man_posts(&mut self, from: Point, hidden_m: f32) -> bool {
+        let mut any = false;
+        for i in 0..self.posts.len() {
+            let spot = self.posts[i];
+            let at = self.all[spot as usize].front;
+            let far = (at[0] - from[0]).hypot(at[2] - from[2]) > hidden_m;
+            if far && !self.is_taken(spot) {
+                self.taken[spot as usize] = true;
+                self.guests.insert(spot, (PATROL, scramble(spot)));
+                any = true;
+            }
+        }
+        any
     }
 
     pub fn is_taken(&self, spot: u32) -> bool {
@@ -201,5 +245,18 @@ mod tests {
         }
         assert_eq!(spots.near([0.0, 0.0, 60.0], 300.0).len(), spots.all.len());
         assert!(spots.near([0.0, 0.0, 60.0], 10.0).len() < 8);
+    }
+
+    #[test]
+    fn a_post_is_manned_again_once_nobody_looks() {
+        let mut spots = Spots::build(&StreetGraph::default(), 1.0);
+        spots.add_post([10.0, 0.0, 0.0], [0.0, 1.0]);
+        let post = spots.posts()[0];
+        assert_eq!(spots.look(post).0, PATROL);
+        assert!(!spots.man_posts([500.0, 0.0, 0.0], 100.0));
+        spots.empty(post);
+        assert!(!spots.man_posts([0.0; 3], 100.0) && !spots.is_taken(post));
+        assert!(spots.man_posts([500.0, 0.0, 0.0], 100.0) && spots.is_taken(post));
+        assert_eq!(spots.look(post).0, PATROL);
     }
 }

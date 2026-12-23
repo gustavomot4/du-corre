@@ -10,6 +10,8 @@ const ON_PRIMARY := Color("0c121a")
 const SOFT := Color("b1cfff")
 const DANGER := Color("f49287")
 const HOT := Color("ff3852")
+## Only for what lets the player go: art/brand/DESIGN.md calls it success.
+const FREE := Color("76c788")
 const SHADE := Color(0.031, 0.039, 0.055)
 ## Design frame every code-drawn screen uses; the owner scales it to the window.
 const FRAME := Vector2(1920, 1080)

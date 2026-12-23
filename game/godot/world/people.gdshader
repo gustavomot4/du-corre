@@ -6,7 +6,7 @@
 // 7 rides, 8 sits on the ground, 9 shakes a fist) plus how far into that pose
 // they are in its fraction, 0..0.49; and the role plus a random share, in
 // sixteenths (0 anybody, 1 office, 2 guard, 3 runner, 4 party, 5 courier,
-// 6 sweeper, 7 has a dog). Shares under a half are women. Who rides has metres
+// 6 sweeper, 7 has a dog, 8 police). Shares under a half are women. Who rides has metres
 // done in place of the steps; the bicycle is bicycle_mesh.gd, whose sizes are
 // here.
 shader_type spatial;
@@ -128,7 +128,8 @@ void vertex() {
 	job = float(role);
 	luck = seed;
 	bool office = role == 1;
-	bool guard = role == 2;
+	bool officer = role == 8;
+	bool guard = role == 2 || officer;
 	bool runner = role == 3;
 	bool party = role == 4;
 	bool courier = role == 5;
@@ -146,12 +147,12 @@ void vertex() {
 	float bags = pick(seed, 3.0);
 	float hairs = pick(seed, 5.0);
 	bool skirt = woman && !seated && !rides && pick(seed, 4.0) < (party ? 0.72 : (office ? 0.35 : 0.2))
-			&& role != 2 && role != 3 && role != 5 && role != 6;
+			&& !guard && role != 3 && role != 5 && role != 6;
 	bool plain = role == 0 || party || role == 7;
 	bool backpack = courier || (plain && bags < 0.3);
 	bool handbag = woman && (plain || office) && bags > 0.6;
 	bool briefcase = office && !handbag && doing <= 3 && !umbrella;
-	bool cap = sweeper || courier || (guard && pick(seed, 23.0) < 0.45) || (!woman && plain && hairs > 0.8);
+	bool cap = sweeper || courier || officer || (guard && pick(seed, 23.0) < 0.45) || (!woman && plain && hairs > 0.8);
 	bool curls = !cap && !guard && (hairs > 0.45 && hairs < (woman ? 0.66 : 0.55));
 	bool bald = !woman && !cap && pick(seed, 24.0) < 0.13;
 	bool long_hair = woman && !curls && !cap && hairs < 0.45;
@@ -184,6 +185,10 @@ void vertex() {
 	} else if (guard) {
 		cloth_top = cap ? vec3(0.045, 0.060, 0.095) : vec3(0.012);
 		cloth_legs = vec3(0.012, 0.012, 0.015);
+		if (officer) {
+			cloth_top = vec3(0.235, 0.285, 0.335);
+			cloth_legs = vec3(0.030, 0.040, 0.060);
+		}
 		coat = !cap;
 		shorts = false;
 	} else if (runner) {
@@ -422,7 +427,8 @@ void fragment() {
 	int role = int(job + 0.5);
 	bool woman = luck < 0.5;
 	bool office = role == 1;
-	bool guard = role == 2;
+	bool officer = role == 8;
+	bool guard = role == 2 || officer;
 	vec3 color = skin;
 	float rough = 0.55;
 	if (made == 1) {
@@ -450,6 +456,14 @@ void fragment() {
 			// Uniform: a badge, a belt and a pale strip on the back.
 			color = mix(color, vec3(0.45, 0.36, 0.08), cover(length(at.xy - vec2(-0.085, 1.30)) - 0.017) * step(at.z, 0.0) * float(limb == 0));
 			color = mix(color, vec3(0.50, 0.42, 0.06), step(abs(at.x), 0.12) * step(abs(at.y - 1.29), 0.026) * step(0.0, at.z) * float(limb == 0));
+			if (officer && limb == 0) {
+				// The dark vest over the shirt, with a strip that shines.
+				float vest = step(abs(at.x), 0.165) * step(at.y, 1.42) * step(0.96, at.y);
+				vec3 cloth = mix(vec3(0.016, 0.020, 0.030), vec3(0.62, 0.66, 0.68), step(abs(at.y - 1.12), 0.016));
+				float name = step(abs(at.x), 0.10) * step(abs(at.y - 1.30), 0.024) * step(0.0, at.z);
+				float badge = cover(length(at.xy - vec2(-0.085, 1.31)) - 0.019) * step(at.z, 0.0);
+				color = mix(color, mix(mix(cloth, vec3(0.72), name), vec3(0.55, 0.45, 0.12), badge), vest);
+			}
 			color = mix(color, vec3(0.01), step(at.y, 0.905) * float(limb == 0));
 		} else if (role == 6) {
 			// Strips that shine in the headlights.
@@ -513,7 +527,7 @@ void fragment() {
 			rough = 0.3;
 		}
 	} else if (made == 9) {
-		color = role == 2 ? vec3(0.02, 0.028, 0.045) : (role >= 5 && role < 7 ? cloth_top * 0.85 : cloth_bag);
+		color = guard ? vec3(0.02, 0.028, 0.045) : (role >= 5 && role < 7 ? cloth_top * 0.85 : cloth_bag);
 		rough = 0.85;
 	} else if (made == 10) {
 		color = pattern < 0.5 ? vec3(0.055, 0.025, 0.012) : vec3(0.015);

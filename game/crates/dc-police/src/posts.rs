@@ -53,6 +53,10 @@ impl Posts {
         Self { all }
     }
 
+    pub(crate) fn places(&self) -> impl Iterator<Item = Vec3> {
+        self.all.iter().map(|post| post.at)
+    }
+
     /// Places right behind a player `at` heading `towards`, best first, facing the
     /// way they are going.
     pub fn behind(&self, at: Vec3, towards: Vec3) -> Vec<Post> {

@@ -139,6 +139,7 @@ impl People {
             let who = self.join(leg, spot.at, None);
             let role = match self.groups[g].gathering.company {
                 Company::Guard => Role::Guard,
+                Company::Officer => Role::Officer,
                 Company::Busker | Company::Seller if place == 0 => Role::Casual,
                 Company::Queue | Company::Talk | Company::Table if self.night => {
                     if self.chance.share() < 0.6 {

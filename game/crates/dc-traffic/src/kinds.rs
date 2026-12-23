@@ -93,10 +93,10 @@ pub const KINDS: [Kind; 7] = [
         pace: 0.8,
         bus: true,
     },
-    // A couple of them around the player at any time.
+    // A few of them around the player at any time.
     Kind {
         name: "patrol",
-        share: 2.4,
+        share: 3.6,
         pace: 0.92,
         ..HATCH
     },

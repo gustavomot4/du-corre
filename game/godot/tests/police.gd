@@ -11,7 +11,7 @@ const GameSettings := preload("res://shared/settings/game_settings.gd")
 const CITY := "res://world/paulista.tscn"
 const FILE := "user://police_test.toml"
 const SETTINGS := "user://police_test_settings.cfg"
-const CARS := 3
+const CARS := 5
 const CAUGHT_IN_S := 70.0
 const ESCAPED_IN_S := 90.0
 const GONE_IN_S := 70.0
@@ -71,6 +71,7 @@ func _run() -> void:
 	await _check_ticket()
 	await _check_escape()
 	await _check_patrol()
+	await _check_radio()
 	_finish()
 
 
@@ -174,6 +175,32 @@ func _check_patrol() -> void:
 			print("  a patrol minded: %s" % [reasons])
 			return
 	_expect(false, "no patrol minded being met head-on")
+
+
+# A chase that goes past a car at its post: it has to come along.
+func _check_radio() -> void:
+	var posts := []
+	for patrol: Dictionary in _police.call("patrols"):
+		if bool(patrol["post"]):
+			posts.append(patrol)
+	# An invented map has none.
+	if posts.is_empty():
+		return
+	_city.call("restart")
+	var post: Dictionary = posts[0]
+	var at: Vector3 = (post["at"] as Transform3D).origin
+	_world.call("load_around", at)
+	await _steps(120)
+	_city.call("place_car", _world.call("nearest_road", at))
+	await _steps(60)
+	_news.clear()
+	_police.call("call_out", "racing")
+	var came := func() -> bool:
+		return not (_police.call("patrols") as Array).any(
+			func(patrol: Dictionary) -> bool: return patrol["id"] == post["id"]
+		)
+	_expect(await _until(5.0, came), "the police at its post ignored a chase: %s" % [_news])
+	print("  heard on the radio: %s" % [_news])
 
 
 func _cars() -> Array:

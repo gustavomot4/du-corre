@@ -106,6 +106,8 @@ pub enum Role {
     Courier,
     /// Sweeps the streets, in orange.
     Sweeper,
+    /// The police. 7 is taken by whoever walks a dog.
+    Officer = 8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -443,7 +445,9 @@ impl People {
                 _ if p.rest_s > 0.0 => return Act::Idle,
                 Company::Talk => return Act::Talking,
                 Company::Seller if host => return Act::Talking,
-                Company::Busker | Company::Seller | Company::Guard => return Act::Waiting,
+                Company::Busker | Company::Seller | Company::Guard | Company::Officer => {
+                    return Act::Waiting;
+                }
                 // The wait is long.
                 Company::Queue => {
                     return match p.style >> 3 & 3 {

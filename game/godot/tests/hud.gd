@@ -99,6 +99,9 @@ func _check_menu() -> void:
 	_expect(_map_style() == "blade", "confirm on the map row should pick the next map")
 	await _press("ui_down")
 	await _press("ui_down")
+	await _press("ui_right")
+	_expect(_settings.call("value", GameSettings.WANTED) == "stars", "right should pick the stars")
+	await _press("ui_down")
 	await _press("ui_left")
 	_expect(_settings.call("value", GameSettings.VOLUME) == "60", "left should lower the volume")
 	for _i in 6:

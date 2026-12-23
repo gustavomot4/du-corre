@@ -65,6 +65,16 @@ impl Clutter {
             let p = [f64::from(spot.at[0]), f64::from(spot.at[2])];
             cells.entry(Self::cell(p)).or_default().push((p, PERSON_M));
         }
+        for post in &life.posts {
+            let look = post.heading.map(f64::from);
+            for ahead in [-1.5, 0.0, 1.5] {
+                let p = [
+                    f64::from(post.at[0]) + look[0] * ahead,
+                    f64::from(post.at[2]) + look[1] * ahead,
+                ];
+                cells.entry(Self::cell(p)).or_default().push((p, 0.95));
+            }
+        }
         Self(cells)
     }
 

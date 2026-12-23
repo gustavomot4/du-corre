@@ -65,6 +65,13 @@ const CAR_M: (f32, f32, f32) = (2.05, 1.95, 0.83);
 /// The player did it if they were this close to the patrol, m.
 const RAMMED_M: f32 = 6.0;
 
+/// A police car that stands at a post: the number of its place, with this added.
+const POST: u32 = 1 << 31;
+/// Posts are manned again when the player is this far, m, looked at every so
+/// many steps.
+const POST_HIDDEN_M: f32 = 320.0;
+const POST_TICKS: u32 = 240;
+
 /// Bits of the third custom value, read by `traffic_car.gdshader`. Above them
 /// comes the car's own random share.
 const LIT: u32 = 1;
@@ -253,6 +260,14 @@ impl INode3D for DcTraffic {
                 self.hand_out_bodies(player.get_global_position());
             }
             self.drive_on(&player);
+        }
+        if self.ticks.is_multiple_of(POST_TICKS)
+            && let Some(streets) = &mut self.streets
+            && streets
+                .spots
+                .man_posts(point(player.get_global_position()), POST_HIDDEN_M)
+        {
+            self.parked_at = None;
         }
         self.move_bodies(delta as f32);
         self.feel_contacts(&player, delta as f32);
@@ -531,25 +546,33 @@ impl DcTraffic {
         self.sirens.retain(|c| c != car);
     }
 
-    /// The patrols on duty: id, place and speed, m/s.
+    /// The patrols on duty, on their rounds and at their posts: id, place and
+    /// speed, m/s.
     pub fn patrols(&self) -> Vec<(u32, Transform3D, f32)> {
         let Some(streets) = &self.streets else {
             return Vec::new();
         };
-        let cars = streets.traffic.cars().filter(|c| c.kind == PATROL);
-        cars.map(|car| {
-            let key = Key::Moving(car.id);
-            let loose = self
-                .solids
-                .iter()
-                .find(|s| s.loose && s.held.is_some_and(|h| h.0 == key));
-            let at = loose.map_or_else(
-                || stand(&car.pose, self.level.get(&key)),
+        let place = |key: Key, pose: &Pose| {
+            let holds = |s: &&Solid| s.loose && s.held.is_some_and(|h| h.0 == key);
+            self.solids.iter().find(holds).map_or_else(
+                || stand(pose, self.level.get(&key)),
                 |s| s.body.get_global_transform(),
-            );
-            (car.id, at, car.speed)
-        })
-        .collect()
+            )
+        };
+        let cars = streets.traffic.cars().filter(|c| c.kind == PATROL);
+        let rounds = cars.map(|c| (c.id, place(Key::Moving(c.id), &c.pose), c.speed));
+        let spots = &streets.spots;
+        let manned = spots.posts().iter().filter(|s| spots.is_taken(**s));
+        let posts = manned.map(|&spot| {
+            let pose = &spots.all[spot as usize];
+            (spot | POST, place(Key::Parked(spot), pose), 0.0)
+        });
+        rounds.chain(posts).collect()
+    }
+
+    /// Whether a patrol, by its id, stands at a post.
+    pub fn is_post(id: u32) -> bool {
+        id & POST != 0
     }
 
     /// No traffic within `room` metres of `at`.
@@ -562,13 +585,25 @@ impl DcTraffic {
 
     /// The patrol leaves the traffic: from here on it is a `DcCar`.
     pub fn take_out(&mut self, id: u32) {
+        let key = if Self::is_post(id) {
+            Key::Parked(id & !POST)
+        } else {
+            Key::Moving(id)
+        };
         for solid in &mut self.solids {
-            if solid.held.is_some_and(|h| h.0 == Key::Moving(id)) {
+            if solid.held.is_some_and(|h| h.0 == key) {
                 solid.release();
             }
         }
-        if let Some(streets) = &mut self.streets {
-            streets.traffic.take_out(id);
+        let Some(streets) = &mut self.streets else {
+            return;
+        };
+        match key {
+            Key::Moving(id) => streets.traffic.take_out(id),
+            Key::Parked(spot) => {
+                streets.spots.empty(spot);
+                self.parked.retain(|s| *s != spot);
+            }
         }
     }
 
@@ -1020,6 +1055,11 @@ impl DcTraffic {
                             self.rammed = Some(id);
                         }
                     }
+                    Key::Parked(index) if kind == PATROL => {
+                        if at.distance_to(player) < RAMMED_M {
+                            self.rammed = Some(index | POST);
+                        }
+                    }
                     Key::Moving(id) if hurt.honk_in.is_none() => {
                         hurt.honk_in = Some(0.5 + (id % 8) as f32 * 0.12);
                     }
@@ -1165,9 +1205,13 @@ fn read_streets(
     let walks = WalkMap::decode(&walks).unwrap_or_default();
     let life = LifeMap::decode(&read("life.bin").unwrap_or_default()).unwrap_or_default();
     places.lively.clone_from(&walks.lively);
+    let mut spots = Spots::build(&graph, share);
+    for post in &life.posts {
+        spots.add_post(post.at, post.heading);
+    }
     Ok(Streets {
         traffic: Traffic::new(&graph, &lights, settings).with_places(&places),
-        spots: Spots::build(&graph, share),
+        spots,
         afoot: Some((
             People::new(&walks, crowd).with_life(&life),
             Riders::new(&life, crowd.seed),

@@ -31,12 +31,59 @@ static func build_way(points: PackedVector2Array, width: float, disc: float) -> 
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_street(tool, {"points": points, "width": width}, MAIN)
-	var center := points[-1]
-	for i in 24:
-		var a := center + Vector2.from_angle(TAU * i / 24.0) * disc
-		var b := center + Vector2.from_angle(TAU * (i + 1) / 24.0) * disc
-		_quad(tool, [center, a, b, center], MAIN, false)
+	_disc(tool, points[-1], disc)
 	return tool.commit()
+
+
+## A police car seen from above, heading north from the origin: what it sees,
+## fading out, and the disc of the car itself.
+static func build_lookout(reach: float, half_angle: float, disc: float) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var faint := Color(1, 0.45, 0)
+	var gone := Color(1, 1, 0)
+	for i in 10:
+		var from := lerpf(-half_angle, half_angle, i / 10.0)
+		var to := lerpf(-half_angle, half_angle, (i + 1) / 10.0)
+		var ends := [Vector2.ZERO, Vector2(sin(from), -cos(from)), Vector2(sin(to), -cos(to))]
+		for k in 3:
+			tool.set_color(faint if k == 0 else gone)
+			tool.set_uv(Vector2(0.5, 0.5))
+			var at: Vector2 = ends[k] * reach
+			tool.add_vertex(Vector3(at.x, at.y, 0))
+	_disc(tool, Vector2.ZERO, disc)
+	return tool.commit()
+
+
+## A disc on the ground, for a whole area or a mark.
+static func build_disc(radius: float) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_disc(tool, Vector2.ZERO, radius)
+	return tool.commit()
+
+
+## One mark at each place: two arrow heads that point away from `center`.
+static func build_gates(places: PackedVector2Array, center: Vector2, size: float) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for place in places:
+		var out := (place - center).normalized()
+		var side := out.orthogonal()
+		for step: float in [-0.55, 0.45]:
+			var tip := place + out * size * (step + 0.75)
+			var back := place + out * size * (step - 0.1)
+			var deep := place + out * size * (step + 0.2)
+			_quad(tool, [tip, back + side * size, deep, tip], MAIN, false)
+			_quad(tool, [tip, deep, back - side * size, tip], MAIN, false)
+	return tool.commit()
+
+
+static func _disc(tool: SurfaceTool, center: Vector2, radius: float) -> void:
+	for i in 32:
+		var a := center + Vector2.from_angle(TAU * i / 32.0) * radius
+		var b := center + Vector2.from_angle(TAU * (i + 1) / 32.0) * radius
+		_quad(tool, [center, a, b, center], MAIN, false)
 
 
 static func _street(tool: SurfaceTool, street: Dictionary, color: Color) -> void:

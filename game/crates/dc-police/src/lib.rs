@@ -10,6 +10,7 @@ mod posts;
 mod pursuit;
 mod trail;
 mod watch;
+mod way_out;
 
 pub use chaser::{Chaser, FEELER_RAD, FEELERS, Quarry, Role};
 pub use offence::{MOST_TIMES, Offence, Tally};
@@ -17,3 +18,4 @@ pub use posts::{Post, Posts, way_to};
 pub use pursuit::{MOST_LEVEL, News, Phase, Pursuit, Scene};
 pub use trail::Trail;
 pub use watch::{Doings, Watch};
+pub use way_out::Cordon;

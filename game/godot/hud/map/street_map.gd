@@ -15,11 +15,20 @@ const WAY_WIDTH_M := 9.0
 const WAY_END_M := 11.0
 const GROUND_CAR := Vector2(296, 912)
 ## Police cars: size on the map, m, and how far from the player one can be drawn;
-## further away it waits at the edge.
-const DOT_M := 10.0
+## further away those that chase wait at the edge.
+const DOT_M := 11.0
+const ROUND_DOT_M := 8.0
 const DOT_REACH_M := 92.0
-const RING_M := 7.0
-const RING_STEPS := 40
+## What one of them sees, as drawn: reach, m, and half the angle, rad.
+const LOOKOUT := Vector2(66.0, 0.62)
+const RED := Color("ff1136")
+const BLUE := Color("176aff")
+## Flashes per second of who is after the player, and of the edge of the map.
+const BEAT_HZ := 1.9
+const RING_M := 6.0
+const RING_STEPS := 48
+const GATE_M := 13.0
+const ESCAPE_WIDTH_M := 7.0
 ## The name shows while the car is on the street or just beside it.
 const NAME_REACH_M := 5.0
 
@@ -38,9 +47,23 @@ var _way_material: ShaderMaterial
 var _overlay: Control
 var _name := ""
 var _police: Array[Node3D] = []
+## Patrols that are not after the player: places and headings, m.
+var _rounds := PackedVector2Array()
+var _round_ways := PackedVector2Array()
 var _dots: Array[MeshInstance2D] = []
+var _round_dots: Array[MeshInstance2D] = []
+## The circle where they are looking: its area and its edge.
+var _area: MeshInstance2D
 var _ring: MeshInstance2D
 var _ring_radius := 0.0
+## The way out of there, the streets that are free and the ones that are not.
+var _escape: MeshInstance2D
+var _gates: MeshInstance2D
+var _watched: MeshInstance2D
+var _shown_ways := [PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
+var _alarm: Control
+var _alarmed := false
+var _clock := 0.0
 
 
 func setup(id: String, streets: Array, blocks: Array, raise: float) -> void:
@@ -65,15 +88,25 @@ func setup(id: String, streets: Array, blocks: Array, raise: float) -> void:
 	_way.material = _way_material
 	add_child(_way)
 	_dots.clear()
+	_round_dots.clear()
 	_police.clear()
+	_rounds.clear()
 	_ring_radius = 0.0
-	_ring = _add_mark(Color(Vao.PRIMARY, 0.75))
+	_shown_ways = [PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
+	# The last one added lies at the bottom.
+	_watched = _add_mark(Vao.DANGER)
+	_gates = _add_mark(Vao.FREE)
+	_escape = _add_mark(Vao.FREE)
+	_ring = _add_mark(Color(RED, 0.85))
+	_area = _add_mark(Color(RED, 0.17))
 	# The meshes are placed by their shader, so their own bounds say nothing.
-	for piece: MeshInstance2D in [_roads, _way, _ring]:
+	for piece: MeshInstance2D in [_roads, _way]:
 		_never_cull(piece)
 	_overlay = Vao.layer(self, _paint_overlay)
 	if style == "cup":
 		_add_pod(true)
+	_alarm = Vao.layer(self, _paint_alarm)
+	_alarm.visible = false
 
 
 ## Draws a way over the streets, in world metres, or none without points.
@@ -84,23 +117,63 @@ func show_way(points: PackedVector2Array, color: Color) -> void:
 		_way_material.set_shader_parameter("main_color", color)
 
 
-## Police cars, and the circle where they are looking, in world metres; no
-## circle without a radius.
-func show_police(cars: Array, center: Vector2, radius: float) -> void:
+## The cars after the player, and `status` as DcPolice tells it: who else is on
+## patrol and, during a search, where they are looking and the ways out.
+func show_police(cars: Array, status: Dictionary) -> void:
 	_police.assign(cars)
-	while _dots.size() < cars.size():
-		var dot := _add_mark(Vao.DANGER)
-		dot.mesh = StreetMesh.build_way([Vector2.ZERO, Vector2(0.1, 0)], 0.1, DOT_M)
-		_never_cull(dot)
-		_dots.append(dot)
+	_rounds = status.get("rounds", PackedVector2Array())
+	_round_ways = status.get("round_ways", PackedVector2Array())
+	_alarmed = status.get("phase", "calm") != "calm"
+	_grow(_dots, cars.size(), DOT_M)
+	_grow(_round_dots, _rounds.size(), ROUND_DOT_M)
+	for dot in _round_dots:
+		_tint(dot, BLUE.lightened(0.25))
+	var searching: bool = status.get("phase", "calm") == "search"
+	var spot: Vector3 = status.get("center", Vector3.ZERO)
+	var center := Vector2(spot.x, spot.z)
+	_circle(center, float(status["radius"]) if searching else 0.0)
+	var none := PackedVector2Array()
+	var way: PackedVector2Array = status.get("way_out", none)
+	if way != _shown_ways[0]:
+		_shown_ways[0] = way
+		_escape.visible = way.size() > 1
+		if _escape.visible:
+			_escape.mesh = StreetMesh.build_way(way, ESCAPE_WIDTH_M, 0.1)
+	for i in 2:
+		var gates: PackedVector2Array = status.get("gates" if i == 0 else "watched", none)
+		var mark := _gates if i == 0 else _watched
+		if gates == _shown_ways[i + 1]:
+			continue
+		_shown_ways[i + 1] = gates
+		mark.visible = not gates.is_empty()
+		if mark.visible:
+			mark.mesh = StreetMesh.build_gates(gates, center, GATE_M * (1.0 if i == 0 else 0.7))
+
+
+func _circle(center: Vector2, radius: float) -> void:
 	_ring.visible = radius > 0.0
+	_area.visible = _ring.visible
 	if not _ring.visible or absf(radius - _ring_radius) < 1.0:
 		return
 	_ring_radius = radius
 	var line := PackedVector2Array()
 	for i in RING_STEPS + 1:
-		line.append(center + Vector2.from_angle(TAU * i / RING_STEPS) * radius)
+		line.append(Vector2.from_angle(TAU * i / RING_STEPS) * radius)
 	_ring.mesh = StreetMesh.build_way(line, RING_M, RING_M * 0.5)
+	_area.mesh = StreetMesh.build_disc(radius)
+	for piece: MeshInstance2D in [_ring, _area]:
+		(piece.material as ShaderMaterial).set_shader_parameter("mark_at", center)
+
+
+func _grow(dots: Array[MeshInstance2D], count: int, size: float) -> void:
+	while dots.size() < count:
+		var dot := _add_mark(Vao.DANGER)
+		dot.mesh = StreetMesh.build_lookout(LOOKOUT.x, LOOKOUT.y, size)
+		dots.append(dot)
+
+
+func _tint(mark: MeshInstance2D, color: Color) -> void:
+	(mark.material as ShaderMaterial).set_shader_parameter("main_color", color)
 
 
 func _add_mark(color: Color) -> MeshInstance2D:
@@ -111,6 +184,7 @@ func _add_mark(color: Color) -> MeshInstance2D:
 	add_child(mark)
 	# Under the arrow of the player and the glass.
 	move_child(mark, _way.get_index() + 1)
+	_never_cull(mark)
 	return mark
 
 
@@ -132,21 +206,42 @@ func follow(car: Node3D) -> void:
 	var at := Vector2(pose.origin.x, pose.origin.z)
 	var ahead := -pose.basis.z
 	var yaw := atan2(-ahead.x, -ahead.z)
-	for material: ShaderMaterial in [_material, _way_material, _ring.material]:
-		material.set_shader_parameter("car", at)
-		material.set_shader_parameter("yaw", yaw)
+	_material.set_shader_parameter("car", at)
+	_material.set_shader_parameter("yaw", yaw)
+	for piece: MeshInstance2D in [_way, _ring, _area, _escape, _gates, _watched]:
+		if piece.visible:
+			var material := piece.material as ShaderMaterial
+			material.set_shader_parameter("car", at)
+			material.set_shader_parameter("yaw", yaw)
+	_clock += get_process_delta_time()
+	var flash := fposmod(_clock * BEAT_HZ, 1.0) < 0.5
 	for i in _dots.size():
 		_dots[i].visible = i < _police.size() and is_instance_valid(_police[i])
 		if _dots[i].visible:
-			var place := _police[i].get_global_transform_interpolated().origin
-			var gap := (Vector2(place.x, place.z) - at).limit_length(DOT_REACH_M)
-			var material := _dots[i].material as ShaderMaterial
-			material.set_shader_parameter("car", -gap)
-			material.set_shader_parameter("yaw", yaw)
+			var place := _police[i].get_global_transform_interpolated()
+			var gap := (Vector2(place.origin.x, place.origin.z) - at).limit_length(DOT_REACH_M)
+			_put(_dots[i], gap, Vector2(-place.basis.z.x, -place.basis.z.z), yaw)
+			_tint(_dots[i], RED if flash == (i % 2 == 0) else BLUE)
+	for i in _round_dots.size():
+		_round_dots[i].visible = i < _rounds.size()
+		if _round_dots[i].visible:
+			_put(_round_dots[i], _rounds[i] - at, _round_ways[i], yaw)
+	_alarm.visible = _alarmed
+	if _alarmed:
+		_alarm.queue_redraw()
 	var street := street_at(at)
 	if street != _name:
 		_name = street
 		_overlay.queue_redraw()
+
+
+# A car on the map, `gap` metres from the player's and heading `ahead`.
+func _put(mark: MeshInstance2D, gap: Vector2, ahead: Vector2, yaw: float) -> void:
+	var material := mark.material as ShaderMaterial
+	material.set_shader_parameter("car", Vector2.ZERO)
+	material.set_shader_parameter("yaw", yaw)
+	material.set_shader_parameter("mark_at", gap)
+	material.set_shader_parameter("mark_turn", atan2(ahead.x, -ahead.y))
 
 
 ## Name of the street under a point, or empty when there is none.
@@ -231,6 +326,31 @@ func _paint_back(on: Control) -> void:
 	else:
 		var at := _car_at()
 		Vao.glow(on, Rect2(at.x - 330, at.y - 290, 660, 470), Color(Vao.SHADE, 0.85))
+
+
+# The edge of the map flashes like the roof of a patrol car while they are after
+# the player: red on the left, blue on the right.
+func _paint_alarm(on: Control) -> void:
+	for side in 2:
+		var beat := fposmod(_clock * BEAT_HZ + side * 0.5, 1.0) * 4.0
+		var level := 0.22 + 0.78 * (exp(-2.6 * fposmod(beat, 1.0)) if beat < 2.0 else 0.0)
+		var tint := Color(RED if side == 0 else BLUE, level)
+		match style:
+			"cup":
+				var pod := POD_CENTER - Vector2(0, lift)
+				var from := PI * 0.5 if side == 0 else -PI * 0.5
+				var inner := POD_RADIUS - POD_RIM * 0.5
+				on.draw_arc(pod, inner, from + 0.05, from + PI - 0.05, 48, tint, POD_RIM, true)
+			"blade":
+				var foot := BOX_ORIGIN - Vector2(0, lift)
+				foot.x += 0.0 if side == 0 else BOX_SIZE.x
+				var top := foot + Vector2(BOX_SIZE.y * Vao.SLANT, -BOX_SIZE.y)
+				on.draw_line(foot, top, tint, 9.0, true)
+			_:
+				var at := _car_at() + Vector2(-210.0 if side == 0 else 210.0, -40.0)
+				Vao.glow(
+					on, Rect2(at - Vector2(90, 130), Vector2(180, 260)), Color(tint, level * 0.6)
+				)
 
 
 func _paint_overlay(on: Control) -> void:

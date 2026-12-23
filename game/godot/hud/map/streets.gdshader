@@ -3,6 +3,9 @@ shader_type canvas_item;
 // car-up map here, so nothing is rebuilt while driving.
 uniform vec2 car = vec2(0.0);
 uniform float yaw = 0.0;
+// A mark drawn round its own origin: where it is, and which way it faces.
+uniform vec2 mark_at = vec2(0.0);
+uniform float mark_turn = 0.0;
 uniform vec2 center = vec2(0.0);
 // Frame pixels per metre in the flat looks.
 uniform float scale = 1.4;
@@ -21,9 +24,14 @@ const float HORIZON = 215.0;
 
 varying vec2 place;
 varying flat vec4 tone;
+// The green channel fades a corner out.
+varying float shown;
 
 void vertex() {
-	vec2 d = VERTEX - car;
+	float tc = cos(mark_turn);
+	float ts = sin(mark_turn);
+	vec2 own = vec2(VERTEX.x * tc - VERTEX.y * ts, VERTEX.x * ts + VERTEX.y * tc);
+	vec2 d = own + mark_at - car;
 	float c = cos(yaw);
 	float s = sin(yaw);
 	vec2 m = vec2(d.x * c - d.y * s, d.x * s + d.y * c);
@@ -35,6 +43,7 @@ void vertex() {
 		place = m * scale;
 	}
 	VERTEX = center + place;
+	shown = 1.0 - COLOR.g;
 	tone = COLOR.r > 0.75 ? main_color : (COLOR.r > 0.25 ? side_color : block_color);
 }
 
@@ -56,5 +65,5 @@ void fragment() {
 	// UV.x crosses the street from edge to edge.
 	float across = min(UV.x, 1.0 - UV.x);
 	float edge_fade = smoothstep(0.0, fwidth(UV.x) * 1.2, across);
-	COLOR = vec4(tone.rgb, tone.a * inside * edge_fade);
+	COLOR = vec4(tone.rgb, tone.a * inside * edge_fade * shown);
 }
