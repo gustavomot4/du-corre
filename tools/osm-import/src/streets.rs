@@ -16,6 +16,15 @@ const MEDIAN_M: f64 = 2.0;
 /// triangle that still belongs to the landing and one for the bank.
 const LANDING_ROOM_M: f64 = 7.0;
 const LEAST_LANDING_M: f64 = 2.0;
+/// Shortest and longest ramp of a viaduct, m.
+const RAMP_M: (f64, f64) = (40.0, 320.0);
+/// A viaduct may begin this much later, as long as this much of it is left, m.
+const SHORTER_M: f64 = 120.0;
+const VIADUCT_M: f64 = 150.0;
+/// By then a deck that climbs is over whatever passes beside it, m.
+const CLIMB_M: f64 = 65.0;
+/// A bridge takes the whole of a street this short to land on what follows, m.
+const STUB_M: f64 = 30.0;
 /// Kerbs of a street that changes width converge by this much per metre.
 const TAPER: f64 = 0.09;
 
@@ -237,6 +246,12 @@ fn width_of(tags: &Tags, kind: &Kind, one_way: bool) -> f64 {
         Some(n) => (n * lane + parking).clamp(least, 26.0),
         None => least,
     }
+}
+
+/// Kerb to kerb, for the ways that are streets.
+pub fn usual_width(tags: &Tags) -> Option<f64> {
+    let one_way = tags.has("oneway") && !tags.is("oneway", "no");
+    kind_of(tags).map(|kind| width_of(tags, &kind, one_way))
 }
 
 struct Raw {
@@ -482,12 +497,68 @@ impl Network {
         network.reindex();
         network.fit_widths();
         network.reindex();
-        network.lengthen_bridges();
+        network.raise_ramps();
+        // Twice, for the stubs that became part of a bridge.
+        for _ in 0..2 {
+            network.lengthen_bridges();
+            network.reindex();
+        }
+        network.shorten_viaducts();
         network.reindex();
         network.flatten_bridges();
         network.trim_junctions();
         network.land_bridges();
         network
+    }
+
+    /// A ramp leaves a viaduct halfway along, up in the air, often without being
+    /// marked as a bridge. It is one down to where it meets the streets.
+    fn raise_ramps(&mut self) {
+        for node in &self.nodes {
+            let up = node.ends.iter().map(|(i, _)| &self.edges[*i]);
+            let layers: Vec<i32> = up.filter(|e| e.bridge).map(|e| e.layer).collect();
+            let Some(layer) = layers.iter().copied().max().filter(|_| layers.len() > 1) else {
+                continue;
+            };
+            for (i, _) in &node.ends {
+                let e = &mut self.edges[*i];
+                if !e.bridge && e.link && (RAMP_M.0..RAMP_M.1).contains(&e.length()) {
+                    e.bridge = true;
+                    e.layer = layer;
+                }
+            }
+        }
+    }
+
+    /// A long viaduct that starts right beside another street begins a little
+    /// further on, where there is room, instead of not existing.
+    fn shorten_viaducts(&mut self) {
+        for i in 0..self.edges.len() {
+            for slot in 0..2 {
+                let e = &self.edges[i];
+                let most = SHORTER_M.min(e.length() - VIADUCT_M);
+                if !e.bridge || most <= 0.0 {
+                    continue;
+                }
+                let node = [e.start, e.end][slot];
+                let [a, b] = self.nodes[node].ends[..] else {
+                    continue;
+                };
+                let next = if a.0 == i { b.0 } else { a.0 };
+                let below = self.streets_below(i, slot);
+                if self.edges[next].bridge || self.clear_of(&below, i, slot, LEAST_LANDING_M) {
+                    continue;
+                }
+                let step = (1..)
+                    .map(f64::from)
+                    .take_while(|t| *t < most)
+                    .find(|t| self.clear_of(&below, i, slot, *t + LEAST_LANDING_M));
+                if let Some(t) = step {
+                    let there = usize::from(self.edges[next].start != node);
+                    self.shift_end(next, there, i, node, t);
+                }
+            }
+        }
     }
 
     /// Mappers often end a bridge at the kerb of the street below, or even on
@@ -504,7 +575,7 @@ impl Network {
                     continue;
                 };
                 let next = if a.0 == i { b.0 } else { a.0 };
-                let below = self.streets_below(i);
+                let below = self.streets_below(i, slot);
                 if self.edges[next].bridge || self.clear_of(&below, i, slot, LEAST_LANDING_M) {
                     continue;
                 }
@@ -516,22 +587,43 @@ impl Network {
                     .find(|t| self.clear_of(&below, next, there, *t));
                 if let Some(t) = step {
                     self.shift_end(i, slot, next, node, t + LEAST_LANDING_M);
+                } else if self.edges[next].length() < STUB_M {
+                    let layer = self.edges[i].layer;
+                    let stub = &mut self.edges[next];
+                    (stub.bridge, stub.layer) = (true, layer);
                 }
             }
         }
     }
 
-    /// Streets under a bridge, with what goes straight on from them.
-    fn streets_below(&self, bridge: usize) -> Vec<usize> {
+    /// Streets a bridge crosses soon after one of its ends, with what goes
+    /// straight on from them. Further along it is high enough for a street to
+    /// run right beside it down here.
+    fn streets_below(&self, bridge: usize, slot: usize) -> Vec<usize> {
+        let length = self.edges[bridge].length();
+        let from_end = |s: f64| if slot == 0 { s } else { length - s };
         let mut out: Vec<usize> = self
             .crossings_below(bridge)
             .iter()
+            .filter(|c| from_end(c.along) < CLIMB_M)
             .map(|c| c.below)
             .collect();
+        // What climbs to meet the street the bridge lands on is no longer below.
+        let e = &self.edges[bridge];
+        let landing: Vec<usize> = [e.start, e.end]
+            .iter()
+            .flat_map(|n| &self.nodes[*n].ends)
+            .flat_map(|(i, _)| [self.edges[*i].start, self.edges[*i].end])
+            .collect();
+        let climbs = |i: &usize| {
+            let o = &self.edges[*i];
+            landing.contains(&o.start) || landing.contains(&o.end)
+        };
         let more: Vec<usize> = out
             .iter()
             .flat_map(|i| self.edges[*i].onward)
             .flatten()
+            .filter(|i| !climbs(i))
             .collect();
         out.extend(
             more.into_iter()
@@ -570,7 +662,6 @@ impl Network {
                 .filter(|i| self.edges[*i].bridge)
                 .filter(|i| {
                     let e = &self.edges[*i];
-                    let below = self.streets_below(*i);
                     [e.start, e.end]
                         .into_iter()
                         .enumerate()
@@ -579,6 +670,7 @@ impl Network {
                                 .ends
                                 .iter()
                                 .any(|(j, _)| !self.edges[*j].bridge);
+                            let below = self.streets_below(*i, slot);
                             lands && !self.clear_of(&below, *i, slot, LEAST_LANDING_M)
                         })
                 })
@@ -587,10 +679,36 @@ impl Network {
                 return;
             }
             for i in hopeless {
+                self.unhook(i);
                 self.edges[i].bridge = false;
                 self.edges[i].layer = 0;
                 self.flattened.push(i);
             }
+        }
+    }
+
+    /// A ramp with nowhere to land leaves the viaduct it hangs from, or that
+    /// would have to come down with it.
+    fn unhook(&mut self, ramp: usize) {
+        if !self.edges[ramp].link {
+            return;
+        }
+        for slot in 0..2 {
+            let node = [self.edges[ramp].start, self.edges[ramp].end][slot];
+            let up = |(i, _): &&(usize, bool)| *i != ramp && self.edges[*i].bridge;
+            if self.nodes[node].ends.iter().filter(up).count() < 2 {
+                continue;
+            }
+            let at = self.nodes[node].at;
+            self.nodes[node].ends.retain(|(i, _)| *i != ramp);
+            self.nodes.push(Junction {
+                at,
+                ends: vec![(ramp, slot == 0)],
+            });
+            let alone = self.nodes.len() - 1;
+            let e = &mut self.edges[ramp];
+            *(if slot == 0 { &mut e.start } else { &mut e.end }) = alone;
+            e.onward[slot] = None;
         }
     }
 
@@ -653,7 +771,7 @@ impl Network {
                 {
                     continue;
                 }
-                let below = self.streets_below(i);
+                let below = self.streets_below(i, slot);
                 let most = 10.0f64.min(e.length() * 0.3);
                 let mut clear = LEAST_LANDING_M;
                 while clear + 0.5 <= most && self.clear_of(&below, i, slot, clear + 0.5) {

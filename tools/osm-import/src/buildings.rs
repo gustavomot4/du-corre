@@ -357,7 +357,6 @@ impl Buildings {
         region: Region,
         terrain: &Terrain,
     ) -> Self {
-        let map = region.rect();
         let avenue: Vec<usize> = (0..net.edges.len())
             .filter(|i| net.edges[*i].name == "Avenida Paulista")
             .collect();
@@ -366,7 +365,7 @@ impl Buildings {
             .filter_map(|t| {
                 let bounds = Rect::around(t.area.rings.iter().flatten());
                 let middle = lerp(bounds.min, bounds.max, 0.5);
-                if !map.contains(middle) {
+                if !region.holds(middle, 0.0) {
                     return None;
                 }
                 let shapes = poly::from_rings(&t.area.rings);
@@ -409,14 +408,7 @@ impl Buildings {
             .collect::<Vec<_>>()
             .into_par_iter()
             .map(|(id, road)| {
-                let cell = Region {
-                    x0: id.0,
-                    x1: id.0,
-                    z0: id.1,
-                    z1: id.1,
-                }
-                .rect()
-                .grown(2.0);
+                let cell = Region::one(BlockId { x: id.0, z: id.1 }).rect().grown(2.0);
                 let above = poly::intersect(above, &poly::rect(&cell));
                 (id, poly::offset(&poly::join(road, &above), CLEAR_M))
             })

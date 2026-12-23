@@ -6,54 +6,66 @@ use dc_world::{Spawn, Street, StreetGraph};
 
 use crate::decks::Decks;
 use crate::error::{ImportError, Result};
-use crate::geo::{P2, Rect, add, dist, dot, lerp, mul, right, unit, yaw_of};
+use crate::geo::{P2, Rect, Region, add, dist, dot, lerp, mul, right, unit, yaw_of};
 use crate::streets::{Edge, Network};
 use crate::terrain::Terrain;
 
-/// Points of the edge inside the rectangle, as runs of (point, distance).
-fn clip(e: &Edge, r: &Rect) -> Vec<Vec<(P2, f64)>> {
+/// Points of the edge inside the map, as runs of (point, distance).
+fn clip(e: &Edge, region: Region) -> Vec<Vec<(P2, f64)>> {
+    let boxes: Vec<Rect> = std::iter::once(region.rect())
+        .chain(region.gaps.iter().map(|g| g.rect()))
+        .collect();
     let mut runs: Vec<Vec<(P2, f64)>> = Vec::new();
     let mut open = false;
     for k in 0..e.points.len() - 1 {
         let (a, b) = (e.points[k], e.points[k + 1]);
-        // Liang-Barsky.
-        let (mut t0, mut t1) = (0.0f64, 1.0f64);
-        for axis in 0..2 {
-            let d = b[axis] - a[axis];
-            for (p, q) in [(-d, a[axis] - r.min[axis]), (d, r.max[axis] - a[axis])] {
-                if p == 0.0 {
-                    if q < 0.0 {
-                        t1 = -1.0;
-                    }
-                } else if p < 0.0 {
-                    t0 = t0.max(q / p);
-                } else {
-                    t1 = t1.min(q / p);
+        // Where it crosses the outline; between two of those it is all in or out.
+        let mut cuts = vec![0.0, 1.0];
+        for r in &boxes {
+            for axis in 0..2 {
+                let d = b[axis] - a[axis];
+                if d != 0.0 {
+                    let at = [r.min[axis], r.max[axis]].map(|side| (side - a[axis]) / d);
+                    cuts.extend(at.into_iter().filter(|t| *t > 0.0 && *t < 1.0));
                 }
             }
         }
-        if t0 >= t1 {
-            open = false;
-            continue;
-        }
+        cuts.sort_by(f64::total_cmp);
+        cuts.dedup();
         let at = |t: f64| {
             (
                 lerp(a, b, t),
                 e.along[k] + t * (e.along[k + 1] - e.along[k]),
             )
         };
-        if !open || t0 > 0.0 {
-            runs.push(vec![at(t0)]);
+        let stretches = cuts.windows(2).map(|w| (w[0], w[1]));
+        let mut inside: Vec<(f64, f64)> = Vec::new();
+        for (from, to) in stretches {
+            if !region.holds(lerp(a, b, (from + to) / 2.0), 0.0) {
+                continue;
+            }
+            match inside.last_mut() {
+                Some(last) if last.1 == from => last.1 = to,
+                _ => inside.push((from, to)),
+            }
         }
-        if let Some(run) = runs.last_mut() {
-            run.push(at(t1));
+        if inside.is_empty() {
+            open = false;
         }
-        open = t1 >= 1.0;
+        for (from, to) in inside {
+            if !open || from > 0.0 {
+                runs.push(vec![at(from)]);
+            }
+            if let Some(run) = runs.last_mut() {
+                run.push(at(to));
+            }
+            open = to >= 1.0;
+        }
     }
     runs
 }
 
-pub fn streets(net: &Network, map: &Rect, terrain: &Terrain, decks: &Decks) -> StreetGraph {
+pub fn streets(net: &Network, region: Region, terrain: &Terrain, decks: &Decks) -> StreetGraph {
     let mut numbers: BTreeMap<usize, u32> = BTreeMap::new();
     let mut next = 0u32;
     let mut fresh = || {
@@ -62,7 +74,7 @@ pub fn streets(net: &Network, map: &Rect, terrain: &Terrain, decks: &Decks) -> S
     };
     let mut out = Vec::new();
     for (i, e) in net.edges.iter().enumerate() {
-        for run in clip(e, map) {
+        for run in clip(e, region) {
             let (Some(first), Some(last)) = (run.first(), run.last()) else {
                 continue;
             };

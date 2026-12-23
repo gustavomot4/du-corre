@@ -453,7 +453,7 @@ impl Town<'_> {
     // --- the bicycle lane ---
 
     fn rides(&mut self) {
-        let map = self.scene.region.rect().grown(-6.0);
+        let region = self.scene.region;
         for line in &self.scene.lanes.lines {
             let mut run: Vec<P2> = Vec::new();
             let mut runs = Vec::new();
@@ -461,7 +461,7 @@ impl Town<'_> {
                 let n = dist(w[0], w[1]).ceil().max(1.0) as usize;
                 for k in 0..n {
                     let p = lerp(w[0], w[1], k as f64 / n as f64);
-                    if map.contains(p) && !self.scene.decks.covers(p, 0.0) {
+                    if region.holds(p, 6.0) && !self.scene.decks.covers(p, 0.0) {
                         run.push(p);
                     } else if !run.is_empty() {
                         runs.push(std::mem::take(&mut run));

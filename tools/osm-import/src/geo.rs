@@ -137,20 +137,58 @@ impl Rect {
     }
 }
 
-/// Whole blocks `x0..=x1` × `z0..=z1`.
+/// Whole blocks `x0..=x1` × `z0..=z1`, without the `gaps`: the map grows by
+/// joining pieces of the city, and they do not make a rectangle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Region {
     pub x0: i32,
     pub x1: i32,
     pub z0: i32,
     pub z1: i32,
+    pub gaps: &'static [Region],
 }
 
 impl Region {
-    pub fn blocks(self) -> impl Iterator<Item = BlockId> {
-        (self.z0..=self.z1).flat_map(move |z| (self.x0..=self.x1).map(move |x| BlockId { x, z }))
+    pub const fn new(x0: i32, x1: i32, z0: i32, z1: i32) -> Self {
+        Self {
+            x0,
+            x1,
+            z0,
+            z1,
+            gaps: &[],
+        }
     }
 
+    pub const fn one(id: BlockId) -> Self {
+        Self::new(id.x, id.x, id.z, id.z)
+    }
+
+    pub fn has(self, id: BlockId) -> bool {
+        let within = |r: &Self| (r.x0..=r.x1).contains(&id.x) && (r.z0..=r.z1).contains(&id.z);
+        within(&self) && !self.gaps.iter().any(within)
+    }
+
+    pub fn blocks(self) -> impl Iterator<Item = BlockId> {
+        (self.z0..=self.z1)
+            .flat_map(move |z| (self.x0..=self.x1).map(move |x| BlockId { x, z }))
+            .filter(move |id| self.has(*id))
+    }
+
+    /// Inside, and at least `margin` metres from where the map ends.
+    pub fn holds(self, p: P2, margin: f64) -> bool {
+        let side = f64::from(BLOCK_SIZE_M);
+        let block = |v: f64| (v / side).floor() as i32;
+        [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)]
+            .into_iter()
+            .all(|(x, z)| {
+                self.has(BlockId {
+                    x: block(p[0] + x * margin),
+                    z: block(p[1] + z * margin),
+                })
+            })
+    }
+
+    /// The smallest box around it.
     pub fn rect(self) -> Rect {
         let b = f64::from(BLOCK_SIZE_M);
         Rect {

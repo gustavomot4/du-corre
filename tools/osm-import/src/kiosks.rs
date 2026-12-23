@@ -135,7 +135,7 @@ pub fn place(scene: &Scene) -> Vec<Body> {
         plan: scene.plan,
         terrain: scene.terrain,
     };
-    let map = scene.region.rect().grown(-12.0);
+    let map = |p: P2| scene.region.holds(p, 12.0);
     let mut out: Vec<Body> = Vec::new();
     let near = |out: &[Body], p: P2, reach: f64| {
         out.iter()
@@ -172,7 +172,7 @@ pub fn place(scene: &Scene) -> Vec<Body> {
                 continue;
             };
             let middle = lerp(corners[0], corners[2], 0.5);
-            if found < 4 && map.contains(middle) && !near(&out, middle, 34.0) {
+            if found < 4 && map(middle) && !near(&out, middle, 34.0) {
                 out.push(ground.body(&corners, Landmark::MetroStairs, found));
                 found += 1;
             }
@@ -194,7 +194,7 @@ pub fn place(scene: &Scene) -> Vec<Body> {
                     let middle = lerp(corners[0], corners[2], 0.5);
                     // Nothing hides the mansions from the street.
                     let view = near(&mansions, middle, 48.0);
-                    if map.contains(middle) && !view && !near(&out, middle, 22.0) {
+                    if map(middle) && !view && !near(&out, middle, 22.0) {
                         out.push(ground.body(&corners, Landmark::Newsstand, seed));
                     }
                 }

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use dc_world::{StreetClass, Surface};
 
-use crate::geo::{P2, Rect, dist, lerp, right, sub, unit};
+use crate::geo::{P2, Rect, add, dist, lerp, mul, right, sub, unit};
 use crate::ground::{KERB_M, along_street, drape, kerbs, ribbon, vertex};
 use crate::mesh::{BlockBuilder, Vertex, WHITE, Wall, quad};
 use crate::paving::Paving;
@@ -24,6 +24,8 @@ const RAIL_WIDTH_M: f64 = 0.25;
 const RAMP: f64 = 0.06;
 /// The ground is open below the deck for this long after a landing.
 const MOUTH_M: f64 = 12.0;
+/// Beside the streets that pass below, enough for the kerb, m.
+const KEPT_M: f64 = 1.0;
 
 /// Bridge edges that touch each other.
 #[derive(Debug)]
@@ -44,6 +46,16 @@ fn side_strip(e: &Edge) -> f64 {
     } else {
         1.8
     }
+}
+
+/// What an edge would cover if it went on past one of its ends.
+fn beyond(e: &Edge, slot: usize) -> poly::Shape {
+    let (p, dir, half) = e.at(if slot == 0 { 0.0 } else { e.length() });
+    let reach = half + side_strip(e) + 1.0;
+    let out = mul(dir, if slot == 0 { -reach } else { reach });
+    let side = mul(right(dir), reach);
+    let (a, b) = (add(p, side), sub(p, side));
+    poly::piece(&[a, add(a, out), add(b, out), b])
 }
 
 fn interpolate(e: &Edge, profile: &[f64], s: f64) -> f64 {
@@ -96,7 +108,7 @@ fn components(net: &Network, map: &Rect) -> Vec<Vec<usize>> {
     out
 }
 
-/// A wish for `Small`: `(Σ part · unknown − target)²`, times the weight.
+/// A wish for `Small`: `(Î£ part Â· unknown âˆ’ target)Â²`, times the weight.
 type Term = (Vec<(usize, f64)>, f64, f64);
 
 /// Least squares over a handful of unknowns, by Cholesky.
@@ -451,18 +463,28 @@ impl Decks {
     pub fn mouths(&self, net: &Network) -> Shapes {
         let mut out = Shapes::new();
         for i in self.of_edge.keys() {
+            let mut cut = |e: &Edge, slot: usize, from: f64, to: f64| {
+                let (a, b) = if slot == 0 {
+                    (from, to)
+                } else {
+                    (e.length() - to, e.length() - from)
+                };
+                if b > a {
+                    ribbon(e, a, b, side_strip(e) - 0.05, &mut out);
+                }
+            };
             let e = &net.edges[*i];
             for slot in 0..2 {
                 let l = e.landing(slot);
                 if l > 0.0 {
                     let to = (l + MOUTH_M).min(e.length() - e.landing(1 - slot));
-                    let (a, b) = if slot == 0 {
-                        (l, to)
-                    } else {
-                        (e.length() - to, e.length() - l)
-                    };
-                    if b > a {
-                        ribbon(e, a, b, side_strip(e) - 0.05, &mut out);
+                    cut(e, slot, l, to);
+                    // Many a bridge begins with a short piece of its own.
+                    let onward = e.onward[1 - slot].map(|o| &net.edges[o]);
+                    if let Some(o) = onward.filter(|o| o.bridge) {
+                        let shared = [e.end, e.start][slot];
+                        let there = usize::from(o.start != shared);
+                        cut(o, there, 0.0, (l + MOUTH_M - e.length()).min(o.length()));
                     }
                 }
             }
@@ -470,7 +492,7 @@ impl Decks {
         // Whatever passes below keeps its ground.
         let mut streets = Shapes::new();
         for e in net.edges.iter().filter(|e| !e.bridge) {
-            ribbon(e, 0.0, e.length(), 1.5, &mut streets);
+            ribbon(e, 0.0, e.length(), KEPT_M, &mut streets);
         }
         for i in self.of_edge.keys() {
             let e = &net.edges[*i];
@@ -562,11 +584,12 @@ impl Deck {
                 }
             }
         }
-        // Bends between two edges of the same bridge.
+        // Bends between two edges of the same bridge, up in the air: where they
+        // meet a street of the ground, the ground makes the bend.
         for i in &edges {
             let e = &net.edges[*i];
             for (slot, onward) in e.onward.iter().enumerate() {
-                if onward.is_some_and(|o| edges.contains(&o)) {
+                if e.landing(slot) == 0.0 && onward.is_some_and(|o| edges.contains(&o)) {
                     let (p, h) = if slot == 0 {
                         (e.points[0], e.half[0])
                     } else {
@@ -603,6 +626,10 @@ impl Deck {
                         side_strip(e) + 1.0,
                         &mut l,
                     );
+                }
+                // Nor does a bend just before the end reach past it.
+                for slot in (0..2).filter(|slot| e.landing(*slot) > 0.0) {
+                    l.push(beyond(e, slot));
                 }
             }
             poly::union(&l)

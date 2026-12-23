@@ -113,13 +113,7 @@ impl Partition {
         blocks
             .par_iter()
             .map(|id| {
-                let r = Region {
-                    x0: id.x,
-                    x1: id.x,
-                    z0: id.z,
-                    z1: id.z,
-                }
-                .rect();
+                let r = Region::one(*id).rect();
                 rows[(id.z - region.z0) as usize].map(|s| poly::intersect(s, &poly::rect(&r)))
             })
             .collect()

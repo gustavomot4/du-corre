@@ -12,10 +12,11 @@ use crate::decks::Decks;
 use crate::error::{ImportError, Result};
 use crate::geo::{Buckets, Projection, Rect, Region};
 use crate::kiosks;
-use crate::markings::Plan;
 use crate::mesh::BlockBuilder;
 use crate::osm::{Area, Osm};
 use crate::paving::{CycleLanes, Paving};
+use crate::plan::CITY;
+use crate::shrink::{self, Plan};
 use crate::station::Station;
 use crate::streets::Network;
 use crate::terrain::Terrain;
@@ -25,18 +26,13 @@ use crate::{dem, far, graph, ground, life, markings, props, trench, walks};
 
 /// Middle of Avenida Paulista, by MASP.
 pub const ORIGIN: (f64, f64) = (-23.5614, -46.6559);
-/// About -23.5753..-23.5498 and -46.6709..-46.6383.
-pub const REGION: Region = Region {
-    x0: -6,
-    x1: 6,
-    z0: -5,
-    z1: 5,
-};
-
 pub struct Options {
-    pub osm: PathBuf,
+    /// Neighbouring pieces of the city; what is in more than one counts once.
+    pub osm: Vec<PathBuf>,
     pub dem: PathBuf,
     pub out: PathBuf,
+    /// The whole map, or a few blocks of it to look at something quickly.
+    pub region: Region,
 }
 
 pub struct World {
@@ -52,6 +48,8 @@ pub struct World {
 #[derive(Debug, Default)]
 pub struct Notes {
     pub gain: f64,
+    /// Buildings left and gone where the city got smaller.
+    pub shrunk: [usize; 2],
     pub bodies: usize,
     pub tally: Tally,
     pub decks: usize,
@@ -84,10 +82,19 @@ fn read(path: &Path) -> Result<String> {
 pub fn run(options: &Options) -> Result<World> {
     let mut clock = Clock(Instant::now(), Vec::new());
     let projection = Projection::new(ORIGIN.0, ORIGIN.1);
-    let osm = Osm::parse(&read(&options.osm)?, projection)?;
+    let files: Vec<String> = options.osm.iter().map(|p| read(p)).collect::<Result<_>>()?;
+    let osm = Osm::join(&files, projection)?;
+    drop(files);
     clock.lap("read OpenStreetMap");
-    let surface = dem::read(&options.dem, projection, &REGION.rect().grown(260.0))?;
-    let world = assemble(&osm, &surface, projection, REGION, &mut clock);
+    let source = CITY.source(&options.region.rect()).grown(260.0);
+    let surface = dem::read(&options.dem, projection, &source)?;
+    let world = assemble(
+        osm,
+        &surface,
+        projection,
+        (options.region, &CITY),
+        &mut clock,
+    );
     world.map(|mut w| {
         w.notes.steps = clock.1;
         w
@@ -96,29 +103,30 @@ pub fn run(options: &Options) -> Result<World> {
 
 #[cfg(test)]
 pub fn assemble_for_tests(
-    osm: &Osm,
+    osm: Osm,
     surface: &dem::Raster,
     projection: Projection,
     region: Region,
+    plan: &Plan,
 ) -> Result<World> {
     assemble(
         osm,
         surface,
         projection,
-        region,
+        (region, plan),
         &mut Clock(Instant::now(), Vec::new()),
     )
 }
 
 fn assemble(
-    osm: &Osm,
+    mut osm: Osm,
     surface: &dem::Raster,
     projection: Projection,
-    region: Region,
+    (region, plan): (Region, &Plan),
     clock: &mut Clock,
 ) -> Result<World> {
     let map = region.rect();
-    let tagged = buildings::tagged(osm);
+    let tagged = buildings::tagged(&osm);
     let heights: Vec<(&Area, f64)> = tagged
         .iter()
         .filter(|t| !t.part)
@@ -132,6 +140,10 @@ fn assemble(
     let recovery = dem::ground_under(surface, &heights, &trees);
     let base = recovery.ground.at([0.0, 0.0]).round();
     clock.lap("find the ground");
+    let shrunk = shrink::apply(&mut osm, plan, &map);
+    let osm = &osm;
+    let tagged = buildings::tagged(osm);
+    clock.lap("shrink the city");
 
     let footprints: Vec<_> = tagged
         .iter()
@@ -145,7 +157,7 @@ fn assemble(
     let net = Network::build(osm, &footprints, &index);
     clock.lap("streets");
 
-    let bare = Terrain::sample(&map, |p| recovery.ground.at(p) - base);
+    let bare = Terrain::sample(&map, |p| recovery.ground.at(shrunk.back(p)) - base);
     let mut terrain = bare.fit_streets(&net);
     clock.lap("fit the terrain");
     // Neighbouring cuttings disturb each other a little; the second round
@@ -167,7 +179,7 @@ fn assemble(
     clock.lap("divide the ground");
 
     let mut houses = Buildings::build(&tagged, &net, &parts, &above, region, &terrain);
-    let plan = Plan::new(&net, osm);
+    let plan = markings::Plan::new(&net, osm);
     let kiosks = kiosks::place(&kiosks::Scene {
         net: &net,
         plan: &plan,
@@ -230,13 +242,7 @@ fn assemble(
         .par_iter()
         .zip(&parts)
         .map(|(id, part)| {
-            let bounds = Region {
-                x0: id.x,
-                x1: id.x,
-                z0: id.z,
-                z1: id.z,
-            }
-            .rect();
+            let bounds = Region::one(*id).rect();
             let mine = by_block.get(&(id.x, id.z)).map_or(&[][..], Vec::as_slice);
             let mut full = BlockBuilder::new(*id);
             ground::build(&mut full, part, &paving, &bounds, &terrain);
@@ -290,7 +296,7 @@ fn assemble(
     let (full, far) = made.into_iter().unzip();
     clock.lap("blocks");
 
-    let streets = graph::streets(&net, &map, &terrain, &decks);
+    let streets = graph::streets(&net, region, &terrain, &decks);
     let spawns = graph::spawns(&net, &terrain)?;
     clock.lap("street graph");
 
@@ -319,6 +325,7 @@ fn assemble(
         far,
         notes: Notes {
             gain: recovery.gain,
+            shrunk: [shrunk.kept, shrunk.dropped],
             bodies: houses.bodies.len(),
             tally: houses.tally,
             areas,
@@ -482,6 +489,10 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
         s,
         "buildings: {} volumes, {} cut by the street, {} dropped, {} with guessed height",
         n.bodies, n.tally.cut, n.tally.dropped, n.tally.guessed
+    );
+    println!(
+        "shrunk:  {} buildings kept between the places, {} gone",
+        n.shrunk[0], n.shrunk[1]
     );
     let fronts: usize = world
         .full

@@ -18,9 +18,11 @@ mod markings;
 mod mesh;
 mod osm;
 mod paving;
+mod plan;
 mod poly;
 mod preview;
 mod props;
+mod shrink;
 mod signals;
 mod station;
 mod streets;
@@ -44,7 +46,8 @@ use error::{ImportError, Result};
 use rayon::prelude::*;
 
 const USAGE: &str = "\
-osm-import build   [--osm FILE] [--dem FILE] [--out FOLDER] [--check]
+osm-import build   [--osm FILE,FILE...] [--dem FILE] [--out FOLDER] [--check]
+                   [--blocks X0,X1,Z0,Z1]
 osm-import preview [--out FOLDER] [--png FILE] [--kind top|height|eye] [--far]
                    [--at X,Z] [--size METRES] [--yaw DEGREES] [--pitch DEGREES] [--up METRES]
 osm-import verify  [--out FOLDER]";
@@ -97,6 +100,10 @@ impl Arguments {
 }
 
 const OUT: &str = "generated/world/paulista";
+const PIECES: [&str; 2] = [
+    "generated/world/raw/paulista.osm",
+    "generated/world/raw/centro.osm",
+];
 
 pub fn load(out: &Path, folder: &str, ids: &[BlockId]) -> Result<Vec<Block>> {
     ids.par_iter()
@@ -115,11 +122,21 @@ pub fn manifest(out: &Path) -> Result<Manifest> {
 }
 
 fn build_command(words: &[String]) -> Result<()> {
-    let a = Arguments::parse(words, &["osm", "dem", "out"], &["check"])?;
+    let a = Arguments::parse(words, &["osm", "dem", "out", "blocks"], &["check"])?;
+    let region = if a.has("blocks") {
+        let [x0, x1, z0, z1] = a.numbers("blocks", [0.0; 4])?.map(|v| v as i32);
+        geo::Region::new(x0, x1, z0, z1)
+    } else {
+        plan::REGION
+    };
     let options = build::Options {
-        osm: a.path("osm", "generated/world/raw/paulista.osm"),
+        osm: a.0.get("osm").map_or_else(
+            || PIECES.map(PathBuf::from).to_vec(),
+            |list| list.split(',').map(PathBuf::from).collect(),
+        ),
         dem: a.path("dem", "generated/world/raw/copernicus_s24_w047.tif"),
         out: a.path("out", OUT),
+        region,
     };
     let world = build::run(&options)?;
     let files = build::files(&world)?;

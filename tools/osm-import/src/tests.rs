@@ -15,14 +15,15 @@ use crate::dressing::Trim;
 use crate::geo::{P2, Projection, Rect, Region, dist};
 use crate::mesh::face_normal;
 use crate::osm::Osm;
+use crate::shrink::Plan;
 use crate::verify::{Probe, borders};
 use crate::{ground, poly};
 
-const REGION: Region = Region {
-    x0: -1,
-    x1: 0,
-    z0: -1,
-    z1: 0,
+const REGION: Region = Region::new(-1, 0, -1, 0);
+const AS_IS: Plan = Plan {
+    places: &[],
+    streets: &[],
+    gone: &[],
 };
 
 fn hillside(p: P2) -> f64 {
@@ -199,7 +200,7 @@ fn map() -> (Osm, Raster, Projection) {
 
 fn make() -> World {
     let (osm, raster, projection) = map();
-    build::assemble_for_tests(&osm, &raster, projection, REGION).unwrap()
+    build::assemble_for_tests(osm, &raster, projection, REGION, &AS_IS).unwrap()
 }
 
 static WORLD: LazyLock<World> = LazyLock::new(make);

@@ -105,7 +105,44 @@ impl Osm {
             .collect()
     }
 
+    pub fn retain_nodes(&mut self, keep: impl Fn(&Node) -> bool) {
+        self.nodes.retain(keep);
+        self.by_id = self
+            .nodes
+            .iter()
+            .enumerate()
+            .map(|(i, n)| (n.id, i))
+            .collect();
+    }
+
+    #[cfg(test)]
     pub fn parse(xml: &str, projection: Projection) -> Result<Self> {
+        Self::join(&[xml.to_owned()], projection)
+    }
+
+    /// Several files as one: what is in more than one, by its id, counts once.
+    pub fn join(files: &[String], projection: Projection) -> Result<Self> {
+        let mut out = Self::default();
+        // Members of building relations: their outline must not be built twice.
+        let mut relations = Vec::new();
+        let mut seen = HashSet::new();
+        for xml in files {
+            out.read(xml, projection, &mut relations, &mut seen)?;
+        }
+        if out.ways.is_empty() {
+            return Err(ImportError::Osm("no ways in the file"));
+        }
+        out.assemble_areas(relations);
+        Ok(out)
+    }
+
+    fn read(
+        &mut self,
+        xml: &str,
+        projection: Projection,
+        relations: &mut Vec<(i64, Tags, Vec<i64>)>,
+        seen: &mut HashSet<i64>,
+    ) -> Result<()> {
         let doc = roxmltree::Document::parse_with_options(
             xml,
             roxmltree::ParsingOptions {
@@ -117,10 +154,6 @@ impl Osm {
         if root.tag_name().name() != "osm" {
             return Err(ImportError::Osm("the root element is not <osm>"));
         }
-        let mut out = Self::default();
-        // Members of building relations: their outline must not be built twice.
-        let mut relations = Vec::new();
-        let mut seen = HashSet::new();
         for element in root.children().filter(roxmltree::Node::is_element) {
             let id: i64 = match element.attribute("id").and_then(|v| v.parse().ok()) {
                 Some(id) => id,
@@ -144,21 +177,21 @@ impl Osm {
                     };
                     // Overpass repeats a tagged node, bare, among the points of
                     // its way; the one with tags wins.
-                    if let Some(known) = out.by_id.get(&id) {
-                        if out.nodes[*known].tags.0.is_empty() {
-                            out.nodes[*known].tags = tags;
+                    if let Some(known) = self.by_id.get(&id) {
+                        if self.nodes[*known].tags.0.is_empty() {
+                            self.nodes[*known].tags = tags;
                         }
                         continue;
                     }
-                    out.by_id.insert(id, out.nodes.len());
-                    out.nodes.push(Node {
+                    self.by_id.insert(id, self.nodes.len());
+                    self.nodes.push(Node {
                         id,
                         at: projection.to_world(lat, lon),
                         tags,
                     });
                 }
                 "way" if !seen.insert(id) => {}
-                "way" => out.ways.push(Way {
+                "way" => self.ways.push(Way {
                     id,
                     nodes: element
                         .children()
@@ -167,7 +200,8 @@ impl Osm {
                         .collect(),
                     tags,
                 }),
-                "relation" if tags.is("type", "multipolygon") => {
+                // Relations and ways count separately in OpenStreetMap.
+                "relation" if tags.is("type", "multipolygon") && seen.insert(-id) => {
                     let members: Vec<i64> = element
                         .children()
                         .filter(|c| c.has_tag_name("member") && c.attribute("type") == Some("way"))
@@ -178,11 +212,7 @@ impl Osm {
                 _ => {}
             }
         }
-        if out.ways.is_empty() {
-            return Err(ImportError::Osm("no ways in the file"));
-        }
-        out.assemble_areas(relations);
-        Ok(out)
+        Ok(())
     }
 
     fn assemble_areas(&mut self, relations: Vec<(i64, Tags, Vec<i64>)>) {
@@ -227,7 +257,6 @@ impl Osm {
                 absorbed.extend(members);
             }
             areas.push(Area {
-                // Relations and ways count separately in OpenStreetMap.
                 id: -id,
                 tags,
                 rings,

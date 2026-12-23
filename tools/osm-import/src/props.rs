@@ -43,7 +43,7 @@ struct Cell {
 /// What a candidate is tested against.
 pub struct Site<'a> {
     cells: HashMap<(i32, i32), Cell>,
-    map: Rect,
+    region: Region,
     houses: &'a Buildings,
     decks: &'a Decks,
     lanes: &'a CycleLanes,
@@ -87,7 +87,7 @@ impl<'a> Site<'a> {
             .collect();
         Self {
             cells,
-            map: region.rect(),
+            region,
             houses,
             decks,
             lanes,
@@ -96,9 +96,28 @@ impl<'a> Site<'a> {
         }
     }
 
+    /// Square cells over the whole map, each with a number of its own and its
+    /// corner. Counted from a fixed place: what grows in them stays the same
+    /// when the map gets larger.
+    fn grid(&self, step: f64) -> impl Iterator<Item = (u64, P2)> + use<> {
+        const FROM: P2 = [-1536.0, -1280.0];
+        let r = self.region.rect();
+        let range = move |axis: usize| {
+            let at = |v: f64| ((v - FROM[axis]) / step).floor() as i64;
+            at(r.min[axis])..at(r.max[axis])
+        };
+        range(1).flat_map(move |j| {
+            range(0).map(move |i| {
+                let number = |v: i64| (v as u64) & 0xff_ffff;
+                let corner = [FROM[0] + i as f64 * step, FROM[1] + j as f64 * step];
+                (number(j) << 24 | number(i), corner)
+            })
+        })
+    }
+
     /// Sidewalk with nothing solid within `margin`.
     pub fn walkable(&self, p: P2, margin: f64) -> bool {
-        self.map.grown(-3.0).contains(p)
+        self.region.holds(p, 3.0)
             && self
                 .cells
                 .get(&block_of(p))
@@ -112,7 +131,7 @@ impl<'a> Site<'a> {
     pub fn strollable(&self, p: P2, margin: f64) -> bool {
         let path = |c: &Cell| inside(p, &c.path);
         self.walkable(p, margin)
-            || (self.map.grown(-3.0).contains(p)
+            || (self.region.holds(p, 3.0)
                 && self.cells.get(&block_of(p)).is_some_and(path)
                 && !self.houses.blocked(p, margin)
                 && !self.woods.blocked(p, margin))
@@ -139,7 +158,7 @@ impl<'a> Site<'a> {
     /// Ground with no carriageway within `kerb`, no building within `wall`, no
     /// cycle lane beside it and no bridge above.
     fn free(&self, p: P2, kerb: f64, wall: f64) -> bool {
-        self.map.grown(-2.0).contains(p)
+        self.region.holds(p, 2.0)
             && !self.on_road(p)
             && (0..16).all(|k| {
                 let (s, c) = (f64::from(k) * std::f64::consts::TAU / 16.0).sin_cos();
@@ -334,7 +353,7 @@ fn bus_stops(
     placed: &mut Placed,
 ) {
     for n in &osm.nodes {
-        if !n.tags.is("highway", "bus_stop") || !site.map.contains(n.at) {
+        if !n.tags.is("highway", "bus_stop") || !site.region.holds(n.at, 0.0) {
             continue;
         }
         let nearest = net
@@ -424,7 +443,7 @@ fn street_lights(
                 if e.bridge {
                     let deck = s > e.landing(0) + 1.0 && s < e.length() - e.landing(1) - 1.0;
                     let q = add(p, mul(outward, half + 0.33));
-                    if !deck || !site.map.contains(q) || placed.crowded(q, &limits) {
+                    if !deck || !site.region.holds(q, 0.0) || placed.crowded(q, &limits) {
                         continue;
                     }
                     if let Some(y) = site.decks.strip_height(i, q) {
@@ -775,16 +794,12 @@ fn park_trees(osm: &Osm, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut 
         list.iter()
             .any(|(b, rings)| b.contains(p) && inside(p, rings))
     };
-    let (nx, nz) = (
-        ((site.map.max[0] - site.map.min[0]) / STEP) as u64,
-        ((site.map.max[1] - site.map.min[1]) / STEP) as u64,
-    );
-    for j in 0..nz {
-        for i in 0..nx {
-            let seed = 0x7ee << 48 | j << 24 | i;
+    for (cell, corner) in site.grid(STEP) {
+        {
+            let seed = 0x7ee << 48 | cell;
             let q = [
-                site.map.min[0] + (i as f64 + 0.15 + 0.7 * draw(seed, 1)) * STEP,
-                site.map.min[1] + (j as f64 + 0.15 + 0.7 * draw(seed, 2)) * STEP,
+                corner[0] + (0.15 + 0.7 * draw(seed, 1)) * STEP,
+                corner[1] + (0.15 + 0.7 * draw(seed, 2)) * STEP,
             ];
             let grass = site.on_grass(q);
             let share = if grass && within(q, &bare) {
@@ -870,15 +885,11 @@ fn forest(woods: &Woods, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut 
         (PropKind::Bush, 1.9, 0.75, 0.55, 1.15, 0.75),
     ];
     for (kind, step, share, room, apart, wall) in kinds {
-        let (nx, nz) = (
-            ((site.map.max[0] - site.map.min[0]) / step) as u64,
-            ((site.map.max[1] - site.map.min[1]) / step) as u64,
-        );
-        for (j, i) in (0..nz).flat_map(|j| (0..nx).map(move |i| (j, i))) {
-            let seed = (0xf0e + kind as u64) << 48 | j << 24 | i;
+        for (cell, corner) in site.grid(step) {
+            let seed = (0xf0e + kind as u64) << 48 | cell;
             let q = [
-                site.map.min[0] + (i as f64 + 0.1 + 0.8 * draw(seed, 1)) * step,
-                site.map.min[1] + (j as f64 + 0.1 + 0.8 * draw(seed, 2)) * step,
+                corner[0] + (0.1 + 0.8 * draw(seed, 1)) * step,
+                corner[1] + (0.1 + 0.8 * draw(seed, 2)) * step,
             ];
             if !site.in_wood(q) {
                 continue;

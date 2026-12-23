@@ -112,7 +112,7 @@ impl Woods {
             let crosses = line
                 .windows(2)
                 .any(|w| in_park(lerp(w[0], w[1], 0.5)) || in_park(w[0]) || in_park(w[1]));
-            if line.len() < 2 || !crosses || !line.iter().all(|p| map.contains(*p)) {
+            if line.len() < 2 || !crosses || !line.iter().all(|p| region.holds(*p, 4.0)) {
                 continue;
             }
             if way.tags.has("bridge") || way.tags.layer() > 0 {
@@ -215,13 +215,7 @@ impl Woods {
             !self.forests.iter().any(|(b, _)| touches(b)) && self.index.query(r).is_empty()
         };
         parts.par_iter_mut().zip(&blocks).for_each(|(part, id)| {
-            let bounds = Region {
-                x0: id.x,
-                x1: id.x,
-                z0: id.z,
-                z1: id.z,
-            }
-            .rect();
+            let bounds = Region::one(*id).rect();
             if !far(&bounds) {
                 change(part, &bounds);
             }
