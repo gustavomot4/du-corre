@@ -81,6 +81,10 @@ func _check_model() -> bool:
 	await physics_frame
 	var shadow := body.get_node_or_null("ContactShadow") as Node3D
 	_expect(shadow != null and not shadow.visible, "contact shadow drawn with the car in the air")
+	var sheet := (shadow as MeshInstance3D).mesh if shadow != null else null
+	_expect(
+		sheet != null and sheet.surface_get_material(0) != null, "contact shadow with no material"
+	)
 	var paint := _material(body, "pintura")
 	var brake := _material(body, "brake")
 	_expect(paint != null and brake != null, "paint or brake lamp material missing")

@@ -262,9 +262,10 @@ func _wear(fresh: Node3D) -> void:
 	add_child(_exhaust)
 	_add_plate(PLATE_FRONT, PI)
 	_add_plate(PLATE_REAR, 0.0)
-	_add_contact_shadow()
 	set_weather(0.0, 0.0)
 	_follow_damage()
+	# After the dents took over what is made of metal: they would wipe its material.
+	_add_contact_shadow()
 
 
 func _follow_damage() -> void:
