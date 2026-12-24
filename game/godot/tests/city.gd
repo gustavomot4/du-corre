@@ -1,6 +1,6 @@
 # Headless city test: opens a map, then lets the autopilot drive whole streets
-# while blocks load and go. It fails on lost ground, a stuck or crashed car, or
-# a block that costs too much of one frame.
+# while blocks load and go. It fails on lost ground, a stuck or crashed car, a car
+# stopped by nothing, or a block that costs too much of one frame.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/city.gd -- map=<folder>
 # The folder comes from tools/osm-import, or from the made-up map of
 # `cargo run -p dc-world --example toy_map -- <folder>`.
@@ -15,6 +15,14 @@ const SETTLE_S := 1.0
 const TOP_KMH := 70.0
 const STUCK_S := 12.0
 const MAX_OFFSET_M := 6.0
+## Nothing on an empty street takes this much speed in one step, m/s.
+const JERK_MPS := 3.0
+## A street may end at the hoarding round the map, which does stop a car, m.
+const LAST_M := 12.0
+## Under the streets there is nothing to stand on: from here the car falls, and by
+## this time the game has brought it back.
+const UNDER_M := 5.0
+const FALL_S := 3.2
 
 var _city: Node3D
 var _car: RigidBody3D
@@ -27,6 +35,9 @@ var _still := 0.0
 var _progress := 0.0
 var _offset := 0.0
 var _air := 0.0
+var _velocity := Vector3.ZERO
+## Where the car stood before it was thrown under the map.
+var _stood := Vector3.ZERO
 var _most_full := 0
 var _worst_ms := 0.0
 var _report: Array[String] = []
@@ -76,6 +87,9 @@ func _physics_process(_delta: float) -> bool:
 		"settle":
 			if _time > SETTLE_S:
 				_settled()
+		"fall":
+			if _time > FALL_S:
+				_check_return()
 		"drive":
 			_watch()
 	return false
@@ -87,6 +101,16 @@ func _settled() -> void:
 		return
 	_check_weather()
 	_check_hours()
+	_stood = _car.global_position
+	_car.global_position += Vector3.DOWN * UNDER_M
+	_phase = "fall"
+	_time = 0.0
+
+
+func _check_return() -> void:
+	var gap := _car.global_position - _stood
+	if absf(gap.y) > 1.0 or gap.length() > 15.0:
+		_failures.append("a car under the map stays there, %s from the road" % gap)
 	_next_street()
 
 
@@ -159,6 +183,7 @@ func _next_street() -> void:
 	_offset = 0.0
 	_worst_ms = 0.0
 	_most_full = 0
+	_velocity = Vector3.ZERO
 
 
 # From end to end: try every way in and keep the longest.
@@ -196,8 +221,14 @@ func _watch() -> void:
 		_worst_ms = maxf(_worst_ms, stats["worst_ms"])
 		_most_full = maxi(_most_full, stats["full"])
 	var where := "%s, %.0f m along, at %s" % [_street, _progress, at.round()]
+	var velocity := _car.linear_velocity.slide(Vector3.UP)
+	var lost := (_velocity - velocity).length()
+	_velocity = velocity
 	# Downhill the car may roll a little past the last point.
-	if bool(_car.call("route_arrived")) or done > float(_car.call("route_length")) - 4.0:
+	var left := float(_car.call("route_length")) - done
+	if lost > JERK_MPS and left > LAST_M:
+		_finish("something stopped the car, %.1f m/s at once: %s" % [lost, where])
+	elif bool(_car.call("route_arrived")) or left < 4.0 or (left < LAST_M and _still > 1.0):
 		_report.append(
 			(
 				"%s: %.0f m in %.0f s, %.1f m off the line at most, %d full blocks, %.1f ms loading"

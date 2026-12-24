@@ -41,7 +41,7 @@ const LAMPS_ON := Vector2(0.3, 0.85)
 const LIFT_M := 0.15
 ## How long a cable hangs in front of the camera, behind the curtain.
 const REHEARSAL_S := 0.6
-## Below the ground by this much, the car fell off the map.
+## Below the last ground its wheels touched by this much, the car fell off the map.
 const FALL_M := 25.0
 
 @export var start_name := "Av. Paulista"
@@ -285,8 +285,13 @@ func _spawn(wanted: String) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, chosen["yaw"]), chosen["position"])
 
 
+# Only a car that no wheel holds can be falling: the streets themselves go down
+# more than seventy metres from the Paulista.
 func _physics_process(_delta: float) -> void:
-	if car.global_position.y < _floor - FALL_M:
+	var height := car.global_position.y
+	if int(car.call("wheels_in_contact")) > 0:
+		_floor = height
+	elif height < _floor - FALL_M:
 		return_to_road()
 
 
