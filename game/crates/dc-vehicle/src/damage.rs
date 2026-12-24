@@ -43,11 +43,15 @@ const BUCKLE_FULL_M: f32 = 0.85;
 /// Step of the slopes worked out by difference, m.
 const SLOPE_STEP_M: f32 = 0.004;
 
-/// Speed lost before anything under the panels suffers, m/s, and harm per m/s
-/// above it.
-const TOUGH_MPS: f32 = 1.6;
-const ENGINE_HARM: f32 = 0.05;
-const WHEEL_HARM: f32 = 0.062;
+/// Speed lost before the engine and the suspension suffer, m/s, and harm per m/s
+/// above it. The knocks of a drive or of a chase stay under both: only a real
+/// crash gets past the panels.
+const ENGINE_TOUGH_MPS: f32 = 4.0;
+const ENGINE_HARM: f32 = 0.042;
+const WHEEL_TOUGH_MPS: f32 = 6.5;
+const WHEEL_HARM: f32 = 0.055;
+/// Up to this harm a wheel is crooked to look at and still drives straight.
+const WHEEL_HOLDS: f32 = 0.3;
 /// Hits reach a wheel from this far, m, measured from above.
 const WHEEL_REACH_M: f32 = 1.0;
 /// The engine sits behind this point and suffers from hits in front of it.
@@ -57,7 +61,7 @@ const ENGINE_HALF_WIDTH_M: f32 = 0.6;
 /// What the worst harm costs. The car always gets home.
 const LEAST_POWER: f32 = 0.45;
 const LEAST_GRIP: f32 = 0.78;
-const MOST_PULL_RAD: f32 = 0.045;
+const MOST_PULL_RAD: f32 = 0.03;
 
 /// A lamp goes out when the body around it moves this much, m.
 const LAMP_BREAKS_M: f32 = 0.05;
@@ -271,12 +275,15 @@ impl Damage {
     pub fn handicap(&self) -> Handicap {
         // The first dents in the engine bay cost little; the last ones a lot.
         let engine = self.engine * self.engine * 0.6 + self.engine * 0.4;
-        let [left, right, ..] = self.wheels;
+        let bent = self
+            .wheels
+            .map(|w| ((w - WHEEL_HOLDS) / (1.0 - WHEEL_HOLDS)).max(0.0));
+        let [left, right, ..] = bent;
         Handicap {
             power: 1.0 - (1.0 - LEAST_POWER) * engine,
             // A bent wheel drags its own side back.
             pull_rad: (left - right) * MOST_PULL_RAD,
-            grip: self.wheels.map(|w| 1.0 - (1.0 - LEAST_GRIP) * w),
+            grip: bent.map(|w| 1.0 - (1.0 - LEAST_GRIP) * w),
         }
     }
 
@@ -398,16 +405,15 @@ impl Damage {
     }
 
     fn harm(&mut self, hit: &Hit) {
-        let force = (hit.speed_mps - TOUGH_MPS).max(0.0);
-        if force <= 0.0 {
-            return;
-        }
+        let past = |tough: f32| (hit.speed_mps - tough).max(0.0);
+        let force = past(ENGINE_TOUGH_MPS);
         if hit.point.z < ENGINE_BEHIND_Z {
             // A blow in the middle goes for the radiator; a corner spares it.
             let middle = 1.0 - (hit.point.x.abs() / ENGINE_HALF_WIDTH_M).min(1.0) * 0.6;
             let straight = hit.push.z.abs();
             self.engine = (self.engine + force * ENGINE_HARM * middle * straight).min(1.0);
         }
+        let force = past(WHEEL_TOUGH_MPS);
         for (harm, wheel) in self.wheels.iter_mut().zip(WHEELS) {
             let away = hit.away_from(Vec3::new(wheel.x, hit.point.y, wheel.z));
             let near = (1.0 - away / WHEEL_REACH_M).max(0.0);
@@ -605,22 +611,39 @@ mod tests {
         assert!(damage.mechanical() > 0.5 && damage.bodywork() > 0.3);
     }
 
+    /// Something hits the left front wheel from the side.
+    fn on_the_left_wheel(speed_mps: f32) -> Hit {
+        Hit {
+            point: Vec3::new(-0.82, 0.45, -1.4),
+            half: Vec3::ZERO,
+            push: Vec3::new(1.0, 0.0, 0.0),
+            speed_mps,
+            scrape_mps: 0.0,
+        }
+    }
+
     #[test]
     fn a_bent_left_wheel_pulls_left() {
         let mut damage = Damage::default();
-        damage.take(
-            &Hit {
-                point: Vec3::new(-0.82, 0.45, -1.4),
-                half: Vec3::ZERO,
-                push: Vec3::new(1.0, 0.0, 0.0),
-                speed_mps: 7.0,
-                scrape_mps: 0.0,
-            },
-            false,
-        );
+        damage.take(&on_the_left_wheel(17.0), false);
         assert!(damage.handicap().pull_rad > 0.004);
         assert!(damage.engine() < 0.05, "a blow from the side spares it");
         assert_eq!(damage.wheels()[3], 0.0);
+    }
+
+    #[test]
+    fn ordinary_knocks_leave_it_driving_straight() {
+        let mut damage = Damage::default();
+        for _ in 0..12 {
+            damage.take(&on_the_left_wheel(6.0), false);
+            damage.take(&head_on(3.5), false);
+        }
+        assert!(damage.bodywork() > 0.1, "the body does get dents");
+        assert_eq!(damage.handicap(), Handicap::NONE);
+        // Neither does one good crash alone.
+        damage.take(&on_the_left_wheel(11.0), false);
+        assert!(damage.wheels()[0] > 0.1);
+        assert_eq!(damage.handicap().pull_rad, 0.0);
     }
 
     #[test]

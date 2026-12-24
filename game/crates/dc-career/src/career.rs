@@ -523,15 +523,10 @@ mod tests {
         };
         let knock = bump(3.0);
         let crash = bump(14.0);
-        // A knock in the traffic costs less than a delivery pays.
-        assert!(
-            knock.iter().all(|c| (2_000..6_000).contains(c)),
-            "{knock:?}"
-        );
-        assert!(
-            crash[0] > knock[0] * 2 && crash[1] > knock[1] * 2,
-            "{crash:?}"
-        );
+        // A knock in the traffic only bends metal, for less than a delivery pays.
+        assert_eq!(knock[0], 0);
+        assert!((2_000..6_000).contains(&knock[1]), "{knock:?}");
+        assert!(crash[0] > 2_000 && crash[1] > knock[1] * 2, "{crash:?}");
         assert!(crash.iter().all(|c| c % 100 == 0 && *c <= 45_000));
 
         let mut life = Career::default();
