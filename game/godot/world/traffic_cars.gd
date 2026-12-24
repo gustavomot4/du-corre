@@ -194,6 +194,13 @@ func set_look(dark: float, wet: float) -> void:
 	_ground.set_shader_parameter("wet", wet)
 
 
+## Where the player's car keeps the headlights behind it off the road.
+func pass_player(car: Transform3D) -> void:
+	_ground.set_shader_parameter("player", Vector2(car.origin.x, car.origin.z))
+	var way := Vector2(-car.basis.z.x, -car.basis.z.z).normalized()
+	_ground.set_shader_parameter("player_way", way)
+
+
 func set_signs(texture: Texture2D) -> void:
 	for material in _materials:
 		material.set_shader_parameter("signs", texture)

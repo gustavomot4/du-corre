@@ -282,6 +282,7 @@ func _process(delta: float) -> void:
 		var lens: ShaderMaterial = props.get("lens")
 		lens.set_shader_parameter("clock_s", traffic.call("clock"))
 		lens.set_shader_parameter("late", traffic.call("is_late"))
+		traffic_cars.pass_player(car.global_transform)
 
 
 func _read_arguments() -> void:

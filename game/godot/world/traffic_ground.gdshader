@@ -7,14 +7,21 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, shadows_disabled, fo
 
 uniform float night = 1.0;
 uniform float wet = 0.5;
+// The player's car stands in the way of the pools: its middle, and where it points.
+uniform vec2 player = vec2(1.0e6);
+uniform vec2 player_way = vec2(0.0, -1.0);
 
 const float POOL_LENGTH = 13.0;
 const float POOL_WIDTH = 6.4;
+// Half the width and half the length of what blocks the light, m.
+const vec2 PLAYER_HALF = vec2(0.78, 1.95);
 
 varying flat float what;
 varying flat float power;
 varying vec2 place;
 varying flat float glare;
+varying flat vec4 lamps;
+varying vec2 at;
 
 void vertex() {
 	what = COLOR.r;
@@ -54,6 +61,8 @@ void vertex() {
 		spot = middle + right * (UV.x - 0.5) * (size.x + 0.7) + back * (UV.y - 0.5) * (size.y + 0.7) + up * 0.02;
 	} else if (what < 0.4) {
 		power = lit * 0.5 * (alive.x + alive.y);
+		vec3 nose = middle - back * size.y * 0.5;
+		lamps = vec4((nose - right * size.x * 0.33).xz, (nose + right * size.x * 0.33).xz);
 		spot = middle + right * (UV.x - 0.5) * POOL_WIDTH - back * (size.y * 0.5 + (1.0 - UV.y) * POOL_LENGTH) + up * 0.05;
 	} else {
 		vec3 lamp = middle + right * (COLOR.g - 0.5) * size.x * 0.68 + back * (rear - 0.5) * size.y;
@@ -75,7 +84,20 @@ void vertex() {
 	if (power < 0.004) {
 		spot = middle;
 	}
+	at = spot.xz;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(spot, 1.0);
+}
+
+// 1 where the lamp sees the road, 0 behind the player's car.
+float seen(vec2 lamp, vec2 road) {
+	vec2 side = vec2(-player_way.y, player_way.x);
+	vec2 from = vec2(dot(lamp - player, side), dot(lamp - player, player_way));
+	vec2 way = vec2(dot(road - lamp, side), dot(road - lamp, player_way));
+	way += vec2(lessThan(abs(way), vec2(1.0e-4))) * 1.0e-3;
+	vec2 near = (-sign(way) * PLAYER_HALF - from) / way;
+	vec2 far = (sign(way) * PLAYER_HALF - from) / way;
+	float enter = max(near.x, near.y);
+	return 1.0 - step(enter, min(far.x, far.y)) * step(0.0, enter) * step(enter, 1.0);
 }
 
 void fragment() {
@@ -95,7 +117,8 @@ void fragment() {
 		float off = q.x / spread;
 		float side = exp(-off * off * 3.2);
 		float reach = smoothstep(0.0, 0.12, ahead) * pow(max(1.0 - ahead, 0.0), 1.5);
-		light = vec3(1.0, 0.86, 0.66) * side * reach * 0.085 * power * smoothstep(1.0, 0.8, abs(q.x));
+		light = vec3(1.0, 0.86, 0.66) * side * reach * 0.065 * power * smoothstep(1.0, 0.8, abs(q.x));
+		light *= 0.5 * (seen(lamps.xy, at) + seen(lamps.zw, at));
 	} else {
 		float across = exp(-q.x * q.x * 5.0);
 		float along = smoothstep(0.0, 0.25, place.y) * smoothstep(1.0, 0.45, place.y);
