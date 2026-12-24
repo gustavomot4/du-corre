@@ -13,6 +13,17 @@
 
 ## Última sessão
 
+- **Claude · Quedas de quadros, parede invisível, farol e resistência, 24/12.** O dono gravou um vídeo da parede invisível e reclamou de quedas nas perseguições, do farol alto piscando e do carro frágil.
+  - **Parede invisível:** em descida longa, a regra de "caiu do mapa" devolvia o carro à rua, parado. Agora a altura de referência acompanha o carro enquanto há roda no chão. Conferido em 21 ruas.
+  - **Quedas na perseguição:** a rota de cada viatura percorria a cidade inteira (até 23 ms em um passo), o mapa de luz dos postes era refeito a cada bloco (15 a 18 ms), o amassado refazia malhas e o salvamento segurava o quadro (até 266 ms). Tudo corrigido, com malha mais simples para carro longe e as dependências da ponte compiladas com otimização.
+  - **Medida de antes e depois, mesma perseguição noturna em 1080p:** de 63 para 85 quadros por segundo, e os quadros acima de 16,7 ms caíram de 24,8 % para 3,4 %. É ensaio dirigido, não a bancada (D-041). O computador tinha o Docker usando perto de três núcleos em parte das rodadas.
+  - **Farol alto:** a luz ficava dentro da lataria em 97 % dos quadros, porque o motor a suavizava pela segunda vez, e a frente do carro fazia sombra nela. Agora anda presa ao carro. O facho no asfalto usa um leque de raios.
+  - **Resistência (D-098):** batida comum só amassa a lata.
+  - **Referências (D-042):** nenhuma do catálogo trata de rota de polícia ou de facho sobre malha gerada. Os níveis de detalhe saem do `ImporterMesh` do Godot. Nenhum código copiado.
+  - **Testes:** os de Rust dos dois lados e os do Godot no mapa inventado, com fases novas em `city.gd` para o mapa que devolvia o carro e para o farol.
+  - **Limites:** restam picos curtos da placa de vídeo, até em rua vazia, sem causa confirmada. A Avenida Brigadeiro não passa no `city.gd` do mapa completo porque a rota começa além da borda.
+  - **Próximo passo:** gráficos no nível mais alto, com vídeo ao lado do atual, a pedido do dono.
+
 - **Claude · Mapa da cidade, 24/12.** O dono sentiu falta de um mapa grande para olhar, marcar pontos e receber os pontos futuros do jogo.
   - **O que entrou (D-097):** mapa de tela cheia em [city_map/](../game/godot/city_map/city_map.gd), com a cidade parada atrás. Bairros, ruas, metrô, parques, prédios conhecidos, polícia, encontro, corres e rachas. Caminho até qualquer rua, pontos de seis tipos guardados, legenda que liga e desliga cada tipo. Mouse, teclado e controle. O caminho aparece no mapa pequeno e como marca de luz na rua.
   - **Ponto novo no jogo:** uma linha em [map_kinds.gd](../game/godot/hud/map/map_kinds.gd) e uma fonte em `CityMap.provide()`.

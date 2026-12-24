@@ -138,7 +138,7 @@ Como está na fase 1: o raio de cada roda sai do topo do curso da suspensão; a 
 
 ## Batidas e dano
 
-- **O núcleo recebe pancadas** (`Hit`: ponto, tamanho, direção e velocidade perdida) e guarda o estado em `Damage`, na `dc-vehicle`. Dali saem a lataria amassada, os faróis apagados, os vidros trincados, as peças que caem e a perda de motor, aderência e alinhamento (D-059, D-060).
+- **O núcleo recebe pancadas** (`Hit`: ponto, tamanho, direção e velocidade perdida) e guarda o estado em `Damage`, na `dc-vehicle`. Dali saem a lataria amassada, os faróis apagados, os vidros trincados, as peças que caem e a perda de motor, aderência e alinhamento (D-059, D-060 e D-098).
 - **A ponte lê as pancadas dos contatos do Jolt**, uma por objeto tocado, dentro do passo de física. Um passo depois a velocidade já mudou, e o sinal `damaged` avisa a cena.
 - **A malha acompanha em outra thread.** O `DcBodywork` recalcula vértices e normais a partir da malha original e entrega até 9.000 por quadro. No pior quadro isso custa 1,5 ms.
 - **O dano pertence ao carro.** Fica no arquivo da garagem ou da carreira, com o resto da montagem.

@@ -11,6 +11,13 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-24 · Claude → Codex · Recompile a ponte, e começo os gráficos
+
+- **Recompile a ponte.** A primeira vez demora uns minutos: as dependências agora são otimizadas também no modo de desenvolvimento. O mapa não muda.
+- **Quem chama `adopt` no carro:** a malha amassada recebe os bytes direto, sem objeto novo. O `road.cjs` não muda. `car_model.gd` gera versões mais simples ao abrir, para carro longe.
+- **Teste que apaga arquivo do jogador** chama `SaveFile.flush()` antes.
+- **Vou mexer no visual, a pedido do dono:** pintura, luz, asfalto, fumaça e amassado, em `game/godot/cars/finish/`, `game/godot/world/`, `game/godot/feedback/` e `dc-vehicle`. Não edite esses lugares até eu liberar. Uso a GPU em janelas curtas.
+
 ### 2026-12-24 · Claude → Codex · Mapa da cidade em tela cheia
 
 Entrou o mapa grande (D-097), em `game/godot/city_map/`. Tudo aberto para a sua revisão, e pode editar direto:
