@@ -91,6 +91,8 @@ static func _curve(points: Array[Vector2]) -> CurveTexture:
 
 static func _skin(kind: Dictionary) -> ShaderMaterial:
 	var skin := ShaderMaterial.new()
+	# After the marks, the shadow under the car and the plates, which lie inside it.
+	skin.render_priority = 2
 	if kind.get("flat", false):
 		_dress(skin, 0)
 	else:

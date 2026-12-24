@@ -13,14 +13,14 @@ uniform float wisps : hint_range(0.0, 1.0) = 0.6;
 // comes out striped with MSAA; the levels that use this one have none.
 uniform sampler2D behind : hint_depth_texture, repeat_disable, filter_nearest;
 // How far from a wall or from the road it starts to thin out, m.
-uniform float soft_m = 0.5;
+uniform float soft_m = 0.3;
 // Stops along each ray.
 uniform int stops = 6;
 
 // Smoke in a ball of radius 1 with density 1 lets this little through.
-const float THICKNESS = 3.4;
+const float THICKNESS = 2.3;
 // Smoke shades itself more than it hides what is behind it.
-const float SHADE = 1.9;
+const float SHADE = 2.6;
 
 varying flat vec3 seed;
 varying flat vec3 middle;
