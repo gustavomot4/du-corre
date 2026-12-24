@@ -2,7 +2,8 @@
 # lamps. The lamps themselves belong to the car's model.
 extends Node3D
 
-const HEAD := Vector3(0.0, 0.64, -2.05)
+## Clear of the bumper, which ends at 2.047 m, or the nose would shade its own lamps.
+const HEAD := Vector3(0.0, 0.64, -2.13)
 const BEAM_ANGLE := 38.0
 const HEAD_ENERGY := 46.0
 ## With one lamp gone, and with both: the bulbs hang by their wires.
@@ -29,6 +30,16 @@ const HIGH_RANGE_M := 165.0
 ## Of what the lamps give, how much the rain and the mist throw back.
 const HIGH_HAZE := 0.4
 const STOPS_BEAM := 1 | 2
+## Rays that look for what stands in the beam on the road, from one side to the
+## other: how many, as in ground.gdshader, how far they open for each metre ahead
+## and how many are cast in a step. A car that crosses shades only what is behind it.
+const FAN := 24
+const FAN_SIDE := 0.62
+const FAN_PER_STEP := 6
+## How fast the light fills in or leaves, 1/s.
+const FAN_RATE := 16.0
+## A surface that looks up this much is ground, and the beam goes on over it.
+const GROUND_UP := 0.6
 
 @export var car_path: NodePath
 
@@ -45,13 +56,25 @@ var _car: Node3D
 var _tails: Array[OmniLight3D] = []
 var _head: SpotLight3D
 var _share := 1.0
-var _reach := ROAD_REACH_M
 var _high := false
+## How far ahead each ray got, m, and what the road shows of it.
+var _found := PackedFloat32Array()
+var _shown := PackedFloat32Array()
+var _next_ray := 0
+var _query := PhysicsRayQueryParameters3D.new()
 var _patterns: Array[Texture2D] = []
 
 
 func _ready() -> void:
 	_car = get_node(car_path)
+	# It already follows the car as it is drawn. Smoothed once more by the engine, the
+	# light trailed behind and flickered in and out of the bodywork.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_query.collision_mask = STOPS_BEAM
+	_query.exclude = [(_car as CollisionObject3D).get_rid()]
+	for list: PackedFloat32Array in [_found, _shown]:
+		list.resize(FAN)
+		list.fill(ROAD_REACH_M)
 	# One light for the pair: its pattern has both hot spots, and only one
 	# shadow map is drawn.
 	var head := SpotLight3D.new()
@@ -83,29 +106,33 @@ func _ready() -> void:
 		_on_damaged(false)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	global_transform = _car.get_global_transform_interpolated()
 	var brake := float(_car.call("brake_light"))
 	for tail in _tails:
 		tail.light_energy = lerpf(TAIL_DIM, TAIL_BRAKE, brake)
 	_set_high(bool(_car.call("is_high_beam")))
+	var share := 1.0 - exp(-delta * FAN_RATE)
+	for i in FAN:
+		_shown[i] = lerpf(_shown[i], _found[i], share)
 	_light_road()
 
 
-func _physics_process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	if materials == null or not lit:
 		return
+	var space := get_world_3d().direct_space_state
 	var reach := HIGH_ROAD_REACH_M if _high else ROAD_REACH_M
 	var from := _car.global_transform * HEAD
-	var way := -_car.global_basis.z
-	var query := PhysicsRayQueryParameters3D.create(
-		from, from + way * reach, STOPS_BEAM, [(_car as CollisionObject3D).get_rid()]
-	)
-	var found := get_world_3d().direct_space_state.intersect_ray(query)
-	var free := reach
-	if not found.is_empty():
-		free = from.distance_to(found["position"]) + 1.5
-	_reach = lerpf(_reach, free, 1.0 - exp(-delta * 14.0))
+	_query.from = from
+	for _i in FAN_PER_STEP:
+		var side := lerpf(-FAN_SIDE, FAN_SIDE, float(_next_ray) / (FAN - 1))
+		var way := _car.global_basis * Vector3(side, 0.0, -1.0)
+		_query.to = from + way * reach
+		var hit := space.intersect_ray(_query)
+		var stopped := not hit.is_empty() and (hit["normal"] as Vector3).y < GROUND_UP
+		_found[_next_ray] = from.distance_to(hit["position"]) / way.length() if stopped else reach
+		_next_ray = (_next_ray + 1) % FAN
 
 
 func _light_road() -> void:
@@ -118,7 +145,9 @@ func _light_road() -> void:
 	var power := (HIGH_ROAD_POWER if _high else ROAD_POWER) * _share if lit else 0.0
 	var fall := HIGH_ROAD_FALL if _high else ROAD_FALL
 	materials.call("put_road", &"beam_at", Vector4(at.x, at.y - HEAD.y, at.z, power))
-	materials.call("put_road", &"beam_way", Vector4(way.x, fall, way.z, _reach))
+	var reach := HIGH_ROAD_REACH_M if _high else ROAD_REACH_M
+	materials.call("put_road", &"beam_way", Vector4(way.x, fall, way.z, reach))
+	materials.call("put_road", &"beam_free", _shown)
 
 
 func _set_high(high: bool) -> void:

@@ -1,6 +1,7 @@
 # Headless city test: opens a map, then lets the autopilot drive whole streets
 # while blocks load and go. It fails on lost ground, a stuck or crashed car, a car
-# stopped by nothing, or a block that costs too much of one frame.
+# stopped by nothing, headlights inside the bodywork, or a block that costs too much
+# of one frame.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/city.gd -- map=<folder>
 # The folder comes from tools/osm-import, or from the made-up map of
 # `cargo run -p dc-world --example toy_map -- <folder>`.
@@ -19,6 +20,8 @@ const MAX_OFFSET_M := 6.0
 const JERK_MPS := 3.0
 ## A street may end at the hoarding round the map, which does stop a car, m.
 const LAST_M := 12.0
+## Where the bumper ends, ahead of the middle of the car, m.
+const BUMPER_Z := -2.047
 ## Under the streets there is nothing to stand on: from here the car falls, and by
 ## this time the game has brought it back.
 const UNDER_M := 5.0
@@ -101,6 +104,7 @@ func _settled() -> void:
 		return
 	_check_weather()
 	_check_hours()
+	_check_headlights()
 	_stood = _car.global_position
 	_car.global_position += Vector3.DOWN * UNDER_M
 	_phase = "fall"
@@ -147,6 +151,14 @@ func _check_hours() -> void:
 	if float(lamps.get("strength")) < 1.0 or not bool(_city.get("night")):
 		_failures.append("the night did not come")
 	_city.call("set_sky", 12.0, "dry")
+
+
+# They follow the car as it is drawn. Smoothed by the engine as well, they would
+# trail behind, into the bodywork, and the nose would shade them now and then.
+func _check_headlights() -> void:
+	var lamps: Node3D = _city.get_node("CarBeams").get("_head")
+	if lamps.is_physics_interpolated() or lamps.position.z > BUMPER_Z:
+		_failures.append("the headlights flicker inside the bodywork")
 
 
 func _road_grip() -> float:

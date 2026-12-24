@@ -43,9 +43,14 @@ uniform vec4 glint_at[24];
 uniform vec3 glint_color[24];
 uniform int glint_count = 0;
 /// The player's low beam on the road, which real lights graze and barely show:
-/// where the lamps are (w = power) and x, z ahead (w = how far it gets, m).
+/// where the lamps are (w = power) and x, z ahead (y = how fast it dies, w = how
+/// far it gets, m). `beam_free` is how far ahead it is clear, m, from the left to
+/// the right: FAN and FAN_SIDE as in car_beams.gd.
+const int FAN = 24;
+const float FAN_SIDE = 0.62;
 uniform vec4 beam_at = vec4(0.0);
 uniform vec4 beam_way = vec4(0.0, 0.055, -1.0, 40.0);
+uniform float beam_free[FAN];
 
 varying vec3 at;
 
@@ -632,13 +637,18 @@ void fragment() {
 		vec2 from = at.xz - beam_at.xz;
 		float ahead_m = dot(from, beam_way.xz);
 		if (ahead_m > 0.3 && ahead_m < beam_way.w && abs(at.y - beam_at.y) < 0.6 + ahead_m * 0.25) {
+			float beside = dot(from, vec2(-beam_way.z, beam_way.x));
+			float ray = clamp(beside / (ahead_m * FAN_SIDE) * 0.5 + 0.5, 0.0, 1.0) * float(FAN - 1);
+			int left = min(int(ray), FAN - 2);
+			float free = mix(beam_free[left], beam_free[left + 1], ray - float(left));
 			// To the right, and further on that side, to show the kerb.
-			float beside = dot(from, vec2(-beam_way.z, beam_way.x)) - 0.045 * ahead_m;
+			beside -= 0.045 * ahead_m;
 			float wide = 0.95 + 0.21 * ahead_m;
 			vec2 lamps = (vec2(beside) + vec2(0.58, -0.58)) / wide;
 			float beam = exp(-lamps.x * lamps.x) + exp(-lamps.y * lamps.y);
 			beam *= smoothstep(0.3, 4.5, ahead_m) * exp(-ahead_m * beam_way.y);
 			beam *= 1.0 - smoothstep(beam_way.w * 0.55, beam_way.w, ahead_m);
+			beam *= 1.0 - smoothstep(free, free + 1.5, ahead_m);
 			glow += color * vec3(1.0, 0.92, 0.78) * beam * beam_at.w * mix(1.0, 0.6, film);
 		}
 	}
