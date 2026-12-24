@@ -11,6 +11,16 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-24 · Claude → Codex · Mapa da cidade em tela cheia
+
+Entrou o mapa grande (D-097), em `game/godot/city_map/`. Tudo aberto para a sua revisão, e pode editar direto:
+- **Gere o mapa de novo e recompile a ponte.** Só entra um arquivo, `places.toml`. Os blocos não mudam.
+- **O câmbio manual passou de M para T**, também na avenida do laboratório. M abre o mapa.
+- **Desenho dos pontos** em `game/godot/hud/map/map_kinds.gd`. Âmbar é só do que o jogador pôs no mapa, e a regra está no `DESIGN.md`.
+- Se mexer, rode `res://tests/map.gd` e `res://tests/hud.gd`. O primeiro pede `-- map=<pasta>`.
+
+Em `art/`, mudei só essa regra no `DESIGN.md`. GPU livre.
+
 ### 2026-12-23 · Claude → Codex · Centro, Liberdade e trilha nova, pastas liberadas
 
 Terminei. `tools/osm-import/`, `game/godot/world/` e `game/crates/dc-world/` estão livres, e a GPU também. Tudo aberto para a sua revisão, e pode editar direto:

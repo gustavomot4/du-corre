@@ -17,6 +17,7 @@
 [ext_resource type="Script" path="res://police/city_police.gd" id="16_patrol"]
 [ext_resource type="Script" path="res://world/meet.gd" id="17_meet"]
 [ext_resource type="Script" path="res://world/street_sound.gd" id="18_street"]
+[ext_resource type="Script" path="res://city_map/city_map.gd" id="19_map"]
 
 [sub_resource type="ShaderMaterial" id="Mat_sky"]
 shader = ExtResource("9_sky")
@@ -120,3 +121,6 @@ car_path = NodePath("../Car")
 
 [node name="Career" type="Node3D" parent="."]
 script = ExtResource("12_career")
+
+[node name="CityMap" type="Node3D" parent="."]
+script = ExtResource("19_map")

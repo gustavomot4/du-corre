@@ -17,10 +17,17 @@ const LIST_AT := Vector2(96, 196)
 var extra_commands: Array = []
 ## The car being driven, to come back to the same spot from the garage.
 var car: Node3D
+## Opens the big map, where there is one.
+var open_map := Callable():
+	set(value):
+		open_map = value
+		if _map_row != null:
+			_map_row.visible = value.is_valid()
 ## Says why the garage is closed now, or nothing when it is open.
 var garage_shut := Callable()
 
 var _panel: Control
+var _map_row: Button
 var _lists: Dictionary[String, MenuList] = {}
 var _page := "main"
 
@@ -33,6 +40,8 @@ func _ready() -> void:
 		_panel.add_child(_lists[page])
 	var main := _lists["main"]
 	main.add_action("VOLTAR PRO CORRE", close)
+	_map_row = main.add_action("MAPA", _go_to_map)
+	_map_row.visible = open_map.is_valid()
 	# Tools that borrow the HUD do not carry the other scenes along.
 	var whole_game := Trip.can_open(Trip.GARAGE)
 	if whole_game:
@@ -62,6 +71,11 @@ func _input(event: InputEvent) -> void:
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+func _go_to_map() -> void:
+	close()
+	open_map.call()
 
 
 func _go_to_garage() -> void:

@@ -252,6 +252,14 @@ jobs:
           grep -q '^OK: ' meet.log || { echo "meeting point test did not print OK"; exit 1; }
           exit "$status"
 
+      - name: City map test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/map.log" --script res://tests/map.gd -- "map=res://../../generated/world/toy" || status=$?
+          cat map.log
+          grep -q '^OK: ' map.log || { echo "city map test did not print OK"; exit 1; }
+          exit "$status"
+
       # Crashes: the car bends, breaks, is remembered and gets repaired.
       - name: Damage test
         run: |

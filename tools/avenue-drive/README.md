@@ -36,7 +36,7 @@ Os atalhos de inspeção do laboratório (`A`, `S`, `D`, `Espaço`, `B`, `M`, `R
 | Esterçar | `A` / `D` ou `←` / `→` | Analógico esquerdo |
 | Freio de mão | `Espaço` | `A` (sul) |
 | Subir / reduzir marcha | `E` / `Q` | `RB` / `LB` |
-| Câmbio automático / manual | `M` | `X` (oeste) |
+| Câmbio automático / manual | `T` | `X` (oeste) |
 | Distância da câmera / capô | `C` | `Y` (norte) |
 | Olhar em volta / para trás | Botão direito do mouse / `B` | Analógico direito / clique `RS` |
 | Desvirar no lugar / voltar ao início | `R` / `Home` | `Back` / `Select` |

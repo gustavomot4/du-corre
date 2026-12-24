@@ -39,6 +39,9 @@ var _blocks: Array = []
 var _finder := Callable()
 var _way := PackedVector2Array()
 var _way_color := Vao.PRIMARY
+## The way the player traced on the big map, and what is marked around.
+var _own_way := PackedVector2Array()
+var _points: Array[Dictionary] = []
 ## What show_police() was given last.
 var _police := [[], {}]
 var _notice_text := ""
@@ -99,6 +102,20 @@ func show_way(points: PackedVector2Array, color := Vao.PRIMARY) -> void:
 		map.show_way(points, color)
 
 
+## The way the player traced on the big map, under the other one.
+func show_own_way(points: PackedVector2Array) -> void:
+	_own_way = points
+	if map != null:
+		map.show_own_way(points)
+
+
+## Marks on the map: `{kind, at: Vector2}`, with a kind of hud/map/map_kinds.gd.
+func show_points(points: Array[Dictionary]) -> void:
+	_points = points
+	if map != null:
+		map.show_points(points)
+
+
 ## The police on the map: the cars after the player and `status` as DcPolice
 ## tells it.
 func show_police(cars: Array, status: Dictionary) -> void:
@@ -131,6 +148,8 @@ func _rebuild() -> void:
 		map.finder = _finder
 		map.setup(_settings.call("value", GameSettings.MAP), _streets, _blocks, gauge.map_lift)
 		map.show_way(_way, _way_color)
+		map.show_own_way(_own_way)
+		map.show_points(_points)
 		map.show_police(_police[0], _police[1])
 	# The gauge may shade the whole lower edge, so the map goes on top of it.
 	for piece: Control in [gauge, map]:

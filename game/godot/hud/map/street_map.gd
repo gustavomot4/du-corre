@@ -4,6 +4,7 @@ extends Control
 
 const Vao := preload("res://shared/ui/vao.gd")
 const StreetMesh := preload("res://hud/map/street_mesh.gd")
+const Kinds := preload("res://hud/map/map_kinds.gd")
 const STREETS := preload("res://hud/map/streets.gdshader")
 const POD := preload("res://hud/gauges/pod.gdshader")
 const POD_CENTER := Vector2(264, 858)
@@ -13,6 +14,12 @@ const BOX_ORIGIN := Vector2(146, 996)
 const BOX_SIZE := Vector2(330, 236)
 const WAY_WIDTH_M := 9.0
 const WAY_END_M := 11.0
+const OWN_WIDTH_M := 7.0
+## Half the size of a mark, frame pixels, and how far from the edge it stays.
+const CHIP := 21.0
+const CHIP_EDGE := 26.0
+## Frame pixels per metre, as in streets.gdshader.
+const SCALE := 1.4
 const GROUND_CAR := Vector2(296, 912)
 ## Police cars: size on the map, m, and how far from the player one can be drawn;
 ## further away those that chase wait at the edge.
@@ -46,6 +53,11 @@ var _roads: MeshInstance2D
 var _material: ShaderMaterial
 var _way: MeshInstance2D
 var _way_material: ShaderMaterial
+## The way the player traced on the big map.
+var _own: MeshInstance2D
+## Marks of the big map around here, each painted once and then only moved.
+var _points: Array[Dictionary] = []
+var _chips: Array[Control] = []
 var _overlay: Control
 var _name := ""
 var _police: Array[Node3D] = []
@@ -106,6 +118,9 @@ func setup(id: String, streets: Array, blocks: Array, raise: float) -> void:
 	_escape = _add_mark(Vao.FREE)
 	_ring = _add_mark(Color(RED, 0.85))
 	_area = _add_mark(Color(RED, 0.17))
+	_own = _add_mark(Vao.OWN)
+	_points.clear()
+	_chips.clear()
 	# The meshes are placed by their shader, so their own bounds say nothing.
 	for piece: MeshInstance2D in [_roads, _way]:
 		_never_cull(piece)
@@ -122,6 +137,78 @@ func show_way(points: PackedVector2Array, color: Color) -> void:
 	if _way.visible:
 		_way.mesh = StreetMesh.build_way(points, WAY_WIDTH_M, WAY_END_M)
 		_way_material.set_shader_parameter("main_color", color)
+
+
+## The same for the way the player traced, under everything else.
+func show_own_way(points: PackedVector2Array) -> void:
+	_own.visible = points.size() > 1
+	if _own.visible:
+		_own.mesh = StreetMesh.build_way(points, OWN_WIDTH_M, OWN_WIDTH_M)
+
+
+## Marks, `{kind, at}` in world metres. Those that call the player wait at the
+## edge when they are further away.
+func show_points(points: Array[Dictionary]) -> void:
+	if points == _points:
+		return
+	_points = points
+	while _chips.size() < points.size():
+		var chip := Control.new()
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.draw.connect(_paint_chip.bind(chip))
+		add_child(chip)
+		move_child(chip, _overlay.get_index())
+		_chips.append(chip)
+	for i in _chips.size():
+		_chips[i].visible = false
+		if i < points.size():
+			_chips[i].set_meta("kind", points[i]["kind"])
+			_chips[i].queue_redraw()
+
+
+func _paint_chip(chip: Control) -> void:
+	Kinds.paint(chip, chip.get_meta("kind"), Vector2.ZERO, CHIP)
+
+
+func _place_chips(at: Vector2, yaw: float) -> void:
+	for i in mini(_chips.size(), _points.size()):
+		var gap := ((_points[i]["at"] as Vector2) - at).rotated(yaw)
+		var waits: bool = Kinds.KINDS[_points[i]["kind"]]["rank"] >= Kinds.CALLS
+		var place := _on_map(gap, waits)
+		_chips[i].visible = place.is_finite()
+		if _chips[i].visible:
+			_chips[i].position = place
+
+
+# Where something `gap` metres from the car shows, or nowhere.
+func _on_map(gap: Vector2, waits: bool) -> Vector2:
+	var car := _car_at()
+	match style:
+		"cup":
+			var pod := POD_CENTER - Vector2(0, lift)
+			var room := POD_RADIUS - POD_RIM - CHIP_EDGE
+			var from := car + gap * SCALE - pod
+			if from.length() > room and not waits:
+				return Vector2.INF
+			return pod + from.limit_length(room)
+		"blade":
+			var foot := BOX_ORIGIN - Vector2(0, lift)
+			var up := Vector2(car + gap * SCALE) - foot
+			up.x += up.y * Vao.SLANT
+			var room := Rect2(0, -BOX_SIZE.y, BOX_SIZE.x, BOX_SIZE.y).grow(-CHIP_EDGE)
+			if not room.has_point(up) and not waits:
+				return Vector2.INF
+			up = up.clamp(room.position, room.end)
+			return foot + up - Vector2(up.y * Vao.SLANT, 0)
+	# Laid on the ground, as the shader does it.
+	var depth := maxf(130.0 - gap.y, 20.0)
+	var flat := Vector2(gap.x * 250.0 / depth, -215.0 * (1.0 - 130.0 / depth))
+	var reach := (flat + Vector2(0, 56)) / Vector2(200, 112)
+	if reach.length() > 0.9:
+		if not waits:
+			return Vector2.INF
+		flat = reach.normalized() * 0.9 * Vector2(200, 112) - Vector2(0, 56)
+	return car + flat
 
 
 ## The cars after the player, and `status` as DcPolice tells it: who else is on
@@ -221,11 +308,12 @@ func follow(car: Node3D) -> void:
 	var yaw := atan2(-ahead.x, -ahead.z)
 	_material.set_shader_parameter("car", at)
 	_material.set_shader_parameter("yaw", yaw)
-	for piece: MeshInstance2D in [_way, _ring, _area, _escape, _gates, _watched, _closed]:
+	for piece: MeshInstance2D in [_way, _own, _ring, _area, _escape, _gates, _watched, _closed]:
 		if piece.visible:
 			var material := piece.material as ShaderMaterial
 			material.set_shader_parameter("car", at)
 			material.set_shader_parameter("yaw", yaw)
+	_place_chips(at, yaw)
 	_clock += get_process_delta_time()
 	var flash := fposmod(_clock * BEAT_HZ, 1.0) < 0.5
 	for i in _dots.size():

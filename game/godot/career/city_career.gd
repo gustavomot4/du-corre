@@ -16,6 +16,7 @@ const ResultCard := preload("res://career/result_card.gd")
 const Rival := preload("res://career/rival.gd")
 const Trip := preload("res://shared/trip.gd")
 const Soundtrack := preload("res://shared/sound/soundtrack.gd")
+const MapTexts := preload("res://city_map/map_texts.gd")
 const PoliceTexts := preload("res://police/police_texts.gd")
 
 const REFRESH_S := 0.1
@@ -111,6 +112,57 @@ func is_racing() -> bool:
 	return _stage in [Stage.GRID, Stage.RACE]
 
 
+## What the career has on the screen, for whoever covers it.
+func glass() -> Array:
+	return [_band, _card]
+
+
+## The way to the job or to the race, as the small map shows it.
+func shown_way() -> Dictionary:
+	var tone := Vao.PRIMARY if _stage in [Stage.FREE, Stage.DELIVERY] else Vao.DANGER
+	return {"points": _flat_way(), "tone": tone}
+
+
+## Where the career wants the player, for the maps (city_map/city_map.gd).
+func map_points() -> Array:
+	match _stage:
+		Stage.DELIVERY:
+			var job: Dictionary = _life.call("delivery")
+			var verb: String = Texts.TAKE if job["loaded"] else Texts.PICK_UP
+			var about := "%s   %s" % [verb, _name_of(job, job["loaded"])]
+			return [_map_point("job", job["target"], job["street"], about)]
+		Stage.MEET:
+			var race: Dictionary = _life.call("race")
+			var about := Texts.MEET % (race["name"] as String).to_upper()
+			return [_map_point("run", race["start"], race["street"], about)]
+		Stage.GRID, Stage.RACE:
+			var race: Dictionary = _life.call("race")
+			return [_map_point("run", race["target"], race["finish"], Texts.FINISH)]
+	return []
+
+
+## Who is calling now. The pager offers the same.
+func map_offers() -> Array:
+	if _life == null or _stage != Stage.FREE or not _why_not_now().is_empty():
+		return []
+	_tell_meeting()
+	var at := _car.global_position
+	var ahead := -_car.global_basis.z
+	var out := []
+	for job: Dictionary in _life.call("deliveries", _world, at, ahead):
+		var about := MapTexts.OFFER_ABOUT % _money(job["pay_cents"])
+		out.append({"kind": "offer", "at": job["at"], "name": job["cargo"], "about": about})
+	for race: Dictionary in _life.call("races", _world, at, ahead):
+		var about := MapTexts.RACE_ABOUT % _money(race["stake_cents"])
+		out.append({"kind": "stake", "at": race["at"], "name": race["name"], "about": about})
+	return out
+
+
+func _map_point(kind: String, place: Transform3D, street: String, about: String) -> Dictionary:
+	var at := Vector2(place.origin.x, place.origin.z)
+	return {"kind": kind, "at": at, "name": street, "about": about}
+
+
 func open_pager() -> void:
 	if _life == null or is_racing() or bool(_city.call("is_covered")):
 		return
@@ -119,10 +171,14 @@ func open_pager() -> void:
 		return
 	# With a result still on screen the sky may be a job behind the clock.
 	_follow_clock()
-	if bool(_meet_point.call("exists")):
-		_life.call("meet_at", _meet_point.call("place"))
+	_tell_meeting()
 	_cues.cue("pager")
 	_pager.open()
+
+
+func _tell_meeting() -> void:
+	if bool(_meet_point.call("exists")):
+		_life.call("meet_at", _meet_point.call("place"))
 
 
 # Everybody who races stands there at night: say so once per visit.
@@ -489,10 +545,14 @@ func _follow_way(tone: Color) -> void:
 
 
 func _draw_way(tone: Color) -> void:
+	_hud.call("show_way", _flat_way(), tone)
+
+
+func _flat_way() -> PackedVector2Array:
 	var flat := PackedVector2Array()
 	for p in _way:
 		flat.append(Vector2(p.x, p.z))
-	_hud.call("show_way", flat, tone)
+	return flat
 
 
 func _away(target: Transform3D) -> float:

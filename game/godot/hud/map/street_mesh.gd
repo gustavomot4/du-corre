@@ -23,6 +23,7 @@ static func build(streets: Array, blocks: Array) -> ArrayMesh:
 		for street: Dictionary in streets:
 			if bool(street.get("main", false)) == main:
 				_street(tool, street, MAIN if main else SIDE)
+				_round_ends(tool, street, MAIN if main else SIDE)
 	return tool.commit()
 
 
@@ -92,11 +93,27 @@ static func build_bars(ends: PackedVector2Array, thick: float, longer: float) ->
 	return tool.commit()
 
 
-static func _disc(tool: SurfaceTool, center: Vector2, radius: float) -> void:
-	for i in 32:
-		var a := center + Vector2.from_angle(TAU * i / 32.0) * radius
-		var b := center + Vector2.from_angle(TAU * (i + 1) / 32.0) * radius
-		_quad(tool, [center, a, b, center], MAIN, false)
+static func _disc(
+	tool: SurfaceTool, center: Vector2, radius: float, color := MAIN, steps := 32
+) -> void:
+	for i in steps:
+		tool.set_color(color)
+		tool.set_uv(Vector2(0.5, 0.5))
+		tool.add_vertex(Vector3(center.x, center.y, 0))
+		# As soft at the rim as a street at its edges.
+		tool.set_uv(Vector2(0.0, 0.5))
+		for k: int in [i, i + 1]:
+			var at := center + Vector2.from_angle(TAU * k / steps) * radius
+			tool.add_vertex(Vector3(at.x, at.y, 0))
+
+
+# Streets meet end to end at an angle, which would leave a notch.
+static func _round_ends(tool: SurfaceTool, street: Dictionary, color: Color) -> void:
+	if bool(street.get("closed", false)):
+		return
+	var points: PackedVector2Array = street["points"]
+	for end: Vector2 in [points[0], points[-1]]:
+		_disc(tool, end, float(street["width"]) * 0.5, color, 10)
 
 
 static func _street(tool: SurfaceTool, street: Dictionary, color: Color) -> void:

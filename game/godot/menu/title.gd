@@ -161,9 +161,10 @@ func _set_driving(on: bool) -> void:
 	var career := _stage.get_node_or_null("Career")
 	if career != null:
 		career.set("driving", on)
-	var patrol := _stage.get_node_or_null("Patrol")
-	if patrol != null:
-		patrol.set("driving", on)
+	for part: String in ["Patrol", "CityMap"]:
+		var node := _stage.get_node_or_null(part)
+		if node != null:
+			node.set("driving", on)
 	_hud.process_mode = Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_DISABLED
 	var pause := _hud.get_node("PauseMenu")
 	pause.process_mode = Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_DISABLED

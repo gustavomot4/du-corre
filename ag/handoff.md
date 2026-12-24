@@ -2,15 +2,26 @@
 
 > Atualize ao fim de cada sessão. O próximo agente começa por aqui.
 
-## Estado atual (2026-12-23)
+## Estado atual (2026-12-24)
 
 - **Fases 1 a 6 prontas, com aprovação provisória do dono (D-091). Fase 7 em andamento.** O jogo tem carreira, garagem, polícia, trânsito, dano e uma cidade de 13 km²: Paulista, Augusta, Centro e Liberdade, com os bairros reduzidos (D-092). O [plano do mapa](../docs/mapa.md) mira cerca de 30 km². **Ordem do dono: primeiro melhorar a parte de upgrade do carro, só depois modelar outros carros (D-095).** O mapa gerado está no formato 8. Quem tiver um antigo precisa gerar de novo, com os extratos `paulista.osm` e `centro.osm`, e recompilar a ponte.
+- **Mapa da cidade:** M abre o mapa de tela cheia, com caminho e pontos do jogador (D-097). Precisa do `places.toml` do gerador. Um mapa sem esse arquivo abre, só que sem nomes de bairro, lugares nem áreas verdes.
 - **Trilha:** são gravações do dono, fora do Git (D-094). Em outra máquina, o jogo roda sem música até alguém rodar o [preparo](../tools/music/README.md) com a pasta dos originais. Só o violão dos músicos de rua é tocado por código (D-096).
 - **Repositório:** público no GitHub (D-025). Imagens de estudo dos carros em `art/cars/` ficam fora do git: são saída de script.
 - **Pasta:** `C:\Users\gusta\Desktop\game`, local, fora do OneDrive (D-024). Repositório git ligado a https://github.com/gustavomot4/du-corre (público, ramo `main`).
 - **Existe:** o cérebro (`docs/`), `AGENTS.md`, `.claude/CLAUDE.md`, `README.md`, `LICENSE` (GPL-3.0), `.gitignore`, o protótipo web do hatch em `art/cars/hatch-web/`, o jogo em `game/crates/` e `game/godot/`, a bancada em `tools/visual-bench/` e o laboratório em `art/lab/`.
 
 ## Última sessão
+
+- **Claude · Mapa da cidade, 24/12.** O dono sentiu falta de um mapa grande para olhar, marcar pontos e receber os pontos futuros do jogo.
+  - **O que entrou (D-097):** mapa de tela cheia em [city_map/](../game/godot/city_map/city_map.gd), com a cidade parada atrás. Bairros, ruas, metrô, parques, prédios conhecidos, polícia, encontro, corres e rachas. Caminho até qualquer rua, pontos de seis tipos guardados, legenda que liga e desliga cada tipo. Mouse, teclado e controle. O caminho aparece no mapa pequeno e como marca de luz na rua.
+  - **Ponto novo no jogo:** uma linha em [map_kinds.gd](../game/godot/hud/map/map_kinds.gd) e uma fonte em `CityMap.provide()`.
+  - **Teclas:** o câmbio manual passou de M para T. No controle nada mudou, e o direcional para cima abre o mapa.
+  - **Gerador:** [atlas.rs](../tools/osm-import/src/atlas.rs) grava `places.toml`. O formato do bloco segue no 8, e os outros arquivos saem idênticos.
+  - **Referências (D-042):** nenhum projeto do catálogo tem mapa de tela cheia com ponto do jogador. O desenho reaproveita a malha de ruas do HUD (`street_mesh.gd`) e o caminho do trânsito. Nenhum código copiado.
+  - **Testes:** os de Rust dos dois lados, os dezenove do Godot e as seis cenas da avenida. O novo, `tests/map.gd`, passou também no mapa completo. Os outros da cidade rodaram desta vez no mapa inventado. O `verify` segue reprovando só os dois pontos já conhecidos.
+  - **Limites:** o caminho segue as ruas do trânsito e não considera engarrafamento. Os bairros têm nome, sem fronteira desenhada. O controle foi testado por código, sem um controle físico. Nenhuma medição de desempenho (D-041).
+  - **Próximo passo:** o dono usar o mapa e dizer o que falta nele. Depois, planejar com ele a parte de upgrade do carro (D-095).
 
 - **Claude · Centro e Liberdade, lojas e marcas, trilha do dono, 23/12.** O dono pediu um mapa que não fique gigante, um mundo mais vivo, marcas no espírito do GTA e, por fim, trocou toda a trilha pelas músicas dele.
   - **Mapa reduzido (D-092):** [shrink.rs](../tools/osm-import/src/shrink.rs) encurta o caminho entre os lugares sem estreitar rua. O mapa foi de 9,4 para 13 km², com a borda fechada por obra e muro e paisagem atrás.

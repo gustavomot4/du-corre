@@ -16,6 +16,8 @@ A [carreira](career/city_career.gd) é o modo padrão, e a linha MODO da tela in
 
 **A polícia roda no trânsito.** Correr, derrapar ou furar farol deixa a viatura de olho, e o aviso aparece no canto da tela. Batida, contramão demorada ou pancada nela viram perseguição, em cinco níveis e com até dez viaturas. Parar com uma ao lado termina em multa, de no máximo metade do dinheiro. Sumir da vista por uns segundos termina em respeito. No modo livre a multa não cobra. Em AJUSTES, POLÍCIA tira todas de serviço. As cenas estão em [police](police/city_police.gd) e as regras em `dc-police`.
 
+**M abre o mapa da cidade.** Clique ou Enter traça o caminho até uma rua ou um lugar, em âmbar. O botão direito, P ou X guarda um ponto seu, de seis tipos. Q e E pulam entre os lugares, a roda aproxima e Espaço volta ao carro. Os pontos ficam em `user://points.json`. Um tipo novo é uma linha em [map_kinds.gd](hud/map/map_kinds.gd) e uma fonte em [city_map.gd](city_map/city_map.gd).
+
 **A luz segue a hora.** Na carreira, o céu anda depois de cada trabalho, da manhã até a noite. No modo livre, F1 troca o clima e F2 passa por cinco horários. Para abrir direto numa hora, acrescente `-- hour=17.5` ao comando da cidade.
 
 O [circuito de teste](tracks/circuit.tscn) tem 1,6 km e é montado em tempo de carga por [circuit_builder.gd](tracks/circuit_builder.gd) com a mesma geometria na malha visual e na colisão: reta principal com trechos de paralelepípedo (`dc_grip = 0.85`) e piso molhado (`0.60`), grampo de 15 m de raio, "S" em subida, crista a 15 m de altura e descida para uma curva inclinada a 8°, zebras elevadas, taludes e gramado com menos aderência (`0.55`), duas lombadas antes da chegada e um pátio asfaltado à esquerda da largada com slalom de oito cones ([cone.tscn](tracks/cone.tscn)) e rampa de salto. A [pista plana](tracks/test_track.tscn) de 3 km continua no projeto para as medições de aceleração, frenagem e curva contínua.
@@ -37,12 +39,13 @@ Sem ela, o carro abre com uma carroceria provisória de caixas e dirige igual, s
 | Esterçar | A e D (ou setas) | analógico esquerdo |
 | Freio de mão | Espaço | A |
 | Marcha acima e abaixo | E e Q | RB e LB |
-| Câmbio manual ou automático | M | X |
+| Câmbio manual ou automático | T | X |
 | Trocar a câmera: perto, média, longe, capô e dentro | C | Y |
 | Olhar em volta (volta sozinha ao soltar) | botão direito do mouse segurado | analógico direito |
 | Olhar para trás | B | clicar o analógico direito |
 | Endireitar o carro | R | Back |
 | Bipe, na carreira | Tab | direcional para baixo |
+| Mapa da cidade | M | direcional para cima |
 | Buzina | H | clicar o analógico esquerdo |
 | Farol alto e baixo | L | direcional para a esquerda |
 | Próxima música | N | direcional para a direita |
@@ -127,6 +130,7 @@ godot --headless --path godot --fixed-fps 120 --script res://tests/sidewalk.gd -
 ```powershell
 godot --headless --path godot --fixed-fps 120 --script res://tests/police.gd -- map=res://../../generated/world/toy
 godot --headless --path godot --fixed-fps 120 --script res://tests/meet.gd -- map=res://../../generated/world/toy
+godot --headless --path godot --fixed-fps 120 --script res://tests/map.gd -- map=res://../../generated/world/toy
 ```
 
 O primeiro teste carrega a extensão e o cubo. O segundo dirige o hatch na pista plana pela física real: confere que ele fica parado, faz 0 a 100 km/h, freia em linha reta e vira à esquerda sem capotar, e imprime as medidas. O terceiro entrega o circuito ao piloto automático do carro (`DcCar.follow_route`, em Rust) para completar uma volta inteira com relevo, curvas, pisos de aderência diferente e lombadas. O de HUD confere os visuais, o menu e o arquivo de ajustes. O da carroceria monta o Hatch 03, passa na lombada e confere que a roda não entra na lataria. O de efeitos derrapa no seco, no molhado e na grama e confere fumaça, marca, borrifo e poeira. O da garagem troca peças e mede a arrancada antes e depois. O da tela inicial começa a dirigir, vai à garagem e volta. O de dano bate, salva, recarrega e conserta. O da calçada derruba um objeto de cada tipo e para em um poste. O da polícia é multado, foge e encara uma viatura na contramão. Com `$env:DC_TRACE='1'` o `drive.gd` mostra a telemetria a cada meio segundo. Cada teste imprime uma linha `OK: ...` e sai com código 0. Antes dela, no `smoke.gd`, aparece de propósito a linha `ERROR: DcTestCube: step rejected: time step is negative`, porque o teste confere que um passo de tempo negativo é recusado.
