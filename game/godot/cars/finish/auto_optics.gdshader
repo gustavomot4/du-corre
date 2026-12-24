@@ -62,10 +62,11 @@ void fragment() {
 	float dead = panel.z < 0. ? (left ? broken.x : broken.y) : (left ? broken.z : broken.w);
 	if (dead > .5 && side > .28) {
 		// Lente estilhaçada: cacos em ângulos diferentes e buracos escuros.
-		vec2 shard = floor(vec2(panel.y * 71. + panel.x * 23., panel.x * 57. - panel.y * 31.));
+		vec2 lens = vec2(panel.y * 61. + panel.x * 23., panel.x * 47. - panel.y * 31.);
+		vec2 shard = floor(lens + .8 * sin(lens.yx * 1.7 + 2.) + .5 * sin(lens * 3.9));
 		float bit = fract(sin(dot(shard, vec2(12.99, 78.23))) * 43758.5);
 		glow = vec3(0.);
-		tint = mix(tint * (.35 + .9 * bit), vec3(.012), step(.5, bit));
+		tint = mix(tint * (.35 + .9 * bit), vec3(.012), step(.66, bit));
 		metal *= .4;
 		rough = .35 + .4 * bit;
 	}
