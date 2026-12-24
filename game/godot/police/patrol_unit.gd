@@ -18,6 +18,9 @@ const BEAT_HZ := 1.9
 const LENS_POWER := 9.0
 const LIGHT_POWER := 7.0
 const LIGHT_M := 17.0
+## Further than this from the camera its lights stop reaching the street, m. The
+## lenses go on shining.
+const LIGHTS_SEEN_M := 90.0
 ## Under this it only breathes, as on a patrol.
 const RESTING := 0.12
 const BEAM_POWER := 24.0
@@ -53,8 +56,9 @@ var _clock := 0.0
 var _backstage := Transform3D.IDENTITY
 
 
-## `strong` is the tactical one: more engine, and black instead of white.
-func build(world: Node3D, strong := false) -> void:
+## `strong` is the tactical one: more engine, and black instead of white. `model`
+## is the body already read, shared by all of them.
+func build(world: Node3D, strong := false, model: Node3D = null) -> void:
 	car = CAR.instantiate() as RigidBody3D
 	car.name = "PatrolCar"
 	car.set("player_controlled", false)
@@ -64,6 +68,7 @@ func build(world: Node3D, strong := false) -> void:
 	var cabin := car.get_node("Cabin")
 	car.remove_child(cabin)
 	cabin.free()
+	car.get_node("Body").set("model", model)
 	add_child(car)
 	world.call("strikes", car)
 	var garage := ClassDB.instantiate("DcGarage") as RefCounted
@@ -166,6 +171,7 @@ func _add_bar() -> void:
 		light.light_color = tint
 		light.light_volumetric_fog_energy = 1.6
 		light.light_specular = 1.4
+		_fade(light)
 		car.add_child(light)
 		_lights.append(light)
 
@@ -205,4 +211,11 @@ func _add_beam() -> void:
 	_beam.light_color = Color(1.0, 0.93, 0.82)
 	_beam.light_energy = BEAM_POWER
 	_beam.light_specular = 0.15
+	_fade(_beam)
 	car.add_child(_beam)
+
+
+func _fade(light: Light3D) -> void:
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = LIGHTS_SEEN_M
+	light.distance_fade_length = LIGHTS_SEEN_M * 0.25

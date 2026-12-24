@@ -4,6 +4,7 @@
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/damage.gd
 extends SceneTree
 
+const SaveFile := preload("res://shared/save_file.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
@@ -181,7 +182,10 @@ func _crash() -> void:
 
 # How far back the front end of the drawn body starts, m.
 func _nose(paint: MeshInstance3D) -> float:
-	return paint.mesh.get_aabb().position.z if paint != null else 0.0
+	if paint == null:
+		return 0.0
+	var bodywork: RefCounted = _car.get_node("Body").get("_bodywork")
+	return (bodywork.call("drawn_box", paint) as AABB).position.z
 
 
 func _report() -> Dictionary:
@@ -194,6 +198,7 @@ func _frames(count: int) -> void:
 
 
 func _forget() -> void:
+	SaveFile.flush()
 	for path: String in [CONFIG, CAREER, FILE]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 

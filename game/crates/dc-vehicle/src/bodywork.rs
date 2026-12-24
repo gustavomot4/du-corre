@@ -25,10 +25,20 @@ pub struct Panel {
     points: Vec<Vec3>,
     normals: Vec<Vec3>,
     indices: Vec<i32>,
-    /// By triangle: the loose thing it belongs to.
+    /// By corner: the loose thing it belongs to.
     loose: Vec<Option<usize>>,
+    coarse: Vec<Coarse>,
     low: Vec3,
     high: Vec3,
+}
+
+/// The same mesh with fewer triangles between the same points, for when it is
+/// far away.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Coarse {
+    /// How far its surface is from the whole one, m.
+    pub error_m: f32,
+    pub indices: Vec<i32>,
 }
 
 /// A `Panel` with the damage on it.
@@ -37,6 +47,7 @@ pub struct Shape {
     pub points: Vec<Vec3>,
     pub normals: Vec<Vec3>,
     pub indices: Vec<i32>,
+    pub coarse: Vec<Coarse>,
     /// Paint gone at each vertex, 0..=1.
     pub scars: Vec<f32>,
 }
@@ -44,10 +55,7 @@ pub struct Shape {
 impl Panel {
     /// `None` for a mesh whose indices point outside of it.
     pub fn new(points: Vec<Vec3>, normals: Vec<Vec3>, indices: Vec<i32>) -> Option<Self> {
-        let count = points.len();
-        let sound = |i: &i32| usize::try_from(*i).is_ok_and(|i| i < count);
-        if normals.len() != count || !indices.len().is_multiple_of(3) || !indices.iter().all(sound)
-        {
+        if normals.len() != points.len() || !are_triangles(&indices, points.len()) {
             return None;
         }
         let (low, high) = bounds(points.iter().copied());
@@ -57,9 +65,19 @@ impl Panel {
             normals,
             indices,
             loose,
+            coarse: Vec::new(),
             low,
             high,
         })
+    }
+
+    /// Adds the versions to show from far away, leaving out the unsound ones.
+    #[must_use]
+    pub fn with_coarse(mut self, coarse: Vec<Coarse>) -> Self {
+        let count = self.points.len();
+        self.coarse = coarse;
+        self.coarse.retain(|c| are_triangles(&c.indices, count));
+        self
     }
 
     /// Whether any of these changes reach this mesh.
@@ -95,20 +113,38 @@ impl Panel {
         let mut shape = Shape {
             points: self.points.clone(),
             normals: self.normals.clone(),
-            indices: Vec::with_capacity(self.indices.len()),
+            indices: Vec::new(),
+            coarse: Vec::new(),
             scars: vec![0.0; self.points.len()],
         };
         damage.bend(&mut shape.points, &mut shape.normals, &mut shape.scars);
-        for (triangle, part) in triangles(&self.indices).iter().zip(&self.loose) {
-            if keep(*part) {
-                shape.indices.extend(triangle);
-            }
-        }
+        let kept = |indices: &[i32]| -> Vec<i32> {
+            let all = triangles(indices).iter();
+            all.filter(|t| keep(self.loose[t[0] as usize]))
+                .flatten()
+                .copied()
+                .collect()
+        };
+        shape.indices = kept(&self.indices);
+        let coarse = self.coarse.iter().map(|c| Coarse {
+            error_m: c.error_m,
+            indices: kept(&c.indices),
+        });
+        // What came off can leave as few triangles in the whole one.
+        let whole = shape.indices.len();
+        shape.coarse = coarse
+            .filter(|c| !c.indices.is_empty() && c.indices.len() < whole)
+            .collect();
         shape
     }
 }
 
-/// Which loose thing each triangle is part of: everything joined together by
+fn are_triangles(indices: &[i32], corners: usize) -> bool {
+    let sound = |i: &i32| usize::try_from(*i).is_ok_and(|i| i < corners);
+    indices.len().is_multiple_of(3) && indices.iter().all(sound)
+}
+
+/// Which loose thing each corner is part of: everything joined together by
 /// shared corners that fits whole inside one of the boxes.
 fn find_loose(points: &[Vec3], indices: &[i32]) -> Vec<Option<usize>> {
     let mut welded: HashMap<[i32; 3], usize> = HashMap::new();
@@ -140,10 +176,8 @@ fn find_loose(points: &[Vec3], indices: &[i32]) -> Vec<Option<usize>> {
                 .position(|(from, to)| least(*low, *from) == *from && least(*high, *to) == *high)
         })
         .collect();
-    triangles(indices)
-        .iter()
-        .map(|t| owner[root(&mut parent, corner[t[0] as usize])])
-        .collect()
+    let part = |corner: &usize| owner[root(&mut parent, *corner)];
+    corner.iter().map(part).collect()
 }
 
 fn triangles(indices: &[i32]) -> &[[i32; 3]] {
@@ -208,6 +242,38 @@ mod tests {
             false,
         );
         assert_eq!(panel.shaped(&damage).indices, [4, 5, 6, 4, 6, 7]);
+    }
+
+    #[test]
+    fn what_came_off_is_gone_from_far_away_too() {
+        let coarse = |error_m, indices: &[i32]| Coarse {
+            error_m,
+            indices: indices.to_vec(),
+        };
+        let panel = panel().with_coarse(vec![
+            coarse(0.01, &[0, 1, 2, 4, 5, 6]),
+            coarse(0.1, &[0, 1, 2]),
+            coarse(0.2, &[0, 1, 99]),
+        ]);
+        let mut damage = Damage::default();
+        assert_eq!(panel.shaped(&damage).coarse.len(), 2, "one is unsound");
+        damage.take(
+            &Hit {
+                point: Vec3::new(0.85, 0.95, -0.6),
+                half: Vec3::ZERO,
+                push: Vec3::new(-1.0, 0.0, 0.0),
+                speed_mps: 4.0,
+                scrape_mps: 0.0,
+            },
+            false,
+        );
+        assert_eq!(panel.shaped(&damage).coarse, [coarse(0.01, &[4, 5, 6])]);
+        assert_eq!(panel.piece(1).coarse.len(), 2);
+        let same = panel.with_coarse(vec![coarse(0.01, &[4, 5, 6, 4, 6, 7])]);
+        assert!(
+            same.shaped(&damage).coarse.is_empty(),
+            "no fewer than it has"
+        );
     }
 
     #[test]

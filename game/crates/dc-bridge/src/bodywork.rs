@@ -6,27 +6,53 @@
 //! paint is whole, to show bare metal.
 //!
 //! Moving 40,000 vertices takes longer than a frame has to spare, so a thread
-//! does it and `draw` hands the finished meshes over a few at a time.
+//! does it, down to the bytes the graphics card takes, and `draw` hands the
+//! finished meshes over a few at a time. The mesh itself is only made again when
+//! something comes off it.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
-use dc_vehicle::{Damage, Panel, Shape};
+use dc_vehicle::{Coarse, Damage, Panel, Shape};
 use godot::classes::mesh::{ArrayType, PrimitiveType};
-use godot::classes::{ArrayMesh, Material, MeshInstance3D};
+use godot::classes::{ArrayMesh, Engine, Material, Mesh, MeshInstance3D, RenderingServer};
+use godot::obj::EngineBitfield;
 use godot::prelude::*;
 
 use crate::car::{DcCar, to_core, to_godot};
 
-/// Vertices handed over per frame, about 1.5 ms. The largest mesh alone may
-/// pass it.
-const VERTICES_PER_FRAME: usize = 9_000;
+/// Vertices handed over per frame by all the cars together, about 1 ms. The
+/// largest mesh alone may pass it.
+const VERTICES_PER_FRAME: usize = 30_000;
+/// The same for a mesh that has to be made again, which costs this much more.
+const MAKING_AGAIN: usize = 5;
+/// Bytes of a place, of a normal and of a colour in the engine's meshes.
+const POINT_BYTES: usize = 12;
+const NORMAL_BYTES: usize = 4;
+const COLOR_BYTES: usize = 4;
+/// On a mesh, what car_model.gd worked out for far away: `{error in m: indices}`,
+/// as `ArrayMesh` takes it but does not give back.
+const COARSE_META: &str = "coarse";
 
 struct Held {
     node: Gd<MeshInstance3D>,
     panel: Arc<Panel>,
     /// Still shows an older damage than `shown`.
     late: bool,
+    /// Triangle corners of the mesh as it is now, and the box around it.
+    drawn: usize,
+    around: Aabb,
+    /// The engine lays the mesh out the way `Bytes` does.
+    plain: bool,
+}
+
+/// A mesh from the thread, ready for the graphics card.
+struct Fresh {
+    shape: Shape,
+    /// Every place and then every normal.
+    corners: Vec<u8>,
+    colors: Vec<u8>,
 }
 
 #[derive(GodotClass)]
@@ -35,7 +61,7 @@ pub struct DcBodywork {
     held: Vec<Held>,
     shown: Damage,
     /// Meshes on their way from the thread, by position in `held`.
-    coming: Option<Receiver<(usize, Shape)>>,
+    coming: Option<Receiver<(usize, Fresh)>>,
 }
 
 #[godot_api]
@@ -57,6 +83,9 @@ impl DcBodywork {
             node,
             panel: Arc::new(panel),
             late,
+            drawn: 0,
+            around: Aabb::default(),
+            plain: false,
         };
         held.write(&whole);
         held.late = late;
@@ -90,12 +119,12 @@ impl DcBodywork {
         let Some(coming) = self.coming.as_ref() else {
             return false;
         };
-        let mut handed = 0;
-        while handed < VERTICES_PER_FRAME {
+        while spend(0) < VERTICES_PER_FRAME {
             match coming.try_recv() {
-                Ok((index, shape)) => {
-                    handed += shape.points.len();
-                    self.held[index].write(&shape);
+                Ok((index, fresh)) => {
+                    let count = fresh.shape.points.len();
+                    let again = self.held[index].update(&fresh);
+                    spend(if again { count * MAKING_AGAIN } else { count });
                 }
                 Err(TryRecvError::Empty) => return true,
                 Err(TryRecvError::Disconnected) => {
@@ -105,6 +134,13 @@ impl DcBodywork {
             }
         }
         true
+    }
+
+    /// The box around a mesh with its dents, which the mesh itself does not know.
+    #[func]
+    fn drawn_box(&self, node: Gd<MeshInstance3D>) -> Aabb {
+        let held = self.held.iter().find(|held| held.node == node);
+        held.map_or_else(Aabb::default, |held| held.around)
     }
 
     /// Something that can come off (`DcCar.damage_report` has the order), with
@@ -161,7 +197,10 @@ impl DcBodywork {
         self.coming = Some(coming);
         std::thread::spawn(move || {
             for (index, panel) in work {
-                if send.send((index, panel.shaped(&damage))).is_err() {
+                if send
+                    .send((index, Fresh::new(panel.shaped(&damage))))
+                    .is_err()
+                {
                     return;
                 }
             }
@@ -169,9 +208,110 @@ impl DcBodywork {
     }
 }
 
+/// Adds to what every car handed over in this frame, and returns the sum.
+fn spend(vertices: usize) -> usize {
+    static FRAME: AtomicU64 = AtomicU64::new(0);
+    static SPENT: AtomicUsize = AtomicUsize::new(0);
+    let now = Engine::singleton().get_process_frames();
+    if FRAME.swap(now, Ordering::Relaxed) != now {
+        SPENT.store(0, Ordering::Relaxed);
+    }
+    SPENT.fetch_add(vertices, Ordering::Relaxed) + vertices
+}
+
+impl Fresh {
+    fn new(shape: Shape) -> Self {
+        let count = shape.points.len();
+        let mut corners = Vec::with_capacity(count * (POINT_BYTES + NORMAL_BYTES));
+        for p in &shape.points {
+            for v in [p.x, p.y, p.z] {
+                corners.extend(v.to_le_bytes());
+            }
+        }
+        for n in &shape.normals {
+            for v in octahedral([n.x, n.y, n.z]) {
+                corners.extend(v.to_le_bytes());
+            }
+        }
+        let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0) as u8;
+        let paint = |scar: &f32| [byte(1.0 - scar), 255, 255, 255];
+        let colors = shape.scars.iter().flat_map(paint).collect();
+        Self {
+            shape,
+            corners,
+            colors,
+        }
+    }
+}
+
+fn around(shape: &Shape) -> Aabb {
+    let mut points = shape.points.iter().map(|p| to_godot(*p));
+    let first = points.next().unwrap_or_default();
+    let (low, high) = points.fold((first, first), |(low, high), p| {
+        (low.coord_min(p), high.coord_max(p))
+    });
+    Aabb::from_position_end(low, high)
+}
+
+/// A direction as two numbers, the way `Vector3.octahedron_encode` and the
+/// engine's shaders have it.
+fn octahedral([x, y, z]: [f32; 3]) -> [u16; 2] {
+    let sum = (x.abs() + y.abs() + z.abs()).max(f32::MIN_POSITIVE);
+    let (x, y, z) = (x / sum, y / sum, z / sum);
+    let sign = |v: f32| if v >= 0.0 { 1.0 } else { -1.0 };
+    let (u, v) = if z >= 0.0 {
+        (x, y)
+    } else {
+        ((1.0 - y.abs()) * sign(x), (1.0 - x.abs()) * sign(y))
+    };
+    [u, v].map(|c| ((c * 0.5 + 0.5) * 65_535.0).clamp(0.0, 65_535.0) as u16)
+}
+
+/// Whether the engine keeps the corners of this mesh the way `Fresh` writes them.
+fn is_plain(mesh: &Gd<ArrayMesh>) -> bool {
+    let count = mesh.surface_get_array_len(0);
+    let format = mesh.surface_get_format(0);
+    let server = RenderingServer::singleton();
+    let format = godot::classes::rendering_server::ArrayFormat::from_ord(format.ord());
+    let offset = |kind: ArrayType| {
+        let kind = kind.ord();
+        server.mesh_surface_get_format_offset(format, count, kind) as usize
+    };
+    server.mesh_surface_get_format_vertex_stride(format, count) as usize == POINT_BYTES
+        && server.mesh_surface_get_format_normal_tangent_stride(format, count) as usize
+            == NORMAL_BYTES
+        && server.mesh_surface_get_format_attribute_stride(format, count) as usize == COLOR_BYTES
+        && offset(ArrayType::NORMAL) == POINT_BYTES * count as usize
+        && offset(ArrayType::COLOR) == 0
+}
+
 impl Held {
+    /// Puts the dents on the mesh. True if it had to be made again.
+    fn update(&mut self, fresh: &Fresh) -> bool {
+        let same = self.plain && fresh.shape.indices.len() == self.drawn;
+        let mesh = same
+            .then(|| self.node.is_instance_valid().then(|| self.node.get_mesh()))
+            .flatten()
+            .flatten()
+            .and_then(|mesh| mesh.try_cast::<ArrayMesh>().ok());
+        let Some(mut mesh) = mesh else {
+            self.write(&fresh.shape);
+            return true;
+        };
+        self.late = false;
+        self.around = around(&fresh.shape);
+        let bytes = PackedByteArray::from(fresh.corners.as_slice());
+        mesh.surface_update_vertex_region(0, 0, &bytes);
+        let bytes = PackedByteArray::from(fresh.colors.as_slice());
+        mesh.surface_update_attribute_region(0, 0, &bytes);
+        false
+    }
+
     fn write(&mut self, shape: &Shape) {
         self.late = false;
+        self.drawn = shape.indices.len();
+        self.around = around(shape);
+        self.plain = false;
         if !self.node.is_instance_valid() {
             return;
         }
@@ -183,6 +323,7 @@ impl Held {
             return;
         }
         add_surface(&mut mesh, shape);
+        self.plain = is_plain(&mesh);
         self.node.set_mesh(&mesh);
         if let Some(material) = own {
             self.node.set_surface_override_material(0, &material);
@@ -208,6 +349,23 @@ fn read(node: &Gd<MeshInstance3D>) -> Option<Panel> {
         vectors(ArrayType::NORMAL)?,
         indices.to_vec(),
     )
+    .map(|panel| panel.with_coarse(coarse(&mesh)))
+}
+
+fn coarse(mesh: &Gd<Mesh>) -> Vec<Coarse> {
+    if !mesh.has_meta(COARSE_META) {
+        return Vec::new();
+    }
+    let Ok(steps) = mesh.get_meta(COARSE_META).try_to::<VarDictionary>() else {
+        return Vec::new();
+    };
+    let step = |(error, indices): (Variant, Variant)| {
+        Some(Coarse {
+            error_m: error.try_to::<f32>().ok()?,
+            indices: indices.try_to::<PackedInt32Array>().ok()?.to_vec(),
+        })
+    };
+    steps.iter_shared().filter_map(step).collect()
 }
 
 fn add_surface(mesh: &mut Gd<ArrayMesh>, shape: &Shape) {
@@ -227,5 +385,40 @@ fn add_surface(mesh: &mut Gd<ArrayMesh>, shape: &Shape) {
     put(ArrayType::COLOR, colors.to_variant());
     let indices = PackedInt32Array::from(shape.indices.as_slice());
     put(ArrayType::INDEX, indices.to_variant());
-    mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &arrays);
+    let mut coarse = VarDictionary::new();
+    for step in &shape.coarse {
+        coarse.set(
+            step.error_m,
+            &PackedInt32Array::from(step.indices.as_slice()),
+        );
+    }
+    mesh.add_surface_from_arrays_ex(PrimitiveType::TRIANGLES, &arrays)
+        .lods(&coarse)
+        .done();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_direction_comes_back_from_its_two_numbers() {
+        for direction in [
+            [0.0, 1.0, 0.0],
+            [0.6, 0.0, -0.8],
+            [-0.36, 0.48, -0.8],
+            [0.48, -0.6, 0.64],
+        ] {
+            // The way the engine's shaders read it.
+            let [u, v] = octahedral(direction).map(|c| f32::from(c) / 65_535.0 * 2.0 - 1.0);
+            let z = 1.0 - u.abs() - v.abs();
+            let under = (-z).max(0.0);
+            let back = |c: f32| c + if c >= 0.0 { -under } else { under };
+            let (x, y) = (back(u), back(v));
+            let long = (x * x + y * y + z * z).sqrt();
+            for (got, wanted) in [x, y, z].iter().zip(direction) {
+                assert!((got / long - wanted).abs() < 1e-3, "{got} {wanted}");
+            }
+        }
+    }
 }

@@ -10,6 +10,7 @@ signal booked(sentence: Dictionary)
 
 const Vao := preload("res://shared/ui/vao.gd")
 const Texts := preload("res://police/police_texts.gd")
+const CarModel := preload("res://cars/car_model.gd")
 const PatrolUnit := preload("res://police/patrol_unit.gd")
 const PoliceHint := preload("res://police/police_hint.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
@@ -92,14 +93,17 @@ func _exit_tree() -> void:
 
 ## Once the map and the traffic are there.
 func open(world: Node3D, traffic: Node3D) -> void:
+	var model := CarModel.read_model(CarModel.MODEL_PATHS)
 	for i in UNITS + STRONG_UNITS:
 		var unit := PatrolUnit.new()
 		unit.name = "Unit%d" % (i + 1)
 		add_child(unit)
 		var strong := i >= UNITS
-		unit.build(world, strong)
+		unit.build(world, strong, model)
 		_units[unit.car] = unit
 		_police.call("enlist", unit.car, strong)
+	if model != null:
+		model.free()
 	_police.call("watch", world, traffic, _car)
 	_rehearsal = REHEARSAL
 

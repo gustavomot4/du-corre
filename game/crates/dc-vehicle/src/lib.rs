@@ -14,7 +14,7 @@ pub mod spec;
 pub mod tire;
 pub mod vehicle;
 
-pub use bodywork::{Panel, Shape};
+pub use bodywork::{Coarse, Panel, Shape};
 pub use damage::{Damage, Handicap, Hit, Mark};
 pub use dc_core::frame;
 pub use driver::{Aim, Autopilot, AutopilotTuning, Driver, DriverView};

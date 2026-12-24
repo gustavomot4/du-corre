@@ -21,15 +21,19 @@ const PLATE_COLOR := Color("ebf2fb")
 ## In the order of `lost` in DcCar.damage_report: mirrors, then the plates.
 const LOOSE_PARTS := 4
 const LOOSE_PLATES := 2
+## On a mesh, its versions for far away: DcBodywork writes them back with dents.
+const COARSE := &"coarse"
 ## What comes off lies around this long, s.
 const DEBRIS_LIFE_S := 45.0
 
 ## Looked up in order: from game/godot, then from a project assembled in
 ## generated/<name>/project (tools/avenue-drive).
-@export var model_paths: PackedStringArray = [
+const MODEL_PATHS: PackedStringArray = [
 	"res://../../generated/lab/hatch-road.glb",
 	"res://../../lab/hatch-road.glb",
 ]
+
+@export var model_paths := MODEL_PATHS
 @export var color := Color("df4225")
 ## Headlights and tail lamps.
 @export var running_lights := false
@@ -202,8 +206,30 @@ static func read_model(paths: PackedStringArray) -> Node3D:
 		if document.append_from_file(full, state) != OK:
 			push_warning("CarModel: could not read %s" % full)
 			continue
-		return document.generate_scene(state) as Node3D
+		var fresh := document.generate_scene(state) as Node3D
+		_simplify(fresh)
+		return fresh
 	return null
+
+
+# Gives each mesh versions with fewer triangles, which the engine picks by how big
+# it is on the screen. A car has 90,000 and in a chase there are ten.
+static func _simplify(fresh: Node3D) -> void:
+	for node: MeshInstance3D in fresh.find_children("*", "MeshInstance3D", true, false):
+		if node.mesh.get_surface_count() != 1:
+			continue
+		var arrays := node.mesh.surface_get_arrays(0)
+		var maker := ImporterMesh.new()
+		maker.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		maker.generate_lods(60.0, 25.0, [])
+		var coarse := {}
+		for step in maker.get_surface_lod_count(0):
+			coarse[maker.get_surface_lod_size(0, step)] = maker.get_surface_lod_indices(0, step)
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], coarse)
+		mesh.surface_set_material(0, node.mesh.surface_get_material(0))
+		mesh.set_meta(COARSE, coarse)
+		node.mesh = mesh
 
 
 func _is_whole(fresh: Node3D) -> bool:
