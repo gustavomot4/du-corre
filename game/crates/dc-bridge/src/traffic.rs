@@ -121,6 +121,8 @@ struct Streets {
     afoot: Option<(People, Riders)>,
     sources: Vec<Source>,
     shown: Vec<Spot>,
+    /// Where the police keep a car.
+    posts: Vec<Spot>,
 }
 
 /// One car as it will be drawn.
@@ -521,6 +523,15 @@ impl DcTraffic {
                 let basis = Basis::looking_at(Vector3::new(hx, 0.0, hz));
                 Transform3D::new(basis, vector(spot.at))
             })
+            .collect()
+    }
+
+    /// Where the police keep a car standing, (x, z).
+    #[func]
+    fn police_posts(&self) -> PackedVector2Array {
+        let posts = self.streets.iter().flat_map(|s| &s.posts);
+        posts
+            .map(|post| Vector2::new(post.at[0], post.at[2]))
             .collect()
     }
 
@@ -1335,6 +1346,7 @@ fn read_streets(
         )),
         sources: life.sources,
         shown: life.shown,
+        posts: life.posts,
     })
 }
 

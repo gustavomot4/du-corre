@@ -190,8 +190,9 @@ impl DcCareer {
 
     /// Finds today's jobs for a car at `at` facing `heading`: `{cargo, from,
     /// about, kind, kg, pay_cents, tip_cents, deadline_s, length_m, pickup,
-    /// drop}`, the last two being names of streets. The list stays the same
-    /// until something is finished or the car goes somewhere else.
+    /// drop, at}`: `pickup` and `drop` are names of streets, `at` where the first
+    /// one is, (x, z). The list stays the same until something is finished or
+    /// the car goes somewhere else.
     #[func]
     fn deliveries(
         &mut self,
@@ -204,7 +205,7 @@ impl DcCareer {
     }
 
     /// Who races tonight: `{name, talk, stake_cents, length_m, again, street,
-    /// finish}`. Empty by daylight.
+    /// finish, at}`, with the start at `at`, (x, z). Empty by daylight.
     #[func]
     fn races(&mut self, world: Gd<DcWorld>, at: Vector3, heading: Vector3) -> Array<VarDictionary> {
         self.look_around(&world.bind(), at, heading);
@@ -758,6 +759,7 @@ fn describe_job(offer: &DeliveryOffer) -> VarDictionary {
         "length_m" => offer.trip.length_m,
         "pickup" => offer.trip.pickup.street.as_str(),
         "drop" => offer.trip.drop.street.as_str(),
+        "at" => flat(&offer.trip.pickup),
     }
 }
 
@@ -779,6 +781,7 @@ fn describe_race(offer: &RaceOffer) -> VarDictionary {
         "again" => offer.again,
         "street" => offer.course.start.street.as_str(),
         "finish" => offer.course.finish.street.as_str(),
+        "at" => flat(&offer.course.start),
     }
 }
 
@@ -799,6 +802,11 @@ fn place(stop: &Stop) -> Transform3D {
 fn pose(at: [f32; 3], heading: [f32; 2]) -> Transform3D {
     let yaw = (-heading[0]).atan2(-heading[1]);
     Transform3D::new(Basis::from_axis_angle(Vector3::UP, yaw), point(&at))
+}
+
+/// Where a stop is on a map.
+fn flat(stop: &Stop) -> Vector2 {
+    Vector2::new(stop.at[0], stop.at[2])
 }
 
 fn point(at: &[f32; 3]) -> Vector3 {

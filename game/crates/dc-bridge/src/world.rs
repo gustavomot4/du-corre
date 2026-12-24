@@ -10,8 +10,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use dc_world::{
-    BLANK, Block, BlockId, Bustle, Collider, Detail, LampMap, Loader, Manifest, Mesh, NameTable,
-    Prop, PropKind, Ring, Step, StreetClass, StreetGraph, Surface, lamps,
+    BLANK, BLOCK_SIZE_M, Block, BlockId, Bustle, Collider, Detail, LampMap, Loader, Manifest, Mesh,
+    NameTable, PlaceMap, Prop, PropKind, Ring, Step, StreetClass, StreetGraph, Surface, lamps,
 };
 use godot::classes::image::Format;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
@@ -109,6 +109,8 @@ pub struct DcWorld {
     bustle: Bustle,
     /// What the plates at the corners say.
     names: NameTable,
+    /// What the big map writes and draws besides the streets.
+    places: PlaceMap,
     ring: Ring,
     loader: Option<Loader>,
     held: BTreeMap<BlockId, Vec<Detail>>,
@@ -227,6 +229,18 @@ impl DcWorld {
                 match names {
                     Ok(names) => self.names = names,
                     Err(why) => godot_warn!("DcWorld: {why}"),
+                }
+                // A map of before the big map has none, and an invented one may not.
+                if folder.join("places.toml").exists() {
+                    let places = read("places.toml")
+                        .and_then(|b| String::from_utf8(b).map_err(|e| e.to_string()))
+                        .and_then(|t| {
+                            PlaceMap::from_toml(&t).map_err(|e| format!("places.toml: {e}"))
+                        });
+                    match places {
+                        Ok(places) => self.places = places,
+                        Err(why) => godot_warn!("DcWorld: {why}"),
+                    }
                 }
             }
             Err(why) => {
@@ -357,6 +371,79 @@ impl DcWorld {
         VarArray::new()
     }
 
+    /// The squares there is a map of, in world metres.
+    #[func]
+    fn map_squares(&self) -> Array<Rect2> {
+        self.ids
+            .iter()
+            .map(|id| {
+                let (x, z) = id.origin();
+                Rect2::new(Vector2::new(x, z), Vector2::splat(BLOCK_SIZE_M))
+            })
+            .collect()
+    }
+
+    /// Names to write on the big map: `{kind, name, at: Vector2}`, with the
+    /// kind as in `dc_world::PlaceKind::key`.
+    #[func]
+    fn map_places(&self) -> Array<VarDictionary> {
+        let places = self.places.places.iter();
+        places
+            .map(|p| {
+                vdict! {
+                    "kind" => p.kind.key(),
+                    "name" => p.name.as_str(),
+                    "at" => Vector2::new(p.at[0], p.at[1]),
+                }
+            })
+            .collect()
+    }
+
+    /// Parks, water and famous buildings, as triangles in world metres:
+    /// `{kind, corners: PackedVector2Array}`.
+    #[func]
+    fn map_outlines(&self) -> Array<VarDictionary> {
+        let metres = |[x, z]: &[i32; 2]| Vector2::new(*x as f32 * 0.1, *z as f32 * 0.1);
+        let outlines = self.places.outlines.iter();
+        outlines
+            .map(|o| {
+                let corners: PackedVector2Array = o.corners.iter().map(metres).collect();
+                vdict! { "kind" => o.kind.key(), "corners" => &corners }
+            })
+            .collect()
+    }
+
+    /// Where a map can write the names of the streets, the widest and longest
+    /// first: `{name, at: Vector2, along: Vector2, length, main}`.
+    #[func]
+    fn map_labels(&self) -> Array<VarDictionary> {
+        let labels = self.streets.labels().into_iter();
+        labels
+            .filter(|l| l.class < StreetClass::Service)
+            .map(|l| {
+                vdict! {
+                    "name" => l.name.as_str(),
+                    "at" => Vector2::new(l.at[0], l.at[1]),
+                    "along" => Vector2::new(l.along[0], l.along[1]),
+                    "length" => l.length_m,
+                    "main" => l.class <= StreetClass::Secondary,
+                }
+            })
+            .collect()
+    }
+
+    /// The drive from `at`, facing `heading`, to the street nearest to `to`
+    /// (x, z), respecting one-way streets. Empty when no street leads there.
+    #[func]
+    fn way_to(&self, at: Vector3, heading: Vector3, to: Vector2) -> PackedVector3Array {
+        self.streets
+            .reach([at.x, at.z], [heading.x, heading.z])
+            .and_then(|reach| reach.drive_near([to.x, to.y]))
+            .map_or_else(PackedVector3Array::new, |drive| {
+                drive.points.into_iter().map(vector).collect()
+            })
+    }
+
     /// Street lamps closer than `reach` to `position`: x, y, z of the light and
     /// w its colour: 0 white, 1 sodium, 2 and up the neon tubes.
     #[func]
@@ -375,6 +462,15 @@ impl DcWorld {
     fn street_at(&self, at: Vector2) -> GString {
         self.streets
             .street_at([at.x, at.y], NAME_REACH_M)
+            .map(GString::from)
+            .unwrap_or_default()
+    }
+
+    /// The same, for the nearest one up to `reach` metres away from its edge.
+    #[func]
+    fn street_near(&self, at: Vector2, reach: f32) -> GString {
+        self.streets
+            .street_at([at.x, at.y], reach)
             .map(GString::from)
             .unwrap_or_default()
     }

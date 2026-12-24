@@ -21,6 +21,7 @@ pub const CAMERA: &str = "dc_camera";
 pub const RESET: &str = "dc_reset";
 pub const PAUSE: &str = "dc_pause";
 pub const PAGER: &str = "dc_pager";
+pub const MAP: &str = "dc_map";
 pub const HORN: &str = "dc_horn";
 pub const HIGH_BEAM: &str = "dc_high_beam";
 pub const NEXT_SONG: &str = "dc_next_song";
@@ -44,7 +45,7 @@ enum Binding {
 
 pub fn ensure_actions() {
     use Binding::{Axis, Button, Key as K};
-    let table: [(&str, Vec<Binding>); 20] = [
+    let table: [(&str, Vec<Binding>); 21] = [
         (
             THROTTLE,
             vec![K(Key::W), K(Key::UP), Axis(JoyAxis::TRIGGER_RIGHT, 1.0)],
@@ -67,11 +68,12 @@ pub fn ensure_actions() {
             SHIFT_DOWN,
             vec![K(Key::Q), Button(JoyButton::LEFT_SHOULDER)],
         ),
-        (SHIFT_MODE, vec![K(Key::M), Button(JoyButton::X)]),
+        (SHIFT_MODE, vec![K(Key::T), Button(JoyButton::X)]),
         (CAMERA, vec![K(Key::C), Button(JoyButton::Y)]),
         (RESET, vec![K(Key::R), Button(JoyButton::BACK)]),
         (PAUSE, vec![K(Key::ESCAPE), Button(JoyButton::START)]),
         (PAGER, vec![K(Key::TAB), Button(JoyButton::DPAD_DOWN)]),
+        (MAP, vec![K(Key::M), Button(JoyButton::DPAD_UP)]),
         (HORN, vec![K(Key::H), Button(JoyButton::LEFT_STICK)]),
         (HIGH_BEAM, vec![K(Key::L), Button(JoyButton::DPAD_LEFT)]),
         (NEXT_SONG, vec![K(Key::N), Button(JoyButton::DPAD_RIGHT)]),
