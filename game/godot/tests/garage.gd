@@ -7,6 +7,7 @@ extends SceneTree
 const GARAGE := "res://garage/garage.tscn"
 const CIRCUIT := "res://tracks/circuit.tscn"
 const FILE := "user://garage_test.toml"
+const SaveFile := preload("res://shared/save_file.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const PartMeshes := preload("res://cars/part_meshes.gd")
 const LAUNCH_S := 9.0
@@ -152,6 +153,7 @@ func _frames(count: int) -> void:
 
 
 func _forget() -> void:
+	SaveFile.flush()
 	for path: String in [FILE, FILE + ".old"]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

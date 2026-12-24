@@ -5,6 +5,7 @@
 # The folder is as in tests/city.gd.
 extends SceneTree
 
+const SaveFile := preload("res://shared/save_file.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
@@ -244,6 +245,7 @@ func _expect(ok: bool, what: String) -> void:
 
 
 func _forget() -> void:
+	SaveFile.flush()
 	for path: String in [FILE, SETTINGS]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

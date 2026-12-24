@@ -5,6 +5,7 @@
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/title.gd
 extends SceneTree
 
+const SaveFile := preload("res://shared/save_file.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
@@ -86,6 +87,7 @@ func _expect(ok: bool, what: String) -> void:
 
 func _finish() -> void:
 	PlayerCareer.close()
+	SaveFile.flush()
 	for path: String in [SETTINGS, CAREER]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
