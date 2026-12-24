@@ -34,6 +34,8 @@ const COLOR_BYTES: usize = 4;
 /// On a mesh, what car_model.gd worked out for far away: `{error in m: indices}`,
 /// as `ArrayMesh` takes it but does not give back.
 const COARSE_META: &str = "coarse";
+/// The pieces of the generated car that are the shell itself; the others lie on it.
+const SHELL: [&str; 2] = ["pintura", "caixaRoda"];
 
 struct Held {
     node: Gd<MeshInstance3D>,
@@ -78,6 +80,12 @@ impl DcBodywork {
             return false;
         };
         let late = !self.shown.is_none();
+        let name = node.get_name().to_string();
+        let panel = if SHELL.contains(&name.as_str()) {
+            panel
+        } else {
+            panel.laid_over()
+        };
         let whole = panel.shaped(&Damage::default());
         let mut held = Held {
             node,

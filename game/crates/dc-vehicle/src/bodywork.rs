@@ -9,6 +9,11 @@ use crate::damage::{Damage, LOOSE_COUNT, Mark};
 
 /// Vertices closer than this are the same point of the body, m.
 const WELD_M: f32 = 1e-4;
+/// Glass, grille and lamps lie on the painted shell with corners of their own, so
+/// the folds of the shell would come through them. They go in this much less, as a
+/// share of the dent, and at most this much, m.
+const OVER_SHARE: f32 = 0.3;
+const OVER_MOST_M: f32 = 0.045;
 
 /// The box each loose thing fits in, in the order of `Damage::lost`: left
 /// mirror, right mirror, front plate, rear plate.
@@ -28,6 +33,8 @@ pub struct Panel {
     /// By corner: the loose thing it belongs to.
     loose: Vec<Option<usize>>,
     coarse: Vec<Coarse>,
+    /// Lies on the painted shell.
+    over: bool,
     low: Vec3,
     high: Vec3,
 }
@@ -66,6 +73,7 @@ impl Panel {
             indices,
             loose,
             coarse: Vec::new(),
+            over: false,
             low,
             high,
         })
@@ -77,6 +85,13 @@ impl Panel {
         let count = self.points.len();
         self.coarse = coarse;
         self.coarse.retain(|c| are_triangles(&c.indices, count));
+        self
+    }
+
+    /// For what is mounted on the painted shell, which must not come through it.
+    #[must_use]
+    pub fn laid_over(mut self) -> Self {
+        self.over = true;
         self
     }
 
@@ -118,6 +133,13 @@ impl Panel {
             scars: vec![0.0; self.points.len()],
         };
         damage.bend(&mut shape.points, &mut shape.normals, &mut shape.scars);
+        if self.over {
+            for (point, factory) in shape.points.iter_mut().zip(&self.points) {
+                let shift = *point - *factory;
+                let deep = shift.length().max(f32::MIN_POSITIVE);
+                *point = *point - shift * OVER_SHARE.min(OVER_MOST_M / deep);
+            }
+        }
         let kept = |indices: &[i32]| -> Vec<i32> {
             let all = triangles(indices).iter();
             all.filter(|t| keep(self.loose[t[0] as usize]))
@@ -242,6 +264,27 @@ mod tests {
             false,
         );
         assert_eq!(panel.shaped(&damage).indices, [4, 5, 6, 4, 6, 7]);
+    }
+
+    #[test]
+    fn glass_stays_over_the_dented_shell() {
+        let (shell, glass) = (panel(), panel().laid_over());
+        let mut damage = Damage::default();
+        damage.take(
+            &Hit {
+                point: Vec3::new(0.14, 0.84, -1.8),
+                half: Vec3::ZERO,
+                push: Vec3::new(0.0, 0.0, 1.0),
+                speed_mps: 9.0,
+                scrape_mps: 0.0,
+            },
+            false,
+        );
+        let (shell, glass) = (shell.shaped(&damage), glass.shaped(&damage));
+        for (below, above) in shell.points.iter().zip(&glass.points).skip(4) {
+            let gap = below.z - above.z;
+            assert!(gap > 0.01 && gap <= OVER_MOST_M + 1e-4, "{gap}");
+        }
     }
 
     #[test]

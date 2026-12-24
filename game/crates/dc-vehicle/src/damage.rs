@@ -30,8 +30,8 @@ const MOST_DENTS: usize = 40;
 
 /// Crumpled metal: folds about this far apart, m, and how high, as a share of
 /// the dent.
-const FOLD_M: f32 = 0.52;
-const FOLD_SHARE: f32 = 0.24;
+const FOLD_M: f32 = 0.46;
+const FOLD_SHARE: f32 = 0.36;
 /// A crushed nose or tail throws the panel above it up: how much, as a share of
 /// the depth, how far behind the dent, m, over what length, m, and from what
 /// height up, m.
@@ -493,14 +493,21 @@ fn reach_of(depth: f32) -> f32 {
     REACH_M + depth * REACH_PER_DEPTH
 }
 
-/// Folds of crumpled metal, about -1..=1: long waves that wander, with shorter
-/// ones across them. Kept wide, because the body has a vertex every 5 cm.
+/// Folds of crumpled metal, about -1..=1. Sheet steel does not wave: it breaks into
+/// flat faces that meet at sharp creases, so three sets of folds that wander cut each
+/// other. Kept wide, because the body has a vertex every 5 cm; auto_surface.gdshader
+/// draws the smaller ones.
 fn folds(p: Vec3) -> f32 {
-    const K: f32 = core::f32::consts::TAU / FOLD_M;
-    let wander = 0.9 * (p.x * 5.3 + p.y * 2.1).sin();
-    let long = ((p.y * 0.8 + p.z * 0.62 + p.x * 0.17) * K + wander).sin();
-    let across = ((p.x * 0.93 - p.y * 0.34 + p.z * 0.4) * K * 1.27 + wander * 1.4).sin();
-    0.6 * long + 0.4 * across
+    let wander = 0.15 * (p.x * 5.3 + p.y * 2.1).sin() + 0.08 * (p.z * 9.1 - p.y * 6.7).sin();
+    let long = crease((p.y * 0.8 + p.z * 0.62 + p.x * 0.17) / FOLD_M + wander);
+    let across = crease((p.x * 0.93 - p.y * 0.34 + p.z * 0.4) * 1.27 / FOLD_M + wander * 1.4);
+    let short = crease((p.x * 0.52 + p.y * 0.71 - p.z * 0.47) * 1.9 / FOLD_M - wander);
+    0.5 * long + 0.31 * across + 0.19 * short
+}
+
+/// A straight way up and a straight way down, -1..=1, once per unit.
+fn crease(at: f32) -> f32 {
+    4.0 * (at - (at + 0.5).floor()).abs() - 1.0
 }
 
 /// What is left of `v` past a box of this half size around the origin.
