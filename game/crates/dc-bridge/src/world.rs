@@ -7,12 +7,13 @@
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::Path;
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use dc_world::{
     BLANK, BLOCK_SIZE_M, Block, BlockId, Bustle, Collider, Detail, LampMap, Loader, Manifest, Mesh,
     NameTable, PlaceMap, Prop, PropKind, Ring, Roads, Step, StreetClass, StreetGraph, Surface,
-    lamps,
+    lamps, read_lamps,
 };
 use godot::classes::image::Format;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
@@ -117,10 +118,10 @@ pub struct DcWorld {
     held: BTreeMap<BlockId, Vec<Detail>>,
     standing: BTreeMap<(BlockId, Detail), Standing>,
     jobs: VecDeque<(BlockId, Detail, Job)>,
-    lamp_map: Option<LampMap>,
+    /// Being worked out since the map opened, until the materials get it.
+    lamp_map: Option<JoinHandle<LampMap>>,
     /// By block: where each street light hangs and whether it is sodium.
     lamps: BTreeMap<BlockId, Vec<(Vector3, u8)>>,
-    lamps_changed: bool,
     last_plan: Option<Vector3>,
     last_position: Option<Vector3>,
     velocity: Vector3,
@@ -142,9 +143,6 @@ impl INode3D for DcWorld {
         self.receive();
         let budget = Duration::from_secs_f64(self.budget_ms.max(0.1) / 1e3);
         while start.elapsed() < budget && self.run_job() {}
-        if self.jobs.is_empty() {
-            self.light_ground();
-        }
         self.worst_ms = self.worst_ms.max(start.elapsed().as_secs_f64() * 1e3);
     }
 
@@ -155,6 +153,9 @@ impl INode3D for DcWorld {
     fn exit_tree(&mut self) {
         // The readers live in this library; wait for them before it can go.
         self.loader = None;
+        if let Some(lamps) = self.lamp_map.take() {
+            let _ = lamps.join();
+        }
     }
 }
 
@@ -219,7 +220,8 @@ impl DcWorld {
             Ok((manifest, streets)) => {
                 self.ids = manifest.block_ids().collect();
                 self.beyond = manifest.beyond_ids().collect();
-                self.lamp_map = Some(LampMap::new(&self.ids));
+                let (from, ids) = (folder.to_owned(), self.ids.clone());
+                self.lamp_map = Some(std::thread::spawn(move || read_lamps(&from, &ids)));
                 self.manifest = Some(manifest);
                 self.bustle = Bustle::new(&streets);
                 self.streets = streets.into();
@@ -684,10 +686,9 @@ impl DcWorld {
             .collect()
     }
 
-    /// Both versions of a block carry its lamps; only the first to arrive goes
-    /// into the map.
+    /// Both versions of a block carry its lamps. One that comes back has the
+    /// broken ones mended.
     fn note_lamps(&mut self, block: &Block) {
-        let known = self.lamps.contains_key(&block.id);
         let corner = block.id.origin();
         let lamps: Vec<_> = block
             .props
@@ -695,23 +696,15 @@ impl DcWorld {
             .filter_map(|p| lamps::light_of(p, corner))
             .map(|(at, sodium)| (vector(at), sodium))
             .collect();
-        if lamps.is_empty() {
-            return;
+        if !lamps.is_empty() {
+            self.lamps.insert(block.id, lamps);
         }
-        // A block that comes back has its broken lamps mended.
-        if !known && let Some(map) = self.lamp_map.as_mut() {
-            map.add(block);
-            self.lamps_changed = true;
-        }
-        self.lamps.insert(block.id, lamps);
     }
 
-    /// Hands the lamp map to every material that asks for it.
+    /// Hands the lamp map to every material that asks for it, once: it has
+    /// millions of pixels, more than a frame can take.
     fn light_ground(&mut self) {
-        if !std::mem::take(&mut self.lamps_changed) {
-            return;
-        }
-        let Some(map) = &self.lamp_map else {
+        let Some(map) = self.lamp_map.take().and_then(|m| m.join().ok()) else {
             return;
         };
         let bytes = PackedByteArray::from(map.pixels.as_slice());

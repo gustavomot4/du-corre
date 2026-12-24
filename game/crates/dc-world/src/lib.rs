@@ -36,7 +36,7 @@ pub use codec::DecodeError;
 pub use labels::StreetLabel;
 pub use lamps::LampMap;
 pub use life::{Company, Gathering, Halt, LifeMap, Ride, Source, Spot, Tune, When};
-pub use loader::{LoadError, Loaded, Loader};
+pub use loader::{LoadError, Loaded, Loader, read_lamps};
 pub use manifest::{Kerbs, Manifest, ManifestError, Spawn};
 pub use names::{Face, NamePlates, NameTable};
 pub use places::{Outline, OutlineKind, Place, PlaceKind, PlaceMap};

@@ -8,6 +8,7 @@ use std::thread::JoinHandle;
 
 use crate::block::{Block, BlockId, Collider, Mesh};
 use crate::codec::DecodeError;
+use crate::lamps::LampMap;
 use crate::ring::Detail;
 
 /// Triangles in one piece to hit and in one to draw. The engine takes a piece
@@ -146,14 +147,31 @@ fn work(shared: &Shared, folder: &Path, send: &Sender<Loaded>) {
     }
 }
 
-fn read(folder: &Path, id: BlockId, detail: Detail) -> Result<Block, LoadError> {
+/// The light of every lamp in these blocks, on one map. It opens the simplified
+/// ones, which carry the same lamps in a twentieth of the bytes; one that cannot
+/// be read stays dark, and says why when its turn to be loaded comes.
+pub fn read_lamps(folder: &Path, blocks: &[BlockId]) -> LampMap {
+    let mut map = LampMap::new(blocks);
+    for id in blocks {
+        if let Ok(block) = open(folder, *id, Detail::Far) {
+            map.add(&block);
+        }
+    }
+    map
+}
+
+fn open(folder: &Path, id: BlockId, detail: Detail) -> Result<Block, LoadError> {
     let kind = match detail {
         Detail::Full => "blocks",
         Detail::Far => "far",
     };
     let path = folder.join(kind).join(format!("{}.dcb", id.name()));
     let bytes = std::fs::read(&path).map_err(|e| LoadError::Io(path.clone(), e))?;
-    let mut block = Block::decode(&bytes).map_err(|e| LoadError::Decode(path, e))?;
+    Block::decode(&bytes).map_err(|e| LoadError::Decode(path, e))
+}
+
+fn read(folder: &Path, id: BlockId, detail: Detail) -> Result<Block, LoadError> {
+    let mut block = open(folder, id, detail)?;
     block.colliders = block
         .colliders
         .iter()
@@ -265,7 +283,44 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::*;
-    use crate::block::Surface;
+    use crate::block::{Prop, PropKind, Surface};
+
+    #[test]
+    fn the_lamps_of_every_block_are_on_one_map() {
+        let folder = std::env::temp_dir().join(format!("dc-lamps-{}", std::process::id()));
+        let far = folder.join("far");
+        assert!(std::fs::create_dir_all(&far).is_ok());
+        let ids = [
+            BlockId { x: 0, z: 0 },
+            BlockId { x: 1, z: 0 },
+            BlockId { x: 2, z: 0 },
+        ];
+        // The last one has no file.
+        for id in &ids[..2] {
+            let block = Block {
+                id: *id,
+                meshes: Vec::new(),
+                colliders: Vec::new(),
+                props: vec![Prop {
+                    kind: PropKind::StreetLight,
+                    position: [100.0, 0.0, 100.0],
+                    yaw: 0.0,
+                    scale: 1.0,
+                    labels: crate::block::BLANK,
+                    phase: None,
+                }],
+            };
+            let path = far.join(format!("{}.dcb", id.name()));
+            assert!(std::fs::write(path, block.encode()).is_ok());
+        }
+        let map = read_lamps(&folder, &ids);
+        assert!(std::fs::remove_dir_all(&folder).is_ok());
+        let lit = |x: usize| {
+            let at = (98 * map.width + x) * 2;
+            map.pixels[at] > 0 || map.pixels[at + 1] > 0
+        };
+        assert_eq!([100, 356, 612].map(lit), [true, true, false]);
+    }
 
     /// A flat square of `side` × `side` cells of 1 m.
     fn floor(side: u32) -> Collider {
