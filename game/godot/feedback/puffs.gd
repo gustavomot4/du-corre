@@ -1,11 +1,25 @@
 # Makes the emitters of soft puffs: tyre smoke, spray, dust, steam. A kind is a
 # Dictionary: amount, life (s), size at birth and at the end (m), speed (m/s),
-# rise (m/s²), density, tint, wisps and damping; `way` and `spread` are optional.
+# rise (m/s²), density, tint, wisps and damping; `way` and `spread` are optional, and
+# so is `flat`, for what is a mist and never a cloud.
 extends RefCounted
 
 const PUFF := preload("res://feedback/puff.gdshader")
+const CLOUD := preload("res://feedback/cloud.gdshader")
+const VOLUME_SIDE := 48
 
 static var _noise: Texture2D
+static var _volume: Texture3D
+static var _stops := 0
+static var _skins: Array[WeakRef] = []
+
+
+## How many stops each ray makes inside a puff. 0 draws them flat.
+static func refine(stops: int) -> void:
+	_stops = stops
+	_skins = _skins.filter(func(skin: WeakRef) -> bool: return skin.get_ref() != null)
+	for skin in _skins:
+		_dress(skin.get_ref(), _stops)
 
 
 ## `count` emitters under `holder` that share one material, still off.
@@ -77,12 +91,43 @@ static func _curve(points: Array[Vector2]) -> CurveTexture:
 
 static func _skin(kind: Dictionary) -> ShaderMaterial:
 	var skin := ShaderMaterial.new()
-	skin.shader = PUFF
-	skin.set_shader_parameter("noise_map", _cloud())
+	if kind.get("flat", false):
+		_dress(skin, 0)
+	else:
+		_dress(skin, _stops)
+		_skins.append(weakref(skin))
 	skin.set_shader_parameter("tint", kind["tint"])
 	skin.set_shader_parameter("density", kind["density"])
 	skin.set_shader_parameter("wisps", kind["wisps"])
 	return skin
+
+
+static func _dress(skin: ShaderMaterial, stops: int) -> void:
+	skin.shader = PUFF if stops == 0 else CLOUD
+	if stops == 0:
+		skin.set_shader_parameter("noise_map", _cloud())
+	else:
+		skin.set_shader_parameter("volume_map", _lumps())
+		skin.set_shader_parameter("stops", stops)
+
+
+# The same for the puffs with a volume.
+static func _lumps() -> Texture3D:
+	if _volume != null:
+		return _volume
+	var source := FastNoiseLite.new()
+	source.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	source.seed = 23
+	source.frequency = 0.075
+	source.fractal_octaves = 3
+	var texture := NoiseTexture3D.new()
+	texture.noise = source
+	texture.width = VOLUME_SIDE
+	texture.height = VOLUME_SIDE
+	texture.depth = VOLUME_SIDE
+	texture.seamless = true
+	_volume = texture
+	return _volume
 
 
 # One cloud pattern for every puff in the game.

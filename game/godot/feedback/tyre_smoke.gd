@@ -38,6 +38,7 @@ const SPRAY := {
 	"tint": Color(0.78, 0.83, 0.90),
 	"wisps": 0.85,
 	"damping": 1.0,
+	"flat": true,
 }
 const DUST := {
 	"amount": 48,
