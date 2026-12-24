@@ -17,7 +17,7 @@ Todos vêm no Godot 4, de graça, no renderizador Forward+ (Vulkan no Windows e 
 | Queremos | Recurso |
 |---|---|
 | Sombras | Luz direcional com sombras em cascata: nítidas perto, suaves longe |
-| Luz dinâmica, dia e noite | Iluminação global em tempo real (SDFGI), que acompanha o sol em movimento. Lightmap pré-calculado não serve: não acompanha o horário |
+| Luz dinâmica, dia e noite | Sol e céu pela hora, com luz rebatida em espaço de tela (SSIL) nos níveis altos. A iluminação global (SDFGI) ficou de fora (D-099). Lightmap pré-calculado não serve: não acompanha o horário |
 | Asfalto molhado | Reflexo em espaço de tela (SSR) e um shader de piso com poças e umidade controlada pelo clima |
 | Farol, neon, letreiro | Brilho (glow) e luzes pontuais e de foco |
 | Garoa, chuva, neblina | Partículas na GPU e névoa volumétrica |
@@ -57,18 +57,32 @@ As distâncias de troca entram nos presets: no "baixo", as versões simples apar
 1. **Meta:** a máquina do dono (Ryzen 5 5500, RX 6600 8 GB, 16 GB) em 1080p a 60 fps, preset "alto", tudo ligado. São 16,6 ms por quadro para a CPU e para a GPU.
 2. **Orçamento por quadro**, como orçamento de dinheiro. Ponto de partida na CPU: física 4 ms, trânsito 2 ms, mapa 2 ms, preparo do desenho 5 ms, folga 3,6 ms. Na GPU, o orçamento por recurso sai das primeiras medições. Quem estoura a sua parte se ajusta.
 3. **Benchmark de pior caso, sempre igual:** um percurso fixo de câmera na Paulista à noite, com chuva e trânsito, rodado por comando, que grava o tempo de cada quadro (média e os 1% piores). Toda mudança de desempenho é medida nele. Entra já na fase 1, com o primeiro carro na pista, e cresce junto com o jogo.
-4. **Presets de qualidade** (baixo, médio, alto, ultra), cada opção com custo conhecido:
+4. **Níveis de qualidade**, cada um com custo conhecido, na seção abaixo.
 
-| Opção | Custo em | Baixo | Alto |
-|---|---|---|---|
-| Resolução de desenho e FSR | GPU | FSR ligado | nativa |
-| Sombras | GPU | uma cascata, curta | quatro cascatas |
-| Iluminação global (SDFGI) | GPU | desligada (luz ambiente simples) | ligada |
-| Reflexos (SSR) | GPU | desligado (reflexo de céu) | ligado |
-| Névoa volumétrica | GPU | desligada (névoa simples) | ligada |
-| Partículas de chuva | GPU | poucas | muitas |
-| Distância de visão | CPU e GPU | curta | longa |
-| Densidade de trânsito | CPU | baixa | alta |
+## Níveis do jogo (D-099)
+
+A linha GRÁFICOS de AJUSTES escolhe um dos quatro. A tabela que manda é `LEVELS`, em [graphics.gd](../game/godot/shared/graphics/graphics.gd).
+
+| O que muda | Leve | Normal | Alto | Máximo |
+|---|---|---|---|---|
+| Reflexo da rua na pintura | parado | aos poucos | aos poucos | ao vivo |
+| Reflexo no asfalto (SSR) | não | não | sim | sim, inteiro |
+| Luz rebatida (SSIL) | não | não | sim | sim |
+| Sombra de contato (SSAO) e neblina com volume | não | sim | sim | sim |
+| Sombra dos postes | não | não | até 24 m | até 48 m |
+| Vitrines que iluminam a calçada | 0 | 0 | 6 | 14 |
+| Sombra do trânsito e das pessoas | não | não | sim | sim |
+| Fumaça com volume | não | não | sim | sim, mais fina |
+| Pontos desenhados por lado da tela | 1 | 1 | 1 | 1,4 |
+| **Placa por quadro, noite com chuva** | 5,0 ms | 7,2 ms | 9,6 ms | 24,3 ms |
+| **Placa por quadro, tarde de sol** | não medido | 5,2 ms | 6,4 ms | 13,8 ms |
+
+Medido em 24/12 na RX 6600, em 1080p, com trechos curtos e uma janela por vez. Serve de guia, não é a bancada (D-041). O jogo anterior gastava 7,1 ms na mesma noite e 5,0 ms na mesma tarde. Em 60 quadros por segundo cabem 16,6 ms.
+
+O que aprendemos ao montar os níveis:
+- **SSR e SSIL saem listrados com MSAA.** Por isso o alto e o máximo usam SMAA, e o máximo desenha mais pontos que a tela tem.
+- **`light_angular_distance` no sol vaza luz para dentro da sombra dos prédios altos.** Fica em zero.
+- **Shader grande aparece preto ou quebrado enquanto a versão final compila.** A abertura espera a fila acabar ([shader_queue.gd](../game/godot/shared/graphics/shader_queue.gd)). Só demora na primeira vez.
 
 ## Requisito mínimo
 

@@ -13,6 +13,17 @@
 
 ## Última sessão
 
+- **Claude · Gráficos em quatro níveis, 24/12.** O dono pediu gráficos mais realistas, com o carro em destaque, e ver o melhor que dá em computador mais forte que o dele.
+  - **Níveis (D-099):** leve, normal, alto e máximo, no nó [graphics.gd](../game/godot/shared/graphics/graphics.gd). [O que cada um liga e quanto custa](../docs/graficos.md#níveis-do-jogo-d-099).
+  - **Carro:** pintura em camadas (verniz, pigmento e grão de alumínio) que reflete a rua por uma [sonda própria](../game/godot/cars/finish/car_mirror.gd). A sombra embaixo dele tinha sumido e voltou.
+  - **Amassado:** a malha dobra em vincos, a chapa ganha dobras compridas, e a tinta solta em lascas. Vidro, grade e farol afundam menos que a lataria, que por isso não fura mais o que está em cima.
+  - **Fumaça:** no alto e no máximo cada floco tem volume e faz sombra em si mesmo ([cloud.gdshader](../game/godot/feedback/cloud.gdshader)).
+  - **Luz:** sol mais forte e sombra mais escura de dia, sombra dos postes, vitrines que iluminam a calçada e asfalto molhado que espelha.
+  - **Referências (D-042):** o catálogo não tem pintura de carro, amassado nem fumaça de pneu. Dos projetos de lá, só a demo de nuvens volumétricas chega perto, e está só marcada para estudo. A fumaça percorre o volume com poucas paradas, técnica comum, em código próprio. O resto usa recursos do Godot 4.8. Nenhum código copiado.
+  - **Testes:** os de Rust, os dezenove do Godot, as seis cenas da avenida e a V08. Entraram provas dos quatro níveis em `city.gd`, da linha nova em `hud.gd`, da sombra em `car_model.gd` e do vidro sobre a lataria em `dc-vehicle`.
+  - **Limites:** no máximo, a RX 6600 passa de 16,6 ms por quadro à noite, então o indicado para ela é o alto. Trocar de nível no meio do jogo cobre a tela por alguns segundos na primeira vez. O interior visto pelo vidro, faíscas e cacos voando ficaram de fora. Nenhuma medição da bancada (D-041).
+  - **Próximo passo:** o dono ver o vídeo, escolher o nível e dizer o que ainda incomoda. Depois, planejar com ele a parte de upgrade do carro (D-095).
+
 - **Claude · Quedas de quadros, parede invisível, farol e resistência, 24/12.** O dono gravou um vídeo da parede invisível e reclamou de quedas nas perseguições, do farol alto piscando e do carro frágil.
   - **Parede invisível:** em descida longa, a regra de "caiu do mapa" devolvia o carro à rua, parado. Agora a altura de referência acompanha o carro enquanto há roda no chão. Conferido em 21 ruas.
   - **Quedas na perseguição:** a rota de cada viatura percorria a cidade inteira (até 23 ms em um passo), o mapa de luz dos postes era refeito a cada bloco (15 a 18 ms), o amassado refazia malhas e o salvamento segurava o quadro (até 266 ms). Tudo corrigido, com malha mais simples para carro longe e as dependências da ponte compiladas com otimização.
@@ -22,7 +33,6 @@
   - **Referências (D-042):** nenhuma do catálogo trata de rota de polícia ou de facho sobre malha gerada. Os níveis de detalhe saem do `ImporterMesh` do Godot. Nenhum código copiado.
   - **Testes:** os de Rust dos dois lados e os do Godot no mapa inventado, com fases novas em `city.gd` para o mapa que devolvia o carro e para o farol.
   - **Limites:** restam picos curtos da placa de vídeo, até em rua vazia, sem causa confirmada. A Avenida Brigadeiro não passa no `city.gd` do mapa completo porque a rota começa além da borda.
-  - **Próximo passo:** gráficos no nível mais alto, com vídeo ao lado do atual, a pedido do dono.
 
 - **Claude · Mapa da cidade, 24/12.** O dono sentiu falta de um mapa grande para olhar, marcar pontos e receber os pontos futuros do jogo.
   - **O que entrou (D-097):** mapa de tela cheia em [city_map/](../game/godot/city_map/city_map.gd), com a cidade parada atrás. Bairros, ruas, metrô, parques, prédios conhecidos, polícia, encontro, corres e rachas. Caminho até qualquer rua, pontos de seis tipos guardados, legenda que liga e desliga cada tipo. Mouse, teclado e controle. O caminho aparece no mapa pequeno e como marca de luz na rua.
