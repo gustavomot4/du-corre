@@ -5,7 +5,7 @@
 use std::time::Instant;
 
 use dc_career::{Career, Cargo, Dispatch, Period, Receipt, Rival, reais};
-use dc_world::StreetGraph;
+use dc_world::{Roads, StreetGraph};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut arguments = std::env::args().skip(1);
@@ -17,6 +17,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ];
     let graph = StreetGraph::decode(&std::fs::read(format!("{folder}/streets.bin"))?)
         .map_err(|e| e.to_string())?;
+    let graph = Roads::from(graph);
     let (cargos, rivals) = (Cargo::shipped()?, Rival::shipped()?);
     let start = Instant::now();
     let dispatch = Dispatch::new(&graph);

@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use dc_world::{Drive, Reach, Stop, StreetGraph};
+use dc_world::{Drive, Reach, Roads, Stop};
 
 use crate::career::Career;
 use crate::chance::pick;
@@ -124,7 +124,7 @@ pub struct Dispatch {
 }
 
 impl Dispatch {
-    pub fn new(graph: &StreetGraph) -> Self {
+    pub fn new(graph: &Roads) -> Self {
         Self {
             stops: graph.stops(),
         }
@@ -134,7 +134,7 @@ impl Dispatch {
     /// the shortest to the longest.
     pub fn deliveries(
         &self,
-        graph: &StreetGraph,
+        graph: &Roads,
         career: &Career,
         cargos: &[Cargo],
         from: [f32; 2],
@@ -184,7 +184,7 @@ impl Dispatch {
     #[allow(clippy::too_many_arguments)]
     pub fn races(
         &self,
-        graph: &StreetGraph,
+        graph: &Roads,
         career: &Career,
         rivals: &[Rival],
         from: [f32; 2],
@@ -226,7 +226,7 @@ impl Dispatch {
 
     /// The widest of a few ways out of a few places: avenues make better races
     /// than back streets.
-    fn course(&self, graph: &StreetGraph, starts: &[&Stop], keys: [u64; 2]) -> Option<Course> {
+    fn course(&self, graph: &Roads, starts: &[&Stop], keys: [u64; 2]) -> Option<Course> {
         let mut best: Option<Course> = None;
         for round in 0..3_u64 {
             let start = *starts.get(pick(&[21, keys[0], keys[1], round], starts.len()))?;
@@ -293,10 +293,10 @@ fn starts_straight(drive: &Drive) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dc_world::{Street, StreetClass};
+    use dc_world::{Street, StreetClass, StreetGraph};
 
     /// A grid of two-way streets, 120 m apart, with one avenue across it.
-    fn grid(size: u32) -> StreetGraph {
+    fn grid(size: u32) -> Roads {
         let node = |x: u32, z: u32| z * size + x;
         let mut streets = Vec::new();
         for z in 0..size {
@@ -337,7 +337,7 @@ mod tests {
                 }
             }
         }
-        StreetGraph { streets }
+        StreetGraph { streets }.into()
     }
 
     #[test]
@@ -406,7 +406,7 @@ mod tests {
 
     #[test]
     fn a_map_without_streets_offers_nothing() {
-        let graph = StreetGraph::default();
+        let graph = Roads::default();
         let dispatch = Dispatch::new(&graph);
         let career = Career::default();
         assert!(

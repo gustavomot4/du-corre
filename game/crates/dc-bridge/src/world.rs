@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 
 use dc_world::{
     BLANK, BLOCK_SIZE_M, Block, BlockId, Bustle, Collider, Detail, LampMap, Loader, Manifest, Mesh,
-    NameTable, PlaceMap, Prop, PropKind, Ring, Step, StreetClass, StreetGraph, Surface, lamps,
+    NameTable, PlaceMap, Prop, PropKind, Ring, Roads, Step, StreetClass, StreetGraph, Surface,
+    lamps,
 };
 use godot::classes::image::Format;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
@@ -104,7 +105,7 @@ pub struct DcWorld {
     manifest: Option<Manifest>,
     ids: Vec<BlockId>,
     beyond: Vec<BlockId>,
-    streets: StreetGraph,
+    streets: Roads,
     /// How much paper the posts of each street carry.
     bustle: Bustle,
     /// What the plates at the corners say.
@@ -221,7 +222,7 @@ impl DcWorld {
                 self.lamp_map = Some(LampMap::new(&self.ids));
                 self.manifest = Some(manifest);
                 self.bustle = Bustle::new(&streets);
-                self.streets = streets;
+                self.streets = streets.into();
                 self.loader = Some(Loader::new(folder, READERS));
                 // Without them the plates are only blue.
                 let names = read("names.bin")
@@ -521,7 +522,7 @@ impl DcWorld {
 }
 
 impl DcWorld {
-    pub fn graph(&self) -> &StreetGraph {
+    pub fn graph(&self) -> &Roads {
         &self.streets
     }
 

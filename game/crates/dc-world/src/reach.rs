@@ -5,6 +5,7 @@ use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
 use crate::path::{Leg, direction, flat_distance};
+use crate::roads::Roads;
 use crate::streets::{StreetClass, StreetGraph};
 
 type Point = [f32; 3];
@@ -57,7 +58,7 @@ type Arrival = (f32, Leg, Option<usize>);
 
 /// Every place that can be driven to from one start.
 pub struct Reach<'a> {
-    graph: &'a StreetGraph,
+    graph: &'a Roads,
     from: [f32; 2],
     /// The legs the drive can begin with, and what each costs extra.
     start: Vec<(Leg, f32)>,
@@ -65,100 +66,37 @@ pub struct Reach<'a> {
     best: Vec<(f32, Option<usize>)>,
 }
 
-impl StreetGraph {
+impl Roads {
     /// Works out the drives from `from` (x, z), respecting one-way streets.
     /// `heading` (x, z) is where the car faces. `None` without streets.
     ///
     /// From a one-way street that runs off the map, where nothing could be
     /// driven to, the drives begin on the nearest street with a way round.
     pub fn reach(&self, from: [f32; 2], heading: [f32; 2]) -> Option<Reach<'_>> {
-        let leaving = self.leaving();
-        let first = self.reach_along(self.nearest_street(from, None)?, from, heading, &leaving);
-        let reached = first.best.iter().filter(|b| b.0.is_finite()).count();
-        if reached * 2 >= self.legs().count() {
-            return Some(first);
-        }
-        let rounds = self.rounds(&leaving);
-        match self.nearest_street(from, Some(&rounds)) {
-            Some(street) => Some(self.reach_along(street, from, heading, &leaving)),
-            None => Some(first),
-        }
+        self.reach_within(from, heading, f32::INFINITY)
     }
 
-    /// The legs that leave from each node.
-    pub(crate) fn leaving(&self) -> Vec<Vec<usize>> {
-        let mut leaving: Vec<Vec<usize>> = Vec::new();
-        for leg in self.legs() {
-            let node = self.ends(leg).0 as usize;
-            if leaving.len() <= node {
-                leaving.resize(node + 1, Vec::new());
-            }
-            leaving[node].push(leg.index());
-        }
-        leaving
-    }
-
-    /// What can be driven right after a leg, and whether it means turning back,
-    /// which is for dead ends only.
-    pub(crate) fn after(&self, leg: Leg, leaving: &[Vec<usize>]) -> Vec<(usize, bool)> {
-        let node = self.ends(leg).1 as usize;
-        let onward = leaving.get(node).map_or(&[][..], Vec::as_slice);
-        let back = |index: usize| Leg::from_index(index).street == leg.street;
-        let dead_end = onward.iter().all(|&n| back(n));
-        onward
-            .iter()
-            .filter(|&&n| dead_end || !back(n))
-            .map(|&n| (n, back(n)))
-            .collect()
-    }
-
-    /// Which legs lead to the part of the map where one can drive from anywhere
-    /// to anywhere and back: from the others, one-way streets cut by the edge of
-    /// the map, there is no return. Indexed as `Leg::index`.
-    fn rounds(&self, leaving: &[Vec<usize>]) -> Vec<bool> {
-        let size = self.streets.len() * 2;
-        let mut onward = vec![Vec::new(); size];
-        let mut backward = vec![Vec::new(); size];
-        for leg in self.legs() {
-            for (next, _) in self.after(leg, leaving) {
-                onward[leg.index()].push(next);
-                backward[next].push(leg.index());
-            }
-        }
-        let flood = |from: usize, links: &[Vec<usize>]| {
-            let mut seen = vec![false; size];
-            let mut open = vec![from];
-            seen[from] = true;
-            while let Some(here) = open.pop() {
-                for &next in &links[here] {
-                    if !seen[next] {
-                        seen[next] = true;
-                        open.push(next);
-                    }
-                }
-            }
-            seen
+    /// The same, giving up on what is further than about `most_m` of driving:
+    /// around one car that is a small part of the city.
+    pub fn reach_within(
+        &self,
+        from: [f32; 2],
+        heading: [f32; 2],
+        most_m: f32,
+    ) -> Option<Reach<'_>> {
+        let nearest = self.nearest_street(from, false)?;
+        let both = [false, true].map(|backwards| Leg {
+            street: nearest,
+            backwards,
+        });
+        let street = if both.into_iter().any(|leg| self.leads_round(leg)) {
+            nearest
+        } else {
+            self.nearest_street(from, true).unwrap_or(nearest)
         };
-        let mut best = (0, vec![false; size]);
-        let mut known = vec![false; size];
-        for leg in self.legs() {
-            if known[leg.index()] {
-                continue;
-            }
-            let (there, back) = (flood(leg.index(), &onward), flood(leg.index(), &backward));
-            let both: Vec<bool> = there.iter().zip(&back).map(|(a, b)| *a && *b).collect();
-            for (known, both) in known.iter_mut().zip(&both) {
-                *known |= *both;
-            }
-            let count = both.iter().filter(|b| **b).count();
-            if count > best.0 {
-                best = (count, back);
-            }
-            if best.0 * 2 >= self.legs().count() {
-                break;
-            }
-        }
-        best.1
+        // Turns and junctions cost something on top of the way itself.
+        let most = most_m * 1.25 + TURN_ROUND_M;
+        Some(self.reach_along(street, from, heading, most))
     }
 
     fn reach_along(
@@ -166,7 +104,7 @@ impl StreetGraph {
         street: usize,
         from: [f32; 2],
         heading: [f32; 2],
-        leaving: &[Vec<usize>],
+        most: f32,
     ) -> Reach<'_> {
         let mut best = vec![(f32::INFINITY, None); self.streets.len() * 2];
         let mut queue = BinaryHeap::new();
@@ -186,14 +124,15 @@ impl StreetGraph {
         }
         while let Some(Reverse((cost, index))) = queue.pop() {
             let so_far = best[index].0;
+            if so_far > most {
+                break;
+            }
             if order(so_far) < cost {
                 continue;
             }
-            let here = Leg::from_index(index);
-            for (next, back) in self.after(here, leaving) {
-                let leg = Leg::from_index(next);
+            for &(next, back) in self.after(Leg::from_index(index)) {
                 let turn = if back { DEAD_END_M } else { JUNCTION_M };
-                let total = so_far + turn + length(&self.line(leg));
+                let total = so_far + turn + self.long_m(Leg::from_index(next).street);
                 if total < best[next].0 {
                     best[next] = (total, Some(index));
                     queue.push(Reverse((order(total), next)));
@@ -212,10 +151,10 @@ impl StreetGraph {
     /// a way to get there and another to leave.
     pub fn stops(&self) -> Vec<Stop> {
         let mut out = Vec::new();
-        let rounds = self.rounds(&self.leaving());
         // A handful of streets may have no way round at all.
-        let few = rounds.iter().filter(|r| **r).count() * 2 < self.legs().count();
-        for leg in self.legs().filter(|l| few || rounds[l.index()]) {
+        let round = self.legs().filter(|l| self.leads_round(*l)).count();
+        let few = round * 2 < self.legs().count();
+        for leg in self.legs().filter(|l| few || self.leads_round(*l)) {
             let street = &self.streets[leg.street];
             if street.name.is_empty()
                 || matches!(street.class, StreetClass::Trunk | StreetClass::Service)
@@ -279,14 +218,16 @@ impl StreetGraph {
         }
         cut(&points, 0.0, wanted)
     }
+}
 
+impl StreetGraph {
     /// Width a car going this way can use, past the parked ones, m.
     fn room(&self, leg: Leg) -> f32 {
         let [inner, kerb] = self.streets[leg.street].clear_room();
         kerb - inner
     }
 
-    fn legs(&self) -> impl Iterator<Item = Leg> + '_ {
+    pub(crate) fn legs(&self) -> impl Iterator<Item = Leg> + '_ {
         self.streets
             .iter()
             .enumerate()
@@ -309,22 +250,6 @@ impl StreetGraph {
             (street.start_node, street.end_node)
         }
     }
-
-    /// The street nearest to a point (x, z), among those with a marked leg.
-    pub(crate) fn nearest_street(&self, to: [f32; 2], among: Option<&[bool]>) -> Option<usize> {
-        let away = |street: usize| {
-            let points = &self.streets[street].points;
-            let (along, _) = project(points, to);
-            let (p, _) = at(points, along);
-            (p[0] - to[0]).hypot(p[2] - to[1])
-        };
-        (0..self.streets.len())
-            .filter(|&i| self.streets[i].points.len() > 1)
-            .filter(|&i| among.is_none_or(|a| a[i * 2] || a[i * 2 + 1]))
-            .map(|i| (away(i), i))
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|(_, i)| i)
-    }
 }
 
 impl Reach<'_> {
@@ -342,7 +267,7 @@ impl Reach<'_> {
 
     /// The drive to the street nearest to a point (x, z), from either side.
     pub fn drive_near(&self, to: [f32; 2]) -> Option<Drive> {
-        let street = self.graph.nearest_street(to, None)?;
+        let street = self.graph.nearest_street(to, false)?;
         let both = [false, true].map(|backwards| Leg { street, backwards });
         let (_, last, before) = both
             .into_iter()
@@ -578,7 +503,7 @@ mod tests {
     /// |            |
     /// 3 ---Sul---- 2
     /// ```
-    fn block() -> StreetGraph {
+    fn streets() -> StreetGraph {
         StreetGraph {
             streets: vec![
                 street("Norte", true, [0, 1], &[[0.0, 0.0], [200.0, 0.0]]),
@@ -589,7 +514,7 @@ mod tests {
         }
     }
 
-    fn drive(graph: &StreetGraph, from: [f32; 2], heading: [f32; 2], to: [f32; 2]) -> Vec<Point> {
+    fn drive(graph: &Roads, from: [f32; 2], heading: [f32; 2], to: [f32; 2]) -> Vec<Point> {
         graph
             .reach(from, heading)
             .and_then(|r| r.drive_near(to))
@@ -599,10 +524,11 @@ mod tests {
 
     #[test]
     fn a_street_that_leaves_the_map_is_no_trap() {
-        let mut graph = block();
+        let mut graph = streets();
         // From the south-east corner out of the map, one way only.
         let exit = [[200.0, 100.0], [600.0, 100.0]];
         graph.streets.push(street("Saida", true, [2, 7], &exit));
+        let graph = Roads::from(graph);
         assert!(graph.stops().iter().all(|s| s.street != "Saida"));
         // Out there, the drive starts from the nearest street with a way back.
         let way = drive(&graph, [500.0, 100.0], [1.0, 0.0], [100.0, 100.0]);
@@ -613,14 +539,14 @@ mod tests {
 
     #[test]
     fn a_place_ahead_on_the_same_street_is_a_straight_drive() {
-        let graph = block();
+        let graph = Roads::from(streets());
         let way = drive(&graph, [20.0, 0.0], [1.0, 0.0], [150.0, 0.0]);
         assert_eq!(way, vec![[20.0, 0.0, 0.0], [150.0, 0.0, 0.0]]);
     }
 
     #[test]
     fn a_place_behind_on_a_one_way_street_means_going_round() {
-        let graph = block();
+        let graph = Roads::from(streets());
         let way = drive(&graph, [150.0, 0.0], [1.0, 0.0], [20.0, 0.0]);
         assert_eq!(way.first(), Some(&[150.0, 0.0, 0.0]));
         assert_eq!(way.last(), Some(&[20.0, 0.0, 0.0]));
@@ -631,7 +557,7 @@ mod tests {
 
     #[test]
     fn two_way_streets_are_driven_on_the_right_and_from_either_end() {
-        let graph = block();
+        let graph = Roads::from(streets());
         let west = drive(&graph, [150.0, 100.0], [-1.0, 0.0], [50.0, 100.0]);
         assert_eq!(west, vec![[150.0, 0.0, 97.5], [50.0, 0.0, 97.5]]);
         // Facing west, somewhere to the east: the car turns round.
@@ -653,7 +579,7 @@ mod tests {
 
     #[test]
     fn corners_are_rounded_without_going_back() {
-        let graph = block();
+        let graph = Roads::from(streets());
         let way = drive(&graph, [100.0, 0.0], [1.0, 0.0], [200.0, 60.0]);
         // East, then right into the southbound lane, never past it.
         assert!(way.windows(2).all(|p| p[1][0] < 198.5 || p[1][2] < 8.0));
@@ -668,10 +594,11 @@ mod tests {
 
     #[test]
     fn driving_straight_on_after_a_stop_follows_the_street() {
-        let mut graph = block();
+        let mut graph = streets();
         graph
             .streets
             .push(street("Norte", true, [1, 7], &[[200.0, 0.0], [400.0, 0.0]]));
+        let graph = Roads::from(graph);
         let stops = graph.stops();
         let Some(stop) = stops.iter().find(|s| s.street == "Norte") else {
             panic!("no stop on Norte");
@@ -685,18 +612,19 @@ mod tests {
 
     #[test]
     fn a_place_no_street_leads_to_has_no_way() {
-        let mut graph = block();
+        let mut graph = streets();
         graph
             .streets
             .push(street("Ilha", true, [8, 9], &[[900.0, 0.0], [990.0, 0.0]]));
+        let graph = Roads::from(graph);
         let reach = graph.reach([20.0, 0.0], [1.0, 0.0]);
         assert_eq!(reach.and_then(|r| r.drive_near([950.0, 0.0])), None);
-        assert!(StreetGraph::default().reach([0.0; 2], [1.0, 0.0]).is_none());
+        assert!(Roads::default().reach([0.0; 2], [1.0, 0.0]).is_none());
     }
 
     #[test]
     fn stops_are_at_the_right_kerb_away_from_the_corners() {
-        let graph = block();
+        let graph = Roads::from(streets());
         let stops = graph.stops();
         let north: Vec<_> = stops.iter().filter(|s| s.street == "Norte").collect();
         assert_eq!(north.len(), 2);

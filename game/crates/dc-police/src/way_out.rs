@@ -2,9 +2,9 @@
 //! combing that no police car stands by.
 
 use dc_vehicle::frame::Vec3;
-use dc_world::{StreetClass, StreetGraph};
+use dc_world::{Roads, StreetClass, StreetGraph};
 
-use crate::posts::{Posts, way_to};
+use crate::posts::{Posts, way_from};
 
 /// How far beyond the circle a place may be, m.
 const BEYOND_M: (f32, f32) = (14.0, 80.0);
@@ -81,7 +81,7 @@ impl Cordon<'_> {
     /// The way for a player `at` heading `towards`, or none when already out.
     pub fn way_out(
         &self,
-        graph: &StreetGraph,
+        roads: &Roads,
         posts: &Posts,
         at: Vec3,
         towards: Vec3,
@@ -98,6 +98,8 @@ impl Cordon<'_> {
             .map(|p| (flat(p, at) + turning(at, p, towards) + self.danger(p), p))
             .collect();
         places.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let from = [at.x, at.z];
+        let reach = roads.reach_within(from, [towards.x, towards.z], LONGEST_M)?;
         // Neighbours lead the same way: spread the few tries out.
         let mut tried: Vec<Vec3> = Vec::new();
         let mut best: Option<(f32, Vec<Vec3>)> = None;
@@ -109,8 +111,7 @@ impl Cordon<'_> {
                 continue;
             }
             tried.push(place);
-            let from = [at.x, at.z];
-            let Some(way) = way_to(graph, from, [towards.x, towards.z], place, LONGEST_M) else {
+            let Some(way) = way_from(&reach, place, LONGEST_M) else {
                 continue;
             };
             let length: f32 = way.windows(2).map(|w| flat(w[0], w[1])).sum();
@@ -131,7 +132,7 @@ mod tests {
     use dc_world::Street;
 
     /// A cross of two streets, 800 m each way.
-    fn cross() -> StreetGraph {
+    fn cross() -> Roads {
         let arm = |end: [f32; 2], node: u32| Street {
             name: String::new(),
             class: StreetClass::Secondary,
@@ -141,14 +142,14 @@ mod tests {
             end_node: node,
             points: vec![[0.0; 3], [end[0], 0.0, end[1]]],
         };
-        StreetGraph {
+        Roads::from(StreetGraph {
             streets: vec![
                 arm([400.0, 0.0], 1),
                 arm([-400.0, 0.0], 2),
                 arm([0.0, 400.0], 3),
                 arm([0.0, -400.0], 4),
             ],
-        }
+        })
     }
 
     #[test]

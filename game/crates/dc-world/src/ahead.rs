@@ -6,7 +6,8 @@ use std::collections::BinaryHeap;
 
 use crate::path::Leg;
 use crate::reach::{at, length, project};
-use crate::streets::{StreetClass, StreetGraph};
+use crate::roads::Roads;
+use crate::streets::StreetClass;
 
 type Point = [f32; 3];
 
@@ -32,7 +33,7 @@ pub struct Chokepoint {
     pub turns_m: f32,
 }
 
-impl StreetGraph {
+impl Roads {
     /// Places between `reach.0` and `reach.1` metres of driving ahead of a car
     /// at `from` going towards `heading`, both (x, z).
     pub fn chokepoints(
@@ -41,7 +42,7 @@ impl StreetGraph {
         heading: [f32; 2],
         reach: (f32, f32),
     ) -> Vec<Chokepoint> {
-        let Some(street) = self.nearest_street(from, None) else {
+        let Some(street) = self.nearest_street(from, false) else {
             return Vec::new();
         };
         let (_, way) = project(&self.streets[street].points, from);
@@ -50,7 +51,6 @@ impl StreetGraph {
             street,
             backwards: way[0] * heading[0] + way[1] * heading[1] < 0.0,
         };
-        let leaving = self.leaving();
         let mut known = vec![f32::INFINITY; self.streets.len() * 2];
         // What is left of the first leg starts behind the car.
         let start = -project(&self.line(first), from).0;
@@ -66,13 +66,13 @@ impl StreetGraph {
             known[index] = away + turns;
             let leg = Leg::from_index(index);
             let line = self.line(leg);
-            let long = length(&line);
+            let long = self.long_m(leg.street);
             self.along_leg(leg, (away, turns), reach, &mut found);
             if away + long > reach.1 || long <= 0.0 {
                 continue;
             }
             let arriving = at(&line, long).1;
-            for (next, back) in self.after(leg, &leaving) {
+            for &(next, back) in self.after(leg) {
                 if back {
                     continue;
                 }
@@ -131,7 +131,7 @@ impl StreetGraph {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::streets::Street;
+    use crate::streets::{Street, StreetGraph};
 
     fn street(nodes: [u32; 2], points: [[f32; 2]; 2], one_way: bool) -> Street {
         Street {
@@ -146,14 +146,14 @@ mod tests {
     }
 
     /// West to east, with a street to the south halfway.
-    fn tee() -> StreetGraph {
-        StreetGraph {
+    fn tee() -> Roads {
+        Roads::from(StreetGraph {
             streets: vec![
                 street([1, 2], [[0.0, 0.0], [100.0, 0.0]], false),
                 street([2, 3], [[100.0, 0.0], [300.0, 0.0]], true),
                 street([2, 4], [[100.0, 0.0], [100.0, 200.0]], false),
             ],
-        }
+        })
     }
 
     #[test]

@@ -2,7 +2,7 @@
 //! that the player is not looking at.
 
 use dc_vehicle::frame::Vec3;
-use dc_world::{Street, StreetClass, StreetGraph};
+use dc_world::{Reach, Roads, Street, StreetClass, StreetGraph};
 
 /// Not so near that it pops up, and not beyond the solid ground, m.
 const NEAREST_M: f32 = 105.0;
@@ -103,8 +103,8 @@ impl Posts {
     }
 
     /// The way from a place to the player, unless it is a tour of the city.
-    pub fn way(graph: &StreetGraph, post: &Post, to: Vec3) -> Option<Vec<Vec3>> {
-        way_to(graph, [post.at.x, post.at.z], post.heading, to, DRIVE_M)
+    pub fn way(roads: &Roads, post: &Post, to: Vec3) -> Option<Vec<Vec3>> {
+        way_to(roads, [post.at.x, post.at.z], post.heading, to, DRIVE_M)
     }
 }
 
@@ -149,13 +149,22 @@ fn line_up(street: &Street, backwards: bool, out: &mut Vec<Post>) {
 
 /// Along the streets from `from`, facing `heading`, both (x, z), to near `to`.
 pub fn way_to(
-    graph: &StreetGraph,
+    roads: &Roads,
     from: [f32; 2],
     heading: [f32; 2],
     to: Vec3,
     longest_m: f32,
 ) -> Option<Vec<Vec3>> {
-    let drive = graph.reach(from, heading)?.drive_near([to.x, to.z])?;
+    way_from(
+        &roads.reach_within(from, heading, longest_m)?,
+        to,
+        longest_m,
+    )
+}
+
+/// The same for one of many places from the same start.
+pub(crate) fn way_from(reach: &Reach<'_>, to: Vec3, longest_m: f32) -> Option<Vec<Vec3>> {
+    let drive = reach.drive_near([to.x, to.z])?;
     (drive.length_m < longest_m).then(|| {
         drive
             .points
