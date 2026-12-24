@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
 use dc_world::{
-    BLOCK_SIZE_M, Block, BlockId, Company, LifeMap, Manifest, Prop, PropKind, Street, StreetGraph,
-    Surface, WalkMap,
+    BLOCK_SIZE_M, Block, BlockId, Company, LifeMap, Manifest, PlaceMap, Prop, PropKind, Street,
+    StreetGraph, Surface, WalkMap,
 };
 use dc_world::{Phase, Signal};
 use rayon::prelude::*;
@@ -510,6 +510,28 @@ fn on_foot(map: &WalkMap, probe: &Probe, report: &mut Report) {
     );
 }
 
+/// The big map has something to say, and only about places the player can see.
+fn marked(map: &PlaceMap, ids: &[BlockId], report: &mut Report) {
+    let inside = |at: [f32; 2]| ids.contains(&BlockId::containing(at[0], at[1]));
+    let (all, wrong): (Vec<_>, Vec<_>) = map
+        .places
+        .iter()
+        .partition(|p| !p.name.trim().is_empty() && inside(p.at));
+    for place in &wrong {
+        println!("     {:?} {:?} at {:?}", place.kind, place.name, place.at);
+    }
+    let open = map.outlines.iter().filter(|o| o.corners.len() % 3 != 0);
+    let open = open.count();
+    report.check(
+        !all.is_empty() && wrong.is_empty() && open == 0,
+        &format!(
+            "{} places on the big map: {} outside or nameless, {open} outlines with a broken triangle",
+            map.places.len(),
+            wrong.len()
+        ),
+    );
+}
+
 /// Those who stay stand on solid ground, and nobody inside a wall or on a road.
 fn staying(map: &LifeMap, probe: &Probe, report: &mut Report) {
     let (mut all, mut wrong) = (0, 0);
@@ -673,6 +695,13 @@ pub fn run(out: &Path) -> Result<()> {
     let bytes = std::fs::read(&path).map_err(ImportError::io(&path))?;
     let life = LifeMap::decode(&bytes).map_err(|source| ImportError::Decode { path, source })?;
     staying(&life, &probe, &mut report);
+    let path = out.join("places.toml");
+    let text = std::fs::read_to_string(&path).map_err(ImportError::io(&path))?;
+    marked(
+        &PlaceMap::from_toml(&text).map_err(ImportError::Places)?,
+        &ids,
+        &mut report,
+    );
     lights(&blocks, &mut report);
 
     let map = |p: P2| ids.contains(&BlockId::containing(p[0] as f32, p[1] as f32));

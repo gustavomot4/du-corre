@@ -5,12 +5,13 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use dc_world::{
-    Block, BlockId, Kerbs, LifeMap, Manifest, NameTable, PropKind, Shops, StreetGraph, Surface,
-    WalkMap,
+    Block, BlockId, Kerbs, LifeMap, Manifest, NameTable, PlaceMap, PropKind, Shops, StreetGraph,
+    Surface, WalkMap,
 };
 use rayon::prelude::*;
 
 use crate::adverts;
+use crate::atlas;
 use crate::border::{self, Border};
 use crate::buildings::{self, Buildings, Tally};
 use crate::decks::Decks;
@@ -48,6 +49,8 @@ pub struct World {
     pub life: LifeMap,
     /// What the plates at the corners say.
     pub names: NameTable,
+    /// Names and outlines for the big map.
+    pub places: PlaceMap,
     pub full: Vec<Block>,
     pub far: Vec<Block>,
     /// The blocks around the map, only as they look from afar.
@@ -291,6 +294,13 @@ fn assemble(
     border.warn(&terrain, &mut props);
     clock.lap("where the map ends");
     let walks = walks::build(&scene, &partition.road, &props, &life);
+    let places = atlas::build(&atlas::Scene {
+        osm,
+        region,
+        streets: &streets,
+        metro: &metro,
+        props: &props,
+    });
     clock.lap("walks");
 
     let blocks: Vec<_> = region.blocks().collect();
@@ -394,6 +404,7 @@ fn assemble(
         walks,
         life,
         names: set.names,
+        places,
         full,
         far,
         beyond,
@@ -460,6 +471,14 @@ pub fn files(world: &World) -> Result<Vec<(String, Vec<u8>)>> {
         ("walks.bin".to_owned(), world.walks.encode()),
         ("life.bin".to_owned(), world.life.encode()),
         ("names.bin".to_owned(), world.names.encode()),
+        (
+            "places.toml".to_owned(),
+            world
+                .places
+                .to_toml()
+                .map_err(ImportError::Places)?
+                .into_bytes(),
+        ),
     ];
     for (folder, blocks) in [
         ("blocks", &world.full),
@@ -559,6 +578,24 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
         })
         .collect();
     let _ = writeln!(s, "metro entrances: {}", doors.join(", "));
+    let shown: Vec<&str> = world
+        .places
+        .places
+        .iter()
+        .map(|p| p.name.as_str())
+        .collect();
+    let _ = writeln!(
+        s,
+        "on the big map: {} places, {} triangles of outlines: {}",
+        shown.len(),
+        world
+            .places
+            .outlines
+            .iter()
+            .map(|o| o.corners.len() / 3)
+            .sum::<usize>(),
+        shown.join(", ")
+    );
     let signs: Vec<String> = n
         .signs
         .iter()

@@ -9,8 +9,9 @@ use std::path::PathBuf;
 
 use dc_world::{
     BLANK, BLOCK_SIZE_M, Block, BlockId, Collider, Crossing, Face, Kerbs, LifeMap, Manifest, Mesh,
-    NamePlates, NameTable, Phase, Prop, PropKind, Source, Spawn, Spot, Street, StreetClass,
-    StreetGraph, Surface, Timing, Tune, Walk, WalkMap, When,
+    NamePlates, NameTable, Outline, OutlineKind, Phase, Place, PlaceKind, PlaceMap, Prop, PropKind,
+    Source, Spawn, Spot, Street, StreetClass, StreetGraph, Surface, Timing, Tune, Walk, WalkMap,
+    When,
 };
 
 const HALF_BLOCKS: i32 = 4;
@@ -364,6 +365,27 @@ fn life() -> LifeMap {
     }
 }
 
+/// What tests/map.gd looks for on the big map: one name of each kind and a park.
+fn places() -> PlaceMap {
+    let place = |kind, name: &str, at| Place {
+        kind,
+        name: name.to_owned(),
+        at,
+    };
+    PlaceMap {
+        places: vec![
+            place(PlaceKind::District, "Vila Teste", [-120.0, -120.0]),
+            place(PlaceKind::Landmark, "Torre da Prova", [130.0, 90.0]),
+            place(PlaceKind::Park, "Praça do Ensaio", [-60.0, 160.0]),
+            place(PlaceKind::Metro, "Estação Erro", [80.0, -60.0]),
+        ],
+        outlines: vec![Outline {
+            kind: OutlineKind::Green,
+            corners: vec![[-900, 1300], [-300, 1300], [-600, 1900]],
+        }],
+    }
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let folder: PathBuf = std::env::args()
         .nth(1)
@@ -383,6 +405,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     std::fs::write(folder.join("streets.bin"), streets().encode())?;
     std::fs::write(folder.join("walks.bin"), walks().encode())?;
     std::fs::write(folder.join("life.bin"), life().encode())?;
+    std::fs::write(folder.join("places.toml"), places().to_toml()?)?;
     let names = NameTable::new(NAMES.map(str::to_owned));
     std::fs::write(folder.join("names.bin"), names.encode())?;
     let start_z = HALF_BLOCKS as f32 * BLOCK_SIZE_M - 40.0;

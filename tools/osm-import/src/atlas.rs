@@ -1,0 +1,307 @@
+//! What the big map of the game shows besides the streets: names of districts,
+//! parks, stations and famous buildings, and the outlines worth drawing. It
+//! ends up in `places.toml` (`dc_world::places`).
+
+use std::collections::BTreeMap;
+
+use dc_world::{BlockId, Outline, OutlineKind, Place, PlaceKind, PlaceMap, PropKind, StreetGraph};
+
+use crate::geo::{P2, Region, add, dist, mul};
+use crate::kiosks::Entrance;
+use crate::osm::{Area, Osm};
+use crate::poly::{self, Shapes};
+
+/// Written over the streets, so they stand where there is room for them.
+const DISTRICTS: [(&str, P2); 15] = [
+    ("Paulista", [300.0, 330.0]),
+    ("Baixo Augusta", [330.0, -640.0]),
+    ("Consolação", [560.0, -1210.0]),
+    ("Higienópolis", [-420.0, -1080.0]),
+    ("Cerqueira César", [-1000.0, -330.0]),
+    ("Jardins", [-760.0, 660.0]),
+    ("Bixiga", [960.0, -520.0]),
+    ("Bela Vista", [980.0, 330.0]),
+    ("Paraíso", [1400.0, 1130.0]),
+    ("Liberdade", [2100.0, -440.0]),
+    ("Centro Velho", [2130.0, -1560.0]),
+    ("República", [1300.0, -1700.0]),
+    ("Santa Cecília", [700.0, -2060.0]),
+    ("Santa Ifigênia", [1780.0, -2260.0]),
+    ("Luz", [2180.0, -2520.0]),
+];
+
+/// Outlines of the survey by their number, negative for a relation, with the
+/// name people use. Whatever belongs to a company has the name it goes by in the
+/// game (docs/mapa.md).
+const NAMED: [(i64, PlaceKind, &str); 32] = [
+    (1_370_081_491, PlaceKind::Landmark, "Museu do Vão"),
+    (1_218_038_200, PlaceKind::Landmark, "Conjunto Nacional"),
+    (407_403_382, PlaceKind::Landmark, "Pirâmide da Indústria"),
+    (1_460_250_380, PlaceKind::Landmark, "Rádio e TV Garoa"),
+    (406_888_708, PlaceKind::Landmark, "Casarão Franco de Melo"),
+    (301_601_819, PlaceKind::Landmark, "Casa das Rosas"),
+    (316_590_804, PlaceKind::Landmark, "Igreja São Luís"),
+    (8_093_737, PlaceKind::Landmark, "Catedral da Sé"),
+    (46_927_931, PlaceKind::Landmark, "Theatro Municipal"),
+    (191_607_149, PlaceKind::Landmark, "Altino Arantes"),
+    (191_607_150, PlaceKind::Landmark, "Martinelli"),
+    (8_100_248, PlaceKind::Landmark, "Copan"),
+    (251_211_619, PlaceKind::Landmark, "Edifício Itália"),
+    (8_105_832, PlaceKind::Landmark, "Estação da Luz"),
+    (231_110_974, PlaceKind::Landmark, "Pinacoteca"),
+    (51_414_740, PlaceKind::Landmark, "Estação Júlio Prestes"),
+    (-4_602_996, PlaceKind::Landmark, "Mercadão"),
+    (-4_611_189, PlaceKind::Landmark, "Mosteiro de São Bento"),
+    (205_784_140, PlaceKind::Landmark, "Pátio do Colégio"),
+    (
+        48_661_210,
+        PlaceKind::Landmark,
+        "Biblioteca Mário de Andrade",
+    ),
+    (-7_398_292, PlaceKind::Park, "Parque Trianon"),
+    (72_317_303, PlaceKind::Park, "Parque Mário Covas"),
+    (-16_822_937, PlaceKind::Park, "Parque Augusta"),
+    (161_217_162, PlaceKind::Park, "Praça Roosevelt"),
+    (8_840_623, PlaceKind::Park, "Praça da República"),
+    (230_916_732, PlaceKind::Park, "Largo do Arouche"),
+    (8_843_657, PlaceKind::Park, "Parque Princesa Isabel"),
+    (231_110_975, PlaceKind::Park, "Parque da Luz"),
+    (48_511_928, PlaceKind::Park, "Vale do Anhangabaú"),
+    (75_488_634, PlaceKind::Park, "Praça da Sé"),
+    (237_212_801, PlaceKind::Park, "Praça da Liberdade"),
+    (101_534_723, PlaceKind::Park, "Praça do Ciclista"),
+];
+
+/// Streets that are a place by themselves.
+const STREETS: [(&str, &str); 2] = [
+    ("Elevado Presidente João Goulart", "Minhocão"),
+    ("Avenida Duque de Caxias", "Rua do Som"),
+];
+
+/// Patches smaller than this are not drawn, m².
+const SMALLEST_M2: f64 = 300.0;
+/// How far a drawn edge may be from the real one, m.
+const ROUGH_M: f64 = 1.2;
+
+pub struct Scene<'a> {
+    pub osm: &'a Osm,
+    pub region: Region,
+    pub streets: &'a StreetGraph,
+    pub metro: &'a [Entrance],
+    pub props: &'a BTreeMap<(i32, i32), Vec<dc_world::Prop>>,
+}
+
+pub fn build(scene: &Scene) -> PlaceMap {
+    let mut places: Vec<Place> = DISTRICTS
+        .iter()
+        .map(|(name, at)| place(PlaceKind::District, name, *at))
+        .collect();
+    let mut drawn: BTreeMap<OutlineKind, Shapes> = BTreeMap::new();
+    for area in &scene.osm.areas {
+        let named = NAMED.iter().find(|(id, ..)| *id == area.id);
+        let kind = match named {
+            Some((_, PlaceKind::Landmark, _)) => OutlineKind::Building,
+            Some(_) => OutlineKind::Green,
+            _ if area.tags.is("natural", "water") => OutlineKind::Water,
+            _ if is_green(area) => OutlineKind::Green,
+            _ => continue,
+        };
+        let shapes = poly::from_rings(&area.rings);
+        let Some(middle) = middle(&shapes) else {
+            continue;
+        };
+        if let Some((_, kind, name)) = named {
+            places.push(place(*kind, name, middle));
+        }
+        drawn.entry(kind).or_default().extend(shapes);
+    }
+    places.extend(STREETS.iter().filter_map(|(street, name)| {
+        Some(place(
+            PlaceKind::Landmark,
+            name,
+            half_way(scene.streets, street)?,
+        ))
+    }));
+    places.extend(gate(scene).map(|at| place(PlaceKind::Landmark, "Portal da Liberdade", at)));
+    places.extend(
+        stations(scene.metro)
+            .into_iter()
+            .map(|(name, at)| place(PlaceKind::Metro, &name, at)),
+    );
+    places.retain(|p| scene.region.holds(p.at.map(f64::from), 0.0));
+    places.sort_by(|a, b| a.kind.cmp(&b.kind).then_with(|| a.name.cmp(&b.name)));
+    places.dedup_by(|a, b| a.kind == b.kind && a.name == b.name);
+
+    let outlines = drawn
+        .into_iter()
+        .map(|(kind, shapes)| Outline {
+            kind,
+            corners: corners(&shapes, scene.region),
+        })
+        .filter(|o| !o.corners.is_empty())
+        .collect();
+    PlaceMap { places, outlines }
+}
+
+fn place(kind: PlaceKind, name: &str, at: P2) -> Place {
+    Place {
+        kind,
+        name: name.to_owned(),
+        // Half a metre is finer than any map shows.
+        at: at.map(|v| ((v * 2.0).round() / 2.0) as f32),
+    }
+}
+
+fn is_green(area: &Area) -> bool {
+    area.tags.is_any("leisure", &["park", "garden"]) || area.tags.is("natural", "wood")
+}
+
+/// The middle of the largest piece.
+fn middle(shapes: &Shapes) -> Option<P2> {
+    let largest = shapes
+        .iter()
+        .max_by(|a, b| poly::shape_area(a).total_cmp(&poly::shape_area(b)))?;
+    let bounds = poly::bounds(largest);
+    Some(mul(add(bounds.min, bounds.max), 0.5))
+}
+
+/// Triangles in decimetres, cut where the map ends.
+fn corners(shapes: &Shapes, region: Region) -> Vec<[i32; 2]> {
+    let shapes = poly::simplify(&poly::union(shapes), ROUGH_M);
+    let mut out = Vec::new();
+    for id in region.blocks() {
+        let block = poly::rect(&Region::one(id).rect());
+        for shape in poly::keep_larger_than(poly::intersect(&shapes, &block), SMALLEST_M2 / 16.0) {
+            poly::triangulate(&shape, |triangle| {
+                let rounded = triangle.map(|p| poly::p2(p).map(|v| (v * 10.0).round() as i32));
+                let [a, b, c] = rounded;
+                if a != b && b != c && c != a {
+                    out.extend(rounded);
+                }
+            });
+        }
+    }
+    out
+}
+
+/// A spot on the street, in the middle of its stretches.
+fn half_way(streets: &StreetGraph, name: &str) -> Option<P2> {
+    let points: Vec<P2> = streets
+        .streets
+        .iter()
+        .filter(|s| s.name == name)
+        .flat_map(|s| &s.points)
+        .map(|p| [f64::from(p[0]), f64::from(p[2])])
+        .collect();
+    let sum = points.iter().fold([0.0; 2], |sum, p| add(sum, *p));
+    let mean = mul(sum, 1.0 / points.len().max(1) as f64);
+    points
+        .into_iter()
+        .min_by(|a, b| dist(*a, mean).total_cmp(&dist(*b, mean)))
+}
+
+fn gate(scene: &Scene) -> Option<P2> {
+    scene.props.iter().find_map(|((x, z), props)| {
+        let gate = props.iter().find(|p| p.kind == PropKind::Gate)?;
+        let (left, top) = BlockId { x: *x, z: *z }.origin();
+        Some([
+            f64::from(left + gate.position[0]),
+            f64::from(top + gate.position[2]),
+        ])
+    })
+}
+
+/// One place for each station, in the middle of its entrances.
+fn stations(entrances: &[Entrance]) -> BTreeMap<String, P2> {
+    let mut found: BTreeMap<String, Vec<P2>> = BTreeMap::new();
+    for entrance in entrances {
+        found
+            .entry(entrance.station.clone())
+            .or_default()
+            .push(entrance.at);
+    }
+    found
+        .into_iter()
+        .map(|(name, at)| {
+            let sum = at.iter().fold([0.0; 2], |sum, p| add(sum, *p));
+            (name, mul(sum, 1.0 / at.len() as f64))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::geo::Projection;
+
+    fn square(id: i64, first: i64, x: f64, size: f64, tags: &str) -> String {
+        let corners = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+        let projection = Projection::new(0.0, 0.0);
+        let mut out = String::new();
+        for (i, [u, v]) in corners.into_iter().enumerate() {
+            let (lat, lon) = projection.to_geographic([x + u * size, 20.0 + v * size]);
+            out += &format!(
+                r#"<node id="{}" lat="{lat}" lon="{lon}"/>"#,
+                first + i as i64
+            );
+        }
+        out += &format!(r#"<way id="{id}">"#);
+        for i in [0, 1, 2, 3, 0] {
+            out += &format!(r#"<nd ref="{}"/>"#, first + i);
+        }
+        out + tags + "</way>"
+    }
+
+    #[test]
+    fn names_what_is_known_and_only_draws_the_rest() {
+        let park = r#"<tag k="leisure" v="park"/>"#;
+        let xml = format!(
+            r#"<osm>{}{}{}{}</osm>"#,
+            square(8_840_623, 10, 20.0, 60.0, park),
+            square(5, 20, 100.0, 40.0, park),
+            square(8_100_248, 30, 160.0, 30.0, r#"<tag k="building" v="yes"/>"#),
+            square(6, 40, 200.0, 30.0, r#"<tag k="building" v="yes"/>"#),
+        );
+        let Ok(osm) = Osm::parse(&xml, Projection::new(0.0, 0.0)) else {
+            panic!("the survey should be readable");
+        };
+        let entrance = |x: f64| Entrance {
+            station: "Sé".to_owned(),
+            at: [x, 100.0],
+            stairs: true,
+        };
+        let map = build(&Scene {
+            osm: &osm,
+            region: Region::new(0, 0, 0, 0),
+            streets: &StreetGraph::default(),
+            metro: &[entrance(40.0), entrance(60.0)],
+            props: &BTreeMap::new(),
+        });
+        let told: Vec<_> = map
+            .places
+            .iter()
+            .map(|p| (p.kind, p.name.as_str(), p.at))
+            .collect();
+        assert_eq!(
+            told,
+            [
+                (PlaceKind::Landmark, "Copan", [175.0, 35.0]),
+                (PlaceKind::Park, "Praça da República", [50.0, 50.0]),
+                (PlaceKind::Metro, "Sé", [50.0, 100.0]),
+            ]
+        );
+        let area = |kind: OutlineKind| -> f64 {
+            let outlines = map.outlines.iter().filter(|o| o.kind == kind);
+            let twice: i64 = outlines
+                .flat_map(|o| o.corners.as_chunks::<3>().0)
+                .map(|[a, b, c]| {
+                    i64::from(b[0] - a[0]) * i64::from(c[1] - a[1])
+                        - i64::from(b[1] - a[1]) * i64::from(c[0] - a[0])
+                })
+                .sum();
+            twice as f64 / 200.0
+        };
+        assert!((area(OutlineKind::Green) - 5200.0).abs() < 30.0);
+        assert!((area(OutlineKind::Building) - 900.0).abs() < 10.0);
+    }
+}

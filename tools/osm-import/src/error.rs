@@ -24,6 +24,8 @@ pub enum ImportError {
     },
     #[error(transparent)]
     Manifest(#[from] dc_world::ManifestError),
+    #[error("places.toml: {0}")]
+    Places(String),
     #[error("image: {0}")]
     Png(#[from] png::EncodingError),
     #[error("no street called {0:?} in the map; cannot place a spawn on it")]

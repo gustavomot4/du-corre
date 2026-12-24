@@ -1,6 +1,7 @@
 //! `osm-import`: OpenStreetMap and an elevation model in, map blocks out.
 
 mod adverts;
+mod atlas;
 mod border;
 mod build;
 mod buildings;

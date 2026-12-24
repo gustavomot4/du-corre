@@ -49,6 +49,7 @@ A consulta acima foi reconstruída a partir do conteúdo do extrato em uso e ain
 | `streets.bin` | grafo das ruas: nome, classe, largura, mão e pontos com altura |
 | `walks.bin` | linhas por onde as pessoas andam, nas calçadas e nos parques, e as travessias |
 | `names.bin` | o que está escrito nas placas de rua |
+| `places.toml` | o que o mapa grande mostra: bairros, lugares conhecidos, metrô, parques e os contornos de verde, água e prédios famosos |
 | `life.bin` | quem fica parado e fazendo o quê, bicicletas, postos da polícia, carros do encontro e fontes de som |
 | `blocks/<x>_<z>.dcb` | bloco completo: malhas, colisores e objetos |
 | `far/<x>_<z>.dcb` | bloco distante: chão e prédios simplificados, sem colisor, com os postes e semáforos do completo |
