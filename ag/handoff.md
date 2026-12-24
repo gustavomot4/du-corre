@@ -18,10 +18,11 @@
   - **Carro:** pintura em camadas (verniz, pigmento e grão de alumínio) que reflete a rua por uma [sonda própria](../game/godot/cars/finish/car_mirror.gd). A sombra embaixo dele tinha sumido e voltou.
   - **Amassado:** a malha dobra em vincos, a chapa ganha dobras compridas, e a tinta solta em lascas. Vidro, grade e farol afundam menos que a lataria, que por isso não fura mais o que está em cima.
   - **Fumaça:** no alto e no máximo cada floco tem volume e faz sombra em si mesmo ([cloud.gdshader](../game/godot/feedback/cloud.gdshader)).
+  - **Corrigido no caminho:** o farol de quem parava atrás atravessava o carro do jogador e estourava o chão, e a fumaça era desenhada por baixo das marcas de pneu.
   - **Luz:** sol mais forte e sombra mais escura de dia, sombra dos postes, vitrines que iluminam a calçada e asfalto molhado que espelha.
   - **Referências (D-042):** o catálogo não tem pintura de carro, amassado nem fumaça de pneu. Dos projetos de lá, só a demo de nuvens volumétricas chega perto, e está só marcada para estudo. A fumaça percorre o volume com poucas paradas, técnica comum, em código próprio. O resto usa recursos do Godot 4.8. Nenhum código copiado.
   - **Testes:** os de Rust, os dezenove do Godot, as seis cenas da avenida e a V08. Entraram provas dos quatro níveis em `city.gd`, da linha nova em `hud.gd`, da sombra em `car_model.gd` e do vidro sobre a lataria em `dc-vehicle`.
-  - **Limites:** no máximo, a RX 6600 passa de 16,6 ms por quadro à noite, então o indicado para ela é o alto. Trocar de nível no meio do jogo cobre a tela por alguns segundos na primeira vez. O interior visto pelo vidro, faíscas e cacos voando ficaram de fora. Nenhuma medição da bancada (D-041).
+  - **Limites:** no máximo, a RX 6600 passa de 16,6 ms por quadro à noite, então o indicado para ela é o alto. Trocar de nível no meio do jogo cobre a tela por alguns segundos na primeira vez. Na primeira volta de cada nível, um prédio distante ainda pode aparecer preto por instantes, até a placa de vídeo preparar aquela combinação. O interior visto pelo vidro, faíscas e cacos voando ficaram de fora. Nenhuma medição da bancada (D-041).
   - **Próximo passo:** o dono ver o vídeo, escolher o nível e dizer o que ainda incomoda. Depois, planejar com ele a parte de upgrade do carro (D-095).
 
 - **Claude · Quedas de quadros, parede invisível, farol e resistência, 24/12.** O dono gravou um vídeo da parede invisível e reclamou de quedas nas perseguições, do farol alto piscando e do carro frágil.
