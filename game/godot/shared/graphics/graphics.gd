@@ -1,0 +1,193 @@
+# How much work the picture gets: what each level of GRÁFICOS turns on, in any scene
+# that has this node. The scene says where its environment, its sun and the player's
+# car are; whoever draws something of its own by level listens to `applied`.
+extends Node
+
+## `look` is one of LEVELS, already in force.
+signal applied(look: Dictionary)
+
+const GameSettings := preload("res://shared/settings/game_settings.gd")
+const CarMirror := preload("res://cars/finish/car_mirror.gd")
+const Puffs := preload("res://feedback/puffs.gd")
+
+## msaa: samples per pixel. The buffers of bounced light and of reflections come out
+## striped with it, so the two higher levels do without, and the top one draws more
+## pixels than the screen has (`pixels`, per side) instead. Smoothing over time leaves
+## trails of the traffic, whose instances change places.
+## mirror: how the car's paint sees the street. lamp_shadows_m: how far from the camera
+## the street lamps throw shadows. sun_m and sun_px: reach and size of the sun's.
+## shop_lights: how many shop windows light the street in front of them.
+## smoke_stops: how finely each puff of smoke is worked out; 0 draws it flat.
+## crowd_shadows: whether the traffic and the people have one of their own.
+const LEVELS := {
+	"light":
+	{
+		"msaa": Viewport.MSAA_DISABLED,
+		"pixels": 1.0,
+		"ssao": false,
+		"ssil": false,
+		"ssr": false,
+		"ssr_whole": false,
+		"mist": false,
+		"mirror": CarMirror.Pace.STILL,
+		"lamp_shadows_m": 0.0,
+		"sun_m": 110.0,
+		"sun_px": 2048,
+		"soft": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW,
+		"smoke_stops": 0,
+		"crowd_shadows": false,
+		"shop_lights": 0,
+		"mesh_px": 2.0,
+	},
+	"normal":
+	{
+		"msaa": Viewport.MSAA_2X,
+		"pixels": 1.0,
+		"ssao": true,
+		"ssil": false,
+		"ssr": false,
+		"ssr_whole": false,
+		"mist": true,
+		"mirror": CarMirror.Pace.SLOW,
+		"lamp_shadows_m": 0.0,
+		"sun_m": 180.0,
+		"sun_px": 4096,
+		"soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
+		"smoke_stops": 0,
+		"crowd_shadows": false,
+		"shop_lights": 0,
+		"mesh_px": 1.0,
+	},
+	"high":
+	{
+		"msaa": Viewport.MSAA_DISABLED,
+		"pixels": 1.0,
+		"ssao": true,
+		"ssil": true,
+		"ssr": true,
+		"ssr_whole": false,
+		"mist": true,
+		"mirror": CarMirror.Pace.SLOW,
+		"lamp_shadows_m": 24.0,
+		"sun_m": 180.0,
+		"sun_px": 4096,
+		"soft": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,
+		"smoke_stops": 4,
+		"crowd_shadows": true,
+		"shop_lights": 6,
+		"mesh_px": 1.0,
+	},
+	"top":
+	{
+		"msaa": Viewport.MSAA_DISABLED,
+		"pixels": 1.4,
+		"ssao": true,
+		"ssil": true,
+		"ssr": true,
+		"ssr_whole": true,
+		"mist": true,
+		"mirror": CarMirror.Pace.LIVE,
+		"lamp_shadows_m": 48.0,
+		"sun_m": 240.0,
+		"sun_px": 8192,
+		"soft": RenderingServer.SHADOW_QUALITY_SOFT_ULTRA,
+		"smoke_stops": 7,
+		"crowd_shadows": true,
+		"shop_lights": 14,
+		"mesh_px": 0.5,
+	},
+}
+## Who goes through the levels in the menu only sees the one they stop at, s.
+const PAUSE_S := 0.45
+
+## Empty for a place that lights its own air whatever the level.
+@export var environment_path := NodePath("../WorldEnvironment")
+@export var sun_path: NodePath
+@export var car_path: NodePath
+
+## What is in force, one of LEVELS.
+var look: Dictionary = LEVELS["normal"]
+
+var _settings: RefCounted
+var _wait := 0.0
+
+
+## The level the player chose, for who has no such node in its scene.
+static func chosen() -> Dictionary:
+	return LEVELS[GameSettings.shared().call("value", GameSettings.GRAPHICS)]
+
+
+func _ready() -> void:
+	# The settings page opens with the game paused.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_process(false)
+	_settings = GameSettings.shared()
+	_settings.connect("changed", _on_changed)
+	apply()
+
+
+func _exit_tree() -> void:
+	_settings.disconnect("changed", _on_changed)
+
+
+func _on_changed(key: String) -> void:
+	if key == GameSettings.GRAPHICS:
+		_wait = PAUSE_S
+		set_process(true)
+
+
+func _process(delta: float) -> void:
+	_wait -= delta
+	if _wait <= 0.0:
+		set_process(false)
+		if chosen() != look:
+			apply()
+
+
+func apply() -> void:
+	look = chosen()
+	var view := get_viewport()
+	view.msaa_3d = look["msaa"]
+	view.scaling_3d_scale = look["pixels"]
+	view.mesh_lod_threshold = look["mesh_px"]
+	RenderingServer.directional_shadow_atlas_set_size(look["sun_px"], true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(look["soft"])
+	RenderingServer.positional_soft_shadow_filter_set_quality(look["soft"])
+	RenderingServer.environment_set_ssr_half_size(not look["ssr_whole"])
+	Puffs.refine(look["smoke_stops"])
+	var air := get_node_or_null(environment_path) as WorldEnvironment
+	if air != null:
+		_light_air(air.environment)
+	_light_sun(get_node_or_null(sun_path) as DirectionalLight3D)
+	_polish(get_node_or_null(car_path) as Node3D)
+	applied.emit(look)
+
+
+func _light_air(air: Environment) -> void:
+	air.ssao_enabled = look["ssao"]
+	air.ssil_enabled = look["ssil"]
+	air.ssil_radius = 4.0
+	air.ssil_intensity = 0.9
+	air.ssr_enabled = look["ssr"]
+	air.ssr_max_steps = 96
+	air.ssr_fade_in = 0.05
+	air.ssr_fade_out = 1.2
+	air.ssr_depth_tolerance = 0.35
+	air.volumetric_fog_enabled = look["mist"]
+
+
+func _light_sun(sun: DirectionalLight3D) -> void:
+	# No `light_angular_distance`: with towers this tall the sun leaks into their shade.
+	if sun != null:
+		sun.directional_shadow_max_distance = look["sun_m"]
+
+
+func _polish(car: Node3D) -> void:
+	if car == null:
+		return
+	var mirror := car.get_node_or_null("Mirror") as CarMirror
+	if mirror == null:
+		mirror = CarMirror.new()
+		mirror.name = "Mirror"
+		car.add_child(mirror)
+	mirror.pace = look["mirror"]

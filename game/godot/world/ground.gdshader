@@ -25,6 +25,8 @@ uniform vec3 tint : source_color = vec3(0.09, 0.092, 0.097);
 uniform float rough = 0.88;
 /// 0 dry, 1 soaked: darker, smoother and with puddles.
 uniform float wetness = 0.0;
+/// 1 when the screen itself is mirrored: standing water can be as smooth as it is.
+uniform float mirrors = 0.0;
 /// Asphalt photographs; without them the grain is drawn.
 uniform bool photos = false;
 uniform sampler2D stone_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
@@ -601,14 +603,14 @@ void fragment() {
 	float puddle = smoothstep(0.58, 0.74, low + 0.10 * (soak - 0.6)) * smoothstep(0.2, 0.8, soak) * flat_ground;
 	float film = soak * flat_ground * (0.75 + 0.25 * large);
 	color *= 1.0 - 0.38 * film - 0.12 * puddle;
-	shine = mix(shine, 0.20 + 0.22 * grain, film);
-	shine = mix(shine, 0.15, puddle);
+	shine = mix(shine, mix(0.20, 0.03, mirrors) + mix(0.22, 0.13, mirrors) * grain, film);
+	shine = mix(shine, mix(0.15, 0.04, mirrors), puddle);
 
 	ALBEDO = color;
 	ROUGHNESS = shine;
 	SPECULAR = 0.5;
 	NORMAL_MAP = relief;
-	NORMAL_MAP_DEPTH = bumps * mix(1.0, 0.35, film) * (1.0 - 0.9 * puddle) * (1.0 - distant) * flat_ground;
+	NORMAL_MAP_DEPTH = bumps * mix(1.0, mix(0.35, 0.2, mirrors), film) * (1.0 - 0.9 * puddle) * (1.0 - distant) * flat_ground;
 
 	vec3 glow = vec3(0.0);
 	if (film > 0.05 && lamp_power > 0.0) {

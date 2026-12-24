@@ -7,6 +7,7 @@ const LEVELS := {
 	"0": "MUDO", "20": "20 %", "40": "40 %", "60": "60 %", "80": "80 %", "100": "100 %"
 }
 const TITLES := {
+	GameSettings.GRAPHICS: "GRÁFICOS",
 	GameSettings.SPEEDOMETER: "VELOCÍMETRO",
 	GameSettings.MAP: "MAPA",
 	GameSettings.SIZE: "TAMANHO",
@@ -17,6 +18,7 @@ const TITLES := {
 	GameSettings.POLICE: "POLÍCIA",
 }
 const NAMES := {
+	GameSettings.GRAPHICS: {"light": "LEVE", "normal": "NORMAL", "high": "ALTO", "top": "MÁXIMO"},
 	GameSettings.SPEEDOMETER: {"cup": "COPO", "blade": "LÂMINA", "closing": "CERCO"},
 	GameSettings.MAP: {"cup": "COPO", "blade": "LÂMINA", "closing": "CERCO"},
 	GameSettings.SIZE: {"normal": "NORMAL", "large": "GRANDE"},

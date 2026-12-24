@@ -18,6 +18,7 @@
 [ext_resource type="Script" path="res://world/meet.gd" id="17_meet"]
 [ext_resource type="Script" path="res://world/street_sound.gd" id="18_street"]
 [ext_resource type="Script" path="res://city_map/city_map.gd" id="19_map"]
+[ext_resource type="Script" path="res://shared/graphics/graphics.gd" id="20_graphics"]
 
 [sub_resource type="ShaderMaterial" id="Mat_sky"]
 shader = ExtResource("9_sky")
@@ -84,6 +85,11 @@ world_path = NodePath("../World")
 
 [node name="CarBeams" type="Node3D" parent="."]
 script = ExtResource("7_beams")
+car_path = NodePath("../Car")
+
+[node name="Graphics" type="Node" parent="."]
+script = ExtResource("20_graphics")
+sun_path = NodePath("../Sun")
 car_path = NodePath("../Car")
 
 [node name="Rain" type="GPUParticles3D" parent="."]

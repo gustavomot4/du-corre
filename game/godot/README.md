@@ -18,6 +18,8 @@ A [carreira](career/city_career.gd) é o modo padrão, e a linha MODO da tela in
 
 **M abre o mapa da cidade.** Clique ou Enter traça o caminho até uma rua ou um lugar, em âmbar. O botão direito, P ou X guarda um ponto seu, de seis tipos. Q e E pulam entre os lugares, a roda aproxima e Espaço volta ao carro. Os pontos ficam em `user://points.json`. Um tipo novo é uma linha em [map_kinds.gd](hud/map/map_kinds.gd) e uma fonte em [city_map.gd](city_map/city_map.gd).
 
+**GRÁFICOS tem quatro níveis em AJUSTES (D-099).** O alto liga reflexo no asfalto, luz rebatida, sombra dos postes e fumaça com volume. O máximo é para placa de vídeo mais forte. O que cada um liga está em [graphics.gd](shared/graphics/graphics.gd), e o custo em [graficos.md](../../docs/graficos.md#níveis-do-jogo-d-099).
+
 **A luz segue a hora.** Na carreira, o céu anda depois de cada trabalho, da manhã até a noite. No modo livre, F1 troca o clima e F2 passa por cinco horários. Para abrir direto numa hora, acrescente `-- hour=17.5` ao comando da cidade.
 
 O [circuito de teste](tracks/circuit.tscn) tem 1,6 km e é montado em tempo de carga por [circuit_builder.gd](tracks/circuit_builder.gd) com a mesma geometria na malha visual e na colisão: reta principal com trechos de paralelepípedo (`dc_grip = 0.85`) e piso molhado (`0.60`), grampo de 15 m de raio, "S" em subida, crista a 15 m de altura e descida para uma curva inclinada a 8°, zebras elevadas, taludes e gramado com menos aderência (`0.55`), duas lombadas antes da chegada e um pátio asfaltado à esquerda da largada com slalom de oito cones ([cone.tscn](tracks/cone.tscn)) e rampa de salto. A [pista plana](tracks/test_track.tscn) de 3 km continua no projeto para as medições de aceleração, frenagem e curva contínua.

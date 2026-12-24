@@ -16,12 +16,24 @@ const NEONS := 20
 const NEON_REACH := 42.0
 const NEON_SHARE := 0.34
 const MIRRORED_NEONS := 10
+## The window under a neon sign, as a surface that shines on the pavement: its size,
+## how far under the sign its middle is and how far in front of the wall, m.
+const WINDOW := Vector2(3.6, 1.9)
+const WINDOW_UNDER_M := 1.5
+const WINDOW_AHEAD_M := 0.25
+const WINDOW_REACH_M := 11.0
+const WINDOW_ENERGY := 2.6
+## What is behind the glass is lit warm, whatever the colour of the sign.
+const INDOORS := Color(1.0, 0.78, 0.52)
+const INDOORS_SHARE := 0.55
 ## A light never comes on or goes out at once: it takes this long, s.
 const TURN_S := 0.5
 ## What is behind the camera counts as this much further.
 const BEHIND := 1.7
 const LED := Color(0.86, 0.93, 1.0)
 const SODIUM := Color(1.0, 0.69, 0.35)
+## The lamp hangs this far under its own case, which would shade it, m.
+const UNDER_CASE_M := 0.45
 ## By the w of DcWorld.lamps_near; from the third on, neon_tone in facade.gdshader.
 const COLORS := [
 	LED,
@@ -38,7 +50,8 @@ const COLORS := [
 ## One light of the pool and the lamp it stands for.
 class Lit:
 	extends RefCounted
-	var light: SpotLight3D
+	var light: Light3D
+	var spot := Vector3.INF
 	var share := 1.0
 	## 0 out, 1 fully on, and where it is going.
 	var level := 0.0
@@ -51,10 +64,23 @@ class Lit:
 ## How far the lamps have come on, 0..1.
 var strength := 1.0
 var materials: RefCounted
+## How many shop windows shine on the street.
+var shops := 0:
+	set(value):
+		shops = value
+		_fit_windows()
+## How far from the camera the lamps throw shadows, m. 0 for none.
+var shadows_m := 0.0:
+	set(value):
+		shadows_m = value
+		for lit in _lamps:
+			lit.light.shadow_enabled = value > 0.0
+			lit.light.distance_fade_shadow = value
 
 var _world: Node3D
 var _lamps: Array[Lit] = []
 var _neons: Array[Lit] = []
+var _windows: Array[Lit] = []
 var _wait := 0.0
 ## The next lights come on at once: the camera has just been put somewhere else.
 var _at_once := true
@@ -70,14 +96,35 @@ func _ready() -> void:
 		_neons[i].light.light_specular = 0.08
 
 
+func _fit_windows() -> void:
+	while _windows.size() > shops:
+		(_windows.pop_back() as Lit).light.queue_free()
+	while _windows.size() < shops:
+		var window := AreaLight3D.new()
+		window.area_size = WINDOW
+		window.area_range = WINDOW_REACH_M
+		# The wet road and the paint mirror the window itself.
+		window.light_specular = 0.0
+		window.distance_fade_enabled = true
+		window.distance_fade_begin = NEON_REACH - 14.0
+		window.distance_fade_length = 12.0
+		window.visible = false
+		add_child(window)
+		var lit := Lit.new()
+		lit.light = window
+		lit.share = WINDOW_ENERGY / energy
+		_windows.append(lit)
+
+
 func _make(reach: float, fade_begin: float, fade_length: float) -> Lit:
 	var lit := Lit.new()
-	lit.light = SpotLight3D.new()
-	lit.light.rotation.x = -PI * 0.5
-	lit.light.spot_range = reach
-	lit.light.spot_angle = 74.0
-	lit.light.spot_angle_attenuation = 0.7
-	lit.light.spot_attenuation = 1.1
+	var spot := SpotLight3D.new()
+	lit.light = spot
+	spot.rotation.x = -PI * 0.5
+	spot.spot_range = reach
+	spot.spot_angle = 74.0
+	spot.spot_angle_attenuation = 0.7
+	spot.spot_attenuation = 1.1
 	# The wet road mirrors the lamps by itself; twice would burn a hole in it.
 	lit.light.light_specular = 0.28
 	lit.light.distance_fade_enabled = true
@@ -93,7 +140,7 @@ func _process(delta: float) -> void:
 	if _wait <= 0.0:
 		_wait = REFRESH_S
 		refresh()
-	for lit: Lit in _lamps + _neons:
+	for lit: Lit in _lamps + _neons + _windows:
 		if not lit.light.visible:
 			continue
 		lit.level = move_toward(lit.level, 1.0 if lit.wanted else 0.0, delta / TURN_S)
@@ -128,6 +175,7 @@ func refresh() -> void:
 		)
 	_place(_lamps, lamps, at, REACH)
 	_place(_neons, neons, at, NEON_REACH)
+	_place(_windows, neons, at, NEON_REACH)
 	_mirror(lamps, neons, camera)
 
 
@@ -149,9 +197,9 @@ func _place(pool: Array[Lit], near: Array[Vector4], at: Vector3, reach: float) -
 			wanted[spot] = int(lamp.w)
 	var free: Array[Lit] = []
 	for lit in pool:
-		lit.wanted = lit.light.visible and wanted.has(lit.light.position)
+		lit.wanted = lit.light.visible and wanted.has(lit.spot)
 		if lit.wanted:
-			wanted.erase(lit.light.position)
+			wanted.erase(lit.spot)
 		elif not lit.light.visible or _at_once:
 			free.append(lit)
 	for spot: Vector3 in wanted:
@@ -159,12 +207,29 @@ func _place(pool: Array[Lit], near: Array[Vector4], at: Vector3, reach: float) -
 			break
 		var lit: Lit = free.pop_back()
 		var kind: int = wanted[spot]
-		lit.light.light_color = COLORS[kind]
-		lit.share = [1.0, 0.9][kind] if kind < 2 else NEON_SHARE
-		lit.light.position = spot
+		lit.spot = spot
+		if lit.light is AreaLight3D:
+			lit.light.light_color = COLORS[kind].lerp(INDOORS, INDOORS_SHARE)
+			_face_street(lit.light, spot)
+		else:
+			lit.light.light_color = COLORS[kind]
+			lit.share = [1.0, 0.9][kind] if kind < 2 else NEON_SHARE
+			lit.light.position = spot + Vector3.DOWN * UNDER_CASE_M
 		lit.light.visible = true
 		lit.level = 1.0 if _at_once else 0.0
 		lit.wanted = true
+
+
+# A sign hangs on a wall along the street, so the window looks at the closest road.
+func _face_street(window: Light3D, sign_at: Vector3) -> void:
+	var road: Transform3D = _world.call("nearest_road", sign_at)
+	var along := road.basis.z
+	var out := (road.origin - sign_at).slide(Vector3.UP)
+	out = out.slide(along.slide(Vector3.UP).normalized()).normalized()
+	if out.is_zero_approx():
+		out = Vector3.FORWARD
+	var middle := sign_at + Vector3.DOWN * WINDOW_UNDER_M + out * WINDOW_AHEAD_M
+	window.global_transform = Transform3D(Basis.looking_at(out), middle)
 
 
 func _mirror(lamps: Array[Vector4], neons: Array[Vector4], camera: Camera3D) -> void:

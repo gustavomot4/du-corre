@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://garage/workshop.gd" id="2_workshop"]
 [ext_resource type="PackedScene" path="res://cars/test_hatch.tscn" id="3_car"]
 [ext_resource type="Script" path="res://garage/orbit_camera.gd" id="4_camera"]
+[ext_resource type="Script" path="res://shared/graphics/graphics.gd" id="5_graphics"]
 
 [sub_resource type="Environment" id="Env_garage"]
 background_mode = 1
@@ -36,6 +37,11 @@ script = ExtResource("2_workshop")
 
 [node name="Car" parent="." instance=ExtResource("3_car")]
 player_controlled = false
+
+[node name="Graphics" type="Node" parent="."]
+script = ExtResource("5_graphics")
+environment_path = NodePath("")
+car_path = NodePath("../Car")
 
 [node name="Sound" type="DcCarSound" parent="."]
 car_path = NodePath("../Car")

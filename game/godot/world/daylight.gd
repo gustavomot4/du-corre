@@ -21,7 +21,7 @@ const THROUGH_CLEAR := 1.12
 
 ## Looks by height of the sun, in degrees.
 const HEIGHTS := [-13.0, -6.0, -0.8, 5.0, 16.0, 38.0]
-const SUN_ENERGY := [0.0, 0.0, 0.0, 1.7, 1.6, 1.35]
+const SUN_ENERGY := [0.0, 0.0, 0.0, 3.1, 3.3, 3.0]
 const SUN_COLOR := [
 	Color("ff6a30"),
 	Color("ff6a30"),
@@ -38,11 +38,11 @@ const AMBIENT := [
 	Color("ced6e2"),
 	Color("dce7f2")
 ]
-const AMBIENT_ENERGY := [0.58, 0.62, 0.68, 0.74, 0.76, 0.7]
-const EXPOSURE := [1.08, 1.1, 1.08, 1.0, 0.92, 0.86]
+const AMBIENT_ENERGY := [0.58, 0.62, 0.62, 0.52, 0.5, 0.46]
+const EXPOSURE := [1.08, 1.1, 1.08, 1.02, 0.94, 0.88]
 const GLOW := [0.51, 0.51, 0.52, 0.5, 0.46, 0.44]
-const CONTRAST := [1.045, 1.045, 1.04, 1.035, 1.01, 1.0]
-const SATURATION := [1.09, 1.09, 1.1, 1.08, 1.03, 1.0]
+const CONTRAST := [1.045, 1.045, 1.04, 1.05, 1.04, 1.03]
+const SATURATION := [1.09, 1.09, 1.1, 1.1, 1.07, 1.05]
 const FOG := [
 	Color("2b3850"),
 	Color("404d74"),

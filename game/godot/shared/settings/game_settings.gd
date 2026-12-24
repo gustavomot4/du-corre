@@ -8,6 +8,8 @@ signal changed(key: String)
 const MODE := "game/mode"
 const DAMAGE := "game/damage"
 const POLICE := "game/police"
+## How much work the picture gets (shared/graphics/graphics.gd).
+const GRAPHICS := "video/graphics"
 const SPEEDOMETER := "hud/speedometer"
 const MAP := "hud/map"
 const SIZE := "hud/size"
@@ -20,6 +22,7 @@ const OPTIONS := {
 	MODE: ["career", "free"],
 	DAMAGE: ["full", "looks", "off"],
 	POLICE: ["on", "off"],
+	GRAPHICS: ["light", "normal", "high", "top"],
 	SPEEDOMETER: ["cup", "blade", "closing"],
 	MAP: ["cup", "blade", "closing"],
 	SIZE: ["normal", "large"],
@@ -27,9 +30,9 @@ const OPTIONS := {
 	VOLUME: ["0", "20", "40", "60", "80", "100"],
 	MUSIC: ["0", "20", "40", "60", "80", "100"],
 }
-const DEFAULTS := {VOLUME: "80", MUSIC: "60"}
+const DEFAULTS := {GRAPHICS: "normal", VOLUME: "80", MUSIC: "60"}
 ## Scales: stepping past an end stays there instead of wrapping around.
-const SCALES := [VOLUME, MUSIC]
+const SCALES := [GRAPHICS, VOLUME, MUSIC]
 
 static var _shared: RefCounted
 

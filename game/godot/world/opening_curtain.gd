@@ -4,28 +4,31 @@
 extends CanvasLayer
 
 const Vao := preload("res://shared/ui/vao.gd")
+const ShaderQueue := preload("res://shared/graphics/shader_queue.gd")
 ## Long enough to read the credits; and never longer than this, come what may.
 const LEAST_S := 1.8
-const MOST_S := 9.0
-const QUIET_FRAMES := 12
+const MOST_S := 75.0
 const FADE_S := 0.7
-const COUNTERS := [
-	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE,
-	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW,
-	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION,
-]
+## From here on it says what it is waiting for, s.
+const SAY_S := 4.0
+const WAITING := "PREPARANDO OS GRÁFICOS. SÓ NA PRIMEIRA VEZ"
 
 var title := ""
+## How long it stays at least, s.
+var least_s := LEAST_S
 var credits := PackedStringArray()
 
 var _panel := Control.new()
-var _built := -1
-var _quiet := 0
+var _shaders := ShaderQueue.new()
+var _ready_to_draw := false
+var _said := false
 var _age_s := 0.0
 
 
 func _ready() -> void:
 	layer = 50
+	# The settings change the graphics with the game paused.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_panel.draw.connect(_paint)
 	add_child(_panel)
@@ -33,17 +36,20 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_age_s += delta
-	var built := 0
-	for counter: RenderingServer.RenderingInfo in COUNTERS:
-		built += RenderingServer.get_rendering_info(counter)
-	_quiet = _quiet + 1 if built == _built else 0
-	_built = built
-	if (_age_s < LEAST_S or _quiet < QUIET_FRAMES) and _age_s < MOST_S:
+	_ready_to_draw = _ready_to_draw or _shaders.is_empty()
+	if not _said and _age_s > SAY_S:
+		_said = true
+		_panel.queue_redraw()
+	if (_age_s < least_s or not _ready_to_draw) and _age_s < MOST_S:
 		return
 	set_process(false)
 	var fade := create_tween()
 	fade.tween_property(_panel, "modulate:a", 0.0, FADE_S)
 	fade.tween_callback(queue_free)
+
+
+func _exit_tree() -> void:
+	_shaders.leave()
 
 
 func _paint() -> void:
@@ -52,6 +58,8 @@ func _paint() -> void:
 	_panel.draw_rect(Rect2(Vector2.ZERO, full), Vao.SHADE)
 	Vao.text(_panel, title.to_upper(), Vector2(96, 560) * unit, int(92 * unit), Vao.INK)
 	_panel.draw_rect(Rect2(Vector2(98, 596) * unit, Vector2(180, 6) * unit), Vao.PRIMARY)
+	if _said:
+		Vao.text(_panel, WAITING, Vector2(98, 648) * unit, int(24 * unit), Vao.MUTED)
 	var font := Vao.body()
 	var points := maxi(int(19 * unit), 11)
 	var y := full.y - 64.0 * unit

@@ -10,6 +10,9 @@
 extends SceneTree
 
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
+const GameSettings := preload("res://shared/settings/game_settings.gd")
+const Graphics := preload("res://shared/graphics/graphics.gd")
+const SETTINGS := "user://city_test_settings.cfg"
 const CITY := "res://world/paulista.tscn"
 const TICK := 1.0 / 120.0
 const SETTLE_S := 1.0
@@ -49,6 +52,7 @@ var _failures: Array[String] = []
 
 func _initialize() -> void:
 	PlayerGarage.use(PlayerGarage.new(""))
+	GameSettings.use(GameSettings.new(SETTINGS))
 	var folder := ""
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("map="):
@@ -105,6 +109,7 @@ func _settled() -> void:
 	_check_weather()
 	_check_hours()
 	_check_headlights()
+	_check_graphics()
 	_stood = _car.global_position
 	_car.global_position += Vector3.DOWN * UNDER_M
 	_phase = "fall"
@@ -159,6 +164,30 @@ func _check_headlights() -> void:
 	var lamps: Node3D = _city.get_node("CarBeams").get("_head")
 	if lamps.is_physics_interpolated() or lamps.position.z > BUMPER_Z:
 		_failures.append("the headlights flicker inside the bodywork")
+
+
+# Every level of the menu reaches the air, the lamps, the shop windows and the car.
+func _check_graphics() -> void:
+	var settings := GameSettings.shared()
+	var graphics := _city.get_node("Graphics")
+	var air: Environment = (_city.get_node("WorldEnvironment") as WorldEnvironment).environment
+	var lights := _city.get_node("StreetLights")
+	for level: String in ["light", "high", "top", "normal"]:
+		settings.call("choose", GameSettings.GRAPHICS, level)
+		graphics.call("apply")
+		var look: Dictionary = Graphics.LEVELS[level]
+		var there := {
+			"ssao": air.ssao_enabled,
+			"ssil": air.ssil_enabled,
+			"ssr": air.ssr_enabled,
+			"mist": air.volumetric_fog_enabled,
+			"lamp_shadows_m": lights.get("shadows_m"),
+			"shop_lights": lights.get("shops"),
+			"mirror": _car.get_node("Mirror").get("pace"),
+		}
+		for part: String in there:
+			if there[part] != look[part]:
+				_failures.append("graphics %s: %s is %s" % [level, part, there[part]])
 
 
 func _road_grip() -> float:
@@ -262,6 +291,7 @@ func _watch() -> void:
 
 func _finish(problem := "") -> void:
 	_phase = "done"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS))
 	if not problem.is_empty():
 		_failures.append(problem)
 	for line in _report:

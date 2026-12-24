@@ -17,6 +17,7 @@ const SignFaces := preload("res://world/sign_faces.gd")
 const StreetNames := preload("res://world/street_names.gd")
 const StreetPaper := preload("res://world/street_paper.gd")
 const Daylight := preload("res://world/daylight.gd")
+const CarMirror := preload("res://cars/finish/car_mirror.gd")
 const Trip := preload("res://shared/trip.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
 const CareerTexts := preload("res://career/career_texts.gd")
@@ -84,6 +85,7 @@ var _drift := 1.0
 @onready var _rain: GPUParticles3D = $Rain
 @onready var _rain_sound: Node = $RainSound
 @onready var _sun: DirectionalLight3D = $Sun
+@onready var _graphics: Node = $Graphics
 @onready var _environment: Environment = $WorldEnvironment.environment
 
 
@@ -112,6 +114,8 @@ func _ready() -> void:
 	_lights.set("materials", materials)
 	_beams.set("materials", materials)
 	_open_traffic()
+	_graphics.connect("applied", _on_new_graphics)
+	_on_graphics(_graphics.get("look"))
 	_start = _spawn(start_name)
 	apply_look()
 	var left: Variant = Trip.take_spot(scene_file_path)
@@ -130,6 +134,27 @@ func _ready() -> void:
 func _draw_once(sheet: Node, uniform: StringName) -> void:
 	sheet.connect("drawn", func(map: Texture2D) -> void: materials.put(uniform, map))
 	add_child(sheet)
+
+
+# The traffic and the people are drawn by the bridge, kind by kind.
+func _on_graphics(look: Dictionary) -> void:
+	_lights.set("shadows_m", look["lamp_shadows_m"])
+	_lights.set("shops", look["shop_lights"])
+	materials.put_road(&"mirrors", 1.0 if look["ssr"] else 0.0)
+	var shade := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if look["crowd_shadows"]:
+		shade = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for many: Node in traffic.get_children():
+		if many is MultiMeshInstance3D:
+			many.cast_shadow = shade
+			many.layers = 1 | CarMirror.SHINY_LAYER
+
+
+# Another level asks the graphics card for shaders of its own.
+func _on_new_graphics(look: Dictionary) -> void:
+	_on_graphics(look)
+	if not is_covered():
+		cover("GRÁFICOS").set("least_s", 0.0)
 
 
 func _on_crash(crash: bool) -> void:
