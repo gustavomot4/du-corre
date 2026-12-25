@@ -199,10 +199,10 @@ const SHOTS := {
 ## Where the head is and what it looks at, for what is inside.
 const INSIDE := {
 	"nitro": [Vector3(-0.12, 1.12, 0.1), Vector3(0.36, 0.5, -0.42)],
-	"steering": [Vector3(-0.27, 1.17, 0.42), Vector3(-0.35, 0.93, -0.35)],
+	"steering": [Vector3(-0.3, 1.2, 0.21), Vector3(-0.35, 0.93, -0.4)],
 	"shifter": [Vector3(-0.2, 1.0, 0.3), Vector3(0.0, 0.74, -0.2)],
 	"seats": [Vector3(0.42, 1.24, -0.55), Vector3(-0.22, 0.74, 0.5)],
-	"trim": [Vector3(0.0, 1.17, 0.5), Vector3(-0.12, 0.86, -0.5)],
+	"trim": [Vector3(0.22, 1.22, 0.32), Vector3(-0.01, 0.84, -0.5)],
 	"gauges": [Vector3(-0.3, 1.18, 0.12), Vector3(-0.24, 1.02, -0.55)],
 	"tint:dash": [Vector3(-0.33, 1.16, 0.14), Vector3(-0.3, 1.0, -0.5)],
 }

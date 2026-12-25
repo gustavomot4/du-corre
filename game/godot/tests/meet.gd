@@ -50,6 +50,10 @@ func _run() -> void:
 		return
 	_city.call("set_sky", 21.5, "dry")
 	await _wait(6.0)
+	# The streets are read by another thread, which a busy computer holds back.
+	var patience := Time.get_ticks_msec() + 60000
+	while not bool(_meet.call("exists")) and Time.get_ticks_msec() < patience:
+		await _wait(0.5)
 	if not bool(_meet.call("exists")):
 		_finish("the map has no meeting point")
 		return
