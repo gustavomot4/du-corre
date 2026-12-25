@@ -39,6 +39,9 @@ const LOOSE_PLATES := 2
 ## What comes off lies around this long, s.
 const DEBRIS_LIFE_S := 45.0
 
+## By car, what room_of read.
+static var _rooms := {}
+
 ## Which car it is, by the name of its sheet. Set it before the car enters the tree,
 ## or let `dress` bring another.
 @export var car_id := Models.STOCK
@@ -178,15 +181,13 @@ func dress(fresh: Dictionary) -> void:
 	_finish.wear(look)
 	var styles: Dictionary = look.get("styles", {})
 	_set_wheels(styles.get("wheels", ""), tints.get("wheels"))
-	_exhaust.mesh = PartMeshes.exhaust(styles.get("exhaust", ""), _spots["Pipe"], _exit())
+	_set_exhaust(styles)
 	var pipe := get_node_or_null(FACTORY_PIPE) as Node3D
 	if pipe != null:
 		pipe.visible = _exhaust.mesh == null
 	for slot in KitMeshes.SLOTS:
 		_set_piece(slot, styles.get(slot, ""))
 	_uncover(styles)
-	if _fire != null and styles.get("exhaust", "") != worn("exhaust"):
-		_fire.leave_from(PartMeshes.mouths(styles.get("exhaust", ""), _spots["Pipe"], _exit()))
 	_neon.wear(styles.get("neon", ""), tints.get("neon", Color.WHITE))
 	beam = Finish.beam_of(look)
 	_worn = styles
@@ -312,6 +313,35 @@ func _uncover(styles: Dictionary) -> void:
 			(part as Node3D).visible = not closed
 
 
+# The pipes go under the bumper and the skirts of the moment.
+func _set_exhaust(styles: Dictionary) -> void:
+	var style: String = styles.get("exhaust", "")
+	var room := room_of(car_id)
+	room.merge({"rear": styles.get("rear", ""), "skirts": styles.get("skirts", "")})
+	var mesh := PartMeshes.exhaust(style, _spots["Pipe"], _exit(), room)
+	if mesh == _exhaust.mesh and style == worn("exhaust"):
+		return
+	_exhaust.mesh = mesh
+	if _fire == null:
+		return
+	if mesh == null:
+		_fire.leave_from([Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.03))])
+	else:
+		_fire.leave_from(PartMeshes.mouths(style, _spots["Pipe"], _exit(), room))
+
+
+## Where the exhaust of a car can go, for PartMeshes.exhaust(): `fit`, what its kit file
+## says, empty without one. The caller adds the styles the car has on.
+static func room_of(car: String) -> Dictionary:
+	if not _rooms.has(car):
+		var kit := Models.bring(Models.paths(car, "kit"))
+		var fit := kit.get_node_or_null("Fit") if kit != null else null
+		_rooms[car] = fit.get_meta(&"extras", {}) if fit != null else {}
+		if kit != null:
+			kit.free()
+	return {"car": car, "fit": _rooms[car]}
+
+
 func _exit() -> Vector3:
 	return Models.vector(_measures["exit"])
 
@@ -392,7 +422,7 @@ func _wear(fresh: Node3D) -> void:
 	if _car.has_signal("popped"):
 		_fire = ExhaustFire.new(_car)
 		_fire.position = _spots["Pipe"]
-		_fire.leave_from(PartMeshes.mouths("", _spots["Pipe"], _exit()))
+		_fire.leave_from([Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.03))])
 	_add_plate("PlateFront", PI)
 	_add_plate("PlateRear", 0.0)
 	set_weather(wetness, _dirt)

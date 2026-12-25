@@ -129,6 +129,11 @@ jobs:
       - name: Generate the car meshes
         run: node ../art/cars/coachwork/build.cjs
 
+      # Same files on every system, so one of them measures.
+      - name: Check that no workshop part floats
+        if: runner.os == 'Linux'
+        run: node ../art/cars/coachwork/encaixe.cjs
+
       - name: Smoke test
         run: |
           status=0

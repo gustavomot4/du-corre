@@ -11,6 +11,8 @@ const FILE := "user://garage_test.toml"
 const SaveFile := preload("res://shared/save_file.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const PartMeshes := preload("res://cars/part_meshes.gd")
+const CarModel := preload("res://cars/car_model.gd")
+const Models := preload("res://cars/models.gd")
 const KitMeshes := preload("res://cars/kit_meshes.gd")
 const Finish := preload("res://cars/finish/car_finish.gd")
 const Wraps := preload("res://cars/finish/wraps.gd")
@@ -39,6 +41,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_check_looks()
+	_check_exhausts()
 	await _check_screen()
 	_check_file()
 	await _check_driving()
@@ -86,6 +89,79 @@ func _is_drawn(slot: String, style: String) -> bool:
 		"seats": Trims.SEATS,
 	}
 	return not known.has(slot) or not style.is_empty() and style in known[slot]
+
+
+# Every exhaust under every rear bumper, and the side one with every skirt, on every car:
+# clear of what is above it, close enough to hang from it, off the ground and with the
+# mouth outside. It measures the meshes, not the numbers they were placed by.
+func _check_exhausts() -> void:
+	for car: Dictionary in _garage.call("cars"):
+		var id: String = car["id"]
+		if not KitMeshes.is_there(id):
+			continue
+		var model := Models.bring(Models.paths(id, "road"))
+		var data := Models.measures(model.get_node("Body"))
+		var exit: Vector3 = Models.vector(data["exit"])
+		var pipe := (model.get_node("Pipe") as Node3D).position
+		model.free()
+		for bumper: String in ["apron", "sport", "diffuser"]:
+			var points := _points(KitMeshes.pieces(id, "rear", bumper))
+			for style: String in PartMeshes.EXHAUSTS:
+				if style != "side":
+					var room := CarModel.room_of(id)
+					room["rear"] = bumper
+					_check_tips("%s %s %s" % [id, bumper, style], style, pipe, exit, room, points)
+		for skirt: String in ["street", "sport", "blade"]:
+			var room := CarModel.room_of(id)
+			room["skirts"] = skirt
+			var points := _points(KitMeshes.pieces(id, "skirts", skirt))
+			_check_tips("%s %s side" % [id, skirt], "side", pipe, exit, room, points)
+
+
+func _check_tips(
+	what: String,
+	style: String,
+	pipe: Vector3,
+	exit: Vector3,
+	room: Dictionary,
+	points: PackedVector3Array
+) -> void:
+	var tip: Array = PartMeshes.TIPS[style]
+	for outlet in PartMeshes.outlets(style, pipe, exit, room):
+		var at: Transform3D = outlet["at"]
+		at.origin += pipe
+		var half := float(tip[1]) * float(outlet["size"])
+		_expect(at.origin.y - half > 0.05, "%s: %.3f m off the ground" % [what, at.origin.y - half])
+		var over := INF
+		var out := -INF
+		for point in points:
+			var near := at.affine_inverse() * point
+			if absf(near.x) < tip[0] * outlet["size"] and near.z > -0.25 and near.y < 0.25:
+				over = minf(over, near.y)
+				if near.y < half + 0.05:
+					out = maxf(out, near.z)
+		if over == INF:
+			continue
+		if not outlet["through"]:
+			_expect(over > half - 0.004, "%s: %.3f m into the part" % [what, half - over])
+		_expect(over - half < 0.045, "%s: hangs %.3f m below the part" % [what, over - half])
+		_expect(out < 0.004, "%s: the mouth is %.3f m inside" % [what, out])
+
+
+# Points all over the triangles of some meshes, no more than 15 mm apart along an edge.
+func _points(meshes: Array) -> PackedVector3Array:
+	var found := PackedVector3Array()
+	for mesh: Mesh in meshes:
+		var faces := mesh.get_faces()
+		for i in range(0, faces.size(), 3):
+			var a := faces[i]
+			var b := faces[i + 1] - a
+			var c := faces[i + 2] - a
+			var steps := clampi(ceili(maxf(b.length(), c.length()) / 0.015), 1, 12)
+			for u in steps + 1:
+				for v in steps + 1 - u:
+					found.append(a + (b * u + c * v) / steps)
+	return found
 
 
 func _check_screen() -> void:
