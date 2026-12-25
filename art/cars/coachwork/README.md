@@ -7,6 +7,7 @@ Carros novos do jogo, um arquivo por carro, desenhados com a mesma biblioteca. A
 | `seta` | Rolê Seta 1.0 | Celta 1.0 duas portas, o de 2000 a 2006 |
 | `gole` | Folga Gole GTI | Gol quadrado GTI, 1989 |
 | `saideira` | Folga Saideira Verão | Saveiro Summer 1.8, 1995 |
+| `charrete` | Rolê Charrete 1.6/S | Chevette sedã de duas portas, 1988 |
 | `corca` | Rolê Corça Maxi 1.4, que no código e nos jogos salvos se chama `hatch` (D-110) | Corsa Hatch Maxx 1.4, com a frente de 2008 a 2012 |
 
 ## Gerar
@@ -32,6 +33,8 @@ Cada carro grava três malhas em `generated/lab/`: `<carro>-road.glb` por fora, 
 | `<carro>.cjs` | O carro por fora |
 | `<carro>-cabin.cjs` | O interior dele |
 | `<carro>-kit.cjs` | As medidas para as [peças da oficina](../hatch-v3/kit.cjs) |
+| `encaixe.cjs` | A régua: mede se as peças da oficina estão presas em cada carro e sai com erro se alguma voar (D-117) |
+| `pranchas.gd` | Fotografa as peças em cada carro, no Godot |
 
 O aerofólio de fábrica, `_Wing`, sai do carro quando a oficina põe outro. O que um para-choque novo tapa está em `covered`. O arquivo leva em `extras` os números que os shaders e o jogo usam, escritos por `tell`, em `details.cjs`: caixa de colisão, roda, sombra, luz dos faróis, janelas e câmera do capô. Quem lê é `game/godot/cars/models.gd`.
 
@@ -82,6 +85,20 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 - História e série Summer: [Autoentusiastas](https://autoentusiastas.com.br/2026/06/historia-da-vw-saveiro-a-primeira-fase-quadrada/), [Car.blog.br](https://www.car.blog.br/2007/04/saveiro-summer-1995-marcou-epoca-como.html) e [AutoPapo](https://autopapo.com.br/noticia/versoes-especiais-volkswagen-saveiro/).
 - Fotos: Classic Car (classiccarbr.com.br), março de 2023, e Saveiro de 1990 e 1995 no Wikimedia Commons.
 
+### Rolê Charrete
+
+| | Medida | De onde |
+|---|---|---|
+| Entre-eixos | 2,396 m | ficha |
+| Bitola | 1,300 m | ficha |
+| Motor e peso | 1.6 de 82 cv, 945 kg, tração atrás | ficha e estimativa |
+| Pneu 175/70 R13 | raio de 0,286 m | conta, com a carga |
+| Curvas da chapa, vidros e interior | | medidos no desenho em vistas e nas fotos |
+
+- Fichas: [Ficha Completa, SL/E 1.6 1988 e SL 1.6 1986](https://www.fichacompleta.com.br/carros/comparativo/chevette-sl-e-1-6-1988-alcool-vs-chevette-sl-1-6-1986-alcool) e [Carzin, sedã 1988](https://carzin.com.br/chevrolet/carros/chevette-sedan/1988/ficha-tecnica/).
+- Vistas: [Chevrolet Chevette de duas portas](https://getoutlines.com/blueprints/23566/1981-chevrolet-br-chevette-2-door-tag-blueprints), em getoutlines.com.
+- Fotos: [JK Carros](https://jkcarros.com.br/?p=9812) e a categoria Chevrolet Chevette (Brazil) no Wikimedia Commons.
+
 ### Rolê Corça Maxi
 
 | | Medida | De onde |
@@ -104,4 +121,4 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 
 ## Conferir
 
-O gerador para com erro se uma linha de painel cruzar com ela mesma ou com um recorte. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta, 165 mil no Gole, 178 mil no Corça e 179 mil na Saideira. O jogo troca por versões mais simples quando o carro está longe.
+O gerador para com erro se uma linha de painel cruzar com ela mesma ou com um recorte. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta, 165 mil no Gole, 177 mil no Charrete, 178 mil no Corça e 179 mil na Saideira. Para as peças da oficina, rode `node art/cars/coachwork/encaixe.cjs`. O jogo troca por versões mais simples quando o carro está longe.

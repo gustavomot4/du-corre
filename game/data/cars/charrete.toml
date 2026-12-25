@@ -1,0 +1,123 @@
+# Rolê Charrete 1.6/S (D-108), inspirada no Chevette sedã de duas portas de 1988: 82 cv,
+# motor na frente e tração atrás. É o carro barato que anda de lado. O que cada número
+# significa está em hatch.toml.
+
+name = "Rolê Charrete 1.6/S"
+mass_kg = 945.0
+# Motor na frente e eixo pesado atrás: 54 % do peso na frente.
+center_of_mass = [0.0, 0.38, -0.10]
+inertia_kg_m2 = [1010.0, 1070.0, 320.0]
+drag_area_m2 = 0.80
+rolling_resistance = 0.0125
+
+[engine]
+idle_rpm = 850.0
+redline_rpm = 6000.0
+launch_rpm = 2900.0
+torque_curve = [
+    [1000.0, 98.0],
+    [2000.0, 119.0],
+    [3200.0, 127.5],
+    [4200.0, 122.0],
+    [5200.0, 110.8],
+    [6000.0, 88.0],
+]
+engine_brake_nm = 12.0
+engine_brake_nm_per_krpm = 5.4
+driveline_efficiency = 0.9
+backfire = 0.06
+
+[gearbox]
+ratios = [3.75, 2.16, 1.38, 1.0, 0.84]
+reverse = 3.82
+final_drive = 3.90
+shift_time_s = 0.115
+auto_up_rpm = [2500.0, 5600.0]
+auto_down_rpm = [1300.0, 3300.0]
+
+[steering]
+max_angle_deg = 34.0
+high_speed_angle_deg = 10.0
+high_speed_kmh = 160.0
+rate = 5.0
+return_rate = 7.6
+
+[tire]
+friction = 1.32
+peak_slip_ratio = 0.13
+peak_slip_angle_deg = 9.6
+shape = 1.19
+load_sensitivity = 0.08
+relaxation_length_m = 0.16
+
+[assists]
+steer_limit = 0.88
+counter_steer = 0.60
+stability = 0.44
+abs = 0.86
+traction_control = 0.62
+downforce_area_m2 = 0.55
+downforce_rear_share = 0.58
+roll_center_ratio = 0.52
+pedal_curve = 0.72
+brake_override = 0.90
+slide_control = 0.85
+slide_angle_deg = 38.0
+slide_grip = 0.78
+slide_hold_s = 2.6
+
+[front]
+# Bitola, entre-eixos e raio são os da malha (art/cars/coachwork/charrete.cjs).
+half_track_m = 0.650
+z_m = -1.198
+radius_m = 0.286
+wheel_inertia_kg_m2 = 1.0
+driven = false
+steered = true
+grip_scale = 1.02
+brake_nm = 900.0
+handbrake_nm = 0.0
+ride_frequency_hz = 1.75
+damping_bump = 0.44
+damping_rebound = 0.67
+bump_travel_m = 0.08
+arch_clearance_m = 0.048
+anti_roll_n_per_m = 15500.0
+
+[rear]
+half_track_m = 0.650
+z_m = 1.198
+radius_m = 0.286
+wheel_inertia_kg_m2 = 0.9
+driven = true
+steered = false
+grip_scale = 1.00
+brake_nm = 380.0
+handbrake_nm = 1700.0
+ride_frequency_hz = 1.95
+damping_bump = 0.44
+damping_rebound = 0.67
+bump_travel_m = 0.08
+arch_clearance_m = 0.048
+anti_roll_n_per_m = 9000.0
+
+[body]
+# Medido na malha (art/cars/coachwork), do lado direito. Serve às batidas: o que
+# quebra, o que cai e onde o vidro trinca.
+headlamp = [0.55, 0.634, -1.86]
+tail_lamp = [0.70, 0.71, 2.03]
+windscreen = { at = [0.0, 1.15, -0.52], half_height = 0.15, half_width = 0.46 }
+rear_window = { at = [0.0, 1.136, 0.565], half_height = 0.12, half_width = 0.44 }
+door_window = { at = [0.649, 1.1, -0.1], half_height = 0.14, half_width = 0.38 }
+# Caixas que contêm só o que se solta: o retrovisor e as placas.
+mirror = { low = [0.70, 0.88, -0.64], high = [0.93, 1.04, -0.47] }
+front_plate = { low = [-0.25, 0.25, -1.97], high = [0.25, 0.45, -1.92] }
+rear_plate = { low = [-0.25, 0.64, 2.03], high = [0.25, 0.84, 2.11] }
+
+# Quatro cilindros pequeno e áspero, entre o seco do Seta e o grave da Saideira.
+[sound]
+depth = 0.45
+ticks = 1.7
+growl = 0.55
+intake = 0.85
+seed = 19

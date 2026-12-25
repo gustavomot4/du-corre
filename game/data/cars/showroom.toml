@@ -15,6 +15,15 @@ paint = "garoa"
 about = "O primeiro carro de meio mundo. Fraco, leve e barato: não corre, mas chega em todo lugar."
 
 [[car]]
+id = "charrete"
+brand = "Rolê"
+name = "Charrete 1.6/S"
+year = 1988
+price = 3200
+paint = "vinho"
+about = "Motor na frente, força atrás. Todo tio teve um, e todo tio jura que andava de lado de propósito."
+
+[[car]]
 id = "saideira"
 brand = "Folga"
 name = "Saideira Verão"
