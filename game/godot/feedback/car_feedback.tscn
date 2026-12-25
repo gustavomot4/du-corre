@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://feedback/tyre_smoke.gd" id="3_smoke"]
 [ext_resource type="Shader" path="res://feedback/tyre_marks.gdshader" id="4_marks"]
 [ext_resource type="Script" path="res://feedback/engine_smoke.gd" id="5_engine"]
+[ext_resource type="Script" path="res://feedback/debris.gd" id="6_debris"]
 
 [sub_resource type="ShaderMaterial" id="Mat_marks"]
 render_priority = 1
@@ -25,5 +26,8 @@ script = ExtResource("3_smoke")
 
 [node name="EngineSmoke" type="Node3D" parent="."]
 script = ExtResource("5_engine")
+
+[node name="Debris" type="Node3D" parent="."]
+script = ExtResource("6_debris")
 
 [node name="Sound" type="DcCarSound" parent="."]

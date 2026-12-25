@@ -23,6 +23,13 @@
   - **Testes:** os de Rust de `dc-surfaces` e os dezenove do Godot, com `city.gd` e `traffic.gd` também no mapa completo, e as seis cenas da avenida.
   - **Limites:** abrir a cidade ficou cerca de 0,3 s mais lento, por causa das malhas novas. As pessoas ainda não mexem o rosto. Os motoristas não viram a cabeça nem o volante.
   - **Próximo passo:** o dono andar pela Paulista e pela Augusta e dizer o que ainda destoa. Depois, a conversa sobre os carros novos.
+- **Claude · Faíscas e cacos nas batidas, 25/12 (madrugada).** Tinham ficado de fora dos gráficos de 24/12.
+  - **Como funciona:** o `DcCar` avisa cada pancada pelo sinal novo `struck`, com lugar, direção e força. [debris.gd](../game/godot/feedback/debris.gd) solta faísca no raspão e lasca de tinta, plástico e vidro na pancada. As lascas quicam e ficam no chão de 9 a 16 s.
+  - **Custo:** a batida mais forte gasta cerca de 0,5 ms, uma vez. Na perseguição de ensaio, a média continuou em 11,4 ms por quadro.
+  - **Referências (D-042):** o catálogo não tem efeito de batida. Código próprio, com a conta comum de queda e quique. Nada copiado.
+  - **Testes:** `damage.gd` confere que nada voa com o carro parado e que a pancada solta os dois. Passaram também `feedback.gd`, `car_model.gd`, `city.gd`, `police.gd` e `smoke.gd`.
+  - **Limites:** só as batidas do carro do jogador soltam faísca. As lascas quicam no plano da rua, então atravessam guia e parede.
+  - **Próximo passo:** o dono bater de propósito e dizer se quer mais ou menos.
 - **Claude · Garagem nova, com tudo que se troca no carro, 25/12.** O dono pediu mais cores, envelopamento, metálico e fosco, body kit, aerofólio, capô, escape, rodas, neon e interior.
   - **Catálogo (D-101):** 31 encaixes em seis abas, 36 latas de tinta, nove cores de luz e catorze regulagens. Peça nova é um TOML em `game/data/parts/<encaixe>/`. Peça com desenho novo precisa também do grupo no gerador ou da linha em `part_meshes.gd`, e `tests/garage.gd` acusa a que ficar sem desenho.
   - **Dirigir muda:** turbina com atraso e espirro, nitro no F ou no B, diferencial, dieta, asa que gruda e as regulagens. A nota de 100 a 999 e a classe resumem (D-103).

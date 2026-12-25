@@ -64,6 +64,8 @@ func _check_driving() -> void:
 func _check_crash() -> void:
 	var paint := _car.get_node_or_null("Body/pintura") as MeshInstance3D
 	var before := _nose(paint)
+	var still: Dictionary = _track.get_node("Feedback/Debris").call("thrown")
+	_expect(still["sparks"] == 0 and still["chips"] == 0, "sparks from a parked car")
 	await _crash()
 	var report := _report()
 	_expect(report["mechanical"] > 0.1, "a wall did not hurt the engine: %s" % report)
@@ -73,6 +75,8 @@ func _check_crash() -> void:
 	_expect(report["cracks"][0].w == 1.0, "the windscreen survived")
 	_expect((_car.call("damage_shift", NOSE) as Vector3).z > 0.1, "the nose did not give way")
 	_expect(_track.get_node("Feedback/EngineSmoke").call("level") > 0.0, "no steam")
+	var flown: Dictionary = _track.get_node("Feedback/Debris").call("thrown")
+	_expect(flown["sparks"] > 5 and flown["chips"] > 5, "nothing flew off: %s" % flown)
 	if paint == null:
 		# Without the generated body there is nothing to look at.
 		return

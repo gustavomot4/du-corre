@@ -261,6 +261,11 @@ impl DcCar {
     #[signal]
     fn damaged(crash: bool);
 
+    /// The body touched something hard at `at`, which pushes towards `push`, both
+    /// in the world. It took `speed` m/s off the car and slid by at `slide` m/s.
+    #[signal]
+    fn struck(at: Vector3, push: Vector3, speed: f64, slide: f64);
+
     /// Fuel burnt in the exhaust pipe, 0..1: time for a flame.
     #[signal]
     fn popped(force: f64);
@@ -862,6 +867,11 @@ impl DcCar {
         for hit in hits {
             self.crashed_mps += (hit.speed_mps - SCRAPE_MPS).max(0.0);
             marked |= self.damage.take(hit, only_looks);
+            let place = self.base().get_global_transform();
+            let at = place * to_godot(hit.point);
+            let push = place.basis * to_godot(hit.push);
+            let (speed, slide) = (f64::from(hit.speed_mps), f64::from(hit.scrape_mps));
+            self.signals().struck().emit(at, push, speed, slide);
         }
         if marked {
             self.suffer(true);
