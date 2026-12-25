@@ -44,6 +44,8 @@ const SMALL := [
 	"bolt", "cubo", "freio", "Caliper", "Indicator", "slat", "placa", "lampada", "caixaRoda"
 ]
 const SMALL_SEEN_M := 45.0
+## Ten of them bump into things all the time, and every dent moves all the vertices.
+const SIMPLE_M := 0.004
 ## Where it stands in front of the camera to be drawn for the first time, m.
 const STAGE := Vector3(0.0, -1.2, -7.0)
 
@@ -69,6 +71,7 @@ func build(world: Node3D, strong := false) -> void:
 	var cabin := car.get_node("Cabin")
 	car.remove_child(cabin)
 	cabin.free()
+	car.get_node("Body").set("simple_m", SIMPLE_M)
 	add_child(car)
 	world.call("strikes", car)
 	var garage := ClassDB.instantiate("DcGarage") as RefCounted

@@ -47,6 +47,9 @@ const DEBRIS_LIFE_S := 45.0
 @export var color := Color("df4225")
 ## Headlights and tail lamps.
 @export var running_lights := false
+## Detail finer than this stays out of the body, m. Set it before the car enters the
+## tree, on cars that nobody stands next to: each dent costs them less.
+@export var simple_m := 0.0
 
 ## Water on the car, 0 to 1. Set it with set_weather().
 var wetness := 0.0
@@ -414,6 +417,7 @@ func _follow_damage() -> void:
 		return
 	_bodywork = ClassDB.instantiate("DcBodywork")
 	_bodywork.call("of_car", car_id)
+	_bodywork.call("keep_simple", simple_m)
 	for part in get_children():
 		# The calipers follow the wheels, and the plates' text moves by itself.
 		if part is MeshInstance3D and not part.name.begins_with("Caliper"):

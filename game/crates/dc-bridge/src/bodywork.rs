@@ -5,7 +5,7 @@
 //! `dc_vehicle::Damage`; the materials read the vertex colour, white where the
 //! paint is whole, to show bare metal.
 //!
-//! Moving 40,000 vertices takes longer than a frame has to spare, so a thread
+//! Moving 100,000 vertices takes longer than a frame has to spare, so a thread
 //! does it, down to the bytes the graphics card takes, and `draw` hands the
 //! finished meshes over a few at a time. The mesh itself is only made again when
 //! something comes off it.
@@ -63,6 +63,8 @@ struct Fresh {
 pub struct DcBodywork {
     /// Where the loose things of this car are.
     body: Option<BodySpec>,
+    /// Detail finer than this stays out, m.
+    simple_m: f32,
     held: Vec<Held>,
     shown: Damage,
     /// Meshes on their way from the thread, by position in `held`.
@@ -83,6 +85,13 @@ impl DcBodywork {
         }
     }
 
+    /// Leaves out detail finer than this, m, of what is adopted from here on: for
+    /// cars that nobody stands next to. The meshes need their versions for far away.
+    #[func]
+    fn keep_simple(&mut self, error_m: f32) {
+        self.simple_m = error_m;
+    }
+
     /// Takes charge of a mesh that stands in the car's own frame. False, leaving
     /// it alone, if it is not made of plain triangles.
     ///
@@ -101,6 +110,7 @@ impl DcBodywork {
         }
         let late = !self.shown.is_none();
         let name = node.get_name().to_string();
+        let panel = panel.simplified(self.simple_m);
         let panel = if SHELL.contains(&name.as_str()) {
             panel
         } else {

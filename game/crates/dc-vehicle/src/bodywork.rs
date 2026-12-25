@@ -85,6 +85,37 @@ impl Panel {
         self
     }
 
+    /// The same mesh made out of its simplest version within this error, with only the
+    /// vertices that one uses. Every dent moves all of them, and in a chase ten cars
+    /// get dents at once.
+    #[must_use]
+    pub fn simplified(mut self, error_m: f32) -> Self {
+        let within = |c: &Coarse| c.error_m <= error_m && !c.indices.is_empty();
+        let fits = self.coarse.iter().filter(|c| within(c));
+        let Some(best) = fits.min_by_key(|c| c.indices.len()).cloned() else {
+            return self;
+        };
+        self.coarse.retain(|c| c.error_m > best.error_m);
+        // The versions of a mesh share its vertices, but one may use some that a finer
+        // one gave up.
+        let mut place: Vec<Option<i32>> = vec![None; self.points.len()];
+        let mut from: Vec<usize> = Vec::new();
+        self.indices = best.indices;
+        let coarser = self.coarse.iter_mut().map(|c| &mut c.indices);
+        for index in std::iter::once(&mut self.indices).chain(coarser).flatten() {
+            let old = *index as usize;
+            *index = *place[old].get_or_insert_with(|| {
+                from.push(old);
+                from.len() as i32 - 1
+            });
+        }
+        self.points = from.iter().map(|i| self.points[*i]).collect();
+        self.normals = from.iter().map(|i| self.normals[*i]).collect();
+        self.loose = from.iter().map(|i| self.loose[*i]).collect();
+        (self.low, self.high) = bounds(self.points.iter().copied());
+        self
+    }
+
     /// For what is mounted on the painted shell, which must not come through it.
     #[must_use]
     pub fn laid_over(mut self) -> Self {
@@ -292,6 +323,32 @@ mod tests {
             let gap = below.z - above.z;
             assert!(gap > 0.01 && gap <= OVER_MOST_M + 1e-4, "{gap}");
         }
+    }
+
+    #[test]
+    fn a_simpler_car_drops_the_vertices_it_does_not_use() {
+        let coarse = |error_m, indices: &[i32]| Coarse {
+            error_m,
+            indices: indices.to_vec(),
+        };
+        let whole = panel().with_coarse(vec![
+            coarse(0.001, &[0, 1, 2, 0, 2, 3, 4, 6, 7]),
+            coarse(0.003, &[0, 2, 3, 4, 6, 7]),
+            coarse(0.02, &[4, 6, 7]),
+        ]);
+        let simple = whole.clone().simplified(0.004);
+        assert_eq!(simple.points.len(), 6);
+        assert_eq!(simple.indices.len(), 6);
+        for (new, old) in simple.indices.iter().zip([0, 2, 3, 4, 6, 7]) {
+            assert_eq!(simple.points[*new as usize], whole.points[old]);
+            assert_eq!(simple.loose[*new as usize], whole.loose[old]);
+        }
+        let far = &simple.coarse;
+        assert_eq!(far.len(), 1, "only the ones simpler than itself");
+        assert_eq!(simple.points[far[0].indices[1] as usize], whole.points[6]);
+        assert!(simple.has_loose(1), "the mirror can still come off");
+        let same = whole.clone().simplified(0.0);
+        assert_eq!(same.points.len(), whole.points.len());
     }
 
     #[test]

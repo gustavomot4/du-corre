@@ -18,6 +18,7 @@
   - **Frota (D-109):** o jogador escolhe o primeiro carro, compra os outros na aba CARROS e troca quando quiser. Os rivais também correm com carros diferentes.
   - **Dirigir:** cada carro tem ficha e som próprios. Na largada, o rival agora dá espaço para o jogador.
   - **Viatura:** usa a carroceria do Corça, com a faixa e o nome no lugar.
+  - **Custo na perseguição:** a malha nova tem 2,5 vezes mais vértices, e a mesma perseguição caiu de cerca de 80 para 72 quadros por segundo. A viatura agora parte da versão simples da malha, com até 4 mm de diferença (`simple_m`), e voltou a 78. As rodadas variam uns 8 quadros entre si. É ensaio dirigido em 1080p, não a bancada (D-041).
   - **Corrigido no caminho:** o forro escuro escondia o refletor do farol do Seta. O emblema cromado acendia junto com o farol. Os para-choques dianteiros não tinham fresta. A cortina de abertura esperava a leitura dos carros dos rivais. Em máquina lenta, isso reprovava o `map.gd` no CI.
   - **Referências (D-042):** o catálogo não tem carro brasileiro por código com licença compatível. O caminho é o do próprio Hatch 03 (`hatch.js`, `kit.cjs` e `cockpit.cjs`). Fichas e fotos só foram consultadas, e os endereços estão no README da pasta.
   - **Testes:** os de Rust, os dezenove do Godot, os sete de cidade também no mapa inventado do CI, a V08, a avenida e os sete do lançador.
