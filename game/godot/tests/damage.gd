@@ -80,6 +80,7 @@ func _check_crash() -> void:
 	if paint == null:
 		# Without the generated body there is nothing to look at.
 		return
+	await _body_drawn()
 	var after := _nose(paint)
 	_expect(after > before + 0.08, "the nose is drawn at %.2f m, was %.2f m" % [after, before])
 	_expect(not (_car.get_node("Body").get("_plates") as Array)[0].visible, "the plate held on")
@@ -181,6 +182,15 @@ func _crash() -> void:
 	await _frames(150)
 	wall.queue_free()
 	await _frames(10)
+
+
+# A thread bends the body. It takes real time, and a busy machine runs through
+# the frames of a test before it is done.
+func _body_drawn() -> void:
+	var body := _car.get_node("Body")
+	var late := Time.get_ticks_msec() + 20000
+	while (body.get("_hurt") or body.get("_drawing")) and Time.get_ticks_msec() < late:
+		await process_frame
 
 
 # How far back the front end of the drawn body starts, m.
