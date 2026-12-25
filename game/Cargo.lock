@@ -15,6 +15,7 @@ dependencies = [
  "dc-core",
  "dc-music",
  "dc-police",
+ "dc-surfaces",
  "dc-traffic",
  "dc-tuning",
  "dc-vehicle",
@@ -53,6 +54,10 @@ dependencies = [
  "dc-vehicle",
  "dc-world",
 ]
+
+[[package]]
+name = "dc-surfaces"
+version = "0.1.0"
 
 [[package]]
 name = "dc-traffic"

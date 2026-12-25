@@ -1,0 +1,12 @@
+[package]
+name = "dc-surfaces"
+version = "0.1.0"
+description = "Walls and roads of Du Corre seen up close: relief and wear drawn from rules."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

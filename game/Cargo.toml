@@ -19,6 +19,7 @@ dc-traffic = { path = "crates/dc-traffic" }
 dc-tuning = { path = "crates/dc-tuning" }
 dc-career = { path = "crates/dc-career" }
 dc-police = { path = "crates/dc-police" }
+dc-surfaces = { path = "crates/dc-surfaces" }
 serde = { version = "1.0.230", features = ["derive"] }
 toml = "1.2.3"
 
@@ -49,6 +50,10 @@ opt-level = 3
 
 # The way every call takes to and from Godot, thousands per step in a chase.
 [profile.dev.package."*"]
+opt-level = 3
+
+# A dozen pictures of a million points each, drawn when the city opens.
+[profile.dev.package.dc-surfaces]
 opt-level = 3
 
 # Finding jobs works out dozens of drives across the map at once.
