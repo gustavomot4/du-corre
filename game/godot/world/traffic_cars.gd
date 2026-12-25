@@ -20,7 +20,7 @@ const WHEEL_SIDES := 14
 
 ## Kinds that borrow the shape of another, and the `style` of the shader for
 ## those that are painted in their own way.
-const SHAPED_AS := {"taxi": "sedan", "patrol": "hatch"}
+const SHAPED_AS := {"taxi": "sedan", "patrol": "minivan"}
 const STYLES := {"taxi": -1, "patrol": 5}
 
 ## Per kind: `skin` has [z, underside, belt, roof, width share] from the front
@@ -174,6 +174,41 @@ const SHAPES := {
 		"head": Vector4(0.86, 0.66, 0.15, 0.085),
 		"tail": Vector4(0.98, 0.95, 0.07, 0.24),
 	},
+	# Measured on the car of the police (art/cars/coachwork/giro.cjs).
+	"minivan":
+	{
+		"skin":
+		[
+			[-2.185, 0.36, 0.66, 0.66, 0.80],
+			[-2.16, 0.27, 0.76, 0.76, 0.88],
+			[-2.10, 0.21, 0.865, 0.865, 0.93],
+			[-1.98, 0.19, 0.94, 0.94, 0.965],
+			[-1.80, 0.18, 0.985, 0.985, 0.985],
+			[-1.50, 0.18, 1.045, 1.045, 1.0],
+			[-1.26, 0.18, 1.085, 1.085, 1.0],
+			[-1.15, 0.18, 1.09, 1.11, 1.0],
+			[-0.95, 0.18, 1.085, 1.265, 1.0],
+			[-0.70, 0.18, 1.085, 1.40, 1.0],
+			[-0.45, 0.18, 1.09, 1.52, 1.0],
+			[-0.28, 0.18, 1.095, 1.575, 1.0],
+			[0.10, 0.18, 1.105, 1.63, 1.0],
+			[0.60, 0.18, 1.12, 1.645, 1.0],
+			[1.20, 0.18, 1.145, 1.64, 1.0],
+			[1.65, 0.18, 1.165, 1.625, 0.995],
+			[1.84, 0.19, 1.17, 1.59, 0.985],
+			[1.94, 0.20, 1.17, 1.46, 0.975],
+			[2.00, 0.21, 1.165, 1.32, 0.965],
+			[2.06, 0.23, 1.14, 1.17, 0.95],
+			[2.12, 0.28, 1.00, 1.00, 0.92],
+			[2.17, 0.38, 0.72, 0.72, 0.86],
+		],
+		"cabin": Vector4(-1.16, -0.30, 1.86, 2.06),
+		"posts": Vector4(0.24, 1.14, -0.94, 1.74),
+		"glass": Vector4(1.18, 1.53, 1.20, 1.54),
+		"tumble": 0.76,
+		"head": Vector4(0.67, 0.87, 0.135, 0.075),
+		"tail": Vector4(0.74, 0.93, 0.075, 0.14),
+	},
 }
 
 var _materials: Dictionary[String, ShaderMaterial] = {}
@@ -244,7 +279,7 @@ func _car(kind: Dictionary, near: bool) -> Mesh:
 	var half: float = kind["half_width"]
 	var axle: float = kind["axles"] * 0.5
 	var big := label == "bus"
-	var radius := 0.48 if big else (0.31 if label in ["van", "pickup"] else 0.29)
+	var radius := 0.48 if big else (0.31 if label in ["van", "pickup", "patrol"] else 0.29)
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var front: float = shape["skin"][0][0]
@@ -279,8 +314,8 @@ func _car(kind: Dictionary, near: bool) -> Mesh:
 	if label == "taxi":
 		_block(tool, Vector3(0, 1.475, 0.42), Vector3(0.62, 0.15, 0.16), SIGN)
 	if label == "patrol":
-		_block(tool, Vector3(0, 1.455, 0.45), Vector3(1.16, 0.035, 0.26), INSIDE)
-		_block(tool, Vector3(0, 1.515, 0.45), Vector3(1.16, 0.085, 0.23), BAR)
+		_block(tool, Vector3(0, 1.695, 0.10), Vector3(1.16, 0.035, 0.26), INSIDE)
+		_block(tool, Vector3(0, 1.755, 0.10), Vector3(1.16, 0.085, 0.23), BAR)
 	tool.index()
 	tool.set_material(
 		_paint(label, shape, half, Vector4(front, rear, -axle, axle), Vector2(radius, cut))
@@ -302,6 +337,7 @@ func _paint(
 	material.set_shader_parameter("style", STYLES.get(label, SHAPES.keys().find(label)))
 	if label == "patrol":
 		material.set_shader_parameter("stencil", Stencil.texture())
+		material.set_shader_parameter("livery_fit", Stencil.MINIVAN_FIT)
 	for key: String in ["cabin", "posts", "glass", "head", "tail"]:
 		material.set_shader_parameter(key, shape[key])
 	_materials[label] = material

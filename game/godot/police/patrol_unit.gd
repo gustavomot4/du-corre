@@ -9,8 +9,20 @@ const PAINT := preload("res://police/patrol_paint.gdshader")
 ## Colours of the lights in art/brand/DESIGN.md: only ever as light.
 const RED := Color("ff1136")
 const BLUE := Color("176aff")
-## On the roof of the Corça, m.
-const BAR := Vector3(0.0, 1.555, 0.445)
+## The body of each kind, by the name of its sheet; where the lights stand on its roof
+## and the beam leaves its nose, m, and how the livery fits its doors.
+const COMMON := {
+	"car": "giro",
+	"bar": Vector3(0.0, 1.765, 0.10),
+	"beam": Vector3(0.0, 0.84, -2.15),
+	"fit": Stencil.MINIVAN_FIT,
+}
+const TACTICAL := {
+	"car": "hatch",
+	"bar": Vector3(0.0, 1.555, 0.445),
+	"beam": Vector3(0.0, 0.66, -2.05),
+	"fit": Vector3(1.0, 0.0, 0.0),
+}
 const LENS := Vector3(0.48, 0.086, 0.227)
 const LENS_X := 0.35
 ## Two quick flashes on one side, then on the other, this many times a second.
@@ -36,7 +48,7 @@ const STRONG_PARTS := [
 	"suspension/sport-springs",
 ]
 ## Enough for a shadow of the right shape, by the start of the name of the mesh.
-const SHADED := ["pintura", "vidro", "pneu"]
+const SHADED := ["pintura", "vidro", "pneu", "trim", "serigrafia"]
 ## In the way of the word on the doors, by the end of the name.
 const IN_THE_WAY := "_Strip"
 ## Nobody makes these out from further away than this, m.
@@ -52,6 +64,7 @@ const STAGE := Vector3(0.0, -1.2, -7.0)
 var car: RigidBody3D
 var siren := Siren.new()
 
+var _shape := COMMON
 var _lenses: Array[StandardMaterial3D] = []
 var _lights: Array[OmniLight3D] = []
 var _beam: SpotLight3D
@@ -60,8 +73,9 @@ var _clock := 0.0
 var _backstage := Transform3D.IDENTITY
 
 
-## `strong` is the tactical one: more engine, and black instead of white.
+## `strong` is the tactical one: a quick hatch with more engine, black instead of white.
 func build(world: Node3D, strong := false) -> void:
+	_shape = TACTICAL if strong else COMMON
 	car = CAR.instantiate() as RigidBody3D
 	car.name = "PatrolCar"
 	car.set("player_controlled", false)
@@ -71,22 +85,26 @@ func build(world: Node3D, strong := false) -> void:
 	var cabin := car.get_node("Cabin")
 	car.remove_child(cabin)
 	cabin.free()
-	car.get_node("Body").set("simple_m", SIMPLE_M)
+	var body := car.get_node("Body")
+	body.set("car_id", _shape["car"])
+	body.set("simple_m", SIMPLE_M)
 	add_child(car)
 	world.call("strikes", car)
 	var garage := ClassDB.instantiate("DcGarage") as RefCounted
+	garage.call("drive", _shape["car"])
 	for part: String in STRONG_PARTS if strong else PARTS:
 		garage.call("install", part.get_slice("/", 0), part)
 	car.call("wear", garage)
-	var paint := car.get_node("Body").call("finish_material", "pintura") as ShaderMaterial
+	var paint := body.call("finish_material", "pintura") as ShaderMaterial
 	if paint != null:
 		paint.shader = PAINT
 		paint.set_shader_parameter("stencil", Stencil.texture())
 		paint.set_shader_parameter("tactical", float(strong))
+		paint.set_shader_parameter("livery_fit", _shape["fit"])
 	_add_bar()
 	_add_beam()
 	_lighten()
-	siren.position = BAR
+	siren.position = _shape["bar"]
 	car.add_child(siren)
 	hurry(false)
 
@@ -150,12 +168,13 @@ func _flash(red: float, blue: float) -> void:
 
 
 func _add_bar() -> void:
+	var bar: Vector3 = _shape["bar"]
 	var black := StandardMaterial3D.new()
 	black.albedo_color = Color("1b2229")
 	black.roughness = 0.5
-	_box(BAR - Vector3(0, 0.059, 0), Vector3(1.22, 0.036, 0.25), black)
-	_box(BAR + Vector3(0, 0.055, 0), Vector3(1.20, 0.022, 0.23), black)
-	_box(BAR, Vector3(0.22, 0.09, 0.235), black)
+	_box(bar - Vector3(0, 0.059, 0), Vector3(1.22, 0.036, 0.25), black)
+	_box(bar + Vector3(0, 0.055, 0), Vector3(1.20, 0.022, 0.23), black)
+	_box(bar, Vector3(0.22, 0.09, 0.235), black)
 	for side: float in [-1.0, 1.0]:
 		var tint := RED if side < 0.0 else BLUE
 		var lens := StandardMaterial3D.new()
@@ -164,11 +183,11 @@ func _add_bar() -> void:
 		lens.emission_enabled = true
 		lens.emission = tint
 		_lenses.append(lens)
-		_box(BAR + Vector3(LENS_X * side, 0, 0), LENS, lens)
-		_box(BAR + Vector3(0.44 * side, -0.109, 0), Vector3(0.085, 0.076, 0.19), black)
+		_box(bar + Vector3(LENS_X * side, 0, 0), LENS, lens)
+		_box(bar + Vector3(0.44 * side, -0.109, 0), Vector3(0.085, 0.076, 0.19), black)
 		var light := OmniLight3D.new()
 		# A little over the bar, or the roof would keep the light to itself.
-		light.position = BAR + Vector3(0.75 * side, 0.5, 0)
+		light.position = bar + Vector3(0.75 * side, 0.5, 0)
 		light.omni_range = LIGHT_M
 		light.omni_attenuation = 1.3
 		light.light_color = tint
@@ -206,7 +225,7 @@ func _box(at: Vector3, size: Vector3, material: Material) -> void:
 # Cheaper than the player's: no shadows and no pattern.
 func _add_beam() -> void:
 	_beam = SpotLight3D.new()
-	_beam.position = Vector3(0.0, 0.66, -2.05)
+	_beam.position = _shape["beam"]
 	_beam.rotation.x = -0.055
 	_beam.spot_range = 42.0
 	_beam.spot_angle = 30.0

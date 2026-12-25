@@ -34,7 +34,8 @@ func _run() -> void:
 	var cars := PackedStringArray()
 	for model: Dictionary in _garage("").call("cars"):
 		cars.append(model["id"])
-	for id in cars:
+	# The one of the police is not for sale.
+	for id in cars + PackedStringArray(["giro"]):
 		var has_mesh := await _check_model(id)
 		await _check_speed_bump(id, has_mesh)
 	await _check_change(cars)

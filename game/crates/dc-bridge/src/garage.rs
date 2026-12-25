@@ -57,7 +57,7 @@ impl DcGarage {
     #[signal]
     fn changed();
 
-    /// Every car there is, in the order to show them: `{id, brand, name, year, about,
+    /// Every car for sale, in the order to show them: `{id, brand, name, year, about,
     /// price, starter}`.
     #[func]
     fn cars(&self) -> Array<VarDictionary> {
@@ -73,7 +73,8 @@ impl DcGarage {
             }
         };
         let models = self.garage.as_ref().map(Garage::models);
-        models.unwrap_or_default().iter().map(describe).collect()
+        let sold = models.unwrap_or_default().iter().filter(|car| car.for_sale);
+        sold.map(describe).collect()
     }
 
     /// Id of the car the garage is about.

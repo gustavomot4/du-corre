@@ -884,11 +884,12 @@ impl DcTraffic {
             let near = away < NEAR_REACH_M && buffers.len() > up_close;
             let body = car.kind + if near { up_close } else { 0 };
             write(&mut buffers[body], car, car.at);
-            // The ground mesh is made for a car of 1 × 1 m.
+            // The ground mesh is made for a car of 1 × 1 m with its lamps 1 m up.
             let long = k.nose_m + k.tail_m;
             let middle = long * 0.5 - k.nose_m - k.axles_m * 0.5;
             let mut at = car.at.translated_local(Vector3::new(0.0, 0.0, middle));
-            at.basis = at.basis * Basis::from_scale(Vector3::new(k.half_width_m * 2.0, 1.0, long));
+            let size = Vector3::new(k.half_width_m * 2.0, k.lamps_m, long);
+            at.basis = at.basis * Basis::from_scale(size);
             if car.at.basis.col_b().y > 0.8 {
                 write(&mut buffers[KINDS.len()], car, at);
             }

@@ -13,12 +13,14 @@
 
 ## Última sessão
 
-- **Claude · Mapa firme, peças presas, som novo, Saveiro, Chevette e Opala, 25/12 (tarde).** Veio de uma lista do dono depois de testar o jogo. Está instalado no computador dele e espera o teste.
+- **Claude · Mapa firme, peças presas, som novo, Saveiro, Chevette, Opala e a Spin da polícia, 25/12 (tarde).** Veio de uma lista do dono depois de testar o jogo. Está instalado no computador dele e espera o teste.
   - **Tela cheia e músicas (D-112 e D-113):** o jogo abre em tela cheia, e as nove músicas novas tocam na garagem e na rádio.
   - **Mapa (D-115):** cada nome tem lugar e zoom de entrada fixos. O processador gasta cerca de 1 ms por quadro no lugar de 8 a 9.
   - **Som (D-116):** motor, corte de giro, freada e pneu refeitos, sempre por código. **Ninguém ouviu ainda:** só há medida e espectro. As cenas estão em `generated/fotos/som/`.
   - **Peças (D-117):** nenhuma das 26 voa mais nos seis carros. O escape encosta no para-choque, e o abafador sobe para trás dele. A régua roda no CI.
   - **Carros:** Folga Saideira (Saveiro, D-114), Rolê Charrete (Chevette, D-118), o primeiro de tração traseira, e Rolê Topázio Seis (Opala SS, D-119), o mais forte. A primeira leva está completa.
+  - **Viatura (D-120):** a comum agora é a Rolê Giro (Spin), na ronda e na perseguição. A tática continua no Corça preto. O carro existe na vitrine com `for_sale = false`.
+  - **Trânsito de perto:** a dobra da caixa de roda estava virada do avesso, e dava para ver a rua por dentro do carro. Agora fecha em todos.
   - **Gerador dos carros:** o `build.cjs` desenha vários ao mesmo tempo, com malhas idênticas às de antes. Os seis saem em 50 s no lugar de 120.
   - **Garagem em preto e branco:** a sonda de reflexo saía corrompida em cerca de uma abertura a cada dez. Agora ela captura doze vezes antes de congelar, e 96 aberturas seguidas saíram certas. A causa exata dentro do Godot não foi achada.
   - **Menus:** três direções em imagem em [art/menus](../art/menus/README.md). **Nada de código antes de o dono escolher.** A recomendação é a B, Vitrine.
@@ -27,7 +29,7 @@
   - **Referências (D-042):** no som, VDrift (GPL-3.0-or-later) para o esquema de laços, já em uso, e SDT `SDTMotor.c` (GPL-3.0) só como ideia do guia de onda. Nada copiado. Mapa e peças não têm fonte aplicável no catálogo. As dos carros estão no [README](../art/cars/coachwork/README.md).
   - **Testes:** os de Rust, os dezenove do Godot, os sete de cidade no mapa inventado do CI, a régua e a V08.
   - **Limites:** parado, o conta-giros para em 90 % da faixa, embora o som chegue ao corte. No asfalto molhado, uma faixa clara aparece no pé do pneu do lado da luz. A causa ainda não foi achada.
-  - **Próximo passo:** a escolha do menu e a conversa das customizações. Em paralelo, a Spin da polícia.
+  - **Próximo passo:** a escolha do menu e a conversa das customizações. Depois, os populares: Palio, Uno, 206, Gol bolinha e Fusca.
 - **Claude · Três carros que todo mundo conhece: Celta, Gol GTI e Corsa, 25/12.** O dono pediu inspiração forte: quem olha sabe na hora qual carro é (D-108).
   - **Carros:** Rolê Seta e Folga Gole GTI são novos. O Rolê Corça tomou o lugar do Hatch 03 no jogo (D-110). Cada um tem interior próprio e aceita todas as peças da oficina. A biblioteca está em [art/cars/coachwork/](../art/cars/coachwork/README.md).
   - **Frota (D-109):** o jogador escolhe o primeiro carro, compra os outros na aba CARROS e troca quando quiser. Os rivais também correm com carros diferentes.

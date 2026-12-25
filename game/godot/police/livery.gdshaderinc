@@ -7,6 +7,10 @@ const vec3 PATROL_NAVY = vec3(0.012, 0.030, 0.061);
 const vec3 PATROL_WHITE = vec3(0.62, 0.66, 0.67);
 const vec3 PATROL_AMBER = vec3(0.80, 0.40, 0.03);
 
+// Drawn for the doors of a hatch. A taller car stretches it: by how much, and how
+// far up and back it moves, m (stencil.gd).
+uniform vec3 livery_fit = vec3(1.0, 0.0, 0.0);
+
 float patrol_edge(float d) {
 	return clamp(0.5 - d / max(fwidth(d), 1e-4), 0.0, 1.0);
 }
@@ -14,6 +18,7 @@ float patrol_edge(float d) {
 // `p` on the car, `n` the way the sheet faces and `stencil` the word on the
 // doors, white on black.
 vec3 patrol_paint(vec3 p, vec3 n, sampler2D stencil) {
+	p.yz = (p.yz - livery_fit.yz) / livery_fit.x;
 	float forward = -p.z - 0.095;
 	float slant = forward + 0.55 * (p.y - 0.62);
 	float sheet = max(p.y - 0.955, 0.245 - p.y);

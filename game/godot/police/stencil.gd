@@ -50,6 +50,8 @@ const GLYPHS := {
 	"L": [[0, 0, 6, 0, 6, 22, 19, 22, 19, 28, 0, 28]],
 	"H": [[0, 0, 6, 0, 6, 11, 14, 11, 14, 0, 20, 0, 20, 28, 14, 28, 14, 17, 6, 17, 6, 28, 0, 28]],
 }
+## The livery on the doors of the minivan: `livery_fit` in livery.gdshaderinc.
+const MINIVAN_FIT := Vector3(1.2, -0.072, -0.043)
 ## Samples per unit of the grid, and the margin around the word, samples.
 const FINE := 4
 const MARGIN := 16

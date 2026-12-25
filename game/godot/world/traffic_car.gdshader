@@ -403,7 +403,9 @@ void fragment() {
 			bend.x -= is_side * lean(at.y - 0.36, 0.03) * 0.12;
 		}
 		// Older ones have bare bumpers, a sill and a strip along the doors.
-		float bare = step(0.45, chance);
+		// The patrol is the newest thing on the street, and a minivan.
+		bool minivan = style == PATROL;
+		float bare = minivan ? 0.0 : step(0.45, chance);
 		float low = bus ? 0.62 : mix(0.30, 0.508, bare * max(ahead, behind));
 		float trim = cover(at.y - low);
 		if (!bus) {
@@ -501,7 +503,8 @@ void fragment() {
 			float first = at.z - posts.z + 0.02;
 			float second = at.z - posts.x;
 			bend.y -= body_side * lean(abs(first) < abs(second) ? first : second, 0.009) * 0.5;
-			float handle = min(slab(vec2(at.z - posts.x + 0.16, at.y - 0.80), vec2(0.075, 0.016), 0.01), slab(vec2(at.z - posts.y + 0.22, at.y - 0.80), vec2(0.075, 0.016), 0.01));
+			float grip = at.y - (minivan ? 0.94 : 0.80);
+			float handle = min(slab(vec2(at.z - posts.x + 0.16, grip), vec2(0.075, 0.016), 0.01), slab(vec2(at.z - posts.y + 0.22, grip), vec2(0.075, 0.016), 0.01));
 			// A dark cup with the handle over it.
 			color *= 1.0 - 0.6 * body_side * cover(handle - 0.012);
 			trim = max(trim, body_side * cover(handle) * bare);
@@ -510,7 +513,7 @@ void fragment() {
 				float flap = abs(slab(vec2(at.z - ends.w + 0.02, mark.y + 0.17), vec2(0.075, 0.07), 0.02));
 				seams = max(seams, body_side * hair(flap, 0.003) * step(0.0, at.x) * step(arch.y + 0.02, to_wheel));
 			}
-			float lid = abs(at.y - (at.z < 0.0 ? 0.63 : 0.60));
+			float lid = abs(at.y - (at.z < 0.0 ? (minivan ? 0.935 : 0.63) : 0.60));
 			seams = max(seams, max(ahead, behind) * hair(lid, 0.004) * step(side, half_width * 0.84));
 			seams = max(seams, step(1.0, mark.x) * hair(abs(side - half_width * 0.78), 0.004) * step(at.z, cabin.x) * step(ends.x + 0.1, at.z));
 		}
@@ -532,23 +535,41 @@ void fragment() {
 				} else if (luck > 0.75) {
 					grille = max(grille, abs(at.y - head.y) - head.w * 0.45);
 				}
+				float name_at = head.y;
+				float air_at = 0.325;
+				float fog_at = 0.33;
+				if (minivan) {
+					// Two mouths rimmed in chrome, with the badge between them.
+					float narrow = mix(0.22, 0.44, smoothstep(0.55, 0.74, at.y));
+					grille = min(slab(vec2(at.x, at.y - 0.862), vec2(0.45, 0.036), 0.034), max(side - narrow, abs(at.y - 0.66) - 0.095));
+					bars = smoothstep(0.2, 0.5, abs(fract(at.y * 34.0) - 0.5));
+					float chrome = cover(abs(grille - 0.010) - 0.008);
+					color = mix(color, vec3(0.6), chrome);
+					metal = mix(metal, 0.9, chrome);
+					rough = mix(rough, 0.2, chrome);
+					name_at = 0.79;
+					air_at = 0.35;
+					fog_at = 0.52;
+				}
 				float hole = cover(grille);
 				color = mix(color, vec3(0.01) + vec3(0.05) * bars, hole);
 				rough = mix(rough, 0.5, hole);
 				metal *= 1.0 - hole;
-				float ring = abs(length(vec2(at.x, at.y - head.y) / vec2(1.35, 1.0)) - 0.03) - 0.006;
+				float ring = abs(length(vec2(at.x, at.y - name_at) / vec2(1.35, 1.0)) - 0.03) - 0.006;
 				float badge = cover(ring);
 				color = mix(color, vec3(0.55), badge);
 				metal = mix(metal, 0.9, badge);
 				rough = mix(rough, 0.2, badge);
 				// Air for the radiator, low in the bumper.
-				float mouth = cover(slab(vec2(at.x, at.y - 0.325), vec2(half_width * 0.52, 0.032), 0.02));
+				float mouth = cover(slab(vec2(at.x, at.y - air_at), vec2(half_width * 0.52, 0.032), 0.02));
 				color = mix(color, vec3(0.006), mouth);
-				float fog = cover(slab(vec2(side - half_width * 0.68, at.y - 0.33), vec2(0.06, 0.032), 0.015)) * step(0.6, luck);
+				float fog = cover(slab(vec2(side - half_width * 0.68, at.y - fog_at), vec2(0.06, 0.032), 0.015)) * step(0.6, luck);
 				color = mix(color, vec3(0.3), fog);
 				rough = mix(rough, 0.12, fog);
 			}
-			float lens = slab(face - head.xy, head.zw, style == 2 ? head.w : 0.02);
+			// Swept up along the fender.
+			face.y -= minivan ? 0.30 * (face.x - head.x) : 0.0;
+			float lens = slab(face - head.xy, head.zw, style == 2 || minivan ? head.w * 0.9 : 0.02);
 			float on = cover(lens);
 			float core = exp(-dot((face - head.xy) / head.zw, (face - head.xy) / head.zw) * 1.6);
 			// A bowl of mirror behind the glass, ribbed on the older ones.
@@ -568,7 +589,7 @@ void fragment() {
 			float amber = cover(slab(face - vec2(head.x + head.z + 0.05, head.y), vec2(0.036, head.w), 0.015));
 			color = mix(color, vec3(0.5, 0.16, 0.01), amber);
 			glow += vec3(1.0, 0.32, 0.02) * amber * 4.0 * (at.x > 0.0 ? lamps.z * alive.y : lamps.w * alive.x);
-			vec2 on_plate = vec2(-at.x, at.y - (bus ? 0.55 : 0.43));
+			vec2 on_plate = vec2(-at.x, at.y - (bus ? 0.55 : (minivan ? 0.46 : 0.43)));
 			float plate = cover(slab(on_plate, vec2(0.2, 0.062), 0.008));
 			color = mix(color, plate_color(on_plate), plate);
 			rough = mix(rough, 0.5, plate);
@@ -578,7 +599,7 @@ void fragment() {
 			vec2 q = (face - tail.xy) / tail.zw;
 			// Red, with the turn signal and the white of reverse in one end.
 			float strip = tail.z > tail.w ? -q.x : -q.y;
-			float third = step(0.38, strip);
+			float third = minivan ? step(abs(q.y + 0.1), 0.24) : step(0.38, strip);
 			float outer = step(0.0, tail.z > tail.w ? q.y : q.x);
 			vec3 red = vec3(0.5, 0.012, 0.008);
 			vec3 tint = mix(red, mix(vec3(0.5), vec3(0.5, 0.16, 0.01), outer), third);
@@ -595,10 +616,10 @@ void fragment() {
 			glow += vec3(1.0, 0.32, 0.02) * lens * third * outer * 4.0 * (at.x > 0.0 ? lamps.z : lamps.w) * works;
 			float high = cover(slab(vec2(at.x, at.y - glass.z - 0.03), vec2(0.13, 0.012), 0.004));
 			glow += vec3(1.0, 0.03, 0.012) * high * 4.0 * lamps.y * step(chance, 0.6) * (bus ? 0.0 : 1.0);
-			vec2 on_plate = vec2(at.x, at.y - (bus ? 0.8 : (style == 3 ? 0.43 : 0.70)));
+			vec2 on_plate = vec2(at.x, at.y - (bus ? 0.8 : (style == 3 || minivan ? 0.43 : 0.70)));
 			float plate = cover(slab(on_plate, vec2(0.2, 0.062), 0.008));
 			// Set into the lid.
-			if (!bus && style != 3) {
+			if (!bus && style != 3 && !minivan) {
 				color *= 1.0 - 0.45 * cover(slab(on_plate, vec2(0.27, 0.085), 0.02));
 			}
 			color = mix(color, plate_color(on_plate), plate);

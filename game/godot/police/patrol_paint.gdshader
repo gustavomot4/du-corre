@@ -1,4 +1,4 @@
-// Paint of a police car that is after somebody, over the body of the Hatch 03.
+// Paint of a police car that is after somebody, over the body of its car.
 // Takes the place of `pintura` in auto_surface.gdshader and listens to the same
 // uniforms, so CarFinish keeps talking to it: water, road dirt and scratches.
 shader_type spatial;

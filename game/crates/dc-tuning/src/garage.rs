@@ -341,6 +341,25 @@ mod tests {
     }
 
     #[test]
+    fn the_patrol_is_not_for_sale_and_keeps_up() {
+        let models = CarModel::shipped().unwrap();
+        let kept: Vec<_> = models.iter().filter(|car| !car.for_sale).collect();
+        assert_eq!(
+            kept.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
+            ["giro"]
+        );
+        assert!(kept.iter().all(|car| !car.starter));
+        let [patrol, hatch] = ["giro", "hatch"].map(|car| garage_with(car).figures().unwrap());
+        assert!((108.0..130.0).contains(&patrol.power_cv), "{patrol:?}");
+        assert!((patrol.sprint_s - hatch.sprint_s).abs() < 0.4, "{patrol:?}");
+        assert!((patrol.top_kmh - hatch.top_kmh).abs() < 8.0, "{patrol:?}");
+        assert!(
+            (patrol.corner_dry_g - hatch.corner_dry_g).abs() < 0.04,
+            "{patrol:?}"
+        );
+    }
+
+    #[test]
     fn a_bigger_engine_wakes_up_a_weak_car_the_most() {
         let gain = |car: &str| {
             let garage = garage_with(car);

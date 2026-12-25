@@ -404,7 +404,7 @@ for (const w of wells) well(car, skin, w)
 
 car.tell({
   wide: .825, rim: .184, tyre: .175, hood: [-.29, 1.262, -.88], exit: [-.835, .15, .70],
-  surface: { defogger: [1.245, 1.60, .45, .034], seats: [.33, 1.10, .35, 1.14], far_window: [.95, 1.35, -.72, 1.36], far_post: [.21, .305], sheet: [-2.02, 3.84] },
+  surface: { defogger: [1.245, 1.60, .45, .034], seats: [.33, 1.10, .35, 1.14], far_window: [.95, 1.35, -.72, 1.36], far_post: [.25, .68], sheet: [-2.02, 3.84] },
   optics: { split: 9, bulb: [.576, .690, .058], blinker_bulb: [9, 9] },
 })
 

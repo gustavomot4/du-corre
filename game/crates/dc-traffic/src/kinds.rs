@@ -13,6 +13,8 @@ pub struct Kind {
     pub half_width_m: f32,
     pub height_m: f32,
     pub mass_kg: f32,
+    /// The headlights off the ground, m.
+    pub lamps_m: f32,
     /// How many of them there are, relative to the others.
     pub share: f32,
     /// Part of the speed limit it takes.
@@ -29,6 +31,7 @@ const SEDAN: Kind = Kind {
     half_width_m: 0.84,
     height_m: 1.41,
     mass_kg: 1080.0,
+    lamps_m: 0.60,
     share: 26.0,
     pace: 1.0,
     bus: false,
@@ -60,6 +63,7 @@ pub const KINDS: [Kind; 7] = [
         half_width_m: 0.86,
         height_m: 1.93,
         mass_kg: 1250.0,
+        lamps_m: 0.74,
         share: 7.0,
         pace: 0.88,
         bus: false,
@@ -89,15 +93,24 @@ pub const KINDS: [Kind; 7] = [
         half_width_m: 1.25,
         height_m: 3.15,
         mass_kg: 11500.0,
+        lamps_m: 0.75,
         share: 9.0,
         pace: 0.8,
         bus: true,
     },
-    // A few of them around the player at any time.
+    // A few of them around the player at any time. The sizes are those of the minivan
+    // that comes after somebody (game/data/cars/giro.toml).
     Kind {
         name: "patrol",
+        axles_m: 2.62,
+        nose_m: 0.88,
+        tail_m: 3.48,
+        half_width_m: 0.85,
+        height_m: 1.66,
+        mass_kg: 1255.0,
+        lamps_m: 0.87,
         share: 3.6,
         pace: 0.92,
-        ..HATCH
+        ..SEDAN
     },
 ];

@@ -1,7 +1,8 @@
 // Desenha os carros desta pasta. Na raiz do projeto:
 //   node art/cars/coachwork/build.cjs [carro...] [--out=<pasta>]
 // Sem nomes, faz todos, vários ao mesmo tempo. Cada um sai em <carro>-road.glb, por fora,
-// <carro>-cabin.glb, por dentro, e <carro>-kit.glb, com as peças da oficina.
+// <carro>-cabin.glb, por dentro, e <carro>-kit.glb, com as peças da oficina. A viatura só
+// aparece por fora: sem os arquivos de interior e de kit, sai só o primeiro.
 const { spawn } = require("node:child_process")
 const fs = require("node:fs")
 const os = require("node:os")
@@ -9,7 +10,7 @@ const path = require("node:path")
 const kit = require("../hatch-v3/kit.cjs")
 const { toGLB } = require("../hatch-v3/hatch.js")
 
-const CARS = ["corca", "seta", "gole", "saideira", "charrete", "topazio"]
+const CARS = ["corca", "seta", "gole", "saideira", "charrete", "topazio", "giro"]
 const args = process.argv.slice(2)
 const out = args.find(a => a.startsWith("--out="))?.slice(6)
 const folder = out ? path.resolve(out) : path.resolve(__dirname, "../../../generated/lab")
@@ -20,6 +21,7 @@ if (unknown.length) throw Error(`Unknown car: ${unknown.join(", ")}`)
 function draw(id) {
   const outer = require(`./${id}.cjs`)
   outer.parts = outer.car.save(folder)
+  if (!fs.existsSync(path.join(__dirname, `${id}-kit.cjs`))) return
   require(`./${id}-cabin.cjs`)(folder)
   const extras = kit.build(outer.parts, require(`./${id}-kit.cjs`)), glb = toGLB(extras)
   fs.writeFileSync(path.join(folder, `${id}-kit.glb`), glb)

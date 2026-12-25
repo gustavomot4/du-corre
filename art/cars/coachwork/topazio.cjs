@@ -375,7 +375,7 @@ for (const w of wells) well(car, skin, w)
 car.tell({
   wide: .868, rim: .183, tyre: .195, hood: [-.29, 1.235, -.62], exit: [.88, .15, .78], covered: ["_Guard", "_PlateF", "_PlateR"],
   // Carro de 1978: o vidro de trás ainda não tinha desembaçador.
-  surface: { defogger: [3.0, 3.1, .1, .036], seats: [.33, 1.0, .33, 1.15], far_window: [.925, 1.24, -.56, 1.14], far_post: [.53, .59], sheet: [-2.06, 4.66] },
+  surface: { defogger: [3.0, 3.1, .1, .036], seats: [.33, 1.0, .33, 1.15], far_window: [.925, 1.24, -.56, 1.14], far_post: [.53, .68], sheet: [-2.06, 4.66] },
   optics: { split: 9, bulb: [HEAD.x, HEAD.y, .060], blinker_bulb: [9, 9] },
 })
 

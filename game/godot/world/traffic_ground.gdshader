@@ -43,7 +43,8 @@ void vertex() {
 	float rear = step(0.6, what);
 	vec2 pair = rear > 0.5 ? alive.zw : alive.xy;
 	float works = COLOR.g < 0.5 ? pair.x : pair.y;
-	float height = size.x > 2.2 ? 0.75 : (rear > 0.5 ? 0.76 : 0.60);
+	// The tail lamps are a little higher, but on a bus.
+	float height = length(MODEL_MATRIX[1].xyz) + (size.x > 2.2 ? 0.0 : 0.16 * rear);
 	if (COLOR.b > 0.5) {
 		// Glare: always faces the eye and never gets smaller than a few pixels.
 		vec3 lamp = middle + right * (COLOR.g - 0.5) * size.x * 0.66 + back * (rear - 0.5) * (size.y + 0.1) + up * height;

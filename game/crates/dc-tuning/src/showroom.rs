@@ -10,7 +10,7 @@ const SHEET: &str = include_str!("../../../data/cars/showroom.toml");
 /// Written by `build.rs`: the name and the text of every other sheet of the folder.
 const CHASSIS: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/cars.rs"));
 
-/// A car the player can have, as it leaves the factory.
+/// A car of the game, as it leaves the factory.
 #[derive(Debug, Clone)]
 pub struct CarModel {
     /// Name of its sheet and of its meshes.
@@ -24,6 +24,8 @@ pub struct CarModel {
     pub price: u32,
     /// A career can start with it.
     pub starter: bool,
+    /// The player can have it. The police keep theirs.
+    pub for_sale: bool,
     /// Factory colour.
     pub paint: &'static Paint,
     pub chassis: VehicleSpec,
@@ -46,7 +48,13 @@ struct Line {
     price: u32,
     #[serde(default)]
     starter: bool,
+    #[serde(default = "yes")]
+    for_sale: bool,
     paint: String,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl CarModel {
@@ -80,6 +88,7 @@ impl CarModel {
             year: line.year,
             price: line.price,
             starter: line.starter,
+            for_sale: line.for_sale,
             paint: paint.ok_or_else(|| format!("{id}: no paint {}", line.paint))?,
             chassis,
             id,

@@ -23,6 +23,8 @@ const WHEEL_CUT: Array[Vector2] = [
 	Vector2(0.026, 0.22),
 	Vector2(0.020, 0.0),
 ]
+## How far in a wheel well goes, as a share of half the width.
+const WELL := 0.6
 ## How far a bumper sticks out ahead and to the sides, m.
 const BUMPER := Vector2(0.045, 0.012)
 
@@ -95,11 +97,12 @@ func skin() -> void:
 	_cap(rings[-1], normals[-1], marks[-1], 1.0)
 
 
-## The edge of the sheet around a wheel, folded in.
+## The edge of the sheet around a wheel, folded in, and the dark well behind it.
 func arch(z: float, radius: float, cut: float) -> void:
 	const STEPS := 22
 	for side: float in [-1.0, 1.0]:
 		var rows: Array[PackedVector3Array] = []
+		var well: Array[PackedVector3Array] = []
 		for i in STEPS + 1:
 			var turn := lerpf(-0.42, PI + 0.42, float(i) / STEPS)
 			var way := Vector2(cos(turn), sin(turn))
@@ -107,14 +110,17 @@ func arch(z: float, radius: float, cut: float) -> void:
 			for rim: Vector2 in [
 				Vector2(0.034, 0.0),
 				Vector2(0.024, 0.009),
-				Vector2(0.003, 0.010),
-				Vector2(0.001, -0.07)
+				Vector2(0.008, 0.010),
+				Vector2(0.006, -0.07)
 			]:
 				var place := Vector2(z, radius) + way * (cut + rim.x)
 				var out := _side_at(place.x, place.y) + rim.y
 				row.append(Vector3(side * out, place.y, place.x))
 			rows.append(row)
-		_sheet(rows, side > 0.0, Vector3(-0.5, -0.4, 0.0), BODY)
+			var edge := row[-1]
+			well.append(PackedVector3Array([edge, Vector3(side * half * WELL, edge.y, edge.z)]))
+		_sheet(rows, side < 0.0, Vector3(-0.5, -0.4, 0.0), BODY)
+		_sheet(well, side < 0.0, Vector3(-1.0, 0.0, 0.0), INSIDE)
 
 
 func wheel(side: float, z: float, radius: float, steers: bool) -> void:

@@ -11,6 +11,16 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-25 · Claude → Codex · A Spin da polícia
+
+Tudo livre e aberto para a sua revisão. Pode editar direto:
+- **Recompile a ponte e gere as malhas** com `node art/cars/coachwork/build.cjs`. O mapa não muda.
+- **Viatura comum nova:** `giro`, em `art/cars/coachwork/`. É um carro só por fora, sem interior nem kit. As formas são a minha proposta.
+- **A sua pintura da V07 continua a mesma,** agora esticada por `livery_fit`, em `livery.gdshaderinc`. O valor da minivan está em `stencil.gd` e vale para a ronda e para a perseguição.
+- **Carro que não se vende** leva `for_sale = false` em `showroom.toml`.
+- **Farol do trânsito:** a altura do brilho vem de `lamps_m`, em `dc-traffic`, e não mais de um número no shader.
+- Depois de mexer, rode `res://tests/police.gd`, `traffic.gd` e `car_model.gd`.
+
 ### 2026-12-25 · Claude → Codex · Opala SS no jogo
 
 Tudo livre e aberto para a sua revisão. Pode editar direto:

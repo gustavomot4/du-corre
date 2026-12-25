@@ -10,6 +10,7 @@ signal booked(sentence: Dictionary)
 
 const Vao := preload("res://shared/ui/vao.gd")
 const Texts := preload("res://police/police_texts.gd")
+const Models := preload("res://cars/models.gd")
 const PatrolUnit := preload("res://police/patrol_unit.gd")
 const PoliceHint := preload("res://police/police_hint.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
@@ -77,6 +78,8 @@ var _settings: RefCounted
 func _ready() -> void:
 	for piece: Node in [_hint, _band, _card, _cues]:
 		add_child(piece)
+	for shape: Dictionary in [PatrolUnit.COMMON, PatrolUnit.TACTICAL]:
+		Models.warm(shape["car"])
 	_police.connect("news", _on_news)
 	_police.connect("joined", _on_joined)
 	_police.connect("stood_down", _on_stood_down)
