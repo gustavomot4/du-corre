@@ -10,6 +10,18 @@ Referência principal de acabamento, Corsa Hatch Maxx brasileiro de cinco portas
 - [iCarros 2010](https://www.icarros.com.br/catalogo-zero-km/marcas/chevrolet/corsa-hatch/maxx-1.4-flex-2010-2010) orientou as janelas, os frisos e a altura. Rodas de seis raios são uma interpretação.
 - [Dalbosco 2010](https://www.dalboscoveiculos.com.br/veiculo/chevrolet/chevrolet-corsa-hatch-maxx-14-flex-2010-57890) orientou a tampa, a posição da placa e o limpador. O tom das lanternas varia entre os exemplares.
 
+## Peças e interior do jogo
+
+`node art/cars/hatch-v3/road.cjs` grava em `generated/lab/` as três malhas que o jogo lê:
+
+| Malha | Gerador | O que tem |
+|---|---|---|
+| `hatch-road.glb` | `road.cjs` | O carro de pista, com as rodas soltas |
+| `hatch-cabin.glb` | `cabin.cjs` e `cockpit.cjs` | O interior, com os volantes, manoplas, bancos e relógios que se trocam |
+| `hatch-kit.glb` | `kit.cjs` | Para-choques, saias, para-lamas, capôs, aerofólios e teto |
+
+`shapes.cjs` guarda as formas usadas pelos dois. Cada opção é um grupo chamado `<encaixe>_<estilo>`, o mesmo nome do `style` em [data/parts](../../../game/data/parts/). O jogo mostra só o grupo que está no carro (D-104).
+
 ## Reprodução
 
 Use Node.js, Blender 5.3, Chrome e Python com fontTools, Brotli, Shapely, Pillow, NumPy e Playwright. Execute os comandos a partir da raiz do repositório. Para gerar apenas o GLB do Hatch 03, basta o primeiro comando. O [Hatch 02](../hatch-v2/README.md) fornece a malha usada na comparação.

@@ -2,9 +2,9 @@
 
 > Atualize ao fim de cada sessão. O próximo agente começa por aqui.
 
-## Estado atual (2026-12-24)
+## Estado atual (2026-12-25)
 
-- **Fases 1 a 6 prontas, com aprovação provisória do dono (D-091). Fase 7 em andamento.** O jogo tem carreira, garagem, polícia, trânsito, dano e uma cidade de 13 km²: Paulista, Augusta, Centro e Liberdade, com os bairros reduzidos (D-092). O [plano do mapa](../docs/mapa.md) mira cerca de 30 km². **Ordem do dono: primeiro melhorar a parte de upgrade do carro, só depois modelar outros carros (D-095).** O mapa gerado está no formato 8. Quem tiver um antigo precisa gerar de novo, com os extratos `paulista.osm` e `centro.osm`, e recompilar a ponte.
+- **Fases 1 a 6 prontas, com aprovação provisória do dono (D-091). Fase 7 em andamento.** O jogo tem carreira, garagem, polícia, trânsito, dano e uma cidade de 13 km²: Paulista, Augusta, Centro e Liberdade, com os bairros reduzidos (D-092). O [plano do mapa](../docs/mapa.md) mira cerca de 30 km². **A parte de upgrade do carro, que vinha antes dos carros novos (D-095), está pronta e espera o teste do dono (D-101 a D-104).** Modelar outro carro só depois de decidir com ele (D-070). O mapa gerado está no formato 8. Quem tiver um antigo precisa gerar de novo, com os extratos `paulista.osm` e `centro.osm`, e recompilar a ponte.
 - **Mapa da cidade:** M abre o mapa de tela cheia, com caminho e pontos do jogador (D-097). Precisa do `places.toml` do gerador. Um mapa sem esse arquivo abre, só que sem nomes de bairro, lugares nem áreas verdes.
 - **Trilha:** são gravações do dono, fora do Git (D-094). Em outra máquina, o jogo roda sem música até alguém rodar o [preparo](../tools/music/README.md) com a pasta dos originais. Só o violão dos músicos de rua é tocado por código (D-096).
 - **Repositório:** público no GitHub (D-025). Imagens de estudo dos carros em `art/cars/` ficam fora do git: são saída de script.
@@ -13,6 +13,17 @@
 
 ## Última sessão
 
+- **Claude · Garagem nova, com tudo que se troca no carro, 25/12.** O dono pediu mais cores, envelopamento, metálico e fosco, body kit, aerofólio, capô, escape, rodas, neon e interior.
+  - **Catálogo (D-101):** 31 encaixes em seis abas, 36 latas de tinta, nove cores de luz e catorze regulagens. Peça nova é um TOML em `game/data/parts/<encaixe>/`. Peça com desenho novo precisa também do grupo no gerador ou da linha em `part_meshes.gd`, e `tests/garage.gd` acusa a que ficar sem desenho.
+  - **Dirigir muda:** turbina com atraso e espirro, nitro no F ou no B, diferencial, dieta, asa que gruda e as regulagens. A nota de 100 a 999 e a classe resumem (D-103).
+  - **Desenho (D-104):** [kit.cjs](../art/cars/hatch-v3/kit.cjs) faz o que vai por fora, e [cockpit.cjs](../art/cars/hatch-v3/cockpit.cjs), o que vai por dentro. Os adesivos são SVG em `game/godot/cars/wraps/`.
+  - **Rivais e encontro:** cada rival tem carro montado do seu jeito, pelo mesmo caminho do carro do jogador.
+  - **Corrigido no caminho:** carro longe mostrava manchas nos vidros, porque a versão simplificada da malha deixava a chapa de baixo atravessar. O vidro agora nunca é simplificado.
+  - **Custo:** o carro todo montado gasta de 0,2 a 0,4 ms a mais por quadro que o original, no nível normal, em 1080p. A pintura nova não mudou a conta.
+  - **Referências (D-042):** `drivetrain.gd` do Godot Advanced Vehicle (`84eaaec204a4`, MIT) e o VDrift (`b4338c00ae84`, GPL-3.0-or-later), lidos para a turbina e o diferencial. Nenhum código copiado. O catálogo não tem kit de carroceria, adesivo nem interior trocável, então o resto é próprio, no caminho do `cabin.cjs`.
+  - **Testes:** os de Rust, os dezenove do Godot, as seis cenas da avenida, a V08 e a prova de folga das rodas. Uma cópia dos salvamentos antigos do dono abriu certa.
+  - **Limites:** o som da turbina e do nitro só foi conferido por medida, não por ouvido. Os preços e a força das peças são a primeira proposta. O carro no piloto automático não usa nitro. Nenhuma medição da bancada (D-041).
+  - **Próximo passo:** o dono montar um carro, dirigir e dizer o que mudar em força, preço e visual. Depois, a conversa sobre os carros novos.
 - **Claude · Texturas de parede, rua e calçada, 24/12.** Era o que faltava do pedido de gráficos mais realistas.
   - **Desenhadas por código (D-100):** a crate `dc-surfaces` faz doze camadas com relevo enquanto a cidade abre. A foto de asfalto saiu da cidade e continua só na garagem e no laboratório.
   - **Paredes:** tijolo com rejunte, bloco, pastilha, reboco riscado, concreto de tábua no Minhocão, tinta que descasca e porta de aço com lâminas e ferrugem. Tudo passa por `Coat` e `laid`, em [masonry.gdshaderinc](../game/godot/world/masonry.gdshaderinc).

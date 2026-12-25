@@ -124,7 +124,7 @@ Canto vivo nos controles (0 px) e quase vivo nas superfícies (4 px). A faixa de
 
 - **Item de menu:** Du Corre Vão; selecionado, faixa `primary` inclinada com texto `on-primary` e seta. O foco de teclado acrescenta um contorno claro.
 - **Aviso:** superfície com borda inteira, ícone e texto; cor de situação sempre com rótulo escrito.
-- **HUD de direção (D-043):** Copo é o padrão; Lâmina e Cerco são ajustes do jogador. Os números ficam sobre fundo escuro próprio, nunca direto na cena. No tamanho Normal, o mostrador do Copo ocupa menos de um quarto da altura da tela. O corte de giro se lê pela posição, não só pelo vermelho. Só mostra dado que o jogo tem: sem saldo nem nome de rua inventados. Código em `game/godot/hud/`.
+- **HUD de direção (D-043):** com turbina ou nitro no carro, o velocímetro ganha dois relógios pequenos ou duas barras. Sem eles, nada aparece. Copo é o padrão; Lâmina e Cerco são ajustes do jogador. Os números ficam sobre fundo escuro próprio, nunca direto na cena. No tamanho Normal, o mostrador do Copo ocupa menos de um quarto da altura da tela. O corte de giro se lê pela posição, não só pelo vermelho. Só mostra dado que o jogo tem: sem saldo nem nome de rua inventados. Código em `game/godot/hud/`.
 - **Mapa da cidade (D-097):** fundo escuro, painel inclinado à esquerda e a cidade à direita. Âmbar (`warning`) é só do que o jogador pôs ali: o caminho e os pontos dele. Azul é trabalho, salmão é racha e polícia, verde é parque. O que o jogo chama vem em placa cheia, e o resto em placa escura com o desenho colorido. Todo tipo tem desenho e nome na legenda, então a cor nunca fala sozinha.
 - **Saldo:** "R$" e o valor, em Du Corre Vão.
 

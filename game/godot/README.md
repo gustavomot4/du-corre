@@ -43,6 +43,7 @@ Sem ela, o carro abre com uma carroceria provisória de caixas e dirige igual, s
 | Esterçar | A e D (ou setas) | analógico esquerdo |
 | Freio de mão | Espaço | A |
 | Marcha acima e abaixo | E e Q | RB e LB |
+| Nitro, se o carro tiver | F | B |
 | Câmbio manual ou automático | T | X |
 | Trocar a câmera: perto, média, longe, capô e dentro | C | Y |
 | Olhar em volta (volta sozinha ao soltar) | botão direito do mouse segurado | analógico direito |

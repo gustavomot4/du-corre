@@ -28,7 +28,7 @@ const COVERED := Vector2(0.33, 0.16)
 ## Top edge of the slanted panel under the menu.
 const WIDE := 800.0
 const FADE_S := 0.28
-const BATTERED := 0.15
+const BATTERED := 0.4
 ## The engine answers the pedal like one with a flywheel, not at once.
 const REV_UP := 3.4
 const REV_DOWN := 2.2

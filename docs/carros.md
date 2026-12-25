@@ -15,6 +15,8 @@ O [Hatch 03 de pista](../art/lab/README.md#hatch-03-na-avenida-v08) usa o mesmo 
 
 Em 21/12 a malha de pista entrou no jogo, com as cotas dela na [ficha do hatch](../game/data/cars/hatch.toml). A física manteve os 80 mm e só a roda desenhada para em 48 mm ([D-044](decisoes.md)).
 
+Em 25/12 o carro ganhou peças de verdade: kits por fora, interior trocável, acabamentos e adesivos (D-101 e D-104). Um carro novo precisa das suas próprias versões, pelo mesmo caminho do [hatch](../art/cars/hatch-v3/README.md#peças-e-interior-do-jogo).
+
 ## Próxima prova do carro
 
 Depois da fundação, colocar **um hatch na pista plana**, com chassi e quatro rodas independentes. A primeira pergunta é se o jogador ainda reconhece o carro da câmera de perseguição enquanto dirige.
