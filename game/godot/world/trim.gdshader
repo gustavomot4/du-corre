@@ -136,6 +136,13 @@ vec4 stuck_paper(vec2 m, vec2 dx, vec2 dy, float s, float share) {
 	return print;
 }
 
+// Whether UV.x runs to the right of who looks at the wall, 1 or -1. The two faces of
+// a fence share one measure, so letters would come out backwards on one of them.
+float reading_way(vec2 dx, vec2 dy) {
+	vec3 along = (dFdx(at) * dy.y - dFdy(at) * dx.y) * sign(dx.x * dy.y - dy.x * dx.y);
+	return dot(along, vec3(out_dir.z, 0.0, -out_dir.x)) < 0.0 ? -1.0 : 1.0;
+}
+
 // What the parts of masonry are made of.
 Coat part_coat(int part, int kind, int seed, int detail) {
 	if (part == WALL) {
@@ -194,7 +201,7 @@ void fragment() {
 		float post = max(lines(m.x, 1.3, 0.02, pixel), within(abs(m.y - 1.06), 0.03, pixel));
 		tone = mix(vec3(0.075, 0.105, 0.100), vec3(0.24, 0.245, 0.25), post);
 		tone = mix(tone, vec3(0.30, 0.29, 0.27), 1.0 - smoothstep(0.0, 0.02, m.y));
-		shine = mix(0.12, 0.45, post);
+		shine = mix(0.07, 0.45, post);
 	} else if (part == CONDITIONER) {
 		// The grille with the fan behind it.
 		vec2 c = m - vec2(detail == 1 ? 1.1 : 0.28, detail == 1 ? 0.75 : 0.27);
@@ -265,7 +272,8 @@ void fragment() {
 		float bills = 2.0 + floor(hash(bill + 9.0) * 3.0);
 		if (id.y == 0.0 && hash(bill) < 0.62 && id.x - run * 4.0 < bills) {
 			int number = int(hash(bill + 17.0) * float(PAPER_POSTERS)) % PAPER_POSTERS;
-			vec4 print = paper_poster(number, vec2(q.x, 1.0 - q.y), vec2(dx.x, -dx.y) / POSTER, vec2(dy.x, -dy.y) / POSTER);
+			vec2 way = vec2(reading_way(dx, dy), -1.0) / POSTER;
+			vec4 print = paper_poster(number, vec2(way.x > 0.0 ? q.x : 1.0 - q.x, 1.0 - q.y), dx * way, dy * way);
 			vec3 plain = 0.22 + 0.16 * cos(6.283 * (hash(bill + 5.0) + vec3(0.0, 0.33, 0.67)));
 			float shown = box_edge(q - 0.5, vec2(0.5), pixel / POSTER.x);
 			if (hash(id + s + 3.0) < 0.15) {
