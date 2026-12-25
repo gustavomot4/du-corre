@@ -33,6 +33,8 @@ const CRASH_FULL: f32 = 170.0;
 const BUMP_FROM: f32 = 9.0;
 const BUMP_FULL: f32 = 60.0;
 const HIT_GAP_S: f32 = 0.14;
+const POP_GAIN: f32 = 0.5;
+const HISS_GAIN: f32 = 0.34;
 /// The mixer rounds each step a little, so in time the engine loops drift apart.
 /// Restarting them together lines them up again; a gear change hides it.
 const REALIGN_S: f32 = 120.0;
@@ -52,6 +54,13 @@ pub struct SoundState {
     pub crash: f32,
     pub tyres: [TyreTrace; 4],
     pub horn: bool,
+    /// Turbo pressure and flow of the nitrous, 0..=1.
+    pub boost: f32,
+    pub nitro: f32,
+    /// Pops of the exhaust and hisses of the relief valve so far, and how hard
+    /// the last of each was.
+    pub pops: (u32, f32),
+    pub hisses: (u32, f32),
 }
 
 /// Gain and pitch of one looping voice.
@@ -71,9 +80,11 @@ enum Track {
     Cobble,
     Wind,
     Horn,
+    Turbo,
+    Nitro,
 }
 
-const TRACKS: usize = 7;
+const TRACKS: usize = 9;
 
 /// Everything that sounds this frame. Pure numbers, tested without an engine.
 #[derive(Debug, Clone, Default)]
@@ -147,6 +158,14 @@ impl Levels {
             gain: if car.horn { HORN_GAIN } else { 0.0 },
             pitch: 1.0,
         };
+        next[Track::Turbo as usize] = Voice {
+            gain: 0.5 * car.boost.powf(1.5) * (0.4 + 0.6 * self.load),
+            pitch: 0.55 + 0.45 * car.boost,
+        };
+        next[Track::Nitro as usize] = Voice {
+            gain: 0.6 * car.nitro,
+            pitch: 1.0,
+        };
         let smooth = blend(dt_s, FADE_S);
         let snap = blend(dt_s, HORN_FADE_S);
         for (index, (now, next)) in self.loops.iter_mut().zip(next).enumerate() {
@@ -193,9 +212,11 @@ fn hit(jolt: f32, from: f32, full: f32) -> f32 {
 
 struct Bank {
     engine: Vec<dc_audio::EngineLayer>,
-    loops: [Loop; 6],
+    loops: [Loop; 8],
     clunk: Vec<i16>,
     impact: Vec<i16>,
+    pop: Vec<i16>,
+    hiss: Vec<i16>,
 }
 
 impl Bank {
@@ -210,9 +231,13 @@ impl Bank {
                 dc_audio::cobble_roll(seed),
                 dc_audio::wind(seed),
                 dc_audio::horn(),
+                dc_audio::turbo_whistle(seed),
+                dc_audio::nitro_rush(seed),
             ],
             clunk: dc_audio::shift_clunk(seed),
             impact: dc_audio::impact(seed),
+            pop: dc_audio::exhaust_pop(seed),
+            hiss: dc_audio::blow_off(seed),
         }
     }
 }
@@ -228,6 +253,8 @@ struct Players {
     loops: Vec<Gd<AudioStreamPlayer>>,
     clunk: Gd<AudioStreamPlayer>,
     impact: Gd<AudioStreamPlayer>,
+    pop: Gd<AudioStreamPlayer>,
+    hiss: Gd<AudioStreamPlayer>,
 }
 
 /// The sound of the car the player drives, or of a rival. The listener is always
@@ -258,6 +285,8 @@ pub struct DcCarSound {
     voice: Option<EngineVoice>,
     levels: Levels,
     last_gear: i32,
+    /// Pops and hisses already played.
+    heard: [u32; 2],
     since_hit_s: f32,
     since_aligned_s: f32,
     base: Base<Node>,
@@ -316,7 +345,7 @@ impl DcCarSound {
     }
 
     /// Current gain of a voice, for tests: "engine", "load", "squeal",
-    /// "scrub", "road", "cobble", "wind" or "horn".
+    /// "scrub", "road", "cobble", "wind", "horn", "turbo" or "nitro".
     #[func]
     fn level(&self, voice: GString) -> f64 {
         let loops = &self.levels.loops;
@@ -331,6 +360,8 @@ impl DcCarSound {
             "cobble" => loops[Track::Cobble as usize].gain,
             "wind" => loops[Track::Wind as usize].gain,
             "horn" => loops[Track::Horn as usize].gain,
+            "turbo" => loops[Track::Turbo as usize].gain,
+            "nitro" => loops[Track::Nitro as usize].gain,
             other => {
                 godot_error!("DcCarSound: no voice called {other}");
                 0.0
@@ -382,8 +413,10 @@ impl DcCarSound {
     }
 
     fn build(&mut self, bank: &Bank) -> Players {
-        let [squeal, scrub, road, cobble, wind, horn] = &bank.loops;
-        let loops = [squeal, squeal, scrub, road, cobble, wind, horn];
+        let [squeal, scrub, road, cobble, wind, horn, turbo, nitro] = &bank.loops;
+        let loops = [
+            squeal, squeal, scrub, road, cobble, wind, horn, turbo, nitro,
+        ];
         let engine = bank
             .engine
             .iter()
@@ -396,7 +429,7 @@ impl DcCarSound {
                 }),
             })
             .collect();
-        let starts = [0.0, 1.4, 0.0, 0.0, 0.0, 0.0, 0.0];
+        let starts = [0.0, 1.4, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
         let mut players = Players {
             engine,
             loops: loops
@@ -411,6 +444,8 @@ impl DcCarSound {
                 .collect(),
             clunk: self.shot(&bank.clunk),
             impact: self.shot(&bank.impact),
+            pop: self.shot(&bank.pop),
+            hiss: self.shot(&bank.hiss),
         };
         players.start_engine();
         players
@@ -443,6 +478,20 @@ impl DcCarSound {
                 self.since_aligned_s = 0.0;
                 players.start_engine();
             }
+        }
+        let events = [
+            (state.pops, &mut players.pop, POP_GAIN),
+            (state.hisses, &mut players.hiss, HISS_GAIN),
+        ];
+        for (((count, force), player, most), heard) in events.into_iter().zip(&mut self.heard) {
+            if count == *heard {
+                continue;
+            }
+            *heard = count;
+            player.set_volume_linear(most * force);
+            // No two pops are alike, and a weaker one is thinner.
+            player.set_pitch_scale(1.25 - 0.3 * force + 0.03 * (count % 5) as f32);
+            player.play();
         }
         let crash = hit(state.crash, CRASH_FROM, CRASH_FULL);
         let bump = hit(state.bump, BUMP_FROM, BUMP_FULL);

@@ -148,6 +148,10 @@ pub struct DcCar {
     held: bool,
     /// Speed while the car slides along its route without physics: see `glide`.
     gliding: Option<f32>,
+    /// Pops of the exhaust and hisses of the turbo so far, and how hard the
+    /// last of each was. The sound counts them.
+    pops: (u32, f32),
+    hisses: (u32, f32),
     /// The horn is being pressed, and the headlights are on high beam.
     honking: bool,
     high_beam: bool,
@@ -256,6 +260,10 @@ impl DcCar {
     /// it was only repaired or put back as it was.
     #[signal]
     fn damaged(crash: bool);
+
+    /// Fuel burnt in the exhaust pipe, 0..1: time for a flame.
+    #[signal]
+    fn popped(force: f64);
 
     /// A blow at `point`, pushing towards `push`, both in the car's frame, that
     /// takes `speed` m/s off the car. For scripts and tests: real crashes come
@@ -718,6 +726,47 @@ impl DcCar {
     /// Presses or lets go of the horn. The player's own button rules while the
     /// car is `player_controlled`.
     #[func]
+    fn has_turbo(&self) -> bool {
+        self.sheet().is_some_and(|spec| spec.turbo.is_some())
+    }
+
+    /// Pressure of the turbo, 0..1 of its full one.
+    #[func]
+    fn boost(&self) -> f64 {
+        self.telemetry().map_or(0.0, |t| f64::from(t.boost))
+    }
+
+    /// Full pressure of the turbo, bar; 0 without one.
+    #[func]
+    fn boost_bar(&self) -> f64 {
+        let turbo = self.sheet().and_then(|spec| spec.turbo);
+        turbo.map_or(0.0, |turbo| f64::from(turbo.peak_bar))
+    }
+
+    #[func]
+    fn has_nitro(&self) -> bool {
+        self.sheet().is_some_and(|spec| spec.nitro.is_some())
+    }
+
+    /// What is left in the bottle, 0..1.
+    #[func]
+    fn nitro_left(&self) -> f64 {
+        self.telemetry().map_or(0.0, |t| f64::from(t.bottle))
+    }
+
+    /// How hard the nitrous is flowing, 0..1.
+    #[func]
+    fn nitro_flow(&self) -> f64 {
+        self.telemetry().map_or(0.0, |t| f64::from(t.nitro))
+    }
+
+    /// The button of the nitrous, for scripts.
+    #[func]
+    fn squeeze(&mut self, on: bool) {
+        self.controls.nitro = on;
+    }
+
+    #[func]
     fn honk(&mut self, on: bool) {
         self.honking = on;
     }
@@ -762,6 +811,10 @@ impl DcCar {
             crash: self.feel.crash,
             tyres: self.tyres,
             horn: self.honking,
+            boost: telemetry.boost,
+            nitro: telemetry.nitro,
+            pops: self.pops,
+            hisses: self.hisses,
         })
     }
 
@@ -772,6 +825,10 @@ impl DcCar {
 
     pub fn damage(&self) -> &Damage {
         &self.damage
+    }
+
+    fn sheet(&self) -> Option<&VehicleSpec> {
+        self.vehicle.as_ref().map(Vehicle::spec)
     }
 
     fn set_damage(&mut self, damage: Damage) {
@@ -1071,6 +1128,15 @@ impl DcCar {
             tyre.load = pose.load / wheel.static_load.max(1.0);
         }
         self.tyres = tyres;
+        let (pop, hiss) = (vehicle.telemetry().pop, vehicle.telemetry().hiss);
+        for (event, force) in [(&mut self.pops, pop), (&mut self.hisses, hiss)] {
+            if force > 0.0 {
+                *event = (event.0.wrapping_add(1), force);
+            }
+        }
+        if pop > 0.0 {
+            self.signals().popped().emit(f64::from(pop));
+        }
 
         let mut base = self.base_mut();
         for applied in output.wheels.iter().chain(std::iter::once(&output.drag)) {
@@ -1096,14 +1162,18 @@ impl DcCar {
             }
         };
         let bent = self.damage.wheels();
+        let setups = vehicle.wheel_setups();
         let nodes = self.wheels.iter_mut().zip(&mut self.calipers);
-        for (((wheel, caliper), pose), bent) in nodes.zip(poses).zip(bent) {
+        for ((((wheel, caliper), pose), bent), setup) in nodes.zip(poses).zip(bent).zip(setups) {
             // Spin around the axle (X) first, then lean, then steer around Y. A
             // bent wheel leans its top into the car and points outwards.
             let side = pose.center.x.signum();
             let steer = pose.steer_rad - side * bent * BENT_TOE_RAD;
             let hub = Basis::from_axis_angle(Vector3::UP, steer)
-                * Basis::from_axis_angle(Vector3::BACK, side * bent * BENT_CAMBER_RAD);
+                * Basis::from_axis_angle(
+                    Vector3::BACK,
+                    side * (bent * BENT_CAMBER_RAD + setup.camber_deg.to_radians()),
+                );
             let spin = Basis::from_axis_angle(Vector3::RIGHT, -pose.spin_rad);
             place(wheel, hub * spin, pose.center);
             place(caliper, hub, pose.center);
@@ -1174,6 +1244,7 @@ fn read_player_controls() -> Controls {
         shift_up: pad.is_action_just_pressed(input::SHIFT_UP),
         shift_down: pad.is_action_just_pressed(input::SHIFT_DOWN),
         toggle_shift_mode: pad.is_action_just_pressed(input::SHIFT_MODE),
+        nitro: pad.is_action_pressed(input::NITRO),
     }
 }
 

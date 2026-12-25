@@ -1,7 +1,10 @@
 //! `DcGarage`: the garage screen's view model. It turns `dc_tuning::Garage`
 //! into dictionaries and a signal; every rule lives over there.
 
-use dc_tuning::{Catalog, Figures, Garage, Look, Paint, Part, Setup, Slot};
+use dc_tuning::{
+    CarLook, Catalog, Figures, Garage, Group, Knob, Paint, Part, Setup, Slot, Tint, dyno,
+    gear_speeds,
+};
 use dc_vehicle::{Damage, SpecError, VehicleSpec};
 use godot::prelude::*;
 
@@ -9,6 +12,8 @@ use crate::car::{DEFAULT_SPEC, DcCar};
 
 /// The only car so far, by the name of its sheet.
 const CAR: &str = "hatch";
+/// Points of a dynamometer curve.
+const DYNO_POINTS: usize = 64;
 
 #[derive(GodotClass)]
 #[class(base = RefCounted)]
@@ -49,6 +54,20 @@ impl DcGarage {
         Slot::ALL.iter().map(|s| GString::from(s.key())).collect()
     }
 
+    /// The pages of the garage: `{key, slots}`.
+    #[func]
+    fn groups() -> Array<VarDictionary> {
+        let page = |group: &Group| {
+            let slots: PackedStringArray = Slot::ALL
+                .iter()
+                .filter(|slot| slot.group() == *group)
+                .map(|slot| GString::from(slot.key()))
+                .collect();
+            vdict! { "key" => group.key(), "slots" => &slots }
+        };
+        Group::ALL.iter().map(page).collect()
+    }
+
     /// Id of the part in a slot; empty for the original one.
     #[func]
     fn installed(&self, slot: GString) -> GString {
@@ -60,7 +79,7 @@ impl DcGarage {
         part.map_or_else(GString::new, |p| GString::from(p.id.as_str()))
     }
 
-    /// What fits a slot: `{id, name, brand, about, price}`. The original part
+    /// What fits a slot: `{id, name, brand, about, price, adjustable}`. The original part
     /// is not listed; its id is the empty string.
     #[func]
     fn shelf(&self, slot: GString) -> Array<VarDictionary> {
@@ -74,6 +93,7 @@ impl DcGarage {
                 "brand" => part.brand.as_str(),
                 "about" => part.about.as_str(),
                 "price" => i64::from(part.price),
+                "adjustable" => part.adjustable,
             }
         };
         garage
@@ -119,12 +139,48 @@ impl DcGarage {
             .unwrap_or_default()
     }
 
-    /// How the car shows its parts: `{wheels, exhaust, exhaust_noise,
-    /// lowering_m, color}`.
+    /// Curves of the engine on the dynamometer: rpm, N·m and cv of each point.
+    #[func]
+    fn dyno(&self) -> PackedVector3Array {
+        self.garage
+            .as_ref()
+            .and_then(|g| g.spec().ok())
+            .map_or_else(PackedVector3Array::new, |spec| curve(&spec))
+    }
+
+    #[func]
+    fn dyno_if(&self, slot: GString, id: GString) -> PackedVector3Array {
+        self.car_with(&slot, &id)
+            .map_or_else(PackedVector3Array::new, |spec| curve(&spec))
+    }
+
+    /// Speed at the limiter in each gear, km/h.
+    #[func]
+    fn gears(&self) -> PackedFloat32Array {
+        self.garage
+            .as_ref()
+            .and_then(|g| g.spec().ok())
+            .map_or_else(PackedFloat32Array::new, |spec| {
+                gear_speeds(&spec).into_iter().collect()
+            })
+    }
+
+    #[func]
+    fn gears_if(&self, slot: GString, id: GString) -> PackedFloat32Array {
+        self.car_with(&slot, &id)
+            .map_or_else(PackedFloat32Array::new, |spec| {
+                gear_speeds(&spec).into_iter().collect()
+            })
+    }
+
+    /// How the car shows its parts: `{styles, tints, exhaust_noise,
+    /// lowering_m, half_track_m}`. `styles` has the style of the part in each
+    /// slot, by its key, and leaves out the original ones. `tints` has the
+    /// colour of each thing that takes one and leaves out what is bare metal.
     #[func]
     fn look(&self) -> VarDictionary {
         self.garage.as_ref().map_or_else(VarDictionary::new, |g| {
-            dress(&g.look(), g.spec().ok(), g.paint())
+            dress(&g.look(), g.spec().ok(), g.setup())
         })
     }
 
@@ -138,31 +194,115 @@ impl DcGarage {
             dress(
                 &g.look_if(slot, part),
                 g.spec_with(slot, part).ok(),
-                g.paint(),
+                g.setup(),
             )
         })
     }
 
-    /// The colours there are: `{id, name, color}`.
+    /// The same, as if this colour were on.
+    #[func]
+    fn look_tinted(&self, tint: GString, id: GString) -> VarDictionary {
+        let id = id.to_string();
+        let found = self.garage.as_ref().zip(tint_of(&tint));
+        found.map_or_else(VarDictionary::new, |(g, tint)| {
+            let mut setup = g.setup().clone();
+            setup.set_tint(tint, wanted(&id));
+            dress(&g.look(), g.spec().ok(), &setup)
+        })
+    }
+
+    /// The colours of the body: `{id, name, color}`.
     #[func]
     fn paints() -> Array<VarDictionary> {
-        let describe = |paint: &Paint| {
-            vdict! { "id" => paint.id, "name" => paint.name, "color" => color_of(paint) }
-        };
-        Paint::ALL.iter().map(describe).collect()
+        chart_of(Paint::ALL)
+    }
+
+    /// The colours something can have, in the same form. `tint` is "body",
+    /// "second", "wheels", "calipers", "neon" or "dash".
+    #[func]
+    fn chart(tint: GString) -> Array<VarDictionary> {
+        tint_of(&tint).map_or_else(Array::new, |tint| chart_of(tint.chart()))
+    }
+
+    /// Whether a colour of this comes with its lamp instead of being bought.
+    #[func]
+    fn is_light(tint: GString) -> bool {
+        tint_of(&tint).is_some_and(Tint::is_light)
+    }
+
+    /// Id of the colour of something; empty for the material it came in.
+    #[func]
+    fn tint(&self, tint: GString) -> GString {
+        self.garage
+            .as_ref()
+            .zip(tint_of(&tint))
+            .and_then(|(garage, tint)| garage.tint(tint))
+            .map_or_else(GString::new, |paint| GString::from(paint.id))
+    }
+
+    /// An empty id goes back to the original.
+    #[func]
+    fn set_tint(&mut self, tint: GString, id: GString) {
+        let id = id.to_string();
+        if let Some((garage, tint)) = self.garage.as_mut().zip(tint_of(&tint)) {
+            garage.set_tint(tint, wanted(&id));
+            self.signals().changed().emit();
+        }
     }
 
     #[func]
     fn paint(&self) -> GString {
-        self.garage
-            .as_ref()
-            .map_or_else(GString::new, |g| GString::from(g.paint().id))
+        self.tint(GString::from(Tint::Body.key()))
     }
 
     #[func]
     fn set_paint(&mut self, id: GString) {
+        self.set_tint(GString::from(Tint::Body.key()), id);
+    }
+
+    /// The fine tuning: `{key, slot, step, least, most, ready, reading}` of
+    /// each knob. `ready` is false while the part in `slot` cannot be set up.
+    #[func]
+    fn knobs(&self) -> Array<VarDictionary> {
+        let Some(garage) = self.garage.as_ref() else {
+            return Array::new();
+        };
+        let describe = |knob: Knob| {
+            let (least, most) = knob.range();
+            vdict! {
+                "key" => knob.key(),
+                "slot" => knob.slot().map_or("", Slot::key),
+                "step" => garage.setup().step(knob),
+                "least" => least,
+                "most" => most,
+                "ready" => garage.can_turn(knob),
+                "reading" => garage.reading(knob).unwrap_or(0.0),
+            }
+        };
+        Knob::ALL.into_iter().map(describe).collect()
+    }
+
+    #[func]
+    fn turn(&mut self, knob: GString, step: i32) {
+        let Some(garage) = self.garage.as_mut() else {
+            return;
+        };
+        let Some(knob) = Knob::from_key(&knob.to_string()) else {
+            godot_error!("DcGarage: no knob called {knob}");
+            return;
+        };
+        if let Err(error) = garage.turn(knob, step) {
+            godot_error!("DcGarage: {error}");
+            return;
+        }
+        self.signals().changed().emit();
+    }
+
+    /// Every knob back to where its part came.
+    #[func]
+    fn untune(&mut self) {
         if let Some(garage) = self.garage.as_mut() {
-            garage.set_paint(&id.to_string());
+            garage.untune();
             self.signals().changed().emit();
         }
     }
@@ -293,6 +433,28 @@ fn slot_of(key: &GString) -> Option<Slot> {
     slot
 }
 
+fn tint_of(key: &GString) -> Option<Tint> {
+    let tint = Tint::from_key(&key.to_string());
+    if tint.is_none() {
+        godot_error!("DcGarage: nothing called {key} takes a colour");
+    }
+    tint
+}
+
+fn chart_of(paints: &[Paint]) -> Array<VarDictionary> {
+    let describe = |paint: &Paint| {
+        vdict! { "id" => paint.id, "name" => paint.name, "color" => color_of(paint) }
+    };
+    paints.iter().map(describe).collect()
+}
+
+fn curve(spec: &VehicleSpec) -> PackedVector3Array {
+    dyno(spec, DYNO_POINTS)
+        .into_iter()
+        .map(|[rpm, torque, power]| Vector3::new(rpm, torque, power))
+        .collect()
+}
+
 fn report(figures: Result<Figures, SpecError>) -> Option<VarDictionary> {
     let f = figures
         .inspect_err(|error| godot_error!("DcGarage: {error}"))
@@ -308,16 +470,29 @@ fn report(figures: Result<Figures, SpecError>) -> Option<VarDictionary> {
         "stop_m" => f.stop_m,
         "corner_dry_g" => f.corner_dry_g,
         "corner_wet_g" => f.corner_wet_g,
+        "corner_fast_g" => f.corner_fast_g,
+        "nitro_cv" => f.nitro_cv,
+        "rating" => f.rating(),
     })
 }
 
-fn dress(look: &Look, spec: Option<VehicleSpec>, paint: &Paint) -> VarDictionary {
+fn dress(look: &CarLook, spec: Option<VehicleSpec>, setup: &Setup) -> VarDictionary {
+    let mut styles = VarDictionary::new();
+    for (slot, style) in &look.styles {
+        styles.set(slot.key(), style.as_str());
+    }
+    let mut tints = VarDictionary::new();
+    for tint in Tint::ALL {
+        if let Some(paint) = setup.tint(tint) {
+            tints.set(tint.key(), color_of(paint));
+        }
+    }
     vdict! {
-        "wheels" => look.wheels.as_str(),
-        "exhaust" => look.exhaust.as_str(),
+        "styles" => &styles,
+        "tints" => &tints,
         "exhaust_noise" => look.exhaust_noise,
-        "lowering_m" => spec.map_or(0.0, |s| s.lowering_m),
-        "color" => color_of(paint),
+        "lowering_m" => spec.as_ref().map_or(0.0, |s| s.lowering_m),
+        "half_track_m" => spec.as_ref().map_or(0.0, |s| s.front.half_track_m),
     }
 }
 
