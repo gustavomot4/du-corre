@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920">
+<title>C · Câmbio</title>
+<style>
+/* Direção C, Câmbio: o desenho das marchas é o menu. Cada opção é um lugar da alavanca. */
+@font-face{font-family:Vao;src:url(../../generated/fonts/dc-vao.woff2)}
+:root{--tinta:#e4e8ef;--apoio:#b9c1cd;--noite:#111419;--azul:#6298ee;--no-azul:#0c121a;--claro:#b1cfff;--perigo:#f49287}
+*{box-sizing:border-box;margin:0}
+body{background:#0a0c10;color:var(--tinta);font:400 28px/1 Vao;letter-spacing:.035em}
+button{font:inherit;letter-spacing:inherit;color:inherit;border:0;padding:0;background:none}
+.tela{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--noite)}
+body:has(:target) .tela:not(:target){display:none}
+.foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.luz{position:absolute;inset:0;background:linear-gradient(90deg,rgba(12,15,20,.82),rgba(12,15,20,.45) 34%,rgba(12,15,20,0) 52%),linear-gradient(180deg,rgba(12,15,20,.35),rgba(12,15,20,0) 24%,rgba(12,15,20,0) 80%,rgba(12,15,20,.8))}
+.logo{position:absolute;left:90px;top:58px;width:430px}
+.copo{position:absolute;overflow:visible;filter:drop-shadow(0 26px 40px rgba(0,0,0,.6))}
+.copo text{font-family:Vao;fill:var(--tinta);text-anchor:middle;letter-spacing:.035em}
+.copo .n{font-size:38px;fill:#8f98a6}
+.copo .t{font-size:31px}
+.copo .vez{fill:var(--claro)}
+/* A chapa com o nome: fecha o copo por baixo. */
+.chapa{position:absolute;height:104px;padding:0 54px 0 60px;display:flex;align-items:center;gap:26px;font-size:76px;color:var(--no-azul);white-space:nowrap;transform:translateX(-50%);isolation:isolate}
+.chapa::before{content:"";position:absolute;inset:0;background:var(--azul);transform:skewX(-11.3deg);outline:3px solid var(--tinta);outline-offset:4px;z-index:-1}
+.canto{position:absolute;right:96px;top:64px;text-align:right}
+.canto b{display:block;font-weight:400;font-size:62px}
+.canto span{display:block;margin-top:12px;font-size:28px;color:var(--claro)}
+.tecla,.bola{display:inline-flex;align-items:center;justify-content:center;font-style:normal;height:36px;border:2px solid var(--apoio);font-size:21px;color:var(--tinta);background:rgba(17,20,25,.7)}
+.tecla{min-width:38px;padding:0 9px}.bola{width:38px;height:38px;border-radius:50%}
+.dicas{position:absolute;right:96px;bottom:58px;display:flex;gap:34px;font-size:25px}
+.dicas span{display:flex;align-items:center;gap:9px}
+.volta{position:absolute;left:96px;top:70px;display:flex;align-items:center;gap:40px;font-size:34px;color:var(--apoio);white-space:nowrap}
+.volta .essa{color:var(--tinta);font-size:62px}
+.det{position:absolute;height:52px;padding:0 24px 0 26px;display:flex;align-items:center;font-size:30px;color:var(--claro);white-space:nowrap;isolation:isolate}
+.det::before{content:"";position:absolute;inset:0;background:rgba(17,20,25,.88);transform:skewX(-11.3deg);z-index:-1}
+.so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+:focus-visible{outline:4px solid var(--tinta);outline-offset:4px;box-shadow:0 0 0 12px var(--noite)}
+.chapa.parada{color:var(--claro)}
+.chapa.parada::before{background:#1a1e25;outline:0;border:2px solid #646b76}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="aro" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#aeb7c4"/><stop offset=".3" stop-color="#4a525f"/><stop offset=".6" stop-color="#20262f"/><stop offset="1" stop-color="#5b7bb0"/></linearGradient>
+    <linearGradient id="brasa" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#ff2149"/><stop offset=".35" stop-color="#ff2149" stop-opacity="0"/><stop offset=".65" stop-color="#1f63ff" stop-opacity="0"/><stop offset="1" stop-color="#1f63ff"/></linearGradient>
+    <radialGradient id="fundo" cy=".3"><stop stop-color="#232a35"/><stop offset=".7" stop-color="#12161c"/><stop offset="1" stop-color="#0a0d12"/></radialGradient>
+    <radialGradient id="bola" cx=".38" cy=".28"><stop stop-color="#ffffff"/><stop offset=".3" stop-color="#cfddf6"/><stop offset=".85" stop-color="#7dabf3"/><stop offset="1" stop-color="#3a66ab"/></radialGradient>
+    <linearGradient id="vidro" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".13"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="tambor" x2="0" y2="1"><stop stop-color="#0a0d12"/><stop offset=".3" stop-color="#0a0d12" stop-opacity="0"/><stop offset=".7" stop-color="#0a0d12" stop-opacity="0"/><stop offset="1" stop-color="#0a0d12"/></linearGradient>
+    <filter id="brilho" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="13"/></filter>
+    <symbol id="caixa" viewBox="-340 -340 680 680" overflow="visible">
+      <circle r="336" fill="url(#aro)"/><circle r="336" fill="none" stroke="url(#brasa)" stroke-width="5"/>
+      <circle r="316" fill="#07090c"/><circle r="310" fill="url(#fundo)"/>
+    </symbol>
+    <symbol id="reflexo" viewBox="-340 -340 680 680" overflow="visible"><path d="M-268 -156 A310 310 0 0 1 268 -156 Q0 -60 -268 -156Z" fill="url(#vidro)"/></symbol>
+    <symbol id="trilho" viewBox="-340 -340 680 680" overflow="visible">
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path id="h" d="M-172 -112V112M0 -112V112M172 -112V112M-172 0H172" stroke="#4b5462" stroke-width="42"/>
+        <path d="M-172 -112V112M0 -112V112M172 -112V112M-172 0H172" stroke="#040609" stroke-width="35"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+<h1 class="so-leitor">Du Corre, proposta de menu: Câmbio</h1>
+<main>
+<section class="tela" id="1" aria-label="Tela inicial">
+  <img class="foto" src="../../generated/menus/raw/m3.jpg" alt="Folga Gole vermelho na Rua Augusta, à noite, na chuva">
+  <div class="luz"></div><div class="luz" style="background:radial-gradient(ellipse 560px 280px at 100% 6%,rgba(12,15,20,.92),rgba(12,15,20,.72) 50%,rgba(12,15,20,0))"></div>
+  <img class="logo" src="../brand/logo-noite.svg" alt="Du Corre">
+  <svg class="copo" style="left:90px;top:262px;width:640px;height:640px" viewBox="-340 -340 680 680" role="img" aria-label="1 Carreira, 2 Garagem, 3 Livre, 4 Pista, 5 Ajustes, R Sair">
+    <use href="#caixa" x="-340" y="-340" width="680" height="680"/><use href="#trilho" x="-340" y="-340" width="680" height="680"/>
+    <path d="M0 0H-172V-112" fill="none" stroke="#6298ee" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" filter="url(#brilho)"/><path d="M0 0H-172V-112" fill="none" stroke="#6298ee" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="-172" cy="-112" r="42" fill="url(#bola)"/><text x="-172" y="-94" style="font-size:50px;fill:#0c121a">1</text>
+    <text class="n" x="-172" y="118">2</text><text class="n" x="0" y="-92">3</text><text class="n" x="0" y="118">4</text><text class="n" x="172" y="-92">5</text><text class="n" x="172" y="118">R</text>
+    <text class="t vez" x="-172" y="-176">CARREIRA</text><text class="t" x="0" y="-176">LIVRE</text><text class="t" x="172" y="-176">AJUSTES</text>
+    <text class="t" x="-172" y="198">GARAGEM</text><text class="t" x="0" y="198">PISTA</text><text class="t" x="172" y="198">SAIR</text>
+    <use href="#reflexo" x="-340" y="-340" width="680" height="680"/>
+  </svg>
+  <button class="chapa" style="left:410px;top:872px">CARREIRA</button>
+  <div class="canto"><b>R$ 2.480</b><span>DIA 6, 22:40</span></div>
+  <div class="dicas"><span><i class="tecla">1</i>A<i class="tecla">5</i>OU SETAS</span><span><i class="tecla">ENTER</i><i class="bola">A</i>ENGATAR</span></div>
+</section>
+
+<section class="tela" id="2" aria-label="Garagem">
+  <img class="foto" src="../../generated/menus/raw/ec.jpg" alt="Gole na garagem, de frente, com os faróis acesos">
+  <div class="luz"></div>
+  <div class="volta"><span class="essa">GARAGEM</span></div>
+  <svg class="copo" style="left:90px;top:230px;width:640px;height:640px" viewBox="-340 -340 680 680" role="img" aria-label="1 Motor, 2 Rodas, 3 Lataria, 4 Pintura, 5 Interior, R Voltar">
+    <use href="#caixa" x="-340" y="-340" width="680" height="680"/><use href="#trilho" x="-340" y="-340" width="680" height="680"/>
+    <path d="M0 0H-172V112" fill="none" stroke="#6298ee" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" filter="url(#brilho)"/><path d="M0 0H-172V112" fill="none" stroke="#6298ee" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="-172" cy="112" r="42" fill="url(#bola)"/><text x="-172" y="130" style="font-size:50px;fill:#0c121a">2</text>
+    <text class="n" x="-172" y="-92">1</text><text class="n" x="0" y="-92">3</text><text class="n" x="0" y="118">4</text><text class="n" x="172" y="-92">5</text><text class="n" x="172" y="118">R</text>
+    <text class="t" x="-172" y="-176">MOTOR</text><text class="t" x="0" y="-176">LATARIA</text><text class="t" x="172" y="-176">INTERIOR</text>
+    <text class="t vez" x="-172" y="198">RODAS</text><text class="t" x="0" y="198">PINTURA</text><text class="t" x="172" y="198">VOLTAR</text>
+    <use href="#reflexo" x="-340" y="-340" width="680" height="680"/>
+  </svg>
+  <button class="chapa" style="left:410px;top:840px">RODAS</button>
+  <div class="canto"><b>R$ 2.480</b><span>CLASSE C 434</span></div>
+  <div class="dicas"><span><i class="tecla">C</i><i class="bola">Y</i>CARROS</span><span><i class="tecla">ENTER</i><i class="bola">A</i>ENGATAR</span></div>
+</section>
+
+<section class="tela" id="3" aria-label="Trocar as rodas">
+  <img class="foto" src="../../generated/menus/raw/rc2.jpg" alt="Roda Floco experimentada no Gole">
+  <div class="luz" style="background:linear-gradient(90deg,rgba(12,15,20,.7),rgba(12,15,20,.3) 34%,rgba(12,15,20,0) 48%),radial-gradient(ellipse 620px 300px at 100% 6%,rgba(12,15,20,.92),rgba(12,15,20,.8) 45%,rgba(12,15,20,0)),linear-gradient(180deg,rgba(12,15,20,.6),rgba(12,15,20,0) 26%,rgba(12,15,20,0) 80%,rgba(12,15,20,.8))"></div>
+  <div class="volta"><i class="tecla">Q</i><span class="essa">RODAS</span><span>PNEUS</span><span>FREIOS</span><span>SUSPENSÃO</span><i class="tecla">E</i></div>
+  <svg class="copo" style="left:90px;top:230px;width:640px;height:640px" viewBox="-340 -340 680 680" role="img" aria-label="Tambor com as rodas">
+    <use href="#caixa" x="-340" y="-340" width="680" height="680"/>
+    <path d="M-218 -170V170" stroke="#4b5462" stroke-width="42" stroke-linecap="round"/><path d="M-218 -170V170" stroke="#040609" stroke-width="35" stroke-linecap="round"/>
+    <g style="font-size:42px" transform="translate(-160 0)">
+      <text x="0" y="-198" style="text-anchor:start;font-size:32px;fill:#b9c1cd">TALA LARGA</text>
+      <text x="0" y="-108" style="text-anchor:start">OITO RAIOS <tspan style="font-size:27px;fill:#b1cfff" dx="8">NO CARRO</tspan></text>
+      <text x="0" y="128" style="text-anchor:start">DEZ RAIOS 17</text><text x="0" y="164" style="text-anchor:start;font-size:27px;fill:#f49287">FALTAM R$ 420</text>
+      <text x="0" y="226" style="text-anchor:start;font-size:32px;fill:#b9c1cd">LÂMINA 17</text>
+    </g>
+    <use href="#reflexo" x="-340" y="-340" width="680" height="680"/>
+  </svg>
+  <button class="chapa" style="left:214px;top:490px;transform:none;height:120px;font-size:84px;padding:0 50px 0 62px">FLOCO <small style="font-size:50px">R$ 1.600</small></button>
+  <svg class="copo" style="left:152px;top:498px;width:104px;height:104px" viewBox="-52 -52 104 104" aria-hidden="true"><circle r="46" fill="url(#bola)"/><path d="M-13 -10L0 -24L13 -10M-13 10L0 24L13 10" fill="none" stroke="#0c121a" stroke-width="6"/></svg>
+  <p class="det" style="left:752px;top:632px">2 KG MAIS LEVE</p>
+  <div class="canto"><b>R$ 2.480</b><span>CLASSE C 436 +2</span></div>
+  <div class="dicas"><span><i class="tecla">ENTER</i><i class="bola">A</i>COMPRAR</span><span><i class="tecla">ESC</i><i class="bola">B</i>VOLTAR</span></div>
+</section>
+
+<section class="tela" id="4" aria-label="Pausa, ajustes">
+  <img class="foto" src="../../generated/menus/raw/pc.jpg" alt="O jogo parado na Rua Augusta">
+  <div class="luz" style="background:linear-gradient(90deg,rgba(12,15,20,.85),rgba(12,15,20,.45) 36%,rgba(12,15,20,.45) 60%,rgba(12,15,20,.85)),linear-gradient(180deg,rgba(12,15,20,.3),rgba(12,15,20,.0) 40%,rgba(12,15,20,.7))"></div>
+  <div class="volta"><span class="essa">AJUSTES</span></div>
+  <svg class="copo" style="left:90px;top:230px;width:640px;height:640px" viewBox="-340 -340 680 680" role="img" aria-label="1 Imagem, 2 Som, 3 Painel, 4 Jogo, 5 Comandos, R Voltar">
+    <use href="#caixa" x="-340" y="-340" width="680" height="680"/><use href="#trilho" x="-340" y="-340" width="680" height="680"/>
+    <path d="M0 0H-172V112" fill="none" stroke="#6298ee" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" filter="url(#brilho)"/><path d="M0 0H-172V112" fill="none" stroke="#6298ee" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="-172" cy="112" r="42" fill="url(#bola)"/><text x="-172" y="130" style="font-size:50px;fill:#0c121a">2</text>
+    <text class="n" x="-172" y="-92">1</text><text class="n" x="0" y="-92">3</text><text class="n" x="0" y="118">4</text><text class="n" x="172" y="-92">5</text><text class="n" x="172" y="118">R</text>
+    <text class="t" x="-172" y="-176">IMAGEM</text><text class="t" x="0" y="-176">PAINEL</text><text class="t" x="172" y="-176">COMANDOS</text>
+    <text class="t vez" x="-172" y="198">SOM</text><text class="t" x="0" y="198">JOGO</text><text class="t" x="172" y="198">VOLTAR</text>
+    <use href="#reflexo" x="-340" y="-340" width="680" height="680"/>
+  </svg>
+  <button class="chapa parada" style="left:410px;top:840px">SOM</button>
+  <svg class="copo" style="left:1010px;top:380px;width:400px;height:400px" viewBox="-340 -340 680 680" role="img" aria-label="Volume 80">
+    <circle r="352" fill="none" stroke="#6298ee" stroke-width="9"/>
+    <use href="#caixa" x="-340" y="-340" width="680" height="680"/>
+    <path d="M-191 191A270 270 0 1 1 191 191" fill="none" stroke="#e4e8ef" stroke-width="30" stroke-dasharray="1 9" stroke-dashoffset=".5" pathLength="100"/>
+    <path d="M-191 191A270 270 0 1 1 191 191" fill="none" stroke="#6298ee" stroke-width="10" stroke-dasharray="80 100" pathLength="100"/>
+    <path d="M0 0L230 -75" stroke="#ff3852" stroke-width="13" stroke-linecap="round"/><circle r="36" fill="#2a313c"/>
+    <text y="128" style="font-size:120px">80</text><path d="M-104 62v46l-32 -23zM104 62v46l32 -23z" fill="#6298ee"/><text y="206" style="font-size:52px">VOLUME</text>
+    <use href="#reflexo" x="-340" y="-340" width="680" height="680"/>
+  </svg>
+  <svg class="copo" style="left:1444px;top:380px;width:380px;height:380px" viewBox="-340 -340 680 680" role="img" aria-label="Música 60">
+    <use href="#caixa" x="-340" y="-340" width="680" height="680"/>
+    <path d="M-191 191A270 270 0 1 1 191 191" fill="none" stroke="#e4e8ef" stroke-width="30" stroke-dasharray="1 9" stroke-dashoffset=".5" pathLength="100"/>
+    <path d="M-191 191A270 270 0 1 1 191 191" fill="none" stroke="#6298ee" stroke-width="10" stroke-dasharray="60 100" pathLength="100"/>
+    <path d="M0 0L110 -215" stroke="#ff3852" stroke-width="13" stroke-linecap="round"/><circle r="36" fill="#2a313c"/>
+    <text y="128" style="font-size:120px">60</text><text y="206" style="font-size:52px">MÚSICA</text>
+    <use href="#reflexo" x="-340" y="-340" width="680" height="680"/>
+  </svg>
+  <div class="dicas"><span><i class="tecla">ESC</i><i class="bola">B</i>CONTINUAR</span></div>
+</section>
+</main>
+</body>
+</html>

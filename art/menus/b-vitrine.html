@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920">
+<title>B · Vitrine</title>
+<style>
+/* Direção B, Vitrine: uma fita de fotos passa de lado e o carro ocupa o resto da tela. */
+@font-face{font-family:Vao;src:url(../../generated/fonts/dc-vao.woff2)}
+:root{--tinta:#e4e8ef;--apoio:#b9c1cd;--noite:#111419;--placa:#1a1e25;--azul:#6298ee;--no-azul:#0c121a;--claro:#b1cfff;--perigo:#f49287}
+*{box-sizing:border-box;margin:0}
+body{background:#0a0c10;color:var(--tinta);font:400 28px/1 Vao;letter-spacing:.035em}
+button{font:inherit;letter-spacing:inherit;color:inherit;border:0;padding:0;background:none}
+.tela{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--noite)}
+body:has(:target) .tela:not(:target){display:none}
+.foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.luz{position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,15,20,.5),rgba(12,15,20,0) 24%,rgba(12,15,20,0) 52%,rgba(12,15,20,.9) 86%)}
+.logo{position:absolute;left:90px;top:58px;width:430px}
+/* A fita. As fotos se encaixam pela inclinação da marca (tangente 0,2). */
+.fita{position:absolute;left:0;right:0;bottom:96px;height:360px;display:flex;align-items:flex-end;justify-content:center;gap:0}
+.foto-item{position:relative;flex:none;width:248px;height:236px;margin:0 -19px;clip-path:polygon(47px 0,100% 0,calc(100% - 47px) 100%,0 100%);background:var(--placa);display:block}
+.foto-item .img{position:absolute;inset:0;background-size:cover;background-position:center;filter:brightness(.62) saturate(.8)}
+.foto-item .img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(17,20,25,0) 40%,rgba(17,20,25,.94) 82%)}
+.foto-item b{position:absolute;left:0;right:0;bottom:20px;text-align:center;font-weight:400;font-size:32px;padding-right:44px}
+.foto-item small{position:absolute;left:0;right:0;bottom:18px;text-align:center;padding-right:50px;font-size:26px;color:var(--apoio)}
+/* A da vez: maior, sem escurecer, com a faixa azul e o contorno claro. */
+.aqui{position:relative;flex:none;width:520px;height:340px;margin:0 -22px;z-index:2}
+.aqui .borda{position:absolute;inset:0;background:var(--tinta);clip-path:polygon(68px 0,100% 0,calc(100% - 68px) 100%,0 100%)}
+.aqui .img{position:absolute;inset:5px 7px;background-size:cover;background-position:center;background-color:var(--placa);clip-path:polygon(66px 0,100% 0,calc(100% - 66px) 100%,0 100%)}
+.aqui .faixa{position:absolute;left:7px;right:7px;bottom:5px;height:92px;background:var(--azul);color:var(--no-azul);clip-path:polygon(18.4px 0,calc(100% - 47.6px) 0,calc(100% - 66px) 100%,0 100%);display:flex;align-items:center;justify-content:center;gap:24px;font-size:60px;padding-right:46px;white-space:nowrap}
+.aqui .faixa small{font-size:38px}
+.canto{position:absolute;right:96px;top:64px;text-align:right}
+.canto b{display:block;font-weight:400;font-size:62px}
+.canto span{display:block;margin-top:12px;font-size:28px;color:var(--claro)}
+.abas{position:absolute;left:96px;top:70px;display:flex;align-items:center;gap:40px;font-size:34px;color:var(--apoio);white-space:nowrap}
+.abas .essa{color:var(--tinta);font-size:62px}
+.tecla,.bola{display:inline-flex;align-items:center;justify-content:center;font-style:normal;height:36px;border:2px solid var(--apoio);font-size:21px;color:var(--tinta);background:rgba(17,20,25,.7)}
+.tecla{min-width:38px;padding:0 9px}.bola{width:38px;height:38px;border-radius:50%}
+.dicas{position:absolute;right:96px;bottom:34px;display:flex;gap:34px;font-size:25px}
+.dicas span{display:flex;align-items:center;gap:9px}
+.dicas.esq{right:auto;left:96px}
+/* Peças: a roda da vez sai da fita. */
+.peca{width:262px;height:252px;background:linear-gradient(180deg,#252b36,#14181f)}
+.peca img{position:absolute;left:46px;top:14px;width:164px}
+.peca b{bottom:52px;font-size:28px;padding-right:40px}.peca small{padding-right:52px;font-size:25px}
+.falta{color:var(--perigo)!important}
+.muda{position:absolute;display:flex;gap:44px;font-size:34px;white-space:nowrap}
+.muda i{font-style:normal;color:var(--claro)}
+.s{border:11px solid transparent;border-right:16px solid var(--no-azul);border-left:0}.s.d{border-left:16px solid var(--no-azul);border-right:0}
+.alto{bottom:52px!important}
+.det{position:absolute;height:52px;padding:0 24px 0 26px;display:flex;align-items:center;font-size:30px;color:var(--claro);white-space:nowrap;isolation:isolate}
+.det::before{content:"";position:absolute;inset:0;background:rgba(17,20,25,.88);transform:skewX(-11.3deg);z-index:-1}
+.so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+:focus-visible{outline:4px solid var(--tinta);outline-offset:4px;box-shadow:0 0 0 12px var(--noite)}
+</style>
+</head>
+<body>
+<h1 class="so-leitor">Du Corre, proposta de menu: Vitrine</h1>
+<main>
+<section class="tela" id="1" aria-label="Tela inicial">
+  <img class="foto" src="../../generated/menus/raw/m1.jpg" alt="Folga Gole vermelho na Rua Augusta, à noite, na chuva">
+  <div class="luz"></div><div class="luz" style="background:radial-gradient(ellipse 760px 330px at 10% 6%,rgba(12,15,20,.9),rgba(12,15,20,.7) 50%,rgba(12,15,20,0)),radial-gradient(ellipse 560px 280px at 100% 6%,rgba(12,15,20,.85),rgba(12,15,20,.6) 50%,rgba(12,15,20,0))"></div>
+  <img class="logo" src="../brand/logo-noite.svg" alt="Du Corre">
+  <div class="canto"><b>R$ 2.480</b><span>DIA 6, 22:40</span></div>
+  <nav class="fita" aria-label="Menu principal" style="justify-content:flex-start;left:62px">
+    <button class="aqui"><span class="borda"></span><span class="img" style="background-image:url(../../generated/menus/raw/hb.jpg);background-size:150%;background-position:50% 48%"></span><span class="faixa">CARREIRA</span></button>
+    <button class="foto-item"><span class="img" style="background-image:url(../../generated/menus/raw/g5.jpg);background-size:170%;background-position:38% 45%"></span><b>GARAGEM</b></button>
+    <button class="foto-item"><span class="img" style="background-image:url(../../generated/menus/raw/c6.jpg);background-size:190%;background-position:35% 50%"></span><b>LIVRE</b></button>
+    <button class="foto-item"><span class="img" style="background-image:url(../../generated/menus/raw/pt2.jpg);background-size:170%;background-position:46% 45%"></span><b>PISTA</b></button>
+    <button class="foto-item"><span class="img" style="background-image:url(../../generated/menus/raw/h1.jpg);background-size:560%;background-position:100% 90%"></span><b>AJUSTES</b></button>
+  </nav>
+  <div class="dicas"><span><i class="tecla">ENTER</i><i class="bola">A</i>ENTRAR</span><span><i class="tecla">ESC</i><i class="bola">B</i>SAIR</span></div>
+</section>
+
+<section class="tela" id="2" aria-label="Garagem">
+  <img class="foto" src="../../generated/menus/raw/eb.jpg" alt="Gole na garagem, de frente, com os faróis acesos">
+  <div class="luz"></div>
+  <div class="abas"><span class="essa">GARAGEM</span></div>
+  <div class="canto"><b>R$ 2.480</b><span>CLASSE C 434</span></div>
+  <nav class="fita" aria-label="O que mexer">
+    <button class="foto-item"><span class="img" style="background-image:url(../../generated/menus/raw/g7.jpg);background-size:200%;background-position:45% 58%"></span><b>CARROS</b></button>
+    <button class="foto-item"><span class="img" style="background-image:url(../../generated/menus/raw/kg.jpg);background-size:420%;background-position:34.5% 52%"></span><b>MOTOR</b></button>
+    <button class="aqui"><span class="borda"></span><span class="img" style="background-image:url(../../generated/menus/raw/kb.jpg);background-size:150%;background-position:58% 62%"></span><span class="faixa">RODAS</span></button>
+    <button class="foto-item"><span class="img" style="background-image:url(../../generated/menus/raw/kc.jpg);background-size:200%;background-position:47% 50%"></span><b>LATARIA</b></button>
+    <button class="foto-item"><span class="img" style="background-image:url(../../generated/menus/raw/ka.jpg);background-size:190%;background-position:60% 45%"></span><b>PINTURA</b></button>
+    <button class="foto-item"><span class="img" style="background-image:url(../../generated/menus/raw/kl.jpg);background-size:270%;background-position:28% 42%"></span><b>LUZES</b></button>
+    <button class="foto-item"><span class="img" style="background-image:url(../../generated/menus/raw/kn.jpg);background-size:200%;background-position:22% 55%"></span><b>INTERIOR</b></button>
+  </nav>
+  <div class="dicas"><span><i class="tecla">ENTER</i><i class="bola">A</i>ABRIR</span><span><i class="tecla">ESC</i><i class="bola">B</i>SAIR</span></div>
+</section>
+
+<section class="tela" id="3" aria-label="Trocar as rodas">
+  <img class="foto" src="../../generated/menus/raw/rb3.jpg" alt="Roda Floco experimentada no Gole">
+  <div class="luz"></div><div class="luz" style="background:radial-gradient(ellipse 680px 330px at 100% 6%,rgba(12,15,20,.96),rgba(12,15,20,.88) 55%,rgba(12,15,20,0))"></div>
+  <div class="abas"><i class="tecla">Q</i><span class="essa">RODAS</span><span>PNEUS</span><span>FREIOS</span><span>SUSPENSÃO</span><i class="tecla">E</i></div>
+  <div class="canto"><b>R$ 2.480</b><span>CLASSE C 436 +2</span></div>
+  <nav class="fita" aria-label="Rodas">
+    <button class="foto-item peca"><img src="../../generated/menus/raw/roda-turbine.png" alt=""><b>TURBINA</b><small>R$ 960</small></button>
+    <button class="foto-item peca"><img src="../../generated/menus/raw/roda-deep-dish.png" alt=""><b>TALA LARGA</b><small>R$ 1.450</small></button>
+    <button class="foto-item peca" style="background:linear-gradient(180deg,#24405f,#16202e)"><img src="../../generated/menus/raw/roda-rally.png" alt=""><b>OITO RAIOS</b><small style="color:var(--claro)">NO CARRO</small></button>
+    <button class="aqui" style="width:540px"><span class="borda"></span><span class="img" style="background:linear-gradient(180deg,#39465c,#1a1e25 70%)"></span><img src="../../generated/menus/raw/roda-snowflake.png" alt="" style="position:absolute;left:116px;top:-66px;width:330px"><span class="faixa">FLOCO <small>R$ 1.600</small></span></button>
+    <button class="foto-item peca"><img src="../../generated/menus/raw/roda-ten-spoke.png" alt=""><b>DEZ RAIOS 17</b><small class="falta">FALTAM R$ 420</small></button>
+    <button class="foto-item peca"><img src="../../generated/menus/raw/roda-blade.png" alt=""><b>LÂMINA 17</b><small class="falta">FALTAM R$ 820</small></button>
+    <button class="foto-item peca"><img src="../../generated/menus/raw/roda-fan.png" alt=""><b>VENTILADOR</b><small class="falta">FALTAM R$ 1.120</small></button>
+  </nav>
+  <p class="det" style="left:1240px;top:664px">2 KG MAIS LEVE</p>
+  <div class="dicas"><span><i class="tecla">ENTER</i><i class="bola">A</i>COMPRAR</span><span><i class="tecla">ESC</i><i class="bola">B</i>VOLTAR</span></div>
+</section>
+
+<section class="tela" id="4" aria-label="Pausa, ajustes">
+  <img class="foto" src="../../generated/menus/raw/hb.jpg" alt="O jogo parado na Rua Augusta">
+  <div class="luz" style="background:linear-gradient(180deg,rgba(12,15,20,.94),rgba(12,15,20,.82) 13%,rgba(12,15,20,.15) 30%,rgba(12,15,20,.25) 50%,rgb(12,15,20) 74%)"></div>
+  <div class="abas"><i class="tecla">Q</i><span>PAUSA</span><span>IMAGEM</span><span>SOM</span><span class="essa">PAINEL</span><span>JOGO</span><span>COMANDOS</span><i class="tecla">E</i></div>
+  <nav class="fita" aria-label="Painel" style="justify-content:flex-start;left:62px">
+    <button class="aqui" style="width:600px"><span class="borda"></span><span class="img" style="background-image:url(../../generated/menus/raw/h1.jpg);background-size:520%;background-position:95.5% 91%"></span><span class="faixa" style="font-size:44px"><i class="s"></i>VELOCÍMETRO <small>COPO</small><i class="s d"></i></span></button>
+    <button class="foto-item"><span class="img" style="background-image:url(../../generated/menus/raw/h1.jpg);background-size:640%;background-position:3% 93%"></span><b class="alto">MAPA</b><small>COPO</small></button>
+    <button class="foto-item"><span class="img" style="background-image:url(../../generated/menus/raw/h1.jpg);background-size:330%;background-position:104% 93%"></span><b class="alto">TAMANHO</b><small>NORMAL</small></button>
+    <button class="foto-item"><span class="img" style="background-image:url(../../generated/menus/raw/ta.jpg);background-size:640%;background-position:88% 40%;filter:brightness(.8)"></span><b class="alto">PROCURADO</b><small>CAVEIRAS</small></button>
+  </nav>
+  <div class="dicas"><span><i class="tecla">ESC</i><i class="bola">B</i>CONTINUAR</span></div>
+</section>
+</main>
+</body>
+</html>

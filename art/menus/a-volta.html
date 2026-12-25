@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920">
+<title>A · Volta</title>
+<style>
+/* Direção A, Volta: o carro é o menu. Cada nome fica preso ao lugar que ele muda. */
+@font-face{font-family:Vao;src:url(../../generated/fonts/dc-vao.woff2)}
+@font-face{font-family:Archivo;src:url(../brand/fonts/archivo-latin-standard-normal.woff2);font-weight:100 900}
+:root{--tinta:#e4e8ef;--apoio:#b9c1cd;--noite:#111419;--azul:#6298ee;--no-azul:#0c121a;--claro:#b1cfff;--perigo:#f49287}
+*{box-sizing:border-box;margin:0}
+body{background:#0a0c10;color:var(--tinta);font:400 28px/1 Vao;letter-spacing:.035em}
+.tela{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--noite)}
+body:has(:target) .tela:not(:target){display:none}
+.foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.luz{position:absolute;inset:0}
+svg.fios{position:absolute;inset:0;width:1920px;height:1080px;overflow:visible}
+.fios path{fill:none;stroke:var(--tinta);stroke-opacity:.75;stroke-width:2}
+.fios circle{fill:var(--noite);stroke:var(--tinta);stroke-width:3}
+.fios .aqui path{stroke:var(--azul);stroke-width:4;stroke-opacity:1}
+.fios .aqui circle{fill:var(--azul);stroke:var(--tinta)}
+button{font:inherit;letter-spacing:inherit;color:inherit;background:none;border:0;padding:0;text-align:left}
+/* A etiqueta: placa inclinada da marca, escura quando não é a vez dela. */
+.nome{position:absolute;height:48px;padding:0 24px 0 26px;display:flex;align-items:center;gap:16px;white-space:nowrap;font-size:30px;isolation:isolate;transform:translateY(-50%)}
+.nome::before{content:"";position:absolute;inset:0;background:rgba(17,20,25,.86);transform:skewX(-11.3deg);z-index:-1}
+.nome.dir{transform:translate(-100%,-50%)}
+.nome small{font-size:24px;color:var(--claro)}
+.nome.aqui{height:84px;font-size:58px;color:var(--no-azul);padding:0 34px 0 38px;gap:26px}
+.nome.aqui::before{background:var(--azul);outline:3px solid var(--tinta);outline-offset:4px}
+.nome.aqui small{color:var(--no-azul);font-size:32px}
+.seta{width:0;height:0;border:11px solid transparent;border-right:16px solid var(--no-azul);border-left:0}
+.seta.d{border:11px solid transparent;border-left:16px solid var(--no-azul);border-right:0}
+.canto{position:absolute;right:96px;top:64px;text-align:right}
+.canto b{display:block;font-weight:400;font-size:62px}
+.canto span{display:block;margin-top:12px;font-size:28px;color:var(--claro)}
+/* A volta: de onde se olha o carro. É a única barra da direção. */
+.volta{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);display:flex;align-items:center;gap:44px;font-size:32px;color:var(--apoio);white-space:nowrap}
+.volta .aqui{color:var(--tinta);padding-bottom:10px;margin-bottom:-14px;border-bottom:4px solid var(--azul)}
+.tecla{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:36px;padding:0 9px;border:2px solid var(--apoio);font-size:21px;color:var(--tinta);background:rgba(17,20,25,.7)}
+.bola{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border:2px solid var(--apoio);border-radius:50%;font-size:21px;color:var(--tinta);background:rgba(17,20,25,.7)}
+.dicas{position:absolute;right:96px;bottom:58px;display:flex;gap:34px;font-size:25px;color:var(--tinta)}
+.dicas i{font-style:normal}
+.dicas span{display:flex;align-items:center;gap:9px}
+.so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+:focus-visible{outline:4px solid var(--tinta);outline-offset:4px;box-shadow:0 0 0 12px var(--noite)}
+</style>
+</head>
+<body>
+
+<h1 class="so-leitor">Du Corre, proposta de menu: Volta</h1>
+<main>
+<section class="tela" id="1" aria-label="Tela inicial">
+  <img class="foto" src="../../generated/menus/raw/ta.jpg" alt="Folga Gole vermelho parado na Rua Augusta, à noite, na chuva">
+  <div class="luz" style="background:linear-gradient(180deg,rgba(12,15,20,.45),rgba(12,15,20,0) 26%,rgba(12,15,20,0) 66%,rgba(12,15,20,.86) 94%),linear-gradient(250deg,rgba(12,15,20,.6),rgba(12,15,20,0) 26%)"></div>
+  <img src="../brand/logo-noite.svg" alt="Du Corre" style="position:absolute;left:90px;top:900px;width:470px">
+  <svg class="fios" aria-hidden="true">
+    <g><path d="M797 648 L620 780 L570 780"/><circle cx="797" cy="648" r="8"/></g>
+    <g><path d="M1010 346 L1130 236 L1190 236"/><circle cx="1010" cy="346" r="8"/></g>
+    <g class="aqui"><path d="M1075 463 L1200 650 L1270 650"/><circle cx="1075" cy="463" r="11"/></g>
+  </svg>
+  <button class="nome aqui" style="left:1266px;top:650px;height:120px;font-size:92px;padding:0 48px 0 54px">BORA</button>
+  <button class="nome dir" style="left:574px;top:780px">GARAGEM</button>
+  <button class="nome" style="left:1186px;top:236px">TROCAR DE CARRO</button>
+  <div class="canto"><b>R$ 2.480</b><span>DIA 6, 22:40</span></div>
+  <nav class="volta" style="left:auto;right:96px;transform:none" aria-label="Modo"><span class="tecla">Q</span><span class="aqui">CARREIRA</span><span>LIVRE</span><span>PISTA DE TESTE</span><span class="tecla">E</span></nav>
+  <div class="dicas" style="left:96px;right:auto;top:64px;bottom:auto"><span style="position:relative;padding:12px 24px;isolation:isolate"><b style="position:absolute;inset:0;background:rgba(17,20,25,.88);transform:skewX(-11.3deg);z-index:-1"></b><i class="tecla">ESC</i><i class="bola">B</i>AJUSTES E SAIR</span></div>
+</section>
+
+<section class="tela" id="2" aria-label="Garagem">
+  <img class="foto" src="../../generated/menus/raw/ea2.jpg" alt="Gole na garagem, visto de lado">
+  <div class="luz" style="background:linear-gradient(180deg,rgba(12,15,20,.35),rgba(12,15,20,0) 22%,rgba(12,15,20,0) 74%,rgba(12,15,20,.85) 97%)"></div>
+  <svg class="fios" aria-hidden="true">
+    <g><path d="M830 292 L760 170 L700 170"/><circle cx="830" cy="292" r="8"/></g>
+    <g><path d="M1040 360 L1250 250 L1310 250"/><circle cx="1040" cy="360" r="8"/></g>
+    <g><path d="M790 470 L470 390 L410 390"/><circle cx="790" cy="470" r="8"/></g>
+    <g><path d="M520 480 L400 540 L340 540"/><circle cx="520" cy="480" r="8"/></g>
+    <g><path d="M830 612 L760 770 L700 770"/><circle cx="830" cy="612" r="8"/></g>
+    <g class="aqui"><path d="M1117 641 L1290 790 L1350 790"/><circle cx="1117" cy="641" r="11"/></g>
+  </svg>
+  <button class="nome dir" style="left:704px;top:170px">TETO</button>
+  <button class="nome" style="left:1306px;top:250px">VIDROS</button>
+  <button class="nome dir" style="left:414px;top:390px">PINTURA</button>
+  <button class="nome dir" style="left:344px;top:540px">PARA-LAMAS</button>
+  <button class="nome dir" style="left:704px;top:770px">SAIAS</button>
+  <button class="nome aqui" style="left:1346px;top:790px;height:96px;font-size:70px">RODAS</button>
+  <div class="canto"><b>R$ 2.480</b><span>CLASSE C 434</span></div>
+  <nav class="volta" aria-label="Lado do carro"><span class="tecla">Q</span><span>MOTOR</span><span>FRENTE</span><span class="aqui">LADO</span><span>TRASEIRA</span><span>DENTRO</span><span class="tecla">E</span></nav>
+  <div class="dicas"><span><i class="tecla">ENTER</i><i class="bola">A</i>TROCAR</span></div>
+</section>
+
+<section class="tela" id="3" aria-label="Trocar as rodas">
+  <img class="foto" src="../../generated/menus/raw/ra2.jpg" alt="Roda Floco experimentada na frente do Gole">
+  <div class="luz" style="background:linear-gradient(90deg,rgba(12,15,20,0) 45%,rgba(12,15,20,.8) 64%),linear-gradient(180deg,rgba(12,15,20,0) 74%,rgba(12,15,20,.88) 97%)"></div>
+  <svg class="fios" aria-hidden="true">
+    <path d="M1067 219 A735 735 0 0 1 1067 977" style="stroke-opacity:.45"/>
+    <path d="M1168 521 A735 735 0 0 1 1168 675" style="stroke:var(--azul);stroke-width:8;stroke-opacity:1"/>
+    <g class="aqui"><path d="M566 598 L1198 598" style="stroke-width:3"/><circle cx="566" cy="598" r="9"/></g>
+    <path d="M1041 196 l14 -20 l14 20 z M1041 1000 l14 20 l14 -20 z" style="fill:var(--tinta);stroke:none"/>
+  </svg>
+  <style>
+    .op{position:absolute;display:flex;align-items:baseline;gap:22px;white-space:nowrap;transform:translateY(-50%);font-size:40px}
+    .op small{font-size:28px;color:var(--apoio)} .op.longe{font-size:34px;color:var(--apoio)}
+    .op .falta{color:var(--perigo)}
+  </style>
+  <button class="op longe" style="left:1140px;top:290px">TALA LARGA <small>R$ 1.450</small></button>
+  <button class="op" style="left:1204px;top:438px">OITO RAIOS <small style="color:var(--claro)">NO CARRO</small></button>
+  <button class="nome aqui" style="left:1226px;top:598px;height:112px;font-size:80px">FLOCO <small style="font-size:46px">R$ 1.600</small></button>
+  <button class="op" style="left:1204px;top:758px">DEZ RAIOS 17 <small class="falta">FALTAM R$ 420</small></button>
+  <button class="op longe" style="left:1140px;top:900px">LÂMINA 17 <small class="falta">FALTAM R$ 820</small></button>
+  <p style="position:absolute;left:1244px;top:674px;font-size:28px;color:var(--claro)">2 KG MAIS LEVE</p>
+  <div class="canto"><b>R$ 2.480</b><span>CLASSE C 436 +2</span></div>
+  <nav class="volta" aria-label="Peça" style="left:96px;transform:none"><span class="tecla">Q</span><span class="aqui">RODAS</span><span>PNEUS</span><span>FREIOS</span><span>SUSPENSÃO</span><span class="tecla">E</span></nav>
+  <div class="dicas"><span><i class="tecla">ENTER</i><i class="bola">A</i>COMPRAR</span><span><i class="tecla">ESC</i><i class="bola">B</i>VOLTAR</span></div>
+</section>
+
+<section class="tela" id="4" aria-label="Pausa, ajustes">
+  <img class="foto" src="../../generated/menus/raw/h1.jpg" alt="O jogo parado na Rua Augusta, com o mapa e o velocímetro à vista">
+  <div class="luz" style="background:linear-gradient(180deg,rgba(12,15,20,.8),rgba(12,15,20,.30) 30%,rgba(12,15,20,.28) 70%,rgba(12,15,20,.6))"></div>
+  <svg class="fios" aria-hidden="true">
+    <g><path d="M820 292 L700 190 L650 190"/><circle cx="820" cy="292" r="8"/></g>
+    <g><path d="M470 370 L420 300 L390 300"/><circle cx="470" cy="370" r="8"/></g>
+    <g><path d="M950 482 L1120 330 L1180 330"/><circle cx="950" cy="482" r="8"/></g>
+    <g><path d="M1040 610 L1170 500 L1220 500"/><circle cx="1040" cy="610" r="8"/></g>
+    <g><path d="M876 716 L760 640 L700 640"/><circle cx="876" cy="716" r="8"/></g>
+    <g><path d="M170 836 L170 740 L214 740"/><circle cx="170" cy="836" r="8"/></g>
+    <g><path d="M1080 4 L1130 96 L1190 96"/><circle cx="1080" cy="8" r="8"/></g>
+    <g class="aqui"><path d="M1718 780 L1660 700 L1610 700"/><circle cx="1718" cy="782" r="11"/></g>
+  </svg>
+  <button class="nome" style="left:1186px;top:96px">TELA <small>CHEIA</small></button>
+  <button class="nome dir" style="left:654px;top:190px">GRÁFICOS <small>ALTO</small></button>
+  <button class="nome dir" style="left:394px;top:300px">MÚSICA <small>60</small></button>
+  <button class="nome" style="left:1176px;top:330px">POLÍCIA <small>NA RUA</small></button>
+  <button class="nome" style="left:1216px;top:500px">DANO <small>COMPLETO</small></button>
+  <button class="nome dir" style="left:704px;top:640px">VOLUME <small>80</small></button>
+  <button class="nome" style="left:210px;top:740px">MAPA <small>COPO</small></button>
+  <button class="nome dir aqui" style="left:1614px;top:700px;height:76px;font-size:46px;gap:18px">VELOCÍMETRO <i class="seta"></i><small>COPO</small><i class="seta d"></i></button>
+  <div class="canto"><b>PAUSA</b></div>
+  <nav class="volta" aria-label="Pausa"><span class="tecla">Q</span><span>MAPA</span><span>GARAGEM</span><span class="aqui">AJUSTES</span><span>COMANDOS</span><span>SAIR</span><span class="tecla">E</span></nav>
+  <div class="dicas" style="left:96px;right:auto;top:72px;bottom:auto"><span><i class="tecla">ESC</i><i class="bola">B</i>CONTINUAR</span></div>
+</section>
+</main>
+</body>
+</html>
