@@ -26,6 +26,8 @@ var _panel: Control
 
 
 func _ready() -> void:
+	# Out of sight while a menu is open (menu/pause_menu.gd).
+	add_to_group(&"glass")
 	layer = 60
 	_panel = Vao.layer(self, _paint)
 	_panel.visible = false

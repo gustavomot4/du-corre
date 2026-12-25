@@ -1,7 +1,7 @@
-# Headless test of the title screen: it opens on a live stage with the car
-# still, its pages come and go, BORA hands the car to the player, and the way
-# to the garage and back returns to the same spot. Without a map (as in CI)
-# the stage is the circuit.
+# Headless test of the title screen: it opens on a live stage with the car still, its
+# pages come and go, each mode brings its own car, the first card hands the car to the
+# player, and the way to the garage and back returns to the same spot. Without a map (as
+# in CI) the stage is the circuit.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/title.gd
 extends SceneTree
 
@@ -23,7 +23,7 @@ func _initialize() -> void:
 		return
 	GameSettings.use(GameSettings.new(SETTINGS))
 	PlayerCareer.file = CAREER
-	PlayerGarage.use(PlayerGarage.new(""))
+	PlayerGarage.file = ""
 	_run()
 
 
@@ -38,15 +38,12 @@ func _run() -> void:
 	_expect(not hud.visible, "the HUD should wait for the drive")
 	_expect(car.linear_velocity.length() < 0.3, "the car should stand still")
 	_expect(root.get_camera_3d() == title.get_node("Camera"), "the title camera should be on")
-	title.call("_show", "settings")
-	await _frames(2)
-	_expect(title.get("_lists")["settings"].visible, "the settings should open")
-	title.call("_show", "main")
-	await _check_cars(title, car)
+	await _check_pages(title)
+	await _check_modes(title, car)
 
 	title.call("play")
 	await _frames(300)
-	_expect(not bool(title.call("is_open")) and hud.visible, "BORA should start the drive")
+	_expect(not bool(title.call("is_open")) and hud.visible, "the card should start the drive")
 	_expect(bool(car.get("player_controlled")), "the player should have the car")
 	_expect(root.get_camera_3d() == title.get("_chase"), "the driving camera should be on")
 
@@ -68,25 +65,48 @@ func _run() -> void:
 	_finish()
 
 
-# A career starts with the choice of a car, and only of the ones to start with.
-func _check_cars(title: Node, car: Node) -> void:
-	var garage: RefCounted = PlayerGarage.shared().get("garage")
-	var first := str(garage.call("driving"))
-	var seen := {}
-	for _i in 4:
-		title.call("_step_car", 1)
-		await _frames(2)
-		seen[garage.call("driving")] = true
+func _check_pages(title: Node) -> void:
+	var strip: Control = title.get("_menu").get("strip")
+	var first := strip.get_child_count()
+	_expect(first >= 3 and int(strip.call("at_row")) >= 0, "no card is in turn at the start")
+	strip.call("focus_title", "AJUSTES")
+	await _press("ui_accept")
+	_expect(title.call("page") == "image", "the settings should open")
+	await _press("ui_cancel")
+	_expect(title.call("page") == "main", "Esc should come back from the settings")
+	_expect(strip.get_child_count() == first, "the first page came back with other cards")
+	await _press("ui_cancel")
+	_expect(title.call("page") == "leave", "Esc should ask before leaving the game")
+	await _press("ui_accept")
+	_expect(title.call("page") == "main", "the first answer should be to stay")
+
+
+# Whoever stops on a mode sees its car; whoever only passes by changes nothing.
+func _check_modes(title: Node, car: Node) -> void:
+	var stage: Node = title.get("_stage")
+	if not stage.has_node("Career"):
+		return
+	var strip: Control = title.get("_menu").get("strip")
+	var settings := GameSettings.shared()
+	for step: Array in [["CARREIRA", "career"], ["LIVRE", "free"], ["CARREIRA", "career"]]:
+		strip.call("focus_title", "AJUSTES")
+		strip.call("focus_title", step[0])
+		await _frames(60)
+		_expect(settings.call("value", GameSettings.MODE) == step[1], "%s did not come" % step[0])
+		_expect((PlayerCareer.active() != null) == (step[1] == "career"), "another career")
+		var garage: RefCounted = PlayerGarage.shared().get("garage")
 		var look: Dictionary = car.get_node("Body").get("look")
 		_expect(look["car"] == garage.call("driving"), "the car on the street is another one")
-	if PlayerCareer.active() == null:
-		_expect(seen.size() == (garage.call("cars") as Array).size(), "not every car is free")
-	else:
-		_expect(seen.has("seta") and seen.has("hatch"), "the first cars are %s" % [seen.keys()])
-		_expect(not seen.has("gole"), "the dear car came for free")
-	while str(garage.call("driving")) != first:
-		title.call("_step_car", 1)
-	await _frames(2)
+
+
+func _press(action: String) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventAction.new()
+		event.action = action
+		event.pressed = down
+		Input.parse_input_event(event)
+		await process_frame
+		await process_frame
 
 
 func _until(scene: String) -> void:

@@ -12,7 +12,9 @@ const HEIGHT := 92.0
 ## gauges on the road and of the panel on the menus.
 const FOOT := 1036.0
 const CENTRE := 960.0
-const CENTRE_ON_MENU := 1420.0
+## On a menu it is one line beside the hints, under the strip of pictures.
+const MENU_AT := Vector2(96.0, 1010.0)
+const MENU_SIZE := 25
 const TITLE_SIZE := 34
 const LABEL_SIZE := 22
 const BARS := 4
@@ -20,7 +22,7 @@ const BARS_W := 58.0
 
 var _song := {}
 var _age := INF
-var _centre := CENTRE
+var _on_menu := false
 var _panel: Control
 
 
@@ -35,7 +37,7 @@ func _ready() -> void:
 
 func show_song(song: Dictionary, on_menu: bool) -> void:
 	_song = song
-	_centre = CENTRE_ON_MENU if on_menu else CENTRE
+	_on_menu = on_menu
 	_age = 0.0
 
 
@@ -68,10 +70,13 @@ func _paint(on: CanvasItem) -> void:
 	if _song.is_empty():
 		return
 	var title: String = str(_song["title"]).to_upper()
+	if _on_menu or get_tree().paused:
+		_paint_line(on, title)
+		return
 	var words := maxf(Vao.width(title, TITLE_SIZE), Vao.width(LABEL, LABEL_SIZE))
 	var wide := words + BARS_W + 86.0
 	var rise := (1.0 - _presence()) * 26.0
-	var left := _centre - wide * 0.5
+	var left := CENTRE - wide * 0.5
 	var top := FOOT - HEIGHT + rise
 	var lean := HEIGHT * Vao.SLANT
 	(
@@ -88,18 +93,25 @@ func _paint(on: CanvasItem) -> void:
 			Color(Vao.SHADE, 0.78)
 		)
 	)
-	_paint_bars(on, Vector2(left + 38.0, top + HEIGHT - 24.0))
+	_paint_bars(on, Vector2(left + 38.0, top + HEIGHT - 24.0), 1.0)
 	var x := left + 38.0 + BARS_W + 22.0
 	Vao.text(on, LABEL, Vector2(x + 6.0, top + 34.0), LABEL_SIZE, Vao.MUTED)
 	Vao.text(on, title, Vector2(x, top + 74.0), TITLE_SIZE, Vao.INK)
 
 
+func _paint_line(on: CanvasItem, title: String) -> void:
+	_paint_bars(on, MENU_AT + Vector2(0, 36), 0.6)
+	var at := MENU_AT + Vector2(BARS_W * 0.6 + 14.0, 32)
+	Vao.text(on, LABEL, at, MENU_SIZE, Vao.BESIDE)
+	Vao.text(on, title, at + Vector2(Vao.width(LABEL, MENU_SIZE) + 12.0, 0), MENU_SIZE, Vao.INK)
+
+
 ## Four slanted bars that jump, as on the front of a car stereo.
-func _paint_bars(on: CanvasItem, base: Vector2) -> void:
-	var step := BARS_W / BARS
+func _paint_bars(on: CanvasItem, base: Vector2, share: float) -> void:
+	var step := BARS_W * share / BARS
 	for i in BARS:
 		var beat := absf(sin(_age * (5.2 + 1.7 * i) + i * 1.9))
-		var tall := 10.0 + 34.0 * beat
+		var tall := (10.0 + 34.0 * beat) * share
 		var from := base + Vector2(i * step, 0.0)
 		var to := from + Vector2(tall * Vao.SLANT, -tall)
 		on.draw_line(from, to, Vao.PRIMARY, step * 0.55, true)

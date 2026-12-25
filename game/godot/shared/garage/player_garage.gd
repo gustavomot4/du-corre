@@ -6,8 +6,9 @@ extends RefCounted
 signal changed
 
 const SaveFile := preload("res://shared/save_file.gd")
-const FILE := "user://garage.toml"
 
+## The player's own file. Tests keep it empty, so that nothing they do reaches it.
+static var file := "user://garage.toml"
 static var _shared: RefCounted
 
 ## The DcGarage, or null when the extension is missing.
@@ -18,7 +19,7 @@ var _opening := true
 
 
 ## An empty path keeps everything in memory.
-func _init(path := FILE) -> void:
+func _init(path: String) -> void:
 	_path = path
 	if not ClassDB.class_exists("DcGarage"):
 		return
@@ -33,7 +34,7 @@ func _init(path := FILE) -> void:
 ## The instance every scene uses.
 static func shared() -> RefCounted:
 	if _shared == null:
-		_shared = new()
+		_shared = new(file)
 	return _shared
 
 

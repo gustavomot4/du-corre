@@ -89,6 +89,17 @@ func length() -> float:
 	return curve.get_baked_length()
 
 
+## Shape of the track seen from above, m, without building it.
+func outline() -> PackedVector2Array:
+	_build_curve()
+	var line := PackedVector2Array()
+	for offset in range(0, int(curve.get_baked_length()), 8):
+		var at := curve.sample_baked(offset, true)
+		line.append(Vector2(at.x, at.z))
+	line.append(line[0])
+	return line
+
+
 func _build_curve() -> void:
 	var count := points.size()
 	curve.bake_interval = 0.5

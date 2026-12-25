@@ -4,6 +4,8 @@ extends RefCounted
 
 const INK := Color("e4e8ef")
 const MUTED := Color("9da5b1")
+## Names beside the open one, over a scene: MUTED is for plates.
+const BESIDE := Color("b9c1cd")
 const NIGHT := Color("111419")
 const PRIMARY := Color("6298ee")
 const ON_PRIMARY := Color("0c121a")
@@ -173,6 +175,79 @@ static func plate(on: CanvasItem, at: Vector2, size: Vector2, color: Color) -> v
 		]
 	)
 	fill(on, shape, color)
+
+
+## Thin line around the leaning shape of `area`, for what is as dark as the ground.
+static func outline(on: CanvasItem, area: Rect2, color: Color) -> void:
+	var lean := area.size.y * SLANT
+	var at := area.position
+	var edge := PackedVector2Array(
+		[
+			at + Vector2(lean, 0),
+			at + Vector2(area.size.x, 0),
+			at + Vector2(area.size.x - lean, area.size.y),
+			at + Vector2(0, area.size.y),
+			at + Vector2(lean, 0)
+		]
+	)
+	on.draw_polyline(edge, color, 1.5, true)
+
+
+## Dark at the top and at the bottom of a live scene, where the words of a menu go.
+## `over` is how much of the window there is around the design frame.
+static func shade(on: CanvasItem, over := Vector2.ZERO, strength := 1.0) -> void:
+	var from := -over
+	var whole := FRAME + over * 2.0
+	for band: Array in [[0.0, 0.26, 0.82, 0.0], [0.5, 0.86, 0.0, 0.92], [0.86, 1.0, 0.92, 0.92]]:
+		var above := Color(SHADE, float(band[2]) * strength)
+		var below := Color(SHADE, float(band[3]) * strength)
+		var top := from.y + whole.y * float(band[0])
+		var low := from.y + whole.y * float(band[1])
+		on.draw_polygon(
+			PackedVector2Array(
+				[
+					Vector2(from.x, top),
+					Vector2(from.x + whole.x, top),
+					Vector2(from.x + whole.x, low),
+					Vector2(from.x, low)
+				]
+			),
+			PackedColorArray([above, above, below, below])
+		)
+
+
+## Two lines in the top right corner of every menu: the balance, and what matters here.
+## `change` follows the second one in its own colour.
+static func corner(
+	on: CanvasItem, big: String, small := "", change := "", change_tone := PRIMARY
+) -> void:
+	# Whatever is behind, a lit sign or a white wall, the words stay readable.
+	for lamp: Array in [[Rect2(1180, -260, 1240, 620), 0.5], [Rect2(1420, -60, 640, 300), 0.45]]:
+		glow(on, lamp[0], Color(SHADE, lamp[1]))
+	var right := HORIZONTAL_ALIGNMENT_RIGHT
+	text(on, big, Vector2(1824, 114), 62, INK, right)
+	var end := Vector2(1824, 160)
+	if not change.is_empty():
+		text(on, change, end, 28, change_tone, right)
+		end.x -= width(change, 28) + 10.0
+	text(on, small, end, 28, SOFT, right)
+
+
+static func key_wide(name: String, round := false) -> float:
+	return 38.0 if round and name.length() < 2 else maxf(38.0, width(name, 21) + 20.0)
+
+
+## The cap of a key, or the round button of a controller. `at` is its top left corner.
+static func key_cap(on: CanvasItem, name: String, at: Vector2, round := false) -> void:
+	var area := Rect2(at, Vector2(key_wide(name, round), 36))
+	var middle := area.get_center()
+	if round and name.length() < 2:
+		on.draw_circle(middle, 18.0, Color(NIGHT, 0.7), true, -1.0, true)
+		on.draw_circle(middle, 18.0, BESIDE, false, 2.0, true)
+	else:
+		on.draw_rect(area, Color(NIGHT, 0.7))
+		on.draw_rect(area, BESIDE, false, 2.0)
+	text(on, name, middle + Vector2(0, 7.5), 21, INK, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## Child control that draws itself through `painter(layer)`. Splitting a gauge

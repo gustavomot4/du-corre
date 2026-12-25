@@ -53,7 +53,7 @@ var _failures: Array[String] = []
 
 
 func _initialize() -> void:
-	PlayerGarage.use(PlayerGarage.new(""))
+	PlayerGarage.file = ""
 	GameSettings.use(GameSettings.new(SETTINGS))
 	var folder := ""
 	for argument in OS.get_cmdline_user_args():

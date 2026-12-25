@@ -19,6 +19,8 @@ var _edge: Control
 
 
 func _ready() -> void:
+	# Out of sight while a menu is open (menu/pause_menu.gd).
+	add_to_group(&"glass")
 	layer = 1
 	_edge = Control.new()
 	_edge.set_anchors_preset(Control.PRESET_FULL_RECT)

@@ -1,48 +1,66 @@
-# Title screen: the player's car on a live street, with the menu beside it.
-# The street is the game itself, so BORA only hands over the wheel and glides
-# to the driving camera, with nothing to load.
+# Title screen: the player's car on a live street, with a strip of pictures under it.
+# The street is the game itself, so starting only hands over the wheel and glides to
+# the driving camera, with nothing to load.
 extends Node
 
 const Vao := preload("res://shared/ui/vao.gd")
-const MenuList := preload("res://shared/ui/menu_list.gd")
-const SettingsRows := preload("res://menu/settings_rows.gd")
+const StripMenu := preload("res://shared/ui/strip_menu.gd")
+const SettingsPages := preload("res://menu/settings_pages.gd")
 const CommandsPage := preload("res://menu/commands_page.gd")
+const StagePhotos := preload("res://menu/stage_photos.gd")
+const DialPhotos := preload("res://menu/dial_photos.gd")
 const Trip := preload("res://shared/trip.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
 const GameWindow := preload("res://shared/settings/game_window.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
-const Pager := preload("res://career/pager.gd")
+const Wallet := preload("res://shared/career/wallet.gd")
+const CircuitBuilder := preload("res://tracks/circuit_builder.gd")
 const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 
 const LOGO := "res://../../art/brand/logo-noite.svg"
-const LOGO_RECT := Rect2(118, 118, 610, 142)
-const LIST_AT := Vector2(96, 360)
+const LOGO_RECT := Rect2(90, 58, 430, 100)
 const MODES := {"career": "CARREIRA", "free": "LIVRE"}
-const TITLES := {"settings": "AJUSTES", "commands": "COMANDOS"}
+const CHOOSE_CAR := "ESCOLHE O CARRO"
 ## The camera swings between two angles, slowly, never settling.
 const YAW_DEG := Vector2(207.0, 238.0)
 const SWING_S := 46.0
-const DISTANCE := 5.6
-const HEIGHT := 0.95
+const DISTANCE := 5.4
+const HEIGHT := 0.85
 const AIM := Vector3(0, 0.74, 0)
-## Share of the width the menu covers; the car is centred in the rest.
-const COVERED := 0.42
+## Share of the height the strip covers; the car is centred in the rest.
+const COVERED := 0.26
 const FOV := 40.0
 const GLIDE_S := 1.5
+## The street of the other mode comes only for who stops on its card, s.
+const STAY_S := 0.3
+## Point of the car, yaw, pitch, distance and field of view of each picture.
+const SHOTS := {
+	"career": [Vector3(0, 0.9, 0), 24.0, 8.0, 6.4, 46.0],
+	"free": [Vector3(0, 1.1, 0), 158.0, 5.0, 8.5, 52.0],
+	"garage": [Vector3(-0.55, 0.52, -1.2), 226.0, 7.0, 2.7, 40.0],
+	"leave": [Vector3(0, 0.8, 0), 4.0, 6.0, 9.0, 40.0],
+}
 
 var _stage: Node3D
 var _car: RigidBody3D
 var _chase: Camera3D
 var _hud: CanvasLayer
-var _panel: Control
-var _lists: Dictionary[String, MenuList] = {}
+var _menu := StripMenu.new()
+var _photos := StagePhotos.new()
+var _dials := DialPhotos.new()
 var _page := "main"
 var _logo: Texture2D
-var _spots: Array = []
+var _spots: PackedStringArray
 var _spot := 0
 var _time := 0.0
 var _glide := -1.0
+## Mode whose card is in turn, and for how long.
+var _wanted_mode := ""
+var _stay := 0.0
+var _seen := false
+## The circuit from above, m, for its card.
+var _track := PackedVector2Array()
 
 @onready var _camera: Camera3D = $Camera
 @onready var _screen: CanvasLayer = $Screen
@@ -55,33 +73,12 @@ func _ready() -> void:
 	PlayerCareer.follow_settings()
 	_open_stage(Trip.CITY if _has_map() else Trip.CIRCUIT)
 	_logo = _load_logo()
-	_panel = Vao.layer(_screen, _paint_panel)
-	for page: String in ["main", "settings", "commands"]:
-		_lists[page] = MenuList.new()
-		_lists[page].position = LIST_AT
-		_panel.add_child(_lists[page])
-	var main := _lists["main"]
-	main.add_action("BORA", play)
-	if _stage.has_node("Career"):
-		var mode := func() -> String:
-			return MODES[GameSettings.shared().call("value", GameSettings.MODE)]
-		main.add_choice("MODO", mode, _step_mode)
-	main.add_choice("CARRO", _car_name, _step_car)
-	if _spots.size() > 1:
-		main.add_choice(
-			"SAIR DE", func() -> String: return _spots[_spot]["name"].to_upper(), _step_spot
-		)
-	main.add_action("GARAGEM", func() -> void: Trip.to_garage(get_tree(), null))
-	if _stage.scene_file_path != Trip.CIRCUIT:
-		main.add_action("PISTA DE TESTE", _open.bind(Trip.CIRCUIT))
-	main.add_action("AJUSTES", _show.bind("settings"))
-	main.add_action("COMANDOS", _show.bind("commands"))
-	main.add_action("SAIR DO JOGO", func() -> void: get_tree().quit())
-	SettingsRows.fill(_lists["settings"])
-	for page: String in ["settings", "commands"]:
-		_lists[page].add_action("VOLTAR", _show.bind("main"))
-	get_viewport().size_changed.connect(_fit)
-	_fit()
+	add_child(_photos)
+	add_child(_dials)
+	_menu.painter = _paint
+	_menu.turned.connect(_show)
+	_screen.add_child(_menu)
+	_take_photos()
 	_show("main")
 
 
@@ -89,15 +86,16 @@ func _ready() -> void:
 func play() -> void:
 	if _glide >= 0.0:
 		return
-	var name_now: String = _spots[_spot]["name"] if not _spots.is_empty() else ""
+	_settle_mode()
+	var spot := _spots[_spot] if not _spots.is_empty() else ""
 	Trip.playing = _stage.scene_file_path
 	_set_driving(true)
-	if not name_now.is_empty() and name_now != _stage.get("start_name"):
-		_stage.call("start_at", name_now)
+	if not spot.is_empty() and spot != str(_stage.get("start_name")):
+		_stage.call("start_at", spot)
 		_finish()
 		return
-	for list: MenuList in _lists.values():
-		list.visible = false
+	_menu.strip.clear()
+	_dials.run(false)
 	_glide = 0.0
 
 
@@ -106,29 +104,44 @@ func is_open() -> bool:
 	return _glide < 0.0 and _screen != null and _screen.visible
 
 
+## "main", "leave" or a page of the settings.
+func page() -> String:
+	return _page
+
+
 func _process(delta: float) -> void:
 	if _car == null or not _camera.current:
 		return
 	_time += delta
+	_wait_for_mode(delta)
+	# Behind the curtain some of the street is still missing from the pictures.
+	if not _seen and not (_stage.has_method("is_covered") and _stage.call("is_covered")):
+		_seen = true
+		_take_photos()
 	var shot := _shot()
 	if _glide < 0.0:
 		_camera.global_transform = shot
 		return
 	_glide = minf(_glide + delta / GLIDE_S, 1.0)
 	var k := smoothstep(0.0, 1.0, _glide)
-	_panel.modulate.a = clampf(1.0 - _glide * 2.6, 0.0, 1.0)
+	_menu.modulate.a = clampf(1.0 - _glide * 2.6, 0.0, 1.0)
 	_camera.fov = lerpf(FOV, _chase.fov, k)
+	_camera.v_offset = lerpf(_camera.v_offset, 0.0, k)
 	_camera.global_transform = _around(shot, _chase.global_transform, k)
 	if _glide >= 1.0:
 		_finish()
 
 
 func _input(event: InputEvent) -> void:
-	if is_open() and event.is_pressed():
+	if not is_open():
+		return
+	if event.is_pressed():
 		Soundtrack.of(get_tree()).call("greet")
-	if is_open() and _page != "main" and event.is_action_pressed("ui_cancel"):
-		_show("main")
-		get_viewport().set_input_as_handled()
+	if event.is_action_pressed("ui_cancel"):
+		_show("leave" if _page == "main" else "main")
+	elif not _menu.turn_page(event):
+		return
+	get_viewport().set_input_as_handled()
 
 
 func _open_stage(scene: String) -> void:
@@ -144,10 +157,8 @@ func _open_stage(scene: String) -> void:
 	_camera.fov = FOV
 	_camera.make_current()
 	if _stage.has_method("start_names"):
-		for title: String in _stage.call("start_names"):
-			_spots.append({"name": title})
-			if title == _stage.get("start_name"):
-				_spot = _spots.size() - 1
+		_spots = _stage.call("start_names")
+		_spot = maxi(_spots.find(str(_stage.get("start_name"))), 0)
 
 
 func _set_driving(on: bool) -> void:
@@ -176,6 +187,10 @@ func _set_driving(on: bool) -> void:
 func _finish() -> void:
 	_chase.make_current()
 	_screen.visible = false
+	_menu.strip.clear()
+	_dials.run(false)
+	# The pictures hold memory that the street can use.
+	_photos.queue_free()
 	set_process(false)
 
 
@@ -183,42 +198,157 @@ func _open(scene: String) -> void:
 	get_tree().change_scene_to_file.call_deferred(scene)
 
 
-# Each mode has a car of its own, and the career its own time of day.
-func _step_mode(direction: int) -> void:
-	GameSettings.shared().call("step", GameSettings.MODE, direction)
-	PlayerCareer.follow_settings()
-	PlayerGarage.shared().call("dress", _car)
-	_stage.get_node("Career").call("enter")
-	_panel.queue_redraw()
+func _open_garage() -> void:
+	_settle_mode()
+	Trip.to_garage(get_tree(), null)
 
 
-func _car_name() -> String:
-	var garage: RefCounted = PlayerGarage.shared().get("garage")
-	for car: Dictionary in garage.call("cars"):
-		if car["id"] == str(garage.call("driving")):
-			return (car["name"] as String).to_upper()
-	return ""
+# --- Pages
 
 
-# Goes through the cars the player may take out now. Before the first job of a career
-# that is any of the ones to start with.
-func _step_car(direction: int) -> void:
-	var garage: RefCounted = PlayerGarage.shared().get("garage")
-	var driven := str(garage.call("driving"))
-	var at_hand := PackedStringArray()
-	for car: Dictionary in garage.call("cars"):
-		var stand := PlayerCareer.stand_with(garage, car["id"])
-		var free: bool = stand["swap"] or (stand["owned"] and int(stand["yard_cents"]) == 0)
-		if car["id"] == driven or free:
-			at_hand.append(car["id"])
-	var next := at_hand[posmod(at_hand.find(driven) + direction, at_hand.size())]
-	if next != driven and PlayerCareer.take_car(garage, next) == 0:
-		PlayerGarage.shared().call("dress", _car)
-		_panel.queue_redraw()
+func _show(key: String) -> void:
+	var came_from := _page
+	_page = key
+	var strip := _menu.strip
+	strip.clear()
+	strip.centered = false
+	_dials.run(false)
+	var back := ["ESC", "B", "VOLTAR", _show.bind("main")]
+	var pick := ["ENTER", "A", "ESCOLHER", Callable()]
+	_menu.tabs.show_tabs({} if key in ["main", "leave"] else SettingsPages.TABS, key)
+	_menu.shade = 1.0
+	match key:
+		"main":
+			_fill_main(came_from)
+			_menu.hints.show_hints([pick, ["ESC", "B", "SAIR", _show.bind("leave")]])
+		"leave":
+			strip.add_action("FICAR", _show.bind("main")).picture = _photo("career")
+			var out := func() -> void: get_tree().quit()
+			strip.add_action("SAIR DO JOGO", out).picture = _photo("leave")
+			strip.focus_first()
+			_menu.hints.show_hints([pick, back])
+		_:
+			SettingsPages.fill(strip, key, _dials, _photo("free"), _photo("garage"))
+			strip.focus_first()
+			var change := ["SETAS", "DIREC.", "MUDAR", Callable()]
+			var is_table := key == SettingsPages.COMMANDS
+			_menu.hints.show_hints([back] if is_table else [change, back])
+	strip.settle()
+	_menu.queue_redraw()
+
+
+func _fill_main(came_from: String) -> void:
+	var strip := _menu.strip
+	if _stage.has_node("Career"):
+		for mode: String in MODES:
+			var card := strip.add_entry(MODES[mode], _spot_name, play)
+			card.picture = _photo(mode)
+			if _spots.size() > 1:
+				card.turn = _step_spot
+			card.focus_entered.connect(_want_mode.bind(mode))
+	else:
+		strip.add_action("DIRIGIR", play).picture = _photo("career")
+	var garage := strip.add_entry("GARAGEM", _garage_note, _open_garage)
+	garage.picture = _photo("garage")
+	if _stage.scene_file_path != Trip.CIRCUIT:
+		strip.add_action("PISTA", _open.bind(Trip.CIRCUIT)).picture = _paint_track
+	var first_page: String = SettingsPages.TABS.keys()[0]
+	var settings := strip.add_action("AJUSTES", _show.bind(first_page))
+	settings.picture = _dials.gauge()
+	settings.glows = true
+	_dials.run(true)
+	if came_from in SettingsPages.TABS:
+		strip.focus_title("AJUSTES")
+	elif _stage.has_node("Career"):
+		strip.focus_title(MODES[_mode()])
+	else:
+		strip.focus_first()
+
+
+func _spot_name() -> String:
+	return _spots[_spot].to_upper() if not _spots.is_empty() else ""
 
 
 func _step_spot(direction: int) -> void:
 	_spot = posmod(_spot + direction, _spots.size())
+	_menu.strip.refresh()
+
+
+# Before the first job of a career the car is still to be picked.
+func _garage_note() -> String:
+	var garage: RefCounted = PlayerGarage.shared().get("garage")
+	for car: Dictionary in garage.call("cars"):
+		if PlayerCareer.stand_with(garage, car["id"])["swap"]:
+			return CHOOSE_CAR
+	return ""
+
+
+# --- Modes
+
+
+func _mode() -> String:
+	return GameSettings.shared().call("value", GameSettings.MODE)
+
+
+func _want_mode(mode: String) -> void:
+	_wanted_mode = mode
+	_stay = 0.0
+
+
+func _wait_for_mode(delta: float) -> void:
+	if _wanted_mode.is_empty():
+		return
+	_stay += delta
+	if _stay >= STAY_S:
+		_settle_mode()
+
+
+# Each mode has a car of its own, and the career its own time of day.
+func _settle_mode() -> void:
+	var mode := _wanted_mode
+	_wanted_mode = ""
+	if mode.is_empty() or mode == _mode():
+		return
+	GameSettings.shared().call("choose", GameSettings.MODE, mode)
+	PlayerCareer.follow_settings()
+	PlayerGarage.shared().call("dress", _car)
+	_stage.get_node("Career").call("enter")
+	_take_photos()
+	_menu.strip.refresh()
+	_menu.queue_redraw()
+
+
+# --- Pictures
+
+
+func _photo(key: String) -> Texture2D:
+	var shot: Array = SHOTS[key]
+	var at := StagePhotos.around(_car, shot[0], shot[1], shot[2], shot[3])
+	return _photos.shoot(key, at, shot[4])
+
+
+func _take_photos() -> void:
+	for key: String in SHOTS:
+		_photo(key)
+
+
+# The circuit from above, as its line.
+func _paint_track(on: CanvasItem, area: Rect2) -> void:
+	if _track.is_empty():
+		var builder := CircuitBuilder.new()
+		_track = builder.outline()
+		builder.free()
+	var line := _track
+	var box := Rect2(line[0], Vector2.ZERO)
+	for point in line:
+		box = box.expand(point)
+	var fit := minf(area.size.x / box.size.x, area.size.y / box.size.y) * 0.92
+	var shape := PackedVector2Array()
+	for point in line:
+		shape.append(area.get_center() + (point - box.get_center()) * fit)
+	on.draw_polyline(shape, Vao.PRIMARY, maxf(area.size.y * 0.045, 4.0), true)
+	var start := shape[0]
+	on.draw_circle(start, maxf(area.size.y * 0.055, 5.0), Vao.INK, true, -1.0, true)
 
 
 func _has_map() -> bool:
@@ -230,7 +360,7 @@ func _has_map() -> bool:
 	return FileAccess.file_exists(folder.path_join("world.toml"))
 
 
-# Camera around the car, with the car to the right of the menu.
+# Camera around the car, with the car above the strip.
 func _shot() -> Transform3D:
 	var at := _car.get_global_transform_interpolated()
 	var heading := atan2(at.basis.z.x, at.basis.z.z)
@@ -238,10 +368,10 @@ func _shot() -> Transform3D:
 	var yaw := heading + deg_to_rad(lerpf(YAW_DEG.x, YAW_DEG.y, swing))
 	var target := at.origin + AIM
 	var eye := at.origin + Vector3(sin(yaw) * DISTANCE, HEIGHT, cos(yaw) * DISTANCE)
-	var out := Transform3D(Basis.looking_at(target - eye, Vector3.UP), eye)
-	var frame := get_viewport().get_visible_rect().size
-	var wide := 2.0 * tan(deg_to_rad(FOV) * 0.5) * frame.x / maxf(frame.y, 1.0) * DISTANCE
-	return out.translated(-out.basis.x * wide * COVERED * 0.5)
+	# The frame slides down without turning, so that the houses stay upright.
+	if _glide < 0.0:
+		_camera.v_offset = -tan(deg_to_rad(FOV) * 0.5) * DISTANCE * COVERED
+	return Transform3D(Basis.looking_at(target - eye, Vector3.UP), eye)
 
 
 # From one camera to the other around the car, never through it.
@@ -255,26 +385,6 @@ func _around(from: Transform3D, to: Transform3D, k: float) -> Transform3D:
 	return Transform3D(from.basis.slerp(to.basis, k), eye)
 
 
-func _show(page: String) -> void:
-	var came_from := _page
-	_page = page
-	for key in _lists:
-		_lists[key].visible = key == page
-	_panel.queue_redraw()
-	if page == "main" and came_from != "main":
-		_lists[page].focus_title(TITLES[came_from])
-	else:
-		_lists[page].focus_first()
-
-
-func _fit() -> void:
-	var window := get_viewport().get_visible_rect().size
-	var fit := minf(window.x / Vao.FRAME.x, window.y / Vao.FRAME.y)
-	_panel.scale = Vector2(fit, fit)
-	_panel.position.y = (window.y - Vao.FRAME.y * fit) * 0.5
-	_panel.queue_redraw()
-
-
 func _load_logo() -> Texture2D:
 	var file := FileAccess.get_file_as_string(ProjectSettings.globalize_path(LOGO))
 	var image := Image.new()
@@ -284,38 +394,18 @@ func _load_logo() -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
-func _paint_panel(on: Control) -> void:
-	var over := absf(on.position.y / maxf(on.scale.y, 0.01))
-	var tall := Vao.FRAME.y
-	var wide := 1240.0 if _page == "commands" else 990.0
-	var shape := PackedVector2Array(
-		[
-			Vector2(0, -over),
-			Vector2(wide + over * Vao.SLANT, -over),
-			Vector2(wide - (tall + over) * Vao.SLANT, tall + over),
-			Vector2(0, tall + over)
-		]
-	)
-	Vao.fill(on, shape, Color(Vao.NIGHT, 0.90))
-	if _logo != null:
-		on.draw_texture_rect(_logo, LOGO_RECT, false)
-	else:
-		Vao.text(on, "DU CORRE", Vector2(124, 230), 120, Vao.INK)
-	if _page != "main":
-		Vao.text(on, TITLES[_page], Vector2(124, 330), 44, Vao.MUTED)
-	if _page == "commands":
-		CommandsPage.paint(on, [], 490.0)
-	elif _page == "main":
-		var hint := "ENTER / A: ESCOLHER     SETAS / DIRECIONAL: MUDAR"
-		Vao.text(on, hint, Vector2(124, 1000), 21, Vao.MUTED)
-		_paint_career(on)
+# --- Paint
 
 
-# How the career stands, where the balance goes on every screen.
-func _paint_career(on: Control) -> void:
-	var career := PlayerCareer.active()
-	if career == null:
-		return
-	var life: RefCounted = career.get("life")
-	var status: Dictionary = life.call("status")
-	Pager.paint_wallet(on, status, life.call("money", status["balance_cents"]))
+func _paint(on: Control) -> void:
+	if _page == SettingsPages.COMMANDS:
+		var over := on.position / on.scale
+		on.draw_rect(Rect2(-over, Vao.FRAME + over * 2.0), Color(Vao.NIGHT, 0.86))
+		CommandsPage.paint(on, [])
+	if _page in ["main", "leave"]:
+		Vao.glow(on, Rect2(-160, -120, 940, 460), Color(Vao.SHADE, 0.6))
+		if _logo != null:
+			on.draw_texture_rect(_logo, LOGO_RECT, false)
+		else:
+			Vao.text(on, "DU CORRE", Vector2(96, 142), 92, Vao.INK)
+	Wallet.paint(on)

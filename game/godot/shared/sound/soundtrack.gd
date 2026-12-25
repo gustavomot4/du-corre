@@ -285,7 +285,7 @@ func _start(song_now: Dictionary, stream: AudioStream, at_s: float) -> void:
 		player.volume_linear = 0.0
 		player.play(at_s)
 	if song_now["radio"]:
-		_card.show_song(song_now, _mood == "menu")
+		_card.show_song(song_now, _mood in ["menu", "garage"])
 	started.emit(song_now)
 
 

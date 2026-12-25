@@ -29,7 +29,7 @@ var _airborne_s := 0.0
 
 
 func _initialize() -> void:
-	PlayerGarage.use(PlayerGarage.new(""))
+	PlayerGarage.file = ""
 	if not ClassDB.class_exists("DcCar"):
 		_finish("class DcCar is not registered; was the extension built and imported?")
 		return

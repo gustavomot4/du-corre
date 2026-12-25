@@ -35,6 +35,8 @@ var _middle: Control
 
 
 func _ready() -> void:
+	# Out of sight while a menu is open (menu/pause_menu.gd).
+	add_to_group(&"glass")
 	layer = 2
 	_strip = Vao.layer(self, _paint)
 	_middle = Vao.layer(self, _paint_count)

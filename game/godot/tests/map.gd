@@ -38,7 +38,7 @@ func _initialize() -> void:
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
 	root.content_scale_size = Vector2i(1600, 900)
-	PlayerGarage.use(PlayerGarage.new(""))
+	PlayerGarage.file = ""
 	GameSettings.use(GameSettings.new(SETTINGS))
 	PlayerCareer.file = CAREER
 	PlayerCareer.follow_settings()
@@ -348,10 +348,10 @@ func _check_pause() -> void:
 	await _press(KEY_ESCAPE)
 	await _press(KEY_M)
 	_expect(menu.visible and not _map.call("is_open"), "M should do nothing over the pause")
-	for row: Button in menu.get("_lists")["main"].get_children():
-		if row.get_meta("title") == "MAPA":
-			_expect(row.visible, "the pause should offer the map")
-			row.pressed.emit()
+	var strip: Control = menu.get("_menu").get("strip")
+	strip.call("focus_title", "MAPA")
+	_expect(int(strip.call("at_row")) == 1, "the pause should offer the map")
+	await _press(KEY_ENTER)
 	await process_frame
 	_expect(_map.call("is_open") and paused and not menu.visible, "the pause should open the map")
 	await _press(KEY_M)

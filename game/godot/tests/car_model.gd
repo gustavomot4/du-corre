@@ -21,7 +21,7 @@ var _failures: Array[String] = []
 
 
 func _initialize() -> void:
-	PlayerGarage.use(PlayerGarage.new(""))
+	PlayerGarage.file = ""
 	if not ClassDB.class_exists("DcCar"):
 		_failures.append("class DcCar is not registered; was the extension built and imported?")
 		_finish()

@@ -35,7 +35,7 @@ var _failures: Array[String] = []
 
 
 func _initialize() -> void:
-	PlayerGarage.use(PlayerGarage.new(""))
+	PlayerGarage.file = ""
 	_city = (load(CITY) as PackedScene).instantiate()
 	_world = _city.get_node("World")
 	_traffic = _city.get_node("Traffic")
