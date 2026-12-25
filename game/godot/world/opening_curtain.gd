@@ -17,6 +17,8 @@ var title := ""
 ## How long it stays at least, s.
 var least_s := LEAST_S
 var credits := PackedStringArray()
+## It stays up while this one is in the tree.
+var rehearsal: Node
 
 var _panel := Control.new()
 var _shaders := ShaderQueue.new()
@@ -36,7 +38,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_age_s += delta
-	_ready_to_draw = _ready_to_draw or _shaders.is_empty()
+	var rehearsed := not is_instance_valid(rehearsal)
+	_ready_to_draw = _ready_to_draw or (rehearsed and _shaders.is_empty())
 	if not _said and _age_s > SAY_S:
 		_said = true
 		_panel.queue_redraw()

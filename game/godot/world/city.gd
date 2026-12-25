@@ -8,6 +8,7 @@ const PropMeshes := preload("res://world/prop_meshes.gd")
 const BrandSigns := preload("res://world/brand_signs.gd")
 const ShopSigns := preload("res://world/shop_signs.gd")
 const OpeningCurtain := preload("res://world/opening_curtain.gd")
+const LightRehearsal := preload("res://world/light_rehearsal.gd")
 const TrafficCars := preload("res://world/traffic_cars.gd")
 const PeopleMesh := preload("res://world/people_mesh.gd")
 const BicycleMesh := preload("res://world/bicycle_mesh.gd")
@@ -192,6 +193,10 @@ func cover(title: String) -> Node:
 	var curtain := OpeningCurtain.new()
 	curtain.title = title
 	curtain.credits = world.call("attribution")
+	var rehearsal := LightRehearsal.new()
+	rehearsal.others = [_lights, _beams]
+	add_child(rehearsal)
+	curtain.rehearsal = rehearsal
 	add_child(curtain)
 	_curtain = curtain
 	return curtain
