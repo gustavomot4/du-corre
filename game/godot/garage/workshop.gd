@@ -21,6 +21,9 @@ const NEON_BLUE := Color("1f63ff")
 const NEON_SIZE := Vector2i(1280, 320)
 const NEON_AT := Vector3(0.05, 2.5, ROOM.z - 0.06)
 
+## How long the room is captured for its own reflections before it is kept.
+const PROBE_FRAMES := 12
+
 ## The lights of the room and how strong each one is with everything on.
 var _lights := {}
 var _probe: ReflectionProbe
@@ -329,12 +332,24 @@ func _light() -> void:
 	probe.interior = true
 	probe.box_projection = true
 	probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
-	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	probe.update_mode = ReflectionProbe.UPDATE_ALWAYS
 	# The car is what reflects, not what is reflected.
 	probe.cull_mask = 1
 	probe.max_distance = 30.0
 	add_child(probe)
 	_probe = probe
+	_settle()
+
+
+# One capture is all the room needs, but the very first came out broken in one garage
+# out of ten, and everything that shines stayed black and white until the player left.
+# Later ones never did. So it looks a few times before it keeps the picture.
+func _settle() -> void:
+	for _i in PROBE_FRAMES:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	_probe.update_mode = ReflectionProbe.UPDATE_ONCE
 
 
 func _concrete(is_floor: bool) -> ShaderMaterial:
