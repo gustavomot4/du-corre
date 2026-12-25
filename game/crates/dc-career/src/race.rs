@@ -1,5 +1,7 @@
 //! Street races: who takes the bet and who got to the end first.
 
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 
 use crate::career::CareerError;
@@ -34,6 +36,9 @@ pub struct Rival {
     pub paint: String,
     /// Ids of parts, as in the catalogue.
     pub parts: Vec<String>,
+    /// Other colours, by the key of a `dc_tuning::Tint`.
+    #[serde(default)]
+    pub tints: BTreeMap<String, String>,
     pub talk: String,
     pub lost: String,
     /// The one everybody else answers to.

@@ -57,6 +57,6 @@ respect = 180
 stake = 3000
 pace = 1.08
 paint = "vinho"
-parts = ["engine/backyard-turbo", "exhaust/straight-pipe", "gearbox/close-ratio", "suspension/coilovers", "tires/semi-slick", "brakes/race-kit", "wheels/turbine"]
+parts = ["turbo/backyard", "exhaust/straight-pipe", "gearbox/close-ratio", "suspension/coilovers", "tires/semi-slick", "brakes/race-kit", "wheels/turbine"]
 talk = "Comeu? Então bora, que eu tenho novela."
 lost = "Passa em casa domingo. Tem macarrão."

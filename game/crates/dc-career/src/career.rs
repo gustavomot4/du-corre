@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use dc_tuning::{Paint, Part, Setup};
+use dc_tuning::{Paint, Part, Setup, Tint, current_id};
 use dc_vehicle::Damage;
 use serde::{Deserialize, Serialize};
 
@@ -467,10 +467,21 @@ impl Career {
         let wrong = |e: toml::de::Error| CareerError(e.to_string());
         let mut table: toml::Table = toml::from_str(text).map_err(wrong)?;
         upgrade(&mut table, UPGRADES)?;
-        let Save { mut career, car } = table.try_into().map_err(wrong)?;
+        let Save {
+            mut career,
+            mut car,
+        } = table.try_into().map_err(wrong)?;
+        car.update();
+        career.parts = std::mem::take(&mut career.parts)
+            .iter()
+            .map(|id| current_id(id).to_owned())
+            .collect();
         // Whatever is on the car is the player's, even if the list lost it.
         career.parts.extend(car.parts.values().cloned());
         career.paints.insert(car.paint.clone());
+        let bought = |key: &str| Tint::from_key(key).is_some_and(|tint| !tint.is_light());
+        let cans = car.tints.iter().filter(|(key, _)| bought(key));
+        career.paints.extend(cans.map(|(_, id)| id.clone()));
         career.balance_cents = career.balance_cents.max(0);
         career.clock_min %= DAY_MIN;
         career.day = career.day.max(1);
