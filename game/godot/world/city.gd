@@ -127,6 +127,7 @@ func _ready() -> void:
 	traffic.call("follow", car)
 	_patrol.call("open", world, traffic)
 	car.connect("damaged", _on_crash)
+	materials.finish()
 	_rehearse_wires.call_deferred()
 
 

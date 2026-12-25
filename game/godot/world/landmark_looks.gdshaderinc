@@ -105,13 +105,35 @@ float pointed(vec2 p, vec2 low, vec2 high, vec2 aa) {
 	return box(p, low, high, aa) * (1.0 - head);
 }
 
-Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outside, vec3 along, vec2 aa, float stain, bool front) {
+// What each of them is made of, before its windows.
+Coat landmark_coat(int which, vec2 m, inout Relief relief) {
+	vec3 tone = wall_tone(LANDMARK, which);
+	if (which == PODIUM || which == BROADCASTER || which == TREASURY || which == WAVE) {
+		return coat_of(GRAIN_BOARDS, tone);
+	}
+	if (which == BANK || which == PYRAMID || which == PYRAMID_FOOT || which == MILK_GLASS || which == GLASS_TOWER || which == FINNED_TOWER) {
+		return coat_of(GRAIN_NONE, tone);
+	}
+	if (which == STATION) {
+		return coat_of(GRAIN_BRICK, tone);
+	}
+	if (which == OLD_MANSION) {
+		// Plaster that came off long ago, down to the brick.
+		float worn = smoothstep(0.76, 0.80, noise(m * vec2(0.55, 0.8) + 3.0) + 0.12 * noise(m * 5.0));
+		relief.height -= 0.02 * worn;
+		return coat_of(worn > 0.5 ? GRAIN_BRICK : GRAIN_PAINT, mix(tone, vec3(0.215, 0.110, 0.072), step(0.5, worn)));
+	}
+	return coat_of(GRAIN_PAINT, tone);
+}
+
+// `skin` is that coat with its grain.
+Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outside, vec3 along, vec2 aa, float stain, bool front, vec3 skin, inout Relief relief) {
 	float pixel = max(aa.x, aa.y);
 	float s = float(which) + 40.0;
 	vec3 r = vec3(dot(ray, along), ray.y, max(dot(ray, -outside), 0.08));
 	vec2 slope = r.xy / r.z;
 	Wall w;
-	w.tone = wall_tone(LANDMARK, which) * stain;
+	w.tone = skin * stain;
 	w.glow = vec3(0.0);
 	w.shine = 0.85;
 	w.metal = 0.0;
@@ -128,8 +150,9 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		float post = lines(m.x, bay * 2.0, 0.09, pixel);
 		vec3 dark = mix(vec3(0.030, 0.029, 0.028), vec3(0.135, 0.125, 0.112), slat);
 		dark = mix(dark, vec3(0.20, 0.19, 0.17), post);
-		w.tone = mix(w.tone * cast_concrete(m, pixel), dark, field);
+		w.tone = mix(w.tone, dark, field);
 		w.shine = mix(0.85, 0.5, field);
+		relief.lean *= 1.0 - field;
 		float room = hash(vec2(floor(m.x / (bay * 4.0)), 3.0));
 		w.glow = warm * 0.30 * step(room, 0.6) * (1.0 - slat) * (1.0 - post) * field * night;
 		return w;
@@ -195,12 +218,13 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		float lit = night * (lobby ? 1.0 : 0.8 * step(hash(room + s), hash(vec2(level, s)) < 0.35 ? 0.65 : 0.12));
 		Wall glass = pane_of(ray, outside, q, vec2(bay * (lobby ? 2.0 : 1.0), lobby ? foot - 1.0 : storey), room, m.y, vec3(0.16, 0.15, 0.13), 0.25, lit, lobby ? warm : cool, true, blur);
 		float sill = lobby ? step(foot - 1.4, m.y) : max(within(q.y, ribs ? 1.05 : 0.8, pixel), step(top - 5.0, m.y) * step(0.5, float(ribs)));
-		vec3 concrete = wall_tone(LANDMARK, which) * cast_concrete(m, pixel) * (0.62 + 0.5 * stain);
+		vec3 concrete = skin * (0.62 + 0.5 * stain);
 		vec3 behind = mix(glass.tone, concrete * (ribs ? 0.62 : 0.8), sill);
 		float shown = mix(fin.x, 0.42, blur);
 		w.tone = mix(behind, concrete * mix(0.45 + 0.6 * fin.x, 0.8, blur), smoothstep(0.0, 0.1, shown) * mix(1.0, 0.5, blur));
 		float solid = max(sill, step(0.05, fin.x));
 		w.shine = mix(0.08, 0.88, solid);
+		relief.lean *= solid;
 		w.metal = glass.metal * (1.0 - solid);
 		w.glow = glass.glow * (1.0 - solid);
 		if (ribs) {
@@ -257,6 +281,7 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		vec3 wall = w.tone * mix(1.0, 0.86, step(p.y, 1.05)) * (1.0 - 0.18 * lines(m.x, bay, 0.012, pixel));
 		w.tone = mix(mix(wall, wall * 0.4, open_side), mix(glass.tone, vec3(0.24), post), window);
 		w.shine = mix(0.85, mix(0.08, 0.5, post), window);
+		relief.lean *= 1.0 - open_side;
 		w.glow = glass.glow * window * (1.0 - post);
 		return w;
 	}
@@ -274,11 +299,12 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		vec3 lamp = mix(warm, cool, step(0.72, hash(room + 5.0)));
 		Wall glass = pane_of(ray, outside, q, vec2(bay, storey), room, m.y, vec3(0.2), 0.0, lit, lamp, false, blur);
 		float solid = max(step(q.y, 0.95), lines(end.x, bay, 0.10, pixel));
-		vec3 concrete = w.tone * cast_concrete(m, pixel) * (0.72 + 0.4 * stain);
+		vec3 concrete = w.tone * (0.72 + 0.4 * stain);
 		vec3 behind = mix(glass.tone, concrete * 0.42, solid);
 		float shown = mix(shelf.x, 0.44, soft);
 		w.tone = mix(behind, concrete * mix(0.5 + 0.62 * shelf.x, 1.0, soft), smoothstep(0.0, 0.1, shown) * mix(1.0, 0.62, soft));
 		w.shine = mix(0.12, 0.88, max(solid, step(0.05, shelf.x)));
+		relief.lean *= step(0.05, shelf.x);
 		w.glow = glass.glow * (1.0 - solid) * (1.0 - smoothstep(0.0, 0.1, shown) * mix(1.0, 0.45, soft));
 		return w;
 	}
@@ -332,6 +358,7 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		}
 		w.tone = mix(mix(wall, wall * 0.5, hole), mix(glass.tone, vec3(0.16), post), pane);
 		w.shine = mix(0.85, mix(0.08, 0.5, post), pane);
+		relief.lean *= 1.0 - hole;
 		w.glow = glass.glow * pane * (1.0 - post);
 		if (white) {
 			// Washed with light from each setback, like every night since 1947.
@@ -365,19 +392,15 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 	vec3 light = trim_tone(LANDMARK, which) * mix(stain, 1.0, 0.3);
 	vec3 wall = w.tone;
 	if (which == OLD_MANSION) {
-		// Plaster that came off long ago, down to the brick.
-		float worn = smoothstep(0.76, 0.82, noise(m * vec2(0.55, 0.8) + 3.0) + 0.12 * noise(m * 5.0));
-		wall = mix(wall, vec3(0.205, 0.140, 0.105) * brick_work(m, pixel), worn * 0.7);
 		wall *= mix(0.55, 1.0, smoothstep(0.0, 2.2, m.y + noise(m * 1.3)));
 	} else if ((which == ROSE_HOUSE || which == OPERA) && level < 1.0) {
 		wall *= 1.0 - 0.28 * lines(m.y - foot, 0.5, 0.025, pixel);
-	} else if (which == STATION) {
-		wall *= brick_work(m, pixel);
 	} else if (gothic) {
 		// Blocks of granite, darker where the rain runs.
 		float course = lines(m.y, 0.62, 0.018, pixel);
 		float joint = lines(m.x + 0.6 * step(0.5, fract(m.y / 1.24)), 1.2, 0.018, pixel);
 		wall *= (0.86 + 0.22 * hash(floor(vec2(m.x / 1.2, m.y / 0.62)))) * (1.0 - 0.30 * max(course, joint));
+		relief.height -= 0.02 * max(course, joint);
 	}
 	// The plinth, the belt between the floors and a flat pilaster at each bay.
 	wall = mix(wall, light * 0.62, 1.0 - step(0.0, m.y - foot));
@@ -385,6 +408,9 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 	belt = max(belt, which == OPERA ? within(min(p.x, bay - p.x), 0.26, pixel) : which == CHURCH ? within(p.x, 0.3, pixel) : 0.0);
 	wall = mix(wall, light * (0.85 + 0.2 * step(m.y - foot - storey, 0.0)), belt);
 	wall = mix(wall, light, around);
+	float moulded = max(belt, around);
+	relief.lean *= (1.0 - 0.8 * moulded) * (1.0 - hole);
+	relief.height = (relief.height + 0.04 * moulded) * (1.0 - hole);
 	float lit_share = which == DINER ? 1.0 : (which == OLD_MANSION ? 0.10 : 0.55);
 	float lit = night * step(hash(room + s), lit_share);
 	Wall glass = pane_of(ray, outside, q, vec2(bay, storey), room, m.y, vec3(0.2), 0.0, lit, warm, false, blur);

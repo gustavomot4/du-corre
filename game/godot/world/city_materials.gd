@@ -8,7 +8,7 @@ const ROOF := preload("res://world/roof.gdshader")
 const TRIM := preload("res://world/trim.gdshader")
 const BARS := preload("res://world/bars.gdshader")
 const WIRE := preload("res://world/wire.gdshader")
-const Textures := preload("res://world/surface_textures.gd")
+const Grain := preload("res://world/grain.gd")
 ## Measured: with this the lamp map matches the real lights of street_lights.gd.
 const LAMP_POWER := 2.3
 ## kind in ground.gdshader, colour, roughness; or a shader of its own.
@@ -48,10 +48,13 @@ func _init() -> void:
 			material.set_shader_parameter("tint", SURFACES[index][1])
 			material.set_shader_parameter("rough", SURFACES[index][2])
 		all.append(material)
-	var textures := Textures.new().load_all()
-	for key in textures:
-		put(key, textures[key])
-	put(&"photos", not textures.is_empty())
+	# Drawn on other threads while the city opens, and handed over in `finish`.
+	Grain.begin()
+
+
+## Gives the relief to walls and streets. Waits for it if need be.
+func finish() -> void:
+	put(&"grain_map", Grain.sheets())
 
 
 ## Lets another shader follow the night, the rain and the street lamps.

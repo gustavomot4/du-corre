@@ -6,6 +6,7 @@ shader_type spatial;
 
 #include "res://world/paint.gdshaderinc"
 #include "res://world/building_style.gdshaderinc"
+#include "res://world/masonry.gdshaderinc"
 
 uniform float wetness = 0.0;
 uniform float night = 1.0;
@@ -44,17 +45,21 @@ void fragment() {
 	float blotch = noise(at.xz * 0.35 + s) * 0.6 + noise(at.xz * 1.7 + s) * 0.4;
 	vec3 color;
 	float shine = 0.9;
+	Relief relief = Relief(vec2(0.0), 0.0);
+	vec2 dx = dFdx(p);
+	vec2 dy = dFdy(p);
+	bool raw = kind == GALLERY;
+	Coat coat = raw ? coat_of(GRAIN_BOARDS, vec3(0.33, 0.32, 0.30)) : coat_of(down > 0.5 ? GRAIN_PAINT : GRAIN_NONE, trim_tone(kind, seed) * 0.9);
+	vec4 skin = laid(coat, p, s, dx, dy, relief);
 	if (kind == PAINTED) {
 		color = paint(data.r);
 	} else if (kind == GALLERY) {
 		// Raw concrete, cast between boards that run along the building.
-		float near = 1.0 - smoothstep(25.0, 60.0, length(VERTEX));
-		color = vec3(0.33, 0.32, 0.30) * (0.88 + 0.2 * hash(floor(p / vec2(2.4, 0.3))));
-		color *= 1.0 - 0.3 * near * max(step(fract(p.x / 2.4), 0.012), step(fract(p.y / 0.3), 0.05));
+		color = skin.rgb;
 		// What the lamps throw on the square comes back up.
 		EMISSION = color * down * night * vec3(0.20, 0.19, 0.17);
 	} else if (down > 0.5) {
-		color = trim_tone(kind, seed) * 0.9;
+		color = skin.rgb;
 	} else if (sloped) {
 		vec3 tone = mix(vec3(0.205, 0.082, 0.045), vec3(0.290, 0.128, 0.070), luck);
 		color = clay(UV, tone, pixel);
@@ -73,8 +78,11 @@ void fragment() {
 		float cover = hash(vec2(s, 12.0));
 		color = cover < 0.35 ? vec3(0.225, 0.218, 0.205) : (cover < 0.65 ? vec3(0.300, 0.300, 0.295) : (cover < 0.85 ? vec3(0.085, 0.085, 0.088) : vec3(0.215, 0.105, 0.070)));
 		color *= 0.55 + 0.75 * blotch;
-		color *= 1.0 - 0.22 * lines(p.x, cover < 0.35 ? 3.0 : 1.0, 0.02, pixel);
+		vec4 g = grain(cover < 0.65 ? GRAIN_CEMENT : GRAIN_ASPHALT, p, dx, dy);
+		relief.lean = g.yz;
+		color *= g.r * (1.0 - 0.22 * lines(p.x, cover < 0.35 ? 3.0 : 1.0, 0.02, pixel));
 	}
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(leaning(relief, at, p, pixel), 0.0)).xyz);
 	float wet = wetness * (1.0 - down);
 	float puddle = sloped || kind == INDUSTRIAL ? 0.0 : smoothstep(0.52, 0.62, blotch);
 	ALBEDO = color * mix(1.0, 0.62, wet);

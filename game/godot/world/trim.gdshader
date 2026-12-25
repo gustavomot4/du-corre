@@ -6,6 +6,7 @@
 shader_type spatial;
 
 #include "res://world/building_style.gdshaderinc"
+#include "res://world/masonry.gdshaderinc"
 #include "res://world/brands.gdshaderinc"
 #include "res://world/street_glow.gdshaderinc"
 #include "res://world/street_paper.gdshaderinc"
@@ -135,6 +136,34 @@ vec4 stuck_paper(vec2 m, vec2 dx, vec2 dy, float s, float share) {
 	return print;
 }
 
+// What the parts of masonry are made of.
+Coat part_coat(int part, int kind, int seed, int detail) {
+	if (part == WALL) {
+		return rendered(wall_tone(kind, seed), false, 0.0);
+	}
+	if (part == MOULDING) {
+		return rendered(trim_tone(kind, seed), false, 0.0);
+	}
+	if (part == CONCRETE) {
+		return coat_of(GRAIN_BOARDS, vec3(0.250, 0.242, 0.226));
+	}
+	if (part == BLOCKS) {
+		return coat_of(GRAIN_BLOCK, vec3(0.235, 0.230, 0.220));
+	}
+	if (part == BRICK) {
+		return coat_of(GRAIN_BRICK, vec3(0.255, 0.115, 0.065));
+	}
+	if (part == STONE) {
+		Coat stone = rendered(vec3(0.19, 0.175, 0.155), false, 0.0);
+		stone.bumps = 2.0;
+		return stone;
+	}
+	if (part == PLASTER) {
+		return rendered(plaster_tone(detail), seed % 3 == 0, 0.04 + 0.22 * hash(vec2(float(seed), 62.0)));
+	}
+	return coat_of(GRAIN_NONE, vec3(0.3));
+}
+
 void fragment() {
 	int seed = int(data.r * 255.0 + 0.5);
 	int part = int(data.g * 255.0 + 0.5);
@@ -153,13 +182,13 @@ void fragment() {
 	vec3 glow = vec3(0.0);
 	float shine = 0.88;
 	float metal = 0.0;
+	Relief relief = Relief(vec2(0.0), 0.0);
+	vec4 skin = laid(part_coat(part, kind, seed, detail), m, s, dx, dy, relief);
 
-	if (part == WALL) {
-		tone = wall_tone(kind, seed) * stain;
+	if (part == WALL || part == CONCRETE || part == BLOCKS || part == BRICK) {
+		tone = skin.rgb * stain;
 	} else if (part == MOULDING) {
-		tone = trim_tone(kind, seed) * mix(stain, 1.0, 0.3);
-	} else if (part == CONCRETE) {
-		tone = vec3(0.250, 0.242, 0.226) * stain * cast_concrete(m, pixel);
+		tone = skin.rgb * mix(stain, 1.0, 0.3);
 	} else if (part == GLASS) {
 		// Laminated guards, green at the edge, between thin posts.
 		float post = max(lines(m.x, 1.3, 0.02, pixel), within(abs(m.y - 1.06), 0.03, pixel));
@@ -195,14 +224,13 @@ void fragment() {
 			float spot = within(length(vec2(lamp.x, m.y - 0.75)), 0.11, pixel);
 			glow = vec3(1.0, 0.90, 0.72) * night * (spot * 2.2 + 0.05);
 		}
-	} else if (part == BLOCKS) {
-		tone = vec3(0.235, 0.230, 0.220) * block_work(m, pixel) * stain;
-	} else if (part == BRICK) {
-		tone = vec3(0.255, 0.115, 0.065) * brick_work(m, pixel) * stain;
 	} else if (part == STONE) {
-		tone = vec3(0.19, 0.175, 0.155) * (0.7 + 0.6 * hash(floor(m / vec2(0.34, 0.19)) + s)) * stain;
+		float joint = max(lines(m.x, 0.34, 0.006, pixel), lines(m.y, 0.19, 0.006, pixel));
+		tone = skin.rgb * (0.7 + 0.6 * hash(floor(m / vec2(0.34, 0.19)) + s)) * (1.0 - 0.4 * joint) * stain;
+		relief.height -= 0.012 * joint;
 	} else if (part == PLASTER) {
-		tone = plaster_tone(detail) * stain;
+		tone = skin.rgb * stain;
+		shine = skin.a;
 		tone *= mix(0.6, 1.0, smoothstep(0.0, 0.5, m.y + 0.2 * noise(m * 3.0)));
 	} else if (part == SLATS || part == SHEET) {
 		// Sliding gates: vertical bars close together, or folded sheet.
@@ -415,7 +443,7 @@ void fragment() {
 			tone = hit.z < 1.2 ? vec3(0.02, 0.06, 0.20) : vec3(0.32);
 			light *= 0.8;
 		} else {
-			tone = vec3(0.36, 0.37, 0.36) * small_tile(hit.yz, 0.2, pixel * 1.5);
+			tone = vec3(0.36, 0.37, 0.36) * (1.0 - 0.25 * max(lines(hit.y, 0.2, 0.008, pixel * 1.5), lines(hit.z, 0.2, 0.008, pixel * 1.5)));
 		}
 		glow = tone * vec3(0.92, 0.97, 1.0) * (0.10 + 0.42 * smoothstep(0.2, 3.2, hit.z)) * mix(0.45, 1.0, night);
 		tone *= light;
@@ -562,7 +590,8 @@ void fragment() {
 		// Ribs that catch the light on their upper half. UV counts down from the roll.
 		float rib = fract(m.y / 0.09);
 		float seen = 1.0 - smoothstep(0.02, 0.07, pixel);
-		tone = vec3(0.145, 0.148, 0.150) * (0.72 + 0.35 * stain) * mix(1.0, 0.65 + 0.6 * rib, seen);
+		tone = vec3(0.145, 0.148, 0.150) * (0.72 + 0.35 * stain) * mix(1.0, 0.80 + 0.3 * rib, seen);
+		relief.lean.y = (rib - 0.5) * 0.85 * seen;
 		// Written over, on two in three.
 		vec2 ink_at = vec2(m.x, 2.15 - m.y);
 		float ink = step(noise(ink_at * vec2(3.0, 5.0) + s), 0.30) * step(0.3, ink_at.y) * step(ink_at.y, 1.7) * step(hash(vec2(s, 71.0)), 0.66);
@@ -575,6 +604,9 @@ void fragment() {
 		tone *= 0.82;
 	}
 
+	if (relief.height != 0.0 || relief.lean != vec2(0.0)) {
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(leaning(relief, at, m, pixel), 0.0)).xyz);
+	}
 	float wet = wetness * smoothstep(-0.4, 0.4, up);
 	ALBEDO = tone * mix(1.0, mix(0.82, 0.62, step(0.5, up)), wet);
 	ROUGHNESS = mix(shine, min(shine, 0.4), wet);

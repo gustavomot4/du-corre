@@ -1,7 +1,7 @@
 # Headless city test: opens a map, then lets the autopilot drive whole streets
 # while blocks load and go. It fails on lost ground, a stuck or crashed car, a car
-# stopped by nothing, headlights inside the bodywork, or a block that costs too much
-# of one frame.
+# stopped by nothing, headlights inside the bodywork, walls without their relief, or
+# a block that costs too much of one frame.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/city.gd -- map=<folder>
 # The folder comes from tools/osm-import, or from the made-up map of
 # `cargo run -p dc-world --example toy_map -- <folder>`.
@@ -29,6 +29,8 @@ const BUMPER_Z := -2.047
 ## this time the game has brought it back.
 const UNDER_M := 5.0
 const FALL_S := 3.2
+## Surfaces in world/grain.gdshaderinc.
+const RELIEF_LAYERS := 12
 
 var _city: Node3D
 var _car: RigidBody3D
@@ -81,6 +83,22 @@ func _check() -> void:
 		_failures.append("the map credits nobody")
 	if _streets.is_empty():
 		_streets = [_name_here()]
+	_check_relief()
+
+
+# Walls, roads, roofs and trims read the surfaces that the game draws as it opens.
+func _check_relief() -> void:
+	var layers := 0
+	for kind: ShaderMaterial in _city.get("materials").get("all"):
+		var code := kind.shader.code
+		if not (code.contains("/grain.gdshaderinc") or code.contains("/masonry.gdshaderinc")):
+			continue
+		var relief := kind.get_shader_parameter(&"grain_map") as Texture2DArray
+		layers = relief.get_layers() if relief != null else 0
+		if layers != RELIEF_LAYERS:
+			_failures.append("%s has %d layers of relief" % [kind.shader.resource_path, layers])
+	if layers == 0:
+		_failures.append("no surface of the city has relief")
 
 
 func _name_here() -> String:

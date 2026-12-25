@@ -160,36 +160,6 @@ float lines(float x, float step_m, float width, float pixel) {
 	return within(d, width, pixel) * clamp(width * 3.0 / pixel, 0.0, 1.0);
 }
 
-// Bare materials, as a factor around 1 for a base colour. `p` in metres.
-float brick_work(vec2 p, float pixel) {
-	vec2 q = p / vec2(0.23, 0.075);
-	q.x += 0.5 * mod(floor(q.y), 2.0);
-	vec2 edge = (0.5 - abs(fract(q) - 0.5)) * vec2(0.23, 0.075);
-	float seen = 1.0 - smoothstep(0.012, 0.06, pixel);
-	float mortar = within(min(edge.x, edge.y), 0.006, pixel);
-	return (0.80 + 0.4 * mix(0.5, hash(floor(q)), seen)) * (1.0 + 0.45 * mortar * seen);
-}
-
-float block_work(vec2 p, float pixel) {
-	vec2 q = p / vec2(0.4, 0.2);
-	q.x += 0.5 * mod(floor(q.y), 2.0);
-	vec2 edge = (0.5 - abs(fract(q) - 0.5)) * vec2(0.4, 0.2);
-	float seen = 1.0 - smoothstep(0.02, 0.09, pixel);
-	return (0.86 + 0.26 * mix(0.5, hash(floor(q)), seen)) * (1.0 - 0.28 * seen * within(min(edge.x, edge.y), 0.006, pixel));
-}
-
-float small_tile(vec2 p, float size, float pixel) {
-	float seen = 1.0 - smoothstep(size * 0.15, size * 0.6, pixel);
-	vec2 edge = (0.5 - abs(fract(p / size) - 0.5)) * size;
-	return (0.90 + 0.2 * mix(0.5, hash(floor(p / size)), seen)) * (1.0 - 0.25 * seen * within(min(edge.x, edge.y), size * 0.06, pixel));
-}
-
-float cast_concrete(vec2 p, float pixel) {
-	float seen = 1.0 - smoothstep(0.02, 0.10, pixel);
-	float boards = 0.92 + 0.16 * mix(0.5, hash(vec2(floor(p.y / 0.15), floor(p.x / 2.4))), seen);
-	return boards * (1.0 - 0.18 * lines(p.y, 1.2, 0.01, pixel)) * (0.88 + 0.24 * noise(p * vec2(0.7, 0.4)));
-}
-
 // Years of rain: dark streaks that run down and blotches that stay.
 float grime(vec2 p, float seed) {
 	float streak = noise(vec2(p.x * 2.1 + seed, p.y * 0.10)) * 0.55 + noise(vec2(p.x * 7.0 + seed, p.y * 0.22)) * 0.25;

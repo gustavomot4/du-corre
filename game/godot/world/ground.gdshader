@@ -7,8 +7,12 @@
 // 1/16 m. With a = 0 there is no street to follow. `lamp_map` holds
 // the light of every street lamp of the city on the ground (r = white LED,
 // g = sodium); near the camera real lights take over.
-// The stochastic tiling and the lamp reflections come from art/lab/wet.gdshader.
+// Stones, cracks and cement come from grain.gdshaderinc, and what is drawn here in
+// metres of height is lit as relief too. The lamp reflections come from
+// art/lab/wet.gdshader.
 shader_type spatial;
+
+#include "res://world/grain.gdshaderinc"
 
 const int ASPHALT = 0;
 const int COBBLE = 1;
@@ -27,11 +31,6 @@ uniform float rough = 0.88;
 uniform float wetness = 0.0;
 /// 1 when the screen itself is mirrored: standing water can be as smooth as it is.
 uniform float mirrors = 0.0;
-/// Asphalt photographs; without them the grain is drawn.
-uniform bool photos = false;
-uniform sampler2D stone_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
-uniform sampler2D rough_map : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
-uniform sampler2D bump_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lamp_map : filter_linear, repeat_disable, hint_default_black;
 /// World x and z of the lamp map's corner, and its size in metres.
 uniform vec4 lamp_area = vec4(0.0, 0.0, 1.0, 1.0);
@@ -58,9 +57,6 @@ varying vec3 at;
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	// The normal map below is laid out on the ground plane.
-	TANGENT = vec3(1.0, 0.0, 0.0);
-	BINORMAL = vec3(0.0, 0.0, -1.0);
 }
 
 float hash(vec2 p) {
@@ -93,30 +89,6 @@ vec2 shift(vec2 cell) {
 	return vec2(hash(cell), hash(cell + vec2(4.7, 19.3)));
 }
 
-// The same stone in colour, roughness and relief, never repeating: three
-// shifted copies blended over a grid of triangles.
-void stones(vec2 p, vec2 dx, vec2 dy, out vec3 color, out float grain, out vec3 relief) {
-	vec2 grid = vec2(p.x - 0.57735 * p.y, 1.1547 * p.y) / 1.85;
-	vec2 cell = floor(grid);
-	vec2 f = fract(grid);
-	float diagonal = 1.0 - f.x - f.y;
-	vec3 w = vec3(abs(diagonal), f);
-	if (diagonal < 0.0) {
-		cell += 1.0;
-		w.yz = 1.0 - f;
-	}
-	w *= w;
-	w /= dot(w, vec3(1.0));
-	float side = diagonal < 0.0 ? -1.0 : 1.0;
-	vec2 uv = p / 3.0;
-	vec2 a = uv + shift(cell);
-	vec2 b = uv + shift(cell + vec2(side, 0.0));
-	vec2 c = uv + shift(cell + vec2(0.0, side));
-	color = textureGrad(stone_map, a, dx, dy).rgb * w.x + textureGrad(stone_map, b, dx, dy).rgb * w.y + textureGrad(stone_map, c, dx, dy).rgb * w.z;
-	grain = textureGrad(rough_map, a, dx, dy).r * w.x + textureGrad(rough_map, b, dx, dy).r * w.y + textureGrad(rough_map, c, dx, dy).r * w.z;
-	relief = textureGrad(bump_map, a, dx, dy).rgb * w.x + textureGrad(bump_map, b, dx, dy).rgb * w.y + textureGrad(bump_map, c, dx, dy).rgb * w.z;
-}
-
 // A line of the given width on every multiple of `step_m`, without shimmer.
 float grid_lines(vec2 p, vec2 step_m, float width) {
 	vec2 d = abs(fract(p / step_m - 0.5) - 0.5) * step_m;
@@ -133,8 +105,8 @@ float seam(float d, float along, float width, float seed, float pixel) {
 	return within(abs(d + wave), width, pixel) * there * clamp(width * 2.5 / pixel, 0.0, 1.0);
 }
 
-// Cracked like the skin of an alligator: distance to the edge of the nearest
-// cell of a jittered grid.
+// Cracked in small pieces: distance to the edge of the nearest cell of a jittered
+// grid.
 float cracks(vec2 p) {
 	vec2 cell = floor(p);
 	vec2 f = fract(p);
@@ -156,10 +128,23 @@ float cracks(vec2 p) {
 	return sqrt(second) - sqrt(first);
 }
 
-// The road as decades of traffic and repairs left it. `st` is along and across.
-// Returns a factor for the colour in x, for the roughness in y and how much is
-// iron in z.
-vec3 worn_road(vec2 st, vec4 data, vec2 world, float pixel, float range) {
+/// What the years did to a point of the road.
+struct Road {
+	/// Factors for the colour and the roughness.
+	float tone;
+	float rough;
+	/// How much of it is iron, or asphalt younger than the rest.
+	float iron;
+	float fresh;
+	/// How worn by tyres, and how broken by water.
+	float worn;
+	float broken;
+	float height;
+};
+
+// The road as decades of traffic and repairs left it. `st` is along and across, and
+// `stones` the slope of those on top.
+Road worn_road(vec2 st, vec4 data, vec2 world, vec2 stones, float pixel, float range) {
 	float seed = floor(data.r * 255.0 + 0.5);
 	float code = floor(data.g * 255.0 + 0.5);
 	float lanes = max(mod(code, 128.0), 1.0);
@@ -170,12 +155,18 @@ vec3 worn_road(vec2 st, vec4 data, vec2 world, float pixel, float range) {
 	float lane = 2.0 * half_width / lanes;
 	float across = (st.y + half_width) / lane;
 	float x = (fract(across) - 0.5) * lane;
-	vec3 out_look = vec3(mix(1.16, 0.92, old), 1.0, 0.0);
+	Road road;
+	road.tone = mix(1.16, 0.92, old);
+	road.rough = 1.0;
+	road.iron = 0.0;
+	road.fresh = 0.0;
+	road.height = 0.0;
 	// Two tracks polished by tyres and a band of oil between them.
 	float track = exp(-pow((abs(x) - 0.76) / 0.26, 2.0));
 	float oil = exp(-pow(x / 0.30, 2.0)) * (0.6 + 0.8 * noise(vec2(st.x * 0.3, seed)));
-	out_look.x *= 1.0 - open * (0.13 * track + 0.15 * oil);
-	out_look.y -= 0.10 * track * open;
+	road.tone *= 1.0 - open * (0.13 * track + 0.15 * oil);
+	road.rough -= 0.10 * track * open;
+	road.worn = mix(0.30, 0.75, old) + 0.35 * track * open;
 	// The utilities dug a trench along the street, and one to each house.
 	float line = floor(st.x / 46.0);
 	float luck = hash(vec2(line, seed + 21.0));
@@ -185,8 +176,12 @@ vec3 worn_road(vec2 st, vec4 data, vec2 world, float pixel, float range) {
 		float length_m = 8.0 + 14.0 * hash(vec2(line, seed + 23.0));
 		float width = 0.32 + 0.2 * hash(vec2(line, seed + 24.0));
 		float d = max(abs(st.y - middle) - width, ends - length_m);
-		out_look.x *= mix(1.0, luck < 0.25 ? 0.70 : 1.22, within(d, 0.0, pixel) * open);
-		out_look.x *= 1.0 - 0.45 * within(abs(d), 0.035, pixel) * open * near;
+		float inside = within(d, 0.0, pixel) * open;
+		float rim = within(abs(d), 0.035, pixel) * open * near;
+		road.tone *= mix(1.0, luck < 0.25 ? 0.70 : 1.22, inside) * (1.0 - 0.45 * rim);
+		road.fresh = max(road.fresh, inside * step(luck, 0.25));
+		// It settled, and the tar of its rim did not.
+		road.height -= 0.007 * inside;
 	}
 	float house = floor(st.x / 13.0);
 	float cut = hash(vec2(house, seed + 31.0));
@@ -195,8 +190,11 @@ vec3 worn_road(vec2 st, vec4 data, vec2 world, float pixel, float range) {
 		float side = cut < 0.19 ? 1.0 : -1.0;
 		float reach = half_width * (0.25 + 0.9 * hash(vec2(house, seed + 33.0)));
 		float d = max(abs(fract(st.x / 13.0) * 13.0 - place) - 0.34, side * st.y < 0.0 ? reach : half_width - abs(st.y) - reach);
-		out_look.x *= mix(1.0, 0.72, within(d, 0.0, pixel) * open);
-		out_look.x *= 1.0 - 0.4 * within(abs(d), 0.03, pixel) * open * near;
+		float inside = within(d, 0.0, pixel) * open;
+		float rim = within(abs(d), 0.03, pixel) * open * near;
+		road.tone *= mix(1.0, 0.72, inside) * (1.0 - 0.4 * rim);
+		road.fresh = max(road.fresh, inside);
+		road.height -= 0.008 * inside;
 	}
 	// Holes filled one by one, square to the traffic.
 	vec2 slot = vec2(floor(st.x / 7.0), floor(across));
@@ -204,27 +202,48 @@ vec3 worn_road(vec2 st, vec4 data, vec2 world, float pixel, float range) {
 	if (patched < mix(0.10, 0.34, old)) {
 		vec2 size = vec2(0.5 + 1.3 * hash(slot + seed + 41.0), 0.3 + 0.75 * hash(slot + seed + 42.0));
 		vec2 q = vec2((fract(st.x / 7.0) - 0.5) * 7.0 + (hash(slot + seed + 43.0) - 0.5) * 2.5, x + (hash(slot + seed + 44.0) - 0.5) * 0.9);
-		q += (vec2(noise(world * 3.0), noise(world * 3.0 + 9.0)) - 0.5) * 0.14;
+		q += (vec2(noise(world * 3.0), noise(world * 3.0 + 9.0)) - 0.5) * 0.14 + (vec2(noise(world * 17.0), noise(world * 17.0 + 9.0)) - 0.5) * 0.03;
 		float d = max(abs(q.x) - size.x, abs(q.y) - size.y);
-		out_look.x *= mix(1.0, hash(slot + seed + 45.0) < 0.75 ? 0.62 : 1.18, within(d, 0.0, pixel + 0.02));
-		out_look.x *= 1.0 - 0.3 * within(abs(d), 0.05, pixel) * near;
+		bool dark = hash(slot + seed + 45.0) < 0.75;
+		float inside = within(d, 0.0, pixel + 0.008);
+		road.tone *= mix(1.0, dark ? 0.62 : 1.18, inside) * (1.0 - 0.3 * within(abs(d), 0.05, pixel) * near);
+		road.fresh = max(road.fresh, dark ? inside : 0.0);
+		// Tipped from a shovel and never quite level.
+		road.height += inside * (0.010 + 0.012 * (noise(world * 2.6 + seed) - 0.5));
 	}
+	// Where water got in, the wheels broke the road into small pieces.
+	float tired = smoothstep(0.66, 0.80, noise(st * vec2(0.16, 0.6) + seed) * 0.86 + 0.14 * noise(st * 2.3 + 40.0) + 0.06 * track);
+	road.broken = tired * smoothstep(0.2, 0.7, old) * (1.0 - road.fresh);
+	road.height -= 0.010 * road.broken;
 	if (near > 0.0) {
+		// Old roads split into slabs of a few metres, and only in places. Some of
+		// the cracks were filled with tar, in snakes.
+		float there = smoothstep(0.50, 0.62, noise(world * 0.13 + seed) + 0.10 * (old - 0.5)) * (1.0 - road.fresh);
+		if (there > 0.0 && pixel < 0.09) {
+			// The stones turn them aside.
+			vec2 way = (world + stones * 0.02) / GRAIN_SIZE[GRAIN_SPLITS] + seed;
+			vec3 split = textureLod(grain_map, vec3(way, float(GRAIN_SPLITS)), 0.0).rgb;
+			// Between two texels the line itself is never read.
+			float d = max(split.r * SPLIT_REACH - 0.003, 0.0);
+			float sealed = step(0.64, noise(world * 0.07 + seed + 50.0));
+			// Open to a finger here and closed to a hair there.
+			float width = mix(0.002 + 0.020 * split.g * split.g, 0.013 + 0.022 * split.b, sealed);
+			float line_at = within(d, width, pixel) * clamp(width * 2.5 / pixel, 0.0, 1.0) * there * near;
+			float dirt = exp(-d / 0.05) * there * near * (1.0 - sealed);
+			road.tone *= (1.0 - mix(0.62, 0.60, sealed) * line_at) * (1.0 - 0.16 * dirt);
+			road.rough *= 1.0 - 0.45 * sealed * line_at;
+			road.fresh = max(road.fresh, sealed * line_at);
+		}
 		// Joints between the passes of the paver, sealed with tar.
 		// With its sign, or the wave draws the seam twice.
 		float joint = x - 0.5 * lane * sign(x);
-		out_look.x *= 1.0 - 0.38 * seam(joint, st.x, 0.016, seed + floor(across + 0.5) * 7.0, pixel) * open * near;
+		float tar = seam(joint, st.x, 0.018, seed + floor(across + 0.5) * 7.0, pixel) * open;
 		float tile = floor(st.x / 9.0);
 		float bent = (hash(vec2(tile, seed + 51.0)) - 0.5) * 6.0;
 		float d = (fract(st.x / 9.0) - 0.5) * 9.0 + bent + 0.12 * st.y;
-		out_look.x *= 1.0 - 0.42 * seam(d, st.y + tile * 40.0, 0.014, seed + 2.0, pixel) * near;
-		// Where water got in, the wheels broke the road into small pieces.
-		float tired = smoothstep(0.68, 0.84, noise(st * vec2(0.13, 0.55) + seed)) * smoothstep(0.35, 0.8, old) * (0.4 + 0.6 * track);
-		if (tired > 0.0 && range < 32.0) {
-			vec2 q = st / 0.115 + seed + 0.7 * vec2(noise(st * 5.0), noise(st * 5.0 + 9.0));
-			float fine = within(cracks(q), 0.05, pixel / 0.115) * (1.0 - smoothstep(10.0, 32.0, range));
-			out_look.x *= 1.0 - 0.42 * tired * fine * smoothstep(0.25, 0.6, noise(st * 2.3 + 40.0));
-		}
+		tar = max(tar, seam(d, st.y + tile * 40.0, 0.016, seed + 2.0, pixel)) * near;
+		road.tone *= 1.0 - 0.45 * tar;
+		road.rough *= 1.0 - 0.35 * tar;
 		// Iron lids over the sewers and the telephone lines, on a pad of concrete.
 		float stretch = floor(st.x / 27.0);
 		float lid = hash(vec2(stretch, seed + 61.0));
@@ -233,16 +252,22 @@ vec3 worn_road(vec2 st, vec4 data, vec2 world, float pixel, float range) {
 			vec2 centre = vec2((0.2 + 0.6 * hash(vec2(stretch, seed + 63.0))) * 27.0, (row + 0.5) * lane - half_width + (lid - 0.3) * 1.2);
 			vec2 q = vec2(fract(st.x / 27.0) * 27.0, st.y) - centre;
 			float r = length(q);
-			float pad = max(abs(q.x), abs(q.y));
-			out_look.x *= mix(1.0, lid < 0.2 ? 1.45 : 0.66, within(pad, 0.55, pixel));
+			float pad = within(max(abs(q.x), abs(q.y)), 0.55, pixel);
+			road.tone *= mix(1.0, lid < 0.2 ? 1.45 : 0.66, pad);
+			road.fresh = max(road.fresh, pad);
+			road.broken *= 1.0 - pad;
 			float iron = within(r, 0.31, pixel);
-			float studs = mix(0.75, 1.1, step(0.5, fract((q.x + q.y) * 9.0)) * step(0.5, fract((q.x - q.y) * 9.0)));
-			studs = mix(studs, 0.85, smoothstep(0.004, 0.02, pixel));
-			out_look = mix(out_look, vec3(0.62 * studs, 0.62, 1.0), iron);
-			out_look.x *= 1.0 - 0.7 * within(abs(r - 0.32), 0.018, pixel);
+			float bumps = step(0.5, fract((q.x + q.y) * 9.0)) * step(0.5, fract((q.x - q.y) * 9.0));
+			float studs = mix(mix(0.75, 1.1, bumps), 0.85, smoothstep(0.004, 0.02, pixel));
+			road.tone = mix(road.tone, 0.62 * studs, iron);
+			road.rough = mix(road.rough, 0.62, iron);
+			road.iron = iron;
+			float gap = within(abs(r - 0.32), 0.018, pixel);
+			road.tone *= 1.0 - 0.7 * gap;
+			road.height = mix(road.height, 0.004 * bumps, iron) - 0.02 * gap - 0.012 * pad * (1.0 - iron);
 		}
 	}
-	return out_look;
+	return road;
 }
 
 // Which stretch of the sidewalk a point is on. Every owner paves in front of the
@@ -296,8 +321,9 @@ float leaves_on(vec2 p, float rare, float pixel) {
 	return leaf * step(rare, here) * mix(1.0, 0.4, smoothstep(0.012, 0.05, pixel));
 }
 
-// The pavement somebody chose for a stretch. rgb = colour, a = shine.
-vec4 paving_of(int style, vec2 st, vec2 world, float luck, float pixel, float detail) {
+// The pavement somebody chose for a stretch. rgb = colour, a = shine; its joints and
+// the edges of its pieces go into `height`, m.
+vec4 paving_of(int style, vec2 st, vec2 world, float luck, float pixel, inout float height) {
 	float seen = 1.0 - smoothstep(0.02, 0.10, pixel);
 	if (style == 0) {
 		// Concrete cast in slabs.
@@ -308,21 +334,32 @@ vec4 paving_of(int style, vec2 st, vec2 world, float luck, float pixel, float de
 		if (slab > 0.8 && seen > 0.0) {
 			vec2 q = fract(st / size);
 			float path = 0.2 + 0.5 * q.y + 0.2 * noise(world * 6.0);
-			color *= 1.0 - 0.5 * seen * within(abs(q.x - path) * size.x, 0.006, pixel);
+			float crack = seen * within(abs(q.x - path) * size.x, 0.006, pixel);
+			color *= 1.0 - 0.5 * crack;
+			height -= 0.006 * crack;
 		}
-		return vec4(color * (1.0 - 0.5 * grid_lines(st, size, 0.011)), 0.9);
+		// Roots and trucks lifted one corner of some of them.
+		vec2 from = fract(st / size) - 0.5;
+		height += 0.012 * (slab - 0.5) * (from.x + from.y) * seen;
+		float joint = grid_lines(st, size, 0.011);
+		height -= 0.008 * joint;
+		return vec4(color * (1.0 - 0.5 * joint), 0.9);
 	}
 	if (style == 1) {
 		// Plain cement, floated by hand and scored in squares.
 		vec3 color = mix(vec3(0.215, 0.215, 0.21), vec3(0.285, 0.27, 0.245), luck);
 		color *= 0.86 + 0.28 * noise(world * 1.7 + luck * 40.0);
-		return vec4(color * (1.0 - 0.3 * grid_lines(st, vec2(0.5), 0.006)), 0.92);
+		float score = grid_lines(st, vec2(0.5), 0.006);
+		height -= 0.004 * score;
+		return vec4(color * (1.0 - 0.3 * score), 0.92);
 	}
 	if (style == 2) {
 		float black = city_tile(st, pixel);
 		vec3 color = mix(vec3(0.40, 0.39, 0.355), vec3(0.07, 0.07, 0.075), black);
 		color *= 0.88 + 0.24 * hash(floor(st / 0.2) + luck);
-		return vec4(color * (1.0 - 0.3 * seen * grid_lines(st, vec2(0.2), 0.003)), 0.78);
+		float joint = seen * grid_lines(st, vec2(0.2), 0.003);
+		height -= 0.003 * joint + 0.002 * black * seen;
+		return vec4(color * (1.0 - 0.3 * joint), 0.78);
 	}
 	if (style == 3) {
 		// Broken red and yellow tile, laid as it came.
@@ -332,6 +369,7 @@ vec4 paving_of(int style, vec2 st, vec2 world, float luck, float pixel, float de
 		float tone = mix(hash(shard), 0.45, smoothstep(0.03, 0.08, pixel));
 		vec3 color = mix(vec3(0.36, 0.105, 0.065), vec3(0.46, 0.20, 0.09), step(0.7, tone));
 		color = mix(color, vec3(0.06), step(0.93, tone));
+		height -= 0.004 * gap * seen;
 		return vec4(mix(color * (0.8 + 0.4 * tone), vec3(0.34, 0.33, 0.31), gap), 0.72);
 	}
 	if (style == 4) {
@@ -342,6 +380,7 @@ vec4 paving_of(int style, vec2 st, vec2 world, float luck, float pixel, float de
 		color *= 0.82 + 0.36 * mix(hash(floor(q)), 0.5, 1.0 - seen);
 		vec2 edge = (0.5 - abs(fract(q) - 0.5)) * vec2(0.2, 0.1);
 		float joint = within(min(edge.x, edge.y), 0.004, pixel);
+		height -= 0.005 * joint * seen;
 		return vec4(color * (1.0 - 0.45 * mix(0.1, joint, seen)), 0.86);
 	}
 	if (style == 5) {
@@ -354,26 +393,31 @@ vec4 paving_of(int style, vec2 st, vec2 world, float luck, float pixel, float de
 		vec3 color = mix(vec3(0.44, 0.42, 0.365), vec3(0.07, 0.075, 0.075), dark);
 		color *= 0.82 + 0.36 * mix(hash(floor(q)), 0.5, 1.0 - seen);
 		vec2 edge = 0.5 - abs(fract(q) - 0.5);
-		return vec4(color * (1.0 - 0.5 * seen * within(min(edge.x, edge.y), 0.09, pixel / 0.055)), 0.66);
+		float joint = seen * within(min(edge.x, edge.y), 0.09, pixel / 0.055);
+		height -= 0.004 * joint - 0.004 * seen * hash(floor(q) + 3.0);
+		return vec4(color * (1.0 - 0.5 * joint), 0.66);
 	}
 	// Sawn granite in front of banks and offices.
 	vec2 size = vec2(0.9, 0.45);
 	vec2 q = st / size;
 	q.x += 0.5 * mod(floor(q.y), 2.0);
 	vec3 color = luck < 0.5 ? vec3(0.33, 0.325, 0.32) : vec3(0.40, 0.33, 0.28);
-	color *= (0.88 + 0.2 * hash(floor(q))) * (0.9 + 0.25 * mix(hash(floor(world * 160.0)), 0.5, smoothstep(0.004, 0.012, pixel)));
+	color *= 0.90 + 0.2 * hash(floor(q));
 	vec2 edge = (0.5 - abs(fract(q) - 0.5)) * size;
-	return vec4(color * (1.0 - 0.4 * seen * within(min(edge.x, edge.y), 0.003, pixel)), 0.5);
+	float joint = seen * within(min(edge.x, edge.y), 0.003, pixel);
+	height -= 0.003 * joint;
+	return vec4(color * (1.0 - 0.4 * joint), 0.5);
 }
 
 // Small stones between the trees, green in the joints, with leaves blown over.
-vec4 park_path(vec2 p, float pixel) {
+vec4 park_path(vec2 p, float pixel, inout float height) {
 	float seen = 1.0 - smoothstep(0.02, 0.10, pixel);
 	vec2 q = p / 0.075;
 	q.x += 0.5 * mod(floor(q.y), 2.0) + 0.3 * hash(vec2(floor(q.y), 3.0));
 	vec3 color = mix(vec3(0.20, 0.19, 0.17), vec3(0.31, 0.295, 0.26), mix(hash(floor(q)), 0.5, 1.0 - seen));
 	vec2 edge = 0.5 - abs(fract(q) - 0.5);
 	float joint = seen * within(min(edge.x, edge.y), 0.09, pixel / 0.075);
+	height -= 0.006 * joint;
 	color = mix(color, vec3(0.045, 0.06, 0.025), joint * (0.4 + 0.6 * noise(p * 0.7)));
 	float moss = smoothstep(0.55, 0.8, noise(p * 0.45 + 40.0));
 	color = mix(color, vec3(0.07, 0.10, 0.035), 0.45 * moss);
@@ -408,50 +452,60 @@ void fragment() {
 	vec3 facing = abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	// Kerbs and walls are read along their face, or the texture would smear.
 	vec2 p = facing.y > 0.5 ? at.xz : vec2(facing.x > facing.z ? at.z : at.x, at.y);
-	vec2 dx = dFdx(p) / 3.0;
-	vec2 dy = dFdy(p) / 3.0;
+	vec2 dx = dFdx(p);
+	vec2 dy = dFdy(p);
 	float range = length(VERTEX);
 	float distant = smoothstep(25.0, 90.0, range);
 	float large = layers(p * 0.11);
 	float flat_ground = smoothstep(0.7, 0.95, facing.y);
-	vec3 stone = vec3(0.09);
-	float grain = 0.7;
-	vec3 relief = vec3(0.5, 0.5, 1.0);
-	if (photos && kind != GRASS && kind != WATER) {
-		stones(p, dx, dy, stone, grain, relief);
-	} else {
-		stone *= 0.8 + 0.4 * mix(hash(floor(p * 55.0)), 0.5, smoothstep(4.0, 22.0, range));
-	}
-	// The photograph's average is 0.1: `detail` is its texture around 1.
-	float detail = dot(stone, vec3(0.333)) / 0.098;
 	vec3 color = tint;
 	float shine = rough;
 	float soak = wetness;
-	float bumps = 0.7;
+	Relief relief = Relief(vec2(0.0), 0.0);
+	// Everything but the plants and the water has a grain: r is how light it is and
+	// a how much it stands out of what the rain fills first.
+	vec4 g = vec4(1.0, 0.0, 0.0, 0.5);
 
 	if (kind == ASPHALT) {
-		// The photograph brings its own cracks, too many of them: half of it goes.
-		color = mix(vec3(dot(stone, vec3(0.333))), stone, 0.6) * tint / 0.098;
-		color = mix(tint, color, 0.62) * (0.80 + 0.32 * large);
+		Road road = Road(1.0, 1.0, 0.0, 0.0, 0.45, 0.0, 0.0);
+		vec4 bare = grain(GRAIN_WORN, p, dx, dy);
+		if (known) {
+			road = worn_road(st, street, p, bare.yz, pixel, range);
+		}
+		// Tar on top where it is young, bare stones where it is old.
+		float age = clamp(road.worn + 0.9 * (large - 0.5), 0.0, 1.0) * (1.0 - road.fresh);
+		g = mix(grain(GRAIN_ASPHALT, p, dx, dy), bare, age);
+		color = tint * mix(1.0, g.r, 1.0 - 0.7 * road.iron) * (0.80 + 0.32 * large) * road.tone * 1.16;
+		// Dust from the hills is red, and so are some of the stones.
+		float dust = large * 0.6 + noise(p * 2.1 + 31.0) * 0.4;
+		color *= mix(vec3(0.985, 0.998, 1.01), vec3(1.055, 1.0, 0.925), smoothstep(0.25, 0.75, dust + 0.25 * (g.r - 1.0))) * (0.93 + 0.14 * dust);
+		relief.lean = g.yz * (1.0 - 0.9 * road.iron);
+		relief.height = road.height;
+		if (road.broken > 0.0) {
+			vec4 open = grain(GRAIN_CRACKS, p, dx, dy);
+			float there = smoothstep(0.0, 0.35, road.broken);
+			color *= mix(1.0, open.r * 0.94, there);
+			relief.lean += open.yz * there;
+			g.a = min(g.a, mix(1.0, open.a, there));
+		}
 		// Oil and rubber in blotches.
 		color *= 1.0 - 0.2 * smoothstep(0.55, 0.8, noise(p * vec2(0.45, 0.37) + 71.0));
-		shine = 0.52 + 0.4 * grain;
-		bumps = 0.55;
-		if (known) {
-			vec3 worn = worn_road(st, street, p, pixel, range);
-			color *= worn.x;
-			shine *= worn.y;
-			bumps *= 1.0 - 0.8 * worn.z;
-			METALLIC = 0.35 * worn.z;
-		}
+		shine = (0.92 - 0.12 * g.a) * road.rough;
+		METALLIC = 0.35 * road.iron;
 	} else if (kind == COBBLE) {
-		// Rows of stones across the street.
+		// Rows of stones across the street, round from a century of wheels.
 		vec2 q = (known ? st.yx : p) / vec2(0.2, 0.12);
 		q.x += step(1.0, mod(floor(q.y), 2.0)) * 0.5;
-		vec2 c = fract(q);
-		float joint = step(0.08, c.x) * step(0.1, c.y);
-		float block = (0.7 + 0.45 * hash(floor(q))) * mix(1.0, detail, 0.4);
-		color *= mix(mix(0.3, block, joint), 0.82, distant);
+		vec2 c = abs(fract(q) - 0.5) * 2.0;
+		float seen = 1.0 - smoothstep(0.02, 0.08, pixel);
+		float top = (1.0 - pow(c.x, 6.0)) * (1.0 - pow(c.y, 5.0));
+		float joint = smoothstep(0.18, 0.42, top);
+		g = grain(GRAIN_GRANITE, p, dx, dy);
+		float block = (0.7 + 0.45 * hash(floor(q))) * g.r;
+		color *= mix(0.82, mix(0.3, block, joint), seen);
+		relief.height = 0.016 * top * seen + 0.006 * hash(floor(q) + 5.0) * joint * seen;
+		g.a = mix(0.5, joint, seen);
+		shine = mix(0.95, 0.66, joint);
 	} else if (kind == SIDEWALK) {
 		int paved = int(street.g * 255.0 + 0.5);
 		float seed = floor(street.r * 255.0 + 0.5);
@@ -459,38 +513,45 @@ void fragment() {
 		float clear_m = street.b * 25.5;
 		vec4 look;
 		float leafy = 0.0;
+		int stone = GRAIN_CEMENT;
 		if (paved == 4) {
 			// The cycle lane: red paint between two white lines.
+			stone = GRAIN_ASPHALT;
 			look = vec4(vec3(0.255, 0.062, 0.042) * (0.85 + 0.3 * large), 0.8);
 			look.rgb *= mix(1.0, 0.8, smoothstep(0.5, 0.75, noise(p * 2.3)));
 		} else if (paved == 5) {
-			look = park_path(p, pixel);
+			look = park_path(p, pixel, relief.height);
 		} else if (!known || paved == 3 || clear_m < 0.05) {
 			// Corners, refuges and squares belong to the city hall: slabs laid along
 			// the axes of the map.
-			look = paving_of(0, p, p, 0.4, pixel, detail);
+			look = paving_of(0, p, p, 0.4, pixel, relief.height);
 		} else if (st.y > width + 0.8) {
-			look = paving_of(5, p, p, 0.3, pixel, detail);
+			look = paving_of(5, p, p, 0.3, pixel, relief.height);
 		} else if (paved == 2) {
 			// The avenue: wide slabs, a dark band across every so often.
-			look = paving_of(0, st * 0.8, p, 0.75, pixel, detail);
+			look = paving_of(0, st * 0.8, p, 0.75, pixel, relief.height);
 			float band = abs(fract(st.x / 24.0) - 0.5) * 24.0;
 			look = mix(look, vec4(vec3(0.17, 0.17, 0.175), 0.6), within(band, 0.45, pixel));
 		} else {
 			vec3 front = frontage(st.x, seed);
 			float luck = hash(vec2(front.x, seed + 71.0));
 			int style = pavement_style(paved, luck);
-			look = paving_of(style, st + vec2(luck * 9.0, 0.0), p, hash(vec2(front.x, seed + 72.0)), pixel, detail);
+			stone = style == 6 ? GRAIN_GRANITE : GRAIN_CEMENT;
+			look = paving_of(style, st + vec2(luck * 9.0, 0.0), p, hash(vec2(front.x, seed + 72.0)), pixel, relief.height);
 			// A joint where one owner's work ends and the next begins.
 			float border = min(front.y, front.z - front.y);
-			look.rgb *= 1.0 - 0.45 * within(border, 0.015, pixel) * clamp(0.03 / pixel, 0.0, 1.0);
+			float end = within(border, 0.015, pixel) * clamp(0.03 / pixel, 0.0, 1.0);
+			look.rgb *= 1.0 - 0.45 * end;
+			relief.height -= 0.008 * end;
 			// The way into the garage: scored concrete, black with rubber.
 			float gate = hash(vec2(front.x, seed + 73.0));
 			float entry = abs(front.y - front.z * (0.3 + 0.4 * gate));
 			bool drive = gate < (paved == 0 ? 0.5 : 0.22);
 			if (drive && entry < 1.5) {
 				vec3 ramp = vec3(0.26, 0.255, 0.24) * (0.85 + 0.25 * large);
-				ramp *= 1.0 - 0.35 * mix(within(abs(fract(st.y / 0.12) - 0.5) * 0.12, 0.012, pixel), 0.2, smoothstep(0.02, 0.08, pixel));
+				float score = mix(within(abs(fract(st.y / 0.12) - 0.5) * 0.12, 0.012, pixel), 0.2, smoothstep(0.02, 0.08, pixel));
+				ramp *= 1.0 - 0.35 * score;
+				relief.height = -0.006 * score;
 				ramp *= 1.0 - 0.3 * exp(-pow((entry - 0.72) / 0.2, 2.0));
 				look = vec4(ramp, 0.88);
 			}
@@ -504,9 +565,13 @@ void fragment() {
 			// The line a cane follows.
 			float path = abs(st.y - (paved == 2 ? width * 0.52 : width * 0.62));
 			float ribs = mix(0.8 + 0.3 * step(0.5, fract(st.y / 0.05)), 0.95, smoothstep(0.01, 0.04, pixel));
-			look = mix(look, vec4(vec3(0.42, 0.29, 0.07) * ribs, 0.8), within(path, 0.13, pixel));
+			float strip = within(path, 0.13, pixel);
+			look = mix(look, vec4(vec3(0.42, 0.29, 0.07) * ribs, 0.8), strip);
+			relief.height = mix(relief.height, 0.005 * smoothstep(0.35, 0.65, abs(fract(st.y / 0.05) - 0.5) * 2.0) * (1.0 - smoothstep(0.01, 0.04, pixel)), strip);
 		}
-		color = look.rgb * mix(1.0, detail, 0.35) * (0.84 + 0.3 * large);
+		g = grain(stone, p, dx, dy);
+		relief.lean = g.yz;
+		color = look.rgb * g.r * (0.84 + 0.3 * large);
 		shine = look.a;
 		// Dirt gathers by the kerb and by the walls, and gum everywhere.
 		float dirty = smoothstep(0.35, 0.8, noise(p * 0.8 + 13.0));
@@ -523,6 +588,8 @@ void fragment() {
 			float bald = smoothstep(0.55, 0.75, noise(p * 1.1 + 31.0));
 			vec3 turf = mix(vec3(0.085, 0.13, 0.04), vec3(0.17, 0.115, 0.07), bald * 0.8) * (0.45 + 1.0 * blades);
 			color = mix(color, turf, leafy);
+			relief.lean *= 1.0 - leafy;
+			relief.height = mix(relief.height, 0.03 * blades * (1.0 - distant), leafy);
 			shine = mix(shine, 0.97, leafy);
 			soak *= 1.0 - 0.8 * leafy;
 		}
@@ -536,13 +603,17 @@ void fragment() {
 		// Stones of a metre: granite in the old streets, concrete in the others.
 		bool granite = hash(vec2(seed, 91.0)) < 0.45;
 		color = granite ? vec3(0.27, 0.265, 0.26) : vec3(0.32, 0.31, 0.29);
-		color *= (0.80 + 0.28 * large) * mix(1.0, detail, 0.45);
+		g = grain(granite ? GRAIN_GRANITE : GRAIN_CEMENT, p, dx, dy);
+		relief.lean = g.yz * (granite ? 3.0 : 1.4);
+		color *= (0.80 + 0.28 * large) * g.r;
 		color *= 0.86 + 0.26 * hash(vec2(floor(st.x), seed));
 		float joint = abs(fract(st.x + 0.5) - 0.5);
-		color *= 1.0 - 0.45 * within(joint, 0.008, pixel) * clamp(0.02 / pixel, 0.0, 1.0);
+		float gap = within(joint, 0.008, pixel) * clamp(0.02 / pixel, 0.0, 1.0);
+		color *= 1.0 - 0.45 * gap;
+		relief.height -= 0.010 * gap;
 		if (part == 201) {
 			// The gutter: poured concrete, black with what runs in it.
-			color = vec3(0.225, 0.22, 0.205) * (0.75 + 0.4 * large) * mix(1.0, detail, 0.4);
+			color = vec3(0.225, 0.22, 0.205) * (0.75 + 0.4 * large) * g.r;
 			float mud = smoothstep(0.25, 0.75, noise(vec2(st.x * 0.35, seed)) * 0.7 + noise(p * 3.0) * 0.4);
 			color *= 1.0 - 0.45 * mud;
 			color = mix(color, vec3(0.13, 0.10, 0.06), 0.55 * smoothstep(0.62, 0.8, noise(p * vec2(5.0, 6.0))) * mud * (1.0 - distant));
@@ -565,10 +636,14 @@ void fragment() {
 		// Cement, packed earth and weeds, each yard with its own share.
 		float yard = noise(p * 0.045 + 3.0);
 		float bare = smoothstep(0.52, 0.66, yard * 0.75 + 0.25 * noise(p * 0.5));
-		vec3 cement = color * (0.62 + 0.55 * large) * mix(1.0, detail, 0.45);
+		g = grain(GRAIN_CEMENT, p, dx, dy);
+		relief.lean = g.yz;
+		vec3 cement = color * (0.62 + 0.55 * large) * g.r;
 		cement *= 0.9 + 0.2 * hash(floor(p / 3.1));
-		cement *= 1.0 - 0.3 * grid_lines(p, vec2(3.1), 0.012);
-		vec3 earth = vec3(0.235, 0.155, 0.10) * (0.6 + 0.6 * large) * mix(1.0, detail, 0.6);
+		float joint = grid_lines(p, vec2(3.1), 0.012);
+		cement *= 1.0 - 0.3 * joint;
+		relief.height -= 0.008 * joint;
+		vec3 earth = vec3(0.235, 0.155, 0.10) * (0.6 + 0.6 * large) * mix(1.0, g.r, 1.6);
 		float weeds = smoothstep(0.5, 0.72, noise(p * 0.6 + 21.0) * 0.6 + noise(p * 3.3) * 0.4);
 		vec3 turf = vec3(0.105, 0.15, 0.05) * (0.45 + 0.95 * mix(layers(p * vec2(9.0, 7.0)), 0.5, distant));
 		earth = mix(earth, turf, weeds);
@@ -587,37 +662,51 @@ void fragment() {
 		shine = 0.05;
 		soak = 0.0;
 		vec2 wave = vec2(noise(p * 1.7 + TIME * 0.4), noise(p * 1.9 - TIME * 0.3)) - 0.5;
-		relief = vec3(0.5 + wave * 0.12, 1.0);
-		bumps = 1.0;
+		relief.lean = wave * 0.24;
 	} else if (kind == MARKING) {
-		// Paint that traffic has been wearing off for years.
-		color = COLOR.rgb * tint * (0.85 + 0.15 * detail);
-		float worn = layers(p * 1.4) * 0.55 + 0.25 * noise(p * 31.0) + 0.2 * detail;
-		color *= mix(0.38, 1.0, smoothstep(0.24, 0.52, worn));
+		// Paint that traffic has been wearing off for years, first from the stones that
+		// stand out, over the same road that is beside it.
+		g = grain(GRAIN_WORN, p, dx, dy);
+		relief.lean = g.yz * 0.8;
+		float near = 1.0 - smoothstep(0.004, 0.02, pixel);
+		float worn = layers(p * 1.4) * 0.62 + 0.30 * noise(p * 31.0) + 0.16 * (1.0 - g.a) * near + 0.08 * (1.0 - near);
+		float left = smoothstep(0.27, 0.40, worn);
+		color = mix(vec3(0.085, 0.086, 0.09) * g.r, COLOR.rgb * tint * (0.93 + 0.07 * g.r), mix(0.25, 1.0, left));
+		shine = mix(0.88, shine, left);
 	} else {
-		color *= (0.6 + 0.5 * large) * mix(1.0, detail, 0.5);
+		// Cast between boards, and streaked by the leaks of its joints.
+		g = grain(GRAIN_BOARDS, p, dx, dy);
+		relief.lean = g.yz * 1.6;
+		float leak = noise(p * vec2(0.35, 1.7) + 11.0) * 0.6 + noise(p * vec2(2.3, 0.5)) * 0.4;
+		color *= (0.6 + 0.5 * large) * g.r * (0.84 + 0.32 * leak);
 	}
 
 	// Water darkens what it soaks and gathers in the low spots.
 	float low = noise(p * 0.23 + 9.0) * 0.62 + noise(p * 0.9) * 0.28 + noise(p * 3.7) * 0.10;
-	float puddle = smoothstep(0.58, 0.74, low + 0.10 * (soak - 0.6)) * smoothstep(0.2, 0.8, soak) * flat_ground;
+	// The stones at its rim stay out of a puddle.
+	low += 0.10 * (soak - 0.6) - 0.05 * (g.a - 0.5) - clamp(relief.height, -0.012, 0.012) * 5.0;
+	float puddle = smoothstep(0.58, 0.70, low) * smoothstep(0.2, 0.8, soak) * flat_ground;
 	float film = soak * flat_ground * (0.75 + 0.25 * large);
 	color *= 1.0 - 0.38 * film - 0.12 * puddle;
-	shine = mix(shine, mix(0.20, 0.03, mirrors) + mix(0.22, 0.13, mirrors) * grain, film);
+	shine = mix(shine, mix(0.20, 0.03, mirrors) + mix(0.22, 0.13, mirrors) * (1.0 - 0.6 * g.a), film);
 	shine = mix(shine, mix(0.15, 0.04, mirrors), puddle);
 
 	ALBEDO = color;
-	ROUGHNESS = shine;
 	SPECULAR = 0.5;
-	NORMAL_MAP = relief;
-	NORMAL_MAP_DEPTH = bumps * mix(1.0, mix(0.35, 0.2, mirrors), film) * (1.0 - 0.9 * puddle) * (1.0 - distant) * flat_ground;
+	// A film of water rounds the stones, and a puddle hides them.
+	float calm = mix(1.0, mix(0.25, 0.10, mirrors), film) * (1.0 - 0.92 * puddle);
+	relief.lean *= calm;
+	// Stones too small for a mirror spread the lamps instead of breaking them up.
+	ROUGHNESS = min(sqrt(sqrt(pow(shine, 4.0) + dot(relief.lean, relief.lean))), 1.0);
+	relief.height *= (1.0 - 0.92 * puddle) * (1.0 - 0.5 * film);
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(leaning(relief, at, p, pixel), 0.0)).xyz);
 
 	vec3 glow = vec3(0.0);
 	if (film > 0.05 && lamp_power > 0.0) {
 		// The image of each lamp on the wet road, stretched towards the viewer
 		// and broken up by the stones.
 		vec3 eye = normalize(CAMERA_POSITION_WORLD - at);
-		vec2 ripple = (relief.xy - 0.5) * mix(0.34, 0.10, puddle) * (1.0 - distant);
+		vec2 ripple = g.yz * mix(0.10, 0.03, puddle) * (1.0 - distant);
 		vec3 ray = reflect(-eye, normalize(vec3(ripple.x, 1.0, ripple.y)));
 		float spread = mix(0.0019, 0.0008, puddle);
 		vec3 mirrored = vec3(0.0);

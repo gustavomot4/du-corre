@@ -13,6 +13,7 @@ shader_type spatial;
 
 #include "res://world/paint.gdshaderinc"
 #include "res://world/building_style.gdshaderinc"
+#include "res://world/masonry.gdshaderinc"
 #include "res://world/shop_rooms.gdshaderinc"
 #include "res://world/brands.gdshaderinc"
 #include "res://world/street_glow.gdshaderinc"
@@ -302,11 +303,13 @@ Opening opening_at(int kind, int seed, int column, int level, float bay, float s
 
 // The wall between the openings of a building, by the way it was built. `m` is
 // metres along and up, `p` metres inside the bay and the storey. rgb and shine.
-vec4 wall_look(int kind, int seed, vec2 m, vec2 p, float bay, float storey, int column, int level, Opening o, float pixel) {
+Coat wall_look(int kind, int seed, vec2 m, vec2 p, float bay, float storey, int column, int level, Opening o, float pixel, inout Relief relief) {
 	int family = family_of(seed);
 	vec3 tone = wall_tone(kind, seed);
 	vec3 pale = trim_tone(kind, seed);
 	float edge = min(p.x, bay - p.x);
+	// Some let the damp in for years.
+	float damp = hash(vec2(float(seed), 33.0));
 	vec3 brick = pick(seed, 3) == 0 ? vec3(0.225, 0.115, 0.075) : vec3(0.265, 0.115, 0.062);
 	if (level < 0) {
 		// The plinth: stone, tile or the plaster of the rest.
@@ -314,86 +317,129 @@ vec4 wall_look(int kind, int seed, vec2 m, vec2 p, float bay, float storey, int 
 			float slab = hash(floor(m / vec2(0.9, 0.6)) + float(seed));
 			vec3 stone = mix(vec3(0.17, 0.155, 0.145), vec3(0.24, 0.20, 0.165), hash(vec2(float(seed), 8.0)));
 			stone *= 0.86 + 0.28 * slab;
-			return vec4(stone * (1.0 - 0.4 * max(lines(m.x, 0.9, 0.004, pixel), lines(m.y, 0.6, 0.004, pixel))), 0.35);
+			float joint = max(lines(m.x, 0.9, 0.004, pixel), lines(m.y, 0.6, 0.004, pixel));
+			relief.height -= 0.004 * joint;
+			return coat_of(GRAIN_GRANITE, stone * (1.0 - 0.4 * joint));
 		}
 		if (family < 2) {
-			return vec4(mix(tone, vec3(0.12, 0.10, 0.09), 0.55) * small_tile(m, 0.1, pixel), 0.5);
+			return tiled(mix(tone, vec3(0.12, 0.10, 0.09), 0.55), 0.1);
 		}
-		return vec4(tone * 0.86, 0.88);
+		return rendered(tone * 0.86, false, 0.16);
 	}
 	if (kind == APARTMENTS) {
 		if (family == 0) {
 			// Glass tile in two tones, one under the windows.
 			float under = step(p.y, o.low.y) * step(o.low.x, p.x) * step(p.x, o.high.x);
 			vec3 other = pick(seed, 4) < 2 ? pale : tone * 0.55;
-			return vec4(mix(tone, other, under) * small_tile(m, 0.05, pixel), 0.42);
+			return tiled(mix(tone, other, under), 0.05);
 		}
 		if (family == 1) {
 			float frame = max(within(edge, 0.14, pixel), within(p.y, 0.30, pixel));
-			return vec4(mix(brick * brick_work(m, pixel), tone * cast_concrete(m, pixel), frame), 0.9);
+			// The frame of concrete stands out of the brick that fills it.
+			relief.height += 0.02 * frame;
+			return coat_of(frame > 0.5 ? GRAIN_BOARDS : GRAIN_BRICK, mix(brick, tone, frame));
 		}
 		if (family == 2) {
 			float around = box(p, o.low - 0.09, o.high + 0.09, vec2(pixel)) * step(0.01, o.high.x - o.low.x);
-			float band = within(p.y, 0.14, pixel);
-			return vec4(mix(tone, pale, max(around, band)), 0.9);
+			float band = max(around, within(p.y, 0.14, pixel));
+			Coat coat = rendered(mix(tone, pale, band), true, 0.0);
+			coat.bumps = 1.0 - 0.8 * band;
+			relief.height += 0.015 * band;
+			return coat;
 		}
 		if (family == 3) {
 			float around = box(p, o.low - vec2(0.13, 0.16), o.high + vec2(0.13, 0.2), vec2(pixel));
 			vec3 color = mix(tone, pale, around);
 			if (level < 2) {
 				// Rusticated courses on the first floors.
-				color = tone * 0.82 * (1.0 - 0.35 * lines(m.y, 0.5, 0.02, pixel));
+				float groove = lines(m.y, 0.5, 0.02, pixel);
+				color = tone * 0.82 * (1.0 - 0.35 * groove);
+				relief.height -= 0.02 * groove;
 			}
-			return vec4(color, 0.88);
+			relief.height += 0.03 * around;
+			return rendered(color, false, damp * 0.2 - 0.05);
 		}
 		// White towers with one stripe of another colour from top to bottom.
 		vec3 accent = pick(seed, 3) == 0 ? vec3(0.16, 0.095, 0.055) : (pick(seed, 3) == 1 ? vec3(0.13, 0.135, 0.14) : tone * 0.6);
 		float stripe = step(0.5, float(column % 3 == 2));
-		return vec4(mix(tone, accent, stripe) * (1.0 - 0.12 * lines(m.y, storey, 0.012, pixel)), 0.85);
+		float joint = lines(m.y, storey, 0.012, pixel);
+		relief.height -= 0.008 * joint;
+		return rendered(mix(tone, accent, stripe) * (1.0 - 0.12 * joint), pick(seed, 2) == 0, 0.0);
 	}
 	if (kind == OFFICE) {
 		if (family == 3) {
-			float grain = 0.86 + 0.28 * mix(hash(floor(m * 140.0)), 0.5, smoothstep(0.004, 0.015, pixel));
-			vec3 color = tone * grain * (0.9 + 0.2 * hash(floor(m / vec2(bay * 0.5, storey * 0.5)) + float(seed)));
-			return vec4(color * (1.0 - 0.35 * max(lines(m.x, bay * 0.5, 0.005, pixel), lines(m.y, storey * 0.5, 0.005, pixel))), 0.28);
+			vec3 color = tone * (0.9 + 0.2 * hash(floor(m / vec2(bay * 0.5, storey * 0.5)) + float(seed)));
+			float joint = max(lines(m.x, bay * 0.5, 0.005, pixel), lines(m.y, storey * 0.5, 0.005, pixel));
+			relief.height -= 0.006 * joint;
+			return coat_of(GRAIN_GRANITE, color * (1.0 - 0.35 * joint));
 		}
 		if (family == 1) {
-			return vec4(tone * (1.0 - 0.3 * max(lines(m.x, bay, 0.008, pixel), lines(p.y, storey, 0.008, pixel))), pick(seed, 2) == 0 ? 0.45 : 0.85);
+			float joint = max(lines(m.x, bay, 0.008, pixel), lines(p.y, storey, 0.008, pixel));
+			relief.height -= 0.012 * joint;
+			// Render, or sheets of aluminium.
+			Coat coat = coat_of(pick(seed, 2) == 0 ? GRAIN_NONE : GRAIN_PAINT, tone * (1.0 - 0.3 * joint));
+			coat.shine = pick(seed, 2) == 0 ? 0.45 : coat.shine;
+			return coat;
 		}
 		if (family == 4) {
-			return vec4(tone * small_tile(m, 0.05, pixel), 0.45);
+			return tiled(tone, 0.05);
 		}
-		return vec4(tone * cast_concrete(m, pixel), 0.8);
+		return coat_of(GRAIN_BOARDS, tone);
 	}
 	if (kind == SHOP) {
 		if (family == 1) {
-			return vec4(tone * small_tile(m, 0.15, pixel), 0.3);
+			return tiled(tone, 0.15);
 		}
 		if (family == 2) {
-			return vec4(tone * (1.0 - 0.4 * max(lines(m.x, bay * 0.5, 0.01, pixel), lines(m.y, 1.55, 0.01, pixel))), 0.4);
+			float joint = max(lines(m.x, bay * 0.5, 0.01, pixel), lines(m.y, 1.55, 0.01, pixel));
+			relief.height -= 0.012 * joint;
+			Coat sheet = coat_of(GRAIN_NONE, tone * (1.0 - 0.4 * joint));
+			sheet.shine = 0.4;
+			return sheet;
 		}
 		if (family == 4) {
-			return vec4(pick(seed, 2) == 0 ? brick * brick_work(m, pixel) : tone * block_work(m, pixel), 0.92);
+			return pick(seed, 2) == 0 ? coat_of(GRAIN_BRICK, brick) : coat_of(GRAIN_BLOCK, tone);
 		}
-		float around = box(p, o.low - vec2(0.12, 0.14), o.high + vec2(0.12, 0.2), vec2(pixel));
-		return vec4(mix(tone, pale, around * step(0.5, float(family == 0))), 0.9);
+		float around = box(p, o.low - vec2(0.12, 0.14), o.high + vec2(0.12, 0.2), vec2(pixel)) * step(0.5, float(family == 0));
+		relief.height += 0.03 * around;
+		return rendered(mix(tone, pale, around), family == 3, damp * 0.34 - 0.10);
 	}
 	if (kind == HOUSE) {
-		vec3 color = family == 1 && pick(seed, 2) == 0 ? brick * brick_work(m, pixel) : tone;
+		Coat coat;
 		// A wainscot of tile or stone against the splashing rain.
 		if (family != 3 && m.y < 0.95) {
-			color = pick(seed, 3) == 0 ? vec3(0.19, 0.175, 0.16) * (0.7 + 0.6 * hash(floor(m / vec2(0.31, 0.17)))) : mix(tone, vec3(0.13, 0.075, 0.05), 0.65) * small_tile(m, 0.15, pixel);
+			if (pick(seed, 3) != 0) {
+				return tiled(mix(tone, vec3(0.13, 0.075, 0.05), 0.65), 0.15);
+			}
+			vec3 stone = vec3(0.19, 0.175, 0.16) * (0.7 + 0.6 * hash(floor(m / vec2(0.31, 0.17))));
+			float joint = max(lines(m.x, 0.31, 0.006, pixel), lines(m.y, 0.17, 0.006, pixel));
+			relief.height -= 0.012 * joint;
+			coat = rendered(stone * (1.0 - 0.4 * joint), false, 0.0);
+			coat.bumps = 2.0;
+			return coat;
 		}
-		float around = box(p, o.low - 0.1, o.high + 0.1, vec2(pixel));
-		return vec4(mix(color, pale, around * step(0.5, float(family == 3 || family == 0))), 0.9);
+		float around = box(p, o.low - 0.1, o.high + 0.1, vec2(pixel)) * step(0.5, float(family == 3 || family == 0));
+		if (family == 1 && pick(seed, 2) == 0) {
+			coat = coat_of(GRAIN_BRICK, brick);
+		} else {
+			coat = rendered(mix(tone, pale, around), pick(seed, 2) == 0, (damp * 0.34 - 0.10) * (1.0 - around));
+		}
+		coat.bumps = 1.0 - 0.8 * around;
+		relief.height += 0.02 * around;
+		return coat;
 	}
 	if (kind == PUBLIC) {
 		float band = step(p.y, 0.6);
 		vec3 color = mix(tone, pick(seed, 2) == 0 ? vec3(0.11, 0.17, 0.25) : tone * 0.7, band * step(0.5, float(family < 2)));
-		return vec4(color * (1.0 - 0.15 * lines(m.x, bay, 0.01, pixel)), 0.85);
+		return rendered(color * (1.0 - 0.15 * lines(m.x, bay, 0.01, pixel)), family == 4, damp * 0.3 - 0.08);
 	}
-	vec3 shed = family < 2 ? brick * brick_work(m, pixel) : (family == 2 ? vec3(0.24, 0.235, 0.225) * block_work(m, pixel) : tone);
-	return vec4(shed, 0.92);
+	if (family < 2) {
+		return coat_of(GRAIN_BRICK, brick);
+	}
+	if (family == 2) {
+		return coat_of(GRAIN_BLOCK, vec3(0.24, 0.235, 0.225));
+	}
+	return rendered(tone, family == 3, 0.24);
 }
 
 // A mural: broad shapes in a few strong colours that fill a blind wall.
@@ -416,6 +462,8 @@ struct Front {
 	vec3 tone;
 	vec3 glow;
 	float shine;
+	float solid;
+	vec2 lean;
 };
 
 // Whether a door with these hours is open; `closes` above 24 is after midnight.
@@ -423,13 +471,34 @@ float is_open(float opens, float closes) {
 	return max(step(opens, hour) * step(hour, closes), step(hour + 24.0, closes));
 }
 
+// Metres from the left end of a front and above the pavement.
+vec2 on_front(vec2 uv, float width, float index) {
+	return vec2(clamp(width + uv.x + (index - 1.0) * 200.0, 0.0, width), uv.y);
+}
+
+// The pillars between the shops keep the finish of the building or of the shop.
+Coat shop_coat(vec2 uv, int code, int cell, float s, vec3 wall) {
+	float index = -floor(uv.x / 200.0);
+	bool chain = (code & BRAND) != 0;
+	vec3 paint_tone = texelFetch(shop_table, ivec2(cell, chain ? 3 : 0), 0).rgb * 0.6;
+	if (chain) {
+		return tiled(paint_tone, 0.3);
+	}
+	float finish = hash(vec2(index, s + 7.0));
+	vec3 owned = mix(plaster_tone(int(finish * 97.0)), paint_tone, 0.55);
+	if (finish < 0.4) {
+		return rendered(wall, false, 0.0);
+	}
+	return finish < 0.75 ? tiled(owned, 0.15) : rendered(owned, true, 0.0);
+}
+
 // One shop: glass, a sign above it, or a shutter already down. Each front is its own
 // quad, starting at a multiple of 200 m along u.
-Front shop_front(vec2 uv, float width, int code, int cell, float s, vec3 wall, float stain, vec3 ray, vec3 outside, vec3 along, vec2 dx, vec2 dy, vec2 aa, float distance_m) {
+Front shop_front(vec2 uv, float width, int code, int cell, float s, vec4 skin, float stain, vec3 ray, vec3 outside, vec3 along, vec2 dx, vec2 dy, vec2 aa, float distance_m) {
 	Front made;
 	float pixel = max(aa.x, aa.y);
 	float index = -floor(uv.x / 200.0);
-	vec2 p = vec2(clamp(width + uv.x + (index - 1.0) * 200.0, 0.0, width), uv.y);
+	vec2 p = on_front(uv, width, index);
 	float luck = hash(vec2(index, s));
 	bool bar_front = (code & NIGHT_LIFE) != 0;
 	bool chain = (code & BRAND) != 0;
@@ -452,14 +521,12 @@ Front shop_front(vec2 uv, float width, int code, int cell, float s, vec3 wall, f
 		sign_on = 0.0;
 	}
 
-	// Pillars between the shops keep the finish of the building or of the shop.
 	float finish = hash(vec2(index, s + 7.0));
 	vec3 owned = mix(plaster_tone(int(finish * 97.0)), paint_tone * 0.6, 0.55);
-	if (chain) {
-		wall = paint_tone * 0.6 * small_tile(p, 0.3, pixel) * stain;
-	} else {
-		wall = (finish < 0.4 ? wall : owned * (finish < 0.75 ? small_tile(p, 0.15, pixel) : 1.0)) * stain;
-	}
+	vec3 wall = skin.rgb * stain;
+	// How much of the wall's own relief is left, and the relief of the rest.
+	made.solid = 1.0;
+	made.lean = vec2(0.0);
 	wall *= mix(0.55, 1.0, smoothstep(0.0, 0.35, p.y));
 	float tall = chain ? 2.66 : mix(2.35, 2.8, hash(vec2(index, s + 17.0)));
 	vec2 low = vec2(0.28, luck < 0.5 || chain ? 0.08 : 0.42);
@@ -495,7 +562,12 @@ Front shop_front(vec2 uv, float width, int code, int cell, float s, vec3 wall, f
 
 	// The shutter: bare steel or painted, with the name, posters or a tag on it.
 	float drawn = hash(vec2(index, s + 29.0));
-	float ribs = mix(0.75 + 0.25 * step(0.5, fract(q.y / 0.11)), 0.88, smoothstep(12.0, 40.0, distance_m));
+	// Each slat bulges, and dents from years of kicks and bumpers run across them.
+	float slat = fract(q.y / 0.11);
+	float near = 1.0 - smoothstep(0.02, 0.06, pixel);
+	float ribs = mix(0.92, (1.0 - 0.55 * within(min(slat, 1.0 - slat) * 0.11, 0.006, pixel)) * (0.90 + 0.14 * slat), near);
+	vec2 dent = vec2(noise(p * 1.7 + s), noise(p * 1.7 + s + 9.0)) - 0.5;
+	vec2 slats_lean = vec2(0.0, (slat - 0.5) * 0.85) * near + dent * 0.14 * exp(-max(q.y - 0.4, 0.0) * 0.8);
 	vec3 slats = drawn < 0.45 || chain ? paint_tone * 0.42 : (drawn < 0.7 ? vec3(0.17, 0.175, 0.18) : mix(vec3(0.17), owned, 0.6));
 	if (drawn < 0.45 && !chain && closes != opens) {
 		vec2 painted = sign_ink(p - vec2(0.0, 1.55), width, cell, 5.0, dx, dy);
@@ -509,11 +581,16 @@ Front shop_front(vec2 uv, float width, int code, int cell, float s, vec3 wall, f
 		there *= step(max(abs(m.x - 0.5), abs(m.y - 0.5)), 0.46) * step(noise(m * 5.0 + id * 3.0 + s), 0.74);
 		slats = mix(slats, picture(m, fract(hash(vec2(id.x * 0.0 + s, id.y)) * 3.0)) * 0.9, there);
 	}
-	vec3 closed = slats * ribs;
+	// Rust climbs from the pavement, more in some than in others.
+	float rust = noise(p * vec2(9.0, 2.0) + s) * 0.55 + noise(p * vec2(31.0, 13.0) + s) * 0.25 + 0.42 * exp(-max(q.y, 0.0) * 3.4);
+	rust = smoothstep(0.62, 0.86, rust + 0.16 * (hash(vec2(index, s + 27.0)) - 0.5));
+	vec3 closed = mix(slats, vec3(0.105, 0.052, 0.028), 0.45 * rust) * ribs;
 	closed = mix(closed, hash(vec2(s, 9.1)) > 0.3 ? vec3(0.012) : vec3(0.30, 0.30, 0.32), 0.9 * tag_ink(vec2(uv.x, uv.y), s, 0.30, dx, dy));
 	vec3 metalwork = chain ? letter_tone * 0.4 : (finish < 0.6 ? vec3(0.22, 0.225, 0.23) : vec3(0.03));
 	wall = mix(wall, mix(closed, mix(vec3(0.02), metalwork, posts), open), pane);
-	made.shine = mix(0.88, mix(0.55, rolled ? 0.7 : 0.08, open), pane);
+	made.shine = mix(skin.a, mix(mix(0.52, 0.85, rust), rolled ? 0.7 : 0.08, open), pane);
+	made.solid = 1.0 - glass;
+	made.lean = slats_lean * (1.0 - open) * pane;
 	vec3 glow = inside * view * pane * open * (1.0 - posts) * mix(0.15, night_room ? 1.5 : 1.2, night);
 
 	if (chain) {
@@ -537,6 +614,8 @@ Front shop_front(vec2 uv, float width, int code, int cell, float s, vec3 wall, f
 			wall = mix(wall, symbol * 0.6, pane);
 			glow = mix(glow, symbol * mix(0.08, 0.35, night), pane);
 		}
+		made.solid *= 1.0 - band;
+		made.shine = mix(made.shine, 0.6, band);
 		made.tone = wall;
 		made.glow = glow;
 		return made;
@@ -587,6 +666,8 @@ Front shop_front(vec2 uv, float width, int code, int cell, float s, vec3 wall, f
 		wall = mix(wall, mix(dark, light * 0.6, marks), sign_area);
 		glow += mix(light, vec3(1.0), 0.15) * marks * 2.0 * sign_on * night * sign_area;
 	}
+	made.solid *= 1.0 - sign_area;
+	made.shine = mix(made.shine, 0.6, sign_area);
 	made.tone = wall;
 	made.glow = glow;
 	return made;
@@ -620,14 +701,57 @@ void fragment() {
 	vec3 ray = normalize(at - CAMERA_POSITION_WORLD);
 	vec3 outside = normalize(out_dir);
 	vec3 along = cross(vec3(0.0, 1.0, 0.0), outside);
+	Relief relief = Relief(vec2(0.0), 0.0);
+	// Glass is flat, whatever the wall round it.
+	float solid = 1.0;
+
+	// What the wall is made of, before anything that is on it.
+	Coat coat = coat_of(GRAIN_NONE, wall);
+	vec2 on_wall = m;
+	float shop_width = data.a * 255.0 / 16.0;
+	int shop_cell = int(data.b * 255.0 + 0.5);
+	bool blind = data.a == 0.0;
+	float bare = hash(vec2(s, 61.0));
+	float storey = kind == HOUSE ? 2.9 : 3.1;
+	float base = kind != HOUSE && floors > 3.5 ? GROUND_FLOOR : 0.0;
+	int level = max(int(floor((m.y - base) / storey)), -1);
+	// Seen from the street the bays count from right to left.
+	int column = int(floor(-UV.x));
+	vec2 p = vec2(fract(UV.x) * bay, level < 0 ? m.y : m.y - base - float(level) * storey);
+	Opening o = Opening(vec2(0.0), vec2(0.0), 0.0, 0);
+	if (shop) {
+		coat = shop_coat(UV, code, shop_cell, s, wall);
+		on_wall = on_front(UV, shop_width, -floor(UV.x / 200.0));
+	} else if (kind == PAINTED) {
+		coat = rendered(paint(data.r), false, 0.0);
+	} else if (kind == GALLERY) {
+		coat = coat_of(GRAIN_BOARDS, vec3(0.30, 0.29, 0.27));
+	} else if (kind == LANDMARK) {
+		coat = landmark_coat(seed, m, relief);
+	} else if (blind) {
+		vec3 cement = vec3(0.225, 0.215, 0.20);
+		if (bare < 0.45) {
+			coat = bare < 0.15 ? coat_of(GRAIN_BLOCK, cement) : (bare < 0.27 ? coat_of(GRAIN_BRICK, vec3(0.255, 0.112, 0.062)) : rendered(cement, false, 0.0));
+			coat.bumps = bare < 0.27 ? 1.0 : 2.0;
+			coat.shine = 0.94;
+		} else {
+			coat = rendered(wall * 0.92, bare > 0.75, 0.02 + 0.22 * hash(vec2(s, 62.0)));
+		}
+	} else {
+		o = opening_at(kind, seed, column, level, bay, storey, front);
+		coat = wall_look(kind, seed, m, p, bay, storey, column, level, o, pixel, relief);
+	}
+	// In a single place, for the sake of who has to build this shader.
+	vec4 skin = laid(coat, on_wall, s, dx, dy, relief);
 
 	if (shop) {
-		Front seen = shop_front(vec2(UV.x, UV.y), data.a * 255.0 / 16.0, code, int(data.b * 255.0 + 0.5), s, wall * stain, stain, ray, outside, along, dx, dy, aa, distance_m);
+		Front seen = shop_front(UV, shop_width, code, shop_cell, s, skin, stain, ray, outside, along, dx, dy, aa, distance_m);
 		wall = seen.tone;
 		glow = seen.glow;
 		shine = seen.shine;
+		relief.lean = relief.lean * seen.solid + seen.lean;
 	} else if (kind == PAINTED) {
-		wall = paint(data.r) * (0.58 + 0.45 * stain);
+		wall = skin.rgb * (0.58 + 0.45 * stain);
 		// The joints of the formwork show through the paint.
 		float close = 1.0 - smoothstep(14.0, 45.0, distance_m);
 		wall *= 1.0 - 0.22 * close * step(fract(m.y / 1.22), 0.012) - 0.10 * close * step(fract(UV.x / 0.31), 0.05);
@@ -647,9 +771,8 @@ void fragment() {
 		float blur = smoothstep(0.25, 0.8, aa.x / 1.55 * 2.0);
 		float post = 1.0 - smoothstep(0.035, 0.05 + aa.x, abs(fract(UV.x / 1.55 + 0.5) - 0.5) * 1.55);
 		post = mix(post, 0.06, blur);
-		// Boards left their mark on the concrete.
-		vec3 concrete = vec3(0.30, 0.29, 0.27) * (0.45 + 0.6 * stain);
-		concrete *= 1.0 - 0.12 * (1.0 - blur) * step(fract(y / 0.22), 0.07);
+		vec3 concrete = skin.rgb * (0.45 + 0.6 * stain);
+		solid = 1.0 - glass;
 		vec3 view = vec3(0.24, 0.23, 0.22);
 		if (glass > 0.0 && blur < 1.0) {
 			vec3 ray = normalize(at - CAMERA_POSITION_WORLD);
@@ -661,24 +784,21 @@ void fragment() {
 		glow = vec3(1.0, 0.93, 0.82) * view * glass * (1.0 - post) * mix(0.12, 1.35, night);
 		glow += concrete * (1.0 - glass) * night * 0.10;
 	} else if (kind == LANDMARK) {
-		Wall famous = landmark_wall(seed, m, bay, floors * 0.5, ray, outside, normalize(along), aa, stain, front);
+		Wall famous = landmark_wall(seed, m, bay, floors * 0.5, ray, outside, normalize(along), aa, stain, front, skin.rgb, relief);
 		wall = famous.tone;
 		glow = famous.glow * 1.5;
 		shine = famous.shine;
 		metal = famous.metal;
-	} else if (data.a == 0.0) {
+	} else if (blind) {
 		// A blind wall, against a neighbour that is gone or lower: bare render,
 		// patches, the ghosts of the slabs, and whoever came with paint.
 		bool tower = floors > 7.5;
-		float bare = hash(vec2(s, 61.0));
-		if (bare < 0.45) {
-			wall = vec3(0.225, 0.215, 0.20) * (bare < 0.15 ? block_work(m, pixel) : 1.0);
-		} else {
-			wall *= 0.92;
-		}
+		wall = skin.rgb;
+		shine = skin.a;
 		// Where the render was mended, in a slightly different tone.
 		float mend = smoothstep(0.62, 0.65, noise(m * vec2(0.16, 0.22) + s) + 0.10 * noise(m * 2.3));
 		wall *= stain * (0.94 + 0.10 * mend);
+		relief.height += 0.004 * mend;
 		wall *= 1.0 - 0.13 * lines(m.y - GROUND_FLOOR, 3.1, 0.05, pixel);
 		if (tower && hash(vec2(s, 63.0)) < 0.16) {
 			float frame = smoothstep(6.0, 6.1, m.y) * (1.0 - smoothstep(floors * 3.1 - 2.5, floors * 3.1 - 2.4, m.y));
@@ -688,22 +808,10 @@ void fragment() {
 		wall *= mix(vec3(1.0), band, within(m.y, 1.1, aa.y) * step(0.5, hash(vec2(s, 23.9))));
 		wall = mix(wall, spray, 0.85 * tag_ink(m, s, 0.28, dx, dy));
 	} else {
-		float storey = kind == HOUSE ? 2.9 : 3.1;
-		float base = kind != HOUSE && floors > 3.5 ? GROUND_FLOOR : 0.0;
-		int level = int(floor((m.y - base) / storey));
-		// Seen from the street the bays count from right to left.
-		int column = int(floor(-UV.x));
-		vec2 p = vec2(fract(UV.x) * bay, m.y - base - float(level) * storey);
-		if (level < 0) {
-			level = -1;
-			p.y = m.y;
-		}
 		float top_level = floors - (base > 0.0 ? 1.0 : 0.0);
 		float usable = step(float(level) + 0.5, top_level) * step(level < 0 ? 0.0 : -0.5, level < 0 ? base - 0.5 : 0.0);
-		Opening o = opening_at(kind, seed, column, level, bay, storey, front);
-		vec4 look = wall_look(kind, seed, m, p, bay, storey, column, level, o, pixel);
-		wall = look.rgb * stain;
-		shine = look.a;
+		wall = skin.rgb * stain;
+		shine = skin.a;
 		// Rain washes the sills, and leaves the dirt right below them.
 		float below = o.low.y - p.y;
 		wall *= 1.0 - 0.22 * step(0.0, below) * exp(-below * 2.2) * step(o.low.x, p.x) * step(p.x, o.high.x) * noise(vec2(m.x * 9.0, s));
@@ -717,6 +825,7 @@ void fragment() {
 		vec2 size = max(o.high - o.low, vec2(0.0));
 		float cover = size.x * size.y / (bay * (level < 0 ? GROUND_FLOOR : storey)) * usable;
 		float window = box(p, o.low, o.high, aa) * usable * step(0.05, size.y);
+		solid = 1.0 - window;
 		vec3 r = vec3(dot(ray, along), ray.y, max(dot(ray, -outside), 0.08));
 		vec2 q = p + r.xy / r.z * o.depth;
 		float pane = window * box(q, o.low, o.high, aa);
@@ -741,7 +850,7 @@ void fragment() {
 				// Hollow blocks that let the air through.
 				vec2 hole = (abs(fract(p / 0.2) - 0.5)) * 0.2;
 				float solid = 1.0 - within(max(hole.x, hole.y), 0.062, pixel);
-				leaf = look.rgb * mix(0.10, 1.05, mix(solid, 0.62, smoothstep(0.03, 0.12, pixel)));
+				leaf = skin.rgb * mix(0.10, 1.05, mix(solid, 0.62, smoothstep(0.03, 0.12, pixel)));
 			}
 			color = mix(color, leaf * (0.85 + 0.2 * stain), pane);
 			shine = mix(shine, 0.6, pane);
@@ -849,7 +958,7 @@ void fragment() {
 				framed *= mix(1.0, 0.8, window * smoothstep(0.03, 0.10, pixel));
 				glass *= 1.0 - iron;
 			}
-			wall = mix(framed, mix(look.rgb * stain, mix(vec3(0.035, 0.040, 0.046), tint * 0.3, coat) + day * 0.8, cover), blur);
+			wall = mix(framed, mix(skin.rgb * stain, mix(vec3(0.035, 0.040, 0.046), tint * 0.3, coat) + day * 0.8, cover), blur);
 			shine = mix(mix(shine, 0.07, glass), mix(shine, 0.22, cover), blur);
 			metal = coat * mix(glass, cover, blur) * open_sky;
 			wall = mix(wall, tint, metal);
@@ -866,6 +975,7 @@ void fragment() {
 		}
 	}
 
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(leaning(relief, at, m, pixel) * solid, 0.0)).xyz);
 	ALBEDO = wall * mix(1.0, 0.8, wetness);
 	ROUGHNESS = shine;
 	METALLIC = metal;
