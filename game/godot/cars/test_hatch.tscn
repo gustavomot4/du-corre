@@ -135,7 +135,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.38, 0.8, 1.862)
 mesh = SubResource("Mesh_reverse")
 
 [node name="WheelFL" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.732, 0.29, -1.245)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7085, 0.29, -1.245)
 
 [node name="Tyre" type="MeshInstance3D" parent="WheelFL"]
 transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
@@ -146,7 +146,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.07, 0, 0)
 mesh = SubResource("Mesh_spoke")
 
 [node name="WheelFR" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.732, 0.29, -1.245)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7085, 0.29, -1.245)
 
 [node name="Tyre" type="MeshInstance3D" parent="WheelFR"]
 transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
@@ -157,7 +157,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.07, 0, 0)
 mesh = SubResource("Mesh_spoke")
 
 [node name="WheelRL" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.732, 0.29, 1.245)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.704, 0.29, 1.245)
 
 [node name="Tyre" type="MeshInstance3D" parent="WheelRL"]
 transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
@@ -168,7 +168,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.07, 0, 0)
 mesh = SubResource("Mesh_spoke")
 
 [node name="WheelRR" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.732, 0.29, 1.245)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.704, 0.29, 1.245)
 
 [node name="Tyre" type="MeshInstance3D" parent="WheelRR"]
 transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)

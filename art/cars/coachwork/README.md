@@ -72,7 +72,9 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 | | Medida | De onde |
 |---|---|---|
 | Comprimento, largura e altura | 3,79 × 1,65 × 1,43 m. O de verdade tem 3,822 × 1,646 × 1,432 m | ficha |
-| Entre-eixos, bitolas e raio da roda | 2,49 m, 1,464 m e 0,290 m | [hatch.toml](../../../game/data/cars/hatch.toml). O de verdade tem bitolas de 1,417 e 1,408 m, e mudar isso mexeria no jeito de dirigir |
+| Entre-eixos | 2,49 m | ficha |
+| Bitolas | 1,417 e 1,408 m | ficha (D-111) |
+| Pneu 175/65 R14 | raio de 0,290 m | conta |
 | Curvas da chapa, vidros e interior | | medidos no desenho em várias vistas e nas fotos |
 
 - Medidas: [Ficha Completa, Maxx](https://www.fichacompleta.com.br/carros/chevrolet/corsa-maxx-1-8-2008), da mesma carroceria.

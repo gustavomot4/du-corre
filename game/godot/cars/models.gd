@@ -18,7 +18,7 @@ const COARSE := &"coarse"
 ## would come through in patches.
 const ALWAYS_WHOLE: PackedStringArray = ["vidroEscuro"]
 ## The numbers of a car whose file brings none, as the Hatch 03 of the laboratory.
-## `wheel` is the tyre's radius, the one of its hole and its width; `exit`, where an
+## `wheel` is the tyre's radius, the one of its hole and the width of the rim; `exit`, where an
 ## exhaust leaves by the side; `hood`, where the camera on the bonnet stands. The ones
 ## for the shaders are the defaults of auto_surface, auto_optics and contact.
 const MEASURES := {

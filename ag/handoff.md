@@ -22,7 +22,8 @@
   - **Corrigido no caminho:** o forro escuro escondia o refletor do farol do Seta. O emblema cromado acendia junto com o farol. Os para-choques dianteiros não tinham fresta. A cortina de abertura esperava a leitura dos carros dos rivais. Em máquina lenta, isso reprovava o `map.gd` no CI.
   - **Referências (D-042):** o catálogo não tem carro brasileiro por código com licença compatível. O caminho é o do próprio Hatch 03 (`hatch.js`, `kit.cjs` e `cockpit.cjs`). Fichas e fotos só foram consultadas, e os endereços estão no README da pasta.
   - **Testes:** os de Rust, os dezenove do Godot, os sete de cidade também no mapa inventado do CI, a V08, a avenida e os sete do lançador.
-  - **Limites:** as bitolas do Corça são as do Hatch 03, 5 cm mais largas que as do Corsa, para não mexer no jeito de dirigir. O hatch do trânsito ainda é o genérico. O `police.gd` reprovou uma vez no CI do Windows e não se repetiu aqui em 23 rodadas. Agora ele tenta de novo quando nenhuma viatura chega.
+  - **Rodas (D-111):** o Corça ganhou as bitolas do Corsa. O pneu dos três carros era desenhado 2,4 cm mais largo que o número dele, e agora usa a largura certa.
+  - **Limites:** o hatch do trânsito ainda é o genérico. O `police.gd` reprovou uma vez no CI do Windows e não se repetiu aqui em 23 rodadas. Agora ele tenta de novo quando nenhuma viatura chega.
   - **Próximo passo:** o dono dirigir os três e dizer o que não convence. Depois, Saveiro quadrada, Chevette, Opala e a Spin da polícia.
 - **Dono e Claude · Lista de carros, 25/12.** A primeira leva é Gol quadrado, Saveiro quadrada, Chevette, Opala e a Spin da polícia, e os populares são jogáveis (D-106 e D-107). A [lista](../docs/carros.md#a-lista-de-carros) diz o que ainda está em aberto.
 - **Claude · Árvores, pessoas e carros do trânsito, 25/12 (madrugada).** Era o que tinha ficado de fora do pedido de gráficos mais realistas. Nenhum modelo de carro novo entrou (D-070).

@@ -101,7 +101,7 @@ static func mouths(style: String, pipe: Vector3, exit: Vector3) -> Array[Transfo
 
 
 ## How much a wheel drawn here grows or shrinks to go on a car: `wheel` is the radius of
-## its tyre, the one of the hole and the width.
+## its tyre, the one of the hole and the width of the rim.
 static func fit(style: String, wheel: Vector3) -> Vector3:
 	var round_size := wheel.x / TYRE if style in BIG else wheel.y / RIM
 	return Vector3(wheel.z / (2.0 * TYRE_HALF), round_size, round_size)

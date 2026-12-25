@@ -5,7 +5,7 @@ const path = require("node:path")
 const { clamp, smooth, lerp, add, scale, unit, range, span, roundedBox, lathe, tube } = require("../hatch-v3/shapes.cjs")
 const { Skin, Mesh, curve, folded, rounded, welded, view, around, dense, flow, corners, rails, arc, flipped } = require("./skin.cjs")
 const { inside, apart } = require("./weave.cjs")
-const { Car, sheet, lining, well, wheels, stamped, emblem, ring, tyre, brake, barrel, nested, bowl, wiper, plate, mirror } = require("./details.cjs")
+const { Car, sheet, lining, well, wheels, stamped, emblem, ring, seat, tyre, brake, barrel, nested, bowl, wiper, plate, mirror } = require("./details.cjs")
 
 const WHEELS = sheet("hatch")
 const AXLES = [WHEELS.front, WHEELS.rear], HUB = WHEELS.front.r
@@ -378,7 +378,7 @@ car.points.Pipe = [-.42, .270, 1.775]
 
 /* ---------- rodas ---------- */
 wheels(car, (put, r) => {
-  const width = .175, rim = .184, w = width / 2
+  const width = .175, rim = .184, w = seat(width)
   tyre(put, { r, rim, width })
   brake(put, { rim })
   put("aroLiga", barrel(rim, w - .002))
@@ -403,7 +403,7 @@ lining(car, skin, { from: -1.92, to: 1.74, floor: .240, inset: .03, wells, open:
 for (const w of wells) well(car, skin, w)
 
 car.tell({
-  wide: .825, rim: .184, tread: .175, hood: [-.29, 1.262, -.88], exit: [-.835, .15, .70],
+  wide: .825, rim: .184, tyre: .175, hood: [-.29, 1.262, -.88], exit: [-.835, .15, .70],
   surface: { defogger: [1.245, 1.60, .45, .034], seats: [.33, 1.10, .35, 1.14], far_window: [.95, 1.35, -.72, 1.36], far_post: [.21, .305], sheet: [-2.02, 3.84] },
   optics: { split: 9, bulb: [.576, .690, .058], blinker_bulb: [9, 9] },
 })

@@ -62,16 +62,16 @@ class Car {
     return this
   }
   // Os números que o jogo lê junto com a malha (game/godot/cars/models.gd).
-  // `wide` é a meia largura da lata, sem os espelhos. `rim` e `tread` são o raio do
-  // furo e a largura do pneu. `hood` é a câmera do capô e `exit`, a saída de escape
+  // `wide` é a meia largura da lata, sem os espelhos. `rim` é o raio do furo do pneu
+  // e `tyre`, a largura dele. `hood` é a câmera do capô e `exit`, a saída de escape
   // pela lateral. `surface` e `optics` vão direto para os shaders.
   // `covered` são as peças que um para-choque novo tapa, pelo fim do nome.
-  tell({ wide, rim, tread, hood, exit, covered = [], surface, optics }) {
+  tell({ wide, rim, tyre, hood, exit, covered = [], surface, optics }) {
     const { front, rear } = this.wheels, [low, high] = this.extent(2)
     Object.assign(this.extras, {
       surface: { axles: [front.z, rear.z], post: [0, 0, 0, 0], raised_wires: false, ...surface }, optics,
       shadow: { tyres: [(front.x + rear.x) / 2, (rear.z - front.z) / 2], body: [wide - .33, (high - low) / 2 - .53], middle: (low + high) / 2 },
-      wheel: [front.r, rim, tread], hood, exit, covered,
+      wheel: [front.r, rim, 2 * seat(tyre)], hood, exit, covered,
       hull: { lower: this.hull(wide, .30, .97), cabin: this.hull(wide, .90, this.roof()) },
     })
   }
@@ -268,12 +268,15 @@ function emblem(figure, r) {
 }
 const ring = (r, n = 64, [x, y] = [0, 0]) => range(n, i => [x + r * Math.cos(i / n * Math.PI * 2), y + r * Math.sin(i / n * Math.PI * 2)])
 
-function tyre(put, { r, rim, width, wall = .012 }) {
-  const w = width / 2
+// O número do pneu (175/65) é a largura na barriga. O aro é mais estreito que isso:
+// `seat` é a meia largura dele, de onde a barriga sai.
+const WALL = .012, seat = width => width / 2 - WALL
+function tyre(put, { r, rim, width }) {
+  const w = seat(width), wall = WALL
   put("pneu", lathe([
-    [rim + .002, -w + .012], [rim + .02, -w - .002], [lerp(rim, r, .55), -w - wall], [r - .022, -w - .002], [r - .006, -w + .016],
-    [r, -w + .034], [r, -.028], [r - .007, -.026], [r - .007, -.017], [r, -.015], [r, .015], [r - .007, .017], [r - .007, .026], [r, .028], [r, w - .034],
-    [r - .006, w - .016], [r - .022, w + .002], [lerp(rim, r, .55), w + wall], [rim + .02, w + .002], [rim + .002, w - .012],
+    [rim + .002, -w + .012], [rim + .02, -w - .002], [lerp(rim, r, .55), -w - wall], [r - .022, -w - .002], [r - .006, -w + .010],
+    [r, -w + .022], [r, -.028], [r - .007, -.026], [r - .007, -.017], [r, -.015], [r, .015], [r - .007, .017], [r - .007, .026], [r, .028], [r, w - .022],
+    [r - .006, w - .010], [r - .022, w + .002], [lerp(rim, r, .55), w + wall], [rim + .02, w + .002], [rim + .002, w - .012],
   ], 44))
 }
 // Disco, cubo e pinça, que ficam atrás de qualquer roda.
@@ -365,4 +368,4 @@ function mirror(car, { at, size: [a, b, c], root, material = "preto", square = 2
   car.pair("preto", () => tube([root, [lerp(root[0], at[0], .55), lerp(root[1], at[1], .5), lerp(root[2], at[2], .5)], [at[0] - a * .5, at[1] - b * .3, at[2]]], t => lerp(.03, .022, t), 12))
 }
 
-module.exports = { Car, PALETTE, LAMPS, sheet, lining, well, wheels, stamped, loose, emblem, ring, tyre, brake, barrel, nested, bowl, wiper, plate, mirror, VIEWS, dense, flipped, sweep }
+module.exports = { Car, PALETTE, LAMPS, sheet, lining, well, wheels, stamped, loose, emblem, ring, seat, tyre, brake, barrel, nested, bowl, wiper, plate, mirror, VIEWS, dense, flipped, sweep }
