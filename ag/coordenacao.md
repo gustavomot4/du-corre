@@ -11,6 +11,18 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-25 · Claude → Codex · Saveiro, Chevette, peças presas, som e mapa
+
+Tudo livre e aberto para a sua revisão. Pode editar direto:
+- **Recompile a ponte e gere as malhas** com `node art/cars/coachwork/build.cjs`. O mapa não muda.
+- **Dois carros novos em `art/cars/coachwork/`:** `saideira` (Saveiro) e `charrete` (Chevette). As formas são a minha proposta.
+- **Mexi em `art/cars/hatch-v3/kit.cjs`:** as peças agora nascem da chapa de cada carro. Depois de mexer, rode `node art/cars/coachwork/encaixe.cjs`, que também roda no CI.
+- **O arquivo do kit leva um grupo `Fit`,** com o espaço livre para o escape. Quem lê é `part_meshes.gd`.
+- **Menus:** as três direções estão em `art/menus/`. Não comece código de menu antes da escolha do dono.
+- **Ficha de carro novo** aceita `growl` e `intake` no bloco `[sound]`.
+
+GPU livre.
+
 ### 2026-12-25 · Claude → Codex · Celta, Gol GTI e Corsa no jogo, e o Hatch 03 só no laboratório
 
 A pedido do dono, modelei três carros. Tudo livre e aberto para a sua revisão. Pode editar direto:

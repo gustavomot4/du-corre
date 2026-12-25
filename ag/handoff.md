@@ -4,7 +4,7 @@
 
 ## Estado atual (2026-12-25)
 
-- **Fases 1 a 6 prontas, com aprovação provisória do dono (D-091). Fase 7 em andamento.** O jogo tem carreira, garagem, polícia, trânsito, dano e uma cidade de 13 km²: Paulista, Augusta, Centro e Liberdade, com os bairros reduzidos (D-092). O [plano do mapa](../docs/mapa.md) mira cerca de 30 km². **A parte de upgrade do carro, que vinha antes dos carros novos (D-095), está pronta e espera o teste do dono (D-101 a D-104).** O jogador escolhe entre três carros: Rolê Seta (Celta), Rolê Corça (Corsa) e Folga Gole GTI (Gol quadrado). A [lista](../docs/carros.md#a-lista-de-carros) diz os próximos. O mapa gerado está no formato 8. Quem tiver um antigo precisa gerar de novo, com os extratos `paulista.osm` e `centro.osm`, e recompilar a ponte.
+- **Fases 1 a 6 prontas, com aprovação provisória do dono (D-091). Fase 7 em andamento.** O jogo tem carreira, garagem, polícia, trânsito, dano e uma cidade de 13 km²: Paulista, Augusta, Centro e Liberdade, com os bairros reduzidos (D-092). O [plano do mapa](../docs/mapa.md) mira cerca de 30 km². **A parte de upgrade do carro, que vinha antes dos carros novos (D-095), está pronta e espera o teste do dono (D-101 a D-104).** O jogador escolhe entre cinco carros: Rolê Seta (Celta), Rolê Charrete (Chevette), Folga Saideira (Saveiro), Rolê Corça (Corsa) e Folga Gole GTI (Gol quadrado). A [lista](../docs/carros.md#a-lista-de-carros) diz os próximos. O mapa gerado está no formato 8. Quem tiver um antigo precisa gerar de novo, com os extratos `paulista.osm` e `centro.osm`, e recompilar a ponte.
 - **Mapa da cidade:** M abre o mapa de tela cheia, com caminho e pontos do jogador (D-097). Precisa do `places.toml` do gerador. Um mapa sem esse arquivo abre, só que sem nomes de bairro, lugares nem áreas verdes.
 - **Trilha:** são gravações do dono, fora do Git (D-094). Em outra máquina, o jogo roda sem música até alguém rodar o [preparo](../tools/music/README.md) com a pasta dos originais. Só o violão dos músicos de rua é tocado por código (D-096).
 - **Repositório:** público no GitHub (D-025). Imagens de estudo dos carros em `art/cars/` ficam fora do git: são saída de script.
@@ -13,6 +13,20 @@
 
 ## Última sessão
 
+- **Claude · Mapa firme, peças presas, som novo, Saveiro e Chevette, 25/12 (tarde).** Veio de uma lista do dono depois de testar o jogo. Está instalado no computador dele e espera o teste.
+  - **Tela cheia e músicas (D-112 e D-113):** o jogo abre em tela cheia, e as nove músicas novas tocam na garagem e na rádio.
+  - **Mapa (D-115):** cada nome tem lugar e zoom de entrada fixos. O processador gasta cerca de 1 ms por quadro no lugar de 8 a 9.
+  - **Som (D-116):** motor, corte de giro, freada e pneu refeitos, sempre por código. **Ninguém ouviu ainda:** só há medida e espectro. As cenas estão em `generated/fotos/som/`.
+  - **Peças (D-117):** nenhuma das 26 voa mais nos cinco carros. O escape encosta no para-choque, e o abafador sobe para trás dele. A régua roda no CI.
+  - **Carros:** Folga Saideira (Saveiro, D-114) e Rolê Charrete (Chevette, D-118), o primeiro de tração traseira.
+  - **Garagem em preto e branco:** a sonda de reflexo saía corrompida em cerca de uma abertura a cada dez. Agora ela captura doze vezes antes de congelar, e 96 aberturas seguidas saíram certas. A causa exata dentro do Godot não foi achada.
+  - **Menus:** três direções em imagem em [art/menus](../art/menus/README.md). **Nada de código antes de o dono escolher.** A recomendação é a B, Vitrine.
+  - **Customização por carro:** proposta em [customizacao.md](../docs/customizacao.md), para conversar.
+  - **Swarm:** quatro frentes (mapa, menus, peças e som), agentes gerais com o modelo da sessão e esforço alto. O coordenador fez carros, tela cheia, músicas e integração.
+  - **Referências (D-042):** no som, VDrift (GPL-3.0-or-later) para o esquema de laços, já em uso, e SDT `SDTMotor.c` (GPL-3.0) só como ideia do guia de onda. Nada copiado. Mapa e peças não têm fonte aplicável no catálogo. As dos carros estão no [README](../art/cars/coachwork/README.md).
+  - **Testes:** os de Rust, os dezenove do Godot, os sete de cidade no mapa inventado do CI, a régua e a V08.
+  - **Limites:** parado, o conta-giros para em 90 % da faixa, embora o som chegue ao corte. No asfalto molhado, uma faixa clara aparece no pé do pneu do lado da luz. A causa ainda não foi achada.
+  - **Próximo passo:** a escolha do menu e a conversa das customizações. Em paralelo, Opala SS e a Spin da polícia.
 - **Claude · Três carros que todo mundo conhece: Celta, Gol GTI e Corsa, 25/12.** O dono pediu inspiração forte: quem olha sabe na hora qual carro é (D-108).
   - **Carros:** Rolê Seta e Folga Gole GTI são novos. O Rolê Corça tomou o lugar do Hatch 03 no jogo (D-110). Cada um tem interior próprio e aceita todas as peças da oficina. A biblioteca está em [art/cars/coachwork/](../art/cars/coachwork/README.md).
   - **Frota (D-109):** o jogador escolhe o primeiro carro, compra os outros na aba CARROS e troca quando quiser. Os rivais também correm com carros diferentes.
