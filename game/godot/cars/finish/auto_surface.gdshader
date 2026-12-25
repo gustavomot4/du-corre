@@ -8,6 +8,19 @@ uniform float wetness;
 uniform float dirt;
 // Onde cada vidro trincou, com w = 1 se quebrado: frente, traseiro, portas.
 uniform vec4 cracks[4];
+// Acabamento da pintura: 0 de fábrica, 1 metálico, 2 perolado, 3 candy,
+// 4 camaleão, 5 acetinado, 6 fosco, 7 escovado, 8 carbono, 9 cromado.
+uniform int coat;
+uniform vec4 second_color : source_color;
+// Folha do envelopamento: vermelho leva a segunda cor, verde leva a tinta das
+// letras. Lado em cima, teto e capô no meio, frente e traseira embaixo.
+uniform sampler2D wrap : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_black;
+uniform bool wrapped;
+// Onde há número na porta: z, y e raio. Do lado direito ele não espelha.
+uniform vec3 number_at;
+// Película: 0 vidro do estudo, 1 de fábrica, 2 a 4 cada vez mais escura,
+// 5 espelhada, 6 arco-íris.
+uniform int film;
 varying vec3 panel;
 varying vec3 surface_normal;
 // Tinta arrancada na batida, 0 a 1. A malha intacta tem cor branca.
@@ -100,6 +113,72 @@ vec3 crumple(vec2 uv) {
 	return vec3(clamp(tilt, -1.6, 1.6), min(far, near * 1.6));
 }
 
+// Cor pura de um matiz de 0 a 1.
+vec3 hue(float h) {
+	return clamp(abs(fract(h + vec3(0., 2. / 3., 1. / 3.)) * 6. - 3.) - 1., 0., 1.);
+}
+
+vec2 read_wrap(vec3 at, vec3 axis) {
+	const float METRES = 4.;
+	float along = (at.z + 2.1) / METRES;
+	if (axis.x > max(axis.y, axis.z)) {
+		if (at.x > 0. && distance(at.zy, number_at.xy) < number_at.z) {
+			along = (2. * number_at.x - at.z + 2.1) / METRES;
+		}
+		return vec2(along, (1.5 - at.y) / METRES);
+	}
+	if (axis.y > axis.z) {
+		return vec2(along, .35 + (at.x + .9) / METRES);
+	}
+	// Frente e traseira dividem a última faixa, a dois terços do tamanho.
+	float half_sheet = at.z < 0. ? 0. : .5;
+	float across = at.z < 0. ? .95 - at.x : .95 + at.x;
+	return vec2(half_sheet + clamp(across / 1.9, .004, .996) * .5, .8 + (1.5 - at.y) / 1.4 * .2);
+}
+
+// Sarja 2x2 de carbono. xy é a inclinação do fio e z, quão claro ele é.
+vec3 weave(vec2 uv, float pixel) {
+	vec2 q = uv / .0052;
+	vec2 cell = floor(q);
+	vec2 f = fract(q) - .5;
+	bool over = mod(cell.x + cell.y, 4.) < 2.;
+	float near = 1. - smoothstep(.0012, .0045, pixel);
+	vec2 tilt = over ? vec2(f.x * .9, f.y * .22) : vec2(f.x * .22, f.y * .9);
+	float edge = over ? abs(f.x) : abs(f.y);
+	return vec3(tilt * near, mix(.62, (over ? .85 : .5) * (1. - .55 * smoothstep(.32, .5, edge)), near));
+}
+
+// O que se vê por dentro do vidro: bancos, encostos e a claridade do outro lado.
+vec3 cabin_behind(vec3 at, vec3 way) {
+	float light = .035;
+	float seen = 1.;
+	for (int row = 0; row < 2; row++) {
+		float depth = row == 0 ? .34 : 1.2;
+		float reach = (depth - at.z) / (abs(way.z) < 1e-4 ? 1e-4 : way.z);
+		if (reach <= 0.) {
+			continue;
+		}
+		vec3 q = at + way * reach;
+		float across = abs(abs(q.x) - .36);
+		// Encosto que afina para cima e apoio de cabeça, com os cantos redondos.
+		vec2 head = abs(vec2(across, q.y - 1.135)) - vec2(.085, .035);
+		float rest = length(max(head, 0.)) - .042;
+		float wide = (row == 0 ? .2 : .3) - .12 * smoothstep(.7, 1.05, q.y);
+		vec2 trunk = vec2(across - wide, q.y - .96);
+		float back = length(max(trunk, 0.)) - .06;
+		float shape = 1. - smoothstep(-.004, .012, min(rest, back));
+		shape *= step(abs(q.x), .74) * step(q.y, 1.36);
+		light = mix(light, row == 0 ? .02 : .013, shape * seen);
+		seen *= 1. - shape;
+	}
+	// Pela janela do lado de lá entra a luz da rua.
+	float far = ((way.x > 0. ? .74 : -.74) - at.x) / (abs(way.x) < 1e-4 ? 1e-4 : way.x);
+	vec3 q = at + way * far;
+	float pane = smoothstep(.9, .93, q.y) * smoothstep(1.34, 1.3, q.y) * smoothstep(-.75, -.6, q.z) * smoothstep(1.6, 1.5, q.z);
+	pane *= smoothstep(.05, .07, abs(q.z - .42));
+	return vec3(.9, 1., .96) * (light + .13 * pane * seen);
+}
+
 void fragment() {
 	vec3 axis = abs(surface_normal);
 	vec2 uv = axis.y > max(axis.x, axis.z) ? panel.xz :
@@ -124,6 +203,23 @@ void fragment() {
 	if (kind == 0) {
 		// O verniz fica por cima e reflete a rua. Embaixo, pigmento e alumínio.
 		float grazing = 1. - clamp(dot(NORMAL, VIEW), 0., 1.);
+		vec3 tone = base_color.rgb;
+		if (wrapped) {
+			vec2 mask = textureLod(wrap, read_wrap(panel, axis), log2(max(pixel * 512., 1.))).rg;
+			// A folha tem 2 mm por ponto: apertar a borda deixa o corte de vinil.
+			float soft = clamp(pixel * 260., .06, .5);
+			mask = smoothstep(vec2(.5 - soft), vec2(.5 + soft), mask);
+			tone = mix(tone, second_color.rgb, mask.r);
+			float bright = dot(tone, vec3(.299, .587, .114));
+			tone = mix(tone, bright > .18 ? vec3(.012) : vec3(.83), mask.g);
+		}
+		if (coat == 4) {
+			// O camaleão vai da primeira à segunda cor conforme o ângulo.
+			vec3 turned = mix(tone, second_color.rgb, smoothstep(.1, .62, grazing));
+			float loud = max(turned.r, max(turned.g, turned.b));
+			tone = mix(turned, turned * turned / max(loud, .04) * 1.15, .5);
+		}
+		color = tone;
 		// O pigmento some no fundo do verniz: quem olha de lado vê mais reflexo que cor.
 		color *= (.52 + .07 * fleck) * mix(1., .72, grazing);
 		color = mix(vec3(dot(color, vec3(.299, .587, .114))), color, 1.08);
@@ -143,10 +239,82 @@ void fragment() {
 		if (studio) {
 			across = vec3(-across.z, across.y, across.x);
 		}
-		NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX * MODEL_MATRIX) * across);
-		pearl = mix(base_color.rgb, vec3(dot(base_color.rgb, vec3(.333))), .18) * (.55 + .5 * grazing);
+		mat3 to_view = mat3(VIEW_MATRIX * MODEL_MATRIX);
+		vec3 smooth_normal = NORMAL;
+		NORMAL = normalize(NORMAL + to_view * across);
+		pearl = mix(tone, vec3(dot(tone, vec3(.333))), .18) * (.55 + .5 * grazing);
 		vec2 speck = floor(uv * 730.);
 		grain_tilt = (grain(speck) - .5) * .62 * (1. - smoothstep(.0005, .003, pixel));
+		if (coat != 0) {
+			float close = 1. - smoothstep(.0006, .0034, pixel);
+			vec2 cell = floor(uv * 470.);
+			vec3 flake = grain(cell + 11.);
+			vec3 turned = vec3(0.);
+			vec2 lean = vec2(0.);
+			if (coat == 1) {
+				// Alumínio graúdo: cada escama acende num ângulo.
+				color = tone * (.42 + .22 * (flake.x - .5) * close);
+				pearl = mix(tone, vec3(dot(tone, vec3(.333)) + .1), .42) * (1.25 + .5 * grazing);
+				grain_tilt = (flake - .5) * 1.05 * close;
+			} else if (coat == 2) {
+				// Pérola: o fundo é a primeira cor e o brilho puxa para a segunda.
+				color = mix(tone, vec3(1.), .06) * mix(.72, .5, grazing);
+				pearl = mix(mix(tone, vec3(.9), .35), second_color.rgb * 1.5, smoothstep(.05, .55, grazing)) * 1.15;
+				grain_tilt *= .5;
+			} else if (coat == 3) {
+				// Candy: verniz colorido sobre prata, fundo no reflexo e escuro na borda.
+				vec3 dye = pow(max(tone, vec3(.004)), vec3(1.35));
+				color = dye * mix(.9, .22, smoothstep(.05, .8, grazing));
+				pearl = dye * 4.2 * mix(1., .3, grazing);
+				grain_tilt = (flake - .5) * .5 * close;
+			} else if (coat == 4) {
+				color = tone * .3;
+				pearl = tone * 2.1;
+				grain_tilt *= .4;
+			} else if (coat == 5) {
+				color = tone * .82;
+				rough = .3;
+				shine = .52;
+				pearl *= .75;
+			} else if (coat == 6) {
+				color = tone * .95;
+				rough = .68;
+				shine = .3;
+				pearl = vec3(0.);
+			} else if (coat == 7) {
+				// Riscos finos no sentido do carro, como alumínio passado na lixa.
+				float line = grain(vec2(floor(uv.y * 1900.), floor(uv.x * 7. + 3. * grain(vec2(floor(uv.y * 1900.), 7.)).x))).x - .5;
+				float broad = cloudy(vec2(uv.x * 3., uv.y * 260.)) - .5;
+				line = line * (1. - smoothstep(.0003, .0016, pixel)) + broad * (1. - smoothstep(.002, .01, pixel));
+				color = mix(tone, vec3(.62), .22) * (.88 + .3 * line);
+				metal = .92;
+				rough = .36 + .1 * line;
+				shine = .6;
+				pearl = vec3(0.);
+				lean = vec2(0., line * .16);
+			} else if (coat == 8) {
+				vec3 cloth = weave(uv, pixel);
+				color = mix(vec3(.05), tone * .14, .45) * cloth.z;
+				pearl = vec3(.16) * cloth.z;
+				lean = vec2(0.);
+				grain_tilt = axis.y > max(axis.x, axis.z) ? vec3(cloth.x, 0., cloth.y) :
+					(axis.x > axis.z ? vec3(0., cloth.y, cloth.x) : vec3(cloth.xy, 0.));
+				grain_tilt = to_view * grain_tilt;
+			} else if (coat == 9) {
+				color = mix(vec3(.86, .88, .9), tone, .55);
+				metal = 1.;
+				rough = .045;
+				pearl = vec3(0.);
+			}
+			if (lean.y != 0.) {
+				turned = axis.y > max(axis.x, axis.z) ? vec3(lean.y, 0., 0.) : vec3(0., lean.y, 0.);
+				NORMAL = normalize(NORMAL + to_view * turned);
+			}
+			if (coat == 5 || coat == 6) {
+				// Sem verniz não há casca de laranja: o fosco é liso.
+				NORMAL = normalize(mix(smooth_normal, NORMAL, beaten));
+			}
+		}
 		float splash = max(0., 1. - abs(abs(panel.z) - 1.245) * 1.48);
 		float grit = grain(floor(uv * 206.)).z;
 		grit = mix(grit, .5, smoothstep(.001, .007, pixel));
@@ -195,6 +363,23 @@ void fragment() {
 		rough = .025;
 		// Dois lados do vidro refletem, e a película por dentro também.
 		shine = .85;
+		if (film > 0) {
+			vec3 eye = (inverse(MODEL_MATRIX) * INV_VIEW_MATRIX * vec4(VERTEX, 1.)).xyz;
+			vec3 from = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.)).xyz;
+			vec3 room = cabin_behind(eye, normalize(eye - from));
+			float clear = film == 1 ? 1. : film == 2 ? .55 : film == 3 ? .2 : film == 4 ? .02 : .0;
+			color = mix(vec3(.003, .004, .005), room, clear);
+			float slant = 1. - clamp(dot(NORMAL, VIEW), 0., 1.);
+			if (film == 5) {
+				color = vec3(.5, .54, .58);
+				metal = .95;
+				rough = .05;
+			} else if (film == 6) {
+				color = mix(vec3(.4), hue(.62 + .75 * slant + .1 * panel.y), .72) * .62;
+				metal = .92;
+				rough = .06;
+			}
+		}
 		int pane = axis.x > max(axis.y, axis.z) ? (panel.x < 0. ? 2 : 3) : (panel.z < .5 ? 0 : 1);
 		vec4 crack = cracks[pane];
 		if (crack.w > .5) {
@@ -210,6 +395,27 @@ void fragment() {
 		color = wire ? vec3(.17, .061, .025) : vec3(.014, .016, .019);
 		metal = wire ? .43 : 0.;
 		rough = .55 - .3 * wetness;
+	} else if (kind == 4) {
+		vec3 cloth = weave(uv, pixel);
+		color = vec3(.045, .047, .05) * cloth.z;
+		pearl = vec3(.17) * cloth.z;
+		grain_tilt = axis.y > max(axis.x, axis.z) ? vec3(cloth.x, 0., cloth.y) :
+			(axis.x > axis.z ? vec3(0., cloth.y, cloth.x) : vec3(cloth.xy, 0.));
+		grain_tilt = mat3(VIEW_MATRIX * MODEL_MATRIX) * grain_tilt;
+		rough = .05;
+		shine = .85;
+	} else if (kind == 5) {
+		// Tela de colmeia: arame escuro na frente de um fundo quase preto.
+		vec2 q = uv / .021;
+		vec2 a = mod(q, vec2(1., 1.732)) - vec2(.5, .866);
+		vec2 b = mod(q - vec2(.5, .866), vec2(1., 1.732)) - vec2(.5, .866);
+		vec2 hole = abs(dot(a, a) < dot(b, b) ? a : b);
+		float rim = .5 - max(hole.x, dot(hole, vec2(.5, .866)));
+		float soft = max(pixel / .021, .02);
+		float wire = mix(1. - smoothstep(.07 - soft * .5, .07 + soft * .5, rim), .27, smoothstep(.25, .7, soft));
+		color = mix(vec3(.0025), vec3(.055, .058, .062), wire);
+		rough = mix(.95, .42, wire);
+		shine = mix(.05, .5, wire);
 	} else {
 		color = vec3(.012, .013, .015) + vec3(.012, .009, .006) * dirt;
 		rough = .81 - .32 * wetness + fleck * .11;

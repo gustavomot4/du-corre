@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">
+	<!-- Two stripes over the car, each with a thin one beside it. -->
+	<rect fill="#f00" x="0" y="502.5" width="1000" height="55"/>
+	<rect fill="#f00" x="268.4" y="800" width="57.9" height="200"/>
+	<rect fill="#f00" x="673.7" y="800" width="57.9" height="200"/>
+	<rect fill="#f00" x="0" y="491.2" width="1000" height="5"/>
+	<rect fill="#f00" x="332.9" y="800" width="5.3" height="200"/>
+	<rect fill="#f00" x="661.8" y="800" width="5.3" height="200"/>
+	<rect fill="#f00" x="0" y="592.5" width="1000" height="55"/>
+	<rect fill="#f00" x="173.7" y="800" width="57.9" height="200"/>
+	<rect fill="#f00" x="768.4" y="800" width="57.9" height="200"/>
+	<rect fill="#f00" x="0" y="653.8" width="1000" height="5"/>
+	<rect fill="#f00" x="161.8" y="800" width="5.3" height="200"/>
+	<rect fill="#f00" x="832.9" y="800" width="5.3" height="200"/>
+</svg>

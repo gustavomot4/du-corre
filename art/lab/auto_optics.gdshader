@@ -7,6 +7,9 @@ uniform vec4 levels; // Farol, lanterna, freio, ré.
 uniform int turn;
 // Lâmpadas quebradas: frente esquerda e direita, traseira esquerda e direita.
 uniform vec4 broken;
+// 0 de fábrica. Faróis: 1 máscara negra, 2 amarelo, 3 xenon, 4 anel de luz.
+// Lanternas: 1 fumê, 2 cristal, 3 LED.
+uniform int style;
 varying vec3 panel;
 
 void vertex() {
@@ -35,16 +38,42 @@ void fragment() {
 		tint = vec3(.32, .004, .009) * (kind == 1 ? 1.24 : .75);
 		glow = red * (.31 * running + 3.6 * stop);
 		glow += vec3(1., .115, .037) * stop * pow(max(0., prism - .65), 2.);
+		if (style == 1) {
+			tint *= .16;
+			glow *= .62;
+		} else if (style == 2) {
+			tint = vec3(.5, .47, .47);
+		} else if (style == 3) {
+			// Pontos de LED em fileiras, acesos contra um fundo escuro.
+			vec2 dots = vec2(side * 58., (panel.y - panel.z * .46) * 58.);
+			float dot_size = max(fwidth(dots.x), fwidth(dots.y));
+			float lit = 1. - smoothstep(.2, .34 + dot_size, length(fract(dots) - .5));
+			lit = mix(lit, .26, smoothstep(.35, .9, dot_size));
+			tint = mix(vec3(.03, .004, .006), vec3(.4, .01, .012), lit);
+			glow = red * (running * 2.4 + stop * 11.) * lit;
+		}
 	} else if (kind == 2) {
 		// Ré na metade interna, seta âmbar na externa, em ambos os GLBs.
 		float outer = smoothstep(.592, .596, side);
 		tint = mix(vec3(.44, .49, .53), vec3(.45, .145, .017), outer);
 		tint *= .48 + .52 * smoothstep(0., .003, abs(side - .594));
+		if (style == 1) {
+			tint *= .2;
+		} else if (style == 2) {
+			tint = vec3(.52) * (.6 + .4 * smoothstep(0., .003, abs(side - .594)));
+		} else if (style == 3) {
+			tint *= .45;
+		}
 		glow = mix(vec3(.89, .96, 1.) * levels.w * 4.3, amber * signal_on * 5., outer);
 	} else if (kind == 3) {
 		tint = amber * .6;
 		glow = amber * signal_on * 6.;
 	} else if (kind == 4) {
+		if (style == 2) {
+			white = vec3(1., .72, .16);
+		} else if (style == 3 || style == 4) {
+			white = vec3(.78, .9, 1.);
+		}
 		tint = white;
 		glow = white * levels.x * 13.;
 	} else {
@@ -52,10 +81,28 @@ void fragment() {
 		rough = .15;
 		tint = kind == 6 ? vec3(.45, .47, .49) : vec3(.14, .16, .19);
 		if (panel.z < -1.57 && panel.y > .52) {
+			if (kind == 5 && style > 0) {
+				if (style == 1) {
+					tint = vec3(.012, .013, .015);
+					metal = .3;
+				} else if (style == 2) {
+					white = vec3(1., .68, .12);
+					tint = vec3(.2, .15, .05);
+				} else {
+					white = vec3(.74, .88, 1.);
+				}
+				if (style == 4) {
+					tint = vec3(.02, .022, .026);
+					metal = .4;
+					// O anel fica aceso até de dia, em volta do canhão.
+					float ring = abs(length(vec2(side - .589, panel.y - .621)) - .066);
+					glow += vec3(.82, .92, 1.) * (1. - smoothstep(.003, .0075, ring)) * 5.5;
+				}
+			}
 			vec2 offset = vec2(side - .589, panel.y - .621);
 			float cup = 1.0 - smoothstep(.02, .092, length(offset));
 			float blinker = 1.0 - smoothstep(.015, .049, length(vec2(side - .701, panel.y - .589)));
-			glow = white * levels.x * (.19 + 3.2 * cup) + amber * signal_on * 3.3 * blinker;
+			glow += white * levels.x * (.19 + 3.2 * cup) + amber * signal_on * 3.3 * blinker;
 		}
 	}
 	bool left = panel.x < 0.;

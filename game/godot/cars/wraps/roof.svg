@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">
+	<!-- Roof and pillars in the second colour. -->
+	<path fill="#f00" d="M370 0H1000V125H287.5Z"/>
+	<rect fill="#f00" x="420" y="350" width="580" height="450"/>
+	<rect fill="#f00" x="500" y="800" width="500" height="20"/>
+</svg>

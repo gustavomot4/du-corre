@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">
+	<!-- Three stripes that run along the side and climb at the rear wheel. -->
+	<polygon fill="#f00" points="37.5,269.8 275,260 612.5,260 762.5,185 1025,170 1025,185 775,200 625,275 275,275 37.5,275"/>
+	<rect fill="#f00" x="500" y="897.1" width="500" height="8.6"/>
+	<polygon fill="#f00" points="37.5,250.4 275,244.2 612.5,244.2 762.5,169.2 1025,154.2 1025,163.8 775,178.8 625,253.7 275,253.7 37.5,253.7"/>
+	<rect fill="#f00" x="500" y="888.1" width="500" height="5.4"/>
+	<polygon fill="#f00" points="37.5,237 275,233.7 612.5,233.7 762.5,158.8 1025,143.8 1025,148.8 775,163.8 625,238.8 275,238.8 37.5,238.8"/>
+	<rect fill="#f00" x="500" y="882.1" width="500" height="2.9"/>
+</svg>

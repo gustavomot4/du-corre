@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">
+	<!-- Skirt and blouse: the lower half in the second colour, with a pinstripe over it. -->
+	<rect fill="#f00" x="0" y="225" width="1000" height="125"/>
+	<rect fill="#f00" x="0" y="928.6" width="1000" height="71.4"/>
+	<rect fill="#f00" x="0" y="213.8" width="1000" height="4.5"/>
+	<rect fill="#f00" x="0" y="922.1" width="1000" height="2.6"/>
+</svg>

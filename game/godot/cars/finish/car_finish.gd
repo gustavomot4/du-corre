@@ -9,7 +9,10 @@ enum Turn { LEFT = -1, OFF = 0, RIGHT = 1, HAZARD = 2 }
 
 const SURFACE := preload("res://cars/finish/auto_surface.gdshader")
 const OPTICS := preload("res://cars/finish/auto_optics.gdshader")
-const FINISHES := {"pintura": 0, "vidroEscuro": 1, "vidro": 1, "trim": 2, "pneu": 3}
+const Wraps := preload("res://cars/finish/wraps.gd")
+const FINISHES := {
+	"pintura": 0, "vidroEscuro": 1, "vidro": 1, "trim": 2, "pneu": 3, "carbono": 4, "tela": 5
+}
 const LAMPS := {
 	"lanterna": 0,
 	"brake": 1,
@@ -19,12 +22,38 @@ const LAMPS := {
 	"farol": 5,
 	"cromado": 6,
 }
+## Styles of the parts, in the order the shaders count them. The first is the
+## original.
+const COATS: PackedStringArray = [
+	"", "metallic", "pearl", "candy", "flip", "satin", "matte", "brushed", "carbon", "chrome"
+]
+const FILMS: PackedStringArray = ["", "light", "dark", "limo", "mirror", "rainbow"]
+const HEADLIGHTS: PackedStringArray = ["", "black", "yellow", "xenon", "halo"]
+const TAILLIGHTS: PackedStringArray = ["", "smoked", "crystal", "led"]
+## Colour of the plastic over the headlamps, by HEADLIGHTS.
+const LENSES: Array[Color] = [
+	Color(0.764, 0.824, 0.867, 0.19),
+	Color(0.35, 0.38, 0.42, 0.24),
+	Color(1.0, 0.74, 0.12, 0.42),
+	Color(0.72, 0.84, 1.0, 0.17),
+	Color(0.6, 0.68, 0.78, 0.17),
+]
+## Colour of the light, for whoever lights the street with it.
+const BEAMS: Array[Color] = [
+	Color(1.0, 0.93, 0.82),
+	Color(1.0, 0.93, 0.82),
+	Color("ffc94a"),
+	Color("c4dcff"),
+	Color("dfeaff")
+]
 ## How much brighter the lens is on high beam.
 const HIGH_BEAM := 1.9
 # Painted details share the bodywork material.
 const ALIASES := {"pinturaDet": "pintura"}
+const RIM_COLOR := Color("c3c7cb")
 
 var _palette: Dictionary[String, Material] = {}
+var _caliper: Color
 
 
 ## Swaps the materials under `root`. Returns false when the model lacks one of
@@ -32,19 +61,72 @@ var _palette: Dictionary[String, Material] = {}
 func bind(root: Node) -> bool:
 	_palette.clear()
 	for node: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		for index in node.mesh.get_surface_count():
-			var original := node.mesh.surface_get_material(index) as StandardMaterial3D
-			if original == null:
-				continue
-			var key: String = ALIASES.get(original.resource_name, original.resource_name)
-			if not _palette.has(key):
-				_palette[key] = _material(key, original)
-			node.set_surface_override_material(index, _palette[key])
+		dress(node)
 	return _palette.has_all(["pintura", "vidroEscuro", "trim", "pneu"] + LAMPS.keys())
+
+
+## Swaps the materials of one mesh by the car's own, from their names.
+func dress(node: MeshInstance3D) -> void:
+	for index in node.mesh.get_surface_count():
+		var original := node.mesh.surface_get_material(index) as StandardMaterial3D
+		if original == null:
+			continue
+		var key: String = ALIASES.get(original.resource_name, original.resource_name)
+		if not _palette.has(key):
+			_palette[key] = _material(key, original)
+		node.set_surface_override_material(index, _palette[key])
 
 
 func material(key: String) -> Material:
 	return _palette.get(ALIASES.get(key, key))
+
+
+## The finish, the wrap, the film and the lamps of a `DcGarage.look()`.
+func wear(look: Dictionary) -> void:
+	var styles: Dictionary = look.get("styles", {})
+	var tints: Dictionary = look.get("tints", {})
+	var design: String = styles.get("wrap", "")
+	var sheet := Wraps.sheet(design) if not design.is_empty() else null
+	_tell("pintura", "coat", _place(COATS, styles, "finish"))
+	_tell("pintura", "second_color", tints.get("second", Color.WHITE))
+	_tell("pintura", "wrapped", sheet != null)
+	_tell("pintura", "wrap", sheet)
+	_tell("pintura", "number_at", Wraps.number_of(design))
+	for key: String in ["vidro", "vidroEscuro"]:
+		_tell(key, "film", 1 + _place(FILMS, styles, "film"))
+	var head := _place(HEADLIGHTS, styles, "headlights")
+	for key: String in ["farol", "lampada"]:
+		_tell(key, "style", head)
+	for key: String in ["lanterna", "brake", "lanternaBranca"]:
+		_tell(key, "style", _place(TAILLIGHTS, styles, "taillights"))
+	var lens := _palette.get("lens") as StandardMaterial3D
+	if lens != null:
+		lens.albedo_color = LENSES[head]
+	var caliper := _palette.get("caliper") as StandardMaterial3D
+	if caliper != null:
+		caliper.albedo_color = tints.get("calipers", _caliper)
+	var rim := _palette.get("aroLiga") as StandardMaterial3D
+	if rim != null and tints.has("wheels"):
+		rim.albedo_color = tints["wheels"]
+		rim.metallic = 0.5
+	elif rim != null:
+		rim.albedo_color = RIM_COLOR
+		rim.metallic = 0.79
+
+
+## Colour of the headlights with the parts of this look.
+static func beam_of(look: Dictionary) -> Color:
+	return BEAMS[_place(HEADLIGHTS, look.get("styles", {}), "headlights")]
+
+
+static func _place(order: PackedStringArray, styles: Dictionary, slot: String) -> int:
+	return maxi(order.find(styles.get(slot, "")), 0)
+
+
+func _tell(key: String, parameter: String, value: Variant) -> void:
+	var material := _palette.get(key) as ShaderMaterial
+	if material != null:
+		material.set_shader_parameter(parameter, value)
 
 
 ## `wetness` and `dirt` go from 0 to 1.
@@ -89,8 +171,8 @@ func _material(key: String, original: StandardMaterial3D) -> Material:
 		material.shader = SURFACE if FINISHES.has(key) else OPTICS
 		material.set_shader_parameter("kind", FINISHES.get(key, LAMPS.get(key)))
 		return material
-	# Lenses, mirrors and small parts keep the generator's own finish.
-	if key not in ["aroLiga", "preto", "rim", "bolt"]:
+	# Mirrors and small parts keep the generator's own finish.
+	if key not in ["aroLiga", "preto", "rim", "bolt", "lens", "caliper", "aluminio", "refletor"]:
 		return original
 	var metal := original.duplicate() as StandardMaterial3D
 	match key:
@@ -107,4 +189,12 @@ func _material(key: String, original: StandardMaterial3D) -> Material:
 			metal.roughness = 0.21
 		"bolt":
 			metal.albedo_color = Color("545962")
+		"caliper":
+			_caliper = metal.albedo_color
+		"aluminio":
+			metal.metallic = 0.92
+			metal.roughness = 0.34
+		"refletor":
+			metal.roughness = 0.18
+			metal.clearcoat_enabled = true
 	return metal
