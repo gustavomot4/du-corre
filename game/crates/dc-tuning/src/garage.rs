@@ -313,8 +313,8 @@ mod tests {
 
     #[test]
     fn each_car_is_what_people_remember() {
-        let [seta, hatch, saideira, gole] = ["seta", "hatch", "saideira", "gole"]
-            .map(|car| garage_with(car).figures().unwrap());
+        let [seta, hatch, saideira, gole] =
+            ["seta", "hatch", "saideira", "gole"].map(|car| garage_with(car).figures().unwrap());
         // The one litre is the slowest, light on its feet; the GTI, the fastest.
         assert!((62.0..78.0).contains(&seta.power_cv), "{seta:?}");
         assert!((10.0..14.0).contains(&seta.sprint_s), "{seta:?}");
