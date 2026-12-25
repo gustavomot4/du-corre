@@ -1,0 +1,13 @@
+name = "Saída lateral"
+brand = "Trovão"
+about = "Termina na frente da roda de trás, na altura do pedestre. Curto e grosso."
+price = 880
+order = 7
+mass_kg = -10.0
+mass_at = [0.3, 0.2, 0.6]
+
+[engine]
+torque = [[1000.0, 0.96], [3000.0, 1.02], [6400.0, 1.1]]
+
+[look]
+exhaust_noise = 0.85

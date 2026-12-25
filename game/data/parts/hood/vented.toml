@@ -1,0 +1,7 @@
+name = "Capô com guelra"
+brand = "Saia Justa"
+about = "Duas fileiras de fendas para o motor respirar. E para a chuva entrar."
+price = 820
+order = 2
+mass_kg = -3.0
+downforce_m2 = [0.02, 0.0]

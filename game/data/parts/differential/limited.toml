@@ -1,0 +1,6 @@
+name = "Autoblocante"
+brand = "Engrena"
+about = "A roda que agarra recebe o que a outra ia jogar fora. Sai da curva puxando."
+price = 1900
+order = 2
+diff_lock = 0.4

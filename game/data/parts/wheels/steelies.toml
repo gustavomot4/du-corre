@@ -9,4 +9,4 @@ mass_kg = 8.0
 inertia_scale = 1.18
 
 [look]
-wheels = "steel"
+style = "steel"

@@ -1,0 +1,10 @@
+name = "Ventilador aro 17"
+brand = "Asa Dura"
+about = "Raios tortos que puxam ar do freio. Tem lado certo, confira antes de sair."
+price = 3600
+order = 10
+mass_kg = -5.0
+
+[wheels]
+inertia_scale = 0.92
+half_track_m = 0.014

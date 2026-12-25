@@ -1,0 +1,7 @@
+name = "Só o osso"
+brand = "Magrela"
+about = "Gaiola, vidro de plástico e mais nada. Pesa menos que a parcela."
+price = 5200
+order = 3
+mass_kg = -140.0
+mass_at = [0.0, 0.75, 0.4]

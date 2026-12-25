@@ -1,0 +1,12 @@
+name = "Duas garrafas"
+brand = "Sopro do Capeta"
+about = "Uma para ganhar, outra para fugir de quem perdeu."
+price = 5200
+order = 3
+mass_kg = 17.0
+mass_at = [0.0, 0.55, 1.45]
+
+[nitro]
+torque_nm = 70.0
+seconds = 7.5
+refill_s = 60.0

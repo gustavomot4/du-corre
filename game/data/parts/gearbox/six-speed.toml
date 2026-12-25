@@ -1,0 +1,10 @@
+name = "Seis marchas"
+brand = "Engrena"
+about = "Uma a mais que o seu cunhado. Primeira curta, sexta de viagem."
+price = 4400
+order = 4
+adjustable = true
+
+[gearbox]
+ratios = [3.5, 2.2, 1.6, 1.24, 1.0, 0.82]
+shift_time_scale = 0.6

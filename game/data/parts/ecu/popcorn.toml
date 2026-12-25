@@ -1,0 +1,8 @@
+name = "Mapa pipoqueira"
+brand = "Santa Ifigênia"
+about = "Tira o pé e ele estoura. Não anda mais, mas ninguém dorme na rua."
+price = 690
+order = 2
+[engine]
+torque = [[1000.0, 1.0], [6400.0, 1.03]]
+backfire = 0.75

@@ -1,52 +1,103 @@
 //! One part: its sheet, and the arithmetic of putting it on a car.
 
-use dc_vehicle::VehicleSpec;
 use dc_vehicle::spec::AxleSpec;
+use dc_vehicle::{NitroSpec, TurboSpec, VehicleSpec};
 use serde::Deserialize;
 
-/// Where a part goes. The order is the one in which changes are applied and
-/// shown.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Slot {
-    Engine,
-    Intake,
-    Exhaust,
-    Gearbox,
-    Suspension,
-    Brakes,
-    Tires,
-    Wheels,
+/// Shelves of the shop, and pages of the garage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Group {
+    Mechanics,
+    Body,
+    Paint,
+    Cabin,
+}
+
+impl Group {
+    pub const ALL: [Self; 4] = [Self::Mechanics, Self::Body, Self::Paint, Self::Cabin];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Mechanics => "mechanics",
+            Self::Body => "body",
+            Self::Paint => "paint",
+            Self::Cabin => "cabin",
+        }
+    }
+}
+
+macro_rules! slots {
+    ($($name:ident, $key:literal, $group:ident;)*) => {
+        /// Where a part goes. The order is the one in which changes are applied
+        /// and shown.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        pub enum Slot { $($name,)* }
+
+        impl Slot {
+            pub const ALL: &'static [Self] = &[$(Self::$name,)*];
+
+            /// The folder of its parts and its name in a saved garage.
+            pub fn key(self) -> &'static str {
+                match self { $(Self::$name => $key,)* }
+            }
+
+            pub fn group(self) -> Group {
+                match self { $(Self::$name => Group::$group,)* }
+            }
+        }
+    };
+}
+
+slots! {
+    Engine, "engine", Mechanics;
+    Turbo, "turbo", Mechanics;
+    Nitro, "nitro", Mechanics;
+    Ecu, "ecu", Mechanics;
+    Intake, "intake", Mechanics;
+    Exhaust, "exhaust", Mechanics;
+    Gearbox, "gearbox", Mechanics;
+    Differential, "differential", Mechanics;
+    Suspension, "suspension", Mechanics;
+    Brakes, "brakes", Mechanics;
+    Tires, "tires", Mechanics;
+    Diet, "diet", Mechanics;
+    Front, "front", Body;
+    Rear, "rear", Body;
+    Skirts, "skirts", Body;
+    Flares, "flares", Body;
+    Hood, "hood", Body;
+    Wing, "wing", Body;
+    Roof, "roof", Body;
+    Wheels, "wheels", Body;
+    Headlights, "headlights", Body;
+    Taillights, "taillights", Body;
+    Film, "film", Body;
+    Neon, "neon", Body;
+    Finish, "finish", Paint;
+    Wrap, "wrap", Paint;
+    Steering, "steering", Cabin;
+    Shifter, "shifter", Cabin;
+    Seats, "seats", Cabin;
+    Trim, "trim", Cabin;
+    Gauges, "gauges", Cabin;
 }
 
 impl Slot {
-    pub const ALL: [Self; 8] = [
-        Self::Engine,
-        Self::Intake,
-        Self::Exhaust,
-        Self::Gearbox,
-        Self::Suspension,
-        Self::Brakes,
-        Self::Tires,
-        Self::Wheels,
-    ];
-
-    /// The folder of its parts and its name in a saved garage.
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::Engine => "engine",
-            Self::Intake => "intake",
-            Self::Exhaust => "exhaust",
-            Self::Gearbox => "gearbox",
-            Self::Suspension => "suspension",
-            Self::Brakes => "brakes",
-            Self::Tires => "tires",
-            Self::Wheels => "wheels",
-        }
-    }
-
     pub fn from_key(key: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|s| s.key() == key)
+        Self::ALL.iter().copied().find(|s| s.key() == key)
     }
+}
+
+/// Parts that changed shelf, old id and new one, so that a saved garage still
+/// finds them.
+const RENAMED: &[(&str, &str)] = &[("engine/backyard-turbo", "turbo/backyard")];
+
+/// The id a part has today.
+pub fn current_id(id: &str) -> &str {
+    RENAMED
+        .iter()
+        .find(|(old, _)| *old == id)
+        .map_or(id, |(_, new)| new)
 }
 
 /// What a part changes. Every number left out changes nothing, so a sheet
@@ -75,8 +126,16 @@ pub struct Part {
     /// Air resistance added or saved, m² of drag area.
     #[serde(default)]
     pub drag_area_m2: f32,
+    /// The player can set it up: see `Knob`.
+    #[serde(default)]
+    pub adjustable: bool,
     #[serde(default)]
     pub engine: EngineChange,
+    /// Replaces the turbo and the bottle, if there were any.
+    #[serde(default)]
+    pub turbo: Option<TurboSpec>,
+    #[serde(default)]
+    pub nitro: Option<NitroSpec>,
     #[serde(default)]
     pub gearbox: GearboxChange,
     #[serde(default)]
@@ -87,6 +146,12 @@ pub struct Part {
     pub brakes: BrakesChange,
     #[serde(default)]
     pub wheels: WheelsChange,
+    /// Lock of the differential of the driven axle, 0..=1. Replaces.
+    #[serde(default)]
+    pub diff_lock: Option<f32>,
+    /// Push towards the road over the front and the rear axle, m².
+    #[serde(default)]
+    pub downforce_m2: [f32; 2],
     #[serde(default)]
     pub look: Look,
 }
@@ -99,6 +164,8 @@ pub struct EngineChange {
     pub idle_rpm: f32,
     pub redline_rpm: f32,
     pub engine_brake_scale: f32,
+    /// How eagerly the exhaust pops on the overrun, 0..=1.
+    pub backfire: f32,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -133,6 +200,8 @@ pub struct SuspensionChange {
     pub front_anti_roll_scale: f32,
     pub rear_anti_roll_scale: f32,
     pub travel_scale: f32,
+    /// Lean of the wheels, front and rear.
+    pub camber_deg: [f32; 2],
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -151,13 +220,12 @@ pub struct WheelsChange {
     pub half_track_m: f32,
 }
 
-/// What the part changes on screen and to the ear. Names that the car's scene
-/// knows; empty ones leave the original.
+/// What the part changes on screen and to the ear.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Look {
-    pub wheels: String,
-    pub exhaust: String,
+    /// The name the car's scene knows it by; the name of the file if empty.
+    pub style: String,
     /// 0 is a stock exhaust, 1 a loud one.
     pub exhaust_noise: f32,
 }
@@ -169,6 +237,7 @@ impl Default for EngineChange {
             idle_rpm: 0.0,
             redline_rpm: 0.0,
             engine_brake_scale: 1.0,
+            backfire: 0.0,
         }
     }
 }
@@ -206,6 +275,7 @@ impl Default for SuspensionChange {
             front_anti_roll_scale: 1.0,
             rear_anti_roll_scale: 1.0,
             travel_scale: 1.0,
+            camber_deg: [0.0; 2],
         }
     }
 }
@@ -259,6 +329,10 @@ impl Part {
         if !part.engine.torque.windows(2).all(rising) {
             return Err(refuse("engine.torque rpm values must increase".to_owned()));
         }
+        if part.look.style.is_empty() {
+            let name = id.split('/').next_back().unwrap_or_default();
+            part.look.style = name.to_owned();
+        }
         Ok(part)
     }
 
@@ -296,6 +370,15 @@ impl Part {
         }
         spec.engine.engine_brake_nm *= e.engine_brake_scale;
         spec.engine.engine_brake_nm_per_krpm *= e.engine_brake_scale;
+        spec.engine.backfire = (spec.engine.backfire + e.backfire).min(1.0);
+        spec.turbo = self.turbo.or(spec.turbo);
+        spec.nitro = self.nitro.or(spec.nitro);
+        if let Some(lock) = self.diff_lock {
+            for axle in [&mut spec.front, &mut spec.rear] {
+                axle.diff_lock = if axle.driven { lock } else { 0.0 };
+            }
+        }
+        add_downforce(spec, self.downforce_m2);
 
         let g = &self.gearbox;
         if let Some(ratios) = &g.ratios {
@@ -320,14 +403,17 @@ impl Part {
                 &mut spec.front,
                 s.front_frequency_scale,
                 s.front_anti_roll_scale,
+                s.camber_deg[0],
             ),
             (
                 &mut spec.rear,
                 s.rear_frequency_scale,
                 s.rear_anti_roll_scale,
+                s.camber_deg[1],
             ),
         ];
-        for (axle, frequency, anti_roll) in both {
+        for (axle, frequency, anti_roll, camber) in both {
+            axle.camber_deg += camber;
             axle.ride_frequency_hz *= frequency;
             axle.anti_roll_n_per_m *= anti_roll;
             axle.damping_bump *= s.bump_scale;
@@ -347,6 +433,18 @@ impl Part {
     fn add_mass(&self, spec: &mut VehicleSpec) {
         spec.add_mass(self.mass_kg, self.mass_at.unwrap_or(spec.center_of_mass));
     }
+}
+
+/// Adds push towards the road over each axle, m² of lift area.
+pub(crate) fn add_downforce(spec: &mut VehicleSpec, [front, rear]: [f32; 2]) {
+    let a = &mut spec.assists;
+    let old = a.downforce_area_m2;
+    let total = (old + front + rear).max(0.0);
+    if total > 0.0 {
+        let on_rear = old * a.downforce_rear_share + rear;
+        a.downforce_rear_share = (on_rear / total).clamp(0.0, 1.0);
+    }
+    a.downforce_area_m2 = total;
 }
 
 /// Value of a curve of [x, y] points, flat beyond its ends.

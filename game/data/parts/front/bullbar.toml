@@ -1,0 +1,8 @@
+name = "Quebra-mato"
+brand = "Serra Acima"
+about = "Não tem mato na Paulista, mas tem motoboy, buraco e fila dupla."
+price = 460
+order = 4
+mass_kg = 24.0
+mass_at = [0.0, 0.5, -2.05]
+drag_area_m2 = 0.03

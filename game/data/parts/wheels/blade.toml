@@ -1,0 +1,10 @@
+name = "Lâmina aro 17"
+brand = "Futuro do Pretérito"
+about = "Cinco pares de facas. Parada já parece multa."
+price = 3300
+order = 9
+mass_kg = -4.0
+
+[wheels]
+inertia_scale = 0.94
+half_track_m = 0.014

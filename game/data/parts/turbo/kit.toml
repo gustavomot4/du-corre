@@ -1,0 +1,17 @@
+name = "Turbo de kit"
+brand = "Pulmão"
+about = "Pequeno e esperto. Enche antes de você se arrepender."
+price = 3400
+order = 1
+mass_kg = 16.0
+mass_at = [0.0, 0.62, -1.45]
+adjustable = true
+
+[turbo]
+torque_gain = 0.34
+spool_rpm = [1500.0, 2700.0]
+lag_s = 0.35
+peak_bar = 0.6
+
+[look]
+exhaust_noise = 0.1

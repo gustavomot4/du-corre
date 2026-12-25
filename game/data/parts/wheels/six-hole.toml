@@ -1,0 +1,10 @@
+name = "Seis furos aro 17"
+brand = "Tietê Rodas"
+about = "Lisa, pesada e invocada. Roda de quem encosta devagar."
+price = 2700
+order = 11
+mass_kg = 1.0
+
+[wheels]
+inertia_scale = 1.02
+half_track_m = 0.014

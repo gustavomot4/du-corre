@@ -1,0 +1,9 @@
+name = "Miolo forjado"
+brand = "Retífica do Nico"
+about = "Pistão e biela que aguentam desaforo. Gira onde os outros desmontam."
+price = 7400
+order = 6
+[engine]
+torque = [[1000.0, 1.02], [3500.0, 1.1], [5500.0, 1.22], [6400.0, 1.36]]
+redline_rpm = 900.0
+engine_brake_scale = 0.9

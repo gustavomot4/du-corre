@@ -1,0 +1,7 @@
+name = "Saia com tomada"
+brand = "Saia Justa"
+about = "Uma entrada de ar que não entra em lugar nenhum. Linda."
+price = 760
+order = 2
+mass_kg = 2.0
+drag_area_m2 = -0.004

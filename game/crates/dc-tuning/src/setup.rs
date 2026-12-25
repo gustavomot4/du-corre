@@ -5,22 +5,32 @@ use std::collections::BTreeMap;
 use dc_vehicle::Damage;
 use serde::{Deserialize, Serialize};
 
-use crate::part::Slot;
+use crate::knob::Knob;
+use crate::paint::{Paint, Tint};
+use crate::part::{Slot, current_id};
 
 /// Goes up when the file changes shape; older ones are brought along in
-/// `Setup::from_toml`.
-const VERSION: u32 = 1;
+/// `Setup::update`. Version 2 brought the other colours, the fine tuning and
+/// the turbo on a shelf of its own.
+const VERSION: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Setup {
     pub version: u32,
     /// Name of the car's sheet.
     pub car: String,
-    /// Id of a `Paint`.
+    /// Id of the `Paint` of the body.
     pub paint: String,
+    /// Colours of everything else, by the key of its `Tint`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tints: BTreeMap<String, String>,
     /// Part id by slot key. A slot that is not here has the original part.
     #[serde(default)]
     pub parts: BTreeMap<String, String>,
+    /// Steps by the key of its `Knob`. One that is not here is where the part
+    /// came.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tuning: BTreeMap<String, i32>,
     /// What crashes did to it since the last repair.
     #[serde(default, skip_serializing_if = "Damage::is_none")]
     pub damage: Damage,
@@ -33,7 +43,9 @@ impl Setup {
             version: VERSION,
             car: car.to_owned(),
             paint: Paint::ALL[0].id.to_owned(),
+            tints: BTreeMap::new(),
             parts: BTreeMap::new(),
+            tuning: BTreeMap::new(),
             damage: Damage::default(),
         }
     }
@@ -54,58 +66,72 @@ impl Setup {
         }
     }
 
+    /// The colour the player chose, or the one it has without a choice; `None`
+    /// is the material it came in.
+    pub fn tint(&self, tint: Tint) -> Option<&'static Paint> {
+        let body = Paint::find(&self.paint);
+        if tint == Tint::Body {
+            return Some(body);
+        }
+        self.tints
+            .get(tint.key())
+            .and_then(|id| tint.find(id))
+            .or_else(|| tint.default_for(body))
+    }
+
+    /// `None`, or a colour that does not exist, goes back to the original.
+    pub fn set_tint(&mut self, tint: Tint, id: Option<&str>) {
+        let found = id.and_then(|id| tint.find(id));
+        if tint == Tint::Body {
+            self.paint = found.unwrap_or(&Paint::ALL[0]).id.to_owned();
+        } else if let Some(paint) = found {
+            self.tints
+                .insert(tint.key().to_owned(), paint.id.to_owned());
+        } else {
+            self.tints.remove(tint.key());
+        }
+    }
+
+    pub fn step(&self, knob: Knob) -> i32 {
+        let (least, most) = knob.range();
+        self.tuning
+            .get(knob.key())
+            .map_or(0, |step| (*step).clamp(least, most))
+    }
+
+    pub fn turn(&mut self, knob: Knob, step: i32) {
+        let (least, most) = knob.range();
+        match step.clamp(least, most) {
+            0 => self.tuning.remove(knob.key()),
+            step => self.tuning.insert(knob.key().to_owned(), step),
+        };
+    }
+
+    /// Brings a file of an older game along.
+    pub fn update(&mut self) {
+        for (slot, id) in std::mem::take(&mut self.parts) {
+            let id = current_id(&id);
+            // A part that changed shelf takes its new place.
+            let shelf = id.split('/').next().unwrap_or(&slot);
+            self.parts.insert(shelf.to_owned(), id.to_owned());
+        }
+        self.version = VERSION;
+    }
+
     /// Fails on text that is not a saved garage or comes from a newer game.
     pub fn from_toml(text: &str) -> Result<Self, String> {
-        let setup: Self = toml::from_str(text).map_err(|e| e.to_string())?;
+        let mut setup: Self = toml::from_str(text).map_err(|e| e.to_string())?;
         if setup.version > VERSION {
             return Err(format!(
                 "saved by a newer version of the game ({} > {VERSION})",
                 setup.version
             ));
         }
+        setup.update();
         Ok(setup)
     }
 
     pub fn to_toml(&self) -> Result<String, String> {
         toml::to_string(self).map_err(|e| e.to_string())
-    }
-}
-
-/// A colour of the paint shop.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Paint {
-    pub id: &'static str,
-    pub name: &'static str,
-    /// sRGB, 0xRRGGBB.
-    pub hex: u32,
-}
-
-impl Paint {
-    /// The first one is the factory colour.
-    pub const ALL: [Self; 12] = [
-        Self::new("farol", "VERMELHO FAROL", 0xdf_42_25),
-        Self::new("vinho", "VINHO BIXIGA", 0x6e_1a_26),
-        Self::new("sodio", "LARANJA SÓDIO", 0xe0_7a_1c),
-        Self::new("ipe", "AMARELO IPÊ", 0xe8_b8_1e),
-        Self::new("trianon", "VERDE TRIANON", 0x1f_5a_3a),
-        Self::new("giroflex", "AZUL GIROFLEX", 0x1f_5f_d6),
-        Self::new("marginal", "AZUL MARGINAL", 0x1b_2c_4f),
-        Self::new("areia", "BEGE AREIA", 0xc4_b0_8a),
-        Self::new("garoa", "PRATA GAROA", 0xa9_b0_b8),
-        Self::new("concreto", "CINZA CONCRETO", 0x5b_5f_63),
-        Self::new("padaria", "BRANCO PADARIA", 0xe9_e6_dc),
-        Self::new("asfalto", "PRETO ASFALTO", 0x14_15_18),
-    ];
-
-    const fn new(id: &'static str, name: &'static str, hex: u32) -> Self {
-        Self { id, name, hex }
-    }
-
-    /// The factory colour if there is no such id.
-    pub fn find(id: &str) -> &'static Self {
-        Self::ALL
-            .iter()
-            .find(|p| p.id == id)
-            .unwrap_or(&Self::ALL[0])
     }
 }

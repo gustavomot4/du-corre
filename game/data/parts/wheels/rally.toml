@@ -1,0 +1,10 @@
+name = "Oito raios"
+brand = "Serra Acima"
+about = "Pintada, simples e forte. Já caiu em buraco maior que ela."
+price = 880
+order = 6
+mass_kg = -6.0
+
+[wheels]
+inertia_scale = 0.88
+half_track_m = 0.006

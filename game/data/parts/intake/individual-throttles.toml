@@ -2,7 +2,7 @@ name = "Quatro borboletas"
 brand = "Pulmão"
 about = "Uma borboleta por cilindro. Resposta de carro de pista, vazio embaixo."
 price = 2100
-order = 2
+order = 3
 mass_kg = 3.0
 mass_at = [0.0, 0.7, -1.5]
 

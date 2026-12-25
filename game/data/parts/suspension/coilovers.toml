@@ -3,6 +3,7 @@ brand = "Baixada"
 about = "Baixa, dura e colada no chão. A traseira roda junto. Cada buraco da Augusta vira notícia."
 price = 1900
 order = 3
+adjustable = true
 mass_kg = -3.0
 drag_area_m2 = -0.012
 

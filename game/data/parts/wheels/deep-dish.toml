@@ -1,0 +1,10 @@
+name = "Tala larga"
+brand = "Tietê Rodas"
+about = "Aro para dentro, borda para fora. Dá para servir feijoada."
+price = 1450
+order = 5
+mass_kg = -5.0
+
+[wheels]
+inertia_scale = 0.92
+half_track_m = 0.02

@@ -1,0 +1,8 @@
+name = "Bagageiro"
+brand = "Serra Acima"
+about = "Leva escada, prancha e o sofá da mudança do primo."
+price = 260
+order = 1
+mass_kg = 9.0
+mass_at = [0.0, 1.45, 0.6]
+drag_area_m2 = 0.03

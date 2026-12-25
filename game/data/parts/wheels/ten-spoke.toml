@@ -1,0 +1,10 @@
+name = "Dez raios aro 17"
+brand = "Futuro do Pretérito"
+about = "Raio fino, aro grande e pneu de perfil baixo. O buraco vai doer em você."
+price = 2900
+order = 8
+mass_kg = -3.0
+
+[wheels]
+inertia_scale = 0.95
+half_track_m = 0.012

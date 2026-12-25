@@ -1,0 +1,7 @@
+name = "Regime"
+brand = "Feito em casa"
+about = "Sai banco de trás, forro, tapete e o macaco. Fica a saudade do rádio."
+price = 150
+order = 1
+mass_kg = -42.0
+mass_at = [0.0, 0.55, 0.8]

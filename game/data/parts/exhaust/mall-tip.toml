@@ -7,5 +7,5 @@ mass_kg = 1.0
 mass_at = [0.0, 0.25, 1.8]
 
 [look]
-exhaust = "wide"
+style = "wide"
 exhaust_noise = 0.35

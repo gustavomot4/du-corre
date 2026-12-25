@@ -10,4 +10,4 @@ inertia_scale = 0.84
 half_track_m = 0.008
 
 [look]
-wheels = "star"
+style = "star"

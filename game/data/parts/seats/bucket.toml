@@ -1,0 +1,7 @@
+name = "Banco concha"
+brand = "Magrela"
+about = "Abraça e não solta. Sair do carro é outra modalidade."
+price = 1700
+order = 4
+mass_kg = -16.0
+mass_at = [0.0, 0.5, 0.2]

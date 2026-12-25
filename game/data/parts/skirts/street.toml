@@ -1,0 +1,6 @@
+name = "Saia lateral"
+brand = "Saia Justa"
+about = "Encosta no joelho do carro. Decente, mas já provoca."
+price = 380
+order = 1
+drag_area_m2 = -0.004

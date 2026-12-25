@@ -1,0 +1,7 @@
+name = "Capô de carbono"
+brand = "Magrela"
+about = "Pesa menos que o seguro. A trama aparece, e é para aparecer."
+price = 2600
+order = 4
+mass_kg = -11.0
+mass_at = [0.0, 0.9, -1.3]

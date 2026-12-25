@@ -1,0 +1,7 @@
+name = "Beiço de borracha"
+brand = "Saia Justa"
+about = "Raspa em tudo e não quebra em nada. O começo de toda perdição."
+price = 240
+order = 1
+drag_area_m2 = -0.006
+downforce_m2 = [0.02, 0.0]

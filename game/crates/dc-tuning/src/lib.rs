@@ -9,11 +9,15 @@
 mod catalog;
 mod figures;
 mod garage;
+mod knob;
+mod paint;
 mod part;
 mod setup;
 
 pub use catalog::Catalog;
-pub use figures::Figures;
-pub use garage::Garage;
-pub use part::{Look, Part, PartError, Slot};
-pub use setup::{Paint, Setup};
+pub use figures::{Figures, dyno, gear_speeds, torque_at};
+pub use garage::{CarLook, Garage};
+pub use knob::Knob;
+pub use paint::{Paint, Tint};
+pub use part::{Group, Look, Part, PartError, Slot, current_id};
+pub use setup::Setup;

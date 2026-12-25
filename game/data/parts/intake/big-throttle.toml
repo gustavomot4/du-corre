@@ -1,0 +1,7 @@
+name = "Borboleta grandona"
+brand = "Pulmão"
+about = "Corpo de borboleta maior. Responde antes de você terminar de pisar."
+price = 780
+order = 2
+[engine]
+torque = [[1000.0, 0.99], [3500.0, 1.04], [6400.0, 1.07]]

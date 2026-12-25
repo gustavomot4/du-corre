@@ -3,9 +3,11 @@
 //! asphalt, so a part never promises what the car will not do.
 
 use dc_vehicle::VehicleSpec;
+use dc_vehicle::boost::Booster;
 use dc_vehicle::powertrain::full_throttle_torque;
 use dc_vehicle::spec::GRAVITY;
 use dc_vehicle::tire::peak_force;
+use dc_vehicle::vehicle::camber_grip;
 
 const AIR_DENSITY: f32 = 1.2;
 const WATTS_PER_CV: f32 = 735.5;
@@ -29,6 +31,58 @@ pub struct Figures {
     /// Most the car corners at, in g, on dry and on soaked asphalt.
     pub corner_dry_g: f32,
     pub corner_wet_g: f32,
+    /// The same flat out on a long bend, with the air pushing it down.
+    pub corner_fast_g: f32,
+    /// What the bottle adds while it lasts.
+    pub nitro_cv: f32,
+}
+
+/// Speed of the long bend, m/s.
+const FAST_MPS: f32 = 160.0 / 3.6;
+/// The rating goes from 100, slower than anything on sale, to 999. Each pair is
+/// the figure that gives nothing and the one that gives everything.
+const RATED_SPRINT_S: (f32, f32) = (11.0, 4.0);
+const RATED_TOP_KMH: (f32, f32) = (165.0, 265.0);
+const RATED_CORNER_G: (f32, f32) = (1.15, 1.95);
+const RATED_STOP_M: (f32, f32) = (40.0, 24.0);
+
+/// Full-throttle torque with the turbo at the pressure it reaches at `rpm`,
+/// N·m.
+pub fn torque_at(spec: &VehicleSpec, rpm: f32) -> f32 {
+    let boost = spec.turbo.map_or(0.0, |turbo| {
+        let [from, full] = turbo.spool_rpm;
+        turbo.torque_gain * ((rpm - from) / (full - from)).clamp(0.0, 1.0)
+    });
+    full_throttle_torque(&spec.engine, rpm) * (1.0 + boost)
+}
+
+/// What a dynamometer draws: [rpm, N·m, cv] from idle to the limiter.
+pub fn dyno(spec: &VehicleSpec, points: usize) -> Vec<[f32; 3]> {
+    let (from, to) = (spec.engine.idle_rpm, spec.engine.redline_rpm - 1.0);
+    (0..points)
+        .map(|i| {
+            let rpm = from + (to - from) * i as f32 / (points.max(2) - 1) as f32;
+            let torque = torque_at(spec, rpm);
+            [rpm, torque, torque * rpm / RPM_PER_RAD_S / WATTS_PER_CV]
+        })
+        .collect()
+}
+
+/// Speed at the limiter in each gear, km/h.
+pub fn gear_speeds(spec: &VehicleSpec) -> Vec<f32> {
+    let axle = if spec.front.driven {
+        &spec.front
+    } else {
+        &spec.rear
+    };
+    spec.gearbox
+        .ratios
+        .iter()
+        .map(|ratio| {
+            let turns = spec.engine.redline_rpm / (ratio * spec.gearbox.final_drive);
+            turns / RPM_PER_RAD_S * axle.radius_m * 3.6
+        })
+        .collect()
 }
 
 impl Figures {
@@ -40,7 +94,7 @@ impl Figures {
         };
         let mut rpm = engine.idle_rpm;
         while rpm <= engine.redline_rpm {
-            let torque = full_throttle_torque(engine, rpm);
+            let torque = torque_at(spec, rpm);
             let power = torque * rpm / RPM_PER_RAD_S / WATTS_PER_CV;
             if torque > out.torque_nm {
                 (out.torque_nm, out.torque_rpm) = (torque, rpm);
@@ -52,9 +106,28 @@ impl Figures {
         }
         (out.sprint_s, out.top_kmh) = flat_out(spec);
         out.stop_m = stop_from(spec, 100.0 / 3.6);
-        out.corner_dry_g = corner(spec, 1.0);
-        out.corner_wet_g = corner(spec, SOAKED * spec.tire.wet_grip);
+        out.corner_dry_g = corner(spec, 1.0, 0.0);
+        out.corner_wet_g = corner(spec, SOAKED * spec.tire.wet_grip, 0.0);
+        out.corner_fast_g = corner(spec, 1.0, FAST_MPS);
+        out.nitro_cv = spec.nitro.map_or(0.0, |nitro| {
+            nitro.torque_nm * out.power_rpm / RPM_PER_RAD_S / WATTS_PER_CV
+        });
         out
+    }
+
+    /// One number for the whole car, 100 to 999.
+    pub fn rating(&self) -> u32 {
+        let share =
+            |value: f32, (none, all): (f32, f32)| ((value - none) / (all - none)).clamp(0.0, 1.0);
+        let sum = 0.38 * share(self.sprint_s, RATED_SPRINT_S)
+            + 0.20 * share(self.top_kmh, RATED_TOP_KMH)
+            + 0.27
+                * share(
+                    0.5 * (self.corner_dry_g + self.corner_fast_g),
+                    RATED_CORNER_G,
+                )
+            + 0.15 * share(self.stop_m, RATED_STOP_M);
+        (100.0 + 899.0 * sum).round() as u32
     }
 }
 
@@ -107,12 +180,12 @@ fn flat_out(spec: &VehicleSpec) -> (f32, f32) {
     let rpm_in = |gear: usize, speed: f32| {
         speed / radius * gears[gear] * spec.gearbox.final_drive * RPM_PER_RAD_S
     };
-    let push = |gear: usize, speed: f32| {
+    let push = |gear: usize, speed: f32, gain: f32| {
         let rpm = rpm_in(gear, speed).max(engine.launch_rpm);
         if rpm > engine.redline_rpm {
             return 0.0;
         }
-        full_throttle_torque(engine, rpm)
+        gain * full_throttle_torque(engine, rpm)
             * gears[gear]
             * spec.gearbox.final_drive
             * engine.driveline_efficiency
@@ -122,10 +195,17 @@ fn flat_out(spec: &VehicleSpec) -> (f32, f32) {
     let (mut speed, mut accel, mut gear) = (0.0_f32, 0.0_f32, 0);
     let (mut time, mut shifting) = (0.0_f32, 0.0_f32);
     let mut sprint = f32::INFINITY;
+    // The bottle is left out: it is not there on every run.
+    let mut booster = Booster::default();
     while time < 120.0 {
+        let rpm = rpm_in(gear, speed).max(engine.launch_rpm);
+        let blown = (spec.turbo.as_ref(), None);
+        let gain = booster
+            .step(blown, (1.0, rpm, shifting <= 0.0), false, STEP_S)
+            .gain;
         if gear + 1 < gears.len()
             && shifting <= 0.0
-            && (push(gear + 1, speed) > push(gear, speed)
+            && (push(gear + 1, speed, gain) > push(gear, speed, gain)
                 || rpm_in(gear, speed) > 0.99 * engine.redline_rpm)
         {
             gear += 1;
@@ -141,7 +221,7 @@ fn flat_out(spec: &VehicleSpec) -> (f32, f32) {
                 .filter(|(_, driven)| *driven)
                 .map(|(axle, _)| axle_grip(spec, axle, loads[axle], 1.0))
                 .sum();
-            push(gear, speed).min(grip)
+            push(gear, speed, gain).min(grip)
         };
         shifting -= STEP_S;
         accel = (pull - resistance(spec, speed)) / mass;
@@ -176,18 +256,36 @@ fn stop_from(spec: &VehicleSpec, from: f32) -> f32 {
 }
 
 /// The axle that lets go first sets the limit. Weight moves to the outer
-/// wheels, whose tyres then grip less per newton.
-fn corner(spec: &VehicleSpec, grip: f32) -> f32 {
+/// wheels, whose tyres then grip less per newton. The air helps at speed.
+fn corner(spec: &VehicleSpec, grip: f32, speed: f32) -> f32 {
+    let a = &spec.assists;
+    let air = 0.5 * AIR_DENSITY * a.downforce_area_m2 * speed * speed;
+    let share = [1.0 - a.downforce_rear_share, a.downforce_rear_share];
     let (front, rear) = spec.static_wheel_loads();
     let height = spec.center_of_mass[1] - spec.lowering_m;
     let mut accel = GRAVITY;
     for _ in 0..12 {
-        let limit = [(front, &spec.front), (rear, &spec.rear)].map(|(load, axle)| {
+        let axles = [(front, &spec.front, share[0]), (rear, &spec.rear, share[1])];
+        let limit = axles.map(|(load, axle, share)| {
             let shift = (load / GRAVITY) * accel * height / axle.half_track_m;
-            let side = |l: f32| peak_force(&spec.tire, l.max(0.0), load, grip * axle.grip_scale);
-            (side(load + shift) + side(load - shift)) / (2.0 * load / GRAVITY)
+            let pressed = load + 0.5 * air * share;
+            let lean = {
+                let moved = shift.min(pressed) / pressed;
+                [moved, -moved].map(|share| camber_grip(axle.camber_deg, share))
+            };
+            let side = |l: f32, gain: f32| {
+                peak_force(&spec.tire, l.max(0.0), load, gain * grip * axle.grip_scale)
+            };
+            (side(pressed + shift, lean[0]) + side(pressed - shift, lean[1]))
+                / (2.0 * load / GRAVITY)
         });
-        accel = limit[0].min(limit[1]);
+        // On a fast bend the driver can lean on the axle that still holds.
+        let first = limit[0].min(limit[1]);
+        accel = if speed > 0.0 {
+            0.5 * first + 0.25 * (limit[0] + limit[1])
+        } else {
+            first
+        };
     }
     accel / GRAVITY
 }

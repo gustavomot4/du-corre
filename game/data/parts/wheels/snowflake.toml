@@ -1,0 +1,10 @@
+name = "Floco"
+brand = "Tietê Rodas"
+about = "Muitos raios finos. Limpar, só com escova de dente e tempo livre."
+price = 1600
+order = 7
+mass_kg = -8.0
+
+[wheels]
+inertia_scale = 0.86
+half_track_m = 0.01

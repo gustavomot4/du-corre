@@ -1,0 +1,7 @@
+name = "Porta de fibra"
+brand = "Magrela"
+about = "Portas e tampa de fibra. Fecha com carinho, abre com jeitinho."
+price = 2700
+order = 2
+mass_kg = -84.0
+mass_at = [0.0, 0.7, 0.3]

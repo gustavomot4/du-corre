@@ -1,0 +1,8 @@
+name = "Difusor"
+brand = "Asa Dura"
+about = "Aletas embaixo do carro. Puxa a traseira para o chão e o olho para a traseira."
+price = 1900
+order = 3
+mass_kg = 3.0
+drag_area_m2 = -0.012
+downforce_m2 = [0.0, 0.08]

@@ -1,0 +1,10 @@
+name = "Caixote"
+brand = "Asa Dura"
+about = "Arco quadrado de carro de turismo dos anos 80. Ocupa a faixa inteira e metade da outra."
+price = 2400
+order = 3
+mass_kg = 6.0
+drag_area_m2 = 0.018
+
+[wheels]
+half_track_m = 0.032

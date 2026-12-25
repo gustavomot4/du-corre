@@ -1,0 +1,10 @@
+name = "Slick de autódromo"
+brand = "Cola"
+about = "Sem um risco na banda. No seco gruda, na garoa vira sabonete."
+price = 3100
+order = 5
+[tire]
+friction_scale = 1.3
+wet_scale = 0.5
+peak_slip_angle_deg = -1.4
+relaxation_scale = 0.8

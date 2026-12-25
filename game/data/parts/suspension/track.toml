@@ -1,0 +1,19 @@
+name = "Kit de autódromo"
+brand = "Serra Acima"
+about = "Mola dura, barra grossa e regulagem de tudo. Conforto é problema do carona."
+price = 4600
+order = 6
+mass_kg = -5.0
+drag_area_m2 = -0.014
+adjustable = true
+
+[suspension]
+lowering_m = 0.04
+front_frequency_scale = 1.5
+rear_frequency_scale = 1.62
+bump_scale = 1.3
+rebound_scale = 1.28
+front_anti_roll_scale = 1.3
+rear_anti_roll_scale = 1.8
+travel_scale = 0.85
+camber_deg = [2.0, 1.5]

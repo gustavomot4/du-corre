@@ -1,0 +1,8 @@
+name = "Autoblocante de pista"
+brand = "Engrena"
+about = "Discos de competição e pré-carga regulável. Você escolhe o quanto ele manda."
+price = 3300
+order = 3
+mass_kg = 2.0
+adjustable = true
+diff_lock = 0.6

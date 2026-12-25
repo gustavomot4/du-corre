@@ -1,0 +1,8 @@
+name = "Viseira de teto"
+brand = "Asa Dura"
+about = "Estica o teto por cima do vidro. O ar larga o carro mais tarde."
+price = 780
+order = 3
+mass_kg = 2.0
+drag_area_m2 = -0.012
+downforce_m2 = [0.0, 0.06]

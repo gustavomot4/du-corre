@@ -1,0 +1,8 @@
+name = "Farol de milha no teto"
+brand = "Clareou"
+about = "Quatro canhões olhando para a frente. O vizinho do quinto andar já reclamou."
+price = 690
+order = 3
+mass_kg = 7.0
+mass_at = [0.0, 1.45, 0.1]
+drag_area_m2 = 0.026

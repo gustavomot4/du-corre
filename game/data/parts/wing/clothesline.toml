@@ -1,0 +1,10 @@
+name = "Varal"
+brand = "Feito em casa"
+about = "Dá para secar a roupa da família. Em alta, segura o carro e a dignidade não."
+price = 900
+order = 5
+mass_kg = 9.0
+mass_at = [0.0, 1.45, 1.8]
+drag_area_m2 = 0.065
+downforce_m2 = [0.0, 0.34]
+adjustable = true

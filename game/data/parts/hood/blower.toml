@@ -1,0 +1,14 @@
+name = "Motor para fora"
+brand = "Desmanche São Jorge"
+about = "Um buraco no capô e três cornetas olhando para o céu. Ver a rua é opcional."
+price = 3200
+order = 5
+mass_kg = 8.0
+mass_at = [0.0, 0.95, -1.2]
+drag_area_m2 = 0.022
+
+[engine]
+torque = [[1000.0, 1.02], [6400.0, 1.05]]
+
+[look]
+exhaust_noise = 0.2

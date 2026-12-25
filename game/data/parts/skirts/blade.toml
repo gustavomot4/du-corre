@@ -1,0 +1,8 @@
+name = "Lâmina lateral"
+brand = "Asa Dura"
+about = "Prancha chata entre as rodas. Fecha o chão e corta canela."
+price = 1300
+order = 3
+mass_kg = 2.0
+drag_area_m2 = -0.012
+downforce_m2 = [0.02, 0.02]

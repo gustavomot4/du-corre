@@ -1,0 +1,7 @@
+name = "Alavanca curta"
+brand = "Engrena"
+about = "Curso pela metade. A mão mal sai do lugar."
+price = 420
+order = 3
+[gearbox]
+shift_time_scale = 0.85

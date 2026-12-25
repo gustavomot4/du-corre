@@ -1,0 +1,10 @@
+name = "Raiada"
+brand = "Brilho Certo"
+about = "Cem raios cromados e uma porca no meio. Nasceu para andar a dez por hora."
+price = 2400
+order = 12
+mass_kg = 6.0
+
+[wheels]
+inertia_scale = 1.1
+half_track_m = 0.004

@@ -1,0 +1,10 @@
+name = "Asa de pista"
+brand = "Asa Dura"
+about = "Carbono, dois pés de alumínio e ângulo regulável. Empurra a traseira para o chão."
+price = 2800
+order = 4
+mass_kg = 4.0
+mass_at = [0.0, 1.2, 1.8]
+drag_area_m2 = 0.035
+downforce_m2 = [0.0, 0.3]
+adjustable = true

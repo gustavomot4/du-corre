@@ -1,0 +1,7 @@
+name = "Manete de pista"
+brand = "Engrena"
+about = "Alavanca alta, perto do volante. Puxa e já era."
+price = 890
+order = 4
+[gearbox]
+shift_time_scale = 0.75

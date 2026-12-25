@@ -1,0 +1,8 @@
+name = "Para-choque bocão"
+brand = "Saia Justa"
+about = "Boca aberta no meio e duas nas pontas. Engole ar, mosca e cone."
+price = 980
+order = 2
+mass_kg = 2.0
+drag_area_m2 = -0.004
+downforce_m2 = [0.03, 0.0]

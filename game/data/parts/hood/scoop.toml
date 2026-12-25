@@ -1,0 +1,9 @@
+name = "Bocão no capô"
+brand = "Pulmão"
+about = "Tomada de ar para a frente, do tamanho da sua vontade."
+price = 1150
+order = 3
+drag_area_m2 = 0.006
+
+[engine]
+torque = [[1000.0, 1.0], [6400.0, 1.015]]

@@ -1,0 +1,7 @@
+name = "Chip de barraquinha"
+brand = "Santa Ifigênia"
+about = "O moço jurou que são trinta cavalos. São quatro, mas o moço era simpático."
+price = 280
+order = 1
+[engine]
+torque = [[1000.0, 1.03], [6400.0, 1.045]]

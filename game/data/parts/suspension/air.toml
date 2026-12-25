@@ -1,0 +1,16 @@
+name = "Suspensão a ar"
+brand = "Baixada"
+about = "Aperta o botão, ela deita. No farol da Augusta ninguém olha para outra coisa."
+price = 3900
+order = 5
+mass_kg = 14.0
+adjustable = true
+
+[suspension]
+lowering_m = 0.05
+front_frequency_scale = 1.08
+rear_frequency_scale = 1.1
+bump_scale = 1.1
+rebound_scale = 1.05
+travel_scale = 0.9
+camber_deg = [1.0, 1.5]

@@ -1,0 +1,8 @@
+name = "Pastilha de competição"
+brand = "Para-Tudo"
+about = "Chia feito gato no telhado e segura desde a primeira pisada."
+price = 420
+order = 1
+[brakes]
+front_scale = 1.35
+rear_scale = 1.25

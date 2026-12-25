@@ -2,7 +2,7 @@ name = "Discos ventilados"
 brand = "Para-Tudo"
 about = "Freia mais curto sem mudar o equilíbrio."
 price = 540
-order = 1
+order = 2
 
 [brakes]
 front_scale = 1.16

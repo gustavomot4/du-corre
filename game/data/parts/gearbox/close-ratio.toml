@@ -3,6 +3,7 @@ brand = "Engrena"
 about = "Marchas próximas e engate seco. O giro quase não cai na troca."
 price = 3200
 order = 3
+adjustable = true
 
 [gearbox]
 ratios = [3.05, 2.05, 1.55, 1.24, 1.02]

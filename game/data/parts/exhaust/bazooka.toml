@@ -1,0 +1,13 @@
+name = "Bazuca"
+brand = "Trovão"
+about = "Um cano só, do tamanho de um copo de meio litro. Mira em quem está atrás."
+price = 540
+order = 4
+mass_kg = -3.0
+mass_at = [0.0, 0.25, 1.5]
+
+[engine]
+torque = [[1000.0, 0.98], [3000.0, 1.02], [6400.0, 1.07]]
+
+[look]
+exhaust_noise = 0.75

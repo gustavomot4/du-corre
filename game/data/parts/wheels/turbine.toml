@@ -10,4 +10,4 @@ drag_area_m2 = -0.022
 inertia_scale = 0.92
 
 [look]
-wheels = "turbine"
+style = "turbine"

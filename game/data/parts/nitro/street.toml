@@ -1,0 +1,12 @@
+name = "Nitro de rua"
+brand = "Sopro do Capeta"
+about = "A garrafa mora no porta-malas e o botão mora no volante. O resto é com Deus."
+price = 2600
+order = 2
+mass_kg = 9.0
+mass_at = [0.0, 0.55, 1.45]
+
+[nitro]
+torque_nm = 55.0
+seconds = 4.0
+refill_s = 45.0

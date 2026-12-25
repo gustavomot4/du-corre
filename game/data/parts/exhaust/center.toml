@@ -1,0 +1,13 @@
+name = "Dupla no meio"
+brand = "Trovão"
+about = "Duas bocas coladas bem no centro. Elegante, até você acelerar."
+price = 1150
+order = 6
+mass_kg = -2.0
+mass_at = [0.0, 0.25, 1.5]
+
+[engine]
+torque = [[1000.0, 1.0], [3000.0, 1.03], [6400.0, 1.06]]
+
+[look]
+exhaust_noise = 0.4

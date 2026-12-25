@@ -1,0 +1,10 @@
+name = "Alargador rebitado"
+brand = "Asa Dura"
+about = "Rebite aparente e roda para fora. Entrou de lado, a culpa é da aba."
+price = 1500
+order = 2
+mass_kg = 3.0
+drag_area_m2 = 0.012
+
+[wheels]
+half_track_m = 0.022

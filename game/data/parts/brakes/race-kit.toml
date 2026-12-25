@@ -2,7 +2,8 @@ name = "Pinças de corrida"
 brand = "Para-Tudo"
 about = "Quatro pistões na frente. Quem decide a distância agora é o pneu."
 price = 2300
-order = 2
+order = 3
+adjustable = true
 mass_kg = -4.0
 
 [brakes]

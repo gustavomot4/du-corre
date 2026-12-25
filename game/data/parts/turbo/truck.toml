@@ -1,0 +1,17 @@
+name = "Turbina de caminhão"
+brand = "Desmanche São Jorge"
+about = "Saiu de um bitrem. Demora, avisa com um apito e depois empurra o quarteirão."
+price = 7800
+order = 3
+mass_kg = 31.0
+mass_at = [0.0, 0.62, -1.45]
+adjustable = true
+
+[turbo]
+torque_gain = 1.15
+spool_rpm = [3000.0, 4700.0]
+lag_s = 1.25
+peak_bar = 1.9
+
+[look]
+exhaust_noise = 0.35

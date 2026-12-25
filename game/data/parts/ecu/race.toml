@@ -1,0 +1,9 @@
+name = "Injeção programável"
+brand = "Giga Byte de Ouro"
+about = "Notebook no banco do carona, corte mais alto e acerto feito de madrugada."
+price = 2900
+order = 3
+[engine]
+torque = [[1000.0, 1.02], [3500.0, 1.06], [6400.0, 1.1]]
+redline_rpm = 350.0
+backfire = 1.0
