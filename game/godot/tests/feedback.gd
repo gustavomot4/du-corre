@@ -1,7 +1,8 @@
 # Headless check of what the tyres leave behind:
 #   godot --headless --path godot --fixed-fps 120 --script res://tests/feedback.gd
 # Cruising must leave nothing; a handbrake slide must smoke and mark dry
-# asphalt, throw spray on a wet road and dust on grass, and sound like it.
+# asphalt, throw spray on a wet road and dust on grass, and sound like it. A
+# hard stop is heard even though no wheel locks.
 extends SceneTree
 
 const SPEED_KMH := 60.0
@@ -50,6 +51,14 @@ func _initialize() -> void:
 	await _steps(12)
 	_expect(_hear("horn") < 0.02, "the horn got stuck")
 
+	await _on(DRY)
+	var stop := await _stop()
+	_expect(stop["squeal"] > 0.05, "a hard stop is silent: %s" % stop)
+	_expect(stop["abs"] > 0.1, "the ABS is silent: %s" % stop)
+	_expect(stop["brake"] > 0.05, "the pads are silent: %s" % stop)
+	_expect(stop["lock"] < 0.02, "the wheels locked under ABS: %s" % stop)
+
+	await _on(DRY)
 	var dry := await _slide()
 	_expect(_hear("squeal") > 0.15, "no squeal in a dry slide")
 	_expect(dry["smoke"] > 0.5, "no smoke in a dry slide: %s" % dry)
@@ -58,12 +67,13 @@ func _initialize() -> void:
 
 	await _on(WET)
 	var wet := await _slide()
-	_expect(_hear("scrub") > 0.1 and _hear("squeal") < 0.01, "a wet slide should only scrub")
+	_expect(_hear("hiss") > 0.1 and _hear("squeal") < 0.01, "a wet slide should only hiss")
 	_expect(wet["spray"] > 0.5, "no spray in a wet slide: %s" % wet)
 	_expect(wet["smoke"] == 0.0, "a wet road smoked: %s" % wet)
 
 	await _on(GRASS)
 	var grass := await _slide()
+	_expect(_hear("scrub") > 0.1 and _hear("squeal") < 0.01, "a slide on grass should scrub")
 	_expect(grass["dust"] > 0.3, "no dust on grass: %s" % grass)
 	_expect(grass["smoke"] == 0.0, "grass smoked: %s" % grass)
 
@@ -97,6 +107,19 @@ func _slide() -> Dictionary:
 		await physics_frame
 		for kind: String in top:
 			top[kind] = maxf(top[kind], _level(kind))
+	return top
+
+
+# Highest level of each voice while braking as hard as it goes, down to a stop.
+func _stop() -> Dictionary:
+	var top := {"squeal": 0.0, "lock": 0.0, "abs": 0.0, "brake": 0.0}
+	_car.call("set_controls", 0.0, 1.0, 0.0, 0.0)
+	for i in 240:
+		await physics_frame
+		if _car.linear_velocity.length() < 0.5:
+			break
+		for voice: String in top:
+			top[voice] = maxf(top[voice], _hear(voice))
 	return top
 
 

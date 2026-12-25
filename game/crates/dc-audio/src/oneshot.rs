@@ -60,6 +60,40 @@ pub fn shift_clunk(seed: u32) -> Vec<i16> {
     finish_shot(&samples, 0.6)
 }
 
+/// The driveline taking the engine's pull back after a gear change: mounts,
+/// shafts and joints wind up all at once, and something loose answers.
+pub fn driveline_shove(seed: u32) -> Vec<i16> {
+    let mut rng = Rng::new(seed, 43);
+    let mut modes: Vec<Mode> = [
+        (52.0, 0.060, 1.0),
+        (79.0, 0.045, 0.8),
+        (136.0, 0.026, 0.45),
+        (318.0, 0.012, 0.22),
+    ]
+    .into_iter()
+    .map(|(freq_hz, fall_s, level)| Mode {
+        at_s: 0.0,
+        freq_hz: freq_hz * (1.0 + 0.05 * rng.signed()),
+        fall_s,
+        level,
+    })
+    .collect();
+    for _ in 0..3 {
+        modes.push(Mode {
+            at_s: 0.02 + 0.07 * rng.unit(),
+            freq_hz: 900.0 + 900.0 * rng.unit(),
+            fall_s: 0.004,
+            level: 0.10 * (0.4 + 0.6 * rng.unit()),
+        });
+    }
+    let mut dull = OnePole::new(2_200.0);
+    let mut cut = Biquad::highpass(34.0, 0.7);
+    let samples: Vec<f32> = (0..(0.24 * RATE) as usize)
+        .map(|index| cut.run(dull.run((1.4 * strike(&modes, index as f32 / RATE)).tanh())))
+        .collect();
+    finish_shot(&samples, 0.6)
+}
+
 /// The body hitting something: a heavy thud, sheet metal that rings for an
 /// instant, the crunch of it folding and a few loose bits settling.
 pub fn impact(seed: u32) -> Vec<i16> {

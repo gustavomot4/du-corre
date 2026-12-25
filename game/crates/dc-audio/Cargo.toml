@@ -10,3 +10,10 @@ publish = false
 
 [lints]
 workspace = true
+
+# The scenes example drives the real cars, so that what it renders is what the
+# game would ask for.
+[dev-dependencies]
+dc-core.workspace = true
+dc-tuning.workspace = true
+dc-vehicle.workspace = true

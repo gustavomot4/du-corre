@@ -119,4 +119,6 @@ rear_plate = { low = [-0.25, 0.39, 1.76], high = [0.25, 0.58, 1.81] }
 [sound]
 depth = -0.75
 ticks = 2.6
+growl = 0.22
+intake = 0.7
 seed = 3

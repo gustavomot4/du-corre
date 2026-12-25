@@ -5,8 +5,8 @@
 //! the wheel nodes. Jolt keeps collisions and the rigid body; the car's
 //! behaviour lives in Rust (docs/arquitetura.md, "Física do carro").
 
-use dc_audio::EngineVoice;
-use dc_core::frame::Vec3;
+use dc_audio::{EngineVoice, Moment, Tread};
+use dc_core::frame::{FORWARD, RIGHT, Vec3};
 use dc_police::Chaser;
 use dc_vehicle::{
     Autopilot, AutopilotTuning, Controls, Damage, Driver, DriverView, Handicap, Hit, Route,
@@ -20,7 +20,6 @@ use godot::classes::{
 use godot::prelude::*;
 
 use crate::blow::{MOST_CONTACTS, blows_since};
-use crate::car_sound::SoundState;
 use crate::garage::DcGarage;
 use crate::input;
 
@@ -143,6 +142,8 @@ pub struct DcCar {
     calipers: [Option<Gd<Node3D>>; WHEEL_COUNT],
     contact_shadow: Option<Gd<Node3D>>,
     tyres: [TyreTrace; WHEEL_COUNT],
+    /// The same tyres as the ear needs them.
+    treads: [Tread; WHEEL_COUNT],
     /// Engine and exhaust to synthesise. Kept apart from the vehicle so that
     /// trying a part on does not restart the sound.
     voice: Option<EngineVoice>,
@@ -832,20 +833,27 @@ impl DcCar {
 
 impl DcCar {
     /// What the car's sound needs each frame. `None` before the spec loads.
-    pub fn sound_state(&self) -> Option<SoundState> {
+    pub fn sound_state(&self) -> Option<Moment> {
         let vehicle = self.vehicle.as_ref()?;
         let telemetry = vehicle.telemetry();
-        Some(SoundState {
+        let spec = vehicle.spec();
+        Some(Moment {
             rpm: telemetry.rpm,
-            idle_rpm: vehicle.spec().engine.idle_rpm,
-            redline_rpm: vehicle.spec().engine.redline_rpm,
+            idle_rpm: spec.engine.idle_rpm,
+            redline_rpm: spec.engine.redline_rpm,
             throttle: telemetry.pedals_throttle,
+            brake: telemetry.pedals_brake,
+            abs: if vehicle.assists_enabled() {
+                spec.assists.abs
+            } else {
+                0.0
+            },
             gear: telemetry.gear,
             shifting: telemetry.shifting,
             speed_mps: telemetry.forward_speed,
             bump: self.feel.bump,
             crash: self.feel.crash,
-            tyres: self.tyres,
+            treads: self.treads,
             horn: self.honking,
             boost: telemetry.boost,
             nitro: telemetry.nitro,
@@ -1156,6 +1164,7 @@ impl DcCar {
         let Some(vehicle) = self.vehicle.as_mut() else {
             return;
         };
+        let turned = vehicle.wheel_poses().map(|pose| pose.spin_rad);
         let output = match vehicle.step(controls, body_velocity, &contacts, dt_s) {
             Ok(output) => output,
             Err(error) => {
@@ -1171,6 +1180,26 @@ impl DcCar {
         {
             tyre.slide_mps = pose.slide_mps;
             tyre.load = pose.load / wheel.static_load.max(1.0);
+        }
+        for (index, tread) in self.treads.iter_mut().enumerate() {
+            let (pose, tyre) = (vehicle.wheel_poses()[index], tyres[index]);
+            let velocity = contacts[index].velocity;
+            *tread = Tread {
+                touching: tyre.touching,
+                slide_mps: tyre.slide_mps,
+                load: tyre.load,
+                wet: tyre.wet,
+                loose: tyre.loose,
+                rough: tyre.rough,
+                ..Tread::default()
+            };
+            tread.follow(
+                pose.spin_rad - turned[index],
+                vehicle.wheel_setups()[index].radius,
+                velocity.dot(FORWARD.rotated_y(pose.steer_rad)),
+                velocity.dot(RIGHT.rotated_y(pose.steer_rad)),
+                dt_s,
+            );
         }
         self.tyres = tyres;
         let (pop, hiss) = (vehicle.telemetry().pop, vehicle.telemetry().hiss);
@@ -1241,6 +1270,9 @@ fn voice_of(spec: &VehicleSpec, exhaust: f32) -> EngineVoice {
         character: exhaust,
         depth: spec.sound.depth,
         ticks: spec.sound.ticks,
+        growl: spec.sound.growl,
+        intake: spec.sound.intake,
+        crackle: spec.engine.backfire,
         seed: spec.sound.seed,
     }
 }

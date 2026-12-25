@@ -20,18 +20,13 @@ fn main() -> io::Result<()> {
 
     let start = Instant::now();
     let voice = EngineVoice {
-        idle_rpm: 850.0,
-        redline_rpm: 6_400.0,
-        cylinders: 4,
-        character: 0.35,
-        depth: 0.0,
-        ticks: 1.0,
         seed: 3,
+        ..EngineVoice::default()
     };
     let layers = dc_audio::engine_layers(&voice);
     let engine_ms = start.elapsed().as_secs_f32() * 1e3;
     let loops = [
-        ("squeal", dc_audio::tyre_squeal(1)),
+        ("squeal", dc_audio::tyre_howl(1)),
         ("scrub", dc_audio::tyre_scrub(1)),
         ("road", dc_audio::road_roll(1)),
         ("cobble", dc_audio::cobble_roll(1)),

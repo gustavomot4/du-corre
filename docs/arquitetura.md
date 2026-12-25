@@ -119,7 +119,8 @@ Como está na fase 1: o raio de cada roda sai do topo do curso da suspensão; a 
 - A trilha são gravações do dono, fora do Git (D-094). [songs.toml](../game/data/music/songs.toml) diz o momento de cada uma, e o [preparo](../tools/music/README.md) corta, fecha o loop, iguala o volume e grava os `.ogg` e a lista que o jogo lê. Sem eles, o jogo roda sem música. A exceção é o violão dos músicos de rua, que a crate `dc-music` toca a partir de texto (D-096).
 - O nó `Soundtrack` mora acima das cenas, por isso a música atravessa a troca delas. Cada cena só diz qual é o momento (abertura, menu, garagem, rua, racha, chefe, fuga, derrota), e o mais forte escolhe a música. A rua vira dia ou noite conforme a hora da cidade.
 - Dois canais de som, `World` e `Music`, têm volumes separados nos ajustes. Tudo o que é da rua e do carro toca no `World`.
-- Pneu, piso e vento vêm do que cada roda informa (`TyreTrace`): quanto a borracha raspa, a carga, a água, a terra e a aspereza. A fumaça e as marcas leem os mesmos números, então imagem e som nunca discordam.
+- As regras de volume e tom são uma conta pura na `dc-audio` (`performance.rs`). O jogo e as [cenas de prova](../game/crates/dc-audio/examples/scenes/main.rs), que gravam WAV com a física de verdade, usam a mesma (D-116).
+- Pneu, piso e vento vêm do que cada roda informa (`TyreTrace`, e `Tread` para o ouvido): quanto a borracha raspa, a carga, a água, a terra e a aspereza. A fumaça e as marcas leem os mesmos números, então imagem e som nunca discordam.
 
 ## Interior do carro
 

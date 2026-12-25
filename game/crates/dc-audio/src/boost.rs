@@ -4,6 +4,7 @@
 use std::f32::consts::TAU;
 
 use crate::dsp::{Biquad, OnePole, finish_loop, finish_shot, render_ring};
+use crate::exhaust::{Exhaust, Plumbing};
 use crate::noise::Rng;
 use crate::{Loop, RATE};
 
@@ -47,42 +48,63 @@ pub fn nitro_rush(seed: u32) -> Loop {
 }
 
 /// The valve letting the pressure go when the driver lifts: a burst of air that
-/// falls in pitch and flutters as it closes.
+/// falls in pitch, and chops as the wheel stalls against what is left of it.
 pub fn blow_off(seed: u32) -> Vec<i16> {
     let mut rng = Rng::new(seed, 62);
-    let mut high = Biquad::bandpass(3_600.0, 0.9);
-    let mut low = Biquad::bandpass(1_500.0, 0.8);
-    let mut dull = OnePole::new(6_500.0);
-    let samples: Vec<f32> = (0..(0.42 * RATE) as usize)
+    let mut high = Biquad::bandpass(3_900.0, 0.8);
+    let mut low = Biquad::bandpass(1_350.0, 0.9);
+    let mut dull = OnePole::new(7_000.0);
+    let mut chop = 0.0_f32;
+    let samples: Vec<f32> = (0..(0.55 * RATE) as usize)
         .map(|index| {
             let time_s = index as f32 / RATE;
-            let rise = 1.0 - (-time_s / 0.004).exp();
-            let flutter = 1.0 - 0.35 * (time_s / 0.2).min(1.0) * (TAU * 27.0 * time_s).sin().abs();
-            let level = rise * (-time_s / 0.095).exp() * flutter;
-            let falling = (time_s / 0.16).min(1.0);
+            let rise = 1.0 - (-time_s / 0.003).exp();
+            // The chopping slows down as the pressure goes.
+            chop += TAU * (31.0 - 22.0 * time_s) / RATE;
+            let deep = 0.75 * (time_s / 0.10).min(1.0);
+            let flutter = 1.0 - deep * (0.5 - 0.5 * chop.cos()).powf(1.5);
+            let level = rise * (-time_s / 0.125).exp() * flutter;
+            let falling = (time_s / 0.20).min(1.0);
             let noise = rng.signed();
-            let hiss = (1.0 - falling) * high.run(noise) + (0.5 + falling) * low.run(noise);
+            let hiss = (1.0 - falling) * high.run(noise) + (0.45 + falling) * low.run(noise);
             dull.run(level * hiss)
         })
         .collect();
     finish_shot(&samples, 0.5)
 }
 
-/// Fuel burning in the pipe: a dry crack with a short boom behind it.
-pub fn exhaust_pop(seed: u32) -> Vec<i16> {
+/// Fuel burning in the pipe. It is heard through what is left of the exhaust:
+/// `loud` 0 is a thud behind a stock muffler, 1 a crack in an open pipe.
+pub fn exhaust_pop(seed: u32, loud: f32) -> Vec<i16> {
+    let loud = loud.clamp(0.0, 1.0);
     let mut rng = Rng::new(seed, 63);
-    let mut crack = Biquad::bandpass(1_150.0, 0.6);
-    let mut boom = Biquad::lowpass(210.0, 1.1);
-    let mut dull = OnePole::new(4_200.0);
+    let mut pipes = Exhaust::new(&Plumbing {
+        size: 1.0 + 0.12 * rng.signed(),
+        open: loud,
+    });
+    let mut flame = Biquad::bandpass(1_300.0 + 500.0 * rng.unit(), 0.5);
+    let mut boom = Biquad::lowpass(170.0, 1.1);
+    let mut dull = OnePole::new(2_600.0 + 3_600.0 * loud);
     let mut cut = Biquad::highpass(48.0, 0.7);
-    let samples: Vec<f32> = (0..(0.2 * RATE) as usize)
+    // Often what is left of the fuel burns a moment later.
+    let second_s = 0.016 + 0.024 * rng.unit();
+    let second = 0.55 * rng.unit();
+    let bang = |since: f32| {
+        if since < 0.0 {
+            return 0.0;
+        }
+        let rise = 1.0 - (-since / 0.000_12).exp();
+        rise * ((-since / 0.001_1).exp() - 0.22 * (-since / 0.004_5).exp())
+    };
+    let samples: Vec<f32> = (0..(0.26 * RATE) as usize)
         .map(|index| {
             let time_s = index as f32 / RATE;
-            let rise = 1.0 - (-time_s / 0.000_5).exp();
-            let burst = rng.signed() * rise * (-time_s / 0.011).exp();
-            let push = rise * (-time_s / 0.022).exp() * (TAU * 92.0 * time_s).cos();
-            let sum = 2.6 * crack.run(burst) + 1.5 * boom.run(push);
-            cut.run(dull.run((1.6 * sum).tanh()))
+            let blast = bang(time_s) + second * bang(time_s - second_s);
+            let wave = pipes.run(0.0, blast);
+            let burning = (-time_s / (0.007 + 0.009 * loud)).exp();
+            let noise = flame.run(rng.signed() * burning * (1.0 - (-time_s / 0.000_6).exp()));
+            let sum = 2.2 * wave + (0.5 + 1.3 * loud) * noise + 1.6 * boom.run(blast);
+            cut.run(dull.run((1.7 * sum).tanh()))
         })
         .collect();
     finish_shot(&samples, 0.65)
@@ -98,7 +120,7 @@ mod tests {
 
     #[test]
     fn the_shots_start_at_once_and_die_away() {
-        for shot in [blow_off(3), exhaust_pop(3)] {
+        for shot in [blow_off(3), exhaust_pop(3, 0.3), exhaust_pop(4, 1.0)] {
             let sixth = shot.len() / 6;
             let (head, tail) = (&shot[..2 * sixth], &shot[5 * sixth..]);
             assert!(power(head) > 30.0 * power(tail));
@@ -120,7 +142,7 @@ mod tests {
     #[test]
     fn the_same_seed_gives_the_same_sound() {
         assert_eq!(turbo_whistle(7), turbo_whistle(7));
-        assert_eq!(exhaust_pop(7), exhaust_pop(7));
+        assert_eq!(exhaust_pop(7, 0.5), exhaust_pop(7, 0.5));
         assert_ne!(blow_off(7), blow_off(8));
     }
 }

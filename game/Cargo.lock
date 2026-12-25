@@ -5,6 +5,11 @@ version = 4
 [[package]]
 name = "dc-audio"
 version = "0.1.0"
+dependencies = [
+ "dc-core",
+ "dc-tuning",
+ "dc-vehicle",
+]
 
 [[package]]
 name = "dc-bridge"

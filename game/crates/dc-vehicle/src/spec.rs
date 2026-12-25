@@ -68,6 +68,10 @@ pub struct SoundSpec {
     pub depth: f32,
     /// How much the valves are heard; 1 is usual.
     pub ticks: f32,
+    /// How unlike each other the cylinders are: 0 purrs, 1 growls and limps.
+    pub growl: f32,
+    /// How much it is heard breathing in; 1 is usual.
+    pub intake: f32,
     /// No two engines are quite alike.
     pub seed: u32,
 }
@@ -78,6 +82,8 @@ impl Default for SoundSpec {
             cylinders: 4,
             depth: 0.0,
             ticks: 1.0,
+            growl: 0.4,
+            intake: 1.0,
             seed: 0,
         }
     }
