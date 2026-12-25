@@ -3,18 +3,10 @@
 // colunas e para-brisa podem ser mais finos aqui do que por fora.
 // road.cjs chama build() com a casca da cabine e as peças de fora já prontas.
 
-const lerp = (a, b, t) => a + (b - a) * t
-const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
-const smooth = t => { t = clamp(t); return t * t * (3 - 2 * t) }
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k]
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-const unit = a => scale(a, 1 / (Math.hypot(...a) || 1))
-const range = (n, f) => Array.from({ length: n }, (_, i) => f(i))
-const span = (n, a, b) => range(n + 1, i => lerp(a, b, i / n))
-const deg = a => a * Math.PI / 180
+const {
+  lerp, clamp, smooth, add, sub, scale, dot, cross, unit, range, span, deg, Soup, roundedBox, lathe, tube, bend, turnX, frame, tiltX, facing,
+} = require("./shapes.cjs")
+const cockpit = require("./cockpit.cjs")
 
 // Pontos que o jogo também usa saem no GLB como nós.
 const DRIVER_X = -.36
@@ -29,137 +21,6 @@ const SIDE_MIRROR = [.868, .997, -.562]
 // Um pouco para dentro do vidro, na altura da base.
 const WIPERS = { L: [-.5, .7], R: [.1, .56] }
 
-/* ---------- malha ---------- */
-class Soup {
-  constructor() { this.triangles = [] }
-  tri(a, b, c) { this.triangles.push([a, b, c]) }
-  quad(a, b, c, d) { this.tri(a, b, c); this.tri(a, c, d) }
-  // Linhas de pontos ligadas entre si; `around` fecha cada linha.
-  grid(rows, around = false, keep = () => true) {
-    for (let i = 0; i + 1 < rows.length; i++) {
-      const n = rows[i].length
-      for (let j = 0; j < (around ? n : n - 1); j++) {
-        const k = (j + 1) % n
-        if (keep(i, j)) this.quad(rows[i][j], rows[i][k], rows[i + 1][k], rows[i + 1][j])
-      }
-    }
-  }
-  fan(ring) {
-    const middle = scale(ring.reduce(add), 1 / ring.length)
-    ring.forEach((p, i) => this.tri(middle, p, ring[(i + 1) % ring.length]))
-  }
-  place(f) { this.triangles = this.triangles.map(t => t.map(f)); return this }
-  join(other) { for (const t of other.triangles) this.triangles.push(t); return this }
-
-  // Suaviza entre faces quase no mesmo plano e mantém as quinas vivas.
-  bake(crease = 42) {
-    const limit = Math.cos(deg(crease))
-    const key = p => p.map(v => Math.round(v * 2e4)).join()
-    const faces = [], around = new Map()
-    for (const t of this.triangles) {
-      const normal = cross(sub(t[1], t[0]), sub(t[2], t[0]))
-      if (Math.hypot(...normal) < 1e-9) continue
-      faces.push({ t, normal, flat: unit(normal) })
-      for (const p of t) {
-        const k = key(p)
-        if (!around.has(k)) around.set(k, [])
-        around.get(k).push(faces.length - 1)
-      }
-    }
-    const positions = [], normals = [], indices = [], seen = new Map()
-    for (const { t, flat } of faces) {
-      for (const p of t) {
-        let sum = [0, 0, 0]
-        for (const other of around.get(key(p))) {
-          if (dot(faces[other].flat, flat) > limit) sum = add(sum, faces[other].normal)
-        }
-        const n = unit(sum), id = key(p) + "|" + n.map(v => Math.round(v * 200)).join()
-        if (!seen.has(id)) {
-          seen.set(id, positions.length / 3)
-          positions.push(...p)
-          normals.push(...n)
-        }
-        indices.push(seen.get(id))
-      }
-    }
-    const Index = positions.length / 3 < 65535 ? Uint16Array : Uint32Array
-    return {
-      positions: new Float32Array(positions), normals: new Float32Array(normals), indices: new Index(indices),
-    }
-  }
-}
-
-/* ---------- formas ---------- */
-function roundedBox([w, h, d], r = .006, steps = 2) {
-  const soup = new Soup(), half = [w / 2, h / 2, d / 2]
-  r = Math.min(r, ...half.map(v => v * .98))
-  const cuts = half.map(v => [...span(steps, -v, r - v), ...span(steps, v - r, v)])
-  const pull = p => {
-    const core = p.map((v, i) => clamp(v, r - half[i], half[i] - r))
-    return add(core, scale(unit(sub(p, core)), r))
-  }
-  for (let axis = 0; axis < 3; axis++) for (const side of [-1, 1]) {
-    const a = (axis + 1) % 3, b = (axis + 2) % 3
-    soup.grid(cuts[a].map(u => (side > 0 ? cuts[b] : [...cuts[b]].reverse()).map(v => {
-      const p = [0, 0, 0]
-      p[axis] = side * half[axis]; p[a] = u; p[b] = v
-      return pull(p)
-    })))
-  }
-  return soup
-}
-// Perfil [raio, z] girado em torno de Z.
-function lathe(profile, segments = 24) {
-  const soup = new Soup()
-  soup.grid(profile.map(([r, z]) => range(segments, i => {
-    const a = i / segments * Math.PI * 2
-    return [r * Math.cos(a), r * Math.sin(a), z]
-  })), true)
-  return soup
-}
-function tube(path, radius, segments = 10, closed = false) {
-  const soup = new Soup(), n = path.length
-  const rows = path.map((p, i) => {
-    const before = path[closed ? (i + n - 1) % n : Math.max(i - 1, 0)]
-    const after = path[closed ? (i + 1) % n : Math.min(i + 1, n - 1)]
-    const along = unit(sub(after, before))
-    const u = unit(cross(along, Math.abs(along[2]) < .9 ? [0, 0, 1] : [0, 1, 0])), v = cross(along, u)
-    const r = typeof radius === "function" ? radius(i / (n - 1)) : radius
-    return range(segments, j => {
-      const a = j / segments * Math.PI * 2
-      return add(p, add(scale(u, r * Math.cos(a)), scale(v, r * Math.sin(a))))
-    })
-  })
-  if (closed) rows.push(rows[0])
-  soup.grid(rows, true)
-  if (!closed) { soup.fan(rows[0]); soup.fan([...rows[n - 1]].reverse()) }
-  return soup
-}
-// Linha quebrada com os cantos arredondados.
-function bend(points, radius, steps = 4) {
-  const out = [points[0]]
-  for (let i = 1; i + 1 < points.length; i++) {
-    const [p, c, q] = [points[i - 1], points[i], points[i + 1]]
-    const far = (a) => Math.hypot(...a.map((v, k) => v - c[k]))
-    const k = Math.min(radius, far(p) * .48, far(q) * .48)
-    const a = c.map((v, j) => lerp(v, p[j], k / far(p))), b = c.map((v, j) => lerp(v, q[j], k / far(q)))
-    for (const t of span(steps, 0, 1)) out.push(c.map((v, j) => (1 - t) ** 2 * a[j] + 2 * t * (1 - t) * v + t * t * b[j]))
-  }
-  out.push(points[points.length - 1])
-  return out
-}
-const turnX = angle => {
-  const c = Math.cos(deg(angle)), s = Math.sin(deg(angle))
-  return ([x, y, z]) => [x, y * c - z * s, y * s + z * c]
-}
-const frame = (at, tilt) => { const turn = turnX(tilt); return p => add(at, turn(p)) }
-const tiltX = angle => [Math.sin(deg(angle) / 2), 0, 0, Math.cos(deg(angle) / 2)]
-// Quatérnio que leva Z a `normal`, com X na horizontal.
-function facing(normal) {
-  const z = unit(normal), x = unit(cross([0, 1, 0], z)), y = cross(z, x)
-  const w = Math.sqrt(Math.max(0, 1 + x[0] + y[1] + z[2])) / 2
-  return [(y[2] - z[1]) / (4 * w), (z[0] - x[2]) / (4 * w), (x[1] - y[0]) / (4 * w), w]
-}
 // Vetor normal do espelho para quem está em EYE enxergar na direção `seen`.
 const sideSight = side => [side * .13, -.05, 1]
 const INNER_SIGHT = [0, -.035, 1.73]
@@ -343,7 +204,7 @@ function doors(surface, out) {
       out.panel.grid(rows.map(r => r.slice(split - 1)))
       // Tecido no meio da porta, com o mesmo padrão do banco.
       const [a, b] = [from + .16, Math.min(to - .07, 1.02)]
-      out.fabric.join(roundedBox([.012, .17, b - a], .005).place(p => flip(add(p, [.692, .645, (a + b) / 2]))))
+      out.insert.join(roundedBox([.012, .17, b - a], .005).place(p => flip(add(p, [.692, .645, (a + b) / 2]))))
       // Apoio de braço com puxador, maçaneta e manivela do vidro.
       const arm = (a + b) / 2 + .02
       out.dash.join(roundedBox([.07, .042, .34], .017, 3).place(([x, y, z]) => flip([.668 + x, .585 + y + .012 * Math.cos(z * 9), arm + z])))
@@ -406,6 +267,8 @@ function seats(out) {
     for (const s of [-.055, .055]) out.chrome.join(tube([[s, .045, .6], [s, .045, .7]], .006, 8).place(lean))
     out.black.join(roundedBox([.42, .1, .46], .02).place(p => add(p, [x, .335, .04])))
   }
+}
+function rearSeat(out) {
   cushion(out, 1.24, .46, .13, .012, 5, ([u, y, z]) => [u, .38 + y + .03 * (1 - z / .46), .74 + z])
   const back = p => add(turnX(-66)(p), [0, .43, 1.17])
   cushion(out, 1.24, .56, .09, .012, 7, back)
@@ -485,10 +348,11 @@ function outside(parts, out) {
 
 /* ---------- montagem ---------- */
 const MATERIALS = {
-  dash: "#363a40", panel: "#575b62", lining: "#a19e96", trim: "#292b2f", fabric: "#434750", vinyl: "#36383d",
+  dash: "#363a40", panel: "#575b62", lining: "#a19e96", trim: "#292b2f", fabric: "#434750", insert: "#434750", vinyl: "#36383d",
   carpet: "#1f2023", rubber: "#17181a", black: "#131416", gloss: "#101114", chrome: "#c9ccd1", leather: "#1a1b1d",
   strap: "#1e1f22", mark: "#e8ecf2", alert: "#c22019", ribbon: "#2f62c9", mirror: "#0a0c0f",
   pintura: "#a3141c", trimOutside: "#1c1d1f", glassFront: "#ffffff", glassSide: "#ffffff", glassRear: "#ffffff",
+  ...cockpit.MATERIALS,
 }
 
 function build(surface, windows, roadParts) {
@@ -508,7 +372,7 @@ function build(surface, windows, roadParts) {
     dashboard(out)
     stack(out)
     doors(surface, out)
-    seats(out)
+    rearSeat(out)
     // Corpo do retrovisor interno, com a haste colada no vidro, e luz de teto.
     const housing = plane(INNER_MIRROR, mirrorNormal(INNER_MIRROR, INNER_SIGHT))
     out.black.join(roundedBox([.236, .068, .03], .014, 3).place(([x, y, z]) => housing([x, y, z - .0165])))
@@ -516,11 +380,13 @@ function build(surface, windows, roadParts) {
     out.panel.join(roundedBox([.13, .02, .07], .008).place(p => add(p, [0, 1.412, .42])))
     out.mark.join(roundedBox([.08, .008, .045], .003).place(p => add(p, [0, 1.401, .42])))
   })
+  group("Seats", seats)
   group("Outside", out => outside(roadParts, out))
   group("SteeringWheel", steeringWheel, WHEEL.at, tiltX(WHEEL.tilt))
   group("GearLever", gearLever, GEAR)
   group("Handbrake", handbrake, HANDBRAKE)
   group("Ribbon", ribbon, add(INNER_MIRROR, [0, -.028, -.022]))
+  cockpit.fit(group, { WHEEL, GEAR, cushion })
   group("Cluster", null, CLUSTER.at, tiltX(CLUSTER.tilt))
   group("Radio", null, frame(STACK.at, STACK.tilt)([0, .0785, .0108]), tiltX(STACK.tilt))
   group("DriverEye", null, EYE)

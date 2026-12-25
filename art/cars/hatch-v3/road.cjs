@@ -3,6 +3,7 @@ const fs = require("node:fs")
 const path = require("node:path")
 const hatch = require("./hatch.js")
 const cabin = require("./cabin.cjs")
+const kit = require("./kit.cjs")
 
 const pivots = {
   Body: [0, 0, 0],
@@ -20,6 +21,8 @@ const lamps = {
   pisca: "Indicator",
 }
 function group(material, points) {
+  // A ponteira sai quando o jogador troca o escape.
+  if (material === "cromado" && points.every(([x, y]) => x < -1.7 && y < .33)) return "cromado_Pipe"
   if (!lamps[material]) return material
   const side = Math.abs(points[0][2]) < .25 ? "Center" : points[0][2] < 0 ? "L" : "R"
   return material + "_" + lamps[material] + side
@@ -91,8 +94,13 @@ function write(name, content, count) {
   fs.writeFileSync(path.join(folder, name), glb)
   console.log(`${name}: ${content.parts.length} meshes, ${count} triangles, ${glb.length} bytes`)
 }
+const count = content => content.parts.reduce((sum, p) => sum + p.indices.length / 3, 0)
 write("hatch-road.glb", model, triangles)
 
 // O interior, para a câmera de dentro.
 const interior = cabin.build(...inside, model.parts)
-write("hatch-cabin.glb", interior, interior.parts.reduce((sum, p) => sum + p.indices.length / 3, 0))
+write("hatch-cabin.glb", interior, count(interior))
+
+// As peças de lataria da oficina, medidas sobre a carroceria pronta.
+const extras = kit.build(model.parts)
+write("hatch-kit.glb", extras, count(extras))
