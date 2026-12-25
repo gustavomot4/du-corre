@@ -17,7 +17,7 @@ Uma linha por decisão. Para mudar uma decisão, adicione uma nova que substitui
 | D-011 | 2026-12-20 | Sem andar a pé | Quase dobraria o projeto, sem ganho para os pilares | ativa |
 | D-012 | 2026-12-20 | Um jogador; multiplayer só num futuro distante | Simplicidade; núcleo serializável deixa a porta aberta | ativa |
 | D-013 | 2026-12-20 | Física simcade; sensação de direção dos jogos de mundo aberto em 3ª pessoa como referência | Gosto do usuário | ativa |
-| D-014 | 2026-12-20 | Marcas e modelos fictícios inspirados em carros brasileiros de 1980 a 2010 | Marcas reais exigem licença | ativa |
+| D-014 | 2026-12-20 | Marcas e modelos fictícios inspirados em carros brasileiros de 1980 a 2010 | Marcas reais exigem licença | ativa (a época mudou na D-106) |
 | D-015 | 2026-12-20 | Dano visual e mecânico | Alimenta o ciclo de consertar e preparar | ativa |
 | D-016 | 2026-12-20 | Dia e noite, garoa e chuva afetando a aderência | Pilar "o mundo reage" | ativa |
 | D-017 | 2026-12-20 | Câmeras 3ª pessoa e capô; interior dos carros logo em seguida | O usuário quer o interior sem demora | ativa |
@@ -109,6 +109,8 @@ Uma linha por decisão. Para mudar uma decisão, adicione uma nova que substitui
 | D-103 | 2026-12-25 | **O carro tem uma nota de 100 a 999 e uma classe de D a S.** A nota sai do 0 a 100, da velocidade máxima, da curva e da freada calculados sobre a ficha montada. Peça visual sem efeito não muda a nota | O jogador precisa de um número só para comparar duas montagens. Usa a mesma conta da tela, então não mente | ativa |
 | D-104 | 2026-12-25 | **As peças de fora e de dentro são malhas próprias, desenhadas pelo mesmo gerador do carro.** O [kit.cjs](../art/cars/hatch-v3/kit.cjs) e o [cockpit.cjs](../art/cars/hatch-v3/cockpit.cjs) partem dos contornos do Hatch 03. O jogo carrega tudo de uma vez e mostra só o que está no carro. Os adesivos são SVG em texto | Peça que nasce do contorno do carro encaixa sem ajuste à mão e amassa junto com a lataria. Carro novo ganha as suas pelo mesmo caminho | ativa |
 | D-105 | 2026-12-25 | **Gente, carro do trânsito e árvore têm duas versões que saem das mesmas medidas: a fina, para quem está perto da câmera, e a simples para o resto.** O limite é de 20 m para pessoas e 22 m para carros. As árvores trocam por camadas aos 35 e aos 100 m. O desenho de roupa, vidro, farol e placa fica no shader e vale para as duas | Dá para ter rosto, dedos e motorista no volante sem pagar por isso na rua inteira. Como as medidas são as mesmas, a troca quase não se nota | ativa |
+| D-106 | 2026-12-25 | **A lista de carros está em [carros.md](carros.md#a-lista-de-carros), e a primeira leva é Gol quadrado, Saveiro quadrada, Chevette, Opala e a Spin da polícia.** A referência vai dos anos 1960 até hoje, sempre na versão mais famosa. No jogo cada um ganha marca e nome inventados | Escolha do dono em conversa (D-070). Os quatro de garagem dirigem de jeitos diferentes, e a Saveiro divide a frente com o Gol | ativa |
+| D-107 | 2026-12-25 | **Os populares são jogáveis:** Celta, Palio, Uno, 206, Gol bolinha e os outros carros fracos da lista entram na garagem, e não só no trânsito | Pedido do dono: são o primeiro carro de muito paulista, e muita gente vai querer jogar com eles | ativa |
 
 ## Em aberto
 

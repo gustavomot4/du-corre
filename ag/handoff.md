@@ -13,6 +13,7 @@
 
 ## Última sessão
 
+- **Dono e Claude · Lista de carros, 25/12.** A primeira leva é Gol quadrado, Saveiro quadrada, Chevette, Opala e a Spin da polícia, e os populares são jogáveis (D-106 e D-107). A [lista](../docs/carros.md#a-lista-de-carros) diz o que ainda está em aberto. Nenhum modelo foi começado.
 - **Claude · Árvores, pessoas e carros do trânsito, 25/12 (madrugada).** Era o que tinha ficado de fora do pedido de gráficos mais realistas. Nenhum modelo de carro novo entrou (D-070).
   - **Duas versões das mesmas medidas (D-105):** quem está perto da câmera ganha o corpo fino.
   - **Árvores:** folhas desenhadas por código na crate `dc-surfaces` (`leaves.rs`), copas cheias e ipês em flor. O tronco e os galhos saem de [tree_maker.gd](../game/godot/world/tree_maker.gd).

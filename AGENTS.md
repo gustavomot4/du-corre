@@ -4,7 +4,7 @@ Instruções para qualquer agente de IA (Claude, Codex, Cursor, Copilot...) que 
 
 ## O projeto em uma frase
 
-Jogo original de carros em mundo aberto, ambientado em São Paulo, com carros de marcas fictícias inspiradas nos carros brasileiros de 1980 a 2010, modificáveis peça a peça. Feito em **Godot 4 + Rust**, para Windows, Linux e macOS, 100% gratuito e escrito por LLMs. O nome do jogo é **Du Corre** (D-027); a mensagem e a voz estão em [MARCA.md](art/brand/MARCA.md), e a identidade visual (direção Vão, D-029) em [DESIGN.md](art/brand/DESIGN.md) e [manual.html](art/brand/manual.html).
+Jogo original de carros em mundo aberto, ambientado em São Paulo, com carros de marcas fictícias inspiradas nos carros que marcaram as ruas do Brasil, dos anos 1960 até hoje (D-106), modificáveis peça a peça. Feito em **Godot 4 + Rust**, para Windows, Linux e macOS, 100% gratuito e escrito por LLMs. O nome do jogo é **Du Corre** (D-027); a mensagem e a voz estão em [MARCA.md](art/brand/MARCA.md), e a identidade visual (direção Vão, D-029) em [DESIGN.md](art/brand/DESIGN.md) e [manual.html](art/brand/manual.html).
 
 ## Antes de qualquer tarefa
 

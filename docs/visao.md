@@ -4,7 +4,7 @@
 
 ## A ideia
 
-Um jogo original de mundo aberto em São Paulo em que você é piloto e mecânico. Começa com um carro velho, conserta e prepara o carro com as próprias mãos, ganha dinheiro com entregas e corridas, legais e ilegais, e vai subindo de carro e de reputação. A cidade é real no traçado (OpenStreetMap), e os carros são de marcas fictícias com a cara dos carros brasileiros de 1980 a 2010.
+Um jogo original de mundo aberto em São Paulo em que você é piloto e mecânico. Começa com um carro velho, conserta e prepara o carro com as próprias mãos, ganha dinheiro com entregas e corridas, legais e ilegais, e vai subindo de carro e de reputação. A cidade é real no traçado (OpenStreetMap), e os carros são de marcas fictícias com a cara dos carros que marcaram as ruas do Brasil, dos anos 1960 até hoje.
 
 ## Pilares
 
