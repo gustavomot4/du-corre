@@ -5,7 +5,7 @@ const path = require("node:path")
 const { clamp, smooth, lerp, add, sub, scale, unit, range, span, Soup, roundedBox, lathe, tube } = require("../hatch-v3/shapes.cjs")
 const { Skin, Mesh, curve, folded, rounded, welded, around, dense, flow, corners, rails, arc, flipped } = require("./skin.cjs")
 const { inside, apart } = require("./weave.cjs")
-const { Car, sheet, lining, well, wheels, stamped, emblem, ring, tyre, brake, barrel, bowl, wiper, plate, mirror } = require("./details.cjs")
+const { Car, sheet, lining, well, wheels, stamped, emblem, ring, tyre, brake, barrel, nested, bowl, wiper, plate, mirror } = require("./details.cjs")
 
 const WHEELS = sheet("seta")
 const AXLES = [WHEELS.front, WHEELS.rear], HUB = WHEELS.front.r
@@ -216,14 +216,15 @@ skin.panel(car.mesh("preto"), { from: "top", outline: grate, gap: .003, bevel: .
 
 /* ---------- faróis e lanternas ---------- */
 const lamp = [...lampTop, ...lampBrow.slice(1), ...lampOuter.slice(1), ...back2(lampFoot).slice(1), ...back2(lampInner).slice(1, -1)]
-car.pair("cromado", mesh => skin.panel(mesh, { from: nose, outline: lamp, gap: .008, bevel: 0, sink: .045, depth: -.042, step: .05 }))
+car.pair("cromado", mesh => skin.panel(mesh, { from: nose, outline: lamp, gap: .008, bevel: 0, sink: .104, depth: -.101, step: .05 }))
 car.pair("lens", mesh => skin.panel(mesh, { from: nose, outline: lamp, gap: .005, bevel: .002, depth: .006, sink: .001 }))
 // Borracha em volta da lente: sem ela, o farol some numa lataria prata.
 const lampMiddle = scale(lamp.reduce(add), 1 / lamp.length)
 car.pair("preto", mesh => skin.moulding(mesh, lamp, [[-.006, .003], [.0008, .003], [.0008, .0088], [-.006, .0088]], { closed: true, up: p => add(lampMiddle, scale(p, -1)) }))
 const amber = onNose([[.668, .738], [.714, .744], [.742, .70], [.752, .640], [.678, .634], [.668, .738]]).slice(0, -1)
 car.pair("pisca", mesh => skin.panel(mesh, { from: nose, outline: amber, gap: .002, bevel: 0, depth: .03, sink: .012 }))
-for (const s of [1, -1]) bowl(car, s, { at: [.528, .672, -1.772], way: [.25, .06, -1], size: [.068, .039], deep: .05, square: 3 })
+const eye = nested(skin, nose, { at: [.528, .672, -1.772], way: [.25, .06, -1], size: [.068, .039], deep: .05, square: 3 })
+for (const s of [1, -1]) bowl(car, s, eye)
 
 // Lanterna em gota: vermelho em cima, âmbar no meio, ré embaixo.
 const lensBack = back2(lensOuter)
@@ -258,7 +259,7 @@ const ARROW = [[0, .62], [.52, -.5], [0, -.2], [-.52, -.5]]
 const badge = (at, tilt, end, r) => {
   const c = Math.cos(tilt), s = Math.sin(tilt), { metal, dark } = emblem(ARROW, r)
   const place = ([x, y, z]) => [at[0] + x * end, at[1] + y * c + z * s, at[2] + end * (z * c - y * s)]
-  car.put("cromado", metal.place(place)); car.put("serigrafia", dark.place(place))
+  car.put("friso", metal.place(place)); car.put("serigrafia", dark.place(place))
 }
 badge([0, .668, face(.668) - .001], .25, -1, .043)
 badge([0, .842, back(.842) + .013], .40, 1, .034)
@@ -306,7 +307,7 @@ wheels(car, (put, r) => {
 
 /* ---------- escuro por trás ---------- */
 const wells = AXLES.map(w => ({ z: w.z, y: HUB, r: ARCH, deep: .48, low: .2 }))
-lining(car, skin, { from: -1.90, to: 1.74, floor: .235, inset: .03, wells })
+lining(car, skin, { from: -1.90, to: 1.74, floor: .235, inset: .03, wells, open: [{ from: nose, outline: lamp }] })
 for (const w of wells) well(car, skin, w)
 
 car.tell({

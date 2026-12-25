@@ -90,7 +90,9 @@ function around({ end, straight, pivot, turn = .35, dive = 0 }) {
     if (ahead <= 0) return [side * (straight + quarter - ahead), y - dive * far]
     return [side * (straight + turn * Math.atan2(far, ahead)), y - dive * Math.hypot(far, ahead)]
   }
-  return { ray, flat, way: q => ray(q).way }
+  // De frente para o carro o X cresce para a esquerda de quem olha: a folha sai
+  // espelhada, e quem recorta precisa saber para onde é dentro.
+  return { ray, flat, way: q => ray(q).way, mirrored: end < 0 }
 }
 const VIEWS = {
   side: view([-1, 0, 0]), top: view([0, -1, 0]), front: view([0, 0, 1]), rear: view([0, 0, -1]),
@@ -235,6 +237,21 @@ function untangle(ring, frames, name) {
   return [ring, frames]
 }
 
+// Recorte que encosta na borda, ou borda que cruza a si mesma, não tem malha
+// possível: melhor parar e dizer onde.
+function apartRings(rings, name) {
+  const sides = rings.flatMap((ring, r) => ring.map((a, i) => [a, ring[(i + 1) % ring.length], r, i, ring.length]))
+  const turn = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+  for (let i = 0; i < sides.length; i++) for (let j = i + 1; j < sides.length; j++) {
+    const [a, b, r, m, n] = sides[i], [c, d, s, k] = sides[j]
+    if (r === s && (k - m <= 1 || k - m === n - 1)) continue
+    if (Math.max(a[0], b[0]) < Math.min(c[0], d[0]) || Math.max(c[0], d[0]) < Math.min(a[0], b[0])) continue
+    if (Math.max(a[1], b[1]) < Math.min(c[1], d[1]) || Math.max(c[1], d[1]) < Math.min(a[1], b[1])) continue
+    if (turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0)
+      throw Error(`${name}: ring ${r} meets ring ${s} at ${a.map(v => v.toFixed(3))}`)
+  }
+}
+
 /* ---------- chapa ---------- */
 class Skin {
   constructor(f) { this.f = (x, y, z) => f(Math.abs(x), y, z) }
@@ -304,7 +321,7 @@ class Skin {
     const rings = [outline, ...holes].map((path, r) => {
       const ring = clean(path)
       // Fora anda num sentido e furo no outro: a chapa fica sempre à esquerda.
-      return area(ring.map(flat)) > 0 === (r === 0) ? ring : ring.reverse()
+      return area(ring.map(flat)) > 0 === (r === 0) !== Boolean(seenFrom.mirrored) ? ring : ring.reverse()
     })
     const frames = rings.map(ring => {
       const n = ring.map(p => {
@@ -325,6 +342,7 @@ class Skin {
       frames[r] = own
       return points
     })
+    apartRings(inner, `Panel at ${outline[0].map(v => v.toFixed(2))}`)
     const seen = new Map()
     const look = q => {
       const key = q[0] + "," + q[1]
@@ -440,5 +458,5 @@ function sweep(mesh, rows, { closed = false, caps = true, round = false } = {}) 
 }
 
 module.exports = {
-  Skin, Mesh, curve, folded, table, rounded, welded, view, around, VIEWS, dense, flow, corners, rails, arc, flipped, length, sweep,
+  Skin, Mesh, eye, curve, folded, table, rounded, welded, view, around, VIEWS, dense, flow, corners, rails, arc, flipped, length, sweep,
 }

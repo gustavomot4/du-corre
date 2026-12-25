@@ -11,8 +11,8 @@ const {
 const stock = require("../hatch-v3/cabin.cjs")
 const cockpit = require("../hatch-v3/cockpit.cjs")
 const { toGLB } = require("../hatch-v3/hatch.js")
-const { Mesh } = require("./skin.cjs")
-const { emblem, loose: soupOf } = require("./details.cjs")
+const { Mesh, corners, dense } = require("./skin.cjs")
+const { emblem, stamped, loose: soupOf } = require("./details.cjs")
 
 const mirrored = soup => {
   const other = new Soup()
@@ -82,6 +82,14 @@ function roundVent(out, place, r) {
   }
   out.panel.join(turned(lathe([[.0075, .002], [.007, .009], [0, .010]], 16)))
 }
+// Saída de ar retangular de cantos redondos, com aletas deitadas.
+function boxVent(out, place, [w, h], slats = 5) {
+  const turned = soup => soup.place(place)
+  out.gloss.join(turned(roundedBox([w + .010, h + .010, .014], h * .24, 3)))
+  out.black.join(turned(roundedBox([w, h, .016], h * .22, 3)))
+  for (const y of span(slats - 1, -h * .36, h * .36)) out.panel.join(turned(roundedBox([w * .95, .0024, .012], .001, 1).place(p => add(turnX(18)(p), [0, y, .006]))))
+  out.panel.join(turned(roundedBox([.022, .006, .010], .002, 1).place(p => add(p, [0, 0, .013]))))
+}
 const knob = (r, high) => lathe([[0, high], [r * .78, high], [r * .89, high - .004], [r, .006], [r * 1.1, .005]], 26)
 
 /* ---------- portas ---------- */
@@ -100,8 +108,9 @@ function doors(wall, { belt, cards, post, floor }, out) {
     const rows = span(26, from, to).map(card), split = Math.round(rows[0].length * .56)
     half.dash.grid(rows.map(r => r.slice(0, split)))
     half.panel.grid(rows.map(r => r.slice(split - 1)))
-    // Tecido no meio, com o mesmo padrão do banco.
+    // Tecido no meio, com o mesmo padrão do banco. Pedaço curto fica liso.
     const [a, b] = [from + .16, Math.min(to - .07, 1.0)], arm = (a + b) / 2 + .02, high = belt(arm) - .1
+    if (b - a < .15) continue
     half.insert.join(roundedBox([.012, .17, b - a], .005).place(p => add(p, [.692, high - .155, (a + b) / 2])))
     const rest = kind === "door" ? .34 : .30
     half.dash.join(roundedBox([.07, .042, rest], .017, 3).place(([x, y, z]) => [.668 + x, high - .215 + y + .012 * Math.cos(z * 9), arm + z]))
@@ -149,8 +158,10 @@ function tunnel(out, { gear, from, to, wide = .2 }) {
 }
 
 /* ---------- bancos ---------- */
-// `headrest` é "pad", o encosto cheio, ou "frame", o vazado dos esportivos.
-function seats(out, { x, drop = 0, bolster = [.035, .05], headrest = "pad", width = .5 }) {
+// `headrest` é "pad", o encosto cheio, ou "frame", o vazado dos esportivos. `drop` e
+// `slide` descem e andam o banco inteiro.
+function seats(into, { x, drop = 0, slide = 0, bolster = [.035, .05], headrest = "pad", width = .5 }) {
+  const out = Object.fromEntries(Object.keys(into).map(k => [k, new Soup()]))
   for (const side of [x, -x]) {
     stock.cushion(out, width, .5, .13, bolster[0], 5, ([u, y, z]) => [side + u, .4 + drop + y + .035 * (1 - z / .5), -.2 + z])
     const lean = p => add(turnX(-72)(p), [side, .46 + drop, .235])
@@ -164,21 +175,23 @@ function seats(out, { x, drop = 0, bolster = [.035, .05], headrest = "pad", widt
     for (const s of [-.055, .055]) out.chrome.join(tube([[s, .045, .6], [s, .045, .7]], .006, 8).place(lean))
     out.black.join(roundedBox([.42, .1 + Math.min(drop, 0), .46], .02).place(p => add(p, [side, .335 + drop / 2, .04])))
   }
+  for (const key in out) into[key].join(slide ? out[key].place(p => add(p, [0, 0, slide])) : out[key])
 }
 function rearSeat(out, wall, { z, drop = 0, width = 1.24, shelf }) {
   stock.cushion(out, width, .46, .13, .012, 5, ([u, y, v]) => [u, .38 + drop + y + .03 * (1 - v / .46), z + v])
   const back = p => add(turnX(-66)(p), [0, .43 + drop, z + .43])
   stock.cushion(out, width, .56, .09, .012, 7, back)
   // Bagagito de lado a lado, e o forro escuro entre ele e o assoalho.
-  const [y, from, to] = shelf, half = at => wall(y, at) - .012
+  const [y, from, to, lift = .07] = shelf, half = at => wall(y, at) - .012
   const across = (at, h = 0) => [-1, 0, 1].map(s => [s * half(at), y + h, at])
-  out.panel.grid([across(from, -.022), ...span(12, from, to).map(at => across(at)), across(to, .07)])
+  out.panel.grid([across(from, -.022), ...span(12, from, to).map(at => across(at)), across(to, lift)])
   const deep = z + .70
   out.carpet.grid([.24, y].map(h => [-.76, 0, .76].map(x => [x, h, deep])))
 }
 
 /* ---------- o que se vê de fora ---------- */
 // Capô recortado das peças prontas da pista, e retrovisores com a concha aberta.
+// `hood` é [até que z, acima de que altura, até que z vão as peças pretas].
 function outside(parts, { hood, mirror }, out) {
   for (const part of parts) {
     if (!["pintura", "preto"].includes(part.material) || part.name.includes("Wheel")) continue
@@ -186,7 +199,7 @@ function outside(parts, { hood, mirror }, out) {
     for (let i = 0; i < I.length; i += 3) {
       const t = [0, 1, 2].map(k => [0, 1, 2].map(axis => P[I[i + k] * 3 + axis]))
       const [, y, z] = scale(t.reduce(add), 1 / 3)
-      if (z < hood[0] && y > hood[1]) out[part.material === "pintura" ? "pintura" : "trimOutside"].tri(...t)
+      if (z < (part.material === "preto" ? hood[2] ?? hood[0] : hood[0]) && y > hood[1]) out[part.material === "pintura" ? "pintura" : "trimOutside"].tri(...t)
     }
   }
   const { at: [mx, my, mz], size: [w, h], root, material, round } = mirror
@@ -202,7 +215,8 @@ function outside(parts, { hood, mirror }, out) {
 /* ---------- volantes ---------- */
 const circle = (n, r, z = 0) => range(n, i => [r * Math.cos(i / n * Math.PI * 2), r * Math.sin(i / n * Math.PI * 2), z])
 // Aro de espuma com raios largos e almofada no meio. `buttons` põe a buzina em
-// quatro botões redondos, um na raiz de cada raio.
+// quatro botões redondos, um na raiz de cada raio. `pad` é [largura, altura] ou o
+// contorno dela, em [x, y, raio do canto].
 function wheelWith({ radius, spokes, wide, pad, buttons, figure }) {
   return out => {
     out.leather.join(tube(circle(64, radius), .0155, 14, true))
@@ -219,7 +233,9 @@ function wheelWith({ radius, spokes, wide, pad, buttons, figure }) {
       }
     }
     const [w, h] = pad
-    out.panel.join(roundedBox([w, h, .05], .02, 4).place(([x, y, z]) => [x * (1 + y * 1.4), y - .006, z - .026 + .006 * Math.cos(x * 16)]))
+    out.panel.join(Array.isArray(w)
+      ? soupOf(stamped({ outline: dense(corners(pad, .02, 8), .008, true), rise: (x, y) => .003 - 1.6 * x * x - 1.2 * y * y, depth: .05, step: .02, bevel: .006 }))
+      : roundedBox([w, h, .05], .02, 4).place(([x, y, z]) => [x * (1 + y * 1.4), y - .006, z - .026 + .006 * Math.cos(x * 16)]))
     const { metal, dark } = emblem(figure, .019), lift = p => add(p, [0, 0, .003])
     out.chrome.join(metal.place(lift)); out.gloss.join(dark.place(lift))
   }
@@ -270,7 +286,7 @@ function save(id, skin, plan, parts, folder) {
   group("GearLever", stock.gearLever, gear)
   group("Handbrake", stock.handbrake, handbrake)
   group("Ribbon", stock.ribbon, add(inner, [0, -.028, -.022]))
-  cockpit.fit(group, { WHEEL: wheel, GEAR: gear, cushion: stock.cushion, drop: plan.seats.drop, spots: { eye, ...plan.spots } })
+  cockpit.fit(group, { WHEEL: wheel, GEAR: gear, cushion: stock.cushion, drop: plan.seats.drop, slide: plan.seats.slide, spots: { eye, ...plan.spots } })
   group("Cluster", null, cluster.at, tiltX(cluster.tilt))
   group("Radio", null, radio.at, tiltX(radio.tilt))
   group("DriverEye", null, eye)
@@ -313,4 +329,4 @@ function windows(skin, { front, side, rear, screen, wipers }) {
   }
 }
 
-module.exports = { save, windows, fascia, binnacle, roundVent, knob, tunnel, both, soupOf }
+module.exports = { save, windows, fascia, binnacle, roundVent, boxVent, knob, tunnel, both, soupOf }

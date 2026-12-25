@@ -9,7 +9,7 @@ const {
 } = require("./shapes.cjs")
 
 const MATERIALS = {
-  pintura: "#a3141c", preto: "#141517", carbono: "#1b1c1f", tela: "#08090a", cromado: "#d9dcdf",
+  pintura: "#a3141c", preto: "#141517", carbono: "#1b1c1f", tela: "#08090a", cromado: "#d9dcdf", friso: "#d9dcdf",
   aluminio: "#aeb4ba", lampada: "#f4f6f8", refletor: "#8d1118",
 }
 // Rodas em ±1,245 m, com a borda da caixa a este raio. No alto, a pista levanta
@@ -38,7 +38,8 @@ const HATCH = {
   // Metade do capô entre os vincos, da grade ao para-brisa, em [x, z].
   hood: [[0, -1.925], [.405, -1.905], [.44, -1.84], [.47, -1.7], [.535, -1.4], [.60, -1.05], [.635, -.86], [.5, -.832], [0, -.822]],
   // Quanto cada grupo anda e estreita: o que vai no fim do teto, na beirada da
-  // tampa, em pé sobre o teto e deitado nele.
+  // tampa, em pé sobre o teto e deitado nele. `bow(x)` puxa as pontas para a frente
+  // quando a beirada faz curva.
   edge: { dz: 0, dy: 0, wide: 1 }, lid: { dz: 0, dy: 0, wide: 1 }, tall: { dz: 0, dy: 0, wide: 1 }, roof: { dz: 0, dy: 0, wide: 1 },
 }
 const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t))
@@ -327,12 +328,12 @@ const FRONTS = {
     const z = -2.135, r = .021
     const out = apart(whole, ([x, y, d]) => [x, y + fit.front.y(.3) - .3, d + fit.front.dz])
     const hoop = bend([[-.46, .235, z + .06], [-.4, .3, z], [-.36, .66, z + .035], [.36, .66, z + .035], [.4, .3, z], [.46, .235, z + .06]], .09, 8)
-    out.cromado.join(tube(hoop, r, 14))
-    out.cromado.join(tube(bend([[-.405, .27, z + .012], [-.38, .245, z], [.38, .245, z], [.405, .27, z + .012]], .05, 5), r * .8, 12))
-    out.cromado.join(tube([[-.375, .475, z + .018], [.375, .475, z + .018]], r * .72, 12))
+    out.friso.join(tube(hoop, r, 14))
+    out.friso.join(tube(bend([[-.405, .27, z + .012], [-.38, .245, z], [.38, .245, z], [.405, .27, z + .012]], .05, 5), r * .8, 12))
+    out.friso.join(tube([[-.375, .475, z + .018], [.375, .475, z + .018]], r * .72, 12))
     for (const side of [-1, 1]) {
       // Laterais que abraçam os faróis.
-      out.cromado.join(tube(bend([
+      out.friso.join(tube(bend([
         [side * .385, .5, z + .02], [side * .62, .5, z + .06], [side * .76, .47, z + .2], [side * .79, .34, z + .26], [side * .62, .27, z + .1], [side * .4, .29, z + .01],
       ], .08, 6), r * .8, 12))
       out.preto.join(plus(roundedBox([.03, .1, .16], .006), [side * .3, .26, z + .09]))
@@ -758,8 +759,9 @@ function build(parts, fit = HATCH) {
     const out = Object.fromEntries(Object.keys(MATERIALS).map(k => [k, new Soup()])), children = [], name = `${slot}_${style}`
     if (slot === "skirts") fill(apart(out, sill), { fit })
     else if (slot === "wing" || slot === "roof") {
-      const { dz, dy, wide } = fit[PERCH[style] ?? "roof"]
-      fill(apart(out, ([x, y, z]) => [x * wide, y + dy, z + dz]), { fit, top: (x, z) => above(x * wide, z + dz) - dy })
+      const { dz, dy, wide, bow = () => 0 } = fit[PERCH[style] ?? "roof"]
+      const place = (x, z) => [x * wide, z + dz - bow(Math.abs(x * wide))]
+      fill(apart(out, ([x, y, z]) => [x * wide, y + dy, place(x, z)[1]]), { fit, top: (x, z) => above(...place(x, z)) - dy })
     } else fill(out, { front, rear, side, top: above, fit })
     for (const [material, soup] of Object.entries(out)) {
       if (!soup.triangles.length) continue
@@ -770,7 +772,7 @@ function build(parts, fit = HATCH) {
     }
     groups.push({ name, translation: [0, 0, 0], children })
   }
-  const materials = Object.fromEntries(Object.entries(MATERIALS).map(([k, color]) => [k, { color, metalness: 0, roughness: .5 }]))
+  const materials = Object.fromEntries(Object.entries(MATERIALS).map(([k, color]) => [k, k === "friso" ? { color, metalness: 1, roughness: .16 } : { color, metalness: 0, roughness: .5 }]))
   return { parts: list, groups, materials }
 }
 

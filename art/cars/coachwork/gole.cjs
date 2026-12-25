@@ -6,7 +6,7 @@ const path = require("node:path")
 const { clamp, smooth, lerp, add, sub, scale, unit, range, span, Soup, roundedBox, lathe, tube } = require("../hatch-v3/shapes.cjs")
 const { Skin, Mesh, curve, folded, rounded, welded, view, around, dense, flow, corners, rails, arc, flipped, sweep } = require("./skin.cjs")
 const { inside, apart } = require("./weave.cjs")
-const { Car, sheet, lining, well, wheels, stamped, emblem, ring, tyre, brake, barrel, bowl, wiper, plate, mirror } = require("./details.cjs")
+const { Car, sheet, lining, well, wheels, stamped, emblem, ring, tyre, brake, barrel, nested, bowl, wiper, plate, mirror } = require("./details.cjs")
 
 const WHEELS = sheet("gole")
 const AXLES = [WHEELS.front, WHEELS.rear], HUB = WHEELS.front.r
@@ -236,9 +236,10 @@ for (const s of [-1, 1]) for (const x of span(19, .045, .352)) car.put("preto", 
 
 /* ---------- faróis ---------- */
 const head = onNose(corners([[EYE.inner + .004, EYE.low + .004], [.610, EYE.low + .004], [.610, EYE.high - .006], [EYE.inner + .004, EYE.high - .006]], .008))
-car.pair("cromado", mesh => skin.panel(mesh, { from: nose, outline: head, gap: .004, bevel: 0, sink: .05, depth: -.047 }))
+car.pair("cromado", mesh => skin.panel(mesh, { from: nose, outline: head, gap: .004, bevel: 0, sink: .068, depth: -.065 }))
 car.pair("lens", mesh => skin.panel(mesh, { from: nose, outline: head, gap: .002, bevel: .003, depth: .012, sink: -.004 }))
-for (const s of [1, -1]) bowl(car, s, { at: [.500, .697, -1.853], way: [0, 0, -1], size: [.096, .076], deep: .05, square: 5 })
+const eye = nested(skin, nose, { at: [.500, .697, -1.853], way: [0, 0, -1], size: [.096, .076], deep: .05, square: 5 })
+for (const s of [1, -1]) bowl(car, s, eye)
 const wrapped = chain(onNose([[.618, EYE.low + .004], [.618, EYE.high - .004]]), across(nose, EYE.high - .004, [.618, -1.9], [.8, EYE.edge - .003]), side([[EYE.edge - .003, EYE.high - .004], [EYE.edge - .003, EYE.low + .004]]), across(nose, EYE.low + .004, [.8, EYE.edge - .003], [.618, -1.9])).slice(0, -1)
 car.pair("pisca", mesh => skin.panel(mesh, { from: nose, outline: wrapped, gap: .002, bevel: .003, depth: .014, sink: -.002, step: .03 }))
 
@@ -252,7 +253,7 @@ for (const y of span(6, EYE.low + .014, EYE.high - .014)) {
 const LETTER = [[-.38, -.58], [-.10, -.58], [-.10, -.12], [.28, -.12], [.28, .12], [-.10, .12], [-.10, .32], [.42, .32], [.42, .58], [-.38, .58]].map(([x, y]) => [x + y * .28, y])
 const badge = (at, end, r) => {
   const { metal, dark } = emblem(LETTER, r), place = ([x, y, z]) => [at[0] + x * end, at[1] + y, at[2] + end * z]
-  car.put("cromado", metal.place(place)); car.put("serigrafia", dark.place(place))
+  car.put("friso", metal.place(place)); car.put("serigrafia", dark.place(place))
 }
 badge([0, .700, face(.70) - .004], -1, .046)
 
@@ -309,7 +310,7 @@ wiper(car, skin, path => skin.drape("hatch", behind(path)), { from: [-.10, 1.068
 const mast = lay([[0, .96]])[0]
 car.put("preto", tube([add(mast, [0, -.005, 0]), add(mast, [0, .02, .012])], t => lerp(.015, .007, t), 12))
 car.put("preto", tube([add(mast, [0, .015, .01]), add(mast, [0, .30, .20])], t => lerp(.004, .003, t), 6))
-car.put("cromado", lathe([[.015, -.004], [.015, .004], [.011, .006], [0, .005]], 20).place(([x, y, z]) => [x, .895 + y, back(.895) - .002 + z]))
+car.put("friso", lathe([[.015, -.004], [.015, .004], [.011, .006], [0, .005]], 20).place(([x, y, z]) => [x, .895 + y, back(.895) - .002 + z]))
 plate(car, "PlateFront", { at: [0, .405, -1.922], end: -1 })
 plate(car, "PlateRear", { at: [0, .716, back(.716)], end: 1 })
 car.put("cromado_Pipe", tube([[-.515, .292, 1.45], [-.515, .287, 1.62], [-.515, .280, 1.835]], .021, 16))
@@ -338,7 +339,7 @@ wheels(car, (put, r) => {
 
 /* ---------- escuro por trás ---------- */
 const wells = AXLES.map(w => ({ z: w.z, y: HUB, r: ARCH, deep: .46, low: .25 }))
-lining(car, skin, { from: -1.74, to: 1.72, floor: .255, inset: .03, wells })
+lining(car, skin, { from: -1.74, to: 1.72, floor: .255, inset: .03, wells, open: [{ from: nose, outline: head }] })
 for (const w of wells) well(car, skin, w)
 
 car.tell({

@@ -5,13 +5,15 @@
 const fs = require("node:fs")
 const path = require("node:path")
 const { add, sub, scale, dot, cross, unit, lerp, clamp, smooth, range, span, Soup, roundedBox, lathe, tube } = require("../hatch-v3/shapes.cjs")
-const { Mesh, flipped, sweep, VIEWS, dense } = require("./skin.cjs")
-const { fill } = require("./weave.cjs")
+const { Mesh, flipped, sweep, eye, VIEWS, dense } = require("./skin.cjs")
+const { fill, inside } = require("./weave.cjs")
 const { toGLB, build } = require("../hatch-v3/hatch.js")
 
 const PALETTE = {
   ...build("basico").materials,
   serigrafia: { color: "#050607", metalness: 0, roughness: .07 },
+  // Cromado de enfeite. O `cromado` da frente é o fundo do farol, e acende com ele.
+  friso: { color: "#d9dcdf", metalness: 1, roughness: .16 },
   saia: { color: "#8d9095", metalness: .6, roughness: .38 },
   refletor: { color: "#8d1118", metalness: .1, roughness: .2 },
   aluminio: { color: "#aeb4ba", metalness: .9, roughness: .3 },
@@ -146,7 +148,9 @@ const LAMPS = { lanterna: "Taillight", lanternaBranca: "ReverseLight", brake: "B
 
 /* ---------- por trás da chapa ---------- */
 // Casca escura um pouco para dentro, para a fresta entre dois painéis ter fundo.
-function lining(car, skin, { from, to, floor, inset = .02, wells }) {
+// `open` são as voltas dos faróis, `{ from, outline }`: ali quem faz o fundo é o
+// próprio farol, e a casca passaria na frente do refletor.
+function lining(car, skin, { from, to, floor, inset = .02, wells, open = [] }) {
   const mesh = car.mesh("preto"), slices = span(56, from, to), around = 40
   const rows = slices.map(z => range(around + 1, j => {
     // Do meio de baixo, pelo lado direito, até o meio de cima.
@@ -158,11 +162,15 @@ function lining(car, skin, { from, to, floor, inset = .02, wells }) {
     return { p: [Math.max(q[0], 0), Math.max(q[1], floor), q[2]], n }
   }))
   const cut = ([x, y, z]) => wells.some(w => Math.hypot(z - w.z, y - w.y) < w.r + .012 && x > w.deep - .02)
+  const lamps = open.map(({ from, outline }) => ({ flat: eye(from).flat, ring: outline.map(eye(from).flat) }))
+  const between = (p, q, t) => add(p, scale(sub(q, p), t)), steps = span(5, 0, 1)
+  const shows = ([a, b, c, d]) => lamps.some(({ flat, ring }) => steps.some(s => steps.some(t =>
+    inside([ring], flat(between(between(a, b, s), between(d, c, s), t))))))
   for (const side of [1, -1]) {
     const ids = rows.map(row => row.map(q => q && mesh.point([q.p[0] * side, q.p[1], q.p[2]], [q.n[0] * side, q.n[1], q.n[2]])))
     for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j < around; j++) {
       const all = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]
-      if (all.some(([a, b]) => !rows[a][b] || cut(rows[a][b].p))) continue
+      if (all.some(([a, b]) => !rows[a][b] || cut(rows[a][b].p)) || shows(all.map(([a, b]) => rows[a][b].p))) continue
       const [a, b, c, d] = all.map(([s, k]) => ids[s][k])
       mesh.tri(a, b, c); mesh.tri(a, c, d)
     }
@@ -278,8 +286,22 @@ function brake(put, { rim }) {
 const barrel = (rim, w) => lathe([[rim + .008, w - .006], [rim + .006, w + .006], [rim - .004, w + .004], [rim - .006, w - .012], [rim - .014, w - .03], [rim - .012, -w + .02], [rim + .006, -w + .004]], 44)
 
 /* ---------- óptica ---------- */
-// Refletor redondo ou retangular dentro de um farol: tigela, lâmpada e aro.
-function bowl(car, side, { at, way, up = [0, 1, 0], size: [a, b], deep, square = 2, bulb = .22, ribs = 0, tag = "" }) {
+// Encosta um refletor por dentro da lente: anda no eixo dele até a boca toda ficar
+// `clear` atrás da chapa. A lente foge para o lado, e a tigela olha para a frente.
+function nested(skin, from, lamp, clear = .008) {
+  const z = unit(lamp.way), x = unit(cross(lamp.up ?? [0, 1, 0], z)), y = cross(z, x), [a, b] = lamp.size
+  const rim = range(24, i => add(scale(x, a * Math.cos(i / 12 * Math.PI)), scale(y, b * Math.sin(i / 12 * Math.PI))))
+  const depth = at => rim.map(q => {
+    const p = add(at, q), [foot] = skin.drape(from, [p]), n = skin.normal(foot)
+    return { inside: dot(add(foot, scale(p, -1)), n), along: dot(z, n) }
+  })
+  let at = lamp.at
+  for (let i = 0; i < 4; i++) at = add(at, scale(z, Math.min(...depth(at).map(d => (d.inside - clear) / d.along))))
+  return { ...lamp, at }
+}
+// Refletor redondo ou retangular dentro de um farol: tigela, lâmpada e aro. `bulb` é
+// o tamanho da lâmpada e `lit`, o material dela.
+function bowl(car, side, { at, way, up = [0, 1, 0], size: [a, b], deep, square = 2, bulb = .22, lit = "lampada", ribs = 0, tag = "" }) {
   const z = unit(way), x = unit(cross(up, z)), y = cross(z, x)
   const place = ([u, v, w]) => {
     const p = add(at, add(add(scale(x, u), scale(y, v)), scale(z, w)))
@@ -293,9 +315,9 @@ function bowl(car, side, { at, way, up = [0, 1, 0], size: [a, b], deep, square =
   const bowlRows = span(7, .16, 1).map(f => ring(f, -deep * (1 - f * f)))
   const soup = new Soup(); soup.grid(bowlRows.map(r => r.map(place)), true); soup.fan(bowlRows[0].map(place))
   car.put("farol" + tag, soup)
-  const glow = new Soup(), lit = span(3, bulb, .02).map((f, i) => ring(f, -deep * .82 + deep * .35 * i / 3, 20))
-  glow.grid(lit.map(r => r.map(place)), true); glow.fan(lit[3].map(place))
-  car.put("lampada" + tag, glow)
+  const glow = new Soup(), rows = span(3, bulb, .02).map((f, i) => ring(f, -deep * .82 + deep * .35 * i / 3, 20))
+  glow.grid(rows.map(r => r.map(place)), true); glow.fan(rows[3].map(place))
+  car.put(LAMPS[lit] ? `${lit}_${LAMPS[lit]}${side > 0 ? "R" : "L"}` : lit + tag, glow)
 }
 
 /* ---------- miudezas ---------- */
@@ -343,4 +365,4 @@ function mirror(car, { at, size: [a, b, c], root, material = "preto", square = 2
   car.pair("preto", () => tube([root, [lerp(root[0], at[0], .55), lerp(root[1], at[1], .5), lerp(root[2], at[2], .5)], [at[0] - a * .5, at[1] - b * .3, at[2]]], t => lerp(.03, .022, t), 12))
 }
 
-module.exports = { Car, PALETTE, LAMPS, sheet, lining, well, wheels, stamped, loose, emblem, ring, tyre, brake, barrel, bowl, wiper, plate, mirror, VIEWS, dense, flipped, sweep }
+module.exports = { Car, PALETTE, LAMPS, sheet, lining, well, wheels, stamped, loose, emblem, ring, tyre, brake, barrel, nested, bowl, wiper, plate, mirror, VIEWS, dense, flipped, sweep }

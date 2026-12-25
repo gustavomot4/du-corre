@@ -220,14 +220,14 @@ function clocks(group, DRIVER, name, list, extra) {
 
 // `spots` diz onde cada relógio fica; as medidas de fábrica são as do Hatch 03.
 const SPOTS = { eye: [-.36, 1.2, .27], copo: [-.098, 1.012, -.575], pillar: [-.598, 1.052, -.505], trio: [0, .988, -.53] }
-function fit(group, { WHEEL, GEAR, cushion, drop = 0, spots = {} }) {
+function fit(group, { WHEEL, GEAR, cushion, drop = 0, slide = 0, spots = {} }) {
   const { eye: DRIVER, copo, pillar, trio } = { ...SPOTS, ...spots }
   for (const [style, make] of Object.entries(WHEELS)) group(`SteeringWheel_${style}`, make, WHEEL.at, tiltX(WHEEL.tilt))
   for (const [style, make] of Object.entries(LEVERS)) group(`GearLever_${style}`, make, GEAR)
   group("Seats_bucket", out => {
     const own = Object.fromEntries(Object.keys(out).map(k => [k, new Soup()]))
     buckets(own, cushion, WHEEL.at[0])
-    for (const key in own) out[key].join(drop ? own[key].place(p => add(p, [0, drop, 0])) : own[key])
+    for (const key in own) out[key].join(drop || slide ? own[key].place(p => add(p, [0, drop, slide])) : own[key])
   })
 
   clocks(group, DRIVER, "tacho", [{ dial: "rpm", at: copo, r: .054, depth: .085 }], out => {
