@@ -30,6 +30,7 @@
   - **Testes:** `damage.gd` confere que nada voa com o carro parado e que a pancada solta os dois. Passaram também `feedback.gd`, `car_model.gd`, `city.gd`, `police.gd` e `smoke.gd`.
   - **Limites:** só as batidas do carro do jogador soltam faísca. As lascas quicam no plano da rua, então atravessam guia e parede.
   - **Próximo passo:** o dono bater de propósito e dizer se quer mais ou menos.
+- **Claude · Rivais com nitro, 25/12 (madrugada).** O piloto automático aperta o nitro em trecho livre e reto, em [driver.rs](../game/crates/dc-vehicle/src/driver.rs). Treze leva a garrafa pequena, e Dona Cida, a de rua. Na Paulista, Dona Cida ganhou 1,1 s em 1,1 km. Referência (D-042): nada no catálogo decide isso, então é regra própria. Testes: `cargo test` das crates de carro, peças e carreira, e `career.gd`, `lap.gd`, `drive.gd`, `garage.gd` e `smoke.gd`.
 - **Claude · Garagem nova, com tudo que se troca no carro, 25/12.** O dono pediu mais cores, envelopamento, metálico e fosco, body kit, aerofólio, capô, escape, rodas, neon e interior.
   - **Catálogo (D-101):** 31 encaixes em seis abas, 36 latas de tinta, nove cores de luz e catorze regulagens. Peça nova é um TOML em `game/data/parts/<encaixe>/`. Peça com desenho novo precisa também do grupo no gerador ou da linha em `part_meshes.gd`, e `tests/garage.gd` acusa a que ficar sem desenho.
   - **Dirigir muda:** turbina com atraso e espirro, nitro no F ou no B, diferencial, dieta, asa que gruda e as regulagens. A nota de 100 a 999 e a classe resumem (D-103).
@@ -39,7 +40,7 @@
   - **Custo:** o carro todo montado gasta de 0,2 a 0,4 ms a mais por quadro que o original, no nível normal, em 1080p. A pintura nova não mudou a conta.
   - **Referências (D-042):** `drivetrain.gd` do Godot Advanced Vehicle (`84eaaec204a4`, MIT) e o VDrift (`b4338c00ae84`, GPL-3.0-or-later), lidos para a turbina e o diferencial. Nenhum código copiado. O catálogo não tem kit de carroceria, adesivo nem interior trocável, então o resto é próprio, no caminho do `cabin.cjs`.
   - **Testes:** os de Rust, os dezenove do Godot, as seis cenas da avenida, a V08 e a prova de folga das rodas. Uma cópia dos salvamentos antigos do dono abriu certa.
-  - **Limites:** o som da turbina e do nitro só foi conferido por medida, não por ouvido. Os preços e a força das peças são a primeira proposta. O carro no piloto automático não usa nitro. Nenhuma medição da bancada (D-041).
+  - **Limites:** o som da turbina e do nitro só foi conferido por medida, não por ouvido. Os preços e a força das peças são a primeira proposta. Nenhuma medição da bancada (D-041).
   - **Próximo passo:** o dono montar um carro, dirigir e dizer o que mudar em força, preço e visual. Depois, a conversa sobre os carros novos.
 - **Claude · Texturas de parede, rua e calçada, 24/12.** Era o que faltava do pedido de gráficos mais realistas.
   - **Desenhadas por código (D-100):** a crate `dc-surfaces` faz doze camadas com relevo enquanto a cidade abre. A foto de asfalto saiu da cidade e continua só na garagem e no laboratório.

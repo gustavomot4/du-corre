@@ -73,6 +73,14 @@ const STOPPED_MPS: f32 = 0.5;
 /// Pedal for the last metres before a stop, 0..1.
 const LAST_BRAKE: f32 = 0.75;
 
+/// Nitrous is for a clear stretch: with the car nearly straight, faster than
+/// this, m/s, and this much slower than the route allows from here to the place
+/// it reaches in so many seconds. It takes that long to be worth the gas.
+const NITRO_STEER: f32 = 0.2;
+const NITRO_FROM_MPS: f32 = 9.0;
+const NITRO_SPARE_MPS: f32 = 6.0;
+const NITRO_AHEAD_S: f32 = 2.0;
+
 /// How fast a gliding car gains speed, m/s²: about what a hatch does in town.
 const GLIDE_MPS2: f32 = 2.2;
 
@@ -125,6 +133,7 @@ pub struct Autopilot {
     aim: Aim,
     distance: Option<f32>,
     progress: f32,
+    has_nitro: bool,
 }
 
 impl Autopilot {
@@ -135,7 +144,21 @@ impl Autopilot {
             aim: Aim::new(spec),
             distance: None,
             progress: 0.0,
+            has_nitro: spec.nitro.is_some(),
         }
+    }
+
+    /// Whether the way ahead is worth the nitrous.
+    fn may_burn(&self, distance: f32, speed: f32, steer: f32) -> bool {
+        let reach = speed * NITRO_AHEAD_S;
+        let clear = |share: f32| {
+            let at = distance + reach * share;
+            (self.route.is_closed() || at < self.route.length())
+                && self.route.speed_at(at) - speed > NITRO_SPARE_MPS
+        };
+        speed > NITRO_FROM_MPS
+            && steer.abs() < NITRO_STEER
+            && [0.0, 0.5, 1.0].into_iter().all(clear)
     }
 
     pub fn route(&self) -> &Route {
@@ -256,6 +279,7 @@ impl Driver for Autopilot {
             brake: ((speed - wanted) * t.brake_gain)
                 .clamp(if stopping { LAST_BRAKE } else { 0.0 }, 1.0),
             steer,
+            nitro: self.has_nitro && self.may_burn(distance, speed, steer),
             ..Controls::default()
         }
     }
@@ -286,6 +310,29 @@ mod tests {
             right: RIGHT.rotated_y(heading_rad),
             velocity: forward * speed,
         }
+    }
+
+    #[test]
+    fn burns_nitrous_only_on_a_clear_stretch() {
+        let mut fed = spec();
+        fed.nitro = Some(crate::boost::NitroSpec {
+            torque_nm: 40.0,
+            seconds: 4.0,
+            refill_s: 40.0,
+        });
+        let burns = |spec: &VehicleSpec, at: f32, heading: f32, speed: f32| {
+            Autopilot::new(straight(400.0), spec, AutopilotTuning::default())
+                .controls(&view_at(FORWARD * at, heading, speed), 0.01)
+                .nitro
+        };
+        assert!(burns(&fed, 50.0, 0.0, 12.0));
+        assert!(!burns(&spec(), 50.0, 0.0, 12.0), "there is no bottle");
+        assert!(
+            !burns(&fed, 50.0, 0.0, 3.0),
+            "it would only spin the wheels"
+        );
+        assert!(!burns(&fed, 50.0, 0.5, 12.0), "it is turning");
+        assert!(!burns(&fed, 385.0, 0.0, 12.0), "the end is too close");
     }
 
     #[test]
