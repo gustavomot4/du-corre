@@ -34,6 +34,14 @@
   - **Reflexo:** em `auto_surface.gdshader`, o brilho do sol ficou mais concentrado que o das lâmpadas.
   - **Linhas:** o desembaçador agora é desenhado no vidro, e o avesso da chapa na silhueta recebe luz como a frente. Em [hatch.js](../art/cars/hatch-v3/hatch.js), só na versão de pista, as frestas engrossaram, a borracha dos vidros afundou no miolo e o teto ganhou uma aba sobre o para-brisa.
   - **Testes:** a malha de estúdio saiu idêntica, byte a byte. Passaram `car_model.gd`, `garage.gd`, `cabin.gd`, `damage.gd`, `title.gd`, a prova de folga e a V08.
+- **Claude · Ruas sem buraco nem onda perto dos viadutos, 25/12 (madrugada).** Dois viadutos tinham um buraco de 4 a 5 m logo na entrada: o Shuhei Uetsuka e o da Martinho Prado. Em volta de outros, o asfalto ondulava.
+  - **Buracos:** a emenda entre dois pedaços da mesma ponte contava como chão, e a pista copiava o fundo da avenida cavada embaixo. Corrigido em [decks.rs](../tools/osm-import/src/decks.rs). A cabeceira também fica mais curta quando a avenida passa colada, em `streets.rs`.
+  - **Ondas:** [iron.rs](../tools/osm-import/src/iron.rs) passa a ferro só os trechos tortos, depois da escavação. O conserto que deixaria um viaduto baixo demais é desfeito.
+  - **Medida no `verify`:** a rua torta caiu de 1.566 m para 653 m, os trechos com menos de 4,5 m de altura livre, de 7 para 5, e a parede na pista, de 10 m para 8 m.
+  - **Saiu do mapa:** a alça que cruzava a 23 de Maio para a Rua Jaceguaí. Ela pousava na guia da avenida, sem espaço para subir. As ruas das duas pontas continuam com saída.
+  - **Referências (D-042):** o catálogo não tem ajuste de relevo de rua. Mínimos quadrados resolvidos por gradientes conjugados, técnica comum, em código próprio. Nada copiado.
+  - **Testes:** 92 do gerador, três deles novos, e `city.gd`, `traffic.gd`, `career.gd`, `sidewalk.gd`, `police.gd`, `meet.gd` e `map.gd` no mapa novo.
+  - **Limites:** sobram ondas de até meio metro na Treze de Maio e na Nove de Julho, e viadutos baixos perto do Minhocão. O `verify` lista os lugares.
 - **Claude · Guias atravessadas nos viadutos, 25/12 (madrugada).** Na entrada de quase todo viaduto havia uma guia de 15 cm de uma calçada à outra. Eram 105 no mapa. Sobrou uma, em uma esquina da Rua Sinimbú onde a linha da rua encosta na calçada.
   - **Causa:** o gerador corta o chão onde o viaduto começa, e a borda do corte virava guia. Agora a borda do corte não ganha guia, o asfalto passa um pouco por baixo do viaduto e o chão que furava a pista por cima é retirado, em [decks.rs](../tools/osm-import/src/decks.rs) e [ground.rs](../tools/osm-import/src/ground.rs).
   - **Conferência:** o `verify` agora procura guia atravessada em todas as ruas.

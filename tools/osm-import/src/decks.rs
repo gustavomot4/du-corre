@@ -210,6 +210,15 @@ impl Decks {
         self.list.iter().any(|d| d.near(p, margin))
     }
 
+    /// Heights of the decks that pass over the point or within a margin of it.
+    pub fn above(&self, p: P2, margin: f64) -> impl Iterator<Item = f64> + '_ {
+        let over = move |d: &&Deck| d.near(p, margin);
+        self.list
+            .iter()
+            .filter(over)
+            .map(move |d| d.surface.height(p))
+    }
+
     /// Height of a deck, by its place in the list.
     pub fn top(&self, deck: usize, p: P2) -> f64 {
         self.list[deck].surface.height(p)
@@ -680,8 +689,11 @@ impl Deck {
                 edges.iter().any(|i| {
                     let e = &net.edges[*i];
                     let (s, d) = e.nearest(q);
-                    let landed = s < e.landing(0) + 0.2 || s > e.length() - e.landing(1) - 0.2;
-                    landed && d < e.at(s).2 + side_strip(e) + 0.2
+                    // An end without a landing goes on up in the air.
+                    let landed =
+                        |slot: usize, s: f64| e.landing(slot) > 0.0 && s < e.landing(slot) + 0.2;
+                    (landed(0, s) || landed(1, e.length() - s))
+                        && d < e.at(s).2 + side_strip(e) + 0.2
                 })
             };
             if from_ground < 6.0 && trench::supports(p, &on_landing) {
@@ -949,6 +961,41 @@ impl Deck {
                     }
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::sketch;
+
+    /// A bridge that ends at the kerb of the avenue below takes the few metres
+    /// of street that follow. The joint between the two is not a landing.
+    #[test]
+    fn a_deck_does_not_dip_where_two_pieces_of_a_bridge_meet() {
+        let net = sketch(&[
+            ("highway=primary lanes=2", &[[-90.0, 0.0], [90.0, 0.0]]),
+            (
+                "highway=tertiary bridge=yes layer=1",
+                &[[0.0, -60.0], [0.0, 8.0]],
+            ),
+            ("highway=tertiary", &[[0.0, -90.0], [0.0, -60.0]]),
+            ("highway=tertiary", &[[0.0, 8.0], [0.0, 14.0]]),
+            (
+                "highway=tertiary",
+                &[[-90.0, 14.0], [0.0, 14.0], [90.0, 14.0]],
+            ),
+        ]);
+        let pieces: Vec<&Edge> = net.edges.iter().filter(|e| e.bridge).collect();
+        assert_eq!(pieces.len(), 2);
+        let map = Rect::around(&[[-90.0, -90.0], [90.0, 90.0]]);
+        let ground = |p: P2| if p[1].abs() < 10.0 { -6.0 } else { 0.0 };
+        let decks = Decks::build(&net, &Terrain::sample(&map, ground));
+        for k in 0..12 {
+            let p = [0.0, f64::from(k)];
+            let top = decks.above(p, 0.0).fold(f64::MIN, f64::max);
+            assert!(top > -0.7, "{top} at {p:?}");
         }
     }
 }

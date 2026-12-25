@@ -12,10 +12,11 @@ use crate::build::{self, World};
 use crate::buildings::{Kind, NIGHT_LIFE, SHOP};
 use crate::dem::Raster;
 use crate::dressing::Trim;
-use crate::geo::{P2, Projection, Rect, Region, dist};
+use crate::geo::{Buckets, P2, Projection, Rect, Region, dist};
 use crate::mesh::face_normal;
 use crate::osm::Osm;
 use crate::shrink::Plan;
+use crate::streets::Network;
 use crate::verify::{Probe, borders};
 use crate::{ground, poly};
 
@@ -25,6 +26,34 @@ pub const AS_IS: Plan = Plan {
     streets: &[],
     gone: &[],
 };
+
+/// Streets drawn by hand, in metres: a tag list and the points of each.
+pub fn sketch(streets: &[(&str, &[P2])]) -> Network {
+    let projection = Projection::new(build::ORIGIN.0, build::ORIGIN.1);
+    let mut nodes: Vec<P2> = Vec::new();
+    let (mut places, mut ways) = (String::new(), String::new());
+    for (id, (tags, points)) in streets.iter().enumerate() {
+        ways += &format!(r#"<way id="{}">"#, id + 1);
+        for p in *points {
+            let known = nodes.iter().position(|n| n == p);
+            let k = known.unwrap_or_else(|| {
+                nodes.push(*p);
+                let (lat, lon) = projection.to_geographic(*p);
+                let id = nodes.len();
+                places += &format!(r#"<node id="{id}" lat="{lat:.9}" lon="{lon:.9}"/>"#);
+                id - 1
+            });
+            ways += &format!(r#"<nd ref="{}"/>"#, k + 1);
+        }
+        for tag in tags.split(' ') {
+            let (k, v) = tag.split_once('=').unwrap();
+            ways += &format!(r#"<tag k="{k}" v="{v}"/>"#);
+        }
+        ways += "</way>";
+    }
+    let osm = Osm::parse(&format!("<osm>{places}{ways}</osm>"), projection).unwrap();
+    Network::build(&osm, &[], &Buckets::default())
+}
 
 pub fn hillside(p: P2) -> f64 {
     800.0 + 0.055 * p[1] + 3.0 * (p[0] / 90.0).sin()
@@ -246,7 +275,7 @@ fn the_same_input_gives_the_same_bytes() {
 #[test]
 fn the_ground_is_divided_without_gaps_or_overlaps() {
     let (osm, _, _) = map();
-    let net = crate::streets::Network::build(&osm, &[], &crate::geo::Buckets::default());
+    let net = Network::build(&osm, &[], &Buckets::default());
     let area = REGION.rect();
     let part = ground::partition(&net, &osm, &Default::default(), &area, &Vec::new());
     let layers = part.layers();

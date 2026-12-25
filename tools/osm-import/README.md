@@ -109,7 +109,7 @@ Antes de tudo, `plan` e `shrink` aproximam os lugares: cada retângulo da lista 
 
 1. **Relevo** (`dem`, `field`). O Copernicus GLO-30 é um modelo de superfície: no centro ele acompanha os telhados. O programa estima quanto os prédios mapeados levantam cada pixel, desconta e ajusta uma superfície rígida por baixo.
 2. **Ruas** (`streets`, `terrain`). As vias viram um grafo com largura e mão. Uma única função de altura, em malha de 4 m, vale para tudo o que toca o chão. Ela é ajustada para a pista ficar plana na transversal e suave no comprimento.
-3. **Viadutos** (`decks`, `trench`). O tabuleiro é uma superfície própria, apoiada no chão nas duas pontas, com 5,4 m de vão livre desejado. Onde o relevo não mostra o corte da avenida de baixo, o programa rebaixa a rua.
+3. **Viadutos** (`decks`, `trench`, `iron`). O tabuleiro é uma superfície própria, apoiada no chão nas duas pontas, com 5,4 m de vão livre desejado. Onde o relevo não mostra o corte da avenida de baixo, o programa rebaixa a rua. Rebaixar deixa ondas nas ruas vizinhas, e por fim o programa passa a ferro só esses trechos. O conserto que baixaria um viaduto é desfeito.
 4. **Divisão do chão** (`poly`, `ground`). Pista, calçada, lote e verde são recortados sem sobra nem sobreposição e fatiados nos triângulos da malha de altura. Por isso não há fresta entre superfícies nem entre blocos.
 5. **Desenho da rua** (`paving`, `markings`). Cada ponto do chão sabe a que distância está da guia e da esquina. Disso saem sarjeta, trilha de roda, remendo, bueiro e o piso de cada calçada.
 6. **Prédios** (`buildings`, `style`, `dressing`, `landmarks`). Um byte por prédio decide família, cor, vão, sacada, marquise e o que há no telhado.
@@ -123,7 +123,8 @@ A mesma entrada sempre dá os mesmos bytes: os sorteios vêm do identificador do
 - **O relevo é aproximado.** O dado tem 30 m por pixel. Cortes, muros de arrimo e escadarias não aparecem. As ruas sob viadutos foram rebaixadas por cálculo, não por medição.
 - **Túneis não existem.** A rua termina no emboque.
 - **Dois viadutos curtos demais viraram cruzamentos em nível**: o Okuhara Koei e uma das pistas da Bernardino de Campos sobre a 23 de Maio.
-- **Trechos ásperos** perto dos viadutos da região da 23 de Maio, da Treze de Maio e da Martinho Prado. O `verify` lista os piores.
+- **Uma alça ficou de fora**: a que cruzava a 23 de Maio para a Rua Jaceguaí, porque pousava na guia da avenida. A lista do que sai está em `plan.rs`.
+- **Alguns trechos ásperos** continuam perto dos viadutos da 23 de Maio, da Treze de Maio e da Nove de Julho. O `verify` lista os piores.
 - **Alturas estimadas** em 446 prédios sem altura nem número de andares. O tipo do prédio e as lojas também são deduzidos quando o mapa não informa.
 - **A borda é fechada** com tapume, cone e muro. Os prédios de trás são só paisagem.
 - **15 das 791 esquinas** ficam sem o nome de uma das ruas, por falta de lugar para o poste.

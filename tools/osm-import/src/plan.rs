@@ -93,5 +93,8 @@ pub const CITY: Plan = Plan {
         936_855_636,
         38_583_165,
         426_253_598,
+        // A ramp over 23 de Maio that lands on the very kerb of the avenue.
+        96_124_534,
+        153_878_962,
     ],
 };

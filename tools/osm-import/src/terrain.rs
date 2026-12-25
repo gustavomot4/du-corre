@@ -75,7 +75,7 @@ impl Terrain {
 
     /// The three nodes of the triangle under the point and their weights. The
     /// diagonal runs from the north-west to the south-east corner.
-    fn weights(&self, p: P2) -> [(usize, f64); 3] {
+    pub fn weights(&self, p: P2) -> [(usize, f64); 3] {
         let (i, j, u, v) = self.cell(p);
         let at = |di: usize, dj: usize| (j + dj) * self.nx + i + di;
         if u >= v {

@@ -7,6 +7,7 @@ use dc_world::StreetClass;
 
 use crate::geo::{Buckets, P2, Rect, dist, dot, inside, lerp, project, sub, unit};
 use crate::osm::{Osm, Tags, Way};
+use crate::terrain::CELL_M;
 
 /// Vertices closer than this, so widths and heights can follow the street.
 const STEP_M: f64 = 8.0;
@@ -704,6 +705,27 @@ impl Network {
     /// Whether the full width of an edge, at a distance from one of its ends,
     /// keeps the room a landing needs from other streets.
     fn clear_of(&self, others: &[usize], edge: usize, slot: usize, from_end: f64) -> bool {
+        self.keeps_off(others, edge, slot, from_end, |_| LANDING_ROOM_M)
+    }
+
+    /// The same, with so much room that no node of the grid carries both the
+    /// landing and one of the streets, which would pull the landing down to it.
+    fn apart_from(&self, others: &[usize], edge: usize, slot: usize, from_end: f64) -> bool {
+        self.keeps_off(others, edge, slot, from_end, |[x, z]| {
+            // Twice the reach of the triangles around a node that way.
+            let reach = 2.0 * CELL_M * x.abs().max(z.abs()).max((x + z).abs());
+            reach.max(LANDING_ROOM_M)
+        })
+    }
+
+    fn keeps_off(
+        &self,
+        others: &[usize],
+        edge: usize,
+        slot: usize,
+        from_end: f64,
+        room: impl Fn(P2) -> f64,
+    ) -> bool {
         let e = &self.edges[edge];
         let (p, d, half) = e.at(if slot == 0 {
             from_end
@@ -716,7 +738,8 @@ impl Network {
             [-1.0, 0.0, 1.0].iter().all(|k| {
                 let q = crate::geo::add(p, crate::geo::mul(n, k * half));
                 let (s, d) = o.nearest(q);
-                d - o.at(s).2 >= LANDING_ROOM_M
+                let (there, _, width) = o.at(s);
+                d - width >= room(unit(sub(there, q)))
             })
         })
     }
@@ -841,7 +864,7 @@ impl Network {
                 let below = self.streets_below(i, slot);
                 let most = 10.0f64.min(e.length() * 0.3);
                 let mut clear = LEAST_LANDING_M;
-                while clear + 0.5 <= most && self.clear_of(&below, i, slot, clear + 0.5) {
+                while clear + 0.5 <= most && self.apart_from(&below, i, slot, clear + 0.5) {
                     clear += 0.5;
                 }
                 all[i][slot] = clear;

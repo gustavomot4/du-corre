@@ -29,7 +29,7 @@ use crate::terrain::Terrain;
 use crate::trades::{Markets, Stock};
 use crate::woods::Woods;
 use crate::yards::{self, Yards};
-use crate::{dem, far, graph, ground, life, markings, plates, props, signs, trench, walks};
+use crate::{dem, far, graph, ground, iron, life, markings, plates, props, signs, trench, walks};
 
 /// Middle of Avenida Paulista, by MASP.
 pub const ORIGIN: (f64, f64) = (-23.5614, -46.6559);
@@ -68,6 +68,8 @@ pub struct Notes {
     pub decks: usize,
     /// Metres of street lowered to pass under a bridge.
     pub dug: usize,
+    /// Places where a street breaks, before and after the ironing.
+    pub bumps: (usize, usize),
     /// Bridges with no room to land, turned into crossings at street level.
     pub flattened: Vec<String>,
     pub zebras: usize,
@@ -196,6 +198,7 @@ fn assemble(
         let needs = Decks::build(&net, &terrain).needs;
         dug = dug.max(trench::dig(&net, &mut terrain, &needs));
     }
+    let bumps = iron::press(&net, &mut terrain);
     let decks = Decks::build(&net, &terrain);
     decks.press(&net, &mut terrain);
     clock.lap("bridges and the streets below them");
@@ -417,6 +420,7 @@ fn assemble(
             areas,
             decks: decks.list.len(),
             dug,
+            bumps,
             flattened: net
                 .flattened
                 .iter()
@@ -702,6 +706,11 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
         n.decks,
         n.dug,
         n.flattened.join(", ")
+    );
+    let _ = writeln!(
+        s,
+        "bumps in the streets: {} before the ironing, {} after",
+        n.bumps.0, n.bumps.1
     );
     let areas: Vec<String> = n
         .areas
