@@ -11,7 +11,8 @@
 #   radio   true: música de rádio. O nome aparece na tela
 #
 # Uma música com loop é o tema do momento e abre a fila. As de rádio vêm depois,
-# quando o jogador troca de música.
+# quando o jogador troca de música. A garagem não tem tema: as dela tocam em ordem
+# sorteada, uma atrás da outra.
 
 [[song]]
 id = "intro"
@@ -34,7 +35,7 @@ file = "BGM_03_GARAGEM_84bpm.m4a"
 title = "Garagem"
 moods = ["garage"]
 bpm = 84.0
-loop = true
+radio = true
 
 [[song]]
 id = "night-street"
@@ -105,4 +106,76 @@ file = "music - Turbo Rush.m4a"
 title = "Turbo Rush"
 moods = ["menu", "day", "night"]
 bpm = 140.0
+radio = true
+
+[[song]]
+id = "after-hours"
+file = "music - After Hours.m4a"
+title = "After Hours"
+moods = ["garage", "day", "night"]
+bpm = 150.0
+radio = true
+
+[[song]]
+id = "asfalto"
+file = "music - Asfalto.m4a"
+title = "Asfalto"
+moods = ["garage", "day", "night"]
+bpm = 138.0
+radio = true
+
+[[song]]
+id = "bad-habits"
+file = "music - Bad Habits.m4a"
+title = "Bad Habits"
+moods = ["garage", "day", "night"]
+bpm = 118.0
+radio = true
+
+[[song]]
+id = "broken-vows"
+file = "music - Broken Vows.m4a"
+title = "Broken Vows"
+moods = ["garage", "day", "night"]
+bpm = 84.0
+radio = true
+
+[[song]]
+id = "concreto"
+file = "music - Concreto.m4a"
+title = "Concreto"
+moods = ["garage", "day", "night"]
+bpm = 91.0
+radio = true
+
+[[song]]
+id = "lowrider"
+file = "music - Lowrider.m4a"
+title = "Lowrider"
+moods = ["garage", "day", "night"]
+bpm = 97.0
+radio = true
+
+[[song]]
+id = "no-snitches"
+file = "music - No Snitches.m4a"
+title = "No Snitches"
+moods = ["garage", "day", "night"]
+bpm = 91.0
+radio = true
+
+[[song]]
+id = "sin-perdon"
+file = "music - Sin Perdón.m4a"
+title = "Sin Perdón"
+moods = ["garage", "day", "night"]
+bpm = 138.0
+radio = true
+
+[[song]]
+id = "veneno"
+file = "music - Veneno.m4a"
+title = "Veneno"
+moods = ["garage", "day", "night"]
+bpm = 126.0
 radio = true

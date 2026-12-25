@@ -9,6 +9,7 @@ const SettingsRows := preload("res://menu/settings_rows.gd")
 const CommandsPage := preload("res://menu/commands_page.gd")
 const Trip := preload("res://shared/trip.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
+const GameWindow := preload("res://shared/settings/game_window.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const Pager := preload("res://career/pager.gd")
@@ -48,6 +49,7 @@ var _glide := -1.0
 
 
 func _ready() -> void:
+	GameWindow.of(get_tree())
 	Trip.playing = ""
 	Trip.car_spot = null
 	PlayerCareer.follow_settings()

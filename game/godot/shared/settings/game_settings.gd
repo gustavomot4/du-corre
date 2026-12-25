@@ -10,6 +10,8 @@ const DAMAGE := "game/damage"
 const POLICE := "game/police"
 ## How much work the picture gets (shared/graphics/graphics.gd).
 const GRAPHICS := "video/graphics"
+## Whether the game takes the whole screen (game_window.gd).
+const WINDOW := "video/window"
 const SPEEDOMETER := "hud/speedometer"
 const MAP := "hud/map"
 const SIZE := "hud/size"
@@ -23,6 +25,7 @@ const OPTIONS := {
 	DAMAGE: ["full", "looks", "off"],
 	POLICE: ["on", "off"],
 	GRAPHICS: ["light", "normal", "high", "top"],
+	WINDOW: ["full", "framed"],
 	SPEEDOMETER: ["cup", "blade", "closing"],
 	MAP: ["cup", "blade", "closing"],
 	SIZE: ["normal", "large"],

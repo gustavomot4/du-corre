@@ -8,6 +8,7 @@ const LEVELS := {
 }
 const TITLES := {
 	GameSettings.GRAPHICS: "GRÁFICOS",
+	GameSettings.WINDOW: "TELA",
 	GameSettings.SPEEDOMETER: "VELOCÍMETRO",
 	GameSettings.MAP: "MAPA",
 	GameSettings.SIZE: "TAMANHO",
@@ -19,6 +20,7 @@ const TITLES := {
 }
 const NAMES := {
 	GameSettings.GRAPHICS: {"light": "LEVE", "normal": "NORMAL", "high": "ALTO", "top": "MÁXIMO"},
+	GameSettings.WINDOW: {"full": "CHEIA", "framed": "EM JANELA"},
 	GameSettings.SPEEDOMETER: {"cup": "COPO", "blade": "LÂMINA", "closing": "CERCO"},
 	GameSettings.MAP: {"cup": "COPO", "blade": "LÂMINA", "closing": "CERCO"},
 	GameSettings.SIZE: {"normal": "NORMAL", "large": "GRANDE"},

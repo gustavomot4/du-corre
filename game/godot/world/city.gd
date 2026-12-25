@@ -351,10 +351,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			hud.call("notify", HOUR_NAMES[next])
 		KEY_HOME:
 			restart()
-		KEY_F11:
-			var window := get_window()
-			var full := window.mode == Window.MODE_FULLSCREEN
-			window.mode = Window.MODE_WINDOWED if full else Window.MODE_FULLSCREEN
 
 
 ## Puts the car standing still at `spot`, which is on the road.

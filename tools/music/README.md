@@ -11,7 +11,7 @@ python tools/music/prepare.py "C:/pasta/com/as/musicas"
 python tools/music/prepare.py "C:/pasta/com/as/musicas" race chase   # só estas
 ```
 
-Na primeira vez, o programa cria um ambiente próprio em `generated/music/.venv` e instala NumPy e pedalboard. Para ler os originais, usa o `ffmpeg` se houver. Sem ele, usa o decodificador do Windows ([decode.ps1](decode.ps1)) ou o `afconvert` do macOS. As doze músicas levam cerca de um minuto.
+Na primeira vez, o programa cria um ambiente próprio em `generated/music/.venv` e instala NumPy e pedalboard. Para ler os originais, usa o `ffmpeg` se houver. Sem ele, usa o decodificador do Windows ([decode.ps1](decode.ps1)) ou o `afconvert` do macOS. As 21 músicas levam cerca de dois minutos.
 
 **Os originais e os `.ogg` ficam fora do Git.** Uma cópia nova do repositório roda sem música até alguém rodar o comando com a pasta dos originais. Guarde uma cópia dessa pasta.
 
@@ -23,15 +23,15 @@ O momento de cada uma está em [songs.toml](../../game/data/music/songs.toml).
 |---|---|---|---|
 | Abertura do jogo | Bloodline Anthem | 88 | uma vez. Sai quando o jogador mexe no menu |
 | Menu | Car Audio | 94 | loop, e depois as de rádio com a tecla N |
-| Garagem | Garagem | 84 | loop |
-| Rua de dia | as quatro de rádio | — | uma depois da outra, em ordem sorteada |
+| Garagem | Garagem e as nove novas | — | uma depois da outra, em ordem sorteada |
+| Rua de dia | as treze de rádio | — | uma depois da outra, em ordem sorteada |
 | Rua à noite | Night Street | 90 | loop, e as de rádio com a tecla N |
 | Racha | Racha | 150 | loop. O ponto forte cai na largada |
 | Racha contra o chefe | Vendetta | 80 | loop. Chefe é quem tem `boss = true` em [rivals.toml](../../game/data/career/rivals.toml) |
 | Fuga | Fuga | 143 | loop, já no ponto forte |
 | Racha perdido ou preso | Defeat | 74 | uma vez, 22 segundos, e a rua volta |
 
-De rádio: Baile Melódico, Ignition Chase, Lluvia En Cristal e Turbo Rush. São também as que saem dos bares e do porta-malas do ponto de encontro, menos a Lluvia. Os músicos de calçada tocam violão por código, com as músicas escritas em `game/data/music/violao-*.toml` (D-096). Este preparo não mexe nelas.
+De rádio na rua: Baile Melódico, Ignition Chase, Lluvia En Cristal, Turbo Rush e, também na garagem, After Hours, Asfalto, Bad Habits, Broken Vows, Concreto, Lowrider, No Snitches, Sin Perdón e Veneno (D-112). As quatro primeiras são também as que saem dos bares e do porta-malas do ponto de encontro, menos a Lluvia. Os músicos de calçada tocam violão por código, com as músicas escritas em `game/data/music/violao-*.toml` (D-096). Este preparo não mexe nelas.
 
 ## Como o loop é escolhido
 

@@ -5,6 +5,7 @@ extends CanvasLayer
 
 const Vao := preload("res://shared/ui/vao.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
+const GameWindow := preload("res://shared/settings/game_window.gd")
 const DriveState := preload("res://hud/drive_state.gd")
 const Gauge := preload("res://hud/gauges/gauge.gd")
 const StreetMap := preload("res://hud/map/street_map.gd")
@@ -54,6 +55,8 @@ var _notice: Control
 func _ready() -> void:
 	# The settings screen pauses the game and previews the HUD live.
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# A street opened on its own, without the title screen, has a window too.
+	GameWindow.of(get_tree())
 	_car = get_node_or_null(car_path) as Node3D
 	if _car == null:
 		push_error("driving_hud: car_path does not point at the car")

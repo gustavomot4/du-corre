@@ -54,7 +54,8 @@ Sem ela, o carro abre com uma carroceria provisória de caixas e dirige igual, s
 | Buzina | H | clicar o analógico esquerdo |
 | Farol alto e baixo | L | direcional para a esquerda |
 | Próxima música | N | direcional para a direita |
-| Pausa e ajustes do HUD | Esc | Start |
+| Pausa e ajustes | Esc | Start |
+| Tela cheia ou janela | F11 ou Alt+Enter | no ajuste TELA |
 
 **Drift:** acima de uns 40 km/h, vire e dê um toque curto no freio de mão. Solte e segure o acelerador. Volante para dentro mantém o ângulo, solto endireita, para o lado contrário fecha rápido. Alavanca segurada por cerca de 1 s com o volante virado dá um cavalo de pau.
 
