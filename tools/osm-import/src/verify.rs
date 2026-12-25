@@ -13,6 +13,7 @@ use rayon::prelude::*;
 
 use crate::error::{ImportError, Result};
 use crate::geo::{P2, dist, dot, draw, lerp, sub, unit};
+use crate::ground::KERB_M;
 
 const CELL_M: f64 = 4.0;
 /// The map ends behind its hoardings, this wide with their cones.
@@ -25,11 +26,54 @@ type Triangle = ([[f64; 3]; 3], Surface);
 pub struct Probe {
     floors: HashMap<(i32, i32), Vec<Triangle>>,
     walls: HashMap<(i32, i32), Vec<[[f64; 3]; 3]>>,
+    /// Upright faces of the pavement.
+    kerbs: HashMap<(i32, i32), Vec<[[f64; 3]; 3]>>,
     ids: BTreeSet<BlockId>,
 }
 
 fn is_floor(s: Surface) -> bool {
     !matches!(s, Surface::Facade | Surface::Concrete | Surface::Roof)
+}
+
+/// Whether the line from `a` to `b`, a cell long at most, goes through a triangle.
+fn hits(triangles: &HashMap<(i32, i32), Vec<[[f64; 3]; 3]>>, a: [f64; 3], b: [f64; 3]) -> bool {
+    let cell = |p: [f64; 3]| {
+        (
+            (p[0] / CELL_M).floor() as i32,
+            (p[2] / CELL_M).floor() as i32,
+        )
+    };
+    let mut cells = vec![cell(a), cell(b)];
+    cells.dedup();
+    let less = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    let x = |a: [f64; 3], b: [f64; 3]| {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    };
+    let i = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let d = less(b, a);
+    cells
+        .iter()
+        .filter_map(|c| triangles.get(c))
+        .flatten()
+        .any(|t| {
+            // Moller-Trumbore.
+            let (e1, e2) = (less(t[1], t[0]), less(t[2], t[0]));
+            let h = x(d, e2);
+            let det = i(e1, h);
+            if det.abs() < 1e-12 {
+                return false;
+            }
+            let s = less(a, t[0]);
+            let u = i(s, h) / det;
+            let q = x(s, e1);
+            let v = i(d, q) / det;
+            let k = i(e2, q) / det;
+            u >= 0.0 && v >= 0.0 && u + v <= 1.0 && (0.0..=1.0).contains(&k)
+        })
 }
 
 impl Probe {
@@ -47,6 +91,7 @@ impl Probe {
         let mut out = Self {
             floors: HashMap::new(),
             walls: HashMap::new(),
+            kerbs: HashMap::new(),
             ids: blocks.iter().map(|b| b.id).collect(),
         };
         for block in blocks {
@@ -62,8 +107,14 @@ impl Probe {
                         let hi = v[0][k].max(v[1][k]).max(v[2][k]);
                         (lo / CELL_M).floor() as i32..=(hi / CELL_M).floor() as i32
                     };
+                    let plan = |k: usize| [v[k][0], v[k][2]];
+                    let side = |k: usize| sub(plan(k), plan(0));
+                    let upright = crate::geo::cross(side(1), side(2)).abs() < 1e-6;
                     for z in cell(2) {
                         for x in cell(0) {
+                            if upright && c.surface == Surface::Sidewalk {
+                                out.kerbs.entry((x, z)).or_default().push(v);
+                            }
                             if is_floor(c.surface) {
                                 out.floors.entry((x, z)).or_default().push((v, c.surface));
                             } else {
@@ -112,46 +163,15 @@ impl Probe {
 
     /// Whether something solid stands between two points, 0.3 to 1.5 m up.
     pub fn wall_between(&self, a: P2, b: P2, y: f64) -> bool {
-        let cell = |p: P2| {
-            (
-                (p[0] / CELL_M).floor() as i32,
-                (p[1] / CELL_M).floor() as i32,
-            )
-        };
-        let mut cells = vec![cell(a), cell(b)];
-        cells.dedup();
-        cells
+        [0.3, 0.9, 1.5]
             .iter()
-            .filter_map(|c| self.walls.get(c))
-            .flatten()
-            .any(|t| {
-                // Moller-Trumbore at three heights.
-                [0.3, 0.9, 1.5].iter().any(|up| {
-                    let o = [a[0], y + up, a[1]];
-                    let d = [b[0] - a[0], 0.0, b[1] - a[1]];
-                    let e = |k: usize| [t[k][0] - t[0][0], t[k][1] - t[0][1], t[k][2] - t[0][2]];
-                    let x = |a: [f64; 3], b: [f64; 3]| {
-                        [
-                            a[1] * b[2] - a[2] * b[1],
-                            a[2] * b[0] - a[0] * b[2],
-                            a[0] * b[1] - a[1] * b[0],
-                        ]
-                    };
-                    let i = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-                    let (e1, e2) = (e(1), e(2));
-                    let h = x(d, e2);
-                    let det = i(e1, h);
-                    if det.abs() < 1e-12 {
-                        return false;
-                    }
-                    let s = [o[0] - t[0][0], o[1] - t[0][1], o[2] - t[0][2]];
-                    let u = i(s, h) / det;
-                    let q = x(s, e1);
-                    let v = i(d, q) / det;
-                    let k = i(e2, q) / det;
-                    u >= 0.0 && v >= 0.0 && u + v <= 1.0 && (0.0..=1.0).contains(&k)
-                })
-            })
+            .any(|up| hits(&self.walls, [a[0], y + up, a[1]], [b[0], y + up, b[1]]))
+    }
+
+    /// Whether a kerb lies across the way between two points of the road.
+    pub fn kerb_between(&self, a: (P2, f64), b: (P2, f64)) -> bool {
+        let over = |(p, y): (P2, f64)| [p[0], y + KERB_M * 0.5, p[1]];
+        hits(&self.kerbs, over(a), over(b))
     }
 }
 
@@ -224,6 +244,7 @@ struct Ride {
     metres: usize,
     missing: usize,
     walls: usize,
+    kerbs: usize,
     off_road: usize,
     step: f64,
     step_at: P2,
@@ -231,8 +252,9 @@ struct Ride {
     bend_at: P2,
     /// How many second differences are above the target.
     rough: usize,
-    /// Where ground was missing, a wall stood and the carriageway was missed.
-    trouble: [P2; 3],
+    /// Where ground was missing, a wall stood, the carriageway was missed and a
+    /// kerb lay across.
+    trouble: [P2; 4],
     /// Least height between the street and a deck above it, road to road.
     headroom: f64,
     headroom_at: P2,
@@ -299,6 +321,11 @@ fn ride(probe: &Probe, legs: &[Vec<[f32; 3]>], side: f64) -> Ride {
         if i > 0 && probe.wall_between(points[i - 1].0, *p, h) {
             r.walls += 1;
             r.trouble[1] = *p;
+        }
+        let kerb = |last: &f64| probe.kerb_between((points[i - 1].0, *last), (*p, h));
+        if before.last().is_some_and(kerb) {
+            r.kerbs += 1;
+            r.trouble[3] = *p;
         }
         if before.is_empty() && r.low == f64::MAX {
             r.first = h;
@@ -778,10 +805,10 @@ pub fn run(out: &Path) -> Result<()> {
             ("right lane", &lanes[1]),
         ] {
             report.check(
-                r.missing == 0 && r.walls == 0 && r.step < 0.20 && r.off_road == 0,
+                r.missing == 0 && r.walls + r.kerbs == 0 && r.step < 0.20 && r.off_road == 0,
                 &format!(
-                    "{which}: {} without ground, {} walls, {} off the carriageway; largest step {:.3} m at {}; largest bend {:.3} at {}, {} m above 0.03",
-                    r.missing, r.walls, r.off_road, r.step, place(r.step_at), r.bend, place(r.bend_at), r.rough
+                    "{which}: {} without ground, {} walls, {} kerbs, {} off the carriageway; largest step {:.3} m at {}; largest bend {:.3} at {}, {} m above 0.03",
+                    r.missing, r.walls, r.kerbs, r.off_road, r.step, place(r.step_at), r.bend, place(r.bend_at), r.rough
                 ),
             );
         }
@@ -804,8 +831,10 @@ pub fn run(out: &Path) -> Result<()> {
         off * 1000 < metres,
         &format!("{off} m of centreline off the carriageway"),
     );
-    for (what, count) in [("no ground", 0), ("wall", 1), ("off", 2)] {
-        let of = |r: &Ride| [r.missing, r.walls, r.off_road][count];
+    let kerbs = sum(&|r| r.kerbs);
+    report.check(kerbs == 0, &format!("{kerbs} kerbs across the centreline"));
+    for (what, count) in [("no ground", 0), ("wall", 1), ("off", 2), ("kerb", 3)] {
+        let of = |r: &Ride| [r.missing, r.walls, r.off_road, r.kerbs][count];
         let mut list: Vec<_> = all.iter().filter(|(_, r)| of(r) > 0).collect();
         list.sort_by_key(|(_, r)| std::cmp::Reverse(of(r)));
         for (i, r) in list.into_iter().take(6) {

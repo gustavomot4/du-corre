@@ -4,7 +4,7 @@
 use dc_world::{BlockId, StreetClass, Surface};
 use rayon::prelude::*;
 
-use crate::geo::{P2, Rect, Region, add, cross, dist, dot, lerp, mul, right, sub, unit};
+use crate::geo::{P2, Rect, Region, add, cross, dist, dot, lerp, mul, project, right, sub, unit};
 use crate::mesh::{BlockBuilder, Vertex, WHITE, Wall};
 use crate::osm::{Area, Osm};
 use crate::paving::{CycleLanes, LITTER, Laid, PLAIN, Pavement, Paving};
@@ -274,6 +274,10 @@ fn malls(net: &Network) -> Shapes {
     poly::union(&pieces)
 }
 
+/// A landing goes on this far under its deck. The mouth cuts it to size, so that
+/// no sliver of pavement is left where the two meet.
+const OVER_M: f64 = 0.3;
+
 fn bands(net: &Network, extra: impl Fn(&Edge) -> Option<f64>) -> Shapes {
     let mut pieces = Shapes::new();
     for e in &net.edges {
@@ -284,10 +288,11 @@ fn bands(net: &Network, extra: impl Fn(&Edge) -> Option<f64>) -> Shapes {
         }
         let (l, length) = ([e.landing(0), e.landing(1)], e.length());
         if l[0] > 0.0 {
-            ribbon(e, 0.0, l[0], extra, &mut pieces);
+            ribbon(e, 0.0, (l[0] + OVER_M).min(length), extra, &mut pieces);
         }
         if l[1] > 0.0 {
-            ribbon(e, length - l[1], length, extra, &mut pieces);
+            let from = (length - l[1] - OVER_M).max(0.0);
+            ribbon(e, from, length, extra, &mut pieces);
         }
     }
     for node in &net.nodes {
@@ -526,6 +531,9 @@ pub fn drape(shapes: &Shapes, bounds: &Rect, cell: f64, mut emit: impl FnMut([P2
     }
 }
 
+/// Closer than this to the edge of a mouth is on it, m.
+const CUT_M: f64 = 0.02;
+
 /// Upright faces along the outline of `road`, whose inside is lower. Borders
 /// of the block are cuts, not kerbs. `exact` follows every bend of the ground;
 /// without it the faces are long and only good from afar.
@@ -585,10 +593,12 @@ pub fn along_street(mut wall: Wall, paving: &Paving, bridge: bool) -> Wall {
     wall
 }
 
+/// `mouths` is the ground left out where bridges take off.
 pub fn build(
     block: &mut BlockBuilder,
     part: &Partition,
     paving: &Paving,
+    mouths: &Shapes,
     bounds: &Rect,
     terrain: &Terrain,
 ) {
@@ -607,7 +617,21 @@ pub fn build(
             );
         });
     }
+    // The road ends at a mouth only to go on as a deck: a kerb there would lie
+    // across the lanes.
+    let cuts: Vec<[P2; 2]> = mouths
+        .iter()
+        .flatten()
+        .flat_map(|ring| {
+            (0..ring.len()).map(|i| [poly::p2(ring[i]), poly::p2(ring[(i + 1) % ring.len()])])
+        })
+        .filter(|cut| Rect::around(cut).overlaps(bounds))
+        .collect();
     kerbs(&part.road, bounds, terrain, true, |wall| {
+        let on_cut = |p: P2| cuts.iter().any(|[a, b]| project(p, *a, *b).1 < CUT_M);
+        if on_cut(wall.a) && on_cut(wall.b) && on_cut(lerp(wall.a, wall.b, 0.5)) {
+            return;
+        }
         for t in along_street(wall, paving, false).triangles() {
             block.both(Surface::Kerb, Surface::Sidewalk, t);
         }

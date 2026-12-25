@@ -201,7 +201,8 @@ fn assemble(
     clock.lap("bridges and the streets below them");
 
     let lanes = CycleLanes::new(osm);
-    let partition = ground::partition(&net, osm, &lanes, &map, &decks.mouths(&net));
+    let mouths = decks.mouths(&net, &terrain);
+    let partition = ground::partition(&net, osm, &lanes, &map, &mouths);
     let paving = Paving::new(&net);
     let above = decks.footprint();
     let all_parts = partition.by_block(wide);
@@ -311,7 +312,7 @@ fn assemble(
             let bounds = Region::one(*id).rect();
             let mine = by_block.get(&(id.x, id.z)).map_or(&[][..], Vec::as_slice);
             let mut full = BlockBuilder::new(*id);
-            ground::build(&mut full, part, &paving, &bounds, &terrain);
+            ground::build(&mut full, part, &paving, &mouths, &bounds, &terrain);
             for deck in &decks.list {
                 deck.emit(&net, &paving, &mut full, &bounds, &terrain, true);
             }

@@ -24,6 +24,8 @@ const RAIL_WIDTH_M: f64 = 0.25;
 const RAMP: f64 = 0.06;
 /// The ground is open below the deck for this long after a landing.
 const MOUTH_M: f64 = 12.0;
+/// Ground left under the edge of a deck, below its railing, m.
+const RIM_M: f64 = 0.06;
 /// Beside the streets that pass below, enough for the kerb, m.
 const KEPT_M: f64 = 1.0;
 
@@ -465,7 +467,7 @@ impl Decks {
 
     /// Ground that must not exist: right after a landing it would touch the
     /// underside of the deck.
-    pub fn mouths(&self, net: &Network) -> Shapes {
+    pub fn mouths(&self, net: &Network, terrain: &Terrain) -> Shapes {
         let mut out = Shapes::new();
         for i in self.of_edge.keys() {
             let mut cut = |e: &Edge, slot: usize, from: f64, to: f64| {
@@ -513,7 +515,9 @@ impl Decks {
                 }
             }
         }
-        poly::subtract(&poly::union(&out), &poly::union(&streets))
+        let open = poly::subtract(&poly::union(&out), &poly::union(&streets));
+        let through: Vec<Shapes> = self.list.iter().map(|d| d.pierced(terrain)).collect();
+        poly::join(&open, &through.into_iter().flatten().collect())
     }
 
     /// Keeps the ground below every deck, away from the streets.
@@ -639,6 +643,8 @@ impl Deck {
             }
             poly::union(&l)
         };
+        // Whatever ends the deck is a seam, a neighbour's landing too.
+        let seams = poly::join(&poly::union(&seam), &landed);
         let road = poly::simplify(&poly::close(&poly::union(&road), 1.5), 0.03);
         let road = poly::subtract(&road, &landed);
         let wide = poly::subtract(&poly::close(&poly::union(&wide), 1.0), &landed);
@@ -695,9 +701,41 @@ impl Deck {
             road,
             walk,
             outline,
-            seams: poly::union(&seam).iter().map(poly::to_rings).collect(),
+            seams: seams.iter().map(poly::to_rings).collect(),
             bounds: bounds.grown(12.0),
         }
+    }
+
+    /// Where the ground, or a pavement on it, would come up through the deck.
+    fn pierced(&self, terrain: &Terrain) -> Shapes {
+        let inner = poly::offset(&poly::join(&self.road, &self.walk), -RIM_M);
+        let snap = |v: f64, to: fn(f64) -> f64| to(v / CELL_M) * CELL_M;
+        let mut grid = self.bounds;
+        for k in 0..2 {
+            grid.min[k] = snap(grid.min[k], f64::floor);
+            grid.max[k] = snap(grid.max[k], f64::ceil);
+        }
+        let room = |p: P2| self.surface.height(p) - terrain.height(p) - KERB_M - LAP_M;
+        let mut out = Shapes::new();
+        // Both surfaces are flat inside a piece, so the border is a straight cut.
+        drape(&inner, &grid, CELL_M, |t| {
+            let rooms = t.map(room);
+            if rooms.iter().all(|r| *r >= 0.0) {
+                return;
+            }
+            let mut ring: Vec<P2> = Vec::new();
+            for i in 0..3 {
+                let j = (i + 1) % 3;
+                if rooms[i] < 0.0 {
+                    ring.push(t[i]);
+                }
+                if (rooms[i] < 0.0) != (rooms[j] < 0.0) {
+                    ring.push(lerp(t[i], t[j], rooms[i] / (rooms[i] - rooms[j])));
+                }
+            }
+            out.push(poly::piece(&ring));
+        });
+        poly::union(&out)
     }
 
     pub fn near(&self, p: P2, margin: f64) -> bool {

@@ -34,6 +34,12 @@
   - **Reflexo:** em `auto_surface.gdshader`, o brilho do sol ficou mais concentrado que o das lâmpadas.
   - **Linhas:** o desembaçador agora é desenhado no vidro, e o avesso da chapa na silhueta recebe luz como a frente. Em [hatch.js](../art/cars/hatch-v3/hatch.js), só na versão de pista, as frestas engrossaram, a borracha dos vidros afundou no miolo e o teto ganhou uma aba sobre o para-brisa.
   - **Testes:** a malha de estúdio saiu idêntica, byte a byte. Passaram `car_model.gd`, `garage.gd`, `cabin.gd`, `damage.gd`, `title.gd`, a prova de folga e a V08.
+- **Claude · Guias atravessadas nos viadutos, 25/12 (madrugada).** Na entrada de quase todo viaduto havia uma guia de 15 cm de uma calçada à outra. Eram 105 no mapa. Sobrou uma, em uma esquina da Rua Sinimbú onde a linha da rua encosta na calçada.
+  - **Causa:** o gerador corta o chão onde o viaduto começa, e a borda do corte virava guia. Agora a borda do corte não ganha guia, o asfalto passa um pouco por baixo do viaduto e o chão que furava a pista por cima é retirado, em [decks.rs](../tools/osm-import/src/decks.rs) e [ground.rs](../tools/osm-import/src/ground.rs).
+  - **Conferência:** o `verify` agora procura guia atravessada em todas as ruas.
+  - **Cartazes de tapume:** apareciam espelhados de um dos lados. Corrigido em `trim.gdshader`.
+  - **Referências (D-042):** correção no gerador próprio. Nada consultado nem copiado.
+  - **Testes:** 89 do gerador (o do viaduto reprova sem o conserto), `verify` no mapa completo e `city.gd`, `traffic.gd`, `sidewalk.gd`, `police.gd`, `meet.gd` e `map.gd` no mapa novo.
 - **Claude · Rivais com nitro, 25/12 (madrugada).** O piloto automático aperta o nitro em trecho livre e reto, em [driver.rs](../game/crates/dc-vehicle/src/driver.rs). Treze leva a garrafa pequena, e Dona Cida, a de rua. Na Paulista, Dona Cida ganhou 1,1 s em 1,1 km. Referência (D-042): nada no catálogo decide isso, então é regra própria. Testes: `cargo test` das crates de carro, peças e carreira, e `career.gd`, `lap.gd`, `drive.gd`, `garage.gd` e `smoke.gd`.
 - **Claude · Garagem nova, com tudo que se troca no carro, 25/12.** O dono pediu mais cores, envelopamento, metálico e fosco, body kit, aerofólio, capô, escape, rodas, neon e interior.
   - **Catálogo (D-101):** 31 encaixes em seis abas, 36 latas de tinta, nove cores de luz e catorze regulagens. Peça nova é um TOML em `game/data/parts/<encaixe>/`. Peça com desenho novo precisa também do grupo no gerador ou da linha em `part_meshes.gd`, e `tests/garage.gd` acusa a que ficar sem desenho.

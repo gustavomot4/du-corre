@@ -340,7 +340,7 @@ fn a_bridge_is_a_deck_over_its_own_ground() {
         "{floors:?}"
     );
     assert!(floors.iter().all(|f| f.1 == Surface::Asphalt));
-    // The graph follows the deck, and driving over it meets no step or wall.
+    // The graph follows the deck, and driving over it meets no step, wall or kerb.
     let bridge: Vec<_> = WORLD
         .streets
         .streets
@@ -364,7 +364,10 @@ fn a_bridge_is_a_deck_over_its_own_ground() {
             .min_by(|a, b| (a - near).abs().total_cmp(&(b - near).abs()));
         let h = h.unwrap();
         assert!(last.is_none_or(|l| (h - l).abs() < 0.03), "step at {p:?}");
-        assert!(!probe.wall_between([p[0] - 0.1, p[1]], p, h));
+        let behind = [p[0] - 0.1, p[1]];
+        assert!(!probe.wall_between(behind, p, h));
+        let from = (behind, last.unwrap_or(h));
+        assert!(!probe.kerb_between(from, (p, h)), "kerb at {p:?}");
         last = Some(h);
     }
 }
