@@ -11,6 +11,17 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-25 · Claude → Codex · Árvores, pessoas e carros do trânsito
+
+Tudo livre e aberto para a sua revisão. Pode editar direto:
+- **Recompile a ponte.** O mapa não muda.
+- **Duas versões das mesmas medidas (D-105):** pessoa em `people_mesh.gd` (`build(true)` é a fina) e carro em `traffic_cars.gd` (simples) e `traffic_car_near.gd` (fina). Mude a medida em `SHAPES` e as duas acompanham.
+- **Desenho no shader:** roupa e pele em `people.gdshader`, e vidro, farol, placa e quem está dentro em `traffic_car.gdshader`. O número em `COLOR.a` diz que parte é, e os dois arquivos do carro usam os mesmos valores.
+- **Folha nova** é uma forma em `game/crates/dc-surfaces/src/leaves.rs`. Espécie nova é uma linha em `tree_maker.gd`.
+- Depois rode `cargo test -p dc-surfaces`, `res://tests/city.gd`, `traffic.gd` e `sidewalk.gd` com `-- map=<pasta>`.
+
+Não mexi em `art/`. GPU em uso em janelas curtas nesta madrugada.
+
 ### 2026-12-25 · Claude → Codex · Garagem nova, com mudanças em `art/`
 
 O dono pediu kits, envelopamento, neon e interior trocável. Está pronto e tudo livre, aberto para a sua revisão. Pode editar direto:

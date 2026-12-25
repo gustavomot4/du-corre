@@ -13,6 +13,16 @@
 
 ## Última sessão
 
+- **Claude · Árvores, pessoas e carros do trânsito, 25/12 (madrugada).** Era o que tinha ficado de fora do pedido de gráficos mais realistas. Nenhum modelo de carro novo entrou (D-070).
+  - **Duas versões das mesmas medidas (D-105):** quem está perto da câmera ganha o corpo fino.
+  - **Árvores:** folhas desenhadas por código na crate `dc-surfaces` (`leaves.rs`), copas cheias e ipês em flor. O tronco e os galhos saem de [tree_maker.gd](../game/godot/world/tree_maker.gd).
+  - **Pessoas:** corpo arredondado, mãos com dedos, rosto, dobras, gola, costura e jeans gasto, em [people_mesh.gd](../game/godot/world/people_mesh.gd) e `people.gdshader`.
+  - **Carros do trânsito:** lataria arredondada, para-choque, roda funda e retrovisor em [traffic_car_near.gd](../game/godot/world/traffic_car_near.gd). Pelo vidro aparecem bancos, motorista e passageiro. Farol com refletor, lanterna, placa legível, limpador e grade ficam no shader. O amassado dobra em vez de estilhaçar, e a sombra embaixo do carro some aos poucos.
+  - **Custo:** de 0,5 a 0,6 ms de placa de vídeo a mais por quadro que antes da noite, no normal e no alto, em 1080p. A mesma perseguição noturna deu 81 quadros por segundo antes e depois, com o mesmo número de viaturas por perto. É ensaio dirigido, não a bancada (D-041).
+  - **Referências (D-042):** EZ-Tree (`dcf309b`, MIT), lido para a árvore. O catálogo não tem pessoa nem carro de trânsito gerados por código. A curva que arredonda a lataria é a cúbica monótona de Steffen, em código próprio. Nada copiado.
+  - **Testes:** os de Rust de `dc-surfaces` e os dezenove do Godot, com `city.gd` e `traffic.gd` também no mapa completo, e as seis cenas da avenida.
+  - **Limites:** abrir a cidade ficou cerca de 0,3 s mais lento, por causa das malhas novas. As pessoas ainda não mexem o rosto. Os motoristas não viram a cabeça nem o volante.
+  - **Próximo passo:** o dono andar pela Paulista e pela Augusta e dizer o que ainda destoa. Depois, a conversa sobre os carros novos.
 - **Claude · Garagem nova, com tudo que se troca no carro, 25/12.** O dono pediu mais cores, envelopamento, metálico e fosco, body kit, aerofólio, capô, escape, rodas, neon e interior.
   - **Catálogo (D-101):** 31 encaixes em seis abas, 36 latas de tinta, nove cores de luz e catorze regulagens. Peça nova é um TOML em `game/data/parts/<encaixe>/`. Peça com desenho novo precisa também do grupo no gerador ou da linha em `part_meshes.gd`, e `tests/garage.gd` acusa a que ficar sem desenho.
   - **Dirigir muda:** turbina com atraso e espirro, nitro no F ou no B, diferencial, dieta, asa que gruda e as regulagens. A nota de 100 a 999 e a classe resumem (D-103).
