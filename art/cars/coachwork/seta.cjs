@@ -218,6 +218,9 @@ skin.panel(car.mesh("preto"), { from: "top", outline: grate, gap: .003, bevel: .
 const lamp = [...lampTop, ...lampBrow.slice(1), ...lampOuter.slice(1), ...back2(lampFoot).slice(1), ...back2(lampInner).slice(1, -1)]
 car.pair("cromado", mesh => skin.panel(mesh, { from: nose, outline: lamp, gap: .008, bevel: 0, sink: .045, depth: -.042, step: .05 }))
 car.pair("lens", mesh => skin.panel(mesh, { from: nose, outline: lamp, gap: .005, bevel: .002, depth: .006, sink: .001 }))
+// Borracha em volta da lente: sem ela, o farol some numa lataria prata.
+const lampMiddle = scale(lamp.reduce(add), 1 / lamp.length)
+car.pair("preto", mesh => skin.moulding(mesh, lamp, [[-.006, .003], [.0008, .003], [.0008, .0088], [-.006, .0088]], { closed: true, up: p => add(lampMiddle, scale(p, -1)) }))
 const amber = onNose([[.668, .738], [.714, .744], [.742, .70], [.752, .640], [.678, .634], [.668, .738]]).slice(0, -1)
 car.pair("pisca", mesh => skin.panel(mesh, { from: nose, outline: amber, gap: .002, bevel: 0, depth: .03, sink: .012 }))
 for (const s of [1, -1]) bowl(car, s, { at: [.528, .672, -1.772], way: [.25, .06, -1], size: [.068, .039], deep: .05, square: 3 })
@@ -305,6 +308,12 @@ wheels(car, (put, r) => {
 const wells = AXLES.map(w => ({ z: w.z, y: HUB, r: ARCH, deep: .48, low: .2 }))
 lining(car, skin, { from: -1.90, to: 1.74, floor: .235, inset: .03, wells })
 for (const w of wells) well(car, skin, w)
+
+car.tell({
+  wide: .815, rim: .171, tread: .165, hood: [-.29, 1.27, -.80], exit: [-.825, .15, .70],
+  surface: { defogger: [1.245, 1.485, .47, .030], seats: [.33, 1.10, .35, 1.14], far_window: [.95, 1.33, -.70, 1.30], far_post: [.41, .735], sheet: [-2, 3.8] },
+  optics: { split: 9, bulb: [.5185, .6695, .036], blinker_bulb: [9, 9] },
+})
 
 // Linhas que o interior e as peças da oficina também seguem.
 module.exports = {

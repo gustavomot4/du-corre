@@ -263,7 +263,7 @@ function save(id, skin, plan, parts, folder) {
       const [px, pz] = [side * (.31 + x), plan.visor + z]
       return [px, roof(px, pz) - .034 + y, pz]
     }))
-  }, undefined, undefined, plan.extras)
+  }, undefined, undefined, { ...plan.extras, up: undefined, up_glass: plan.extras.up })
   group("Seats", out => seats(out, plan.seats))
   group("Outside", out => outside(parts, plan, out))
   group("SteeringWheel", wheelWith(wheel), wheel.at, tiltX(wheel.tilt))

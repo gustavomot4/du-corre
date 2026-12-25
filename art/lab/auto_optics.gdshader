@@ -10,6 +10,14 @@ uniform vec4 broken;
 // 0 de fábrica. Faróis: 1 máscara negra, 2 amarelo, 3 xenon, 4 anel de luz.
 // Lanternas: 1 fumê, 2 cristal, 3 LED.
 uniform int style;
+// Medidas do carro, em metros. O padrão é o Hatch 03. Outro carro traz as dele no
+// GLB, em `extras.optics` do nó Body.
+// x que separa a ré, para dentro, da seta, para fora.
+uniform float split = .594;
+// x e y do canhão do farol, e o raio do anel de luz em volta dele.
+uniform vec3 bulb = vec3(.589, .621, .066);
+// x e y da lâmpada da seta, quando ela mora no farol.
+uniform vec2 blinker_bulb = vec2(.701, .589);
 varying vec3 panel;
 
 void vertex() {
@@ -54,13 +62,13 @@ void fragment() {
 		}
 	} else if (kind == 2) {
 		// Ré na metade interna, seta âmbar na externa, em ambos os GLBs.
-		float outer = smoothstep(.592, .596, side);
+		float outer = smoothstep(split - .002, split + .002, side);
 		tint = mix(vec3(.44, .49, .53), vec3(.45, .145, .017), outer);
-		tint *= .48 + .52 * smoothstep(0., .003, abs(side - .594));
+		tint *= .48 + .52 * smoothstep(0., .003, abs(side - split));
 		if (style == 1) {
 			tint *= .2;
 		} else if (style == 2) {
-			tint = vec3(.52) * (.6 + .4 * smoothstep(0., .003, abs(side - .594)));
+			tint = vec3(.52) * (.6 + .4 * smoothstep(0., .003, abs(side - split)));
 		} else if (style == 3) {
 			tint *= .45;
 		}
@@ -95,13 +103,13 @@ void fragment() {
 					tint = vec3(.02, .022, .026);
 					metal = .4;
 					// O anel fica aceso até de dia, em volta do canhão.
-					float ring = abs(length(vec2(side - .589, panel.y - .621)) - .066);
+					float ring = abs(length(vec2(side, panel.y) - bulb.xy) - bulb.z);
 					glow += vec3(.82, .92, 1.) * (1. - smoothstep(.003, .0075, ring)) * 5.5;
 				}
 			}
-			vec2 offset = vec2(side - .589, panel.y - .621);
+			vec2 offset = vec2(side, panel.y) - bulb.xy;
 			float cup = 1.0 - smoothstep(.02, .092, length(offset));
-			float blinker = 1.0 - smoothstep(.015, .049, length(vec2(side - .701, panel.y - .589)));
+			float blinker = 1.0 - smoothstep(.015, .049, length(vec2(side, panel.y) - blinker_bulb));
 			glow += white * levels.x * (.19 + 3.2 * cup) + amber * signal_on * 3.3 * blinker;
 		}
 	}

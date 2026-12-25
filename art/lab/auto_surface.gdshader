@@ -21,6 +21,25 @@ uniform vec3 number_at;
 // Película: 0 vidro do estudo, 1 de fábrica, 2 a 4 cada vez mais escura,
 // 5 espelhada, 6 arco-íris.
 uniform int film;
+// Medidas do carro, em metros. O padrão é o Hatch 03. Outro carro traz as dele no
+// GLB, em `extras.surface` do nó Body.
+// Eixos: onde a roda joga lama na lata.
+uniform vec2 axles = vec2(-1.245, 1.245);
+// Coluna preta entre as portas, na malha da pintura: y de baixo, y de cima, z e meia
+// largura. Zero quando a malha já traz a coluna em outro material.
+uniform vec4 post = vec4(.876, 1.361, .39, .049);
+// Fios do vidro de trás: z do primeiro, z do último, meia largura e passo.
+uniform vec4 defogger = vec4(1.42, 1.68, .44, .032);
+// O Hatch 03 repete os fios em relevo, no material do acabamento.
+uniform bool raised_wires = true;
+// Encostos vistos pelo vidro: z da frente, z de trás, x e altura da cabeça.
+uniform vec4 seats = vec4(.34, 1.2, .36, 1.135);
+// Janela do lado de lá: y de baixo, y de cima, z da frente e z de trás.
+uniform vec4 far_window = vec4(.9, 1.34, -.75, 1.6);
+// z da coluna dessa janela e x da parede.
+uniform vec2 far_post = vec2(.42, .74);
+// Folha do envelopamento no carro: z de onde começa e quantos metros cobre.
+uniform vec2 sheet = vec2(-2.1, 4.);
 varying vec3 panel;
 varying vec3 surface_normal;
 // Tinta arrancada na batida, 0 a 1. A malha intacta tem cor branca.
@@ -119,16 +138,15 @@ vec3 hue(float h) {
 }
 
 vec2 read_wrap(vec3 at, vec3 axis) {
-	const float METRES = 4.;
-	float along = (at.z + 2.1) / METRES;
+	float along = (at.z - sheet.x) / sheet.y;
 	if (axis.x > max(axis.y, axis.z)) {
 		if (at.x > 0. && distance(at.zy, number_at.xy) < number_at.z) {
-			along = (2. * number_at.x - at.z + 2.1) / METRES;
+			along = (2. * number_at.x - at.z - sheet.x) / sheet.y;
 		}
-		return vec2(along, (1.5 - at.y) / METRES);
+		return vec2(along, (1.5 - at.y) / sheet.y);
 	}
 	if (axis.y > axis.z) {
-		return vec2(along, .35 + (at.x + .9) / METRES);
+		return vec2(along, .35 + (at.x + .9) / sheet.y);
 	}
 	// Frente e traseira dividem a última faixa, a dois terços do tamanho.
 	float half_sheet = at.z < 0. ? 0. : .5;
@@ -153,29 +171,30 @@ vec3 cabin_behind(vec3 at, vec3 way) {
 	float light = .035;
 	float seen = 1.;
 	for (int row = 0; row < 2; row++) {
-		float depth = row == 0 ? .34 : 1.2;
+		float depth = row == 0 ? seats.x : seats.y;
 		float reach = (depth - at.z) / (abs(way.z) < 1e-4 ? 1e-4 : way.z);
 		if (reach <= 0.) {
 			continue;
 		}
 		vec3 q = at + way * reach;
-		float across = abs(abs(q.x) - .36);
+		float across = abs(abs(q.x) - seats.z);
 		// Encosto que afina para cima e apoio de cabeça, com os cantos redondos.
-		vec2 head = abs(vec2(across, q.y - 1.135)) - vec2(.085, .035);
+		vec2 head = abs(vec2(across, q.y - seats.w)) - vec2(.085, .035);
 		float rest = length(max(head, 0.)) - .042;
-		float wide = (row == 0 ? .2 : .3) - .12 * smoothstep(.7, 1.05, q.y);
-		vec2 trunk = vec2(across - wide, q.y - .96);
+		float wide = (row == 0 ? .2 : .3) - .12 * smoothstep(.7, 1.05, q.y - seats.w + 1.135);
+		vec2 trunk = vec2(across - wide, q.y - seats.w + .175);
 		float back = length(max(trunk, 0.)) - .06;
 		float shape = 1. - smoothstep(-.004, .012, min(rest, back));
-		shape *= step(abs(q.x), .74) * step(q.y, 1.36);
+		shape *= step(abs(q.x), far_post.y) * step(q.y, far_window.y + .02);
 		light = mix(light, row == 0 ? .02 : .013, shape * seen);
 		seen *= 1. - shape;
 	}
 	// Pela janela do lado de lá entra a luz da rua.
-	float far = ((way.x > 0. ? .74 : -.74) - at.x) / (abs(way.x) < 1e-4 ? 1e-4 : way.x);
+	float far = ((way.x > 0. ? far_post.y : -far_post.y) - at.x) / (abs(way.x) < 1e-4 ? 1e-4 : way.x);
 	vec3 q = at + way * far;
-	float pane = smoothstep(.9, .93, q.y) * smoothstep(1.34, 1.3, q.y) * smoothstep(-.75, -.6, q.z) * smoothstep(1.6, 1.5, q.z);
-	pane *= smoothstep(.05, .07, abs(q.z - .42));
+	float pane = smoothstep(far_window.x, far_window.x + .03, q.y) * smoothstep(far_window.y, far_window.y - .04, q.y);
+	pane *= smoothstep(far_window.z, far_window.z + .15, q.z) * smoothstep(far_window.w, far_window.w - .1, q.z);
+	pane *= smoothstep(.05, .07, abs(q.z - far_post.x));
 	return vec3(.9, 1., .96) * (light + .13 * pane * seen);
 }
 
@@ -213,7 +232,7 @@ void fragment() {
 		float grazing = 1. - clamp(dot(NORMAL, VIEW), 0., 1.);
 		vec3 tone = base_color.rgb;
 		if (wrapped) {
-			vec2 mask = textureLod(wrap, read_wrap(panel, axis), log2(max(pixel * 512., 1.))).rg;
+			vec2 mask = textureLod(wrap, read_wrap(panel, axis), log2(max(pixel * 2048. / sheet.y, 1.))).rg;
 			// A folha tem 2 mm por ponto: apertar a borda deixa o corte de vinil.
 			float soft = clamp(pixel * 260., .06, .5);
 			mask = smoothstep(vec2(.5 - soft), vec2(.5 + soft), mask);
@@ -323,7 +342,7 @@ void fragment() {
 				NORMAL = normalize(mix(smooth_normal, NORMAL, beaten));
 			}
 		}
-		float splash = max(0., 1. - abs(abs(panel.z) - 1.245) * 1.48);
+		float splash = max(0., 1. - min(abs(panel.z - axles.x), abs(panel.z - axles.y)) * 1.48);
 		float grit = grain(floor(uv * 206.)).z;
 		grit = mix(grit, .5, smoothstep(.001, .007, pixel));
 		float dust = dirt * (.16 + .23 * splash) * (.29 + grit);
@@ -333,7 +352,7 @@ void fragment() {
 		shine *= 1. - .7 * dust;
 		pearl *= 1. - dust;
 		// A coluna B do gerador compartilha a superfície de detalhes da pintura.
-		if (abs(panel.x) > .55 && panel.y > .876 && panel.y < 1.361 && abs(panel.z - .39) < .049) {
+		if (abs(panel.x) > .55 && panel.y > post.x && panel.y < post.y && abs(panel.z - post.z) < post.w) {
 			color = vec3(.009, .012, .016);
 			rough = .2;
 			shine = .5;
@@ -388,12 +407,12 @@ void fragment() {
 				rough = .06;
 			}
 		}
-		if (!studio && panel.z > 1.42 && panel.z < 1.68 && abs(panel.x) < .44) {
+		if (!studio && panel.z > defogger.x && panel.z < defogger.y && abs(panel.x) < defogger.z) {
 			// Os oito fios do desembaçador. Longe, somem aos poucos em vez de piscar.
 			float across = fwidth(panel.z);
-			float apart = abs(fract((panel.z - 1.436) / .032 + .5) - .5) * .032;
+			float apart = abs(fract((panel.z - defogger.x) / defogger.w) - .5) * defogger.w;
 			float thread = 1. - smoothstep(.0006, .0006 + across, apart);
-			thread *= clamp(.0024 / across, 0., 1.) * smoothstep(.44, .43, abs(panel.x));
+			thread *= clamp(.0024 / across, 0., 1.) * smoothstep(defogger.z, defogger.z - .01, abs(panel.x));
 			color = mix(color, vec3(.17, .061, .025), thread * .7);
 		}
 		int pane = axis.x > max(axis.y, axis.z) ? (panel.x < 0. ? 2 : 3) : (panel.z < .5 ? 0 : 1);
@@ -407,7 +426,7 @@ void fragment() {
 		}
 	} else if (kind == 2) {
 		// Oito filetes já existem no GLB, à frente do vidro e atrás do limpador.
-		bool wire = panel.z > 1.43 && panel.z < 1.68 && panel.y > 1.02 && abs(panel.x) < .46;
+		bool wire = raised_wires && panel.z > 1.43 && panel.z < 1.68 && panel.y > 1.02 && abs(panel.x) < .46;
 		color = wire ? vec3(.17, .061, .025) : vec3(.014, .016, .019);
 		metal = wire ? .43 : 0.;
 		rough = .55 - .3 * wetness;

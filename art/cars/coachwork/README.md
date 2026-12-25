@@ -30,7 +30,7 @@ Cada carro grava três malhas em `generated/lab/`: `<carro>-road.glb` por fora, 
 | `<carro>-cabin.cjs` | O interior dele |
 | `<carro>-kit.cjs` | As medidas para as [peças da oficina](../hatch-v3/kit.cjs) |
 
-Peça com `_Plate`, `_Guard`, `_Fog` ou `_Wing` no nome sai do carro quando a oficina põe outra no lugar. O arquivo leva em `extras` os números que os shaders e o jogo usam.
+O aerofólio de fábrica, `_Wing`, sai do carro quando a oficina põe outro. O que um para-choque novo tapa está em `covered`. O arquivo leva em `extras` os números que os shaders e o jogo usam, escritos por `tell`, em `details.cjs`: caixa de colisão, roda, sombra, luz dos faróis, janelas e câmera do capô. Quem lê é `game/godot/cars/models.gd`.
 
 ## Medidas e fotos
 

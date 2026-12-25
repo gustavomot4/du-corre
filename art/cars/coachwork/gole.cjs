@@ -341,6 +341,12 @@ const wells = AXLES.map(w => ({ z: w.z, y: HUB, r: ARCH, deep: .46, low: .25 }))
 lining(car, skin, { from: -1.74, to: 1.72, floor: .255, inset: .03, wells })
 for (const w of wells) well(car, skin, w)
 
+car.tell({
+  wide: .81, rim: .192, tread: .185, hood: [-.29, 1.256, -.76], exit: [-.82, .15, .70], covered: ["_Guard", "_Fog", "_PlateF"],
+  surface: { defogger: [1.225, 1.615, .45, .039], seats: [.34, 1.12, .35, 1.09], far_window: [.95, 1.29, -.72, 1.45], far_post: [.46, .74], sheet: [-1.98, 3.86] },
+  optics: { split: 9, bulb: [.5315, .690, .050], blinker_bulb: [9, 9] },
+})
+
 // Linhas que o interior e as peças da oficina também seguem.
 module.exports = {
   skin, chin, heel, car, LETTER, belt: beltY, screen, spine, onScreen, side, loop, chain, behind,

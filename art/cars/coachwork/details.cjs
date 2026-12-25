@@ -59,6 +59,59 @@ class Car {
     this.put(lamp ? `${name}_${lamp}L` : name, right.mirrored())
     return this
   }
+  // Os números que o jogo lê junto com a malha (game/godot/cars/models.gd).
+  // `wide` é a meia largura da lata, sem os espelhos. `rim` e `tread` são o raio do
+  // furo e a largura do pneu. `hood` é a câmera do capô e `exit`, a saída de escape
+  // pela lateral. `surface` e `optics` vão direto para os shaders.
+  // `covered` são as peças que um para-choque novo tapa, pelo fim do nome.
+  tell({ wide, rim, tread, hood, exit, covered = [], surface, optics }) {
+    const { front, rear } = this.wheels, [low, high] = this.extent(2)
+    Object.assign(this.extras, {
+      surface: { axles: [front.z, rear.z], post: [0, 0, 0, 0], raised_wires: false, ...surface }, optics,
+      shadow: { tyres: [(front.x + rear.x) / 2, (rear.z - front.z) / 2], body: [wide - .33, (high - low) / 2 - .53], middle: (low + high) / 2 },
+      wheel: [front.r, rim, tread], hood, exit, covered,
+      hull: { lower: this.hull(wide, .30, .97), cabin: this.hull(wide, .90, this.roof()) },
+    })
+  }
+  points_of(accept) {
+    const found = []
+    for (const [key, { positions }] of this.groups.get("Body")) {
+      if (!/^(pintura|vidro|trim|preto)/.test(key) || key.includes("_")) continue
+      for (let i = 0; i < positions.length; i += 3) if (accept(positions[i], positions[i + 1], positions[i + 2])) found.push([positions[i], positions[i + 1], positions[i + 2]])
+    }
+    return found
+  }
+  // O alto da lataria. A antena fica de fora: ela dobra, e a caixa de batida não.
+  roof() {
+    let top = 0
+    for (const [key, { positions }] of this.groups.get("Body")) {
+      if (!key.startsWith("pintura") || key.includes("_")) continue
+      for (let i = 1; i < positions.length; i += 3) top = Math.max(top, positions[i])
+    }
+    return top
+  }
+  extent(axis) {
+    const all = this.points_of(() => true).map(p => p[axis])
+    return [all.reduce((a, b) => Math.min(a, b)), all.reduce((a, b) => Math.max(a, b))]
+  }
+  // Os pontos mais afastados da lata em cada direção, entre duas alturas: a caixa em
+  // que o carro bate. Na ponta ela sobe um pouco, para não raspar na guia.
+  hull(wide, low, high) {
+    const near = this.points_of((x, y, z) => Math.abs(x) <= wide && y >= low + (Math.abs(z) > 1.6 ? .04 : 0) && y <= high)
+    const picked = new Map()
+    for (const rise of [-.6, -.15, .15, .7, 2]) for (let i = 0; i < 16; i++) {
+      const a = (i + .5) / 16 * Math.PI, way = [Math.sin(a), rise, Math.cos(a)]
+      const far = near.reduce((best, p) => {
+        const reach = Math.abs(p[0]) * way[0] + p[1] * way[1] + p[2] * way[2]
+        return reach > best[0] ? [reach, p] : best
+      }, [-Infinity])[1].map(v => Math.round(v * 1000) / 1000)
+      for (const side of [-1, 1]) {
+        const p = [Math.abs(far[0]) * side, far[1], far[2]]
+        picked.set(p.join(), p)
+      }
+    }
+    return [...picked.values()].flat()
+  }
   save(folder) {
     const parts = [], groups = []
     for (const [name, meshes] of this.groups) {
@@ -264,8 +317,9 @@ function plate(car, name, { at, size: [w, h] = [.4, .13], tilt = 0, end }) {
     const deep = (z + lift) * end
     return [at[0] + x, at[1] + y * c + deep * s * end, at[2] + deep * c - y * s * end]
   }
-  car.put("preto_Plate", roundedBox([w + .024, h + .02, .012], .004).place(place(.004)))
-  car.put("placa_Plate", roundedBox([w, h, .004], .0015, 1).place(place(.010)))
+  const tag = name.slice(0, 6)
+  car.put(`preto_${tag}`, roundedBox([w + .024, h + .02, .012], .004).place(place(.004)))
+  car.put(`placa_${tag}`, roundedBox([w, h, .004], .0015, 1).place(place(.010)))
   car.points[name] = place(.0125)([0, 0, 0])
 }
 // Retrovisor: casca arredondada com o espelho virado para trás.
