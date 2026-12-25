@@ -1,6 +1,6 @@
 # Arquitetura
 
-> Em código: `dc-core`, `dc-vehicle`, `dc-audio`, `dc-music`, `dc-world`, `dc-traffic`, `dc-police`, `dc-tuning`, `dc-career`, `dc-bridge` e a ferramenta `osm-import`.
+> Em código: `dc-core`, `dc-vehicle`, `dc-audio`, `dc-music`, `dc-world`, `dc-surfaces`, `dc-traffic`, `dc-police`, `dc-tuning`, `dc-career`, `dc-bridge` e a ferramenta `osm-import`.
 
 ## Visão geral em camadas
 
@@ -69,6 +69,7 @@ Versões fixadas (D-039): Rust 1.100.1 em `game/rust-toolchain.toml`, edição 2
 | `dc-traffic` | Faixas, motoristas, vagas e pedestres | `dc-world` |
 | `dc-police` | Desconfiança, perseguição, multa, de onde vem a viatura e quem a dirige | `dc-vehicle`, `dc-world` |
 | `dc-world` | Formato dos blocos do mapa, grafo de ruas, regras de carregamento, luz dos postes | — |
+| `dc-surfaces` | Texturas de parede, rua e calçada desenhadas por regra (D-100) | — |
 | `dc-bridge` | Única crate que usa `godot` (gdext). Expõe nós como `DcCar`, `DcWorld`, `DcTraffic` e o `DcGarage` | todas |
 | `tools/osm-import` | OpenStreetMap + relevo → blocos do mapa | `dc-world` |
 | `tools/car-gen` | Gera carros por código (herdeiro do protótipo `car.js`, com o [Hatch 03 como referência externa](carros.md)) | — |

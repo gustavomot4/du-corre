@@ -13,6 +13,16 @@
 
 ## Última sessão
 
+- **Claude · Texturas de parede, rua e calçada, 24/12.** Era o que faltava do pedido de gráficos mais realistas.
+  - **Desenhadas por código (D-100):** a crate `dc-surfaces` faz doze camadas com relevo enquanto a cidade abre. A foto de asfalto saiu da cidade e continua só na garagem e no laboratório.
+  - **Paredes:** tijolo com rejunte, bloco, pastilha, reboco riscado, concreto de tábua no Minhocão, tinta que descasca e porta de aço com lâminas e ferrugem. Tudo passa por `Coat` e `laid`, em [masonry.gdshaderinc](../game/godot/world/masonry.gdshaderinc).
+  - **Rua:** asfalto gasto com pedra à mostra, remendo, vala, tampa de ferro, rachadura comprida (algumas seladas com piche) e trinca miúda. Cada trecho sai diferente.
+  - **Corrigido no caminho:** na primeira abertura, ruas e paredes ficavam pretas por cerca de 6 s ao chegar na Augusta à noite. O [ensaio das luzes](../game/godot/world/light_rehearsal.gd) prepara tudo atrás da cortina.
+  - **Custo:** de 0,2 a 0,8 ms por quadro no leve, no normal e no alto, e de 3 a 5 ms no máximo. [Tabela](../docs/graficos.md#níveis-do-jogo-d-099).
+  - **Referências (D-042):** as fotos CC0 da Poly Haven em `generated/lab/materials/` (Asphalt 02, Concrete Wall 004 e Pavement 02) serviram de comparação de cor e de escala. Foto pronta não atende: repete a rachadura a cada 3 m, e não há a parede típica daqui. Código próprio, com ruído de gradiente e células de Voronoi, técnicas comuns. Nada copiado.
+  - **Testes:** seis de Rust na crate nova, um deles conferindo as camadas do shader, e a prova do relevo em `city.gd`.
+  - **Limites:** a primeira abertura depois de atualizar leva cerca de 30 s, uma vez só (antes, 21 s). As seguintes levam 5 s. Árvores, pessoas e carros do trânsito não mudaram.
+  - **Próximo passo:** planejar com o dono a parte de upgrade do carro (D-095).
 - **Claude · Gráficos em quatro níveis, 24/12.** O dono pediu gráficos mais realistas, com o carro em destaque, e ver o melhor que dá em computador mais forte que o dele.
   - **Níveis (D-099):** leve, normal, alto e máximo, no nó [graphics.gd](../game/godot/shared/graphics/graphics.gd). [O que cada um liga e quanto custa](../docs/graficos.md#níveis-do-jogo-d-099).
   - **Carro:** pintura em camadas (verniz, pigmento e grão de alumínio) que reflete a rua por uma [sonda própria](../game/godot/cars/finish/car_mirror.gd). A sombra embaixo dele tinha sumido e voltou.
@@ -22,7 +32,7 @@
   - **Luz:** sol mais forte e sombra mais escura de dia, sombra dos postes, vitrines que iluminam a calçada e asfalto molhado que espelha.
   - **Referências (D-042):** o catálogo não tem pintura de carro, amassado nem fumaça de pneu. Dos projetos de lá, só a demo de nuvens volumétricas chega perto, e está só marcada para estudo. A fumaça percorre o volume com poucas paradas, técnica comum, em código próprio. O resto usa recursos do Godot 4.8. Nenhum código copiado.
   - **Testes:** os de Rust, os dezenove do Godot, as seis cenas da avenida e a V08. Entraram provas dos quatro níveis em `city.gd`, da linha nova em `hud.gd`, da sombra em `car_model.gd` e do vidro sobre a lataria em `dc-vehicle`.
-  - **Limites:** no máximo, a RX 6600 passa de 16,6 ms por quadro à noite, então o indicado para ela é o alto. Trocar de nível no meio do jogo cobre a tela por alguns segundos na primeira vez. Na primeira volta de cada nível, um prédio distante ainda pode aparecer preto por instantes, até a placa de vídeo preparar aquela combinação. O interior visto pelo vidro, faíscas e cacos voando ficaram de fora. Nenhuma medição da bancada (D-041).
+  - **Limites:** no máximo, a RX 6600 passa de 16,6 ms por quadro à noite, então o indicado para ela é o alto. Trocar de nível no meio do jogo cobre a tela por alguns segundos na primeira vez. O interior visto pelo vidro, faíscas e cacos voando ficaram de fora. Nenhuma medição da bancada (D-041).
   - **Próximo passo:** o dono ver o vídeo, escolher o nível e dizer o que ainda incomoda. Depois, planejar com ele a parte de upgrade do carro (D-095).
 
 - **Claude · Quedas de quadros, parede invisível, farol e resistência, 24/12.** O dono gravou um vídeo da parede invisível e reclamou de quedas nas perseguições, do farol alto piscando e do carro frágil.

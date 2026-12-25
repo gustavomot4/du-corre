@@ -79,10 +79,23 @@ A linha GRÁFICOS de AJUSTES escolhe um dos quatro. A tabela que manda é `LEVEL
 
 Medido em 24/12 na RX 6600, em 1080p, com trechos curtos e uma janela por vez. Serve de guia, não é a bancada (D-041). O jogo anterior gastava 7,1 ms na mesma noite e 5,0 ms na mesma tarde. Em 60 quadros por segundo cabem 16,6 ms.
 
+**Com as texturas da D-100**, medidas em quatro pontos parados da Paulista e da Augusta, antes e depois:
+
+| Placa por quadro | Leve | Normal | Alto | Máximo |
+|---|---|---|---|---|
+| Noite com chuva, antes | 4,4 ms | 6,4 ms | 10,5 ms | 24,0 ms |
+| Noite com chuva, com as texturas | 4,6 ms | 6,9 ms | 11,3 ms | 29,1 ms |
+| Tarde de sol, antes | não medido | 5,1 ms | 6,3 ms | não medido |
+| Tarde de sol, com as texturas | não medido | 5,6 ms | 6,8 ms | não medido |
+
+O máximo varia até 3 ms de uma medida para outra. Quase metade do custo novo das paredes é o relevo.
+
 O que aprendemos ao montar os níveis:
 - **SSR e SSIL saem listrados com MSAA.** Por isso o alto e o máximo usam SMAA, e o máximo desenha mais pontos que a tela tem.
 - **`light_angular_distance` no sol vaza luz para dentro da sombra dos prédios altos.** Fica em zero.
 - **Shader grande aparece preto ou quebrado enquanto a versão final compila.** A abertura espera a fila acabar ([shader_queue.gd](../game/godot/shared/graphics/shader_queue.gd)). Só demora na primeira vez.
+- **Cada tipo de luz pede outra versão de cada shader.** O primeiro farol com desenho ou a primeira vitrine que ilumina deixava a rua preta por até 6 s. O [ensaio das luzes](../game/godot/world/light_rehearsal.gd) prepara todas atrás da cortina.
+- **Relevo tirado da diferença entre pontos vizinhos vira pontinhos no asfalto molhado** quando a inclinação é pequena. O `leaning` de [grain.gdshaderinc](../game/godot/world/grain.gdshaderinc) ignora as menores.
 
 ## Requisito mínimo
 

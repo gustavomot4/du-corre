@@ -18,6 +18,8 @@ A [carreira](career/city_career.gd) é o modo padrão, e a linha MODO da tela in
 
 **M abre o mapa da cidade.** Clique ou Enter traça o caminho até uma rua ou um lugar, em âmbar. O botão direito, P ou X guarda um ponto seu, de seis tipos. Q e E pulam entre os lugares, a roda aproxima e Espaço volta ao carro. Os pontos ficam em `user://points.json`. Um tipo novo é uma linha em [map_kinds.gd](hud/map/map_kinds.gd) e uma fonte em [city_map.gd](city_map/city_map.gd).
 
+**As texturas de parede, rua e calçada são desenhadas pelo próprio jogo ao abrir a cidade (D-100).** Elas saem da crate `dc-surfaces`, sem nenhum arquivo para baixar. Na primeira abertura depois de uma atualização, a placa de vídeo leva cerca de 30 s para preparar tudo. Depois são uns 5 s.
+
 **GRÁFICOS tem quatro níveis em AJUSTES (D-099).** O alto liga reflexo no asfalto, luz rebatida, sombra dos postes e fumaça com volume. O máximo é para placa de vídeo mais forte. O que cada um liga está em [graphics.gd](shared/graphics/graphics.gd), e o custo em [graficos.md](../../docs/graficos.md#níveis-do-jogo-d-099).
 
 **A luz segue a hora.** Na carreira, o céu anda depois de cada trabalho, da manhã até a noite. No modo livre, F1 troca o clima e F2 passa por cinco horários. Para abrir direto numa hora, acrescente `-- hour=17.5` ao comando da cidade.
