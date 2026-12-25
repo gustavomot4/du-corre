@@ -1,5 +1,6 @@
 # Copo, the default speedometer: an add-on tach with a shift light, the part
-# people bolt to a tuned hatch, with the gear in a smaller pod beside it.
+# people bolt to a tuned hatch, with the gear in a smaller pod beside it and two more
+# for the turbo and the bottle of a car that has them.
 extends "res://hud/gauges/gauge.gd"
 
 const POD := preload("res://hud/gauges/pod.gdshader")
@@ -11,6 +12,10 @@ const FACE := RADIUS - RIM
 const GEAR_CENTER := Vector2(1324, 922)
 const GEAR_RADIUS := 92.0
 const GEAR_RIM := 12.0
+## Where the turbo goes, and the bottle after it.
+const SMALL_AT: Array[Vector2] = [Vector2(1322, 738), Vector2(1172, 834)]
+const SMALL_RADIUS := 78.0
+const SMALL_RIM := 10.0
 const START := PI * 0.75
 const SWEEP := PI * 1.5
 const LAMP := CENTER + Vector2(-0.7071, -0.7071) * (RADIUS + 10.0)
@@ -23,9 +28,16 @@ var _ticks: Control
 var _speed: Control
 var _lamp: Control
 var _dial_max := 0.0
+var _small: Control
+## Turbo and bottle the pods were made for.
+var _fitted := [false, false]
 
 
 func _init() -> void:
+	_small = Control.new()
+	_small.size = Vao.FRAME
+	_small.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_small)
 	_pod(GEAR_CENTER, GEAR_RADIUS, GEAR_RIM, false)
 	_gear = Vao.layer(self, _paint_gear)
 	_pod(GEAR_CENTER, GEAR_RADIUS, GEAR_RIM, true)
@@ -39,8 +51,8 @@ func _init() -> void:
 	_lamp = Vao.layer(self, _paint_lamp)
 
 
-func _pod(at: Vector2, radius: float, rim: float, glass: bool) -> void:
-	var material := Vao.disc(self, POD, at, radius if glass else radius + 64.0)
+func _pod(at: Vector2, radius: float, rim: float, glass: bool, on: Control = self) -> void:
+	var material := Vao.disc(on, POD, at, radius if glass else radius + 64.0)
 	material.set_shader_parameter("radius", radius)
 	material.set_shader_parameter("rim", rim)
 	material.set_shader_parameter("glass", glass)
@@ -63,6 +75,7 @@ func _key(state: DriveState) -> Array:
 		state.hot,
 		state.high_beam,
 		snappedf(state.shift_flash, 0.1),
+		_extras_key(state),
 	]
 
 
@@ -70,9 +83,56 @@ func _redraw(state: DriveState) -> void:
 	_gear.queue_redraw()
 	_speed.queue_redraw()
 	_lamp.queue_redraw()
+	if _fitted != [state.has_turbo, state.has_nitro]:
+		_fit_small(state)
+	for face in _small.get_children():
+		face.queue_redraw()
 	if state.dial_max != _dial_max:
 		_dial_max = state.dial_max
 		_ticks.queue_redraw()
+
+
+func _fit_small(state: DriveState) -> void:
+	_fitted = [state.has_turbo, state.has_nitro]
+	for old in _small.get_children():
+		old.queue_free()
+	var place := 0
+	for i in 2:
+		if not _fitted[i]:
+			continue
+		var at := SMALL_AT[place]
+		place += 1
+		_pod(at, SMALL_RADIUS, SMALL_RIM, false, _small)
+		Vao.layer(_small, [_paint_turbo, _paint_bottle][i].bind(at))
+		_pod(at, SMALL_RADIUS, SMALL_RIM, true, _small)
+
+
+func _paint_turbo(on: Control, at: Vector2) -> void:
+	var share := clampf(_state.boost_bar / BOOST_TOP, 0.0, 1.0)
+	_paint_ring(on, at, share, Vao.SOFT)
+	var center := HORIZONTAL_ALIGNMENT_CENTER
+	var value := ("%.1f" % maxf(_state.boost_bar, 0.0)).replace(".", ",")
+	Vao.text(on, value, at + Vector2(0, 17), 54, Vao.INK, center)
+	Vao.text(on, "BAR", at + Vector2(0, 52), 33, Vao.MUTED, center)
+
+
+func _paint_bottle(on: Control, at: Vector2) -> void:
+	var tone := Vao.PRIMARY.lerp(Color.WHITE, _state.nitro_flow * 0.7)
+	if _state.nitro_flow > 0.0:
+		var glow := Vector2(150, 150)
+		Vao.glow(on, Rect2(at - glow * 0.5, glow), Color(Vao.PRIMARY, 0.7 * _state.nitro_flow))
+	_paint_ring(on, at, _state.nitro_left, tone)
+	var center := HORIZONTAL_ALIGNMENT_CENTER
+	var value := str(roundi(_state.nitro_left * 100.0))
+	Vao.text(on, value, at + Vector2(0, 17), 54, Vao.INK, center)
+	Vao.text(on, "NITRO", at + Vector2(0, 52), 33, Vao.MUTED, center)
+
+
+func _paint_ring(on: Control, at: Vector2, share: float, tone: Color) -> void:
+	var radius := SMALL_RADIUS - SMALL_RIM - 9.0
+	on.draw_arc(at, radius, START, START + SWEEP, 48, Color(Vao.INK, 0.16), 9.0, true)
+	if share > 0.01:
+		on.draw_arc(at, radius, START, START + SWEEP * share, 48, tone, 9.0, true)
 
 
 func _paint_gear(on: Control) -> void:

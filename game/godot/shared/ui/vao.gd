@@ -65,6 +65,16 @@ static func width(value: String, size: int) -> float:
 	return font().get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 
+## The text itself, or its beginning and dots when it is wider than `room`.
+static func shorten(value: String, size: int, room: float) -> String:
+	if width(value, size) <= room:
+		return value
+	var out := value
+	while not out.is_empty() and width(out + "...", size) > room:
+		out = out.left(-1)
+	return out.strip_edges() + "..."
+
+
 ## Draws text with its baseline at `at`. `halo` is the strength of the dark
 ## edge that keeps it readable over crosswalks, lit signs and daylight.
 static func text(

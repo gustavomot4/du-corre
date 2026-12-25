@@ -7,7 +7,13 @@ const Vao := preload("res://shared/ui/vao.gd")
 const ROW := Vector2(700, 60)
 const TEXT_SIZE := 40
 const NOTE_SIZE := 27
+## Ends of the track of a dial and of its reading, from the right of the row.
+const TRACK := Vector2(232, 122)
 
+## Set before adding rows, on a page with many of them.
+var row_size := ROW
+var text_size := TEXT_SIZE
+var note_size := NOTE_SIZE
 var _refreshers: Array[Callable] = []
 
 
@@ -46,6 +52,22 @@ func add_choice(title: String, read: Callable, step: Callable) -> Button:
 		reread.call()
 	row.pressed.connect(change.bind(1))
 	row.gui_input.connect(_on_choice_input.bind(change))
+	reread.call()
+	_refreshers.append(reread)
+	return row
+
+
+## Row that turns something with left and right. `read` returns
+## `{text, at, home, ready}`: the reading, where it stands and where it came on the
+## track, both 0..1, and whether it turns at all. `step` receives -1 or 1.
+func add_dial(title: String, read: Callable, step: Callable) -> Button:
+	var row := _row(title)
+	var reread := func() -> void:
+		var dial: Dictionary = read.call()
+		row.set_meta("dial", dial)
+		row.text = "%s: %s" % [title, dial["text"]]
+		row.queue_redraw()
+	row.gui_input.connect(_on_choice_input.bind(step))
 	reread.call()
 	_refreshers.append(reread)
 	return row
@@ -96,7 +118,7 @@ func _row(title: String) -> Button:
 	row.name = title.to_pascal_case().validate_node_name()
 	row.text = title
 	row.set_meta("title", title)
-	row.custom_minimum_size = ROW
+	row.custom_minimum_size = row_size
 	# The label is painted by _paint_row; the text stays for screen readers.
 	for state: String in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 		row.add_theme_stylebox_override(state, StyleBoxEmpty.new())
@@ -128,8 +150,11 @@ func _paint_row(row: Button) -> void:
 			]
 		)
 		Vao.fill(row, band, row.get_meta("tone", Vao.PRIMARY))
-	var base := high * 0.5 + TEXT_SIZE * 0.35
-	Vao.text(row, row.get_meta("title"), Vector2(28, base), TEXT_SIZE, tone)
+	var base := high * 0.5 + text_size * 0.35
+	if row.has_meta("dial"):
+		_paint_dial(row, base, tone)
+		return
+	Vao.text(row, row.get_meta("title"), Vector2(28, base), text_size, tone)
 	if row.has_meta("note"):
 		_paint_note(row, base, Vao.ON_PRIMARY if focused else Vao.MUTED)
 		return
@@ -139,7 +164,7 @@ func _paint_row(row: Button) -> void:
 		return
 	var middle := row.size.x - 170.0
 	var center := HORIZONTAL_ALIGNMENT_CENTER
-	Vao.text(row, row.get_meta("value"), Vector2(middle, base), TEXT_SIZE, tone, center)
+	Vao.text(row, row.get_meta("value"), Vector2(middle, base), text_size, tone, center)
 	for side: float in [-1.0, 1.0]:
 		var tip := Vector2(middle + side * 134.0, high * 0.5)
 		_paint_arrow(row, tip, side, tone if focused else Vao.MUTED)
@@ -165,7 +190,30 @@ func _paint_note(row: Button, base: float, tone: Color) -> void:
 		row.draw_polyline(swatch, Color(tone, 0.5), 1.5, true)
 		return
 	var align := HORIZONTAL_ALIGNMENT_RIGHT
-	Vao.text(row, note, Vector2(right, base - 3.0), NOTE_SIZE, tone, align)
+	var room := right - 28.0 - Vao.width(row.get_meta("title"), text_size) - 16.0
+	var words := Vao.shorten(note, note_size, room)
+	Vao.text(row, words, Vector2(right, base - 3.0), note_size, tone, align)
+
+
+func _paint_dial(row: Button, base: float, tone: Color) -> void:
+	var dial: Dictionary = row.get_meta("dial")
+	var ready: bool = dial["ready"]
+	var quiet := tone if row.has_focus() else Vao.MUTED
+	var title_tone := tone if ready or row.has_focus() else Color(Vao.MUTED, 0.6)
+	Vao.text(row, row.get_meta("title"), Vector2(28, base), text_size, title_tone)
+	var right := Vector2(row.size.x - 28.0, base - 2.0)
+	Vao.text(row, dial["text"], right, note_size, quiet, HORIZONTAL_ALIGNMENT_RIGHT)
+	if not ready:
+		return
+	var from := Vector2(row.size.x - TRACK.x, row.size.y * 0.5)
+	var to := Vector2(row.size.x - TRACK.y, row.size.y * 0.5)
+	var home := from.lerp(to, dial["home"])
+	var here := from.lerp(to, dial["at"])
+	row.draw_line(from, to, Color(quiet, 0.45), 3.0, true)
+	row.draw_line(home, here, tone, 5.0, true)
+	row.draw_line(home - Vector2(0, 7), home + Vector2(0, 7), Color(quiet, 0.8), 2.0, true)
+	var knob := Vector2(4.0, 11.0)
+	Vao.plate(row, here - knob, knob * 2.0, tone)
 
 
 func _paint_arrow(row: Button, tip: Vector2, side: float, tone: Color) -> void:

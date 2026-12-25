@@ -8,6 +8,7 @@ const COMMANDS := [
 	["FREAR E DAR RÉ", "S", "LT"],
 	["VIRAR", "A / D", "ANALÓGICO ESQ."],
 	["FREIO DE MÃO", "ESPAÇO", "A"],
+	["NITRO", "F", "B"],
 	["MARCHAS", "Q / E", "LB / RB"],
 	["CÂMBIO MANUAL", "T", "X"],
 	["MAPA DA CIDADE", "M", "DIRECIONAL PRA CIMA"],

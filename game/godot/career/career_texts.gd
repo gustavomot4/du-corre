@@ -27,6 +27,7 @@ const NEXT_RIVAL := "%s só corre com quem tem respeito %d. Você tem %d."
 const NO_RIVALS := "Ninguém mais quer correr com você. Isso é bom."
 const NO_JOBS := "Ninguém chamou por aqui. Roda mais."
 const SHORT := "Tá duro? Vai fazer corre. Faltam %s."
+const BROKE := "SEM GRANA"
 
 const PICK_UP := "BUSCAR"
 const TAKE := "LEVAR"

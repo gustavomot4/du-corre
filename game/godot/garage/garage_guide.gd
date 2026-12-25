@@ -1,0 +1,229 @@
+# What the garage calls things, what it says about them and where the camera stands to
+# show each one. Parts and colours have their own words in game/data/parts and dc-tuning.
+extends RefCounted
+
+const PAINT := "paint"
+const TUNE := "tune"
+const REPAIR := "repair"
+## The pages, in the order of the tabs. The first four come from DcGarage.groups().
+const TABS := {
+	"mechanics": "MECÂNICA",
+	"body": "VISUAL",
+	PAINT: "PINTURA",
+	"cabin": "INTERIOR",
+	TUNE: "ACERTO",
+	REPAIR: "CONSERTO",
+}
+const SLOTS := {
+	"engine": "MOTOR",
+	"turbo": "TURBINA",
+	"nitro": "NITRO",
+	"ecu": "INJEÇÃO",
+	"intake": "ADMISSÃO",
+	"exhaust": "ESCAPE",
+	"gearbox": "CÂMBIO",
+	"differential": "DIFERENCIAL",
+	"suspension": "SUSPENSÃO",
+	"brakes": "FREIOS",
+	"tires": "PNEUS",
+	"diet": "DIETA",
+	"front": "FRENTE",
+	"rear": "TRASEIRA",
+	"skirts": "SAIAS",
+	"flares": "PARA-LAMAS",
+	"hood": "CAPÔ",
+	"wing": "AEROFÓLIO",
+	"roof": "TETO",
+	"wheels": "RODAS",
+	"headlights": "FARÓIS",
+	"taillights": "LANTERNAS",
+	"film": "PELÍCULA",
+	"neon": "NEON",
+	"finish": "ACABAMENTO",
+	"wrap": "ENVELOPAMENTO",
+	"steering": "VOLANTE",
+	"shifter": "MANOPLA",
+	"seats": "BANCOS",
+	"trim": "FORRAÇÃO",
+	"gauges": "RELÓGIOS",
+}
+const STOCK_ABOUT := {
+	"engine": "O 1.6 como saiu da fábrica.",
+	"turbo": "Aspirado. Respira pelo nariz, igual todo mundo.",
+	"nitro": "Sem garrafa. O porta-malas agradece.",
+	"ecu": "Programa de fábrica, feito pra passar na vistoria.",
+	"intake": "Caixa de ar de plástico, filtro de papel. Funciona.",
+	"exhaust": "Um cano fino e silêncio. O síndico agradece.",
+	"gearbox": "Cinco marchas pensadas para gastar pouco.",
+	"differential": "Aberto. A roda que patina leva tudo.",
+	"suspension": "Macia, alta e pronta para lombada.",
+	"brakes": "Disco na frente e tambor atrás, do jeito que veio.",
+	"tires": "Pneu comum, bom de tudo e ótimo de nada.",
+	"diet": "Com tudo dentro: banco de trás, estepe e papel de bala.",
+	"front": "Para-choque de fábrica. Já viu muita guia.",
+	"rear": "Traseira de fábrica, lisa e comportada.",
+	"skirts": "Sem saia. Perna de fora.",
+	"flares": "Para-lama de fábrica, rente à lata.",
+	"hood": "Capô liso, sem segredo.",
+	"wing": "O defletor que veio de fábrica.",
+	"roof": "Teto na cor do carro.",
+	"wheels": "Liga leve de seis raios, de fábrica.",
+	"headlights": "Farol de fábrica. Clareia o que dá.",
+	"taillights": "Lanterna de fábrica, vermelha e âmbar.",
+	"film": "Vidro limpo. Todo mundo vê quem tá dirigindo.",
+	"neon": "Embaixo do carro, só asfalto.",
+	"finish": "Verniz liso, brilho de concessionária.",
+	"wrap": "Lata limpa, sem adesivo.",
+	"steering": "Volante de fábrica, grosso e honesto.",
+	"shifter": "Bolinha preta, gasta no lugar certo.",
+	"seats": "Tecido xadrez, o clássico da época.",
+	"trim": "Cinza de fábrica. Não suja e não anima.",
+	"gauges": "Só o painel que veio.",
+}
+## What takes a colour: page, title and what it says with nothing on.
+const TINTS := {
+	"body": [PAINT, "COR", ""],
+	"second": [PAINT, "SEGUNDA COR", "A cor que veio com o adesivo."],
+	"wheels": [PAINT, "COR DAS RODAS", "No metal, como saiu da caixa."],
+	"calipers": [PAINT, "COR DAS PINÇAS", "Pinça crua. Ninguém repara."],
+	"neon": ["body", "COR DO NEON", "Branco de posto."],
+	"dash": ["cabin", "LUZ DO PAINEL", "Âmbar, como veio."],
+}
+## The slot that must have something on before its colour matters.
+const TINT_NEEDS := {"second": "wrap", "neon": "neon"}
+## Title, unit, decimals, and what each way does.
+const KNOBS := {
+	"height": ["ALTURA", "MM", 0, "Mais baixo gruda e raspa. Mais alto passa em tudo e balança."],
+	"spring_front":
+	["MOLA DA FRENTE", "N/MM", 0, "Mais dura responde rápido e escapa antes de frente."],
+	"spring_rear":
+	["MOLA DE TRÁS", "N/MM", 0, "Mais dura solta a traseira. Mais mole segura ela no chão."],
+	"damping": ["AMORTECEDOR", "%", 0, "Mais firme para de balançar. Demais, quica no remendo."],
+	"bar_front":
+	["BARRA DA FRENTE", "N/MM", 0, "Mais grossa inclina menos e abre a frente na curva."],
+	"bar_rear": ["BARRA DE TRÁS", "N/MM", 0, "Mais grossa ajuda a traseira a girar."],
+	"camber_front":
+	["CAMBAGEM FRENTE", "°", 1, "Roda deitada pega mais em curva e menos na freada."],
+	"camber_rear": ["CAMBAGEM TRÁS", "°", 1, "Deitar a de trás segura a traseira na curva rápida."],
+	"brake_balance":
+	["FREIO NA FRENTE", "%", 0, "Pra frente, freia reto. Pra trás, a traseira vem junto."],
+	"pressure": ["PRESSÃO DO PNEU", "PSI", 1, "Um pouco murcho gruda mais. Cheio rola solto."],
+	"final_drive": ["RELAÇÃO FINAL", "", 2, "Mais curta arranca. Mais longa rende na reta."],
+	"diff_lock": ["BLOQUEIO", "%", 0, "Mais travado puxa com as duas rodas e teima na curva."],
+	"boost": ["TURBINA", "BAR", 2, "Mais pressão, mais força e mais demora pra encher."],
+	"wing_angle": ["ÂNGULO DA ASA", "°", 0, "Mais asa cola na curva rápida e segura na reta."],
+}
+const LOCKED := "TRAVADO"
+const LOCKED_ABOUT := "A peça que está no carro não regula. ENTER abre %s."
+const UNTUNE := "VOLTAR TUDO"
+const UNTUNE_ABOUT := "Cada regulagem volta pra onde a peça veio."
+const LEAVE := "BORA"
+
+## The two jobs of the workshop, by DcGarage.repair's names, and what they say
+## about the car from this much harm up.
+const REPAIRS := {"mechanical": "MECÂNICA", "bodywork": "LATARIA"}
+const VERDICTS := {
+	"mechanical":
+	[
+		[0.5, "Motor no osso e roda torta. Milagre ter chegado."],
+		[0.15, "Anda, mas puxa de lado e falta força."],
+		[0.0001, "Coisa pouca. Aperto e alinhamento."],
+		[0.0, "Tá redondo. Ninguém mexe."],
+	],
+	"bodywork":
+	[
+		[0.5, "O poste ganhou essa."],
+		[0.15, "Amassado de respeito. A rua inteira já reparou."],
+		[0.0001, "Risco e amassadinho. Martelinho resolve."],
+		[0.0, "Lisa. Por enquanto."],
+	],
+}
+
+## Where the class of a rating starts, its letter and what the street says.
+const CLASSES := [
+	[0, "D", "MANSO"],
+	[380, "C", "ESPERTO"],
+	[500, "B", "BRABO"],
+	[640, "A", "NERVOSO"],
+	[780, "S", "FORA DA LEI"],
+]
+
+## Which picture goes with a part or a regulation.
+const CHARTS := {
+	"engine": "dyno",
+	"turbo": "dyno",
+	"ecu": "dyno",
+	"intake": "dyno",
+	"exhaust": "dyno",
+	"boost": "dyno",
+	"gearbox": "gears",
+	"final_drive": "gears",
+}
+
+## Target, yaw, pitch and distance of each shot from outside.
+const SHOTS := {
+	"": [Vector3(0, 0.62, 0.0), 212.0, 7.0, 5.9],
+	"engine": [Vector3(0, 0.70, -0.8), 203.0, 11.0, 4.8],
+	"turbo": [Vector3(0, 0.62, -1.0), 196.0, 8.0, 4.6],
+	"ecu": [Vector3(0, 0.70, -0.6), 232.0, 12.0, 5.0],
+	"intake": [Vector3(0, 0.66, -1.0), 162.0, 12.0, 4.2],
+	"exhaust": [Vector3(-0.1, 0.42, 1.5), -26.0, 7.0, 3.0],
+	"gearbox": [Vector3(0, 0.60, 0.0), 292.0, 6.0, 5.5],
+	"differential": [Vector3(0, 0.45, -0.9), 214.0, 3.0, 4.6],
+	"suspension": [Vector3(0, 0.55, 0.0), 252.0, 3.0, 5.6],
+	"brakes": [Vector3(-0.7, 0.34, -1.24), 246.0, 5.0, 2.1],
+	"tires": [Vector3(-0.7, 0.34, -1.24), 226.0, 6.0, 2.3],
+	"diet": [Vector3(0, 0.65, 0.2), 318.0, 11.0, 5.6],
+	"front": [Vector3(0, 0.46, -1.5), 204.0, 6.0, 3.7],
+	"rear": [Vector3(0, 0.52, 1.5), 24.0, 7.0, 3.7],
+	"skirts": [Vector3(-0.6, 0.36, 0.0), 258.0, 4.0, 4.4],
+	"flares": [Vector3(-0.5, 0.5, -0.7), 236.0, 7.0, 4.0],
+	"hood": [Vector3(0, 0.85, -1.1), 199.0, 24.0, 3.7],
+	"wing": [Vector3(0, 0.98, 1.5), 31.0, 13.0, 4.0],
+	"roof": [Vector3(0, 1.1, 0.2), 215.0, 26.0, 4.6],
+	"wheels": [Vector3(-0.4, 0.42, -0.7), 244.0, 5.0, 3.6],
+	"headlights": [Vector3(0, 0.6, -1.6), 197.0, 5.0, 3.3],
+	"taillights": [Vector3(0, 0.72, 1.7), 16.0, 7.0, 3.3],
+	"film": [Vector3(0, 0.85, 0.2), 246.0, 8.0, 4.8],
+	"neon": [Vector3(0, 0.4, 0.0), 230.0, 12.0, 5.8],
+	"finish": [Vector3(0, 0.66, -0.2), 224.0, 12.0, 5.2],
+	"wrap": [Vector3(0, 0.62, 0.0), 250.0, 9.0, 5.6],
+	"tint:body": [Vector3(0, 0.62, 0.0), 222.0, 9.0, 5.7],
+	"tint:second": [Vector3(0, 0.62, 0.0), 250.0, 9.0, 5.6],
+	"tint:wheels": [Vector3(-0.4, 0.42, -0.7), 244.0, 5.0, 3.6],
+	"tint:calipers": [Vector3(-0.7, 0.34, -1.24), 252.0, 5.0, 1.9],
+	"tint:neon": [Vector3(0, 0.4, 0.0), 230.0, 12.0, 5.8],
+	TUNE: [Vector3(0, 0.55, 0.0), 246.0, 4.0, 5.8],
+	REPAIR: [Vector3(0, 0.6, -0.5), 214.0, 8.0, 5.2],
+}
+## Where the head is and what it looks at, for what is inside.
+const INSIDE := {
+	"nitro": [Vector3(-0.12, 1.12, 0.1), Vector3(0.36, 0.5, -0.42)],
+	"steering": [Vector3(-0.27, 1.17, 0.42), Vector3(-0.35, 0.93, -0.35)],
+	"shifter": [Vector3(-0.2, 1.0, 0.3), Vector3(0.0, 0.74, -0.2)],
+	"seats": [Vector3(0.42, 1.24, -0.55), Vector3(-0.22, 0.74, 0.5)],
+	"trim": [Vector3(0.0, 1.17, 0.5), Vector3(-0.12, 0.86, -0.5)],
+	"gauges": [Vector3(-0.3, 1.18, 0.12), Vector3(-0.24, 1.02, -0.55)],
+	"tint:dash": [Vector3(-0.33, 1.16, 0.14), Vector3(-0.3, 1.0, -0.5)],
+}
+## What is shown with the lamps on, and with how much of the room's light.
+const LIT := {
+	"headlights": 0.3,
+	"taillights": 0.3,
+	"neon": 0.12,
+	"gauges": 0.8,
+	"tint:neon": 0.12,
+	"tint:dash": 0.3,
+}
+
+
+## Letter, nickname and share of the way to the next class.
+static func class_of(rating: int) -> Array:
+	var found: Array = CLASSES[0]
+	var next := 1000
+	for i in CLASSES.size():
+		if rating >= int(CLASSES[i][0]):
+			found = CLASSES[i]
+			next = CLASSES[i + 1][0] if i + 1 < CLASSES.size() else 1000
+	var from: int = found[0]
+	return [found[1], found[2], float(rating - from) / float(next - from)]

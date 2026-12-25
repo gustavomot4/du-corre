@@ -14,11 +14,19 @@ const DOOR := Vector2(3.4, 2.7)
 const TUBE_X := 1.75
 const TUBE_Z: Array[float] = [-3.3, 0.2, 3.7]
 const TUBE_COLOR := Color("dbe9ff")
+const TUBE_GLOW := 5.5
 const STREET := Color("ff9a3d")
 const NEON_RED := Color("ff2149")
 const NEON_BLUE := Color("1f63ff")
 const NEON_SIZE := Vector2i(1280, 320)
 const NEON_AT := Vector3(0.05, 2.5, ROOM.z - 0.06)
+
+## The lights of the room and how strong each one is with everything on.
+var _lights := {}
+var _probe: ReflectionProbe
+var _tubes := _glow(TUBE_COLOR, TUBE_GLOW)
+var _dimming: Tween
+var _level := 1.0
 
 var _steel := _paint(Color("3a3f45"), 0.5, 0.6)
 var _dark := _paint(Color("101215"), 0.75, 0.1)
@@ -38,6 +46,24 @@ func _ready() -> void:
 	_build_corner()
 	_build_neon()
 	_light()
+
+
+## Turns the tubes down to this share of their light, to show off what glows.
+func dim(share: float) -> void:
+	if is_equal_approx(share, _level):
+		return
+	if _dimming != null:
+		_dimming.kill()
+	_dimming = create_tween()
+	_dimming.tween_method(_set_level, _level, share, 0.45).set_trans(Tween.TRANS_SINE)
+
+
+func _set_level(share: float) -> void:
+	_level = share
+	for light: Light3D in _lights:
+		light.light_energy = _lights[light] * share
+	_tubes.emission_energy_multiplier = TUBE_GLOW * share
+	_probe.intensity = share
 
 
 func _build_shell() -> void:
@@ -92,13 +118,12 @@ func _build_ceiling() -> void:
 	for i in 5:
 		var z := lerpf(-ROOM.z + 0.8, ROOM.z - 0.8, i / 4.0)
 		_box(self, Vector3(ROOM.x * 2, 0.16, 0.09), Vector3(0, ROOM.y - 0.08, z), _steel)
-	var lamp := _glow(TUBE_COLOR, 5.5)
 	for side: float in [-1.0, 1.0]:
 		for z in TUBE_Z:
 			var at := Vector3(side * TUBE_X, ROOM.y - 0.62, z)
 			_box(self, Vector3(0.2, 0.05, 2.5), at + Vector3(0, 0.055, 0), _steel)
 			for tube: float in [-0.05, 0.05]:
-				_rod(self, 0.017, 2.4, at + Vector3(tube, 0, 0), Vector3.BACK, lamp, 10)
+				_rod(self, 0.017, 2.4, at + Vector3(tube, 0, 0), Vector3.BACK, _tubes, 10)
 			for end: float in [-1.0, 1.0]:
 				_rod(self, 0.006, 0.5, at + Vector3(0, 0.32, end), Vector3.UP, _dark, 6)
 
@@ -277,10 +302,11 @@ func _light() -> void:
 		lamp.area_range = 9.0
 		lamp.light_color = TUBE_COLOR
 		lamp.light_energy = 7.0
-		lamp.light_specular = 0.5
+		lamp.light_specular = 0.22
 		lamp.shadow_enabled = true
 		lamp.shadow_blur = 1.0
 		add_child(lamp)
+		_lights[lamp] = lamp.light_energy
 	for spec: Array in [
 		[NEON_AT + Vector3(1.1, 0, -0.6), NEON_RED, 0.9, 5.0],
 		[NEON_AT + Vector3(-1.1, 0, -0.6), NEON_BLUE, 1.0, 5.0],
@@ -294,6 +320,8 @@ func _light() -> void:
 		fill.omni_range = spec[3]
 		fill.light_specular = 0.2
 		add_child(fill)
+		if spec[1] == TUBE_COLOR:
+			_lights[fill] = fill.light_energy
 	var probe := ReflectionProbe.new()
 	probe.size = Vector3(ROOM.x * 2, ROOM.y, ROOM.z * 2)
 	probe.position.y = ROOM.y * 0.5
@@ -306,6 +334,7 @@ func _light() -> void:
 	probe.cull_mask = 1
 	probe.max_distance = 30.0
 	add_child(probe)
+	_probe = probe
 
 
 func _concrete(is_floor: bool) -> ShaderMaterial:

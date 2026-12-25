@@ -128,8 +128,9 @@ func _check_workshop() -> void:
 	root.add_child(screen)
 	await _frames(10)
 	var list: Node = screen.get("_list")
-	_expect(list.get_child(0).get_meta("title") == "CONSERTO", "the garage hides the workshop")
-	screen.call("open_page", "repair")
+	var alarms := func() -> Dictionary: return screen.call("_alarms")
+	_expect((alarms.call() as Dictionary).has("repair"), "the garage hides the workshop")
+	screen.call("open_tab", "repair")
 	await _frames(5)
 	for row in 2:
 		var what: String = ["mechanical", "bodywork"][row]
@@ -145,9 +146,7 @@ func _check_workshop() -> void:
 		else:
 			_expect(paid == 0 and not fixed, "%s was fixed on credit" % what)
 			_garage.call("repair", what)
-	screen.call("open_page", "")
-	await _frames(5)
-	_expect(list.get_child(0).get_meta("title") == "MOTOR", "the workshop still wants the car")
+	_expect((alarms.call() as Dictionary).is_empty(), "the workshop still wants the car")
 	screen.queue_free()
 
 

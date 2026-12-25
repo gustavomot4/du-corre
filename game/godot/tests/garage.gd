@@ -1,6 +1,7 @@
-# Headless test of the garage: the screen lists every slot, trying a part on
-# changes the car without buying it, installing keeps it, the parts reach the
-# physics (faster, lower, louder) and the file brings them back.
+# Headless test of the garage: every part has its look, the screen lists every slot,
+# trying a part or a colour on changes the car without buying it, installing keeps it,
+# the regulations turn, the parts reach the physics (faster, lower, louder) and the file
+# brings them back.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/garage.gd
 extends SceneTree
 
@@ -10,6 +11,12 @@ const FILE := "user://garage_test.toml"
 const SaveFile := preload("res://shared/save_file.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const PartMeshes := preload("res://cars/part_meshes.gd")
+const KitMeshes := preload("res://cars/kit_meshes.gd")
+const Finish := preload("res://cars/finish/car_finish.gd")
+const Wraps := preload("res://cars/finish/wraps.gd")
+const Neon := preload("res://cars/neon.gd")
+const Trims := preload("res://cars/cabin/trims.gd")
+const Guide := preload("res://garage/garage_guide.gd")
 const LAUNCH_S := 9.0
 const LAUNCH_KMH := 80.0
 
@@ -43,20 +50,36 @@ func _check_looks() -> void:
 	for slot: String in _garage.call("slots"):
 		for part: Dictionary in _garage.call("shelf", slot):
 			var look: Dictionary = _garage.call("look_if", slot, part["id"])
-			var wheels: String = look["wheels"]
-			var exhaust: String = look["exhaust"]
-			_expect(
-				wheels.is_empty() or PartMeshes.wheel(wheels) != null, "no mesh for %s" % wheels
-			)
-			_expect(
-				exhaust.is_empty() or PartMeshes.exhaust(exhaust) != null,
-				"no mesh for %s" % exhaust
-			)
+			var style: String = (look["styles"] as Dictionary).get(slot, "")
+			_expect(_is_drawn(slot, style), "%s has no look: '%s'" % [part["id"], style])
 	for style: String in PartMeshes.WHEELS:
 		var box := PartMeshes.wheel(style).get_aabb()
 		var reach := maxf(box.end.y, box.end.z)
-		_expect(reach < 0.205 and reach > 0.19, "wheel %s reaches %.3f m" % [style, reach])
+		var rim := PartMeshes.BIG_RIM if style in PartMeshes.BIG else PartMeshes.RIM
+		_expect(absf(reach - rim) < 0.013, "wheel %s reaches %.3f m" % [style, reach])
 		_expect(box.end.x < 0.115, "wheel %s sticks out %.3f m" % [style, box.end.x])
+
+
+# Whether the car has something to show for the style of a part.
+func _is_drawn(slot: String, style: String) -> bool:
+	if slot in KitMeshes.SLOTS:
+		return not KitMeshes.is_there() or not KitMeshes.pieces(slot, style).is_empty()
+	if slot == "wheels":
+		return PartMeshes.wheel(style) != null
+	if slot == "exhaust":
+		return PartMeshes.exhaust(style) != null
+	if slot == "wrap":
+		return Wraps.sheet(style) != null
+	var known := {
+		"finish": Finish.COATS,
+		"film": Finish.FILMS,
+		"headlights": Finish.HEADLIGHTS,
+		"taillights": Finish.TAILLIGHTS,
+		"neon": Neon.STYLES,
+		"trim": Trims.TRIMS,
+		"seats": Trims.SEATS,
+	}
+	return not known.has(slot) or not style.is_empty() and style in known[slot]
 
 
 func _check_screen() -> void:
@@ -65,7 +88,12 @@ func _check_screen() -> void:
 	await _frames(30)
 	var car := screen.get_node("Car") as RigidBody3D
 	var list: Node = screen.get("_list")
-	_expect(list.get_child_count() == 10, "%d rows on the first page" % list.get_child_count())
+	_expect(list.get_child_count() == 13, "%d rows on the first page" % list.get_child_count())
+	for tab: String in Guide.TABS:
+		screen.call("open_tab", tab)
+		await process_frame
+		_expect(list.get_child_count() > 1, "nothing on the page %s" % tab)
+	screen.call("open_tab", "mechanics")
 	_expect(car.call("gear") == 0, "the car should be in neutral")
 	car.call("set_controls", 1.0, 0.0, 0.0, 1.0)
 	await _frames(60)
@@ -77,7 +105,7 @@ func _check_screen() -> void:
 	(list.get_child(4) as Button).grab_focus()
 	await _frames(2)
 	_expect(_garage.call("installed", "tires") == "", "looking at a part should not buy it")
-	var tried: Dictionary = screen.get("_then")
+	var tried: Dictionary = (screen.get("_card") as RefCounted).get("then")
 	_expect(tried["corner_dry_g"] > stock["corner_dry_g"], "the card should show the new tyre")
 	(list.get_child(4) as Button).pressed.emit()
 	await _frames(2)
@@ -95,8 +123,73 @@ func _check_screen() -> void:
 	await _frames(240)
 	_expect(absf(high - car.global_position.y) < 0.004, "leaving should undo what was only tried")
 	print("  suspensao de rosca baixa %.0f mm na tela" % (drop * 1000.0))
+	await _check_colors(screen, car)
+	await _check_knobs(screen)
+	await _check_cabin(screen, car)
 	screen.queue_free()
 	await process_frame
+
+
+func _check_colors(screen: Node, car: Node) -> void:
+	screen.call("open_page", "tint:wheels")
+	var chips: Node = screen.get("_chips")
+	_expect(chips.get_child_count() == 37, "%d colours for the wheels" % chips.get_child_count())
+	(chips.get_child(5) as Button).grab_focus()
+	await _frames(2)
+	_expect(_garage.call("tint", "wheels") == "", "looking at a colour should not paint")
+	var shown: Dictionary = (car.get_node("Body").get("look") as Dictionary)["tints"]
+	_expect(shown.has("wheels"), "the colour being looked at is not on the car")
+	(chips.get_child(5) as Button).pressed.emit()
+	_expect(_garage.call("tint", "wheels") != "", "the wheels were not painted")
+
+
+# A regulation only turns with the right part on, and shows what it does.
+func _check_knobs(screen: Node) -> void:
+	_garage.call("install", "suspension", "")
+	screen.call("open_tab", "tune")
+	var list: Node = screen.get("_list")
+	var height := func() -> Dictionary: return _garage.call("knobs")[0]
+	screen.call("_turn", 1, 0)
+	_expect(int(height.call()["step"]) == 0, "the stock suspension was regulated")
+	(list.get_child(0) as Button).pressed.emit()
+	_expect(screen.get("_slot") == "suspension", "a locked regulation should open its shelf")
+	_garage.call("install", "suspension", "suspension/coilovers")
+	screen.call("open_tab", "tune")
+	var before := float(height.call()["reading"])
+	screen.call("_turn", 1, 0)
+	await _frames(2)
+	_expect(float(height.call()["reading"]) < before - 4.0, "turning it did not lower the car")
+	screen.call("_untune")
+	_expect(is_equal_approx(height.call()["reading"], before), "it did not go back")
+
+
+# The camera sits inside for what is inside, and the car wears it there.
+func _check_cabin(screen: Node, car: Node) -> void:
+	var cabin := car.get_node("Cabin")
+	screen.call("open_page", "steering")
+	await _frames(12)
+	if cabin.get("eye") == null:
+		print("  sem malha gerada: a garagem ficou sem o interior")
+		return
+	_expect(bool(screen.get_node("Camera").call("is_inside")), "the camera stayed outside")
+	for slot: String in ["steering", "shifter"]:
+		var node: String = {"steering": "SteeringWheel", "shifter": "GearLever"}[slot]
+		for part: Dictionary in _garage.call("shelf", slot):
+			var look: Dictionary = _garage.call("look_if", slot, part["id"])
+			var style: String = look["styles"][slot]
+			var there := (cabin.get("_model") as Node).has_node("%s_%s" % [node, style])
+			_expect(there, "%s has no mesh" % part["id"])
+	(screen.get("_list").get_child(2) as Button).grab_focus()
+	await _frames(2)
+	var wheels := 0
+	for node: Node3D in (cabin.get("_model") as Node).get_children():
+		wheels += int(node.name.begins_with("SteeringWheel") and node.visible)
+	_expect(wheels == 1, "%d steering wheels at once" % wheels)
+	screen.call("open_page", "")
+	screen.call("open_tab", "body")
+	await _frames(12)
+	_expect(not bool(screen.get_node("Camera").call("is_inside")), "the camera stayed inside")
+	_expect((car.get_node("Body") as Node3D).visible, "the body did not come back")
 
 
 func _check_file() -> void:
@@ -119,7 +212,7 @@ func _check_driving() -> void:
 	var wild := PlayerGarage.new("")
 	var garage: RefCounted = wild.get("garage")
 	for pair: Array in [
-		["engine", "engine/backyard-turbo"],
+		["turbo", "turbo/backyard"],
 		["exhaust", "exhaust/straight-pipe"],
 		["gearbox", "gearbox/short"],
 		["tires", "tires/semi-slick"],
