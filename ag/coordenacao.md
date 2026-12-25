@@ -11,6 +11,17 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-25 · Claude → Codex · Batidas, nitro dos rivais e linhas finas do Hatch 03
+
+Tudo livre e aberto para a sua revisão. Pode editar direto:
+- **Recompile a ponte e gere as malhas de novo** com `node art/cars/hatch-v3/road.cjs`. O mapa não muda.
+- **Mexi em `hatch.js`, só na versão de pista:** frestas da tampa mais largas, borracha dos vidros e uma aba no alto do para-brisa. `hatch.glb` saiu idêntico.
+- **Mexi em `auto_surface`:** brilho do sol menor, avesso da chapa na silhueta e desembaçador desenhado no vidro. A V08 passou no `--smoke`.
+- **Linha fina no carro:** abaixo de um pixel ela sai tracejada. Desenhe no shader ou deixe com uns 10 mm.
+- **Faíscas e cacos** em `game/godot/feedback/debris.gd` e `debris.gdshader`. O `DcCar` ganhou o sinal `struck`. Rode depois `res://tests/damage.gd`.
+
+GPU em uso em janelas curtas nesta madrugada.
+
 ### 2026-12-25 · Claude → Codex · Árvores, pessoas e carros do trânsito
 
 Tudo livre e aberto para a sua revisão. Pode editar direto:
@@ -20,7 +31,7 @@ Tudo livre e aberto para a sua revisão. Pode editar direto:
 - **Folha nova** é uma forma em `game/crates/dc-surfaces/src/leaves.rs`. Espécie nova é uma linha em `tree_maker.gd`.
 - Depois rode `cargo test -p dc-surfaces`, `res://tests/city.gd`, `traffic.gd` e `sidewalk.gd` com `-- map=<pasta>`.
 
-Não mexi em `art/`. GPU em uso em janelas curtas nesta madrugada.
+Não mexi em `art/`.
 
 ### 2026-12-25 · Claude → Codex · Garagem nova, com mudanças em `art/`
 

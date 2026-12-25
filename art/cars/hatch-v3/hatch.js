@@ -410,9 +410,10 @@
 
     // vidros na cabine (coordenadas: u = x, v = t)
     const windows = [];
-    function glass(mat, poly, off) {
+    // `rise` é a altura sobre a chapa, ou uma função que a dá para cada ponto.
+    function glass(mat, poly, rise) {
       if (mat === vid) windows.push(poly);
-      const map = (u, v) => { const p = ghPoint(u, v), n = ghNormal(u, v); return [p[0] + n[0] * off, p[1] + n[1] * off, p[2] + n[2] * off]; };
+      const map = (u, v) => { const off = typeof rise === 'function' ? rise(u, v) : rise; const p = ghPoint(u, v), n = ghNormal(u, v); return [p[0] + n[0] * off, p[1] + n[1] * off, p[2] + n[2] * off]; };
       // Deixar as duas camadas curvas alinhadas, sem a borracha atravessar o vidro.
       const windshield = (mat === vid || mat === 'preto') && poly.every(([, t]) => t >= .26 && t <= .74);
       const signal = ['lanterna', 'lanternaBranca', 'brake'].includes(mat);
@@ -433,8 +434,18 @@
       glass('pinturaDet', rect(-0.445, -0.525, T(0.02), T(0.24), 0.01), 0.003); // coluna B preta
     }
     // borracha preta em volta do para-brisa e do vidro traseiro
-    glass('preto', rounded([[0.615, 0.285], [0.615, 0.715], [-0.315, 0.74], [-0.315, 0.26]], [0.02, 0.02, 0.07, 0.07]), 0.0025);
-    glass('preto', rounded([[-1.45, 0.278], [-1.45, 0.722], [-1.80, 0.71], [-1.80, 0.29]], 0.055), 0.0025);
+    // Na pista, o miolo da borracha afunda: o vidro o cobre, e as duas camadas curvas
+    // se atravessavam em pontinhos pretos.
+    const seal = inside => (u, v) => road && inside(u, Math.abs(v - .5)) ? -.004 : .0025;
+    glass('preto', rounded([[0.615, 0.285], [0.615, 0.715], [-0.315, 0.74], [-0.315, 0.26]], [0.02, 0.02, 0.07, 0.07]),
+      seal((u, t) => u < .585 && u > -.285 && t < .19 + .025 * (.6 - u) / .9));
+    const top = road ? -1.434 : -1.45;
+    glass('preto', rounded([[top, 0.278], [top, 0.722], [-1.80, 0.71], [-1.80, 0.29]], 0.055),
+      seal((u, t) => u < -1.47 && u > -1.79 && t < .2));
+    // Visto de trás, o alto do para-brisa passava do teto em riscos pretos. Esta aba
+    // sai da chapa em rampa, para não deixar fresta por baixo.
+    if (road) glass('pinturaDet', rounded([[-0.297, 0.27], [-0.297, 0.73], [-0.38, 0.73], [-0.38, 0.27]], 0.012),
+      u => lerp(-.001, .0062, (u + .38) / .083));
 
     // Os frisos acompanham o raio da chapa, inclusive nas extremidades.
     const strip = (mat, view, x1, x2, y, h, depth) =>
@@ -521,10 +532,14 @@
       glass('pinturaDet',rect(-.54,-.43,T(.02),T(.24),.006),.011);
       glass('preto',rect(-1.40,.47,T(.015),T(.036),.002),.009);
     }
-    for(let j=0;j<8;j++)glass('trim',rect(-1.755+j*.032,-1.753+j*.032,.31,.69,.001),.009);
+    // Na pista, 2 mm de filete não enchem um pixel e saíam tracejados: quem desenha
+    // o desembaçador é o vidro, em auto_surface.gdshader.
+    if(!road)for(let j=0;j<8;j++)glass('trim',rect(-1.755+j*.032,-1.753+j*.032,.31,.69,.001),.009);
     glass('brake',rect(-1.512,-1.486,.428,.572,.004),.014);
     glass('preto',rounded([[-1.80,.50],[-1.793,.51],[-1.668,.338],[-1.674,.328]],.002),.023);
-    rear('trim',-.604,.604,.526,.007,.007);
+    // As frestas da tampa também engordam na pista, pelo mesmo motivo.
+    const gap = road ? .005 : .003;
+    rear('trim',-.604,.604,.5295-gap*7/6,gap*7/3,.007);
     
     
     rear('trim',-.093,.093,.645,.043,.008);
@@ -532,7 +547,7 @@
     decal('rim','tras',circle(0,.699,.011,30),.012);
     for(const sign of [-1,1]){
       const a=sign*.593;
-      rear('trim',a-.003,a+.003,.533,.964,.009);
+      rear('trim',a-gap,a+gap,.533,.964,.009);
       rear('lanterna',a-(sign===1?.061:.113),a+(sign===1?.113:.061),.446,.031,.012);
     }
     for(const x of [-.325,-1.03]){

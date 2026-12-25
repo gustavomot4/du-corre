@@ -30,6 +30,10 @@
   - **Testes:** `damage.gd` confere que nada voa com o carro parado e que a pancada solta os dois. Passaram também `feedback.gd`, `car_model.gd`, `city.gd`, `police.gd` e `smoke.gd`.
   - **Limites:** só as batidas do carro do jogador soltam faísca. As lascas quicam no plano da rua, então atravessam guia e parede.
   - **Próximo passo:** o dono bater de propósito e dizer se quer mais ou menos.
+- **Claude · Carro do jogador sem bola branca nem tracejado, 25/12 (madrugada).** De dia, o sol virava uma bola branca no vidro. As linhas do desembaçador, as frestas da tampa e o contorno do teto saíam em pontinhos.
+  - **Reflexo:** em `auto_surface.gdshader`, o brilho do sol ficou mais concentrado que o das lâmpadas.
+  - **Linhas:** o desembaçador agora é desenhado no vidro, e o avesso da chapa na silhueta recebe luz como a frente. Em [hatch.js](../art/cars/hatch-v3/hatch.js), só na versão de pista, as frestas engrossaram, a borracha dos vidros afundou no miolo e o teto ganhou uma aba sobre o para-brisa.
+  - **Testes:** a malha de estúdio saiu idêntica, byte a byte. Passaram `car_model.gd`, `garage.gd`, `cabin.gd`, `damage.gd`, `title.gd`, a prova de folga e a V08.
 - **Claude · Rivais com nitro, 25/12 (madrugada).** O piloto automático aperta o nitro em trecho livre e reto, em [driver.rs](../game/crates/dc-vehicle/src/driver.rs). Treze leva a garrafa pequena, e Dona Cida, a de rua. Na Paulista, Dona Cida ganhou 1,1 s em 1,1 km. Referência (D-042): nada no catálogo decide isso, então é regra própria. Testes: `cargo test` das crates de carro, peças e carreira, e `career.gd`, `lap.gd`, `drive.gd`, `garage.gd` e `smoke.gd`.
 - **Claude · Garagem nova, com tudo que se troca no carro, 25/12.** O dono pediu mais cores, envelopamento, metálico e fosco, body kit, aerofólio, capô, escape, rodas, neon e interior.
   - **Catálogo (D-101):** 31 encaixes em seis abas, 36 latas de tinta, nove cores de luz e catorze regulagens. Peça nova é um TOML em `game/data/parts/<encaixe>/`. Peça com desenho novo precisa também do grupo no gerador ou da linha em `part_meshes.gd`, e `tests/garage.gd` acusa a que ficar sem desenho.

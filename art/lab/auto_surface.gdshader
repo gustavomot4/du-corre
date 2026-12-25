@@ -180,6 +180,14 @@ vec3 cabin_behind(vec3 at, vec3 way) {
 }
 
 void fragment() {
+	if (!FRONT_FACING) {
+		// Na beirada da silhueta aparece um fio do avesso da chapa. O avesso olha
+		// para dentro do carro e saía preto, em pontinhos por todo o contorno.
+		float away = -dot(NORMAL, VIEW);
+		if (away > -.3) {
+			NORMAL = normalize(-NORMAL + VIEW * max(.02 - away, 0.));
+		}
+	}
 	vec3 axis = abs(surface_normal);
 	vec2 uv = axis.y > max(axis.x, axis.z) ? panel.xz :
 		(axis.x > axis.z ? panel.zy : panel.xy);
@@ -380,6 +388,14 @@ void fragment() {
 				rough = .06;
 			}
 		}
+		if (!studio && panel.z > 1.42 && panel.z < 1.68 && abs(panel.x) < .44) {
+			// Os oito fios do desembaçador. Longe, somem aos poucos em vez de piscar.
+			float across = fwidth(panel.z);
+			float apart = abs(fract((panel.z - 1.436) / .032 + .5) - .5) * .032;
+			float thread = 1. - smoothstep(.0006, .0006 + across, apart);
+			thread *= clamp(.0024 / across, 0., 1.) * smoothstep(.44, .43, abs(panel.x));
+			color = mix(color, vec3(.17, .061, .025), thread * .7);
+		}
 		int pane = axis.x > max(axis.y, axis.z) ? (panel.x < 0. ? 2 : 3) : (panel.z < .5 ? 0 : 1);
 		vec4 crack = cracks[pane];
 		if (crack.w > .5) {
@@ -458,8 +474,10 @@ void light() {
 	vec3 fresnel = mirror + (1. - mirror) * pow(1. - towards, 5.);
 	float reach = .25 / max(towards * towards, .08);
 	vec3 power = LIGHT_COLOR * ATTENUATION * facing;
-	// Uma lâmpada tem tamanho: o brilho dela nunca é um ponto.
-	SPECULAR_LIGHT += power * fresnel * lobe(nh, max(ROUGHNESS, .13)) * reach * SPECULAR_AMOUNT;
+	// Uma lâmpada tem tamanho: o brilho dela nunca é um ponto. O sol é bem menor no
+	// céu, e com o mesmo tamanho virava uma bola branca no vidro.
+	float least = LIGHT_IS_DIRECTIONAL ? .045 : .13;
+	SPECULAR_LIGHT += power * fresnel * lobe(nh, max(ROUGHNESS, least)) * reach * SPECULAR_AMOUNT;
 	vec3 under = power * (1. - fresnel);
 	DIFFUSE_LIGHT += under * (1. - METALLIC) / PI;
 	vec3 grains = normalize(NORMAL + grain_tilt);
