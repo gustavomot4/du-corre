@@ -9,6 +9,7 @@
 //! layout follows VDrift (`src/carsound.cpp`, GPL-3.0-or-later); the synthesis
 //! is original.
 
+mod boost;
 pub mod dsp;
 mod engine;
 mod horn;
@@ -19,6 +20,7 @@ mod rolling;
 mod talk;
 mod tyre;
 
+pub use boost::{blow_off, exhaust_pop, nitro_rush, turbo_whistle};
 pub use engine::{EngineLayer, EngineVoice, LayerMix, engine_layers, mix_engine};
 pub use horn::horn;
 pub use oneshot::{Knock, impact, knock, shift_clunk};
