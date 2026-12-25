@@ -63,6 +63,11 @@ Um nome por conceito, em todo o código (D-031). Termo novo entra aqui antes de 
 | dinheiro, saldo | `money`, `balance_cents` | Sempre em centavos inteiros |
 | garagem | `garage` | Onde o jogador guarda e mexe nos carros |
 | oficina, loja de peças | `shop` | |
+| encaixe, peça, estilo | `slot`, `part`, `style` | O estilo é o nome do desenho da peça, sem os números |
+| regulagem, acerto | `knob`, `tune` | Altura, cambagem, pressão. Gira em passos |
+| cor de alguma coisa do carro | `tint` | A lata de tinta é `paint` |
+| envelopamento, adesivo | `wrap` | |
+| nota e classe do carro | `rating`, `class` | De 100 a 999, de D a S |
 | piloto (quem dirige) | `driver` | Jogador ou IA; compõe com o carro |
 | jogador | `player` | |
 | carro, veículo | `vehicle` | `car` só em nome de cena e de nó (`car.tscn`, `DcCar`) |
