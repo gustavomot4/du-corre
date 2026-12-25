@@ -2,8 +2,7 @@
 # placeholder boxes, its pivots match the sheet in game/data/cars, the wheels stay out of
 # the arches over a speed bump, the calipers follow without spinning, and one car can
 # become another. Without the mesh (outside git) the placeholder must stay.
-# Generate them first, in the repository root: node art/cars/hatch-v3/road.cjs and
-# node art/cars/coachwork/build.cjs.
+# Generate them first, in the repository root: node art/cars/coachwork/build.cjs.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/car_model.gd
 extends SceneTree
 

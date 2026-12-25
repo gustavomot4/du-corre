@@ -1,12 +1,13 @@
-# Hatch de teste da fase 1. Carro fictício (D-014), inspirado num hatch
-# compacto brasileiro dos anos 1990 com acerto simcade (D-013): base física
-# real com direção leve, frente que morde na curva e traseira firme em alta.
+# Rolê Corça Maxi 1.4 (D-110), inspirado no Corsa Hatch Maxx: o primeiro carro do
+# jogo e a referência dos outros. Acerto simcade (D-013): base física real com
+# direção leve, frente que morde na curva e traseira firme em alta. O nome do
+# arquivo é o que os jogos salvos usam.
 #
 # Unidades: metros, quilos, newtons, segundos, rpm. Ângulos em graus só onde o
 # nome termina em _deg. Eixos do carro (dc-core::frame): origem no chão entre
 # os eixos, +Y para cima, -Z para a frente, +X para a direita.
 
-name = "Hatch 03"
+name = "Rolê Corça Maxi 1.4"
 mass_kg = 950.0
 # Centro de massa baixo e equilibrado (57 % na frente, a 0,36 m do chão) para
 # mudar de direção rápido sem parecer pesado.
@@ -91,8 +92,8 @@ slide_grip = 0.78
 slide_hold_s = 2.6
 
 [front]
-# Bitola, entre-eixos e raio são os da malha de pista do Hatch 03
-# (art/cars/hatch-v3/road.cjs). Mudar aqui desencaixa a roda da carroceria.
+# A malha (art/cars/coachwork/corca.cjs) lê daqui a posição e o raio das rodas:
+# depois de mudar, gere de novo.
 half_track_m = 0.732
 z_m = -1.245
 radius_m = 0.290
@@ -107,9 +108,8 @@ damping_bump = 0.42
 damping_rebound = 0.65
 # Curso da física acima do repouso. Soma a mola e o pneu amassando.
 bump_travel_m = 0.08
-# Quanto a roda sobe na tela. A malha encosta na caixa de roda aos 51 mm
-# (art/cars/hatch-v3/fit.py), então ela para em 48 mm e o resto do curso aparece
-# como pneu amassado. Cortar a física em 48 mm triplicava o tranco na lombada.
+# Quanto a roda sobe na tela. A malha encosta na caixa de roda aos 52 mm, então
+# ela para em 48 mm e o resto do curso aparece como pneu amassado. Cortar a física em 48 mm triplicava o tranco na lombada.
 arch_clearance_m = 0.048
 anti_roll_n_per_m = 18000.0
 
@@ -133,14 +133,14 @@ arch_clearance_m = 0.048
 anti_roll_n_per_m = 13000.0
 
 [body]
-# Medido na malha (art/cars/hatch-v3), do lado direito. Serve às batidas: o que
+# Medido na malha (art/cars/coachwork), do lado direito. Serve às batidas: o que
 # quebra, o que cai e onde o vidro trinca.
-headlamp = [0.6, 0.64, -1.9]
-tail_lamp = [0.6, 0.98, 1.68]
-windscreen = { at = [0.0, 1.2, -0.33], half_height = 0.17, half_width = 0.46 }
-rear_window = { at = [0.0, 1.17, 1.56], half_height = 0.18, half_width = 0.44 }
-door_window = { at = [0.7, 1.1, -0.05], half_height = 0.14, half_width = 0.3 }
+headlamp = [0.6, 0.69, -1.82]
+tail_lamp = [0.61, 1.13, 1.45]
+windscreen = { at = [0.0, 1.17, -0.725], half_height = 0.15, half_width = 0.48 }
+rear_window = { at = [0.0, 1.14, 1.6], half_height = 0.15, half_width = 0.46 }
+door_window = { at = [0.68, 1.14, -0.13], half_height = 0.17, half_width = 0.34 }
 # Caixas que contêm só o que se solta: o retrovisor e as placas.
-mirror = { low = [0.74, 0.88, -0.74], high = [1.0, 1.08, -0.54] }
-front_plate = { low = [-0.25, 0.26, -2.1], high = [0.25, 0.46, -1.99] }
-rear_plate = { low = [-0.25, 0.27, 1.8], high = [0.25, 0.47, 1.95] }
+mirror = { low = [0.75, 0.905, -0.66], high = [1.0, 1.08, -0.47] }
+front_plate = { low = [-0.25, 0.37, -2.05], high = [0.25, 0.533, -1.98] }
+rear_plate = { low = [-0.25, 0.385, 1.774], high = [0.25, 0.548, 1.83] }

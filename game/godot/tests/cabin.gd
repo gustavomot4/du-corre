@@ -2,7 +2,7 @@
 # cycle, hides the painted body, and the wheel, needles, levers, mirrors and
 # wipers follow the car. Without the mesh (outside git) the view is not offered.
 # Every car in the game goes through it. Generate them first, in the repository root:
-# node art/cars/hatch-v3/road.cjs and node art/cars/coachwork/build.cjs.
+# node art/cars/coachwork/build.cjs.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/cabin.gd
 extends SceneTree
 

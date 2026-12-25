@@ -11,6 +11,8 @@ uniform float wetness;
 uniform float dirt;
 // The tactical cars: graphite where the others are white and black for navy.
 uniform float tactical = 0.0;
+// The pillar between the doors, as in auto_surface: from, to, middle and half width.
+uniform vec4 post = vec4(0.876, 1.361, 0.39, 0.049);
 uniform sampler2D stencil : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_black;
 
 varying vec3 panel;
@@ -37,8 +39,8 @@ void fragment() {
 	float rough = 0.27 - 0.07 * wetness;
 	float metal = 0.22;
 	float coat = 0.9;
-	// The pillar between the doors is part of the same sheet, and black.
-	if (abs(panel.x) > 0.55 && panel.y > 0.876 && panel.y < 1.361 && abs(panel.z - 0.39) < 0.049) {
+	// In a car whose pillar is part of the same sheet, it is black.
+	if (abs(panel.x) > 0.55 && panel.y > post.x && panel.y < post.y && abs(panel.z - post.z) < post.w) {
 		color = vec3(0.009, 0.012, 0.016);
 		coat = 0.38;
 	}

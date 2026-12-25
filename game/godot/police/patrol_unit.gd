@@ -9,7 +9,7 @@ const PAINT := preload("res://police/patrol_paint.gdshader")
 ## Colours of the lights in art/brand/DESIGN.md: only ever as light.
 const RED := Color("ff1136")
 const BLUE := Color("176aff")
-## On the roof of the Hatch 03, m.
+## On the roof of the Corça, m.
 const BAR := Vector3(0.0, 1.555, 0.445)
 const LENS := Vector3(0.48, 0.086, 0.227)
 const LENS_X := 0.35
@@ -37,6 +37,8 @@ const STRONG_PARTS := [
 ]
 ## Enough for a shadow of the right shape, by the start of the name of the mesh.
 const SHADED := ["pintura", "vidro", "pneu"]
+## In the way of the word on the doors, by the end of the name.
+const IN_THE_WAY := "_Strip"
 ## Nobody makes these out from further away than this, m.
 const SMALL := [
 	"bolt", "cubo", "freio", "Caliper", "Indicator", "slat", "placa", "lampada", "caixaRoda"
@@ -181,6 +183,7 @@ func _lighten() -> void:
 		var part := node as MeshInstance3D
 		var title := String(part.name)
 		var starts := func(with: String) -> bool: return title.begins_with(with)
+		part.visible = part.visible and not title.ends_with(IN_THE_WAY)
 		if not SHADED.any(starts):
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if SMALL.any(starts):

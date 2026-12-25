@@ -15,8 +15,8 @@ LAB = ROOT / "art/lab"
 GAME = ROOT / "game"
 GODOT_GAME = GAME / "godot"
 CACHE = ROOT / "generated/lab"
-CAR_MODEL = CACHE / "hatch-road.glb"
-CAR_GENERATOR = ROOT / "art/cars/hatch-v3/road.cjs"
+CAR_MODEL = CACHE / "corca-road.glb"
+CAR_GENERATOR = ROOT / "art/cars/coachwork/build.cjs"
 DRIVE_ROOT = ROOT / "generated/avenue-drive"
 PROJECT = DRIVE_ROOT / "project"
 # Same name as the game, so both share the player's settings file.
@@ -83,9 +83,10 @@ def ensure_lab_cache(force: bool = False) -> None:
 
 
 def ensure_car_model() -> bool:
-    """Generates the Hatch 03 road mesh when missing or older than its sources.
+    """Generates the meshes of the game's cars when missing or older than their sources.
     Without Node the game falls back to the placeholder body."""
-    sources = (CAR_GENERATOR, CAR_GENERATOR.with_name("hatch.js"))
+    folders = (CAR_GENERATOR.parent, CAR_GENERATOR.parents[1] / "hatch-v3")
+    sources = [source for folder in folders for source in (*folder.glob("*.cjs"), *folder.glob("*.js"))]
     newest = max(source.stat().st_mtime for source in sources)
     if CAR_MODEL.is_file() and CAR_MODEL.stat().st_mtime >= newest:
         return True

@@ -81,9 +81,11 @@ class AvenueDriveLauncherTests(unittest.TestCase):
         folder, name = relative.rsplit("/", 1)
         generator = RUN.CAR_GENERATOR.read_text(encoding="utf-8")
         self.assertIn(f'"../../../{folder}"', generator)
-        self.assertIn(f'"{name}"', generator)
+        car = name.removesuffix("-road.glb")
+        self.assertIn(f'const CARS = ["{car}"', generator)
         models = (RUN.GODOT_GAME / "cars/models.gd").read_text(encoding="utf-8")
-        self.assertIn(f'STOCK := "{name.removesuffix("-road.glb")}"', models)
+        self.assertIn('STOCK := "hatch"', models)
+        self.assertIn(f'"hatch": "{car}"', models)
         for place in (folder, folder.removeprefix("generated/")):
             self.assertIn(f'"res://../../{place}/"', models)
 

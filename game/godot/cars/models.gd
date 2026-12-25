@@ -6,6 +6,9 @@ extends RefCounted
 
 ## The car of a scene that does not say which one it has.
 const STOCK := "hatch"
+## Files under another name than the sheet of the car: `hatch` is what saved games call
+## the Corça, and hatch-road.glb is the Hatch 03 of the laboratory.
+const FILES := {"hatch": "corca"}
 ## Looked up in order: from game/godot, then from a project assembled in
 ## generated/<name>/project (tools/avenue-drive).
 const FOLDERS: PackedStringArray = ["res://../../generated/lab/", "res://../../lab/"]
@@ -38,7 +41,7 @@ static var _reading := Mutex.new()
 static func paths(car: String, part: String) -> PackedStringArray:
 	var found := PackedStringArray()
 	for folder in FOLDERS:
-		found.append("%s%s-%s.glb" % [folder, car, part])
+		found.append("%s%s-%s.glb" % [folder, FILES.get(car, car), part])
 	return found
 
 
@@ -56,12 +59,13 @@ static func bring(from: PackedStringArray, simpler := true) -> Node3D:
 	return null
 
 
-## Reads the outside of a car in the background, for who will need it soon.
+## Reads the outside of a car in the background, for who will need it soon. Ahead of the
+## unhurried work, which the opening curtain waits for (ShaderQueue).
 static func warm(car: String) -> void:
 	for path in paths(car, "road"):
 		var full := ProjectSettings.globalize_path(path)
 		if not _kept.has(full) and FileAccess.file_exists(full):
-			WorkerThreadPool.add_task(_read.bind(full, true))
+			WorkerThreadPool.add_task(_read.bind(full, true), true)
 			return
 
 
