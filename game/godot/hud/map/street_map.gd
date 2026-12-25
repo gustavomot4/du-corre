@@ -4,8 +4,11 @@ extends Control
 
 const Vao := preload("res://shared/ui/vao.gd")
 const StreetMesh := preload("res://hud/map/street_mesh.gd")
+const StreetLines := preload("res://hud/map/street_lines.gd")
+const StreetNames := preload("res://hud/map/street_names.gd")
 const Kinds := preload("res://hud/map/map_kinds.gd")
 const STREETS := preload("res://hud/map/streets.gdshader")
+const LINES := preload("res://hud/map/street_lines.gdshader")
 const POD := preload("res://hud/gauges/pod.gdshader")
 const POD_CENTER := Vector2(264, 858)
 const POD_RADIUS := 168.0
@@ -40,6 +43,17 @@ const ESCAPE_WIDTH_M := 7.0
 const BAR_M := Vector2(7.0, 3.0)
 ## The name shows while the car is on the street or just beside it.
 const NAME_REACH_M := 5.0
+## The street is looked up this often, and a new one has to last this long: a
+## crossing is not a change of street, s.
+const NAME_EVERY_S := 0.08
+const NAME_HOLD_S := 0.4
+const NAME_SIZE := 33
+## Room for one line of name inside the cup, frame pixels.
+const NAME_ROOM := 214.0
+## The least a street measures here, frame pixels: main and side.
+const LEAST := Vector2(9.0, 6.0)
+## A mark comes in and goes away over these last pixels before the edge.
+const CHIP_FADE := 22.0
 
 var style := "cup"
 ## Frame pixels to rise so the gauge below stays clear.
@@ -51,6 +65,13 @@ var finder := Callable()
 var _streets: Array = []
 var _roads: MeshInstance2D
 var _material: ShaderMaterial
+## The streets themselves, when they are lines; null when they are a mesh of
+## their own look, as laid on the ground.
+var _line_look: ShaderMaterial
+## The mesh for `streets_mesh`, made in another thread: it is long work for
+## something that is looked at only when the pager opens.
+var _sheet: Mesh
+var _sheet_task := -1
 var _way: MeshInstance2D
 var _way_material: ShaderMaterial
 ## The way the player traced on the big map.
@@ -60,6 +81,11 @@ var _points: Array[Dictionary] = []
 var _chips: Array[Control] = []
 var _overlay: Control
 var _name := ""
+## The street that wants to be the next name, for how long, and when it was
+## looked for last.
+var _next_name := ""
+var _next_age := 0.0
+var _name_age := INF
 var _police: Array[Node3D] = []
 ## Patrols that are not after the player: places and headings, m.
 var _rounds := PackedVector2Array()
@@ -84,8 +110,12 @@ var _clock := 0.0
 
 
 func setup(id: String, streets: Array, blocks: Array, raise: float) -> void:
+	_wait_for_sheet()
 	style = id
 	lift = raise
+	# The shader puts the streets where the car is this frame, and the marks have
+	# to be there with them.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_streets = streets
 	for child in get_children():
 		child.queue_free()
@@ -97,8 +127,19 @@ func setup(id: String, streets: Array, blocks: Array, raise: float) -> void:
 	_material.shader = STREETS
 	_apply_look()
 	_roads = MeshInstance2D.new()
-	_roads.mesh = StreetMesh.build(streets, blocks)
-	_roads.material = _material
+	_line_look = null
+	if style in ["cup", "blade"] and blocks.is_empty():
+		var lines := StreetLines.new()
+		lines.add_streets(streets)
+		_roads.mesh = lines.build()
+		_line_look = _look_of_lines()
+		_roads.material = _line_look
+		_sheet_task = WorkerThreadPool.add_task(
+			func() -> void: _sheet = StreetMesh.build(streets, blocks)
+		)
+	else:
+		_roads.mesh = StreetMesh.build(streets, blocks)
+		_roads.material = _material
 	add_child(_roads)
 	_way_material = _material.duplicate()
 	_way = MeshInstance2D.new()
@@ -175,40 +216,42 @@ func _place_chips(at: Vector2, yaw: float) -> void:
 		var gap := ((_points[i]["at"] as Vector2) - at).rotated(yaw)
 		var waits: bool = Kinds.KINDS[_points[i]["kind"]]["rank"] >= Kinds.CALLS
 		var place := _on_map(gap, waits)
-		_chips[i].visible = place.is_finite()
+		_chips[i].visible = place.z > 0.0
 		if _chips[i].visible:
-			_chips[i].position = place
+			_chips[i].position = Vector2(place.x, place.y)
+			_chips[i].modulate.a = minf(place.z / CHIP_FADE, 1.0)
 
 
-# Where something `gap` metres from the car shows, or nowhere.
-func _on_map(gap: Vector2, waits: bool) -> Vector2:
+# Where something `gap` metres from the car shows and, in z, how many pixels it
+# is from the edge: nothing or less is outside. What waits is never outside.
+func _on_map(gap: Vector2, waits: bool) -> Vector3:
 	var car := _car_at()
 	match style:
 		"cup":
 			var pod := POD_CENTER - Vector2(0, lift)
 			var room := POD_RADIUS - POD_RIM - CHIP_EDGE
 			var from := car + gap * SCALE - pod
-			if from.length() > room and not waits:
-				return Vector2.INF
-			return pod + from.limit_length(room)
+			var inside := CHIP_FADE if waits else room - from.length()
+			var at := pod + from.limit_length(room)
+			return Vector3(at.x, at.y, inside)
 		"blade":
 			var foot := BOX_ORIGIN - Vector2(0, lift)
 			var up := Vector2(car + gap * SCALE) - foot
 			up.x += up.y * Vao.SLANT
 			var room := Rect2(0, -BOX_SIZE.y, BOX_SIZE.x, BOX_SIZE.y).grow(-CHIP_EDGE)
-			if not room.has_point(up) and not waits:
-				return Vector2.INF
+			var gaps := (up - room.position).min(room.end - up)
+			var inside := CHIP_FADE if waits else minf(gaps.x, gaps.y)
 			up = up.clamp(room.position, room.end)
-			return foot + up - Vector2(up.y * Vao.SLANT, 0)
+			var at := foot + up - Vector2(up.y * Vao.SLANT, 0)
+			return Vector3(at.x, at.y, inside)
 	# Laid on the ground, as the shader does it.
 	var depth := maxf(130.0 - gap.y, 20.0)
 	var flat := Vector2(gap.x * 250.0 / depth, -215.0 * (1.0 - 130.0 / depth))
 	var reach := (flat + Vector2(0, 56)) / Vector2(200, 112)
+	var inside := CHIP_FADE if waits else (0.9 - reach.length()) * 112.0
 	if reach.length() > 0.9:
-		if not waits:
-			return Vector2.INF
 		flat = reach.normalized() * 0.9 * Vector2(200, 112) - Vector2(0, 56)
-	return car + flat
+	return Vector3(car.x + flat.x, car.y + flat.y, inside)
 
 
 ## The cars after the player, and `status` as DcPolice tells it: who else is on
@@ -294,9 +337,23 @@ func _never_cull(piece: MeshInstance2D) -> void:
 	)
 
 
-## The streets as they are drawn here, for bigger maps.
+## The streets for other sheets drawn with streets.gdshader.
 func streets_mesh() -> Mesh:
-	return _roads.mesh
+	if _line_look == null:
+		return _roads.mesh
+	_wait_for_sheet()
+	return _sheet
+
+
+func _wait_for_sheet() -> void:
+	if _sheet_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_sheet_task)
+		_sheet_task = -1
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_wait_for_sheet()
 
 
 func follow(car: Node3D) -> void:
@@ -308,13 +365,17 @@ func follow(car: Node3D) -> void:
 	var yaw := atan2(-ahead.x, -ahead.z)
 	_material.set_shader_parameter("car", at)
 	_material.set_shader_parameter("yaw", yaw)
+	if _line_look != null:
+		_line_look.set_shader_parameter("middle", at)
+		_line_look.set_shader_parameter("yaw", yaw)
 	for piece: MeshInstance2D in [_way, _own, _ring, _area, _escape, _gates, _watched, _closed]:
 		if piece.visible:
 			var material := piece.material as ShaderMaterial
 			material.set_shader_parameter("car", at)
 			material.set_shader_parameter("yaw", yaw)
 	_place_chips(at, yaw)
-	_clock += get_process_delta_time()
+	var delta := get_process_delta_time()
+	_clock += delta
 	var flash := fposmod(_clock * BEAT_HZ, 1.0) < 0.5
 	for i in _dots.size():
 		_dots[i].visible = i < _police.size() and is_instance_valid(_police[i])
@@ -330,8 +391,22 @@ func follow(car: Node3D) -> void:
 	_alarm.visible = _alarmed
 	if _alarmed:
 		_alarm.queue_redraw()
+	_follow_name(at, delta)
+
+
+# Changes the name once the car has really changed street.
+func _follow_name(at: Vector2, delta: float) -> void:
+	_name_age += delta
+	if _name_age < NAME_EVERY_S:
+		return
 	var street := street_at(at)
-	if street != _name:
+	if street == _name or street != _next_name:
+		_next_age = 0.0
+	else:
+		_next_age += _name_age
+	_next_name = street
+	_name_age = 0.0
+	if street != _name and (_name.is_empty() or _next_age >= NAME_HOLD_S):
 		_name = street
 		_overlay.queue_redraw()
 
@@ -394,6 +469,19 @@ func _apply_look() -> void:
 		_:
 			_material.set_shader_parameter("style", 2)
 			_look("c3cddb", "8996a8", "3a4452", 0.55)
+
+
+# The same place and colours as `_apply_look`, for the lines.
+func _look_of_lines() -> ShaderMaterial:
+	var look := ShaderMaterial.new()
+	look.shader = LINES
+	for key: String in ["center", "box", "radius", "main_color", "side_color"]:
+		look.set_shader_parameter(key, _material.get_shader_parameter(key))
+	look.set_shader_parameter("scale", SCALE)
+	look.set_shader_parameter("glass", 1 if style == "cup" else 2)
+	look.set_shader_parameter("main_least", LEAST.x)
+	look.set_shader_parameter("side_least", LEAST.y)
+	return look
 
 
 func _look(main: String, side: String, block: String, block_alpha := 1.0) -> void:
@@ -478,8 +566,15 @@ func _paint_overlay(on: Control) -> void:
 	match style:
 		"cup":
 			var pod := POD_CENTER - Vector2(0, lift)
-			_paint_name_strip(on, pod)
-			Vao.text(on, _name, pod + Vector2(0, 120), 33, Vao.INK, center)
+			var wide := func(words: String) -> float: return Vao.width(words, NAME_SIZE)
+			var lines := StreetNames.lines(StreetNames.shorten(_name), NAME_ROOM, wide)
+			_paint_name_strip(on, pod, 88.0 if lines.size() == 1 else 68.0)
+			for i in lines.size():
+				var line := Vao.shorten(
+					lines[i], NAME_SIZE, 244.0 if i < lines.size() - 1 else NAME_ROOM
+				)
+				var low := 118.0 if lines.size() == 1 else 98.0 + 32.0 * i
+				Vao.text(on, line, pod + Vector2(0, low), NAME_SIZE, Vao.INK, center)
 		"blade":
 			var under := BOX_ORIGIN + Vector2(-6, 30 - lift)
 			Vao.text(on, _name, under, 33, Vao.INK, HORIZONTAL_ALIGNMENT_LEFT, 0.9)
@@ -490,9 +585,9 @@ func _paint_overlay(on: Control) -> void:
 
 
 ## Dark lower segment of the pod, behind the street name.
-func _paint_name_strip(on: Control, pod: Vector2) -> void:
+func _paint_name_strip(on: Control, pod: Vector2, top: float) -> void:
 	var inner := POD_RADIUS - POD_RIM - 1.0
-	var from := asin(88.0 / inner)
+	var from := asin(top / inner)
 	var shape := PackedVector2Array()
 	for i in 33:
 		shape.append(pod + Vector2.from_angle(lerpf(from, PI - from, i / 32.0)) * inner)

@@ -1,6 +1,7 @@
 # Headless test of the big map: it opens over the stopped game with what is
 # marked on it, goes around with keys, mouse and controller, traces a way, keeps
-# the player's points in a file and lets go of the way on arrival.
+# the player's points in a file and lets go of the way on arrival. Names and points
+# stay in one place of the city and none blinks while the map moves.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/map.gd -- map=<folder>
 # The folder is as in tests/city.gd.
 extends SceneTree
@@ -11,11 +12,15 @@ const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
 const PlayerPoints := preload("res://city_map/player_points.gd")
 const Kinds := preload("res://hud/map/map_kinds.gd")
+const StreetMap := preload("res://hud/map/street_map.gd")
 const CITY := "res://world/paulista.tscn"
 const SETTINGS := "user://map_test_settings.cfg"
 const CAREER := "user://map_test_career.toml"
 const POINTS := "user://map_test_points.json"
 const OPEN_MS := 400.0
+## Only what is this far inside the map counts as gone or come: at the edge it is
+## the edge that takes it, window pixels.
+const INSIDE := 170.0
 
 var _city: Node3D
 var _car: RigidBody3D
@@ -70,10 +75,12 @@ func _run() -> void:
 		await _wait(0.1)
 		OS.delay_msec(20)
 	await _wait(4.0)
+	await _check_small_map()
 	await _check_open()
 	await _check_way()
 	await _check_points()
 	await _check_mouse()
+	await _check_steady()
 	await _check_controller()
 	await _check_arrival()
 	await _check_pause()
@@ -99,8 +106,21 @@ func _check_open() -> void:
 		_expect(Kinds.KINDS.has(point["kind"]), "nobody knows how to draw %s" % point["kind"])
 	for kind: String in ["landmark", "park", "metro", "meet", "offer"]:
 		_expect(kinds.has(kind), "no %s on the map" % kind)
-	_expect(not (_view.get("_labels") as Array).is_empty(), "no street has a name")
+	# A small map has few names to show, and most of them fit at once.
+	var named := {}
+	for thing: Dictionary in _view.get("_things").filter(_is_street):
+		named[thing["name"]] = true
+	var streets: Array = _view.call("written").filter(_is_street)
+	var wanted := clampi(roundi(named.size() / 3.0), 1, 5)
+	_expect(
+		streets.size() >= wanted,
+		"%d streets have a name on the window, out of %d" % [streets.size(), named.size()]
+	)
 	print("  %d points, open in %.0f ms" % [(_view.get("points") as Array).size(), took])
+
+
+func _is_street(thing: Dictionary) -> bool:
+	return thing["kind"] == "street"
 
 
 func _check_way() -> void:
@@ -173,6 +193,124 @@ func _check_mouse() -> void:
 	var at: Vector2 = _map.call("target")
 	_expect(at.is_finite(), "a click on the map should trace a way")
 	_expect(_world.call("street_at", at) != "", "the way should end on a street")
+
+
+# From the farthest look to the closest, back and around, frame by frame: what
+# came in while getting closer stays, and what is there while dragging is there
+# until it leaves by the edge.
+func _check_steady() -> void:
+	var spot: Vector2 = _view.get("center")
+	var motion := InputEventMouseMotion.new()
+	motion.position = spot
+	await _point(motion)
+	await _wait(1.0)
+	var lost := await _go_through(150, func() -> void: _screen.call("_zoom_by", 1.02, spot), true)
+	_expect(lost[0] == 0, "%d things went away while getting closer: %s" % lost)
+	await _wait(0.6)
+	var came := await _go_through(
+		150, func() -> void: _screen.call("_zoom_by", 1.0 / 1.02, spot), false, true
+	)
+	_expect(came[0] == 0, "%d things came in while going away: %s" % came)
+	_screen.call("_zoom_by", 2.6, spot)
+	await _wait(1.0)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.position = spot
+	press.pressed = true
+	await _point(press)
+	var hand := [spot]
+	var drag := func() -> void:
+		var move := InputEventMouseMotion.new()
+		move.relative = Vector2(-5.0, 3.0)
+		hand[0] += move.relative
+		move.position = hand[0]
+		root.push_input(move, true)
+	var blinks := await _go_through(120, drag, true, true)
+	_expect(blinks[0] == 0, "%d things blinked during a drag: %s" % blinks)
+	var free := press.duplicate() as InputEventMouseButton
+	free.pressed = false
+	free.position = hand[0]
+	var before: Vector2 = _view.get("middle")
+	await _point(free)
+	await _wait(1.5)
+	var after: Vector2 = _view.get("middle")
+	_expect(after.distance_to(before) > 1.0, "the map stopped dead when let go")
+	await _wait(0.2)
+	_expect(after.is_equal_approx(_view.get("middle")), "the map never came to rest")
+	for i in 30:
+		await _click(MOUSE_BUTTON_WHEEL_DOWN, spot)
+	await _wait(1.0)
+
+
+# Counts what goes and what comes well inside the map, one frame after another.
+func _go_through(frames: int, step: Callable, goes: bool, comes := false) -> Array:
+	var count := 0
+	var some := {}
+	var before := {}
+	var place_before := {}
+	for frame in frames:
+		step.call()
+		await process_frame
+		await process_frame
+		var now := {}
+		var places := {}
+		for thing: Dictionary in _view.call("written"):
+			# The same name somewhere else is another thing.
+			var id := "%s %s %s" % [thing["kind"], thing["name"], (thing["at"] as Vector2).round()]
+			now[id] = thing["at"]
+			places[id] = _view.call("to_window", thing["at"])
+		var gone := before.keys().filter(func(id: String) -> bool: return not now.has(id))
+		var new := now.keys().filter(func(id: String) -> bool: return not before.has(id))
+		for id: String in gone if goes and frame > 0 else []:
+			if _well_inside(place_before[id]) and _well_inside(_view.call("to_window", before[id])):
+				count += 1
+				some[id] = true
+		for id: String in new if comes and frame > 0 else []:
+			if _well_inside(places[id]):
+				count += 1
+				some[id] = true
+		before = now
+		place_before = places
+	return [count, some.keys().slice(0, 4)]
+
+
+func _well_inside(place: Vector2) -> bool:
+	var from: Vector2 = _screen.call("_to_window", Vector2(690, 0))
+	var to: Vector2 = _screen.call("_to_window", Vector2(1920, 1010))
+	return Rect2(from, to - from).grow(-INSIDE * float(_view.get("ui"))).has_point(place)
+
+
+# The small map keeps the name of the street over a crossing.
+func _check_small_map() -> void:
+	var small := StreetMap.new()
+	var along := PackedVector2Array([Vector2(0, -200), Vector2(0, 200)])
+	var across := PackedVector2Array([Vector2(-200, 0), Vector2(200, 0)])
+	var streets := [
+		{"points": along, "width": 8.0, "main": true, "name": "Rua A"},
+		{"points": across, "width": 8.0, "main": false, "name": "Rua B"}
+	]
+	root.add_child(small)
+	small.setup("cup", streets, [], 0.0)
+	var car := Node3D.new()
+	root.add_child(car)
+	var names := {}
+	# At 60 km/h.
+	for frame in 240:
+		car.position = Vector3(2.0, 0.0, 20.0 - frame * 0.14)
+		car.reset_physics_interpolation()
+		await process_frame
+		small.follow(car)
+		names[small.get("_name")] = true
+	names.erase("")
+	_expect(names.keys() == ["Rua A"], "a crossing changed the name of the street: %s" % names)
+	car.position = Vector3(60.0, 0.0, 1.0)
+	car.reset_physics_interpolation()
+	for frame in 120:
+		await process_frame
+		small.follow(car)
+	_expect(small.get("_name") == "Rua B", "the small map says %s on Rua B" % small.get("_name"))
+	small.queue_free()
+	car.queue_free()
 
 
 func _check_controller() -> void:
@@ -326,5 +464,5 @@ func _finish(problem := "") -> void:
 	for failure in _failures:
 		push_error("map: " + failure)
 	if _failures.is_empty():
-		print("OK: the big map opens, traces ways and keeps the player's points")
+		print("OK: the big map opens, holds still, traces ways and keeps the player's points")
 	quit(0 if _failures.is_empty() else 1)

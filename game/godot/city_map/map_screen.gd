@@ -24,6 +24,13 @@ const CLOSEST := 2.6
 const FIRST_ZOOM := 0.42
 const SMOOTH := 14.0
 const DEAD := 0.2
+## How fast the keys and the stick get the map going and stop it, and how fast
+## it comes to rest after a throw, 1/s.
+const PUSH := 11.0
+const REST := 6.5
+## A throw slower than this is a stop, frame pixels per second.
+const STILL := 25.0
+const FASTEST := 5200.0
 ## The mouse has to move this much before a press is a drag, window pixels.
 const DRAG := 6.0
 ## The panel on the left, and the middle of what is left beside it.
@@ -35,8 +42,8 @@ const LEGEND_Y := 492.0
 const ROW := 50.0
 ## Under the cursor, a street this close gives its name, m.
 const NAME_REACH_M := 45.0
-## The drive to there is worked out once the cursor rests, s.
-const REST_S := 0.12
+## The street under the cursor and the drive to there are asked for this often, s.
+const ASK_S := 0.08
 const UNKNOWN := -1.0
 const NO_WAY := -2.0
 ## Closer than this is where the car already is, m.
@@ -50,7 +57,14 @@ var gather := Callable()
 var _world: Node3D
 var _car: Node3D
 var _view: MapView
+## The panel in layers, so that only what changed is painted again: what stays,
+## the place under the cursor, the commands and the kinds of a new point.
 var _panel: Control
+var _card: Control
+var _hints: Control
+var _choices: Control
+var _card_said := ""
+var _hints_said := ""
 var _bounds := Rect2()
 var _credit := ""
 var _zoom := 0.0
@@ -58,13 +72,20 @@ var _want := 0.0
 ## Where the wheel or the keys zoom into, window pixels.
 var _anchor := Vector2.ZERO
 var _glide := Vector2.INF
+## Window pixels per second the map still goes after it was let go, and what the
+## hand did since the last frame.
+var _speed := Vector2.ZERO
+var _pulled := Vector2.ZERO
+var _stirred := false
+var _steered := false
 var _by_mouse := true
 var _by_pad := false
 var _mouse := Vector2.ZERO
 var _pressed_at := Vector2.INF
 var _dragging := false
 var _target_name := ""
-var _rest := 0.0
+var _due := false
+var _asked := 0.0
 ## Metres to there by car; one of the two below before that is known.
 var _far := UNKNOWN
 var _street := ""
@@ -75,8 +96,6 @@ var _tour := -1
 var _placing := Vector2.INF
 var _choice := 0
 var _warning := ""
-## Frames until what was painted last tells what is under the cursor.
-var _settling := 0
 
 
 func _ready() -> void:
@@ -85,17 +104,20 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 	_view = MapView.new()
-	_view.in_sight = _in_sight
+	_view.closest = CLOSEST
 	add_child(_view)
 	_panel = Vao.layer(self, _paint)
+	_card = Vao.layer(self, _paint_place)
+	_hints = Vao.layer(self, _paint_hints)
+	_choices = Vao.layer(self, _paint_choices)
+	_choices.visible = false
 	get_viewport().size_changed.connect(_fit)
 
 
-## `streets` is the mesh the small map draws.
-func setup(world: Node3D, streets: Mesh, car: Node3D) -> void:
+func setup(world: Node3D, car: Node3D) -> void:
 	_world = world
 	_car = car
-	_view.setup(world, streets)
+	_view.setup(world)
 	var credits: PackedStringArray = world.call("attribution")
 	_credit = credits[0] if not credits.is_empty() else ""
 	for square: Rect2 in world.call("map_squares"):
@@ -106,23 +128,31 @@ func open(target: Vector2, target_name: String) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = true
 	visible = true
+	# The map covers the whole window: the city behind it need not be drawn.
+	get_viewport().disable_3d = true
 	_warning = ""
 	_placing = Vector2.INF
 	_pressed_at = Vector2.INF
 	_dragging = false
 	_tour = -1
 	_glide = Vector2.INF
+	_speed = Vector2.ZERO
+	_pulled = Vector2.ZERO
 	_by_pad = not Input.get_connected_joypads().is_empty()
 	_by_mouse = not _by_pad
 	_mouse = get_viewport().get_mouse_position()
+	_view.wake()
 	_view.set_car(_car)
 	_view.middle = Vector2(_car.global_position.x, _car.global_position.z)
-	set_target(target, target_name)
+	_view.target = target
+	_target_name = target_name
 	_fit()
 	if _zoom <= 0.0:
 		_zoom = FIRST_ZOOM * _view.ui
 	_want = _zoom
+	_view.zoom = _zoom
 	reload()
+	_view.refresh(true)
 	_look()
 
 
@@ -130,6 +160,7 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
+	get_viewport().disable_3d = false
 	get_tree().paused = false
 	closed.emit()
 
@@ -170,10 +201,8 @@ func reload() -> void:
 		if counts.has(row) and not _legend.any(func(r: Dictionary) -> bool: return r["row"] == row):
 			_legend.append({"row": row, "kind": kind, "count": counts[row]})
 	_legend_row = mini(_legend_row, _legend.size() - 1)
-	_view.points = points
-	_view.hover = -1
+	_view.show_points(points)
 	_view.refresh()
-	_settling = 2
 	_panel.queue_redraw()
 
 
@@ -185,7 +214,9 @@ func under_cursor() -> Dictionary:
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	var moved := _steer(delta)
+	var moved := _steer(delta) or _stirred
+	_stirred = false
+	moved = _coast(delta) or moved
 	if _glide.is_finite():
 		_view.middle = _view.middle.lerp(_glide, 1.0 - exp(-delta * SMOOTH * 0.7))
 		moved = true
@@ -197,14 +228,11 @@ func _process(delta: float) -> void:
 		_view.zoom = _zoom
 		_view.middle += held - _view.to_world(_anchor)
 		moved = true
-	if _settling > 0:
-		_settling -= 1
-		moved = moved or _settling == 0
 	if moved:
-		_look()
-	_rest += delta
-	if _rest > REST_S and _far == UNKNOWN:
-		_measure()
+		_look(false)
+	_asked += delta
+	if _due and _asked > ASK_S and not _placing.is_finite():
+		_ask()
 
 
 # The stick, the keys and the triggers, held down.
@@ -233,12 +261,34 @@ func _steer(delta: float) -> bool:
 		_use_pad(false)
 	if closer != 0.0:
 		_zoom_by(exp(closer * ZOOM_RATE * delta), _pointer())
-	if push == Vector2.ZERO:
+	if push != Vector2.ZERO:
+		_by_mouse = false
+		_glide = Vector2.INF
+		_tour = -1
+		_view.focus = -1
+		var full := push.limit_length(1.0) * PAN * _view.ui
+		_speed = _speed.lerp(full, 1.0 - exp(-delta * PUSH))
+		_steered = true
+	else:
+		_steered = false
+	return closer != 0.0
+
+
+# Goes on by itself: under the keys, or after the hand let go.
+func _coast(delta: float) -> bool:
+	if _dragging:
+		# What the hand is doing now, not how it began.
+		var now := -_pulled / maxf(delta, 0.001)
+		_speed = _speed.lerp(now, 1.0 - exp(-delta * 24.0)).limit_length(FASTEST * _view.ui)
+		_pulled = Vector2.ZERO
 		return false
-	_by_mouse = false
-	_glide = Vector2.INF
-	_tour = -1
-	_view.middle += push.limit_length(1.0) * PAN * _view.ui / _zoom * delta
+	if _speed == Vector2.ZERO:
+		return false
+	if not _steered:
+		_speed *= exp(-delta * REST)
+		if _speed.length() < STILL * _view.ui or _glide.is_finite() or _placing.is_finite():
+			_speed = Vector2.ZERO
+	_view.middle += _speed / _zoom * delta
 	return true
 
 
@@ -270,6 +320,7 @@ func _on_press(event: InputEvent) -> void:
 	_use_pad(button != null)
 	_warning = ""
 	_panel.queue_redraw()
+	_tell()
 	if _placing.is_finite():
 		_on_choice(event, key)
 		return
@@ -320,14 +371,17 @@ func _on_mouse(event: InputEventMouse) -> void:
 			_dragging = true
 		if _dragging:
 			_glide = Vector2.INF
+			_view.focus = -1
 			_view.middle -= motion.relative / _zoom
+			_pulled += motion.relative
 		if _placing.is_finite():
 			var over := _choice_at(_mouse)
 			if over >= 0 and over != _choice:
 				_choice = over
-				_panel.queue_redraw()
+				_choices.queue_redraw()
 			return
-		_look()
+		# A mouse tells more often than the screen shows.
+		_stirred = true
 		return
 	var click := event as InputEventMouseButton
 	if click == null:
@@ -347,6 +401,8 @@ func _on_mouse(event: InputEventMouse) -> void:
 					_mark()
 		MOUSE_BUTTON_LEFT:
 			if click.pressed:
+				_speed = Vector2.ZERO
+				_pulled = Vector2.ZERO
 				_pressed_at = (
 					_mouse if not _on_panel(_mouse) and not _placing.is_finite() else Vector2.INF
 				)
@@ -361,6 +417,7 @@ func _on_mouse(event: InputEventMouse) -> void:
 func _on_click() -> void:
 	_warning = ""
 	_panel.queue_redraw()
+	_tell()
 	if _placing.is_finite():
 		var over := _choice_at(_mouse)
 		if over >= 0:
@@ -382,12 +439,12 @@ func _aim() -> void:
 	var point := under_cursor()
 	if point.is_empty():
 		aimed.emit(_view.to_world(_pointer()), _street, false)
-	elif (point["at"] as Vector2).distance_to(_view.target) < 1.0:
+	elif _is_target(point):
 		dropped.emit()
 		_say(Texts.DROPPED)
 	else:
 		aimed.emit(point["at"], point["name"], true)
-	_far = UNKNOWN
+	_due = true
 
 
 # Takes the player's own point away, or asks what the new one is.
@@ -407,7 +464,10 @@ func _mark() -> void:
 	_street = str(point.get("name", _name_at(at)))
 	_glide = at
 	_view.placing = at
-	_panel.queue_redraw()
+	_view.refresh()
+	_choices.visible = true
+	_choices.queue_redraw()
+	_tell()
 
 
 func _on_choice(event: InputEvent, key: Key) -> void:
@@ -425,6 +485,7 @@ func _on_choice(event: InputEvent, key: Key) -> void:
 		_place()
 	elif key in [KEY_ESCAPE, KEY_M] or pad in [JOY_BUTTON_B, JOY_BUTTON_START]:
 		_stop_placing()
+	_choices.queue_redraw()
 
 
 func _place() -> void:
@@ -440,8 +501,8 @@ func _stop_placing() -> void:
 	_placing = Vector2.INF
 	_view.placing = Vector2.INF
 	_glide = Vector2.INF
+	_choices.visible = false
 	_look()
-	_panel.queue_redraw()
 
 
 func _toggle(row: int) -> void:
@@ -471,6 +532,7 @@ func _visit(way: int) -> void:
 	order.sort_custom(func(a: int, b: int) -> bool: return worth.call(a) > worth.call(b))
 	_tour = posmod(_tour + way if _tour >= 0 else (0 if way > 0 else -1), order.size())
 	_by_mouse = false
+	_view.focus = order[_tour]
 	_glide = _view.points[order[_tour]]["at"]
 
 
@@ -497,6 +559,7 @@ func _use_pad(on: bool) -> void:
 	if on != _by_pad:
 		_by_pad = on
 		_panel.queue_redraw()
+		_tell()
 
 
 # --- What is under the cursor
@@ -507,7 +570,8 @@ func _pointer() -> Vector2:
 
 
 # After the view or the cursor moved: draws again and finds out what is there.
-func _look() -> void:
+# While it moves, what is written on the panel follows a few times per second.
+func _look(at_once := true) -> void:
 	_view.middle = _view.middle.clamp(_bounds.position, _bounds.end)
 	_view.zoom = _zoom
 	var over := -1
@@ -516,11 +580,18 @@ func _look() -> void:
 	_view.hover = over
 	_view.aim = Vector2.INF if _by_mouse or over >= 0 else _view.center
 	_view.refresh()
-	_rest = 0.0
-	_far = UNKNOWN
-	if not _placing.is_finite():
+	_due = true
+	if at_once and not _placing.is_finite():
 		_street = _name_at(_view.to_world(_pointer()))
-	_panel.queue_redraw()
+	_tell()
+
+
+# The street under the cursor and the drive to there.
+func _ask() -> void:
+	_due = false
+	_asked = 0.0
+	_street = _name_at(_view.to_world(_pointer()))
+	_measure()
 
 
 func _name_at(at: Vector2) -> String:
@@ -536,19 +607,37 @@ func _measure() -> void:
 	_far = NO_WAY if way.is_empty() else 0.0
 	for i in way.size() - 1:
 		_far += way[i].distance_to(way[i + 1])
-	_panel.queue_redraw()
+	_tell()
 
 
 func _say(what: String) -> void:
 	_warning = what
-	_panel.queue_redraw()
+	_tell()
+
+
+# Paints the card and the commands again when they have something new to say.
+func _tell() -> void:
+	var point := under_cursor()
+	var card := "%s %s %s %d" % [point, _street, _warning, roundi(_far)]
+	if card != _card_said:
+		_card_said = card
+		_card.queue_redraw()
+	var hints := "%s %s %s" % [point.get("kind", ""), _by_pad, _is_target(point)]
+	if hints != _hints_said:
+		_hints_said = hints
+		_hints.queue_redraw()
+
+
+func _is_target(point: Dictionary) -> bool:
+	return not point.is_empty() and (point["at"] as Vector2).distance_to(_view.target) < 1.0
 
 
 # --- Painting
 
 
 func _fit() -> void:
-	Vao.fit(_panel)
+	for sheet: Control in [_panel, _card, _hints, _choices]:
+		Vao.fit(sheet)
 	var before := _view.ui
 	_view.ui = _panel.scale.y
 	_view.center = _to_window(MIDDLE)
@@ -570,11 +659,6 @@ func _to_frame(at: Vector2) -> Vector2:
 func _on_panel(at: Vector2) -> bool:
 	var place := _to_frame(at)
 	return place.x < PANEL - place.y * Vao.SLANT
-
-
-# Beside the panel and above the strip of commands.
-func _in_sight(at: Vector2) -> bool:
-	return not _on_panel(at) and _to_frame(at).y < STRIP_Y
 
 
 func _legend_at(at: Vector2) -> int:
@@ -608,14 +692,10 @@ func _paint(on: Control) -> void:
 	)
 	Vao.fill(on, shape, Vao.NIGHT)
 	Vao.text(on, Texts.TITLE, Vector2(LEFT, 142), 76, Vao.INK)
-	_paint_place(on)
 	_paint_legend(on)
-	_paint_hints(on)
 	# The streets are drawn from other people's data.
 	if not _credit.is_empty():
 		Vao.paragraph(on, _credit, Vector2(LEFT, 1006), 340, 18, Vao.MUTED)
-	if _placing.is_finite():
-		_paint_choices(on)
 
 
 # The card of whatever the cursor is on.
@@ -673,14 +753,15 @@ func _paint_legend(on: Control) -> void:
 
 func _paint_hints(on: Control) -> void:
 	var from := PANEL - STRIP_Y * Vao.SLANT + 34.0
-	var wide := Vao.FRAME.x + 400.0 - from
-	Vao.plate(on, Vector2(from, STRIP_Y), Vector2(wide, 400), Vao.NIGHT)
+	var wide := Vao.FRAME.x + 400.0
+	# Its leaning end lies on the one of the panel.
+	Vao.plate(on, Vector2(from - 36.0 - 400.0 * Vao.SLANT, STRIP_Y), Vector2(wide, 400), Vao.NIGHT)
 	var point := under_cursor()
 	var x := from + 34.0
 	for hint: Array in Texts.HINTS:
 		var what: String = hint[0]
 		if not point.is_empty():
-			if what == Texts.SET_WAY and (point["at"] as Vector2).distance_to(_view.target) < 1.0:
+			if what == Texts.SET_WAY and _is_target(point):
 				what = Texts.DROP_WAY
 			elif what == Texts.ADD_POINT and Kinds.row_of(point["kind"]) == "own":
 				what = Texts.DROP_POINT

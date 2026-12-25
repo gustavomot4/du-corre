@@ -63,7 +63,7 @@ func _ready() -> void:
 	_screen.dropped.connect(drop)
 	_screen.closed.connect(_show_glass)
 	add_child(_screen)
-	_screen.setup(_world, small.streets_mesh(), _car)
+	_screen.setup(_world, _car)
 	provide(_places)
 	provide(func() -> Array: return PlayerPoints.shared().get("list"))
 	provide(Callable(_career, "map_points"))
