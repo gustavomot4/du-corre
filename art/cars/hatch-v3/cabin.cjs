@@ -407,4 +407,7 @@ function build(surface, windows, roadParts) {
   return { parts, groups, materials }
 }
 
-module.exports = { build }
+// Outros carros montam o interior deles com as mesmas peças (coachwork/interior.cjs).
+module.exports = {
+  build, MATERIALS, plane, mirrorNormal, sideSight, INNER_SIGHT, vent, cushion, steeringWheel, gearLever, handbrake, wiper, plate, ribbon,
+}

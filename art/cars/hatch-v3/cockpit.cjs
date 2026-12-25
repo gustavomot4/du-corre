@@ -207,8 +207,7 @@ function cup(out, at, way, r, depth) {
   out.chrome.join(lathe([[r * 1.06, .002], [r * 1.07, .0055], [r * 1.02, .0075], [r * .985, .003], [r * .98, -.003]], 44).place(place))
   return place
 }
-const DRIVER = [-.36, 1.2, .27]
-function clocks(group, name, list, extra) {
+function clocks(group, DRIVER, name, list, extra) {
   group(`Gauges_${name}`, out => {
     for (const { at, r, depth } of list) cup(out, at, sub(DRIVER, at), r, depth)
     extra?.(out)
@@ -219,25 +218,33 @@ function clocks(group, name, list, extra) {
   }
 }
 
-function fit(group, { WHEEL, GEAR, cushion }) {
+// `spots` diz onde cada relógio fica; as medidas de fábrica são as do Hatch 03.
+const SPOTS = { eye: [-.36, 1.2, .27], copo: [-.098, 1.012, -.575], pillar: [-.598, 1.052, -.505], trio: [0, .988, -.53] }
+function fit(group, { WHEEL, GEAR, cushion, drop = 0, spots = {} }) {
+  const { eye: DRIVER, copo, pillar, trio } = { ...SPOTS, ...spots }
   for (const [style, make] of Object.entries(WHEELS)) group(`SteeringWheel_${style}`, make, WHEEL.at, tiltX(WHEEL.tilt))
   for (const [style, make] of Object.entries(LEVERS)) group(`GearLever_${style}`, make, GEAR)
-  group("Seats_bucket", out => buckets(out, cushion, WHEEL.at[0]))
+  group("Seats_bucket", out => {
+    const own = Object.fromEntries(Object.keys(out).map(k => [k, new Soup()]))
+    buckets(own, cushion, WHEEL.at[0])
+    for (const key in own) out[key].join(drop ? own[key].place(p => add(p, [0, drop, 0])) : own[key])
+  })
 
-  const copo = [-.098, 1.012, -.575]
-  clocks(group, "tacho", [{ dial: "rpm", at: copo, r: .054, depth: .085 }], out => {
-    out.black.join(tube([[-.098, .93, -.62], [-.098, .965, -.615], [-.098, .99, -.612]], .012, 12))
-    out.black.join(lathe([[.026, 0], [.026, .008], [.012, .014]], 24).place(([x, y, z]) => [-.098 + x, .94 + z, -.62 - y]))
+  clocks(group, DRIVER, "tacho", [{ dial: "rpm", at: copo, r: .054, depth: .085 }], out => {
+    const [x0, y0, z0] = copo, foot = z0 - .045
+    out.black.join(tube([[x0, y0 - .082, foot], [x0, y0 - .047, z0 - .04], [x0, y0 - .022, z0 - .037]], .012, 12))
+    out.black.join(lathe([[.026, 0], [.026, .008], [.012, .014]], 24).place(([x, y, z]) => [x0 + x, y0 - .072 + z, foot - y]))
     out.black.join(tube([add(copo, [.02, .05, -.03]), add(copo, [.028, .066, -.012])], .0095, 14))
   })
   // A luz de troca acende sozinha: fica num nó próprio.
   const lamp = add(copo, [.028, .066, -.012])
   group("ShiftLight", out => out.shift.join(lathe([[.0085, 0], [.0082, .005], [.005, .009], [0, .0102]], 20).place(aim([0, 0, 0], sub(DRIVER, lamp)))), lamp)
-  clocks(group, "boost", [{ dial: "boost", at: [-.598, 1.052, -.505], r: .029, depth: .045 }], out => {
-    out.panel.join(tube([[-.665, .96, -.6], [-.622, 1.03, -.565], [-.612, 1.05, -.545], [-.66, 1.12, -.47]], t => .012 + .015 * Math.sin(t * Math.PI), 14))
+  clocks(group, DRIVER, "boost", [{ dial: "boost", at: pillar, r: .029, depth: .045 }], out => {
+    const pod = [[-.067, -.092, -.095], [-.024, -.022, -.06], [-.014, -.002, -.04], [-.062, .068, .035]]
+    out.panel.join(tube(pod.map(p => add(pillar, p)), t => .012 + .015 * Math.sin(t * Math.PI), 14))
   })
-  clocks(group, "trio", [["boost", -.072], ["oil", 0], ["nitro", .072]].map(([dial, x]) => ({ dial, at: [x, .988, -.53], r: .029, depth: .06 })), out => {
-    out.black.join(roundedBox([.225, .03, .09], .012, 3).place(p => add(p, [0, .952, -.575])))
+  clocks(group, DRIVER, "trio", [["boost", -.072], ["oil", 0], ["nitro", .072]].map(([dial, x]) => ({ dial, at: add(trio, [x, 0, 0]), r: .029, depth: .06 })), out => {
+    out.black.join(roundedBox([.225, .03, .09], .012, 3).place(p => add(p, add(trio, [0, -.036, -.045]))))
   })
 
   // Garrafa deitada no assoalho do carona.

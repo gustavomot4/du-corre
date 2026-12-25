@@ -14,8 +14,33 @@ const MATERIALS = {
 }
 // Rodas em ±1,245 m, com a borda da caixa a este raio. No alto, a pista levanta
 // a chapa em até 32 mm (bodyPoint em road.cjs).
-const AXLE = 1.245, HUB = .29, ARCH = .347
-const raise = (across, up) => .032 * clamp((.48 - Math.hypot(across, up)) / .12) * clamp(up / .21)
+const HATCH = {
+  // Rodas da frente e de trás, altura do cubo e raio da caixa.
+  axles: [-1.245, 1.245], hub: .29, arch: .347,
+  raise: (across, up) => .032 * clamp((.48 - Math.hypot(across, up)) / .12) * clamp(up / .21),
+  cover: ["pintura"], metal: ["pintura", "caixaRoda"],
+  // Volta de cada para-choque (ver contour), alturas do desenho para as do carro,
+  // quanto tudo anda em z e a janela da placa.
+  front: { straight: .45, turn: .36, back: -1.65, limit: 1.012, floor: .2, heights: [.26, .3, .34, .38, .42, .46], y: y => y, dz: 0 },
+  rear: {
+    straight: .45, turn: .3, back: 1.6, limit: .918, floor: .285, heights: [.34, .38, .42, .46], y: y => y, dz: 0,
+    plate: [[0, .435], [.215, .435], [.215, .305], [0, .305]],
+  },
+  // Soleiras: metade do comprimento, e quanto elas andam para o lado e para cima.
+  // `low` é até onde a aba desce: na frente da roda dianteira, atrás da de trás e
+  // do lado da porta, a partir do cubo.
+  side: {
+    half: .872, dx: 0, dy: 0, materials: ["pintura"], low: { front: .085, rear: .015, door: .112 },
+    // Recorte da aba larga em volta do cubo. `even` alisa frisos e degraus da
+    // lataria embaixo das abas.
+    box: [[-.445, -.13], [-.445, .30], [-.335, .415], [.335, .415], [.445, .30], [.445, -.13]], even: false,
+  },
+  // Metade do capô entre os vincos, da grade ao para-brisa, em [x, z].
+  hood: [[0, -1.925], [.405, -1.905], [.44, -1.84], [.47, -1.7], [.535, -1.4], [.60, -1.05], [.635, -.86], [.5, -.832], [0, -.822]],
+  // Quanto cada grupo anda e estreita: o que vai no fim do teto, na beirada da
+  // tampa, em pé sobre o teto e deitado nele.
+  edge: { dz: 0, dy: 0, wide: 1 }, lid: { dz: 0, dy: 0, wide: 1 }, tall: { dz: 0, dy: 0, wide: 1 }, roof: { dz: 0, dy: 0, wide: 1 },
+}
 const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t))
 const plus = (soup, at) => soup.place(p => add(p, at))
 const both = soup => soup.join(mirror(soup))
@@ -166,11 +191,9 @@ function patch({ at, u, v, cut, bevel = .004, depth = .03, away = p => sub(p, [0
 /* ---------- a volta do para-choque ---------- */
 // `s` corre por fora do carro na altura do para-choque: 0 no meio, positivo à
 // direita, em metros. `o` é quanto o ponto sai dessa linha.
-const ENDS = {
-  front: { out: -1, straight: .45, turn: .36, back: -1.65, limit: 1.012, floor: .2, heights: [.26, .3, .34, .38, .42, .46] },
-  rear: { out: 1, straight: .45, turn: .3, back: 1.6, limit: .918, floor: .285, heights: [.34, .38, .42, .46] },
-}
-function contour(sheet, { out, straight, turn, back, limit, floor, heights }) {
+function contour(sheet, fit, { straight, turn, back, limit, floor, heights, y: high }, out, drawn) {
+  // O desenho conta a volta em `drawn` metros; o carro tem `limit`.
+  const pace = limit / drawn
   const aim = s => {
     const side = s < 0 ? -1 : 1, far = Math.abs(s)
     if (far <= straight) return { from: [s, out * 4], way: [0, -out] }
@@ -202,20 +225,22 @@ function contour(sheet, { out, straight, turn, back, limit, floor, heights }) {
     const at = clamp((s + limit) / (2 * limit)) * N, i = Math.min(Math.floor(at), N - 1), t = at - i
     return { c: mix(line[i], line[i + 1], t), n: mix(normals[i], normals[i + 1], t) }
   }
+  const drawnRead = s => read(s * pace)
   const point = (s, y, o) => {
-    const { c, n } = read(s)
-    return [c[0] + n[0] * o, y, c[1] + n[1] * o]
+    const { c, n } = drawnRead(s)
+    return [c[0] + n[0] * o, high(y), c[1] + n[1] * o]
   }
   // Quanto a chapa recua dessa linha em cada altura.
   const skin = (s, y) => {
-    const p = hit(s, y), { c, n } = read(s)
+    const p = hit(s * pace, high(y)), { c, n } = drawnRead(s)
     return p ? (p[0] - c[0]) * n[0] + (p[2] - c[1]) * n[1] : -.05
   }
-  return { limit, point, skin, read }
-}
-const clearArch = ([x, y, z], r = .362) => {
-  const across = Math.abs(z) - AXLE, up = y - HUB
-  return Math.hypot(across, up - raise(across, up)) - r
+  // Distância até a caixa de roda deste lado do carro.
+  const clear = ([x, y, z]) => {
+    const across = Math.abs(z) - Math.abs(fit.axles[out < 0 ? 0 : 1]), up = y - fit.hub
+    return Math.hypot(across, up - fit.raise(across, up)) - (fit.arch + .015)
+  }
+  return { limit: drawn, point, skin, read: drawnRead, clear }
 }
 
 // Lâmina que corre em volta: `ring(s)` devolve pontos [o, y].
@@ -233,7 +258,7 @@ function shell(out, line, { top, bottom, shape, holes = [], flare = .012, materi
   }
   out[material].join(patch({
     at, u: [columns, -limit, limit], v: [rows, low, top + .012], bevel: .005, depth: .03,
-    cut: (s, y, p) => Math.min(top - y, y - bottom(Math.abs(s)), limit - .004 - Math.abs(s), clearArch(p),
+    cut: (s, y, p) => Math.min(top - y, y - bottom(Math.abs(s)), limit - .004 - Math.abs(s), line.clear(p),
       ...holes.map(hole => -hole(Math.abs(s), y))),
   }))
 }
@@ -298,8 +323,9 @@ const FRONTS = {
       }
     }
   },
-  bullbar(out, { front }) {
+  bullbar(whole, { front, fit }) {
     const z = -2.135, r = .021
+    const out = apart(whole, ([x, y, d]) => [x, y + fit.front.y(.3) - .3, d + fit.front.dz])
     const hoop = bend([[-.46, .235, z + .06], [-.4, .3, z], [-.36, .66, z + .035], [.36, .66, z + .035], [.4, .3, z], [.46, .235, z + .06]], .09, 8)
     out.cromado.join(tube(hoop, r, 14))
     out.cromado.join(tube(bend([[-.405, .27, z + .012], [-.38, .245, z], [.38, .245, z], [.405, .27, z + .012]], .05, 5), r * .8, 12))
@@ -315,6 +341,8 @@ const FRONTS = {
     }
   },
 }
+// Gavetas que levam cada peça por `move` antes de guardar.
+const apart = (out, move) => Object.fromEntries(Object.entries(out).map(([key, soup]) => [key, { join: other => soup.join(other.place(move)) }]))
 function lampOn(out, line, s, y, radius) {
   const p = line.point(s, y, .012), { n } = line.read(s)
   const turn = Math.atan2(n[0], -n[1]) * .55, c = Math.cos(turn), w = Math.sin(turn)
@@ -326,7 +354,7 @@ function lampOn(out, line, s, y, radius) {
 /* ---------- traseira ---------- */
 const tail = curve([[.14, .03], [.22, .028], [.32, .022], [.42, .02], [.46, .012]])
 // Janela da placa, que continua a de fábrica.
-const PLATE = blob([[0, .435], [.215, .435], [.215, .305], [0, .305]], .016)
+const plateHole = fit => fit.rear.plate ? [blob(fit.rear.plate, .016)] : []
 const REARS = {
   apron(out, { rear }) {
     for (const side of [-1, 1]) {
@@ -337,43 +365,45 @@ const REARS = {
       })))
     }
   },
-  sport(out, { rear }) {
+  sport(out, { rear, fit }) {
     const vent = blob([[.735, .40], [.775, .405], [.79, .27], [.75, .262]], .01)
     const bottom = curve([[.40, .285], [.56, .175], [1, .165]])
-    shell(out, rear, { top: .5, bottom, shape: tail, holes: [PLATE, vent], columns: 112 })
+    shell(out, rear, { top: .5, bottom, shape: tail, holes: [...plateHole(fit), vent], columns: 112 })
     backing(out, rear, { from: .25, to: .42, reach: .86, hole: vent, material: "preto" })
-    valance(out, rear)
+    valance(out, rear, fit)
     reflectors(out, rear)
   },
-  diffuser(out, { rear, belly }) {
+  diffuser(out, { rear, fit }) {
     const vent = blob([[.735, .40], [.775, .405], [.79, .27], [.75, .262]], .01)
     const bottom = curve([[.48, .29], [.60, .17], [1, .155]])
-    shell(out, rear, { top: .5, bottom, shape: tail, holes: [PLATE, vent], columns: 112 })
+    shell(out, rear, { top: .5, bottom, shape: tail, holes: [...plateHole(fit), vent], columns: 112 })
     backing(out, rear, { from: .25, to: .42, reach: .86, hole: vent, material: "preto" })
     reflectors(out, rear)
     // A rampa sobe atrás do eixo e some embaixo do para-choque.
+    const own = apart(out, ([x, y, z]) => [x, fit.rear.y(y), z + fit.rear.dz])
     const floor = z => lerp(.128, .285, smooth((z - 1.42) / .5))
-    out.carbono.join(solid(span(18, 1.4, 1.895).map(z => {
+    own.carbono.join(solid(span(18, 1.4, 1.895).map(z => {
       const wide = lerp(.44, .56, smooth((z - 1.4) / .4))
       return [[-wide, floor(z)], [wide, floor(z)], [wide, floor(z) - .008], [-wide, floor(z) - .008]].map(([x, y]) => [x, y, z])
     })))
     for (const x of [-.52, -.33, -.115, .115, .33, .52]) {
       const zs = span(10, 1.5, 1.93)
-      out.carbono.join(slab(zs.map(z => [z, floor(Math.min(z, 1.89)) - .004]), zs.map((z, i) => [z + .01, .118 + .03 * smooth(i / 10)]), x, .007))
+      own.carbono.join(slab(zs.map(z => [z, floor(Math.min(z, 1.89)) - .004]), zs.map((z, i) => [z + .01, .118 + .03 * smooth(i / 10)]), x, .007))
     }
     // Luz de neblina no meio, como nos monopostos.
-    out.preto.join(plus(roundedBox([.1, .05, .05], .008), [0, .238, 1.885]))
-    out.refletor.join(plus(roundedBox([.082, .034, .02], .006), [0, .238, 1.907]))
+    own.preto.join(plus(roundedBox([.1, .05, .05], .008), [0, .238, 1.885]))
+    own.refletor.join(plus(roundedBox([.082, .034, .02], .006), [0, .238, 1.907]))
   },
 }
-function valance(out, rear) {
+function valance(out, rear, fit) {
+  const own = apart(out, ([x, y, z]) => [x, fit.rear.y(y), z + fit.rear.dz])
   out.preto.join(patch({
     at: (s, y) => rear.point(s, y, lerp(-.012, .008, smooth((y - .15) / .12))),
     u: [48, -.62, .62], v: [12, .135, .325], bevel: .003, depth: .02,
     cut: (s, y) => blob([[-.58, .32], [.58, .32], [.55, .165], [-.55, .165]], .012)(s, y),
   }))
   for (const x of [-.24, -.08, .08, .24]) {
-    out.preto.join(slab([[1.78, .27], [1.79, .15]], [[1.885, .262], [1.868, .155]], x, .01))
+    own.preto.join(slab([[1.78, .27], [1.79, .15]], [[1.885, .262], [1.868, .155]], x, .01))
   }
 }
 function reflectors(out, rear) {
@@ -423,9 +453,31 @@ const SKIRTS = {
   },
 }
 
-// Aba de uma roda. A roda fica em (±AXLE, HUB) e `lift(r)` diz quanto a aba sai.
-function flare(out, side, { reach, lift, outline, material, bevel }) {
+// Lateral em volta das rodas sem os frisos: a leitura de cada ponto sobe até a
+// parte mais saltada por perto e é amaciada. Responde como uma Sheet.
+function evened(sheet, { axles, hub }) {
+  const STEP = .02, W = 36, H = 44
+  const fields = axles.map(axle => {
+    const raw = range(H + 1, j => range(2 * W + 1, i => sheet.hit([3, hub + (j - 12) * STEP, axle + (i - W) * STEP], [-1, 0, 0])?.[0] ?? 0))
+    const top = Math.max(...raw.flat()), low = top - .075
+    const around = (grid, i, j, n, f) => f(range(2 * n + 1, b => range(2 * n + 1, a => grid[clamp(j + b - n, 0, H)][clamp(i + a - n, 0, 2 * W)])).flat())
+    let field = raw.map((row, j) => row.map((_, i) => Math.max(low, around(raw, i, j, 2, list => Math.max(...list)))))
+    for (let pass = 0; pass < 4; pass++) field = field.map((row, j) => row.map((_, i) => around(field, i, j, 1, list => list.reduce((a, b) => a + b) / list.length)))
+    return field
+  })
+  return {
+    hit([, y, z]) {
+      const end = z < 0 ? 0 : 1, u = clamp((z - axles[end]) / STEP + W, 0, 2 * W - .001), v = clamp((y - hub) / STEP + 12, 0, H - .001)
+      const i = Math.floor(u), j = Math.floor(v), f = fields[end]
+      return [lerp(lerp(f[j][i], f[j][i + 1], u - i), lerp(f[j + 1][i], f[j + 1][i + 1], u - i), v - j), y, z]
+    },
+  }
+}
+// Aba de uma roda: `lift(r)` diz quanto ela sai a `r` metros do cubo.
+function flare(out, { side, fit }, { reach, lift, outline, material, bevel }) {
+  const { hub: HUB, arch: ARCH, raise } = fit
   for (const end of [-1, 1]) {
+    const AXLE = Math.abs(fit.axles[end < 0 ? 0 : 1])
     // Fora dos ângulos onde há chapa, a última leitura boa continua valendo.
     const wall = (across, up) => {
       const far = Math.max(Math.hypot(across, up), .4), k = far / (Math.hypot(across, up) || 1)
@@ -441,21 +493,23 @@ function flare(out, side, { reach, lift, outline, material, bevel }) {
       cut: (turn, r) => {
         const across = Math.cos(turn) * r, up = Math.sin(turn) * r
         // Atrás da roda de trás a chapa acaba mais alta.
-        const low = across * end > 0 ? (end > 0 ? .015 : .085) : .112
+        const { low: { front, rear, door } } = fit.side, low = across * end > 0 ? (end > 0 ? rear : front) : door
         return Math.min(r - ARCH, up + low, outline ? outline(across, up) : reach - .006 - r)
       },
     })))
   }
 }
 const FLARES = {
-  rubber(out, { side }) {
-    flare(out, side, { reach: .434, material: "preto", bevel: .004, lift: curve([[.345, .032], [.385, .034], [.41, .022], [.43, .009]]) })
+  rubber(out, tools) {
+    flare(out, tools, { reach: .434, material: "preto", bevel: .004, lift: curve([[.345, .032], [.385, .034], [.41, .022], [.43, .009]]) })
   },
-  "bolt-on"(out, { side }) {
+  "bolt-on"(out, tools) {
+    const { side, fit: { hub: HUB, raise, axles } } = tools
     const lift = curve([[.345, .048], [.385, .05], [.408, .044], [.436, .011], [.48, .008]])
-    flare(out, side, { reach: .482, material: "pintura", bevel: .003, lift })
+    flare(out, tools, { reach: .482, material: "pintura", bevel: .003, lift })
     const bolts = new Soup()
     for (const end of [-1, 1]) for (let a = -4; a <= 184; a += 23.5) {
+      const AXLE = Math.abs(axles[end < 0 ? 0 : 1])
       const across = Math.cos(deg(a)) * .456, up = Math.sin(deg(a)) * .456
       const p = side.hit([3, HUB + Math.max(up, -.06), end * AXLE + across], [-1, 0, 0])
       if (!p || p[0] < .6 || (across > 0 && up < .03 * end)) continue
@@ -464,25 +518,20 @@ const FLARES = {
     }
     out.cromado.join(both(bolts))
   },
-  box(out, { side }) {
-    const outline = blob([[-.445, -.13], [-.445, .30], [-.335, .415], [.335, .415], [.445, .30], [.445, -.13]], .03)
-    flare(out, side, { reach: .62, material: "pintura", bevel: .016, outline, lift: () => .056 })
+  box(out, tools) {
+    const outline = blob(tools.fit.side.box, .03)
+    flare(out, tools, { reach: .62, material: "pintura", bevel: .016, outline, lift: () => .056 })
   },
 }
 
 /* ---------- capô ---------- */
-const HOOD = { x: [40, -.7, .7], z: [48, -1.96, -.76] }
 // Recorte entre os dois vincos, da grade até o para-brisa, em [x, z].
-const BONNET = blob([
-  [0, -1.925], [.405, -1.905], [.44, -1.84], [.47, -1.7], [.535, -1.4], [.60, -1.05], [.635, -.86], [.5, -.832], [0, -.822],
-].flatMap((p, i, half) => i && i < half.length - 1 ? [p] : [p]).concat([
-  [-.5, -.832], [-.635, -.86], [-.60, -1.05], [-.535, -1.4], [-.47, -1.7], [-.44, -1.84], [-.405, -1.905],
-]), .012)
+const bonnet = half => blob([...half, ...half.slice(1, -1).reverse().map(([x, z]) => [-x, z])], .012)
 const up = () => [0, 1, 0]
 function overHood(top, lift, cut, extra = {}) {
   return patch({
     at: (x, z) => { const y = top(x, z); return [x, y + lift(x, z), z] },
-    u: HOOD.x, v: HOOD.z, cut, away: up, bevel: 0, depth: 0, ...extra,
+    u: [40, -.7, .7], v: [48, -1.96, -.76], cut, away: up, bevel: 0, depth: 0, ...extra,
   })
 }
 // Tomada de ar com a boca para a frente: `high(t)` da boca (0) ao fim (1).
@@ -532,8 +581,8 @@ const HOODS = {
   scoop(out, { top }) {
     scoop(out, top, { from: -1.5, to: -.98, wide: .42, tall: .068 })
   },
-  carbon(out, { top }) {
-    out.carbono.join(overHood(top, () => .0034, BONNET, { bevel: .0016, depth: .006, u: [54, -.7, .7], v: [48, -1.96, -.78] }))
+  carbon(out, { top, fit }) {
+    out.carbono.join(overHood(top, () => .0034, bonnet(fit.hood), { bevel: .0016, depth: .006, u: [54, -.7, .7], v: [48, -1.96, -.78] }))
     for (const x of [-.36, .36]) {
       const y = top(x, -1.78)
       out.cromado.join(lathe([[.021, 0], [.021, .003], [.017, .005], [0, .005]], 22).place(([a, b, c]) => [x + a, y + .0035 + c, -1.78 - b]))
@@ -691,14 +740,27 @@ const ROOFS = {
 
 const SLOTS = { front: FRONTS, rear: REARS, skirts: SKIRTS, flares: FLARES, hood: HOODS, wing: WINGS, roof: ROOFS }
 
-function build(parts) {
-  const metal = new Sheet(parts, ["pintura", "caixaRoda"]), cover = new Sheet(parts, ["pintura"])
-  const top = (x, z) => cover.hit([x, 4, z], [0, -1, 0])?.[1] ?? .8
-  const tools = { front: contour(metal, ENDS.front), rear: contour(metal, ENDS.rear), side: cover, top }
+// Em que grupo de medidas cada peça de cima se apoia.
+const PERCH = { ducktail: "lid", street: "edge", hatch: "edge", gt: "tall", clothesline: "tall" }
+
+// `fit` são as medidas do carro. Sem ele, valem as do Hatch 03.
+function build(parts, fit = HATCH) {
+  // O que sai do lugar quando a peça entra não conta como chapa.
+  const fixed = parts.filter(({ name }) => !/_(Wing|Guard|Plate|Fog)/.test(name))
+  const metal = new Sheet(fixed, fit.metal), cover = new Sheet(fixed, fit.cover)
+  const flank = fit.side.materials.join() === fit.cover.join() ? cover : new Sheet(fixed, fit.side.materials)
+  const side = fit.side.even ? evened(flank, fit) : flank
+  const above = (x, z) => cover.hit([x, 4, z], [0, -1, 0])?.[1] ?? .8
+  const front = contour(metal, fit, fit.front, -1, HATCH.front.limit), rear = contour(metal, fit, fit.rear, 1, HATCH.rear.limit)
+  const sill = ([x, y, z]) => [x + Math.sign(x) * fit.side.dx, y + fit.side.dy, z * fit.side.half / HATCH.side.half]
   const list = [], groups = []
   for (const [slot, styles] of Object.entries(SLOTS)) for (const [style, fill] of Object.entries(styles)) {
     const out = Object.fromEntries(Object.keys(MATERIALS).map(k => [k, new Soup()])), children = [], name = `${slot}_${style}`
-    fill(out, tools)
+    if (slot === "skirts") fill(apart(out, sill), { fit })
+    else if (slot === "wing" || slot === "roof") {
+      const { dz, dy, wide } = fit[PERCH[style] ?? "roof"]
+      fill(apart(out, ([x, y, z]) => [x * wide, y + dy, z + dz]), { fit, top: (x, z) => above(x * wide, z + dz) - dy })
+    } else fill(out, { front, rear, side, top: above, fit })
     for (const [material, soup] of Object.entries(out)) {
       if (!soup.triangles.length) continue
       children.push(list.length)
@@ -712,4 +774,4 @@ function build(parts) {
   return { parts: list, groups, materials }
 }
 
-module.exports = { build }
+module.exports = { build, HATCH }

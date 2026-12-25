@@ -1,0 +1,71 @@
+# Carroceria por código
+
+Carros novos do jogo, um arquivo por carro, desenhados com a mesma biblioteca. A regra do dono (D-108): quem olha sabe na hora qual carro é. Silhueta, faróis, grade, vidros e painel seguem o carro de verdade. Só o emblema e o nome são inventados (D-014).
+
+| Carro | No jogo | Referência |
+|---|---|---|
+| `seta` | Rolê Seta 1.0 | Celta 1.0 duas portas, o de 2000 a 2006 |
+| `gole` | Folga Gole GTI | Gol quadrado GTI, 1989 |
+
+## Gerar
+
+Na raiz do projeto, só com Node.js:
+
+```sh
+node art/cars/coachwork/build.cjs
+node art/cars/coachwork/build.cjs gole --out=generated/prova
+```
+
+Cada carro grava três malhas em `generated/lab/`: `<carro>-road.glb` por fora, `<carro>-cabin.glb` por dentro e `<carro>-kit.glb` com as peças da oficina. Os nomes de nós e de materiais seguem o [contrato do hatch](../../../ag/references/carro.md#montagem-v08).
+
+## Arquivos
+
+| Arquivo | O que faz |
+|---|---|
+| `skin.cjs` | A pele do carro: superfície lisa a partir de seções, e painéis recortados nela por linhas vistas de lado, de frente ou de cima |
+| `weave.cjs` | Malha de triângulos dentro de um contorno, com vincos |
+| `details.cjs` | Rodas, faróis, limpadores, emblemas, placas e a gravação do arquivo |
+| `interior.cjs` | O que todo interior tem: forros, bancos, portas, painel, volante e os dados dos vidros |
+| `<carro>.cjs` | O carro por fora |
+| `<carro>-cabin.cjs` | O interior dele |
+| `<carro>-kit.cjs` | As medidas para as [peças da oficina](../hatch-v3/kit.cjs) |
+
+Peça com `_Plate`, `_Guard`, `_Fog` ou `_Wing` no nome sai do carro quando a oficina põe outra no lugar. O arquivo leva em `extras` os números que os shaders e o jogo usam.
+
+## Medidas e fotos
+
+As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
+
+### Rolê Seta
+
+| | Medida | De onde |
+|---|---|---|
+| Comprimento, largura e altura | 3,748 × 1,608 × 1,429 m | ficha |
+| Entre-eixos | 2,443 m | ficha |
+| Bitolas | 1,387 e 1,388 m | ficha |
+| Pneu 165/70 R13 | raio de 0,281 m | conta |
+| Curvas da chapa, vidros e interior | | medidos nas fotos e no desenho em três vistas |
+
+- Fichas: [Ficha Completa, 1.0 2001](https://www.fichacompleta.com.br/carros/chevrolet/celta-1-0-2001) e [Auto Data](https://www.auto-data.net/en/chevrolet-celta-1.0-i-16v-60hp-14366).
+- Frente e traseira: "Chevrolet Celta 3dr Super pre-2006", Front e Rear, no Wikimedia Commons.
+- Três vistas: Chevrolet Celta Hatchback 3-door 2011, em hum2d.com.
+- Para-choque: fotos de peça de reposição de 2001 a 2006, em casteloautopecas.com.br.
+
+### Folga Gole GTI
+
+| | Medida | De onde |
+|---|---|---|
+| Comprimento, largura e altura | 3,849 × 1,601 × 1,36 m | ficha |
+| Entre-eixos | 2,358 m | ficha |
+| Bitolas | 1,364 e 1,384 m | ficha |
+| Pneu 185/60 R14 | raio de 0,289 m | conta |
+| Curvas da chapa, vidros e interior | | medidos no desenho em quatro vistas e nas fotos |
+
+- Ficha: [Ficha Completa, GTI 2.0 1989](https://www.fichacompleta.com.br/carros/volkswagen/gol-gti-2-0-1989).
+- Quatro vistas: "Volkswagen Gol GT 1984", de Bravo Design, CC BY-SA, usado só para medir.
+- Fotos no Wikimedia Commons: "1989 Volkswagen Gol GTi, Autostadt (ZeitHaus)", "Volkswagen Gol 1.8 GTS 1990" e "Volkswagen Gol GTS 1.8 (1993)".
+- Painel, volante e bancos: matérias de [Car.blog.br](https://www.car.blog.br) sobre o GTI, de 1990 e 2014.
+
+## Conferir
+
+O gerador para com erro se uma linha de painel cruzar com ela mesma. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta e 167 mil no Gole. O jogo troca por versões mais simples quando o carro está longe.
