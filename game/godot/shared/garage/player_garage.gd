@@ -44,9 +44,10 @@ static func use(other: RefCounted) -> void:
 	_shared = other
 
 
-## A garage with somebody else's car: `parts`, `paint` and `tints` of a rival.
+## A garage with somebody else's car: `car`, `parts`, `paint` and `tints` of a rival.
 static func of(owner: Dictionary) -> RefCounted:
 	var other := ClassDB.instantiate(&"DcGarage") as RefCounted
+	other.call("drive", owner["car"])
 	for part: String in owner["parts"]:
 		other.call("install", part.get_slice("/", 0), part)
 	other.call("set_paint", owner["paint"])

@@ -14,13 +14,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
-use dc_vehicle::{Coarse, Damage, Panel, Shape};
+use dc_vehicle::{BodySpec, Coarse, Damage, Panel, Shape};
 use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::{ArrayMesh, Engine, Material, Mesh, MeshInstance3D, RenderingServer};
 use godot::obj::EngineBitfield;
 use godot::prelude::*;
 
 use crate::car::{DcCar, to_core, to_godot};
+use crate::garage::models;
 
 /// Vertices handed over per frame by all the cars together, about 1 ms. The
 /// largest mesh alone may pass it.
@@ -60,6 +61,8 @@ struct Fresh {
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
 pub struct DcBodywork {
+    /// Where the loose things of this car are.
+    body: Option<BodySpec>,
     held: Vec<Held>,
     shown: Damage,
     /// Meshes on their way from the thread, by position in `held`.
@@ -68,6 +71,18 @@ pub struct DcBodywork {
 
 #[godot_api]
 impl DcBodywork {
+    /// Says which car the meshes are of, by the name of its sheet. Call it before
+    /// `adopt`.
+    #[func]
+    fn of_car(&mut self, car: GString) {
+        let car = car.to_string();
+        let model = models().iter().find(|model| model.id == car);
+        self.body = model.map(|model| model.chassis.body);
+        if self.body.is_none() {
+            godot_error!("DcBodywork: there is no car called {car}");
+        }
+    }
+
     /// Takes charge of a mesh that stands in the car's own frame. False, leaving
     /// it alone, if it is not made of plain triangles.
     ///
@@ -76,7 +91,7 @@ impl DcBodywork {
     /// not be in the middle of a crash.
     #[func]
     fn adopt(&mut self, node: Gd<MeshInstance3D>) -> bool {
-        let Some(panel) = read(&node) else {
+        let Some(panel) = self.body.and_then(|body| read(&node, &body)) else {
             return false;
         };
         // Bumpers and wings of the workshop come and go. The thread counts on the
@@ -348,7 +363,7 @@ impl Held {
     }
 }
 
-fn read(node: &Gd<MeshInstance3D>) -> Option<Panel> {
+fn read(node: &Gd<MeshInstance3D>, body: &BodySpec) -> Option<Panel> {
     let mesh = node.get_mesh()?;
     if mesh.get_surface_count() != 1 {
         return None;
@@ -365,6 +380,7 @@ fn read(node: &Gd<MeshInstance3D>) -> Option<Panel> {
         vectors(ArrayType::VERTEX)?,
         vectors(ArrayType::NORMAL)?,
         indices.to_vec(),
+        body,
     )
     .map(|panel| panel.with_coarse(coarse(&mesh)))
 }

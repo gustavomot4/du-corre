@@ -1,18 +1,24 @@
-//! Prints what each part does to the hatch, to balance the catalog:
-//! `cargo run -p dc-tuning --example figures`.
+//! Prints what each car does and what each part does to it, to balance the
+//! catalog: `cargo run -p dc-tuning --example figures [car]`.
 
-use dc_tuning::{Catalog, Figures, Garage, Group, Slot};
-use dc_vehicle::VehicleSpec;
-
-const HATCH: &str = include_str!("../../../data/cars/hatch.toml");
+use dc_tuning::{CarModel, Catalog, Figures, Garage, Group, Slot};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let garage = Garage::new(Catalog::shipped()?, VehicleSpec::from_toml(HATCH)?, "hatch");
+    let (catalog, models) = (Catalog::shipped()?, CarModel::shipped()?);
     println!(
         "{:32} {:>5} {:>6} {:>5} {:>6} {:>5} {:>5} {:>5} {:>5} {:>5} {:>4}",
         "part", "cv", "Nm", "kg", "0-100", "km/h", "100-0", "dry", "wet", "fast", "rate"
     );
-    show("(stock)", &garage.figures()?);
+    let car = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "hatch".to_owned());
+    let mut garage = Garage::new(catalog, models, &car).ok_or("no such car")?;
+    let every: Vec<String> = garage.models().iter().map(|m| m.id.clone()).collect();
+    for id in &every {
+        garage.drive(id);
+        show(&format!("({id})"), &garage.figures()?);
+    }
+    garage.drive(&car);
     let felt = |slot: &&Slot| matches!(slot.group(), Group::Mechanics | Group::Body);
     for &slot in Slot::ALL.iter().filter(felt) {
         for part in garage.catalog().of(slot) {

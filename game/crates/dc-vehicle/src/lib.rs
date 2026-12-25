@@ -5,6 +5,7 @@
 //! stay with the engine's physics (Jolt); `dc-bridge` casts the wheel rays and
 //! applies the forces. See `docs/arquitetura.md`, "Física do carro".
 
+pub mod body;
 pub mod bodywork;
 pub mod boost;
 pub mod damage;
@@ -15,6 +16,7 @@ pub mod spec;
 pub mod tire;
 pub mod vehicle;
 
+pub use body::{BodySpec, Pane, Space};
 pub use bodywork::{Coarse, Panel, Shape};
 pub use boost::{NitroSpec, TurboSpec};
 pub use damage::{Damage, Handicap, Hit, Mark};

@@ -19,6 +19,14 @@ var _car: Node
 var _wait := 0.0
 
 
+# Before the car puts itself together, or it would be built twice.
+func _enter_tree() -> void:
+	var garage: RefCounted = PlayerGarage.shared().get("garage")
+	var body := get_node_or_null(String(car_path) + "/Body")
+	if garage != null and body != null and not body.is_node_ready():
+		body.set("car_id", garage.call("driving"))
+
+
 func _ready() -> void:
 	set_process(false)
 	var car := get_node_or_null(car_path)

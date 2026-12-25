@@ -10,6 +10,7 @@
 use dc_core::frame::{UP, Vec3};
 use serde::Deserialize;
 
+use crate::body::BodySpec;
 use crate::boost::{NitroSpec, TurboSpec};
 
 /// Standard gravity, m/s².
@@ -52,6 +53,34 @@ pub struct VehicleSpec {
     pub assists: AssistsSpec,
     pub front: AxleSpec,
     pub rear: AxleSpec,
+    /// Where lamps, glass, mirrors and plates are.
+    pub body: BodySpec,
+    #[serde(default)]
+    pub sound: SoundSpec,
+}
+
+/// What the engine sounds like, for dc-audio. The rest comes from `EngineSpec`.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct SoundSpec {
+    pub cylinders: u8,
+    /// -1 thin, 0 a small family car, 1 slow and full-bodied.
+    pub depth: f32,
+    /// How much the valves are heard; 1 is usual.
+    pub ticks: f32,
+    /// No two engines are quite alike.
+    pub seed: u32,
+}
+
+impl Default for SoundSpec {
+    fn default() -> Self {
+        Self {
+            cylinders: 4,
+            depth: 0.0,
+            ticks: 1.0,
+            seed: 0,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -411,6 +440,9 @@ impl VehicleSpec {
         unit_interval("assists.slide_grip", a.slide_grip)?;
         positive("assists.slide_hold_s", a.slide_hold_s)?;
 
+        if let Some(fault) = self.body.fault() {
+            return invalid(&format!("body: {fault}"));
+        }
         for (name, axle) in [("front", &self.front), ("rear", &self.rear)] {
             positive(&format!("{name}.half_track_m"), axle.half_track_m)?;
             positive(&format!("{name}.radius_m"), axle.radius_m)?;

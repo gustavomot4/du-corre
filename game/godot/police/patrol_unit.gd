@@ -56,9 +56,8 @@ var _clock := 0.0
 var _backstage := Transform3D.IDENTITY
 
 
-## `strong` is the tactical one: more engine, and black instead of white. `model`
-## is the body already read, shared by all of them.
-func build(world: Node3D, strong := false, model: Node3D = null) -> void:
+## `strong` is the tactical one: more engine, and black instead of white.
+func build(world: Node3D, strong := false) -> void:
 	car = CAR.instantiate() as RigidBody3D
 	car.name = "PatrolCar"
 	car.set("player_controlled", false)
@@ -68,7 +67,6 @@ func build(world: Node3D, strong := false, model: Node3D = null) -> void:
 	var cabin := car.get_node("Cabin")
 	car.remove_child(cabin)
 	cabin.free()
-	car.get_node("Body").set("model", model)
 	add_child(car)
 	world.call("strikes", car)
 	var garage := ClassDB.instantiate("DcGarage") as RefCounted

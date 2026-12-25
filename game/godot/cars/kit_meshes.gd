@@ -1,41 +1,40 @@
 # Bumpers, skirts, flares, bonnets, wings and roof parts of the workshop, as
-# art/cars/hatch-v3/kit.cjs draws them over the body. The mesh is generator
+# art/cars/hatch-v3/kit.cjs draws them over the body of each car. The mesh is generator
 # output, outside git: without it the car keeps the body it left the factory with.
 extends RefCounted
 
+const Models := preload("res://cars/models.gd")
 const SLOTS: PackedStringArray = ["front", "rear", "skirts", "flares", "hood", "wing", "roof"]
-## Looked up in order, like CarModel.MODEL_PATHS.
-const PATHS: PackedStringArray = [
-	"res://../../generated/lab/hatch-kit.glb",
-	"res://../../lab/hatch-kit.glb",
-]
 
+## By car, the meshes of each part.
 static var _pieces := {}
-static var _read := false
 
 
-## The meshes of a part, one per material, or an empty list if there is none. The
-## material each one was drawn for is on its first surface.
-static func pieces(slot: String, style: String) -> Array:
-	if not _read:
-		_read_file()
-	return _pieces.get("%s_%s" % [slot, style], [])
+## The meshes of a part of a car, one per material, or an empty list if there is none.
+## The material each one was drawn for is on its first surface.
+static func pieces(car: String, slot: String, style: String) -> Array:
+	return _of(car).get("%s_%s" % [slot, style], [])
 
 
-static func is_there() -> bool:
-	if not _read:
-		_read_file()
-	return not _pieces.is_empty()
+static func is_there(car: String) -> bool:
+	return not _of(car).is_empty()
 
 
-static func _read_file() -> void:
-	_read = true
-	var model := (load("res://cars/car_model.gd") as GDScript).call("read_model", PATHS) as Node3D
+static func _of(car: String) -> Dictionary:
+	if not _pieces.has(car):
+		_pieces[car] = _read(car)
+	return _pieces[car]
+
+
+static func _read(car: String) -> Dictionary:
+	var found := {}
+	var model := Models.bring(Models.paths(car, "kit"))
 	if model == null:
-		return
+		return found
 	for group in model.get_children():
-		var found := []
+		var meshes := []
 		for part: MeshInstance3D in group.find_children("*", "MeshInstance3D", true, false):
-			found.append(part.mesh)
-		_pieces[str(group.name)] = found
+			meshes.append(part.mesh)
+		found[str(group.name)] = meshes
 	model.free()
+	return found

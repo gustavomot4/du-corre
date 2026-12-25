@@ -2,6 +2,7 @@
 #   respect  respeito que você precisa ter para ele aceitar
 #   stake    aposta, em reais. Quem ganha leva
 #   pace     1.0 anda no limite do que o piloto automático conhece
+#   car      carro (game/data/cars)
 #   parts    peças do carro (game/data/parts)
 #   tints    outras cores: second, wheels, calipers, neon e dash (dc-tuning, paint.rs)
 #   boss     é o chefe: a corrida tem música própria
@@ -12,6 +13,7 @@ name = "Magrão"
 respect = 0
 stake = 150
 pace = 0.72
+car = "seta"
 paint = "marginal"
 tints = { second = "geladinho", neon = "lan" }
 parts = ["exhaust/mall-tip", "wing/clothesline", "wrap/tribal", "neon/under", "wheels/steelies"]
@@ -24,6 +26,7 @@ name = "Bia Farol"
 respect = 25
 stake = 350
 pace = 0.82
+car = "hatch"
 paint = "ipe"
 tints = { second = "asfalto" }
 parts = ["exhaust/sport-muffler", "intake/sport-filter", "tires/sport", "wheels/five-star", "wrap/side-stripe", "headlights/xenon", "front/lip", "hood/bulge"]
@@ -36,6 +39,7 @@ name = "Seu Osmar"
 respect = 60
 stake = 700
 pace = 0.92
+car = "gole"
 paint = "trianon"
 tints = { second = "formatura", wheels = "formatura" }
 parts = ["engine/skimmed-head", "suspension/sport-springs", "tires/sport", "gearbox/short", "wheels/rally", "wrap/two-tone", "headlights/yellow", "roof/rack"]
@@ -48,6 +52,7 @@ name = "Treze"
 respect = 110
 stake = 1400
 pace = 1.0
+car = "hatch"
 paint = "asfalto"
 tints = { wheels = "tolo", calipers = "ipe", neon = "abajur" }
 parts = ["engine/junkyard-swap", "intake/individual-throttles", "exhaust/straight-pipe", "suspension/coilovers", "tires/semi-slick", "brakes/vented-discs", "wheels/six-hole", "finish/matte", "film/limo", "front/race", "flares/box", "skirts/blade", "wing/gt", "taillights/smoked", "neon/wheels", "nitro/small"]
@@ -61,6 +66,7 @@ boss = true
 respect = 180
 stake = 3000
 pace = 1.08
+car = "gole"
 paint = "vinho"
 tints = { calipers = "tolo", neon = "motel" }
 parts = ["turbo/backyard", "exhaust/straight-pipe", "gearbox/close-ratio", "suspension/coilovers", "tires/semi-slick", "brakes/race-kit", "wheels/wire", "finish/candy", "front/sport", "rear/sport", "skirts/sport", "hood/scoop", "wing/hatch", "taillights/crystal", "neon/pulse", "nitro/street"]

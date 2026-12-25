@@ -11,8 +11,8 @@ use crate::part::{Slot, current_id};
 
 /// Goes up when the file changes shape; older ones are brought along in
 /// `Setup::update`. Version 2 brought the other colours, the fine tuning and
-/// the turbo on a shelf of its own.
-const VERSION: u32 = 2;
+/// the turbo on a shelf of its own; version 3, more than one car.
+const VERSION: u32 = 3;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Setup {
@@ -117,18 +117,46 @@ impl Setup {
         }
         self.version = VERSION;
     }
+}
+
+/// Every car the player keeps: the one being driven and the others, as they were
+/// parked.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Fleet {
+    #[serde(flatten)]
+    pub car: Setup,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parked: Vec<Setup>,
+}
+
+impl Fleet {
+    pub fn all(&self) -> impl Iterator<Item = &Setup> {
+        std::iter::once(&self.car).chain(&self.parked)
+    }
+
+    /// Brings a file of an older game along. A car is kept once.
+    pub fn update(&mut self) {
+        self.car.update();
+        let mut seen = vec![self.car.car.clone()];
+        self.parked.retain_mut(|setup| {
+            setup.update();
+            let new = !seen.contains(&setup.car);
+            seen.push(setup.car.clone());
+            new
+        });
+    }
 
     /// Fails on text that is not a saved garage or comes from a newer game.
     pub fn from_toml(text: &str) -> Result<Self, String> {
-        let mut setup: Self = toml::from_str(text).map_err(|e| e.to_string())?;
-        if setup.version > VERSION {
+        let mut fleet: Self = toml::from_str(text).map_err(|e| e.to_string())?;
+        if fleet.car.version > VERSION {
             return Err(format!(
                 "saved by a newer version of the game ({} > {VERSION})",
-                setup.version
+                fleet.car.version
             ));
         }
-        setup.update();
-        Ok(setup)
+        fleet.update();
+        Ok(fleet)
     }
 
     pub fn to_toml(&self) -> Result<String, String> {

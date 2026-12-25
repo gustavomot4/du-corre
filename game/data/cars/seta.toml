@@ -1,0 +1,122 @@
+# Rolê Seta 1.0 (D-108), inspirado no Celta 1.0 VHC: 70 cv, leve e macio, com
+# relações curtas para compensar o motor. O que cada número significa está em
+# hatch.toml.
+
+name = "Rolê Seta 1.0"
+mass_kg = 872.0
+# Baixo e com 58 % do peso na frente.
+center_of_mass = [0.0, 0.37, -0.2]
+inertia_kg_m2 = [840.0, 890.0, 300.0]
+drag_area_m2 = 0.66
+rolling_resistance = 0.0125
+
+[engine]
+idle_rpm = 880.0
+redline_rpm = 6600.0
+launch_rpm = 3300.0
+torque_curve = [
+    [1000.0, 66.0],
+    [2000.0, 79.0],
+    [3000.0, 86.0],
+    [4500.0, 85.0],
+    [5500.0, 82.0],
+    [6400.0, 77.0],
+    [6600.0, 72.0],
+]
+engine_brake_nm = 8.0
+engine_brake_nm_per_krpm = 3.6
+driveline_efficiency = 0.91
+
+[gearbox]
+ratios = [3.73, 2.04, 1.35, 1.00, 0.79]
+reverse = 3.31
+final_drive = 4.87
+shift_time_s = 0.12
+auto_up_rpm = [2700.0, 6350.0]
+auto_down_rpm = [1350.0, 3700.0]
+
+[steering]
+max_angle_deg = 36.0
+high_speed_angle_deg = 10.0
+high_speed_kmh = 150.0
+rate = 5.0
+return_rate = 7.6
+
+[tire]
+# Pneu fino: escorrega antes, e avisa.
+friction = 1.27
+peak_slip_ratio = 0.13
+peak_slip_angle_deg = 10.5
+shape = 1.17
+load_sensitivity = 0.08
+relaxation_length_m = 0.18
+
+[assists]
+steer_limit = 0.90
+counter_steer = 0.62
+stability = 0.50
+abs = 0.90
+traction_control = 0.72
+downforce_area_m2 = 0.45
+downforce_rear_share = 0.56
+roll_center_ratio = 0.46
+pedal_curve = 0.60
+brake_override = 0.90
+slide_control = 0.85
+slide_angle_deg = 38.0
+slide_grip = 0.78
+slide_hold_s = 2.6
+
+[front]
+# Bitola, entre-eixos e raio são os da malha (art/cars/coachwork/seta.cjs).
+half_track_m = 0.694
+z_m = -1.2215
+radius_m = 0.281
+wheel_inertia_kg_m2 = 0.8
+driven = true
+steered = true
+grip_scale = 1.00
+brake_nm = 900.0
+handbrake_nm = 0.0
+ride_frequency_hz = 1.75
+damping_bump = 0.38
+damping_rebound = 0.60
+bump_travel_m = 0.08
+arch_clearance_m = 0.048
+anti_roll_n_per_m = 11000.0
+
+[rear]
+half_track_m = 0.694
+z_m = 1.2215
+radius_m = 0.281
+wheel_inertia_kg_m2 = 0.75
+driven = false
+steered = false
+grip_scale = 1.05
+brake_nm = 330.0
+handbrake_nm = 1450.0
+ride_frequency_hz = 1.9
+damping_bump = 0.38
+damping_rebound = 0.60
+bump_travel_m = 0.08
+arch_clearance_m = 0.048
+anti_roll_n_per_m = 7500.0
+
+[body]
+# Medido na malha (art/cars/coachwork), do lado direito. Serve às batidas: o que
+# quebra, o que cai e onde o vidro trinca.
+headlamp = [0.56, 0.68, -1.78]
+tail_lamp = [0.64, 0.9, 1.57]
+windscreen = { at = [0.0, 1.155, -0.526], half_height = 0.14, half_width = 0.46 }
+rear_window = { at = [0.0, 1.166, 1.362], half_height = 0.12, half_width = 0.44 }
+door_window = { at = [0.681, 1.1, -0.1], half_height = 0.15, half_width = 0.36 }
+# Caixas que contêm só o que se solta: o retrovisor e as placas.
+mirror = { low = [0.68, 0.87, -0.71], high = [0.93, 1.07, -0.48] }
+front_plate = { low = [-0.25, 0.44, -1.98], high = [0.25, 0.62, -1.94] }
+rear_plate = { low = [-0.25, 0.39, 1.76], high = [0.25, 0.58, 1.81] }
+
+# Um mil pequeno: nota fina, e as válvulas aparecem mais que o escape.
+[sound]
+depth = -0.75
+ticks = 2.6
+seed = 3

@@ -19,6 +19,7 @@ uniform float film = 1.0;
 /// Pivot (across, up the glass) and blade reach (near, far) of each wiper.
 uniform vec4 wiper_left = vec4(-0.5, 0.0, 0.14, 0.7);
 uniform vec4 wiper_right = vec4(0.1, 0.0, 0.112, 0.56);
+/// Where the glass starts, in the middle of the car, and the way up it.
 uniform vec3 foot = vec3(0.0, 0.984, -0.807);
 uniform vec3 up_glass = vec3(0.0, 0.52, 0.854);
 /// Widest angle, time of one stroke, time between starts, time into the cycle.

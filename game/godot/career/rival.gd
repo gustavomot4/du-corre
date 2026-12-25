@@ -34,8 +34,10 @@ var _still := 0.0
 var _free_until := -1.0
 
 
-## `race` is DcCareer.race(). The rival waits on the grid, revving.
-func setup(race: Dictionary, world: Node3D, night: bool, wet: float, grip: float) -> void:
+## `race` is DcCareer.race(), against `player`. The rival waits on the grid, revving.
+func setup(
+	race: Dictionary, player: RigidBody3D, world: Node3D, night: bool, wet: float, grip: float
+) -> void:
 	_world = world
 	_way = race["rival_way"]
 	_pace = race["pace"]
@@ -52,10 +54,12 @@ func setup(race: Dictionary, world: Node3D, night: bool, wet: float, grip: float
 	var cabin := car.get_node("Cabin")
 	car.remove_child(cabin)
 	cabin.free()
+	var body := car.get_node("Body")
+	body.set("car_id", race["car"])
 	add_child(car)
 	world.call("strikes", car)
 	car.call("wear", garage)
-	var body := car.get_node("Body")
+	car.call("mind", player)
 	body.call("dress", garage.call("look"))
 	body.set("running_lights", night)
 	body.call("set_weather", wet, 0.12)

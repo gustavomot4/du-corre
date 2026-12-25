@@ -19,14 +19,14 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
-use crate::blow::{MOST_CONTACTS, blows};
+use crate::blow::{MOST_CONTACTS, blows_since};
 use crate::car_sound::SoundState;
 use crate::garage::DcGarage;
 use crate::input;
 
 /// Built-in car, so the game and the CI run without reading files outside
 /// the Godot project.
-pub(crate) const DEFAULT_SPEC: &str = include_str!("../../../data/cars/hatch.toml");
+const DEFAULT_SPEC: &str = include_str!("../../../data/cars/hatch.toml");
 
 /// Wheel nodes the car looks for among its children, in model order.
 const WHEEL_NODES: [&str; WHEEL_COUNT] = ["WheelFL", "WheelFR", "WheelRL", "WheelRR"];
@@ -131,9 +131,13 @@ pub struct DcCar {
     vehicle: Option<Vehicle>,
     controls: Controls,
     autopilot: Option<Autopilot>,
+    /// The car the autopilot leaves room for: see `mind`.
+    minded: Option<InstanceId>,
     /// Drives a police car, before anybody else: see `DcPolice`.
     chaser: Option<Chaser>,
     last_view: Option<DriverView>,
+    /// Velocity after the last step, in the world, m/s.
+    solved_velocity: Option<Vector3>,
     feel: Feel,
     wheels: [Option<Gd<Node3D>>; WHEEL_COUNT],
     calipers: [Option<Gd<Node3D>>; WHEEL_COUNT],
@@ -184,14 +188,7 @@ impl IRigidBody3D for DcCar {
                 .get_node_or_null(name)
                 .and_then(|n| n.try_cast::<Node3D>().ok());
         }
-        for (slot, name) in self.calipers.iter_mut().zip(CALIPER_NODES) {
-            *slot = base
-                .get_node_or_null(name)
-                .and_then(|n| n.try_cast::<Node3D>().ok());
-        }
-        self.contact_shadow = base
-            .get_node_or_null(CONTACT_SHADOW_NODE)
-            .and_then(|n| n.try_cast::<Node3D>().ok());
+        self.find_body_parts();
         if self.wheels.iter().any(Option::is_none) {
             godot_warn!("DcCar: missing wheel nodes; expected children {WHEEL_NODES:?}");
         }
@@ -211,9 +208,11 @@ impl IRigidBody3D for DcCar {
         }
         let view = self.driver_view();
         self.last_view = Some(view);
+        let minded = self.minded.and_then(whereabouts);
         let mut controls = if let Some(chaser) = self.chaser.as_mut() {
             chaser.controls(&view, delta as f32)
         } else if let Some(autopilot) = self.autopilot.as_mut() {
+            autopilot.mind(minded);
             autopilot.controls(&view, delta as f32)
         } else if self.player_controlled {
             let pad = Input::singleton();
@@ -248,8 +247,10 @@ impl IRigidBody3D for DcCar {
         let Some(state) = state else {
             return;
         };
+        let velocity = state.get_linear_velocity();
+        let before = self.solved_velocity.replace(velocity).unwrap_or(velocity);
         if self.takes_damage && self.gliding.is_none() && state.get_contact_count() > 0 {
-            self.feel_hits(&state);
+            self.feel_hits(&state, before);
         }
     }
 }
@@ -331,6 +332,16 @@ impl DcCar {
         }
     }
 
+    /// Looks again for what follows the wheels inside `Body`. Call it after changing
+    /// the meshes there.
+    #[func]
+    fn find_body_parts(&mut self) {
+        let base = self.base().clone();
+        let find = |name: &str| base.get_node_or_null(name)?.try_cast::<Node3D>().ok();
+        self.calipers = CALIPER_NODES.map(find);
+        self.contact_shadow = find(CONTACT_SHADOW_NODE);
+    }
+
     /// As good as new.
     #[func]
     fn repair(&mut self) {
@@ -370,6 +381,12 @@ impl DcCar {
             max_mps: RACE_TOP_MPS,
         };
         self.drive_along(&points, false, plan)
+    }
+
+    /// The autopilot leaves room for this car from now on, instead of leaning on it.
+    #[func]
+    fn mind(&mut self, other: Gd<RigidBody3D>) {
+        self.minded = Some(other.instance_id());
     }
 
     /// Where the car is along its route, m (-1 without one).
@@ -476,6 +493,18 @@ impl DcCar {
         true
     }
 
+    /// Puts another car of the garage in the place of this one, to be looked at.
+    #[func]
+    fn try_car(&mut self, garage: Gd<DcGarage>, car: GString) -> bool {
+        let Some((spec, noise, damage)) = garage.bind().car_of(&car.to_string()) else {
+            return false;
+        };
+        self.voice = Some(voice_of(&spec, noise));
+        self.fit(spec);
+        self.set_damage(damage);
+        true
+    }
+
     /// Like `wear`, with `part` in `slot` instead of what is there (empty for
     /// the original). The engine keeps its sound until the part is bought.
     #[func]
@@ -538,6 +567,7 @@ impl DcCar {
             vehicle.roll_at(speed);
         }
         self.feel = Feel::default();
+        self.solved_velocity = None;
     }
 
     #[func]
@@ -573,6 +603,7 @@ impl DcCar {
         }
         // The teleport's jump in velocity is not something the driver felt.
         self.feel = Feel::default();
+        self.solved_velocity = None;
     }
 
     /// Forward speed in km/h, negative when reversing.
@@ -866,7 +897,9 @@ impl DcCar {
         let mut marked = false;
         for hit in hits {
             self.crashed_mps += (hit.speed_mps - SCRAPE_MPS).max(0.0);
-            marked |= self.damage.take(hit, only_looks);
+            if let Some(car) = self.vehicle.as_ref().map(Vehicle::spec) {
+                marked |= self.damage.take(hit, car, only_looks);
+            }
             let place = self.base().get_global_transform();
             let at = place * to_godot(hit.point);
             let push = place.basis * to_godot(hit.push);
@@ -879,9 +912,10 @@ impl DcCar {
     }
 
     /// Lets this step's blows do their damage.
-    fn feel_hits(&mut self, state: &Gd<PhysicsDirectBodyState3D>) {
+    /// `before` is the velocity a step ago, in the world.
+    fn feel_hits(&mut self, state: &Gd<PhysicsDirectBodyState3D>, before: Vector3) {
         let mass = self.base().get_mass();
-        let hits: Vec<Hit> = blows(state, mass)
+        let hits: Vec<Hit> = blows_since(state, mass, before)
             .iter()
             .map(|blow| Hit {
                 point: to_core(blow.middle()),
@@ -973,6 +1007,7 @@ impl DcCar {
             vehicle.roll_at(speed_mps);
         }
         self.feel = Feel::default();
+        self.solved_velocity = None;
     }
 
     /// What the cargo feels: horizontal acceleration and roughness, m/s².
@@ -1202,9 +1237,11 @@ fn voice_of(spec: &VehicleSpec, exhaust: f32) -> EngineVoice {
     EngineVoice {
         idle_rpm: spec.engine.idle_rpm,
         redline_rpm: spec.engine.redline_rpm,
-        cylinders: 4,
+        cylinders: spec.sound.cylinders,
         character: exhaust,
-        seed: 0,
+        depth: spec.sound.depth,
+        ticks: spec.sound.ticks,
+        seed: spec.sound.seed,
     }
 }
 
@@ -1241,6 +1278,15 @@ fn ground_under(poses: &[WheelPose; WHEEL_COUNT], radius: f32) -> Option<Transfo
     let origin = (fl + fr + rl + rr) * 0.25 - up * (radius - CONTACT_SHADOW_LIFT_M);
     let basis = Basis::from_cols(right, up, right.cross(up));
     Some(Transform3D::new(basis, origin))
+}
+
+/// Place and velocity of a body, while it exists.
+fn whereabouts(id: InstanceId) -> Option<(Vec3, Vec3)> {
+    let body = Gd::<RigidBody3D>::try_from_instance_id(id).ok()?;
+    Some((
+        to_core(body.get_global_position()),
+        to_core(body.get_linear_velocity()),
+    ))
 }
 
 fn read_player_controls() -> Controls {

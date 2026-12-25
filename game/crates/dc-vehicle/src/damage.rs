@@ -8,7 +8,8 @@
 use dc_core::frame::{UP, Vec3};
 use serde::{Deserialize, Serialize};
 
-use crate::spec::WHEEL_COUNT;
+use crate::body::{BodySpec, LOOSE_COUNT};
+use crate::spec::{VehicleSpec, WHEEL_COUNT};
 
 /// Speed lost in one physics step below which the body only takes a scratch,
 /// m/s.
@@ -54,8 +55,9 @@ const WHEEL_HARM: f32 = 0.055;
 const WHEEL_HOLDS: f32 = 0.3;
 /// Hits reach a wheel from this far, m, measured from above.
 const WHEEL_REACH_M: f32 = 1.0;
-/// The engine sits behind this point and suffers from hits in front of it.
-const ENGINE_BEHIND_Z: f32 = -1.35;
+/// The engine sits this far ahead of the front axle, m, and suffers from hits in
+/// front of it.
+const ENGINE_AHEAD_M: f32 = 0.105;
 const ENGINE_HALF_WIDTH_M: f32 = 0.6;
 
 /// What the worst harm costs. The car always gets home.
@@ -71,31 +73,11 @@ const GLASS_NEAR_M: f32 = 0.75;
 const GLASS_NEAR_MPS: f32 = 2.6;
 const GLASS_FAR_MPS: f32 = 9.0;
 
-/// Where the lamps are, in the order of `lamps_out`: front left, front right,
-/// rear left, rear right.
-const LAMPS: [Vec3; 4] = [
-    Vec3::new(-0.6, 0.64, -1.9),
-    Vec3::new(0.6, 0.64, -1.9),
-    Vec3::new(-0.6, 0.98, 1.68),
-    Vec3::new(0.6, 0.98, 1.68),
-];
-/// Middle of each pane: windscreen, rear window, left and right doors, and its
-/// half height and half width.
-const PANES: [(Vec3, f32, f32); 4] = [
-    (Vec3::new(0.0, 1.2, -0.33), 0.17, 0.46),
-    (Vec3::new(0.0, 1.17, 1.56), 0.18, 0.44),
-    (Vec3::new(-0.7, 1.1, -0.05), 0.14, 0.3),
-    (Vec3::new(0.7, 1.1, -0.05), 0.14, 0.3),
-];
-/// Things that come off, and the hit that takes them, m/s.
-const LOOSE: [(Vec3, f32, f32); LOOSE_COUNT] = [
-    (Vec3::new(-0.87, 0.98, -0.64), 0.5, 1.1),
-    (Vec3::new(0.87, 0.98, -0.64), 0.5, 1.1),
-    (Vec3::new(0.0, 0.35, -2.05), 0.62, 5.0),
-    (Vec3::new(0.0, 0.36, 1.87), 0.5, 5.0),
-];
-/// Left mirror, right mirror, front plate, rear plate.
-pub const LOOSE_COUNT: usize = 4;
+/// How close a hit has to land to take a mirror, the front plate or the rear one,
+/// m, and how hard it has to be, m/s.
+const LOOSE: [(f32, f32); LOOSE_COUNT] = [(0.5, 1.1), (0.5, 1.1), (0.62, 5.0), (0.5, 5.0)];
+/// Lamps and panes of glass of a car.
+const LAMPS: usize = 4;
 
 /// One blow, in the car's frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -138,7 +120,7 @@ pub struct Damage {
     engine: f32,
     /// The same for each wheel's suspension, front left first.
     wheels: [f32; WHEEL_COUNT],
-    lamps_out: [bool; LAMPS.len()],
+    lamps_out: [bool; LAMPS],
     lost: [bool; LOOSE_COUNT],
     /// Centre of the cracks in each pane; an unbroken one has none.
     cracks: Vec<Crack>,
@@ -190,7 +172,7 @@ impl Damage {
         self.wheels
     }
 
-    pub fn lamps_out(&self) -> [bool; LAMPS.len()] {
+    pub fn lamps_out(&self) -> [bool; LAMPS] {
         self.lamps_out
     }
 
@@ -238,9 +220,9 @@ impl Damage {
         new.chain(gone).map(mark).collect()
     }
 
-    /// Takes a blow. False if it left no mark. With `only_looks` the engine and
-    /// the wheels get away with it.
-    pub fn take(&mut self, hit: &Hit, only_looks: bool) -> bool {
+    /// Takes a blow on this car. False if it left no mark. With `only_looks` the
+    /// engine and the wheels get away with it.
+    pub fn take(&mut self, hit: &Hit, car: &VehicleSpec, only_looks: bool) -> bool {
         if !hit.point.is_finite() || !hit.push.is_finite() || !hit.speed_mps.is_finite() {
             return false;
         }
@@ -250,9 +232,9 @@ impl Damage {
             return false;
         }
         self.dent(hit, depth, scratch);
-        self.break_small_things(hit);
+        self.break_small_things(hit, &car.body);
         if !only_looks {
-            self.harm(hit);
+            self.harm(hit, car);
         }
         true
     }
@@ -369,15 +351,19 @@ impl Damage {
         }
     }
 
-    fn break_small_things(&mut self, hit: &Hit) {
-        for (index, lamp) in LAMPS.iter().enumerate() {
+    fn break_small_things(&mut self, hit: &Hit, body: &BodySpec) {
+        for (index, lamp) in body.lamps().iter().enumerate() {
             self.lamps_out[index] |= self.shift_at(*lamp).length() > LAMP_BREAKS_M;
         }
-        for (lost, (at, near, speed)) in self.lost.iter_mut().zip(LOOSE) {
+        for ((lost, (low, high)), (near, speed)) in
+            self.lost.iter_mut().zip(body.loose()).zip(LOOSE)
+        {
+            let at = (low + high) * 0.5;
             *lost |= hit.away_from(at) < near && hit.speed_mps + hit.scrape_mps * 0.1 > speed;
         }
-        for (pane, (center, half_height, half_width)) in PANES.iter().enumerate() {
-            let away = hit.away_from(*center);
+        for (pane, (center, glass)) in body.panes().into_iter().enumerate() {
+            let (half_height, half_width) = (glass.half_height, glass.half_width);
+            let away = hit.away_from(center);
             let cracks = hit.speed_mps > GLASS_FAR_MPS && pane == 0
                 || hit.speed_mps > GLASS_NEAR_MPS && away < GLASS_NEAR_M;
             if !cracks || self.crack(pane).is_some() {
@@ -390,8 +376,8 @@ impl Damage {
             } else {
                 hit.point.x - center.x
             }
-            .clamp(-half_width, *half_width);
-            let up = (hit.point.y - center.y).clamp(-half_height, *half_height);
+            .clamp(-half_width, half_width);
+            let up = (hit.point.y - center.y).clamp(-half_height, half_height);
             let at = if side {
                 Vec3::new(center.x, center.y + up, center.z + across)
             } else {
@@ -404,18 +390,21 @@ impl Damage {
         }
     }
 
-    fn harm(&mut self, hit: &Hit) {
+    fn harm(&mut self, hit: &Hit, car: &VehicleSpec) {
         let past = |tough: f32| (hit.speed_mps - tough).max(0.0);
         let force = past(ENGINE_TOUGH_MPS);
-        if hit.point.z < ENGINE_BEHIND_Z {
+        if hit.point.z < car.front.z_m - ENGINE_AHEAD_M {
             // A blow in the middle goes for the radiator; a corner spares it.
             let middle = 1.0 - (hit.point.x.abs() / ENGINE_HALF_WIDTH_M).min(1.0) * 0.6;
             let straight = hit.push.z.abs();
             self.engine = (self.engine + force * ENGINE_HARM * middle * straight).min(1.0);
         }
         let force = past(WHEEL_TOUGH_MPS);
-        for (harm, wheel) in self.wheels.iter_mut().zip(WHEELS) {
-            let away = hit.away_from(Vec3::new(wheel.x, hit.point.y, wheel.z));
+        for (index, harm) in self.wheels.iter_mut().enumerate() {
+            let axle = if index < 2 { &car.front } else { &car.rear };
+            let side = if index % 2 == 0 { -1.0 } else { 1.0 };
+            let wheel = Vec3::new(side * axle.half_track_m, hit.point.y, axle.z_m);
+            let away = hit.away_from(wheel);
             let near = (1.0 - away / WHEEL_REACH_M).max(0.0);
             // Hits above the wheel arch bend metal, not the suspension.
             let low = (1.4 - hit.point.y).clamp(0.0, 1.0);
@@ -481,14 +470,6 @@ impl Dent {
     }
 }
 
-/// Where the wheels are, close enough to tell which one a hit reaches.
-const WHEELS: [Vec3; WHEEL_COUNT] = [
-    Vec3::new(-0.73, 0.29, -1.245),
-    Vec3::new(0.73, 0.29, -1.245),
-    Vec3::new(-0.73, 0.29, 1.245),
-    Vec3::new(0.73, 0.29, 1.245),
-];
-
 fn reach_of(depth: f32) -> f32 {
     REACH_M + depth * REACH_PER_DEPTH
 }
@@ -534,6 +515,12 @@ fn array(v: Vec3) -> [f32; 3] {
 mod tests {
     use super::*;
 
+    const HATCH: &str = include_str!("../../../data/cars/hatch.toml");
+
+    fn hatch() -> VehicleSpec {
+        VehicleSpec::from_toml(HATCH).unwrap_or_else(|e| panic!("hatch spec parses: {e}"))
+    }
+
     fn head_on(speed_mps: f32) -> Hit {
         Hit {
             point: Vec3::new(0.0, 0.5, -2.05),
@@ -547,7 +534,7 @@ mod tests {
     #[test]
     fn a_nudge_leaves_the_car_alone() {
         let mut damage = Damage::default();
-        assert!(!damage.take(&head_on(0.15), false));
+        assert!(!damage.take(&head_on(0.15), &hatch(), false));
         assert!(damage.is_none());
         assert_eq!(damage.handicap(), Handicap::NONE);
     }
@@ -556,7 +543,7 @@ mod tests {
     fn harder_hits_go_deeper_up_to_a_limit() {
         let depth = |speed: f32| {
             let mut damage = Damage::default();
-            damage.take(&head_on(speed), false);
+            damage.take(&head_on(speed), &hatch(), false);
             damage.shift_at(Vec3::new(0.0, 0.5, -2.05)).z
         };
         assert!(depth(3.0) > 0.03, "{}", depth(3.0));
@@ -564,7 +551,7 @@ mod tests {
         assert!(depth(60.0) <= DEEPEST_M + 1e-4);
         // The back of the car does not feel it.
         let mut damage = Damage::default();
-        damage.take(&head_on(12.0), false);
+        damage.take(&head_on(12.0), &hatch(), false);
         assert_eq!(damage.shift_at(Vec3::new(0.0, 0.8, 1.7)), Vec3::ZERO);
         // The bonnet folds upwards.
         assert!(damage.shift_at(Vec3::new(0.0, 0.88, -1.5)).y > 0.02);
@@ -574,11 +561,11 @@ mod tests {
     fn a_crash_spread_over_steps_is_one_dent() {
         let mut damage = Damage::default();
         for _ in 0..4 {
-            damage.take(&head_on(3.0), false);
+            damage.take(&head_on(3.0), &hatch(), false);
         }
         assert_eq!(damage.dents.len(), 1);
         let before = damage.clone();
-        damage.take(&head_on(3.0), false);
+        damage.take(&head_on(3.0), &hatch(), false);
         assert_eq!(damage.changes_since(&before).len(), 2);
         assert!(damage.changes_since(&damage).is_empty());
         for i in 0..200 {
@@ -588,7 +575,7 @@ mod tests {
                 0.5,
                 (i % 41) as f32 * 0.1 - 2.0,
             );
-            damage.take(&hit, false);
+            damage.take(&hit, &hatch(), false);
         }
         assert!(damage.dents.len() <= MOST_DENTS);
     }
@@ -598,7 +585,7 @@ mod tests {
         let mut damage = Damage::default();
         let mut hit = head_on(8.0);
         hit.half = Vec3::new(0.66, 0.15, 0.0);
-        damage.take(&hit, false);
+        damage.take(&hit, &hatch(), false);
         let at = |x: f32| damage.shift_at(Vec3::new(x, 0.5, -2.05)).z;
         assert!(at(0.6) > 0.1 && (at(0.6) - at(0.0)).abs() < 0.09);
         assert_eq!(damage.lamps_out(), [true, true, false, false]);
@@ -610,7 +597,7 @@ mod tests {
         for x in [-0.7, 0.0, 0.7] {
             let mut hit = head_on(40.0);
             hit.point.x = x;
-            damage.take(&hit, false);
+            damage.take(&hit, &hatch(), false);
         }
         let left = damage.handicap();
         assert!(left.power >= LEAST_POWER - 1e-4 && left.power < 0.6);
@@ -632,7 +619,7 @@ mod tests {
     #[test]
     fn a_bent_left_wheel_pulls_left() {
         let mut damage = Damage::default();
-        damage.take(&on_the_left_wheel(17.0), false);
+        damage.take(&on_the_left_wheel(17.0), &hatch(), false);
         assert!(damage.handicap().pull_rad > 0.004);
         assert!(damage.engine() < 0.05, "a blow from the side spares it");
         assert_eq!(damage.wheels()[3], 0.0);
@@ -642,13 +629,13 @@ mod tests {
     fn ordinary_knocks_leave_it_driving_straight() {
         let mut damage = Damage::default();
         for _ in 0..12 {
-            damage.take(&on_the_left_wheel(6.0), false);
-            damage.take(&head_on(3.5), false);
+            damage.take(&on_the_left_wheel(6.0), &hatch(), false);
+            damage.take(&head_on(3.5), &hatch(), false);
         }
         assert!(damage.bodywork() > 0.1, "the body does get dents");
         assert_eq!(damage.handicap(), Handicap::NONE);
         // Neither does one good crash alone.
-        damage.take(&on_the_left_wheel(11.0), false);
+        damage.take(&on_the_left_wheel(11.0), &hatch(), false);
         assert!(damage.wheels()[0] > 0.1);
         assert_eq!(damage.handicap().pull_rad, 0.0);
     }
@@ -658,10 +645,10 @@ mod tests {
         let mut damage = Damage::default();
         let mut hit = head_on(8.0);
         hit.point.x = -0.6;
-        damage.take(&hit, false);
+        damage.take(&hit, &hatch(), false);
         assert_eq!(damage.lamps_out(), [true, false, false, false]);
         assert_eq!(damage.crack(0), None);
-        damage.take(&head_on(11.0), false);
+        damage.take(&head_on(11.0), &hatch(), false);
         assert!(
             damage.crack(0).is_some(),
             "a hard one cracks the windscreen"
@@ -674,6 +661,7 @@ mod tests {
                 speed_mps: 3.0,
                 scrape_mps: 6.0,
             },
+            &hatch(),
             false,
         );
         assert_eq!(damage.lost()[..2], [false, true]);
@@ -683,7 +671,7 @@ mod tests {
     #[test]
     fn only_looks_spares_what_makes_it_go() {
         let mut damage = Damage::default();
-        damage.take(&head_on(15.0), true);
+        damage.take(&head_on(15.0), &hatch(), true);
         assert!(damage.bodywork() > 0.0);
         assert_eq!(damage.handicap(), Handicap::NONE);
     }
@@ -691,7 +679,7 @@ mod tests {
     #[test]
     fn repairs_are_two_jobs() {
         let mut damage = Damage::default();
-        damage.take(&head_on(12.0), false);
+        damage.take(&head_on(12.0), &hatch(), false);
         let mut body = damage.clone();
         body.repair_bodywork();
         assert_eq!(body.bodywork(), 0.0);
@@ -706,7 +694,7 @@ mod tests {
     #[test]
     fn normals_follow_the_dent_and_stay_whole() {
         let mut damage = Damage::default();
-        damage.take(&head_on(9.0), false);
+        damage.take(&head_on(9.0), &hatch(), false);
         let mut points: Vec<Vec3> = (0..40)
             .map(|i| Vec3::new(i as f32 * 0.04 - 0.8, 0.5, -2.05))
             .collect();
@@ -723,7 +711,7 @@ mod tests {
     fn it_survives_being_saved() -> Result<(), String> {
         let mut damage = Damage::default();
         for speed in [3.0, 12.0, 7.0] {
-            damage.take(&head_on(speed), false);
+            damage.take(&head_on(speed), &hatch(), false);
         }
         let text = toml::to_string(&damage).map_err(|e| e.to_string())?;
         let back: Damage = toml::from_str(&text).map_err(|e| e.to_string())?;

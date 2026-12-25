@@ -2,7 +2,7 @@
 //! police all hand the same `Controls` to the same `Vehicle`: swapping the
 //! driver never changes the car.
 
-use dc_core::frame::Vec3;
+use dc_core::frame::{UP, Vec3};
 
 use crate::powertrain::Controls;
 use crate::route::{Route, RouteError};
@@ -81,6 +81,26 @@ const NITRO_FROM_MPS: f32 = 9.0;
 const NITRO_SPARE_MPS: f32 = 6.0;
 const NITRO_AHEAD_S: f32 = 2.0;
 
+/// Room for another car. Within this much along the way, m, it is beside; a slower
+/// one ahead is seen from as many seconds away as it takes to go around it.
+const BESIDE_M: f32 = 4.6;
+const SEEN_S: f32 = 1.6;
+/// Once going around it, it is only given up from this far behind, m.
+const GIVES_UP_M: f32 = 18.0;
+/// Middles are kept this far apart, m, leaving the line by so much at most, m.
+const ROOM_M: f32 = 2.3;
+const MOST_DODGE_M: f32 = 2.4;
+/// One this far to the left of the line, m, is passed on the right.
+const LEFT_TAKEN_M: f32 = 0.5;
+/// Closer than this, m, doors would touch. Whoever is not this much ahead, m, then
+/// lifts off until slower than the other by so much, m/s, but never stops for it.
+const DOORS_M: f32 = 1.85;
+const AHEAD_M: f32 = 0.6;
+const LIFTS_MPS: f32 = 1.2;
+const CREEP_MPS: f32 = 3.0;
+/// The same before running into the back of it, with this warning, s.
+const WARNING_S: f32 = 0.45;
+
 /// How fast a gliding car gains speed, m/s²: about what a hatch does in town.
 const GLIDE_MPS2: f32 = 2.2;
 
@@ -134,6 +154,10 @@ pub struct Autopilot {
     distance: Option<f32>,
     progress: f32,
     has_nitro: bool,
+    /// Place and velocity of the car this driver leaves room for.
+    other: Option<(Vec3, Vec3)>,
+    /// The side it is going around it, once it started: 1 is the right.
+    passing: Option<f32>,
 }
 
 impl Autopilot {
@@ -145,7 +169,50 @@ impl Autopilot {
             distance: None,
             progress: 0.0,
             has_nitro: spec.nitro.is_some(),
+            other: None,
+            passing: None,
         }
+    }
+
+    /// Where another car is now, in the world, and its velocity: this driver leaves
+    /// room for it instead of leaning on it.
+    pub fn mind(&mut self, other: Option<(Vec3, Vec3)>) {
+        self.other = other.filter(|(at, going)| at.is_finite() && going.is_finite());
+    }
+
+    /// How far to the right of its line to drive, m, and how fast at most, m/s, for
+    /// the sake of the other car.
+    fn leave_room(&mut self, view: &DriverView, distance: f32, speed: f32) -> (f32, f32) {
+        let free = (0.0, f32::INFINITY);
+        let Some((at, going)) = self.other else {
+            return free;
+        };
+        let way = self.route.direction_at(distance);
+        let right = way.cross(UP);
+        let gap = at - view.position;
+        let (ahead, side) = (gap.dot(way), gap.dot(right));
+        let (their_speed, closing) = (going.dot(way), (speed - going.dot(way)).max(0.0));
+        let sees = BESIDE_M + closing * SEEN_S;
+        let far = self.passing.map_or(sees, |_| sees.max(GIVES_UP_M));
+        if !(-BESIDE_M..far).contains(&ahead) {
+            self.passing = None;
+            return free;
+        }
+        let theirs = (at - self.route.point_at(distance)).dot(right);
+        let by = *self.passing.get_or_insert(if ahead < BESIDE_M {
+            -1.0f32.copysign(side)
+        } else if theirs < -LEFT_TAKEN_M {
+            1.0
+        } else {
+            -1.0
+        });
+        // The line itself may already leave room.
+        let dodge = ((theirs + by * ROOM_M) * by).clamp(0.0, MOST_DODGE_M) * by;
+        let near = (-AHEAD_M..BESIDE_M + closing * WARNING_S).contains(&ahead);
+        if side.abs() > DOORS_M || !near {
+            return (dodge, f32::INFINITY);
+        }
+        (dodge, (their_speed - LIFTS_MPS).max(CREEP_MPS))
     }
 
     /// Whether the way ahead is worth the nitrous.
@@ -237,12 +304,13 @@ impl Autopilot {
     }
 
     /// Steering input for the arc through the look-ahead point.
-    fn steer(&self, view: &DriverView, distance: f32, speed: f32) -> f32 {
+    fn steer(&self, view: &DriverView, distance: f32, speed: f32, dodge: f32) -> f32 {
         let t = &self.tuning;
         let look = (t.look_ahead_m + t.look_ahead_per_mps * speed)
             .clamp(t.look_ahead_min_m, t.look_ahead_max_m);
-        self.aim
-            .towards(view, self.route.point_at(distance + look), speed)
+        let across = self.route.direction_at(distance + look).cross(UP);
+        let target = self.route.point_at(distance + look) + across * dodge;
+        self.aim.towards(view, target, speed)
     }
 }
 
@@ -256,10 +324,12 @@ impl Driver for Autopilot {
         }
         let distance = self.track(view);
         let speed = view.forward_speed();
-        let steer = self.steer(view, distance, speed.max(0.0));
+        let (dodge, most) = self.leave_room(view, distance, speed);
+        let steer = self.steer(view, distance, speed.max(0.0), dodge);
         let wanted = self
             .route
-            .speed_at(distance + speed.max(0.0) * self.tuning.speed_lead_s);
+            .speed_at(distance + speed.max(0.0) * self.tuning.speed_lead_s)
+            .min(most);
         let t = &self.tuning;
         let at_end = !self.route.is_closed() && distance >= self.route.length() - 1.0;
         let stopping = wanted < STOPPED_MPS || at_end;
@@ -279,7 +349,7 @@ impl Driver for Autopilot {
             brake: ((speed - wanted) * t.brake_gain)
                 .clamp(if stopping { LAST_BRAKE } else { 0.0 }, 1.0),
             steer,
-            nitro: self.has_nitro && self.may_burn(distance, speed, steer),
+            nitro: self.has_nitro && speed < most && self.may_burn(distance, speed, steer),
             ..Controls::default()
         }
     }
@@ -349,6 +419,77 @@ mod tests {
             on_line.steer.abs() < 1e-3 && on_line.throttle > 0.0,
             "{on_line:?}"
         );
+    }
+
+    #[test]
+    fn leaves_room_for_a_car_beside_it() {
+        let with = |other: Vec3| {
+            let mut pilot = Autopilot::new(straight(200.0), &spec(), AutopilotTuning::default());
+            pilot.mind(Some((FORWARD * 50.0 + other, FORWARD * 10.0)));
+            pilot.controls(&view_at(FORWARD * 50.0, 0.0, 10.0), 0.01)
+        };
+        let alone = with(FORWARD * 20.0);
+        assert!(
+            alone.steer.abs() < 1e-3 && alone.throttle > 0.5,
+            "{alone:?}"
+        );
+        // Doors almost touching: away from it, and off the throttle.
+        let right = with(RIGHT * 1.7);
+        assert!(right.steer > 0.02 && right.throttle == 0.0, "{right:?}");
+        let left = with(-RIGHT * 1.7);
+        assert!(left.steer < -0.02 && left.throttle == 0.0, "{left:?}");
+        // The one in front keeps going, and so does one with some room.
+        assert!(with(RIGHT * 1.7 - FORWARD * 1.5).throttle > 0.5);
+        assert!(with(RIGHT * 2.2).throttle > 0.5);
+    }
+
+    /// Closed loop on a kinematic bicycle: a faster driver goes around a slower car
+    /// on the same line, or a stopped one, without touching it.
+    #[test]
+    fn goes_around_a_slower_car() {
+        for (their_speed, their_side, their_lead) in [
+            (10.0, 0.0, 40.0),
+            (10.0, -1.0, 40.0),
+            (10.0, 0.8, 40.0),
+            (0.0, 0.2, 40.0),
+            // Already on its tail, no faster than it.
+            (12.0, 0.0, 6.0),
+        ] {
+            let spec = spec();
+            let mut pilot = Autopilot::new(straight(900.0), &spec, AutopilotTuning::default());
+            assert!(pilot.limit_speed(0.0, 900.0, 18.0).is_ok());
+            let (mut position, mut heading, mut speed) = (Vec3::ZERO, 0.0f32, 12.0f32);
+            let mut other = FORWARD * their_lead + RIGHT * their_side;
+            let wheelbase = (spec.rear.z_m - spec.front.z_m).abs();
+            let dt = 1.0 / 120.0;
+            for _ in 0..120 * 16 {
+                pilot.mind(Some((other, FORWARD * their_speed)));
+                let view = view_at(position, heading, speed);
+                let c = pilot.controls(&view, dt);
+                let blend = (speed / (spec.steering.high_speed_kmh / 3.6)).clamp(0.0, 1.0);
+                let max = spec.steering.max_angle_deg
+                    + (spec.steering.high_speed_angle_deg - spec.steering.max_angle_deg) * blend;
+                speed = (speed + (3.0 * c.throttle - 8.0 * c.brake) * dt).max(0.0);
+                heading += speed * (c.steer * max.to_radians()).tan() / wheelbase * dt;
+                position += FORWARD.rotated_y(heading) * (speed * dt);
+                other += FORWARD * (their_speed * dt);
+                let gap = other - position;
+                assert!(
+                    gap.dot(FORWARD).abs() > 3.9 || gap.dot(RIGHT).abs() > 1.68,
+                    "touches one at {their_speed} m/s, {their_side} m aside: {gap:?}"
+                );
+            }
+            let lead = (position - other).dot(FORWARD);
+            assert!(
+                lead > 20.0,
+                "still behind {their_speed}, {their_side}: {lead}"
+            );
+            let off = pilot.off_route(&view_at(position, heading, speed));
+            assert!(
+                off < 0.3,
+                "{off} m off its line after {their_speed}, {their_side}, {their_lead}: {lead}"
+            );
+        }
     }
 
     #[test]

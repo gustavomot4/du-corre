@@ -1,0 +1,34 @@
+# Carros que o jogador pode ter, na ordem da vitrine. A ficha de direção de cada
+# um é o arquivo com o nome do id, nesta mesma pasta, e as malhas saem de art/cars.
+#   price    preço em reais, na escala das peças (game/data/parts)
+#   starter  dá para começar a carreira com ele
+#   paint    cor de fábrica (dc-tuning, paint.rs)
+
+[[car]]
+id = "seta"
+brand = "Rolê"
+name = "Seta 1.0"
+year = 2003
+price = 2600
+starter = true
+paint = "garoa"
+about = "O primeiro carro de meio mundo. Fraco, leve e barato: não corre, mas chega em todo lugar."
+
+[[car]]
+id = "hatch"
+brand = "Rolê"
+name = "Corça Maxi 1.4"
+year = 2008
+price = 4200
+starter = true
+paint = "farol"
+about = "Quatro portas, cabe a família e ainda aguenta desaforo. O equilíbrio entre boleto e diversão."
+
+[[car]]
+id = "gole"
+brand = "Folga"
+name = "Gole GTI"
+year = 1989
+price = 11800
+paint = "marginal"
+about = "Quadrado, dois litros e injeção eletrônica quando ninguém tinha. Pôster na parede de quem hoje tem reumatismo."

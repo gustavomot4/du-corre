@@ -42,15 +42,8 @@ const RIM_PAINTS := {
 }
 const RIM_PAINT := [Color("c9cdd2"), 0.30, 0.82]
 const EXHAUSTS := ["wide", "twin", "straight", "bazooka", "quad", "center", "side", "titanium"]
-## From the mouth of the original pipe to the other side of the car.
-const ACROSS := 0.90
-## Mouths of the side exit, from the original one, turned to the left of the car.
-const SIDE_WAY := Transform3D(
-	Vector3(0.0, 0.0, 1.0),
-	Vector3(0.0, 1.0, 0.0),
-	Vector3(-1.0, 0.0, 0.0),
-	Vector3(-0.385, -0.098, -1.125)
-)
+## Turns what looks back to the left of the car, for the side exit.
+const SIDE := Basis(Vector3(0.0, 0.0, 1.0), Vector3(0.0, 1.0, 0.0), Vector3(-1.0, 0.0, 0.0))
 const BURNT: Array[Color] = [Color("b89a5c"), Color("7a4a78"), Color("33549a")]
 ## Where the original tip starts and how far back the bumper is, in metres
 ## along the pipe.
@@ -68,26 +61,35 @@ static func wheel(style: String) -> ArrayMesh:
 	return _made[style]
 
 
-static func exhaust(style: String) -> ArrayMesh:
+## `pipe` is the mouth of the original one and `exit` where it can leave by the side,
+## both in the car.
+static func exhaust(style: String, pipe: Vector3, exit: Vector3) -> ArrayMesh:
 	if style not in EXHAUSTS:
 		return null
-	if not _made.has(style):
-		_made[style] = _build_exhaust(style)
-	return _made[style]
+	var key := "%s %s" % [style, pipe]
+	if not _made.has(key):
+		_made[key] = _build_exhaust(style, -2.0 * pipe.x, Transform3D(SIDE, exit - pipe))
+	return _made[key]
 
 
 ## Where the pipes of an exhaust end, looking out of them, from the original mouth.
-static func mouths(style: String) -> Array[Transform3D]:
+static func mouths(style: String, pipe: Vector3, exit: Vector3) -> Array[Transform3D]:
+	var across := -2.0 * pipe.x
 	var ends: Array[Vector3] = []
 	match style:
 		"bazooka":
 			ends = [Vector3(0.0, 0.012, 0.215)]
 		"quad":
-			ends = [Vector3(0.0, 0.0, 0.09), Vector3(ACROSS, 0.0, 0.09)]
+			ends = [Vector3(0.0, 0.0, 0.09), Vector3(across, 0.0, 0.09)]
 		"center":
-			ends = [Vector3(ACROSS * 0.5, 0.0, 0.10)]
+			ends = [Vector3(across * 0.5, 0.0, 0.10)]
 		"side":
-			return [SIDE_WAY * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.05))]
+			return [
+				(
+					Transform3D(SIDE, exit - pipe)
+					* Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.05))
+				)
+			]
 		"":
 			ends = [Vector3(0.0, 0.0, 0.03)]
 		_:
@@ -96,6 +98,13 @@ static func mouths(style: String) -> Array[Transform3D]:
 	for end in ends:
 		found.append(Transform3D(Basis.IDENTITY, end))
 	return found
+
+
+## How much a wheel drawn here grows or shrinks to go on a car: `wheel` is the radius of
+## its tyre, the one of the hole and the width.
+static func fit(style: String, wheel: Vector3) -> Vector3:
+	var round_size := wheel.x / TYRE if style in BIG else wheel.y / RIM
+	return Vector3(wheel.z / (2.0 * TYRE_HALF), round_size, round_size)
 
 
 ## The tyre of a big wheel; null when the original stays.
@@ -497,7 +506,7 @@ static func _turbine(metal: SurfaceTool, dark: SurfaceTool) -> void:
 		)
 
 
-static func _build_exhaust(style: String) -> ArrayMesh:
+static func _build_exhaust(style: String, across: float, side_way: Transform3D) -> ArrayMesh:
 	var metal := _start()
 	var dark := _start()
 	var burnt: Array[SurfaceTool] = [_start(), _start(), _start()]
@@ -517,14 +526,14 @@ static func _build_exhaust(style: String) -> ArrayMesh:
 			_pipe(metal, dark, Vector2.ZERO, 0.040, 0.0, 0.0)
 			_pipe(metal, dark, Vector2(0.0, 0.012), 0.082, 0.215, 0.0)
 		"quad":
-			for x: float in [0.0, ACROSS]:
+			for x: float in [0.0, across]:
 				for side: float in [-1.0, 1.0]:
 					_pipe(metal, dark, Vector2(x + 0.047 * side, 0.0), 0.041, 0.09, 0.012)
 		"center":
 			for side: float in [-1.0, 1.0]:
-				_pipe(metal, dark, Vector2(ACROSS * 0.5 + 0.052 * side, 0.0), 0.046, 0.10, 0.0)
+				_pipe(metal, dark, Vector2(across * 0.5 + 0.052 * side, 0.0), 0.046, 0.10, 0.0)
 		"side":
-			_side_pipes(metal, dark)
+			_side_pipes(metal, dark, side_way)
 		"titanium":
 			_pipe(metal, dark, Vector2.ZERO, 0.047, 0.045, 0.0)
 			# The heat paints it in bands, straw first and blue at the mouth.
@@ -541,14 +550,14 @@ static func _build_exhaust(style: String) -> ArrayMesh:
 
 
 # Two mouths under the left sill, before the rear wheel.
-static func _side_pipes(metal: SurfaceTool, dark: SurfaceTool) -> void:
+static func _side_pipes(metal: SurfaceTool, dark: SurfaceTool, way: Transform3D) -> void:
 	var tools: Array[SurfaceTool] = [_start(), _start()]
 	for along: float in [-0.052, 0.052]:
 		_pipe(tools[0], tools[1], Vector2(along, 0.0), 0.040, 0.05, 0.0)
 	for i in 2:
 		tools[i].index()
 		var made := tools[i].commit()
-		[metal, dark][i].append_from(made, 0, SIDE_WAY)
+		[metal, dark][i].append_from(made, 0, way)
 
 
 # Plain tube along +Z, without an end.

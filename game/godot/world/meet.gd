@@ -10,6 +10,7 @@ signal reached
 const CAR := preload("res://cars/test_hatch.tscn")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const CarModel := preload("res://cars/car_model.gd")
+const Models := preload("res://cars/models.gd")
 ## As in rival.gd: a layer the wheels do not feel.
 const CARS_LAYER := 2
 const GROUND_LAYER := 1
@@ -88,6 +89,8 @@ func _process(delta: float) -> void:
 		if bool(_traffic.call("is_open")):
 			_spots.assign(_traffic.call("shown_cars"))
 			set_process(not _spots.is_empty())
+			for rival: Dictionary in _cast():
+				Models.warm(rival["car"])
 		return
 	_look -= delta
 	if _look > 0.0:
@@ -121,18 +124,18 @@ func _welcome() -> void:
 		reached.emit()
 
 
-# One model is read from the disk, and every car wears a copy of it.
+func _cast() -> Array:
+	return (ClassDB.instantiate(&"DcCareer") as RefCounted).call("cast")
+
+
+# Each model is read from the disk once, and every car wears a copy of it.
 func _bring() -> void:
-	var life := ClassDB.instantiate(&"DcCareer") as RefCounted
-	var cast: Array = life.call("cast")
-	var model: Node3D
+	var cast := _cast()
 	for i in mini(_spots.size(), cast.size()):
 		var rival: Dictionary = cast[i]
 		var car := _strip()
 		var body := car.get_node("Body") as CarModel
-		if model == null:
-			model = CarModel.read_model(body.model_paths)
-		body.model = model
+		body.car_id = rival["car"]
 		add_child(car)
 		_dress(body, rival)
 		car.name = (rival["id"] as String).to_pascal_case()
@@ -141,8 +144,6 @@ func _bring() -> void:
 		_cars.append(car)
 		_names.append(rival["id"])
 		_light(car)
-	if model != null:
-		model.free()
 
 
 # The shapes, the body and the wheels of the car everybody drives, without what

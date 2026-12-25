@@ -81,13 +81,11 @@ class AvenueDriveLauncherTests(unittest.TestCase):
         folder, name = relative.rsplit("/", 1)
         generator = RUN.CAR_GENERATOR.read_text(encoding="utf-8")
         self.assertIn(f'"../../../{folder}"', generator)
-        from_project = folder.removeprefix("generated/")
-        scripts = {"cars/car_model.gd": name, "cars/cabin/cabin.gd": "hatch-cabin.glb"}
-        for path, model in scripts.items():
-            self.assertIn(f'"{model}"', generator)
-            script = (RUN.GODOT_GAME / path).read_text(encoding="utf-8")
-            self.assertIn(f"res://../../{folder}/{model}", script)
-            self.assertIn(f"res://../../{from_project}/{model}", script)
+        self.assertIn(f'"{name}"', generator)
+        models = (RUN.GODOT_GAME / "cars/models.gd").read_text(encoding="utf-8")
+        self.assertIn(f'STOCK := "{name.removesuffix("-road.glb")}"', models)
+        for place in (folder, folder.removeprefix("generated/")):
+            self.assertIn(f'"res://../../{place}/"', models)
 
     def test_check_smoke_output_rejects_script_errors_and_missing_marker(self) -> None:
         self.assertTrue(RUN.check_smoke_output(0, "OK: Paulista avenue drive (max 50.0 km/h)\n", ""))

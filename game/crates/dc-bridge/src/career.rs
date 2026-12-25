@@ -7,7 +7,7 @@ use dc_career::{
     LICENCE_LIMIT, Medal, Period, Purchase, RaceEvent, RaceOffer, RaceRun, Repair, Rival, TrackDay,
     TrackEvent, Weather, reais,
 };
-use dc_tuning::Setup;
+use dc_tuning::Fleet;
 use dc_vehicle::{Route, SpeedPlan};
 use dc_world::Stop;
 use godot::prelude::*;
@@ -18,11 +18,6 @@ use crate::world::DcWorld;
 
 /// The jobs on offer are drawn again after the car has gone this far.
 const NEIGHBOURHOOD_M: f32 = 900.0;
-
-/// The only car there is so far. With a second one, the garage will say which
-/// is being driven and how many the player has.
-const CAR: &str = "hatch";
-const CARS: usize = 1;
 
 /// A race being driven, or about to be.
 struct Racing {
@@ -124,6 +119,43 @@ impl DcCareer {
         self.signals().changed().emit();
     }
 
+    // --- Cars
+
+    /// How the player stands with a car: `{owned, cents, swap, yard_cents}`.
+    /// `cents` is what it costs now, `swap` whether it takes the place of the first
+    /// one, and `yard_cents` what the yard asks for it, zero if it is not there.
+    #[func]
+    fn car(&self, garage: Gd<DcGarage>, id: GString) -> VarDictionary {
+        let garage = garage.bind();
+        let id = id.to_string();
+        let Some(model) = garage.model(&id) else {
+            return VarDictionary::new();
+        };
+        vdict! {
+            "owned" => self.life.owns_car(&id),
+            "cents" => self.life.car_cents(model),
+            "swap" => self.life.is_a_swap(model),
+            "yard_cents" => self.life.yard_cents(&id).unwrap_or(0),
+        }
+    }
+
+    /// Pays for a car, or for the yard to give it back. Returns the cents that are
+    /// missing; zero means it is waiting in the garage (`DcGarage.drive`).
+    #[func]
+    fn take_car(&mut self, garage: Gd<DcGarage>, id: GString) -> i64 {
+        let id = id.to_string();
+        let Some(model) = garage.bind().model(&id).cloned() else {
+            return i64::MAX;
+        };
+        for done in [self.life.buy_car(&model), self.life.free_car(&id)] {
+            if let Purchase::Short(cents) = done {
+                return cents;
+            }
+        }
+        self.signals().changed().emit();
+        0
+    }
+
     // --- Shop
 
     #[func]
@@ -218,7 +250,7 @@ impl DcCareer {
         self.meeting = Vector2::new(at.x, at.z);
     }
 
-    /// Everybody who races, from the easiest to the hardest: `{id, name, paint,
+    /// Everybody who races, from the easiest to the hardest: `{id, name, car, paint,
     /// tints, parts}`, for whoever shows their cars.
     #[func]
     fn cast(&self) -> Array<VarDictionary> {
@@ -228,6 +260,7 @@ impl DcCareer {
                 vdict! {
                     "id" => r.id.as_str(),
                     "name" => r.name.as_str(),
+                    "car" => r.car.as_str(),
                     "paint" => r.paint.as_str(),
                     "tints" => &tints_of(r),
                     "parts" => &parts_of(r),
@@ -423,7 +456,7 @@ impl DcCareer {
 
     /// The race under way, or empty: what `races` says of it and `{start,
     /// target, way, grid, rival_way,
-    /// rival_grid, pace, paint, parts, lost_talk, clock_s, player_m,
+    /// rival_grid, pace, car, paint, parts, lost_talk, clock_s, player_m,
     /// rival_m, stray_left_s, rival_home}`. `start` and `target` are places to
     /// stand at; `stray_left_s` is negative on the way.
     #[func]
@@ -447,6 +480,7 @@ impl DcCareer {
                 "grid" => pose(grid.player, grid.heading),
                 "rival_grid" => pose(grid.rival, grid.heading),
                 "pace" => rival.pace,
+                "car" => rival.car.as_str(),
                 "paint" => rival.paint.as_str(),
                 "tints" => &tints_of(rival),
                 "parts" => &parts,
@@ -529,21 +563,33 @@ impl DcCareer {
         self.life.told_on()
     }
 
-    /// The player was pulled over in a pursuit of `level`, with a ticket of
-    /// `cents` and `points`. Pays what there is to pay, and may lose the job
-    /// under way and the night. Returns `{factor, fine_cents, course_cents,
-    /// bail_cents, total_cents, paid_cents, points, licence, nights, lost_job,
-    /// lost_race}`: `factor` is how many times dearer the record made the fine,
-    /// and the course is what a suspended licence costs.
+    /// The player was pulled over in a pursuit of `level`, in the car the garage
+    /// is about, with a ticket of `cents` and `points`. Pays what there is to pay,
+    /// and may lose the job under way, the night and the car. Returns `{factor,
+    /// fine_cents, course_cents, bail_cents, total_cents, paid_cents, points,
+    /// licence, nights, lost_job, lost_race, next_car}`: `factor` is how many times
+    /// dearer the record made the fine, the course is what a suspended licence
+    /// costs, and `next_car` is the one to drive now that this one is in the yard,
+    /// empty if it is not.
     #[func]
-    fn be_caught(&mut self, level: i64, cents: i64, points: i64) -> VarDictionary {
+    fn be_caught(
+        &mut self,
+        garage: Gd<DcGarage>,
+        level: i64,
+        cents: i64,
+        points: i64,
+    ) -> VarDictionary {
+        let car = garage.bind().driving().to_string();
         let sentence = self.life.be_caught(&Arrest {
             level: level.clamp(1, 9) as u8,
             cents,
             points: points.clamp(0, i64::from(LICENCE_LIMIT)) as u32,
-            car: CAR,
-            cars: CARS,
+            car: &car,
+            cars: self.life.cars_at_hand().count(),
         });
+        let other = self.life.cars_at_hand().next();
+        let next = other.filter(|_| sentence.impounded).unwrap_or_default();
+        let next = GString::from(next);
         let lost_job = sentence.cargo_seized && self.delivery.take().is_some();
         // The rival waited, and nobody came.
         let missed = if sentence.nights > 0 {
@@ -567,6 +613,7 @@ impl DcCareer {
             "nights" => i64::from(sentence.nights),
             "lost_job" => lost_job,
             "lost_race" => missed.is_some(),
+            "next_car" => &next,
         }
     }
 
@@ -645,14 +692,14 @@ impl DcCareer {
 
     // --- Save file
 
-    /// The career and the car in it, as text.
+    /// The career and the cars in it, as text.
     #[func]
     fn saved(&self, garage: Gd<DcGarage>) -> GString {
         let garage = garage.bind();
-        let Some(car) = garage.setup() else {
+        let Some(fleet) = garage.fleet() else {
             return GString::new();
         };
-        match self.life.to_toml(car) {
+        match self.life.to_toml(fleet) {
             Ok(text) => GString::from(text.as_str()),
             Err(error) => {
                 godot_error!("DcCareer: could not save: {error}");
@@ -661,11 +708,11 @@ impl DcCareer {
         }
     }
 
-    /// Takes back a text from `saved`, car included. False, changing nothing,
+    /// Takes back a text from `saved`, cars included. False, changing nothing,
     /// if it cannot be read.
     #[func]
     fn restore(&mut self, text: GString, mut garage: Gd<DcGarage>) -> bool {
-        let (life, car): (Career, Setup) = match Career::from_toml(&text.to_string()) {
+        let (life, fleet): (Career, Fleet) = match Career::from_toml(&text.to_string()) {
             Ok(read) => read,
             Err(error) => {
                 godot_warn!("DcCareer: the saved career was not used: {error}");
@@ -677,7 +724,7 @@ impl DcCareer {
         self.racing = None;
         self.track = None;
         self.offers = Offers::default();
-        garage.bind_mut().put_on(car);
+        garage.bind_mut().take_back(fleet);
         self.signals().changed().emit();
         true
     }

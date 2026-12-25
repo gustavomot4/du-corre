@@ -48,6 +48,31 @@ static func follow_settings() -> void:
 	PlayerGarage.use(_active.get("store") if wanted else null)
 
 
+## How the player stands with a car, as in DcCareer.car(). In the free mode all of them
+## are at hand.
+static func stand_with(garage: RefCounted, car: String) -> Dictionary:
+	if _active == null:
+		return {"owned": true, "cents": 0, "swap": false, "yard_cents": 0}
+	return (_active.get("life") as RefCounted).call("car", garage, car)
+
+
+## Puts the player in this car, paying for it or for the yard. Returns how many cents
+## were missing, and then nothing changed.
+static func take_car(garage: RefCounted, car: String) -> int:
+	var before := str(garage.call("driving"))
+	if car == before:
+		return 0
+	var swap: bool = stand_with(garage, car)["swap"]
+	if _active != null:
+		var missing: int = (_active.get("life") as RefCounted).call("take_car", garage, car)
+		if missing > 0:
+			return missing
+	garage.call("drive", car)
+	if swap:
+		garage.call("forget", before)
+	return 0
+
+
 ## Forgets what is open without touching the file. For tests.
 static func close() -> void:
 	_active = null

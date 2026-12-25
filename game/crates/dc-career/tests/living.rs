@@ -4,7 +4,7 @@ use dc_career::{
     CarState, Career, Cargo, CargoKind, Course, DeliveryEvent, DeliveryOffer, DeliveryRun, Medal,
     Period, Purchase, RaceEvent, RaceRun, Receipt, Rival, TrackDay, TrackEvent, Trip,
 };
-use dc_tuning::{Catalog, Paint, Setup};
+use dc_tuning::{CarModel, Catalog, Fleet, Paint, Setup};
 use dc_world::{Drive, Stop};
 
 const DT_S: f32 = 1.0 / 120.0;
@@ -106,6 +106,7 @@ fn the_sheets_are_whole() {
             .all(|c| c.kind != CargoKind::Heavy || c.kg >= 100.0)
     );
     let catalog = Catalog::shipped().unwrap_or_else(|e| panic!("{e:?}"));
+    let cars = CarModel::shipped().unwrap_or_else(|e| panic!("{e}"));
     let rivals = rivals();
     for pair in rivals.windows(2) {
         assert!(pair[0].respect < pair[1].respect);
@@ -113,6 +114,12 @@ fn the_sheets_are_whole() {
     }
     for rival in &rivals {
         assert_eq!(Paint::find(&rival.paint).id, rival.paint);
+        assert!(
+            cars.iter().any(|c| c.id == rival.car),
+            "{}: no car {}",
+            rival.name,
+            rival.car
+        );
         for part in &rival.parts {
             assert!(
                 catalog.get(part).is_some(),
@@ -405,10 +412,18 @@ fn a_saved_life_comes_back_the_same() {
     career.buy_paint("ipe");
     let mut car = Setup::stock("hatch");
     car.paint = "ipe".to_owned();
-    let text = career.to_toml(&car).unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!(Career::from_toml(&text), Ok((career, car)), "{text}");
+    let fleet = alone(car);
+    let text = career.to_toml(&fleet).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(Career::from_toml(&text), Ok((career, fleet)), "{text}");
     assert!(Career::from_toml("version = 99").is_err());
     assert!(Career::from_toml("not a save").is_err());
+}
+
+fn alone(car: Setup) -> Fleet {
+    Fleet {
+        car,
+        parked: Vec::new(),
+    }
 }
 
 #[test]
@@ -417,7 +432,7 @@ fn a_part_on_the_car_is_always_the_players() {
     car.parts
         .insert("exhaust".to_owned(), "exhaust/straight-pipe".to_owned());
     let text = Career::default()
-        .to_toml(&car)
+        .to_toml(&alone(car))
         .unwrap_or_else(|e| panic!("{e}"));
     let (career, _) = Career::from_toml(&text).unwrap_or_else(|e| panic!("{e}"));
     assert!(career.owns_part("exhaust/straight-pipe"));

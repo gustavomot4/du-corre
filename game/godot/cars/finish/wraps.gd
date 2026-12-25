@@ -8,7 +8,11 @@ const FOLDER := "res://cars/wraps/%s.svg"
 const SIDE_PX := 2048
 ## The drawings are this wide.
 const DRAWN := 1000.0
-## Designs with a number on the door: middle, along and up the car, and radius, m.
+## Where the sheet starts along the car and how much of it it covers, m, unless the car
+## says otherwise.
+const SHEET := Vector2(-2.1, 4.0)
+## Designs with a number on the door: middle, along and up the car, and radius, m, with
+## that sheet.
 ## It must not come out mirrored on the other side.
 const NUMBERS := {"racer": Vector3(-0.1, 0.62, 0.254)}
 
@@ -22,8 +26,14 @@ static func sheet(style: String) -> Texture2D:
 	return _sheets[style]
 
 
-static func number_of(style: String) -> Vector3:
-	return NUMBERS.get(style, Vector3.ZERO)
+## `laid` is the sheet of this car, or null.
+static func number_of(style: String, laid: Variant = null) -> Vector3:
+	var at: Vector3 = NUMBERS.get(style, Vector3.ZERO)
+	if laid == null or at == Vector3.ZERO:
+		return at
+	var own: Vector2 = laid
+	var size := own.y / SHEET.y
+	return Vector3((at.x - SHEET.x) * size + own.x, 1.5 - (1.5 - at.y) * size, at.z * size)
 
 
 static func _draw(style: String) -> Texture2D:

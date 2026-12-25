@@ -5,7 +5,8 @@ use std::collections::HashMap;
 
 use dc_core::frame::Vec3;
 
-use crate::damage::{Damage, LOOSE_COUNT, Mark};
+use crate::body::BodySpec;
+use crate::damage::{Damage, Mark};
 
 /// Vertices closer than this are the same point of the body, m.
 const WELD_M: f32 = 1e-4;
@@ -14,15 +15,6 @@ const WELD_M: f32 = 1e-4;
 /// share of the dent, and at most this much, m.
 const OVER_SHARE: f32 = 0.3;
 const OVER_MOST_M: f32 = 0.045;
-
-/// The box each loose thing fits in, in the order of `Damage::lost`: left
-/// mirror, right mirror, front plate, rear plate.
-const LOOSE_BOXES: [(Vec3, Vec3); LOOSE_COUNT] = [
-    (Vec3::new(-1.0, 0.88, -0.74), Vec3::new(-0.74, 1.08, -0.54)),
-    (Vec3::new(0.74, 0.88, -0.74), Vec3::new(1.0, 1.08, -0.54)),
-    (Vec3::new(-0.25, 0.26, -2.1), Vec3::new(0.25, 0.46, -1.99)),
-    (Vec3::new(-0.25, 0.27, 1.8), Vec3::new(0.25, 0.47, 1.95)),
-];
 
 /// One mesh of the body as it left the factory, in the car's frame.
 #[derive(Debug, Clone, Default)]
@@ -61,12 +53,17 @@ pub struct Shape {
 
 impl Panel {
     /// `None` for a mesh whose indices point outside of it.
-    pub fn new(points: Vec<Vec3>, normals: Vec<Vec3>, indices: Vec<i32>) -> Option<Self> {
+    pub fn new(
+        points: Vec<Vec3>,
+        normals: Vec<Vec3>,
+        indices: Vec<i32>,
+        body: &BodySpec,
+    ) -> Option<Self> {
         if normals.len() != points.len() || !are_triangles(&indices, points.len()) {
             return None;
         }
         let (low, high) = bounds(points.iter().copied());
-        let loose = find_loose(&points, &indices);
+        let loose = find_loose(&points, &indices, body);
         Some(Self {
             points,
             normals,
@@ -167,8 +164,8 @@ fn are_triangles(indices: &[i32], corners: usize) -> bool {
 }
 
 /// Which loose thing each corner is part of: everything joined together by
-/// shared corners that fits whole inside one of the boxes.
-fn find_loose(points: &[Vec3], indices: &[i32]) -> Vec<Option<usize>> {
+/// shared corners that fits whole inside one of the boxes of `BodySpec`.
+fn find_loose(points: &[Vec3], indices: &[i32], body: &BodySpec) -> Vec<Option<usize>> {
     let mut welded: HashMap<[i32; 3], usize> = HashMap::new();
     let key = |p: &Vec3| [p.x, p.y, p.z].map(|c| (c / WELD_M).round() as i32);
     let corner: Vec<usize> = points
@@ -190,10 +187,11 @@ fn find_loose(points: &[Vec3], indices: &[i32]) -> Vec<Option<usize>> {
         let (low, high) = &mut boxes[root(&mut parent, *corner)];
         (*low, *high) = (least(*low, *point), -least(-*high, -*point));
     }
+    let spaces = body.loose();
     let owner: Vec<Option<usize>> = boxes
         .iter()
         .map(|(low, high)| {
-            LOOSE_BOXES
+            spaces
                 .iter()
                 .position(|(from, to)| least(*low, *from) == *from && least(*high, *to) == *high)
         })
@@ -230,6 +228,13 @@ fn bounds(points: impl Iterator<Item = Vec3>) -> (Vec3, Vec3) {
 mod tests {
     use super::*;
     use crate::damage::Hit;
+    use crate::spec::VehicleSpec;
+
+    const HATCH: &str = include_str!("../../../data/cars/hatch.toml");
+
+    fn hatch() -> VehicleSpec {
+        VehicleSpec::from_toml(HATCH).unwrap_or_else(|e| panic!("hatch spec parses: {e}"))
+    }
 
     /// Two squares: one where the right mirror is, one on the bonnet.
     fn panel() -> Panel {
@@ -240,7 +245,7 @@ mod tests {
         let points = [square(0.8, 0.95, -0.6), square(0.1, 0.8, -1.8)].concat();
         let up = vec![Vec3::new(0.0, 1.0, 0.0); points.len()];
         let indices = vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
-        match Panel::new(points, up, indices) {
+        match Panel::new(points, up, indices, &hatch().body) {
             Some(panel) => panel,
             None => panic!("a sound mesh was refused"),
         }
@@ -261,6 +266,7 @@ mod tests {
                 speed_mps: 4.0,
                 scrape_mps: 0.0,
             },
+            &hatch(),
             false,
         );
         assert_eq!(panel.shaped(&damage).indices, [4, 5, 6, 4, 6, 7]);
@@ -278,6 +284,7 @@ mod tests {
                 speed_mps: 9.0,
                 scrape_mps: 0.0,
             },
+            &hatch(),
             false,
         );
         let (shell, glass) = (shell.shaped(&damage), glass.shaped(&damage));
@@ -308,6 +315,7 @@ mod tests {
                 speed_mps: 4.0,
                 scrape_mps: 0.0,
             },
+            &hatch(),
             false,
         );
         assert_eq!(panel.shaped(&damage).coarse, [coarse(0.01, &[4, 5, 6])]);
@@ -336,6 +344,6 @@ mod tests {
     #[test]
     fn a_broken_mesh_is_refused() {
         let up = vec![Vec3::new(0.0, 1.0, 0.0)];
-        assert!(Panel::new(vec![Vec3::ZERO], up, vec![0, 0, 1]).is_none());
+        assert!(Panel::new(vec![Vec3::ZERO], up, vec![0, 0, 1], &hatch().body).is_none());
     }
 }

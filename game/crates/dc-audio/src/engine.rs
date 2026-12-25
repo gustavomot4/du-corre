@@ -43,6 +43,11 @@ pub struct EngineVoice {
     pub cylinders: u8,
     /// 0 is a stock exhaust, 1 a loud aftermarket one.
     pub character: f32,
+    /// How big its cylinders sound: 0 is a small family car, 1 a slow, full-bodied
+    /// engine and -1 a thin one.
+    pub depth: f32,
+    /// How much the valves are heard; 1 is usual.
+    pub ticks: f32,
     pub seed: u32,
 }
 
@@ -137,6 +142,8 @@ impl EngineVoice {
             redline_rpm: within(self.redline_rpm, idle_rpm * 1.05, 20_000.0),
             cylinders: self.cylinders.clamp(1, 16),
             character: within(self.character, 0.0, 1.0),
+            depth: within(self.depth, -1.0, 1.0),
+            ticks: within(self.ticks, 0.0, 4.0),
             seed: self.seed,
         }
     }
@@ -155,6 +162,20 @@ struct Recipe {
 }
 
 impl Recipe {
+    fn of(voice: &EngineVoice, revs: f32, loaded: bool) -> Self {
+        let recipe = if loaded { Self::on } else { Self::off };
+        let plain = recipe(voice.character, revs);
+        // Long pipes and a big box keep the top of the note; a small box lets it by.
+        let bright = 0.62f32.powf(voice.depth);
+        Self {
+            muffler_hz: plain.muffler_hz * bright,
+            rasp: plain.rasp * bright,
+            intake: plain.intake * (1.0 + 0.3 * voice.depth),
+            ticks: plain.ticks * voice.ticks,
+            ..plain
+        }
+    }
+
     fn on(character: f32, revs: f32) -> Self {
         Self {
             muffler_hz: 380.0 + 380.0 * revs + 600.0 * character,
@@ -212,8 +233,12 @@ impl<'a> Firing<'a> {
         // Header pipes of unequal length and cylinders that never fill alike:
         // the source of the uneven growl below the firing frequency.
         let mut build = Rng::new(voice.seed, 1);
+        let uneven = 1.0 + 0.6 * voice.depth;
         let cylinders: Vec<(f32, f32)> = (0..voice.cylinders)
-            .map(|_| (build.unit() * 0.000_32, 1.0 + 0.15 * build.signed()))
+            .map(|_| {
+                let (header, fill) = (build.unit(), build.signed());
+                (header * 0.000_32 * uneven, 1.0 + 0.15 * uneven * fill)
+            })
             .collect();
 
         let mut rng = Rng::new(voice.seed, 100 + target_rpm as u32);
@@ -250,7 +275,7 @@ impl<'a> Firing<'a> {
         // pulses are short and separate at idle and merge into a note later.
         let degree_s = 1.0 / (6.0 * self.rpm);
         let rise = 0.000_12 + 4.0 * degree_s;
-        let fall = 0.000_9 + 20.0 * degree_s;
+        let fall = (0.000_9 + 20.0 * degree_s) * 1.6f32.powf(self.voice.depth);
         let gas_on = self.gas(rise, fall, 0.0, |pulse| pulse.on);
         let mut gas_off = self.gas(rise * 1.4, fall, 0.0, |pulse| pulse.off);
         let pops = self.gas(0.000_5, 0.003, 0.45, |pulse| pulse.burble);
@@ -261,9 +286,8 @@ impl<'a> Firing<'a> {
         let intake = self.gas(rise * 2.0, fall * 1.3, 0.5, |pulse| pulse.on);
         let ticks = self.ticks();
 
-        let character = self.voice.character;
-        let on = Recipe::on(character, self.revs);
-        let off = Recipe::off(character, self.revs);
+        let on = Recipe::of(self.voice, self.revs, true);
+        let off = Recipe::of(self.voice, self.revs, false);
         let drop = OFF_DROP_DB[0] + (OFF_DROP_DB[1] - OFF_DROP_DB[0]) * self.revs;
         EngineLayer {
             rpm: self.rpm,

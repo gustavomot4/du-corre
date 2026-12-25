@@ -1,0 +1,123 @@
+# Folga Gole GTI (D-108), inspirado no Gol GTI 2.0 de 1989: 120 cv, motor pesado
+# à frente do eixo e suspensão firme. O que cada número significa está em
+# hatch.toml.
+
+name = "Folga Gole GTI"
+mass_kg = 1000.0
+# O motor em pé na frente leva 61 % do peso para lá.
+center_of_mass = [0.0, 0.36, -0.26]
+inertia_kg_m2 = [1010.0, 1060.0, 350.0]
+drag_area_m2 = 0.80
+rolling_resistance = 0.012
+
+[engine]
+idle_rpm = 870.0
+redline_rpm = 6400.0
+launch_rpm = 3000.0
+torque_curve = [
+    [1000.0, 134.0],
+    [2000.0, 164.0],
+    [3400.0, 180.5],
+    [4500.0, 173.0],
+    [5600.0, 150.5],
+    [6100.0, 134.0],
+    [6400.0, 121.0],
+]
+engine_brake_nm = 13.0
+engine_brake_nm_per_krpm = 5.4
+driveline_efficiency = 0.9
+# Injeção antiga, sem catalisador: estala de vez em quando.
+backfire = 0.12
+
+[gearbox]
+ratios = [3.45, 1.94, 1.29, 0.97, 0.80]
+reverse = 3.17
+final_drive = 4.11
+shift_time_s = 0.115
+auto_up_rpm = [2700.0, 6050.0]
+auto_down_rpm = [1300.0, 3300.0]
+
+[steering]
+max_angle_deg = 34.0
+high_speed_angle_deg = 10.0
+high_speed_kmh = 160.0
+rate = 5.0
+return_rate = 7.6
+
+[tire]
+friction = 1.37
+peak_slip_ratio = 0.13
+peak_slip_angle_deg = 9.6
+shape = 1.19
+load_sensitivity = 0.08
+relaxation_length_m = 0.16
+
+[assists]
+steer_limit = 0.88
+counter_steer = 0.60
+stability = 0.44
+abs = 0.86
+traction_control = 0.62
+downforce_area_m2 = 0.55
+downforce_rear_share = 0.58
+roll_center_ratio = 0.52
+pedal_curve = 0.72
+brake_override = 0.90
+slide_control = 0.85
+slide_angle_deg = 38.0
+slide_grip = 0.78
+slide_hold_s = 2.6
+
+[front]
+# Bitola, entre-eixos e raio são os da malha (art/cars/coachwork/gole.cjs).
+half_track_m = 0.682
+z_m = -1.179
+radius_m = 0.289
+wheel_inertia_kg_m2 = 1.0
+driven = true
+steered = true
+grip_scale = 1.00
+brake_nm = 1080.0
+handbrake_nm = 0.0
+ride_frequency_hz = 2.1
+damping_bump = 0.44
+damping_rebound = 0.67
+bump_travel_m = 0.08
+arch_clearance_m = 0.048
+anti_roll_n_per_m = 17500.0
+
+[rear]
+half_track_m = 0.692
+z_m = 1.179
+radius_m = 0.289
+wheel_inertia_kg_m2 = 0.9
+driven = false
+steered = false
+grip_scale = 1.04
+brake_nm = 380.0
+handbrake_nm = 1650.0
+ride_frequency_hz = 2.25
+damping_bump = 0.44
+damping_rebound = 0.67
+bump_travel_m = 0.08
+arch_clearance_m = 0.048
+anti_roll_n_per_m = 14500.0
+
+[body]
+# Medido na malha (art/cars/coachwork), do lado direito. Serve às batidas: o que
+# quebra, o que cai e onde o vidro trinca.
+headlamp = [0.52, 0.69, -1.85]
+tail_lamp = [0.63, 0.71, 1.79]
+windscreen = { at = [0.0, 1.15, -0.52], half_height = 0.15, half_width = 0.46 }
+rear_window = { at = [0.0, 1.164, 1.422], half_height = 0.11, half_width = 0.43 }
+door_window = { at = [0.649, 1.1, -0.1], half_height = 0.14, half_width = 0.38 }
+# Caixas que contêm só o que se solta: o retrovisor e as placas.
+mirror = { low = [0.68, 0.88, -0.64], high = [0.91, 1.03, -0.47] }
+front_plate = { low = [-0.25, 0.31, -1.95], high = [0.25, 0.5, -1.91] }
+rear_plate = { low = [-0.25, 0.62, 1.79], high = [0.25, 0.81, 1.83] }
+
+# Dois litros antigo, de cilindro grande: nota grave, cheia e meio torta.
+[sound]
+depth = 0.85
+ticks = 1.3
+seed = 7

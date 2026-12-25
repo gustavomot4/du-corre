@@ -18,6 +18,8 @@ const SPEED_MPS := 12.0
 ## Below what breaks a steel post, dc_world::BREAKS_MPS.
 const SLOW_MPS := 5.5
 const MOST_POSTS := 10
+## From the middle of the car to the post its nose is against, at most, m.
+const REACH_M := 2.6
 ## Some stand behind a tree or a post, out of reach of a straight run.
 const MOST_TRIES := 14
 
@@ -129,13 +131,19 @@ func _check_posts() -> void:
 		var past := await _ram(post, SLOW_MPS)
 		_expect(past < -1.0 and _knocks == 0, "at walking pace the car went %.1f m past" % past)
 		past = await _ram(post, SPEED_MPS)
+		# What gives way takes less out of the car than what stops it.
+		var least := 0.05
 		if _knocks > 0:
 			broken += 1
 			_expect(past > -1.0, "the post fell and still stopped the car at %.1f m" % past)
+			least = 0.01
 		else:
 			_expect(past < -1.0, "the car went %.1f m through a post" % past)
+		if past < -REACH_M:
+			# Something else stands before it.
+			continue
 		var harm: Dictionary = _car.call("damage_report")
-		_expect(harm["bodywork"] > 0.05, "the post left no mark: %s" % harm)
+		_expect(harm["bodywork"] > least, "the post left no mark: %s" % harm)
 	_expect(broken > 0, "no post gave way")
 
 

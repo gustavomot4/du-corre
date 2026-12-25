@@ -32,6 +32,8 @@ pub struct Rival {
     pub stake: u32,
     /// Share of the autopilot's usual pace.
     pub pace: f32,
+    /// Id of a `dc_tuning::CarModel`.
+    pub car: String,
     /// Id of a `dc_tuning::Paint`.
     pub paint: String,
     /// Ids of parts, as in the catalogue.

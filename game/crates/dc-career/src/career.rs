@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use dc_tuning::{Paint, Part, Setup, Tint, current_id};
+use dc_tuning::{CarModel, Fleet, Paint, Part, Setup, Tint, current_id};
 use dc_vehicle::Damage;
 use serde::{Deserialize, Serialize};
 
@@ -17,9 +17,19 @@ use crate::track_day::{Medal, TrackDay};
 
 /// Goes up when the save file changes shape. Add the step that brings the
 /// previous one along to `UPGRADES`.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 /// `UPGRADES[n]` turns a file of version `n + 1` into `n + 2`.
-const UPGRADES: &[fn(&mut toml::Table)] = &[];
+const UPGRADES: &[fn(&mut toml::Table)] = &[own_the_only_car];
+
+/// Before version 2 there was a single car, and it was always the player's.
+fn own_the_only_car(table: &mut toml::Table) {
+    let car = table.get("car").and_then(|car| car.get("car")).cloned();
+    let cars = toml::Value::Array(car.into_iter().collect());
+    table.insert("cars".to_owned(), cars);
+}
+
+/// The car in the yard when a career starts.
+const FIRST_CAR: &str = "hatch";
 
 const START_CENTS: i64 = 12_000;
 const START_MIN: u32 = 13 * 60;
@@ -121,6 +131,9 @@ pub struct Career {
     /// Ids of rivals beaten at least once.
     #[serde(default)]
     beaten: BTreeSet<String>,
+    /// Ids of the cars that are the player's.
+    cars: BTreeSet<String>,
+    /// Parts and paints are bought once and go on any of the cars.
     #[serde(default)]
     parts: BTreeSet<String>,
     #[serde(default)]
@@ -129,12 +142,14 @@ pub struct Career {
     record: Record,
 }
 
-/// The whole save file: the life and the car in it.
+/// The whole save file: the life and the cars in it.
 #[derive(Serialize, Deserialize)]
 struct Save {
     #[serde(flatten)]
     career: Career,
     car: Setup,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    parked: Vec<Setup>,
 }
 
 impl Default for Career {
@@ -150,6 +165,7 @@ impl Default for Career {
             best_lap_s: None,
             last_track_day: 0,
             beaten: BTreeSet::new(),
+            cars: BTreeSet::from([FIRST_CAR.to_owned()]),
             parts: BTreeSet::new(),
             paints: BTreeSet::from([Paint::ALL[0].id.to_owned()]),
             record: Record::default(),
@@ -221,6 +237,59 @@ impl Career {
         let total = self.clock_min + minutes;
         self.day += total / DAY_MIN;
         self.clock_min = total % DAY_MIN;
+    }
+
+    // --- Cars
+
+    pub fn owns_car(&self, id: &str) -> bool {
+        self.cars.contains(id)
+    }
+
+    /// Nothing was earned or bought yet: the first car can still be another one.
+    pub fn is_fresh(&self) -> bool {
+        self.deliveries == 0
+            && self.races == 0
+            && self.last_track_day == 0
+            && self.parts.is_empty()
+            && self.cars.len() == 1
+    }
+
+    /// Whether taking this car gives the first one back.
+    pub fn is_a_swap(&self, car: &CarModel) -> bool {
+        self.is_fresh() && car.starter && !self.owns_car(&car.id)
+    }
+
+    /// What the player would pay for a car now, in cents.
+    pub fn car_cents(&self, car: &CarModel) -> i64 {
+        if self.owns_car(&car.id) || self.is_a_swap(car) {
+            0
+        } else {
+            car.price_cents()
+        }
+    }
+
+    /// Pays for a car, which comes with its paint. The first one is a swap: the
+    /// car the career started with goes back.
+    pub fn buy_car(&mut self, car: &CarModel) -> Purchase {
+        if self.owns_car(&car.id) {
+            return Purchase::AlreadyYours;
+        }
+        let swap = self.is_a_swap(car);
+        let done = self.pay(self.car_cents(car));
+        if done == Purchase::Bought {
+            if swap {
+                self.cars.clear();
+            }
+            self.cars.insert(car.id.clone());
+            self.paints.insert(car.paint.id.to_owned());
+        }
+        done
+    }
+
+    /// Cars the player can take out: the yard keeps the others.
+    pub fn cars_at_hand(&self) -> impl Iterator<Item = &str> {
+        let kept = |car: &&String| !self.record.yard.contains_key(*car);
+        self.cars.iter().filter(kept).map(String::as_str)
     }
 
     // --- Shop
@@ -453,39 +522,47 @@ impl Career {
 
     // --- Save file
 
-    pub fn to_toml(&self, car: &Setup) -> Result<String, CareerError> {
+    pub fn to_toml(&self, fleet: &Fleet) -> Result<String, CareerError> {
         let save = Save {
             career: self.clone(),
-            car: car.clone(),
+            car: fleet.car.clone(),
+            parked: fleet.parked.clone(),
         };
         toml::to_string(&save).map_err(|e| CareerError(e.to_string()))
     }
 
     /// Reads a save of this version or of any older one. Fails on text that is
     /// not a save and on files of a newer game.
-    pub fn from_toml(text: &str) -> Result<(Self, Setup), CareerError> {
+    pub fn from_toml(text: &str) -> Result<(Self, Fleet), CareerError> {
         let wrong = |e: toml::de::Error| CareerError(e.to_string());
         let mut table: toml::Table = toml::from_str(text).map_err(wrong)?;
         upgrade(&mut table, UPGRADES)?;
         let Save {
             mut career,
-            mut car,
+            car,
+            parked,
         } = table.try_into().map_err(wrong)?;
-        car.update();
+        let mut fleet = Fleet { car, parked };
+        fleet.update();
+        // The one being driven is the player's, and nobody else's car is parked here.
+        career.cars.insert(fleet.car.car.clone());
+        fleet.parked.retain(|car| career.cars.contains(&car.car));
         career.parts = std::mem::take(&mut career.parts)
             .iter()
             .map(|id| current_id(id).to_owned())
             .collect();
-        // Whatever is on the car is the player's, even if the list lost it.
-        career.parts.extend(car.parts.values().cloned());
-        career.paints.insert(car.paint.clone());
+        // Whatever is on a car is the player's, even if the list lost it.
         let bought = |key: &str| Tint::from_key(key).is_some_and(|tint| !tint.is_light());
-        let cans = car.tints.iter().filter(|(key, _)| bought(key));
-        career.paints.extend(cans.map(|(_, id)| id.clone()));
+        for car in fleet.all() {
+            career.parts.extend(car.parts.values().cloned());
+            career.paints.insert(car.paint.clone());
+            let cans = car.tints.iter().filter(|(key, _)| bought(key));
+            career.paints.extend(cans.map(|(_, id)| id.clone()));
+        }
         career.balance_cents = career.balance_cents.max(0);
         career.clock_min %= DAY_MIN;
         career.day = career.day.max(1);
-        Ok((career, car))
+        Ok((career, fleet))
     }
 }
 
@@ -510,13 +587,21 @@ fn upgrade(table: &mut toml::Table, steps: &[fn(&mut toml::Table)]) -> Result<()
 
 #[cfg(test)]
 mod tests {
+    use dc_tuning::{Catalog, Garage};
     use dc_vehicle::Hit;
     use dc_vehicle::frame::Vec3;
 
     use super::*;
 
+    fn garage(car: &str) -> Garage {
+        let catalog = Catalog::shipped().unwrap_or_else(|e| panic!("{e}"));
+        let models = CarModel::shipped().unwrap_or_else(|e| panic!("{e}"));
+        Garage::new(catalog, models, car).unwrap_or_else(|| panic!("no {car}"))
+    }
+
     #[test]
     fn repairs_cost_what_was_broken() {
+        let car = garage("hatch").spec().unwrap_or_else(|e| panic!("{e}"));
         let mut damage = Damage::default();
         assert_eq!(Career::repair_cents(&damage, Repair::Bodywork), 0);
         let mut bump = |speed_mps: f32| {
@@ -528,6 +613,7 @@ mod tests {
                     speed_mps,
                     scrape_mps: 0.0,
                 },
+                &car,
                 false,
             );
             [Repair::Mechanical, Repair::Bodywork].map(|r| Career::repair_cents(&damage, r))
@@ -612,7 +698,7 @@ mod tests {
         assert!(asked > 0);
         life.balance_cents = asked - 1;
         assert_eq!(life.free_car("hatch"), Purchase::Short(1));
-        let text = life.to_toml(&Setup::stock("hatch")).unwrap_or_default();
+        let text = life.to_toml(garage("hatch").fleet()).unwrap_or_default();
         let read = Career::from_toml(&text).map(|(life, _)| life);
         assert_eq!(read, Ok(life.clone()));
         life.balance_cents = asked;
@@ -637,5 +723,74 @@ mod tests {
             told += u32::from(life.told_on());
         }
         assert!((120..200).contains(&told), "{told}");
+    }
+
+    #[test]
+    fn the_first_car_is_a_choice_and_the_next_ones_cost() {
+        let mut garage = garage("hatch");
+        let models = garage.models().to_vec();
+        let car = |id: &str| {
+            let found = models.iter().find(|m| m.id == id);
+            found.unwrap_or_else(|| panic!("no {id}"))
+        };
+        let mut life = Career::default();
+        assert!(life.is_fresh() && life.owns_car(FIRST_CAR));
+        assert_eq!(life.buy_car(car("hatch")), Purchase::AlreadyYours);
+        // The GTI is nobody's first car.
+        let price = car("gole").price_cents();
+        assert_eq!(
+            life.buy_car(car("gole")),
+            Purchase::Short(price - START_CENTS)
+        );
+        assert_eq!(life.car_cents(car("seta")), 0);
+        assert_eq!(life.buy_car(car("seta")), Purchase::Bought);
+        assert_eq!(life.balance_cents(), START_CENTS);
+        assert!(!life.owns_car("hatch") && life.owns_car("seta"));
+
+        // After the first job, a car is bought and the others stay.
+        life.finish_delivery(None);
+        assert!(life.is_fresh(), "nothing was delivered");
+        life.deliveries = 1;
+        assert!(life.car_cents(car("hatch")) > 0);
+        life.balance_cents = price + 100;
+        assert_eq!(life.buy_car(car("gole")), Purchase::Bought);
+        assert_eq!(life.balance_cents(), 100);
+        assert!(life.owns_paint(car("gole").paint.id));
+        assert_eq!(life.cars_at_hand().collect::<Vec<_>>(), ["gole", "seta"]);
+
+        // Both are in the file, and one in the yard is not at hand.
+        garage.drive("seta");
+        garage.forget("hatch");
+        garage.drive("gole");
+        let arrest = Arrest {
+            level: 5,
+            cents: 0,
+            points: 0,
+            car: "gole",
+            cars: life.cars_at_hand().count(),
+        };
+        assert!(life.be_caught(&arrest).impounded);
+        assert_eq!(life.cars_at_hand().collect::<Vec<_>>(), ["seta"]);
+        let text = life.to_toml(garage.fleet()).unwrap_or_default();
+        assert_eq!(
+            Career::from_toml(&text),
+            Ok((life, garage.fleet().clone())),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_save_with_a_single_car_keeps_it() {
+        let old = "version = 1\nbalance_cents = 5000\nrespect = 3\nday = 2\n\
+                   clock_min = 800\ndeliveries = 4\nparts = [\"tires/sport\"]\n\
+                   [car]\nversion = 2\ncar = \"hatch\"\npaint = \"ipe\"\n\
+                   [car.parts]\ntires = \"tires/sport\"\n";
+        let (life, fleet) = Career::from_toml(old).unwrap_or_else(|e| panic!("{e}"));
+        assert!(life.owns_car("hatch") && !life.is_fresh() && fleet.parked.is_empty());
+        assert_eq!(
+            (fleet.car.car.as_str(), life.balance_cents()),
+            ("hatch", 5000)
+        );
+        assert_eq!(life.cars_at_hand().count(), 1);
     }
 }

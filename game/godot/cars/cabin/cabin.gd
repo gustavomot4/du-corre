@@ -1,7 +1,8 @@
 # The inside of the car, seen from the driver's seat: dials that work, a
 # steering wheel, levers, mirrors and wipers. The mesh is generator output
-# (art/cars/hatch-v3/cabin.cjs), outside git; without it there is simply no
-# inside view. Everything here only shows what DcCar reports.
+# (art/cars), outside git; without it there is simply no inside view. Everything
+# here only shows what DcCar reports. When the body becomes another car, so does
+# the inside.
 #
 # While the driver's eyes are the current camera the painted body is hidden,
 # because it is a closed shell. The mesh brings its own bonnet and mirrors.
@@ -12,6 +13,7 @@ signal occupied(inside: bool)
 ## The wipers start a stroke, up or down.
 signal wiped
 
+const Models := preload("res://cars/models.gd")
 const Look := preload("res://cars/cabin/cabin_kind.gd")
 const Trims := preload("res://cars/cabin/trims.gd")
 const Gauges := preload("res://cars/cabin/gauges.gd")
@@ -59,7 +61,7 @@ const SURFACES := {
 ## called `<node>_<style>`; a style without its own keeps the original.
 const SWAPS := {"steering": "SteeringWheel", "shifter": "GearLever", "seats": "Seats"}
 const GAUGES: PackedStringArray = ["tacho", "boost", "trio"]
-## The light the dashboard comes with, which the prints were drawn for.
+## The light of the dashboard that the prints were drawn for. A car may come with another.
 const FACTORY_LIGHT := Color("ff9e4d")
 ## How much of the street still comes in through each window film.
 const FILMS := {"light": 0.86, "dark": 0.68, "limo": 0.46, "mirror": 0.72, "rainbow": 0.78}
@@ -75,6 +77,8 @@ const GATE := Vector2(0.17, 0.2)
 const HANDBRAKE_UP := deg_to_rad(24.0)
 const NEEDLE_RATE := 14.0
 const LEVER_RATE := 11.0
+## Where the first car seats its driver.
+const FIRST_SEAT := Vector3(-0.36, 1.2, 0.27)
 
 const RIBBON_M := 0.11
 const RIBBON_DAMPING := 1.7
@@ -87,11 +91,8 @@ const WIPE_EVERY_S := Vector2(5.0, 1.9)
 ## Wetness from which water is falling and not only lying on the road.
 const RAIN_FROM := 0.6
 
-## Where to look for the mesh, in order: the game folder and the avenue copy.
-@export var model_paths: PackedStringArray = [
-	"res://../../generated/lab/hatch-cabin.glb",
-	"res://../../lab/hatch-cabin.glb",
-]
+## Other files to look for the mesh in, instead of the car's own.
+@export var model_paths := PackedStringArray()
 
 ## The driver's eyes, or null without the mesh.
 var eye: CockpitCamera
@@ -99,6 +100,10 @@ var eye: CockpitCamera
 var _car: Node3D
 var _body: Node3D
 var _model: Node3D
+## Which car this is the inside of.
+var _car_id := ""
+## What the mesh says about its windows and wipers.
+var _measures := {}
 var _surfaces: Array[ShaderMaterial] = []
 var _panes: Array[ShaderMaterial] = []
 var _mirrors: Array[ShaderMaterial] = []
@@ -139,10 +144,58 @@ func _ready() -> void:
 func prepare() -> bool:
 	if eye != null:
 		return true
-	_model = _load_model()
+	if not _build():
+		return false
+	eye = CockpitCamera.new()
+	eye.name = "CockpitCamera"
+	eye.position = _seat()
+	add_child(eye)
+	if _body != null and _body.has_signal("dressed"):
+		_body.connect("dressed", _on_dressed)
+	if _car.has_signal("damaged"):
+		_car.connect("damaged", _show_damage)
+	set_process(true)
+	return true
+
+
+func _seat() -> Vector3:
+	return (_model.get_node("DriverEye") as Node3D).position
+
+
+func _body_id() -> String:
+	return str(_body.get("car_id")) if _body != null and "car_id" in _body else Models.STOCK
+
+
+func _on_dressed() -> void:
+	if _body_id() == _car_id:
+		_fit()
+		return
+	# Another car: nothing in here is of any use to it, but whoever looks through the
+	# driver's eyes keeps them.
+	for part in get_children():
+		if part != eye:
+			remove_child(part)
+			part.queue_free()
+	for list: Array in [_surfaces, _panes, _mirrors, _wipers, _bonnet]:
+		list.clear()
+	for table: Dictionary in [_parts, _rests, _made, _factory]:
+		table.clear()
+	_backlight = -1.0
+	if _build():
+		eye.position = _seat()
+	else:
+		set_process(false)
+
+
+func _build() -> bool:
+	_car_id = _body_id()
+	var from := Models.paths(_car_id, "cabin") if model_paths.is_empty() else model_paths
+	_model = Models.bring(from, false)
 	if _model == null:
 		return false
 	add_child(_model)
+	var shell := _model.get_node_or_null("Cabin")
+	_measures = shell.get_meta(&"extras", {}) if shell != null else {}
 	_dress()
 	_fit_mirrors()
 	_fit_dials()
@@ -150,21 +203,12 @@ func prepare() -> bool:
 		_loosen(_model.get_node(part))
 	_gauges = Gauges.new(self, _car)
 	add_child(_gauges)
-	if _body != null and _body.has_signal("dressed"):
-		_body.connect("dressed", _fit)
 	_fit()
 	for side: String in ["WiperL", "WiperR"]:
 		var wiper := _model.get_node(side) as Node3D
 		_loosen(wiper)
 		_wipers.append(wiper)
-	eye = CockpitCamera.new()
-	eye.name = "CockpitCamera"
-	eye.position = (_model.get_node("DriverEye") as Node3D).position
-	add_child(eye)
-	set_process(true)
 	_show_damage(false)
-	if _car.has_signal("damaged"):
-		_car.connect("damaged", _show_damage)
 	return true
 
 
@@ -178,6 +222,12 @@ func visit(inside: bool) -> void:
 	if prepare():
 		_visited = inside
 		_set_inside(inside)
+
+
+## How far this car's driver sits from the one of the first car, whose cabin the views
+## of the garage were made for.
+func seat_offset() -> Vector3:
+	return _seat() - FIRST_SEAT if _model != null else Vector3.ZERO
 
 
 # Puts on what the car wears inside. The street car has no bonnet of its own in here,
@@ -206,7 +256,8 @@ func _fit() -> void:
 		_car.has_method("has_nitro") and bool(_car.call("has_nitro"))
 	)
 	_upholster(styles)
-	_light_with((look.get("tints", {}) as Dictionary).get("dash", FACTORY_LIGHT))
+	var own := Color(str(_measures.get("dash", "#" + FACTORY_LIGHT.to_html(false))))
+	_light_with((look.get("tints", {}) as Dictionary).get("dash", own))
 	for pane in _panes:
 		pane.set_shader_parameter("film", FILMS.get(styles.get("film", ""), 1.0))
 	_bring_bonnet()
@@ -280,19 +331,6 @@ func _show_damage(_crash: bool) -> void:
 		mirror.visible = report["lost"][side] == 0
 
 
-func _load_model() -> Node3D:
-	for path in model_paths:
-		var full := ProjectSettings.globalize_path(path)
-		if not FileAccess.file_exists(full):
-			continue
-		var document := GLTFDocument.new()
-		var state := GLTFState.new()
-		if document.append_from_file(full, state) == OK:
-			return document.generate_scene(state) as Node3D
-		push_warning("Cabin: could not read %s" % full)
-	return null
-
-
 func _dress() -> void:
 	for mesh: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		mesh.layers = LAYER
@@ -318,6 +356,7 @@ func _material(key: String, original: StandardMaterial3D) -> Material:
 	if WINDOWS.has(key):
 		material.shader = GLASS
 		material.set_shader_parameter("window", WINDOWS[key])
+		Models.tell(material, _measures)
 		_panes.append(material)
 	elif SURFACES.has(key):
 		_paint(material, SURFACES[key], original.albedo_color)
@@ -330,6 +369,8 @@ func _paint(material: ShaderMaterial, kind: Look.Kind, color: Color) -> void:
 	material.shader = SURFACE
 	material.set_shader_parameter("kind", kind)
 	material.set_shader_parameter("base", color)
+	Models.tell(material, _measures)
+	material.set_shader_parameter("cluster", (_model.get_node("Cluster") as Node3D).position)
 	_surfaces.append(material)
 
 
@@ -342,6 +383,7 @@ func _fit_mirrors() -> void:
 		var holder := _model.get_node(mirror) as Node3D
 		var material := ShaderMaterial.new()
 		material.shader = MIRROR
+		Models.tell(material, _measures)
 		material.set_shader_parameter("rear_view", _rear_view.get_texture())
 		material.set_shader_parameter("opening_tan", RearView.opening_tan())
 		material.set_shader_parameter("pivot", holder.position)

@@ -10,11 +10,11 @@ signal booked(sentence: Dictionary)
 
 const Vao := preload("res://shared/ui/vao.gd")
 const Texts := preload("res://police/police_texts.gd")
-const CarModel := preload("res://cars/car_model.gd")
 const PatrolUnit := preload("res://police/patrol_unit.gd")
 const PoliceHint := preload("res://police/police_hint.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
+const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const Cues := preload("res://career/cues.gd")
 const WantedBand := preload("res://police/wanted_band.gd")
 const ResultCard := preload("res://career/result_card.gd")
@@ -93,17 +93,14 @@ func _exit_tree() -> void:
 
 ## Once the map and the traffic are there.
 func open(world: Node3D, traffic: Node3D) -> void:
-	var model := CarModel.read_model(CarModel.MODEL_PATHS)
 	for i in UNITS + STRONG_UNITS:
 		var unit := PatrolUnit.new()
 		unit.name = "Unit%d" % (i + 1)
 		add_child(unit)
 		var strong := i >= UNITS
-		unit.build(world, strong, model)
+		unit.build(world, strong)
 		_units[unit.car] = unit
 		_police.call("enlist", unit.car, strong)
-	if model != null:
-		model.free()
 	_police.call("watch", world, traffic, _car)
 	_rehearsal = REHEARSAL
 
@@ -214,12 +211,15 @@ func _hand_ticket(level: int) -> void:
 		total += int(line["cents"])
 	var rows := _offences(lines)
 	var nights := 0
+	var next_car := ""
 	var life := _life()
 	if life == null:
 		rows.append([Texts.SUM, _money(total)])
 		_card.present(Texts.CAUGHT, Texts.CAUGHT_FREE_ABOUT, rows, Vao.DANGER)
 	else:
-		var sentence: Dictionary = life.call("be_caught", level, total, points)
+		var garage: RefCounted = PlayerGarage.shared().get("garage")
+		var sentence: Dictionary = life.call("be_caught", garage, level, total, points)
+		next_car = sentence["next_car"]
 		nights = sentence["nights"]
 		rows.append_array(_bill(sentence, life.call("status")))
 		var title := Texts.JAILED if nights > 0 else Texts.CAUGHT
@@ -234,7 +234,7 @@ func _hand_ticket(level: int) -> void:
 	_car.call("hold", false)
 	_police.call("dismiss")
 	if nights > 0:
-		_let_out(life)
+		_let_out(life, next_car)
 
 
 func _offences(lines: Array) -> Array:
@@ -273,6 +273,8 @@ func _bill(sentence: Dictionary, status: Dictionary) -> Array:
 
 func _what_came(sentence: Dictionary) -> String:
 	var nights: int = sentence["nights"]
+	if not str(sentence["next_car"]).is_empty():
+		return Texts.IMPOUNDED_ABOUT
 	if nights > 1:
 		return Texts.JAILED_LONG_ABOUT % nights
 	if nights > 0:
@@ -280,11 +282,15 @@ func _what_came(sentence: Dictionary) -> String:
 	return Texts.SEIZED_ABOUT if sentence["lost_job"] else Texts.CAUGHT_ABOUT
 
 
-# The nights go by behind the curtain, and the car is back where the day starts.
-func _let_out(life: RefCounted) -> void:
+# The nights go by behind the curtain, and the car is back where the day starts. If the
+# yard kept it, `next_car` is the one that starts the day.
+func _let_out(life: RefCounted, next_car: String) -> void:
 	var city := get_parent()
 	var status: Dictionary = life.call("status")
 	city.call("cover", "%s   %s" % [Texts.DAY % status["day"], status["clock"]])
+	if not next_car.is_empty():
+		(PlayerGarage.shared().get("garage") as RefCounted).call("drive", next_car)
+		PlayerGarage.shared().call("dress", _car)
 	city.call("set_sky", status["hour"], status["weather"])
 	city.call("restart")
 

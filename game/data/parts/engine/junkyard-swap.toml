@@ -7,6 +7,8 @@ mass_kg = 34.0
 mass_at = [0.0, 0.55, -1.35]
 
 [engine]
-torque = [[1000.0, 1.42], [2500.0, 1.42], [4500.0, 1.30], [6100.0, 1.12]]
+# Em carro que já tem motor grande, ganha pouco. Em carro 1.0, muda de vida.
+torque = [[1000.0, 1.16], [4500.0, 1.13], [6100.0, 1.04]]
+least_nm = [[1000.0, 139.0], [2000.0, 170.0], [3000.0, 184.0], [4200.0, 178.0], [5200.0, 159.0], [6100.0, 122.0]]
 redline_rpm = -300.0
 engine_brake_scale = 1.3

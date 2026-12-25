@@ -2,11 +2,13 @@
 # ag/references/carro.md, "Montagem V08") and drives its paint and lamps.
 # Sits on the car's `Body`. The mesh is generator output, outside git: without
 # it the placeholder boxes of the scene stay, so a fresh clone still drives.
+# `dress` can also bring another car: then everything here is put together again.
 extends Node3D
 
 ## Put on other parts or colours.
 signal dressed
 
+const Models := preload("res://cars/models.gd")
 const Finish := preload("res://cars/finish/car_finish.gd")
 const PartMeshes := preload("res://cars/part_meshes.gd")
 const KitMeshes := preload("res://cars/kit_meshes.gd")
@@ -17,40 +19,35 @@ const CONTACT_SHADER := preload("res://cars/finish/contact.gdshader")
 const CONTACT_SIZE := Vector2(3.1, 5.2)
 const WHEELS := ["WheelFL", "WheelFR", "WheelRL", "WheelRR"]
 # What another wheel replaces; the tyre and the brake disc stay.
-const WHEEL_FACE := ["rim_", "bolt_", "aroLiga_"]
-# Mouth of the pipe under the rear bumper, exZ in hatch.js.
-const PIPE := Vector3(-0.45, 0.248, 1.845)
+const WHEEL_FACE := ["rim_", "bolt_", "aroLiga_", "aroAco_"]
 const FACTORY_PIPE := ^"cromado_Pipe"
 const PLATE_TEXT := "DU CORRE"
-const PLATE_FRONT := Vector3(0.0, 0.35, -2.069)
-const PLATE_REAR := Vector3(0.0, 0.368, 1.877)
+## Where the plates and the mouth of the pipe are in a file that does not say it, as
+## the one of the Hatch 03 (exZ in hatch.js).
+const SPOTS := {
+	"PlateFront": Vector3(0.0, 0.35, -2.069),
+	"PlateRear": Vector3(0.0, 0.368, 1.877),
+	"Pipe": Vector3(-0.45, 0.248, 1.845),
+}
+## Bumpers that leave everything else at the front in place.
+const OPEN_FRONTS: PackedStringArray = ["", "lip", "bullbar"]
+const FACTORY_WING := "_Wing"
 const PLATE_COLOR := Color("ebf2fb")
 ## In the order of `lost` in DcCar.damage_report: mirrors, then the plates.
 const LOOSE_PARTS := 4
 const LOOSE_PLATES := 2
-## On a mesh, its versions for far away: DcBodywork writes them back with dents.
-const COARSE := &"coarse"
-## Never drawn simpler: the glass lies so close over a dark plate that the plate
-## would come through in patches.
-const ALWAYS_WHOLE: PackedStringArray = ["vidroEscuro"]
 ## What comes off lies around this long, s.
 const DEBRIS_LIFE_S := 45.0
 
-## Looked up in order: from game/godot, then from a project assembled in
-## generated/<name>/project (tools/avenue-drive).
-const MODEL_PATHS: PackedStringArray = [
-	"res://../../generated/lab/hatch-road.glb",
-	"res://../../lab/hatch-road.glb",
-]
-
-@export var model_paths := MODEL_PATHS
+## Which car it is, by the name of its sheet. Set it before the car enters the tree,
+## or let `dress` bring another.
+@export var car_id := Models.STOCK
+## Other files to look for the mesh in, instead of the car's own.
+@export var model_paths := PackedStringArray()
 @export var color := Color("df4225")
 ## Headlights and tail lamps.
 @export var running_lights := false
 
-## A model already read, to be copied: for many cars that share it. Set it before
-## the car enters the tree.
-var model: Node3D
 ## Water on the car, 0 to 1. Set it with set_weather().
 var wetness := 0.0
 ## The last `DcGarage.look()` it was dressed with.
@@ -73,6 +70,13 @@ var _fire: ExhaustFire
 ## A DcBodywork: draws the dents.
 var _bodywork: RefCounted
 var _plates: Array[Label3D] = []
+var _spots := SPOTS.duplicate()
+## What Models.measures says about this car.
+var _measures := Models.MEASURES
+## The shapes the scene gave the car, for a file that brings none.
+var _own_hulls := {}
+## A new bumper is over the plate.
+var _plate_covered := false
 var _lost := PackedInt32Array([0, 0, 0, 0])
 var _hurt := false
 var _drawing := false
@@ -81,13 +85,51 @@ var _crashed := false
 
 func _ready() -> void:
 	_car = get_parent() as Node3D
-	var fresh := (model.duplicate() if model != null else read_model(model_paths)) as Node3D
-	model = null
+	_build(_bring(car_id))
+
+
+func _bring(id: String) -> Node3D:
+	return Models.bring(Models.paths(id, "road") if model_paths.is_empty() else model_paths)
+
+
+func _build(fresh: Node3D) -> void:
 	if fresh != null:
 		if _is_whole(fresh):
 			_wear(fresh)
 		fresh.free()
 	set_process(_finish != null and _car.has_method("brake_light"))
+
+
+# Becomes another car, bare as it leaves the factory. One without a mesh changes nothing.
+func _become(id: String) -> void:
+	var fresh := _bring(id)
+	if fresh == null:
+		return
+	car_id = id
+	var layers := _layers() if _exhaust != null else 1
+	if _bodywork != null:
+		_car.disconnect("damaged", _on_damaged)
+	_bodywork = null
+	_finish = null
+	_plates.clear()
+	_plate_covered = false
+	_kit.clear()
+	_worn = {}
+	_rims = null
+	_lamp_state = []
+	_lost = PackedInt32Array([0, 0, 0, 0])
+	_build(fresh)
+	for holder: Node in [self] + WHEELS.map(_car.get_node_or_null):
+		if holder == null:
+			continue
+		for part: GeometryInstance3D in holder.find_children(
+			"*", "GeometryInstance3D", true, false
+		):
+			part.layers = layers
+	if _car.has_method("find_body_parts"):
+		_car.call("find_body_parts")
+	if _bodywork != null:
+		_on_damaged(false)
 
 
 func _process(_delta: float) -> void:
@@ -120,6 +162,9 @@ func set_weather(water: float, dirt: float) -> void:
 ## Shows the paint and the parts of a `DcGarage.look()`.
 func dress(fresh: Dictionary) -> void:
 	look = fresh
+	var id: String = look.get("car", car_id)
+	if id != car_id:
+		_become(id)
 	var tints: Dictionary = look.get("tints", {})
 	color = tints.get("body", color)
 	set_weather(wetness, _dirt)
@@ -128,14 +173,15 @@ func dress(fresh: Dictionary) -> void:
 	_finish.wear(look)
 	var styles: Dictionary = look.get("styles", {})
 	_set_wheels(styles.get("wheels", ""), tints.get("wheels"))
-	_exhaust.mesh = PartMeshes.exhaust(styles.get("exhaust", ""))
+	_exhaust.mesh = PartMeshes.exhaust(styles.get("exhaust", ""), _spots["Pipe"], _exit())
 	var pipe := get_node_or_null(FACTORY_PIPE) as Node3D
 	if pipe != null:
 		pipe.visible = _exhaust.mesh == null
 	for slot in KitMeshes.SLOTS:
 		_set_piece(slot, styles.get(slot, ""))
+	_uncover(styles)
 	if _fire != null and styles.get("exhaust", "") != worn("exhaust"):
-		_fire.leave_from(PartMeshes.mouths(styles.get("exhaust", "")))
+		_fire.leave_from(PartMeshes.mouths(styles.get("exhaust", ""), _spots["Pipe"], _exit()))
 	_neon.wear(styles.get("neon", ""), tints.get("neon", Color.WHITE))
 	beam = Finish.beam_of(look)
 	_worn = styles
@@ -193,9 +239,9 @@ func _show_damage() -> void:
 	_finish.break_glass(report["lamps_out"], report["cracks"])
 	for i in _plates.size():
 		var plate := _plates[i]
-		var rest: Vector3 = [PLATE_FRONT, PLATE_REAR][i]
+		var rest: Vector3 = [_spots["PlateFront"], _spots["PlateRear"]][i]
 		plate.position = rest + _car.call("damage_shift", rest)
-		plate.visible = lost[LOOSE_PLATES + i] == 0
+		plate.visible = lost[LOOSE_PLATES + i] == 0 and not (i == 0 and _plate_covered)
 
 
 # Leaves a piece of the car on the road.
@@ -232,7 +278,7 @@ func _set_piece(slot: String, style: String) -> void:
 		remove_child(old)
 		old.queue_free()
 	var pieces: Array[MeshInstance3D] = []
-	for mesh: ArrayMesh in KitMeshes.pieces(slot, style):
+	for mesh: ArrayMesh in KitMeshes.pieces(car_id, slot, style):
 		var piece := MeshInstance3D.new()
 		piece.name = "Kit%s%d" % [slot.capitalize(), pieces.size()]
 		piece.mesh = mesh
@@ -242,6 +288,27 @@ func _set_piece(slot: String, style: String) -> void:
 		pieces.append(piece)
 		adopt(piece)
 	_kit[slot] = pieces
+
+
+# What the car came with gives way to the parts that take its place.
+func _uncover(styles: Dictionary) -> void:
+	var closed: bool = styles.get("front", "") not in OPEN_FRONTS
+	var covered: Array = _measures["covered"]
+	_plate_covered = closed and "_PlateF" in covered
+	if not _plates.is_empty():
+		_plates[0].visible = not _plate_covered and _lost[LOOSE_PLATES] == 0
+	for part: Node in get_children():
+		if not part is MeshInstance3D:
+			continue
+		var ends := func(tail: String) -> bool: return part.name.contains(tail)
+		if part.name.contains(FACTORY_WING):
+			(part as Node3D).visible = str(styles.get("wing", "")).is_empty()
+		elif covered.any(ends):
+			(part as Node3D).visible = not closed
+
+
+func _exit() -> Vector3:
+	return Models.vector(_measures["exit"])
 
 
 # Those of the rest of the body: the garage and the player's car set their own.
@@ -255,6 +322,7 @@ func _set_wheels(style: String, painted: Variant) -> void:
 	_rims = painted
 	var mesh := PartMeshes.wheel(style)
 	var tyre := PartMeshes.tyre(style)
+	var fit := PartMeshes.fit(style, Models.vector(_measures["wheel"]))
 	for wheel: String in WHEELS:
 		var holder := _car.get_node_or_null(wheel)
 		if holder == null:
@@ -267,49 +335,14 @@ func _set_wheels(style: String, painted: Variant) -> void:
 				(part as Node3D).visible = tyre == null
 		var own := holder.get_node("PlayerWheel") as MeshInstance3D
 		own.mesh = mesh
+		own.scale = fit
 		if mesh != null:
 			own.set_surface_override_material(0, PartMeshes.rim_paint(style, painted))
 		var rubber := holder.get_node("PlayerTyre") as MeshInstance3D
 		rubber.mesh = tyre
+		rubber.scale = fit
 		if tyre != null:
 			rubber.set_surface_override_material(0, _finish.material("pneu"))
-
-
-## The mesh of the car as the generator wrote it, or null without one.
-static func read_model(paths: PackedStringArray) -> Node3D:
-	for path in paths:
-		var full := ProjectSettings.globalize_path(path)
-		if not FileAccess.file_exists(full):
-			continue
-		var document := GLTFDocument.new()
-		var state := GLTFState.new()
-		if document.append_from_file(full, state) != OK:
-			push_warning("CarModel: could not read %s" % full)
-			continue
-		var fresh := document.generate_scene(state) as Node3D
-		_simplify(fresh)
-		return fresh
-	return null
-
-
-# Gives each mesh versions with fewer triangles, which the engine picks by how big
-# it is on the screen. A car has 90,000 and in a chase there are ten.
-static func _simplify(fresh: Node3D) -> void:
-	for node: MeshInstance3D in fresh.find_children("*", "MeshInstance3D", true, false):
-		if node.mesh.get_surface_count() != 1 or node.name in ALWAYS_WHOLE:
-			continue
-		var arrays := node.mesh.surface_get_arrays(0)
-		var maker := ImporterMesh.new()
-		maker.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		maker.generate_lods(60.0, 25.0, [])
-		var coarse := {}
-		for step in maker.get_surface_lod_count(0):
-			coarse[maker.get_surface_lod_size(0, step)] = maker.get_surface_lod_indices(0, step)
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], coarse)
-		mesh.surface_set_material(0, node.mesh.surface_get_material(0))
-		mesh.set_meta(COARSE, coarse)
-		node.mesh = mesh
 
 
 func _is_whole(fresh: Node3D) -> bool:
@@ -326,6 +359,15 @@ func _has_parts(fresh: Node3D) -> bool:
 
 
 func _wear(fresh: Node3D) -> void:
+	_measures = Models.measures(fresh.get_node("Body"))
+	for spot: String in SPOTS:
+		var own := fresh.get_node_or_null(spot) as Node3D
+		_spots[spot] = own.position if own != null else SPOTS[spot]
+	_finish.fit(_measures)
+	_fit_hull()
+	var hood := _car.get_node_or_null("HoodCamera") as Node3D
+	if hood != null:
+		hood.position = Models.vector(_measures["hood"])
 	_replace_children(self, fresh.get_node("Body"))
 	for wheel: String in WHEELS:
 		var holder := _car.get_node_or_null(wheel)
@@ -339,15 +381,15 @@ func _wear(fresh: Node3D) -> void:
 				holder.add_child(other)
 	_exhaust = MeshInstance3D.new()
 	_exhaust.name = "PlayerExhaust"
-	_exhaust.position = PIPE
+	_exhaust.position = _spots["Pipe"]
 	add_child(_exhaust)
 	if _car.has_signal("popped"):
 		_fire = ExhaustFire.new(_car)
-		_fire.position = PIPE
-		_fire.leave_from(PartMeshes.mouths(""))
-	_add_plate(PLATE_FRONT, PI)
-	_add_plate(PLATE_REAR, 0.0)
-	set_weather(0.0, 0.0)
+		_fire.position = _spots["Pipe"]
+		_fire.leave_from(PartMeshes.mouths("", _spots["Pipe"], _exit()))
+	_add_plate(_spots["PlateFront"], PI)
+	_add_plate(_spots["PlateRear"], 0.0)
+	set_weather(wetness, _dirt)
 	_follow_damage()
 	# After the dents took over what is made of metal: they would wipe its material.
 	_add_contact_shadow()
@@ -355,10 +397,23 @@ func _wear(fresh: Node3D) -> void:
 		add_child(_fire)
 
 
+# The shapes that bump into things, as big as the body.
+func _fit_hull() -> void:
+	for pair: Array in [["Collision", "lower"], ["CollisionCabin", "cabin"]]:
+		var holder := _car.get_node_or_null(pair[0]) as CollisionShape3D
+		if holder == null:
+			continue
+		if not _own_hulls.has(pair[0]):
+			_own_hulls[pair[0]] = holder.shape
+		var own := Models.hull(car_id, pair[1], _measures)
+		holder.shape = own if own != null else _own_hulls[pair[0]]
+
+
 func _follow_damage() -> void:
 	if not _car.has_signal("damaged") or not ClassDB.class_exists("DcBodywork"):
 		return
 	_bodywork = ClassDB.instantiate("DcBodywork")
+	_bodywork.call("of_car", car_id)
 	for part in get_children():
 		# The calipers follow the wheels, and the plates' text moves by itself.
 		if part is MeshInstance3D and not part.name.begins_with("Caliper"):
@@ -382,11 +437,13 @@ func _add_contact_shadow() -> void:
 	quad.size = CONTACT_SIZE
 	quad.material = ShaderMaterial.new()
 	(quad.material as ShaderMaterial).shader = CONTACT_SHADER
+	Models.tell(quad.material, _measures["shadow"])
 	var shadow := MeshInstance3D.new()
 	shadow.name = "ContactShadow"
 	shadow.mesh = quad
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_neon = Neon.new()
+	_neon.fit(_measures["shadow"])
 	shadow.add_child(_neon)
 	add_child(shadow)
 

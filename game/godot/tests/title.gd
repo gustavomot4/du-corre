@@ -42,6 +42,7 @@ func _run() -> void:
 	await _frames(2)
 	_expect(title.get("_lists")["settings"].visible, "the settings should open")
 	title.call("_show", "main")
+	await _check_cars(title, car)
 
 	title.call("play")
 	await _frames(300)
@@ -65,6 +66,27 @@ func _run() -> void:
 	var off := Vector2(back.global_position.x - left.x, back.global_position.z - left.z).length()
 	_expect(off < 1.0, "the car came back %.1f m away" % off)
 	_finish()
+
+
+# A career starts with the choice of a car, and only of the ones to start with.
+func _check_cars(title: Node, car: Node) -> void:
+	var garage: RefCounted = PlayerGarage.shared().get("garage")
+	var first := str(garage.call("driving"))
+	var seen := {}
+	for _i in 4:
+		title.call("_step_car", 1)
+		await _frames(2)
+		seen[garage.call("driving")] = true
+		var look: Dictionary = car.get_node("Body").get("look")
+		_expect(look["car"] == garage.call("driving"), "the car on the street is another one")
+	if PlayerCareer.active() == null:
+		_expect(seen.size() == (garage.call("cars") as Array).size(), "not every car is free")
+	else:
+		_expect(seen.has("seta") and seen.has("hatch"), "the first cars are %s" % [seen.keys()])
+		_expect(not seen.has("gole"), "the dear car came for free")
+	while str(garage.call("driving")) != first:
+		title.call("_step_car", 1)
+	await _frames(2)
 
 
 func _until(scene: String) -> void:

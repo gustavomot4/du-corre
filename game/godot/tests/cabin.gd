@@ -1,7 +1,8 @@
 # Headless test of the inside of the car: the driver's view comes last in the
 # cycle, hides the painted body, and the wheel, needles, levers, mirrors and
 # wipers follow the car. Without the mesh (outside git) the view is not offered.
-# Generate it first: node art/cars/hatch-v3/road.cjs (repository root).
+# Every car in the game goes through it. Generate them first, in the repository root:
+# node art/cars/hatch-v3/road.cjs and node art/cars/coachwork/build.cjs.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/cabin.gd
 extends SceneTree
 
@@ -29,6 +30,14 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await _check_without_mesh()
+	for car: Dictionary in (PlayerGarage.shared().get("garage") as RefCounted).call("cars"):
+		await _check_car(car["id"])
+	_finish()
+
+
+func _check_car(id: String) -> void:
+	(PlayerGarage.shared().get("garage") as RefCounted).call("drive", id)
+	print("  ", id)
 	var track := _open_track([])
 	await _drive(0.3, 0.0, 0.0, 0.0)
 	if _cabin.get("eye") == null:
@@ -45,7 +54,6 @@ func _run() -> void:
 		AudioServer.get_bus_effect_count(AudioServer.get_bus_index(WORLD)) == 0,
 		"the sound stayed dull after the scene"
 	)
-	_finish()
 
 
 func _check_without_mesh() -> void:
@@ -157,7 +165,10 @@ func _open_track(cabin_paths: Array) -> Node:
 	if not cabin_paths.is_empty():
 		_cabin.set("model_paths", PackedStringArray(cabin_paths))
 	_camera = track.get_node("ChaseCamera") as Camera3D
+	var garage: RefCounted = PlayerGarage.shared().get("garage")
+	_car.get_node("Body").set("car_id", garage.call("driving"))
 	root.add_child(track)
+	_car.call("wear", garage)
 	return track
 
 

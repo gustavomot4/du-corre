@@ -10,7 +10,8 @@ use crate::figures::Figures;
 use crate::knob::Knob;
 use crate::paint::{Paint, Tint};
 use crate::part::{Part, Slot};
-use crate::setup::Setup;
+use crate::setup::{Fleet, Setup};
+use crate::showroom::CarModel;
 
 /// What shows and sounds, all parts together.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -23,17 +24,63 @@ pub struct CarLook {
 #[derive(Debug, Clone)]
 pub struct Garage {
     catalog: Catalog,
-    chassis: VehicleSpec,
-    setup: Setup,
+    models: Vec<CarModel>,
+    /// Every car in it is one of `models`.
+    fleet: Fleet,
 }
 
 impl Garage {
-    pub fn new(catalog: Catalog, chassis: VehicleSpec, car: &str) -> Self {
-        Self {
+    /// With one car, straight from the factory. `None` if there is no such car.
+    pub fn new(catalog: Catalog, models: Vec<CarModel>, car: &str) -> Option<Self> {
+        let first = models.iter().find(|m| m.id == car)?.stock();
+        Some(Self {
             catalog,
-            chassis,
-            setup: Setup::stock(car),
+            models,
+            fleet: Fleet {
+                car: first,
+                parked: Vec::new(),
+            },
+        })
+    }
+
+    /// Every car there is, in the order to show them.
+    pub fn models(&self) -> &[CarModel] {
+        &self.models
+    }
+
+    pub fn model(&self, car: &str) -> Option<&CarModel> {
+        self.models.iter().find(|m| m.id == car)
+    }
+
+    /// The car being driven and the parked ones.
+    pub fn fleet(&self) -> &Fleet {
+        &self.fleet
+    }
+
+    /// Parks this car and takes another one, as it was left or as it leaves the
+    /// factory. False, changing nothing, if there is no such car.
+    pub fn drive(&mut self, car: &str) -> bool {
+        if self.fleet.car.car == car {
+            return true;
         }
+        let Some(next) = self.setup_of(car) else {
+            return false;
+        };
+        let old = std::mem::replace(&mut self.fleet.car, next);
+        self.fleet.parked.retain(|setup| setup.car != car);
+        self.fleet.parked.push(old);
+        true
+    }
+
+    /// Gives a parked car away.
+    pub fn forget(&mut self, car: &str) {
+        self.fleet.parked.retain(|setup| setup.car != car);
+    }
+
+    /// How a car is, or would come.
+    pub fn setup_of(&self, car: &str) -> Option<Setup> {
+        let kept = self.fleet.all().find(|setup| setup.car == car).cloned();
+        kept.or_else(|| Some(self.model(car)?.stock()))
     }
 
     pub fn catalog(&self) -> &Catalog {
@@ -41,17 +88,33 @@ impl Garage {
     }
 
     pub fn setup(&self) -> &Setup {
-        &self.setup
+        &self.fleet.car
     }
 
-    /// Takes a saved setup. Parts the game no longer has go back to the
-    /// original, and their ids come back.
-    pub fn restore(&mut self, mut setup: Setup) -> Vec<String> {
+    /// Takes saved cars. Parts the game no longer has go back to the original,
+    /// cars it no longer has are gone, and the ids of both come back.
+    pub fn restore(&mut self, fleet: Fleet) -> Vec<String> {
+        let mut lost = Vec::new();
+        let mut cars = Vec::new();
+        for setup in std::iter::once(fleet.car).chain(fleet.parked) {
+            if self.model(&setup.car).is_some() {
+                cars.push(self.checked(setup, &mut lost));
+            } else {
+                lost.push(setup.car);
+            }
+        }
+        if !cars.is_empty() {
+            let car = cars.remove(0);
+            self.fleet = Fleet { car, parked: cars };
+        }
+        lost
+    }
+
+    fn checked(&self, mut setup: Setup, lost: &mut Vec<String>) -> Setup {
         let fits = |key: &String, id: &String| {
             let slot = self.catalog.get(id).and_then(Part::slot);
             slot.is_some_and(|s| s.key() == key)
         };
-        let mut lost = Vec::new();
         setup.parts.retain(|key, id| {
             let keep = fits(key, id);
             if !keep {
@@ -64,12 +127,11 @@ impl Garage {
             .tints
             .retain(|key, id| Tint::from_key(key).is_some_and(|t| t.find(id).is_some()));
         setup.tuning.retain(|key, _| Knob::from_key(key).is_some());
-        self.setup = setup;
-        lost
+        setup
     }
 
     pub fn installed(&self, slot: Slot) -> Option<&Part> {
-        self.catalog.get(self.setup.part(slot)?)
+        self.catalog.get(self.fleet.car.part(slot)?)
     }
 
     /// `None` puts the original back. Refuses, changing nothing, a part that
@@ -77,61 +139,67 @@ impl Garage {
     pub fn install(&mut self, slot: Slot, part: Option<&str>) -> Result<(), SpecError> {
         let next = self.with(slot, part)?;
         self.assemble(&next)?;
-        self.setup = next;
+        self.fleet.car = next;
         Ok(())
     }
 
     pub fn paint(&self) -> &'static Paint {
-        Paint::find(&self.setup.paint)
+        Paint::find(&self.fleet.car.paint)
     }
 
     pub fn tint(&self, tint: Tint) -> Option<&'static Paint> {
-        self.setup.tint(tint)
+        self.fleet.car.tint(tint)
     }
 
     pub fn set_tint(&mut self, tint: Tint, id: Option<&str>) {
-        self.setup.set_tint(tint, id);
+        self.fleet.car.set_tint(tint, id);
     }
 
     /// Whether the part on the car lets the player turn this.
     pub fn can_turn(&self, knob: Knob) -> bool {
-        self.turns(&self.setup, knob)
+        self.turns(&self.fleet.car, knob)
     }
 
     pub fn turn(&mut self, knob: Knob, step: i32) -> Result<(), SpecError> {
-        let mut next = self.setup.clone();
+        let mut next = self.fleet.car.clone();
         next.turn(knob, step);
         self.assemble(&next)?;
-        self.setup = next;
+        self.fleet.car = next;
         Ok(())
     }
 
     /// Everything back to where the parts came.
     pub fn untune(&mut self) {
-        self.setup.tuning.clear();
+        self.fleet.car.tuning.clear();
     }
 
     pub fn reading(&self, knob: Knob) -> Result<f32, SpecError> {
-        Ok(knob.reading(&self.spec()?, self.setup.step(knob)))
+        Ok(knob.reading(&self.spec()?, self.fleet.car.step(knob)))
     }
 
     pub fn damage(&self) -> &Damage {
-        &self.setup.damage
+        &self.fleet.car.damage
     }
 
     /// The car came back like this, or left the workshop like this.
     pub fn set_damage(&mut self, damage: Damage) {
-        self.setup.damage = damage;
+        self.fleet.car.damage = damage;
     }
 
     /// The car with everything that is on it.
     pub fn spec(&self) -> Result<VehicleSpec, SpecError> {
-        self.assemble(&self.setup)
+        self.assemble(&self.fleet.car)
     }
 
     /// The car if this part were on it.
     pub fn spec_with(&self, slot: Slot, part: Option<&str>) -> Result<VehicleSpec, SpecError> {
         self.assemble(&self.with(slot, part)?)
+    }
+
+    /// The car as `setup_of` tells it.
+    pub fn spec_of(&self, car: &str) -> Result<VehicleSpec, SpecError> {
+        let setup = self.setup_of(car);
+        self.assemble(&setup.ok_or_else(|| no_car(car))?)
     }
 
     pub fn figures(&self) -> Result<Figures, SpecError> {
@@ -144,16 +212,17 @@ impl Garage {
 
     /// What shows and sounds now.
     pub fn look(&self) -> CarLook {
-        self.look_with(&self.setup)
+        self.look_of(&self.fleet.car)
     }
 
     /// The looks if this part were on the car.
     pub fn look_if(&self, slot: Slot, part: Option<&str>) -> CarLook {
         self.with(slot, part)
-            .map_or_else(|_| self.look(), |setup| self.look_with(&setup))
+            .map_or_else(|_| self.look(), |setup| self.look_of(&setup))
     }
 
-    fn look_with(&self, setup: &Setup) -> CarLook {
+    /// The looks of any car, as `setup_of` tells it.
+    pub fn look_of(&self, setup: &Setup) -> CarLook {
         let mut out = CarLook::default();
         for (slot, part) in self.parts_of(setup) {
             out.styles.insert(slot, part.look.style.clone());
@@ -180,7 +249,7 @@ impl Garage {
                 )));
             }
         }
-        let mut next = self.setup.clone();
+        let mut next = self.fleet.car.clone();
         next.put(slot, part);
         Ok(next)
     }
@@ -192,7 +261,8 @@ impl Garage {
     }
 
     fn assemble(&self, setup: &Setup) -> Result<VehicleSpec, SpecError> {
-        let mut spec = self.chassis.clone();
+        let model = self.model(&setup.car);
+        let mut spec = model.ok_or_else(|| no_car(&setup.car))?.chassis.clone();
         for (_, part) in self.parts_of(setup) {
             part.install(&mut spec);
         }
@@ -207,17 +277,28 @@ impl Garage {
     }
 }
 
+fn no_car(car: &str) -> SpecError {
+    SpecError::Invalid(format!("there is no car called {car}"))
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
     use crate::part::Group;
 
-    const HATCH: &str = include_str!("../../../data/cars/hatch.toml");
-
     fn garage() -> Garage {
-        let chassis = VehicleSpec::from_toml(HATCH).unwrap();
-        Garage::new(Catalog::shipped().unwrap(), chassis, "hatch")
+        garage_with("hatch")
+    }
+
+    fn garage_with(car: &str) -> Garage {
+        let models = CarModel::shipped().unwrap();
+        Garage::new(Catalog::shipped().unwrap(), models, car).unwrap()
+    }
+
+    fn every_garage() -> impl Iterator<Item = Garage> {
+        let models = CarModel::shipped().unwrap();
+        models.into_iter().map(|model| garage_with(&model.id))
     }
 
     #[test]
@@ -231,9 +312,72 @@ mod tests {
     }
 
     #[test]
-    fn every_part_fits_the_car_and_can_be_felt() {
-        let garage = garage();
+    fn each_car_is_what_people_remember() {
+        let [seta, hatch, gole] =
+            ["seta", "hatch", "gole"].map(|car| garage_with(car).figures().unwrap());
+        // The one litre is the slowest, light on its feet; the GTI, the fastest.
+        assert!((62.0..78.0).contains(&seta.power_cv), "{seta:?}");
+        assert!((10.0..14.0).contains(&seta.sprint_s), "{seta:?}");
+        assert!((150.0..175.0).contains(&seta.top_kmh), "{seta:?}");
+        assert!((112.0..128.0).contains(&gole.power_cv), "{gole:?}");
+        assert!((6.0..8.5).contains(&gole.sprint_s), "{gole:?}");
+        assert!((178.0..200.0).contains(&gole.top_kmh), "{gole:?}");
+        let rating = [seta, hatch, gole].map(|f| f.rating());
+        assert!(rating.is_sorted_by(|a, b| a < b), "{rating:?}");
+        assert!(seta.mass_kg < hatch.mass_kg, "{seta:?}");
+    }
+
+    #[test]
+    fn a_bigger_engine_wakes_up_a_weak_car_the_most() {
+        let gain = |car: &str| {
+            let garage = garage_with(car);
+            let swap = Some("engine/junkyard-swap");
+            let [before, after] = [None, swap].map(|p| garage.figures_with(Slot::Engine, p));
+            after.unwrap().torque_nm / before.unwrap().torque_nm
+        };
+        let [seta, hatch, gole] = ["seta", "hatch", "gole"].map(gain);
+        assert!(seta > 1.8 && seta > hatch && hatch > gole && gole > 1.1);
+    }
+
+    #[test]
+    fn cars_wait_where_they_were_parked() {
+        let mut garage = garage();
+        garage.set_tint(Tint::Body, Some("ipe"));
+        assert!(garage.drive("gole") && !garage.drive("spaceship"));
+        assert_eq!(garage.setup().car, "gole");
+        assert_eq!(garage.paint(), garage.model("gole").unwrap().paint);
+        garage.set_tint(Tint::Body, Some("cone"));
+        assert!(garage.drive("hatch") && garage.drive("hatch"));
+        assert_eq!(garage.paint().id, "ipe");
+        assert_eq!(garage.setup_of("gole").unwrap().paint, "cone");
+        assert_ne!(
+            garage.spec_of("gole").unwrap().name,
+            garage.spec().unwrap().name
+        );
+
+        let text = toml::to_string(garage.fleet()).unwrap();
+        let mut other = garage_with("seta");
+        assert!(other.restore(Fleet::from_toml(&text).unwrap()).is_empty());
+        assert_eq!(other.fleet(), garage.fleet());
+        // A car that left the game takes nobody along.
+        let gone = text.replacen("\"hatch\"", "\"gone\"", 1);
+        assert_eq!(other.restore(Fleet::from_toml(&gone).unwrap()), ["gone"]);
+        assert_eq!(other.setup().car, "gole");
+
+        garage.forget("gole");
+        assert_eq!(garage.fleet().all().count(), 1);
+    }
+
+    #[test]
+    fn every_part_fits_every_car_and_can_be_felt() {
+        for garage in every_garage() {
+            feel_every_part(&garage);
+        }
+    }
+
+    fn feel_every_part(garage: &Garage) {
         let stock = garage.figures().unwrap();
+        let shift_time = garage.spec().unwrap().gearbox.shift_time_s;
         for &slot in Slot::ALL {
             let shelf = garage.catalog().of(slot);
             assert!(shelf.len() >= 2, "{slot:?} has nothing to choose from");
@@ -241,10 +385,10 @@ mod tests {
                 assert!(!part.about.is_empty(), "{}", part.id);
                 let spec = garage.spec_with(slot, Some(&part.id)).unwrap();
                 let f = Figures::of(&spec);
-                let sane = f.sprint_s < 20.0 && f.top_kmh < 320.0 && f.stop_m < 70.0;
+                let sane = f.sprint_s < 25.0 && f.top_kmh < 320.0 && f.stop_m < 70.0;
                 assert!(sane, "{}: {f:?}", part.id);
                 let changed = f != stock
-                    || spec.gearbox.shift_time_s != garage.chassis.gearbox.shift_time_s
+                    || spec.gearbox.shift_time_s != shift_time
                     || spec.lowering_m != 0.0
                     || spec.front.diff_lock > 0.0
                     || slot.group() != Group::Mechanics;
@@ -255,8 +399,13 @@ mod tests {
 
     #[test]
     fn any_mix_of_parts_still_drives() {
-        // One of each shelf at a time, then the last of every shelf together.
-        let mut garage = garage();
+        for mut garage in every_garage() {
+            drive_any_mix(&mut garage);
+        }
+    }
+
+    /// One of each shelf at a time, then the last of every shelf together.
+    fn drive_any_mix(garage: &mut Garage) {
         for turn in 0..6 {
             for &slot in Slot::ALL {
                 let shelf = garage.catalog().of(slot);
@@ -367,12 +516,9 @@ mod tests {
         garage.set_tint(Tint::Body, Some("ipe"));
         garage.set_tint(Tint::Neon, Some("motel"));
         garage.turn(Knob::Pressure, -2).unwrap();
-        let text = garage.setup().to_toml().unwrap();
-        let mut other = Garage {
-            setup: Setup::stock("hatch"),
-            ..garage.clone()
-        };
-        assert!(other.restore(Setup::from_toml(&text).unwrap()).is_empty());
+        let text = toml::to_string(garage.fleet()).unwrap();
+        let mut other = garage_with("hatch");
+        assert!(other.restore(Fleet::from_toml(&text).unwrap()).is_empty());
         assert_eq!(other.setup(), garage.setup());
 
         let mut old = garage.setup().clone();
@@ -380,6 +526,10 @@ mod tests {
         old.paint = "gone".to_owned();
         old.tints.insert("wheels".to_owned(), "gone".to_owned());
         old.tuning.insert("gone".to_owned(), 3);
+        let old = Fleet {
+            car: old,
+            parked: Vec::new(),
+        };
         assert_eq!(other.restore(old), ["engine/gone"]);
         assert_eq!(other.paint(), &Paint::ALL[0]);
         assert!(other.installed(Slot::Tires).is_some());
@@ -390,11 +540,11 @@ mod tests {
         // A file from before the turbo had a shelf of its own.
         let first = "version = 1\ncar = \"hatch\"\npaint = \"ipe\"\n\
                      [parts]\nengine = \"engine/backyard-turbo\"\ntires = \"tires/sport\"";
-        assert!(other.restore(Setup::from_toml(first).unwrap()).is_empty());
+        assert!(other.restore(Fleet::from_toml(first).unwrap()).is_empty());
         assert_eq!(other.installed(Slot::Turbo).unwrap().id, "turbo/backyard");
         assert!(other.installed(Slot::Engine).is_none());
 
-        assert!(Setup::from_toml("version = 99\ncar = \"hatch\"\npaint = \"ipe\"").is_err());
-        assert!(Setup::from_toml("nonsense").is_err());
+        assert!(Fleet::from_toml("version = 99\ncar = \"hatch\"\npaint = \"ipe\"").is_err());
+        assert!(Fleet::from_toml("nonsense").is_err());
     }
 }

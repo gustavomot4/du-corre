@@ -15,6 +15,8 @@ fn hatch() -> EngineVoice {
         redline_rpm: 6_400.0,
         cylinders: 4,
         character: 0.35,
+        depth: 0.0,
+        ticks: 1.0,
         seed: 3,
     }
 }
@@ -193,10 +195,14 @@ fn sounds_leave_headroom_and_carry_no_offset() {
 
 #[test]
 fn loudest_exhaust_still_leaves_headroom() {
-    for (cylinders, character) in [(3, 1.0), (4, 0.0), (4, 1.0), (8, 1.0)] {
+    let usual = [(3, 1.0, 0.0), (4, 0.0, 0.0), (4, 1.0, 0.0), (8, 1.0, 0.0)];
+    let extremes = [(4, 1.0, -1.0), (4, 1.0, 1.0), (6, 1.0, 1.0), (8, 0.0, 1.0)];
+    for (cylinders, character, depth) in usual.into_iter().chain(extremes) {
         let voice = EngineVoice {
             cylinders,
             character,
+            depth,
+            ticks: 3.0,
             ..hatch()
         };
         for layer in engine_layers(&voice) {
@@ -508,12 +514,27 @@ fn mix_survives_the_edges() {
 }
 
 #[test]
+fn a_big_engine_is_darker_than_a_small_one() {
+    let sound = |depth: f32| {
+        let layers = engine_layers(&EngineVoice { depth, ..hatch() });
+        let hz: f32 = layers.iter().map(|l| centroid(&l.on.samples)).sum();
+        hz / layers.len() as f32
+    };
+    let (small, usual, big) = (sound(-0.8), sound(0.0), sound(0.8));
+    println!("centroids: {small:.0}, {usual:.0} and {big:.0} Hz");
+    assert!(small > 1.12 * usual, "{small:.0} against {usual:.0} Hz");
+    assert!(big < 0.88 * usual, "{big:.0} against {usual:.0} Hz");
+}
+
+#[test]
 fn a_broken_car_sheet_still_makes_a_sound() {
     let voice = EngineVoice {
         idle_rpm: f32::NAN,
         redline_rpm: -5.0,
         cylinders: 0,
         character: f32::INFINITY,
+        depth: 0.0,
+        ticks: 1.0,
         seed: 0,
     };
     let layers = engine_layers(&voice);

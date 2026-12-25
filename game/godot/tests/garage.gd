@@ -63,11 +63,17 @@ func _check_looks() -> void:
 # Whether the car has something to show for the style of a part.
 func _is_drawn(slot: String, style: String) -> bool:
 	if slot in KitMeshes.SLOTS:
-		return not KitMeshes.is_there() or not KitMeshes.pieces(slot, style).is_empty()
+		for car: Dictionary in _garage.call("cars"):
+			var id: String = car["id"]
+			if KitMeshes.is_there(id) and KitMeshes.pieces(id, slot, style).is_empty():
+				return false
+		return true
 	if slot == "wheels":
 		return PartMeshes.wheel(style) != null
 	if slot == "exhaust":
-		return PartMeshes.exhaust(style) != null
+		return (
+			PartMeshes.exhaust(style, Vector3(-0.45, 0.25, 1.8), Vector3(-0.83, 0.15, 0.7)) != null
+		)
 	if slot == "wrap":
 		return Wraps.sheet(style) != null
 	var known := {
@@ -126,6 +132,7 @@ func _check_screen() -> void:
 	await _check_colors(screen, car)
 	await _check_knobs(screen)
 	await _check_cabin(screen, car)
+	await _check_cars(screen, car)
 	screen.queue_free()
 	await process_frame
 
@@ -190,6 +197,51 @@ func _check_cabin(screen: Node, car: Node) -> void:
 	await _frames(12)
 	_expect(not bool(screen.get_node("Camera").call("is_inside")), "the camera stayed inside")
 	_expect((car.get_node("Body") as Node3D).visible, "the body did not come back")
+
+
+# Looking at another car shows it without taking it, and each one keeps its parts.
+func _check_cars(screen: Node, car: Node) -> void:
+	var body := car.get_node("Body")
+	screen.call("open_tab", Guide.CARS)
+	var list: Node = screen.get("_list")
+	var cars: Array = _garage.call("cars")
+	_expect(list.get_child_count() == cars.size() + 1, "%d cars" % (list.get_child_count() - 1))
+	var other := cars.find_custom(func(one: Dictionary) -> bool: return one["id"] == "gole")
+	var weight := (car as RigidBody3D).mass
+	(list.get_child(other) as Button).grab_focus()
+	await _frames(12)
+	_expect(_garage.call("driving") == "hatch", "looking at a car should not take it")
+	_expect((body.get("look") as Dictionary)["car"] == "gole", "the other car did not show up")
+	_expect((car as RigidBody3D).mass > weight, "the other car weighs the same")
+	screen.call("open_tab", "body")
+	await _frames(12)
+	_expect(
+		(body.get("look") as Dictionary)["car"] == "hatch", "the player's car did not come back"
+	)
+	_expect(is_equal_approx((car as RigidBody3D).mass, weight), "it came back with another weight")
+	screen.call("open_tab", Guide.CARS)
+	(list.get_child(other) as Button).grab_focus()
+	(list.get_child(other) as Button).pressed.emit()
+	await _frames(12)
+	_expect(_garage.call("driving") == "gole", "the other car was not taken")
+	_expect(_garage.call("installed", "tires") == "", "it came with the tyres of the first one")
+	screen.call("open_page", "steering")
+	await _frames(12)
+	screen.call("open_tab", Guide.CARS)
+	(
+		(
+			list.get_child(
+				cars.find_custom(func(one: Dictionary) -> bool: return one["id"] == "hatch")
+			)
+			as Button
+		)
+		. pressed
+		. emit()
+	)
+	await _frames(12)
+	_expect(
+		_garage.call("installed", "tires") == "tires/semi-slick", "the first car lost its tyres"
+	)
 
 
 func _check_file() -> void:

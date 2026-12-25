@@ -126,8 +126,10 @@ jobs:
 
       # The car body is generator output, outside git (Node ships with every
       # runner). Without it the game falls back to placeholder boxes.
-      - name: Generate the Hatch 03 road mesh
-        run: node ../art/cars/hatch-v3/road.cjs
+      - name: Generate the car meshes
+        run: |
+          node ../art/cars/hatch-v3/road.cjs
+          node ../art/cars/coachwork/build.cjs
 
       - name: Smoke test
         run: |

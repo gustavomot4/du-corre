@@ -2,11 +2,13 @@
 # show each one. Parts and colours have their own words in game/data/parts and dc-tuning.
 extends RefCounted
 
+const CARS := "cars"
 const PAINT := "paint"
 const TUNE := "tune"
 const REPAIR := "repair"
-## The pages, in the order of the tabs. The first four come from DcGarage.groups().
+## The pages, in the order of the tabs. The ones of the parts come from DcGarage.groups().
 const TABS := {
+	CARS: "CARROS",
 	"mechanics": "MECÂNICA",
 	"body": "VISUAL",
 	PAINT: "PINTURA",
@@ -48,7 +50,7 @@ const SLOTS := {
 	"gauges": "RELÓGIOS",
 }
 const STOCK_ABOUT := {
-	"engine": "O 1.6 como saiu da fábrica.",
+	"engine": "O motor como saiu da fábrica.",
 	"turbo": "Aspirado. Respira pelo nariz, igual todo mundo.",
 	"nitro": "Sem garrafa. O porta-malas agradece.",
 	"ecu": "Programa de fábrica, feito pra passar na vistoria.",
@@ -65,9 +67,9 @@ const STOCK_ABOUT := {
 	"skirts": "Sem saia. Perna de fora.",
 	"flares": "Para-lama de fábrica, rente à lata.",
 	"hood": "Capô liso, sem segredo.",
-	"wing": "O defletor que veio de fábrica.",
+	"wing": "Do jeito que a fábrica deixou.",
 	"roof": "Teto na cor do carro.",
-	"wheels": "Liga leve de seis raios, de fábrica.",
+	"wheels": "As que vieram da fábrica. Rodam, e só.",
 	"headlights": "Farol de fábrica. Clareia o que dá.",
 	"taillights": "Lanterna de fábrica, vermelha e âmbar.",
 	"film": "Vidro limpo. Todo mundo vê quem tá dirigindo.",
@@ -76,7 +78,7 @@ const STOCK_ABOUT := {
 	"wrap": "Lata limpa, sem adesivo.",
 	"steering": "Volante de fábrica, grosso e honesto.",
 	"shifter": "Bolinha preta, gasta no lugar certo.",
-	"seats": "Tecido xadrez, o clássico da época.",
+	"seats": "O tecido da fábrica, gasto no lugar de sempre.",
 	"trim": "Cinza de fábrica. Não suja e não anima.",
 	"gauges": "Só o painel que veio.",
 }
@@ -87,7 +89,7 @@ const TINTS := {
 	"wheels": [PAINT, "COR DAS RODAS", "No metal, como saiu da caixa."],
 	"calipers": [PAINT, "COR DAS PINÇAS", "Pinça crua. Ninguém repara."],
 	"neon": ["body", "COR DO NEON", "Branco de posto."],
-	"dash": ["cabin", "LUZ DO PAINEL", "Âmbar, como veio."],
+	"dash": ["cabin", "LUZ DO PAINEL", "Como veio de fábrica."],
 }
 ## The slot that must have something on before its colour matters.
 const TINT_NEEDS := {"second": "wrap", "neon": "neon"}
@@ -118,6 +120,15 @@ const LOCKED_ABOUT := "A peça que está no carro não regula. ENTER abre %s."
 const UNTUNE := "VOLTAR TUDO"
 const UNTUNE_ABOUT := "Cada regulagem volta pra onde a peça veio."
 const LEAVE := "BORA"
+
+## How the player stands with each car.
+const DRIVING := "NA MÃO"
+const YOURS := "SEU"
+const SWAP := "TROCA DE GRAÇA"
+const IN_YARD := "PÁTIO: %s"
+const SWAP_ABOUT := "Escolhe com qual começar. Depois do primeiro corre, carro custa."
+const YARD_ABOUT := "Tá no pátio, tomando sol. Paga e ele volta."
+const MADE_IN := "%s, %d"
 
 ## The two jobs of the workshop, by DcGarage.repair's names, and what they say
 ## about the car from this much harm up.
@@ -193,6 +204,7 @@ const SHOTS := {
 	"tint:wheels": [Vector3(-0.4, 0.42, -0.7), 244.0, 5.0, 3.6],
 	"tint:calipers": [Vector3(-0.7, 0.34, -1.24), 252.0, 5.0, 1.9],
 	"tint:neon": [Vector3(0, 0.4, 0.0), 230.0, 12.0, 5.8],
+	CARS: [Vector3(0, 0.62, 0.0), 218.0, 6.0, 6.2],
 	TUNE: [Vector3(0, 0.55, 0.0), 246.0, 4.0, 5.8],
 	REPAIR: [Vector3(0, 0.6, -0.5), 214.0, 8.0, 5.2],
 }

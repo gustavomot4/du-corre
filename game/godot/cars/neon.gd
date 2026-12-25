@@ -2,6 +2,7 @@
 # contact shadow, and one lamp for the sills and the wheels.
 extends MeshInstance3D
 
+const Models := preload("res://cars/models.gd")
 const SHADER := preload("res://cars/finish/neon.gdshader")
 ## In the order of neon.gdshader. The first is none.
 const STYLES: PackedStringArray = ["", "under", "pulse", "wheels"]
@@ -49,6 +50,11 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	var beat := pow(0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.0026), 1.6)
 	_lamp.light_energy = LAMP_ENERGY * (0.22 + 0.95 * beat)
+
+
+## `shadow` of Models.measures: how big the car over it is.
+func fit(shadow: Dictionary) -> void:
+	Models.tell(_material, shadow)
 
 
 func wear(style: String, color: Color) -> void:

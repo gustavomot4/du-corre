@@ -213,6 +213,8 @@ func _check_race() -> void:
 	_expect(_car.global_position.distance_to(opponent.global_position) < 6.0, "no grid")
 	var way: PackedVector3Array = race["way"]
 	_car.call("race_route", way, 0.45, 1.0)
+	# Slow enough to lose to the first rival, who drives the weakest car.
+	_car.call("limit_route_speed", 0.0, _car.call("route_length"), 55.0)
 	var off := 0.0
 	var clock := 0.0
 	for _i in int(RACE_S * 120.0):

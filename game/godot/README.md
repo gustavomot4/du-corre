@@ -32,6 +32,7 @@ A carroceria é a malha de pista do Hatch 03 (D-044), montada na carga por [car_
 
 ```powershell
 node art/cars/hatch-v3/road.cjs
+node art/cars/coachwork/build.cjs
 ```
 
 Sem ela, o carro abre com uma carroceria provisória de caixas e dirige igual, sem a vista de dentro. Os nós `Body`, `WheelFL`, `WheelFR`, `WheelRL`, `WheelRR` e `HoodCamera` são o contrato com a ponte e com a bancada V08.

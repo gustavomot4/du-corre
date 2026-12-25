@@ -1,16 +1,18 @@
 //! `DcGarage`: the garage screen's view model. It turns `dc_tuning::Garage`
 //! into dictionaries and a signal; every rule lives over there.
 
+use std::sync::OnceLock;
+
 use dc_tuning::{
-    CarLook, Catalog, Figures, Garage, Group, Knob, Paint, Part, Setup, Slot, Tint, dyno,
-    gear_speeds,
+    CarLook, CarModel, Catalog, Figures, Fleet, Garage, Group, Knob, Paint, Part, Setup, Slot,
+    Tint, dyno, gear_speeds,
 };
 use dc_vehicle::{Damage, SpecError, VehicleSpec};
 use godot::prelude::*;
 
-use crate::car::{DEFAULT_SPEC, DcCar};
+use crate::car::DcCar;
 
-/// The only car so far, by the name of its sheet.
+/// The car of a player who never chose one.
 const CAR: &str = "hatch";
 /// Points of a dynamometer curve.
 const DYNO_POINTS: usize = 64;
@@ -36,10 +38,17 @@ fn open() -> Option<Garage> {
     let catalog = Catalog::shipped()
         .inspect_err(|error| godot_error!("DcGarage: {error}"))
         .ok()?;
-    let chassis = VehicleSpec::from_toml(DEFAULT_SPEC)
-        .inspect_err(|error| godot_error!("DcGarage: {error}"))
-        .ok()?;
-    Some(Garage::new(catalog, chassis, CAR))
+    Garage::new(catalog, models().to_vec(), CAR)
+}
+
+/// The cars that ship with the game, read once.
+pub fn models() -> &'static [CarModel] {
+    static MODELS: OnceLock<Vec<CarModel>> = OnceLock::new();
+    MODELS.get_or_init(|| {
+        CarModel::shipped()
+            .inspect_err(|error| godot_error!("DcGarage: {error}"))
+            .unwrap_or_default()
+    })
 }
 
 #[godot_api]
@@ -47,6 +56,80 @@ impl DcGarage {
     /// Something on the car is different now.
     #[signal]
     fn changed();
+
+    /// Every car there is, in the order to show them: `{id, brand, name, year, about,
+    /// price, starter}`.
+    #[func]
+    fn cars(&self) -> Array<VarDictionary> {
+        let describe = |car: &CarModel| {
+            vdict! {
+                "id" => car.id.as_str(),
+                "brand" => car.brand.as_str(),
+                "name" => car.name.as_str(),
+                "year" => i64::from(car.year),
+                "about" => car.about.as_str(),
+                "price" => i64::from(car.price),
+                "starter" => car.starter,
+            }
+        };
+        let models = self.garage.as_ref().map(Garage::models);
+        models.unwrap_or_default().iter().map(describe).collect()
+    }
+
+    /// Id of the car the garage is about.
+    #[func]
+    pub fn driving(&self) -> GString {
+        let setup = self.setup();
+        setup.map_or_else(GString::new, |s| GString::from(s.car.as_str()))
+    }
+
+    /// Parks this car and takes another one, as it was left there.
+    #[func]
+    fn drive(&mut self, car: GString) -> bool {
+        let there = self
+            .garage
+            .as_mut()
+            .is_some_and(|garage| garage.drive(&car.to_string()));
+        if there {
+            self.signals().changed().emit();
+        } else {
+            godot_error!("DcGarage: there is no car called {car}");
+        }
+        there
+    }
+
+    /// Gives a parked car away.
+    #[func]
+    fn forget(&mut self, car: GString) {
+        if let Some(garage) = self.garage.as_mut() {
+            garage.forget(&car.to_string());
+            self.signals().changed().emit();
+        }
+    }
+
+    /// `figures` of any car, as it is parked or as it comes.
+    #[func]
+    fn figures_of(&self, car: GString) -> VarDictionary {
+        let car = car.to_string();
+        let figures = |g: &Garage| Ok(Figures::of(&g.spec_of(&car)?));
+        self.garage
+            .as_ref()
+            .and_then(|g| report(figures(g)))
+            .unwrap_or_default()
+    }
+
+    /// `look` of any car, as it is parked or as it comes.
+    #[func]
+    fn look_of(&self, car: GString) -> VarDictionary {
+        let car = car.to_string();
+        let garage = self.garage.as_ref();
+        garage
+            .and_then(|g| {
+                let setup = g.setup_of(&car)?;
+                Some(dress(&g.look_of(&setup), g.spec_of(&car).ok(), &setup))
+            })
+            .unwrap_or_default()
+    }
 
     /// Keys of the places for parts, in the order to show them.
     #[func]
@@ -343,7 +426,7 @@ impl DcGarage {
     /// Everything on the car as text, for the save file.
     #[func]
     fn saved(&self) -> GString {
-        let text = self.garage.as_ref().map(|g| g.setup().to_toml());
+        let text = self.garage.as_ref().map(|g| g.fleet().to_toml());
         match text {
             Some(Ok(text)) => GString::from(text.as_str()),
             Some(Err(error)) => {
@@ -358,9 +441,9 @@ impl DcGarage {
     /// be read.
     #[func]
     fn restore(&mut self, text: GString) -> bool {
-        match Setup::from_toml(&text.to_string()) {
-            Ok(setup) => {
-                self.put_on(setup);
+        match Fleet::from_toml(&text.to_string()) {
+            Ok(fleet) => {
+                self.take_back(fleet);
                 true
             }
             Err(error) => {
@@ -380,13 +463,22 @@ impl DcGarage {
         Some(self.garage.as_ref()?.setup())
     }
 
-    /// Puts a whole saved car on, as `restore` does with its text.
-    pub fn put_on(&mut self, setup: Setup) {
+    /// Every car in here, for a save file.
+    pub fn fleet(&self) -> Option<&Fleet> {
+        Some(self.garage.as_ref()?.fleet())
+    }
+
+    pub fn model(&self, car: &str) -> Option<&CarModel> {
+        self.garage.as_ref()?.model(car)
+    }
+
+    /// Puts saved cars in here, as `restore` does with their text.
+    pub fn take_back(&mut self, fleet: Fleet) {
         let Some(garage) = self.garage.as_mut() else {
             return;
         };
-        for id in garage.restore(setup) {
-            godot_warn!("DcGarage: {id} no longer exists; the original part is back");
+        for id in garage.restore(fleet) {
+            godot_warn!("DcGarage: {id} no longer exists; it was left out");
         }
         self.signals().changed().emit();
     }
@@ -407,6 +499,15 @@ impl DcGarage {
     pub fn car(&self) -> Option<(VehicleSpec, f32)> {
         let garage = self.garage.as_ref()?;
         Some((garage.spec().ok()?, garage.look().exhaust_noise))
+    }
+
+    /// The sheet of any of the cars, as `setup_of` tells it, how loud it is and what
+    /// it went through.
+    pub fn car_of(&self, car: &str) -> Option<(VehicleSpec, f32, Damage)> {
+        let garage = self.garage.as_ref()?;
+        let setup = garage.setup_of(car)?;
+        let noise = garage.look_of(&setup).exhaust_noise;
+        Some((garage.spec_of(car).ok()?, noise, setup.damage))
     }
 
     /// The car sheet as if this part were on it.
@@ -488,6 +589,7 @@ fn dress(look: &CarLook, spec: Option<VehicleSpec>, setup: &Setup) -> VarDiction
         }
     }
     vdict! {
+        "car" => setup.car.as_str(),
         "styles" => &styles,
         "tints" => &tints,
         "exhaust_noise" => look.exhaust_noise,

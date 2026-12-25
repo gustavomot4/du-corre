@@ -64,6 +64,7 @@ func _ready() -> void:
 		var mode := func() -> String:
 			return MODES[GameSettings.shared().call("value", GameSettings.MODE)]
 		main.add_choice("MODO", mode, _step_mode)
+	main.add_choice("CARRO", _car_name, _step_car)
 	if _spots.size() > 1:
 		main.add_choice(
 			"SAIR DE", func() -> String: return _spots[_spot]["name"].to_upper(), _step_spot
@@ -187,6 +188,31 @@ func _step_mode(direction: int) -> void:
 	PlayerGarage.shared().call("dress", _car)
 	_stage.get_node("Career").call("enter")
 	_panel.queue_redraw()
+
+
+func _car_name() -> String:
+	var garage: RefCounted = PlayerGarage.shared().get("garage")
+	for car: Dictionary in garage.call("cars"):
+		if car["id"] == str(garage.call("driving")):
+			return (car["name"] as String).to_upper()
+	return ""
+
+
+# Goes through the cars the player may take out now. Before the first job of a career
+# that is any of the ones to start with.
+func _step_car(direction: int) -> void:
+	var garage: RefCounted = PlayerGarage.shared().get("garage")
+	var driven := str(garage.call("driving"))
+	var at_hand := PackedStringArray()
+	for car: Dictionary in garage.call("cars"):
+		var stand := PlayerCareer.stand_with(garage, car["id"])
+		var free: bool = stand["swap"] or (stand["owned"] and int(stand["yard_cents"]) == 0)
+		if car["id"] == driven or free:
+			at_hand.append(car["id"])
+	var next := at_hand[posmod(at_hand.find(driven) + direction, at_hand.size())]
+	if next != driven and PlayerCareer.take_car(garage, next) == 0:
+		PlayerGarage.shared().call("dress", _car)
+		_panel.queue_redraw()
 
 
 func _step_spot(direction: int) -> void:

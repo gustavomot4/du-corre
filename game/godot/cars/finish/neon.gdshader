@@ -7,6 +7,11 @@ uniform int style;
 uniform vec4 color : source_color;
 uniform float power;
 
+// As in contact.gdshader. The tubes go a little further out than the shadow.
+uniform vec2 tyres = vec2(.732, 1.245);
+uniform vec2 body = vec2(.49, 1.43);
+uniform float middle = -.095;
+
 const vec2 SIZE = vec2(4.4, 6.8);
 // How much nearer to the eye it counts as, m: a road that is not flat would cut the
 // glow in a straight line. Little by the tyres, so it does not climb on them.
@@ -32,13 +37,13 @@ void vertex() {
 
 void fragment() {
 	vec2 p = (UV - .5) * SIZE;
-	vec2 corner = abs(p) - vec2(.735, 1.245);
+	vec2 corner = abs(p) - tyres;
 	float glow;
 	if (style == 3) {
 		glow = 1.15 * exp(-3.1 * length(corner * vec2(.85, 1.)));
 	} else {
 		// Distance to the rounded rectangle the tubes make.
-		vec2 q = abs(p - vec2(0., -.05)) - vec2(.5, 1.5);
+		vec2 q = abs(p - vec2(0., middle + .045)) - body - vec2(.01, .07);
 		float away = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .2;
 		glow = away > 0. ? exp(-2.5 * away) : mix(.4, 1., exp(5. * away));
 	}

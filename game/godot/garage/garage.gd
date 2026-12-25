@@ -1,4 +1,4 @@
-# The garage: pick a part, a colour or a regulation and see it on the car, next to what
+# The garage: pick a car, a part, a colour or a regulation and see it, next to what
 # it changes. The view model is DcGarage (Rust): this screen only shows it and sends back
 # what the player picks.
 extends Node3D
@@ -15,6 +15,7 @@ const Guide := preload("res://garage/garage_guide.gd")
 const Card := preload("res://garage/garage_card.gd")
 const ColorChart := preload("res://garage/color_chart.gd")
 const Tabs := preload("res://garage/garage_tabs.gd")
+const Models := preload("res://cars/models.gd")
 
 ## Before the name of what takes a colour, in the name of its page.
 const TINT := "tint:"
@@ -48,6 +49,8 @@ var _tried := false
 var _rev := 0.0
 var _shot := ""
 var _cutting := false
+## The car on the page of cars that is in sight; empty for the one being driven.
+var _looking_at := ""
 var _panel: Control
 var _plate: Control
 var _card := Card.new()
@@ -76,8 +79,12 @@ func _ready() -> void:
 	# The probe draws the room without the car, so the paint reflects the room.
 	for part: Node in _car.find_children("*", "GeometryInstance3D", true, false):
 		(part as GeometryInstance3D).layers = 2
+	for model: Dictionary in _garage.call("cars"):
+		Models.warm(model["id"])
 	_build_screen()
 	_camera.call("set_covered", COVERED)
+	if _is_choosing():
+		_tab = Guide.CARS
 	# A battered car goes straight to the workshop.
 	if _harm("mechanical") + _harm("bodywork") > BATTERED:
 		_tab = Guide.REPAIR
@@ -180,6 +187,8 @@ func open_page(page: String) -> void:
 		_fill_chart(page.trim_prefix(TINT))
 	elif not page.is_empty():
 		_fill_shelf(page)
+	elif _tab == Guide.CARS:
+		_fill_cars()
 	elif _tab == Guide.TUNE:
 		_fill_knobs()
 	elif _tab == Guide.REPAIR:
@@ -226,6 +235,87 @@ func _title_of(page: String) -> String:
 	if page.begins_with(TINT):
 		return Guide.TINTS[page.trim_prefix(TINT)][1]
 	return Guide.SLOTS[page]
+
+
+# A career that did not start yet: the first car is still to be picked.
+func _is_choosing() -> bool:
+	if _life == null:
+		return false
+	var others := func(model: Dictionary) -> bool:
+		return PlayerCareer.stand_with(_garage, model["id"])["swap"]
+	return (_garage.call("cars") as Array).any(others)
+
+
+func _fill_cars() -> void:
+	var here := 0
+	for model: Dictionary in _garage.call("cars"):
+		var id: String = model["id"]
+		var title := (model["name"] as String).to_upper()
+		var row := _list.add_entry(title, _note_of_car.bind(id), _take_car.bind(model))
+		row.focus_entered.connect(_show_car.bind(model))
+		if id == str(_garage.call("driving")):
+			here = row.get_index()
+	_list.add_action(Guide.LEAVE, leave).focus_entered.connect(_show_car.bind({}))
+	_list.focus_row(here)
+
+
+func _note_of_car(id: String) -> String:
+	if str(_garage.call("driving")) == id:
+		return Guide.DRIVING
+	var stand := PlayerCareer.stand_with(_garage, id)
+	if int(stand["yard_cents"]) > 0:
+		return Guide.IN_YARD % _life.call("money", stand["yard_cents"])
+	if stand["owned"]:
+		return Guide.YOURS
+	return Guide.SWAP if stand["swap"] else str(_life.call("money", stand["cents"]))
+
+
+# The car itself comes through the dark, in _cut: nobody sees it being put together.
+func _show_car(model: Dictionary) -> void:
+	var driven := str(_garage.call("driving"))
+	_looking_at = model.get("id", driven)
+	_tried = _tried or _looking_at != driven
+	_card.then = _garage.call("figures_of", _looking_at)
+	_aim(Guide.CARS)
+	if model.is_empty():
+		_say("", "")
+		return
+	var stand := PlayerCareer.stand_with(_garage, _looking_at)
+	var about: String = model["about"]
+	if int(stand["yard_cents"]) > 0:
+		about = Guide.YARD_ABOUT
+	elif _is_choosing():
+		about += "\n" + Guide.SWAP_ABOUT
+	_say(Guide.MADE_IN % [model["brand"], model["year"]], about)
+
+
+func _take_car(model: Dictionary) -> void:
+	var id: String = model["id"]
+	if id == str(_garage.call("driving")) or not _pays(PlayerCareer.take_car(_garage, id)):
+		return
+	_card.now = _garage.call("figures")
+	_show_car(model)
+	_list.refresh()
+	_tabs.show_tab(_tab, _alarms())
+
+
+# Whether the car in the room is not the one to be seen.
+func _is_another() -> bool:
+	return not _looking_at.is_empty() and str(_shown_look().get("car", "")) != _looking_at
+
+
+func _shown_look() -> Dictionary:
+	var body := _car.get_node("Body")
+	return body.get("look") if "look" in body else {}
+
+
+func _bring_car() -> void:
+	if _looking_at == str(_garage.call("driving")):
+		_store.call("dress", _car)
+	else:
+		_car.call("try_car", _garage, _looking_at)
+		_dress(_garage.call("look_of", _looking_at))
+	_car.call("park")
 
 
 func _fill_shelf(slot: String) -> void:
@@ -510,6 +600,10 @@ func _put_back() -> void:
 	if not _tried:
 		return
 	_tried = false
+	_looking_at = str(_garage.call("driving"))
+	if _is_another():
+		# Whatever the page aims at next cuts to the player's car.
+		return
 	_store.call("dress", _car)
 	_car.call("park")
 	_dress(_garage.call("look"))
@@ -526,14 +620,14 @@ func _aim(page: String) -> void:
 	_shot = page
 	($Workshop as Node).call("dim", Guide.LIT.get(page, 1.0))
 	_car.get_node("Body").set("running_lights", Guide.LIT.has(page))
-	if Guide.INSIDE.has(page) == bool(_camera.call("is_inside")):
+	if Guide.INSIDE.has(page) == bool(_camera.call("is_inside")) and not _is_another():
 		_point()
 	elif not _cutting:
 		_cut()
 
 
-# In and out of the car through the dark. The first time in, the cabin is still to be
-# put together, and that is hidden here too.
+# In and out of the car, or to another one, through the dark. The first time in, the
+# cabin is still to be put together, and that is hidden here too.
 func _cut() -> void:
 	_cutting = true
 	_shade.color.a = 1.0
@@ -542,6 +636,8 @@ func _cut() -> void:
 	_cutting = false
 	if not is_inside_tree():
 		return
+	if _is_another():
+		_bring_car()
 	_point()
 	create_tween().tween_property(_shade, "color:a", 0.0, FADE_S).set_ease(Tween.EASE_IN)
 
@@ -553,8 +649,11 @@ func _point() -> void:
 		cabin.call("visit", inside)
 	if inside:
 		var seat: Array = Guide.INSIDE[_shot]
-		# Springs lift and drop the car, and the head goes with it.
+		# Springs lift and drop the car, and the head goes with it. Each car seats its
+		# driver somewhere else.
 		var car := (_car as Node3D).global_transform
+		if cabin != null and cabin.has_method("seat_offset"):
+			car = car.translated_local(cabin.call("seat_offset"))
 		_camera.call("look_inside", car * (seat[0] as Vector3), car * (seat[1] as Vector3))
 		return
 	var shot: Array = Guide.SHOTS.get(_shot, Guide.SHOTS[""])
@@ -605,6 +704,8 @@ func _hint() -> String:
 	var back := "VOLTAR"
 	if _tab == Guide.REPAIR:
 		verb = "CONSERTAR"
+	elif _tab == Guide.CARS:
+		verb = "PEGAR"
 	elif _slot.is_empty():
 		verb = "ABRIR"
 	if _slot.is_empty():

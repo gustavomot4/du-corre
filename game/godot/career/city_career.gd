@@ -381,7 +381,7 @@ func _line_up() -> void:
 	_car.collision_layer = Rival.CARS_LAYER
 	_rival = Rival.new()
 	add_child(_rival)
-	_rival.setup(race, _world, _city.get("night"), _city.call("wetness"), _city.call("grip"))
+	_rival.setup(race, _car, _world, _city.get("night"), _city.call("wetness"), _city.call("grip"))
 	_rival.car.global_transform = (race["rival_grid"] as Transform3D).translated(
 		Vector3.UP * (LIFT_M - 0.5)
 	)

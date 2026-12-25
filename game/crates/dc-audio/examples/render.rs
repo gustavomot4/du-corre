@@ -24,6 +24,8 @@ fn main() -> io::Result<()> {
         redline_rpm: 6_400.0,
         cylinders: 4,
         character: 0.35,
+        depth: 0.0,
+        ticks: 1.0,
         seed: 3,
     };
     let layers = dc_audio::engine_layers(&voice);

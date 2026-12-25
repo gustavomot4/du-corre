@@ -26,7 +26,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
-use crate::blow::{MOST_CONTACTS_LYING, blows};
+use crate::blow::{MOST_CONTACTS, blows};
 use crate::car::DcCar;
 use crate::crowd::Crowd;
 
@@ -777,7 +777,7 @@ impl DcTraffic {
             body.set_collision_layer(0);
             body.set_collision_mask(0);
             body.set_physics_material_override(&rubber);
-            body.set_max_contacts_reported(MOST_CONTACTS_LYING);
+            body.set_max_contacts_reported(MOST_CONTACTS);
             body.set_physics_interpolation_mode(PhysicsInterpolationMode::ON);
             body.set_position(Vector3::new(0.0, -500.0, 0.0));
             let shape = CollisionShape3D::new_alloc();

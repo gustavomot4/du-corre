@@ -161,6 +161,9 @@ pub struct Part {
 pub struct EngineChange {
     /// [rpm, share of the torque] pairs; straight lines between them.
     pub torque: Vec<[f32; 2]>,
+    /// [rpm, N·m] pairs of an engine out of another car: with it no car pulls less
+    /// than this, however weak the one it had was.
+    pub least_nm: Vec<[f32; 2]>,
     pub idle_rpm: f32,
     pub redline_rpm: f32,
     pub engine_brake_scale: f32,
@@ -234,6 +237,7 @@ impl Default for EngineChange {
     fn default() -> Self {
         Self {
             torque: Vec::new(),
+            least_nm: Vec::new(),
             idle_rpm: 0.0,
             redline_rpm: 0.0,
             engine_brake_scale: 1.0,
@@ -349,14 +353,19 @@ impl Part {
         if !e.torque.is_empty() {
             // The part may bend the curve between two points of the original.
             let mut rpms: Vec<f32> = spec.engine.torque_curve.iter().map(|p| p[0]).collect();
-            rpms.extend(e.torque.iter().map(|p| p[0]));
+            rpms.extend(e.torque.iter().chain(&e.least_nm).map(|p| p[0]));
             rpms.sort_by(f32::total_cmp);
             rpms.dedup_by(|a, b| (*a - *b).abs() < 1.0);
             spec.engine.torque_curve = rpms
                 .into_iter()
                 .map(|rpm| {
                     let torque = along(&spec.engine.torque_curve, rpm);
-                    [rpm, torque * along(&e.torque, rpm)]
+                    let least = if e.least_nm.is_empty() {
+                        0.0
+                    } else {
+                        along(&e.least_nm, rpm)
+                    };
+                    [rpm, (torque * along(&e.torque, rpm)).max(least)]
                 })
                 .collect();
         }
