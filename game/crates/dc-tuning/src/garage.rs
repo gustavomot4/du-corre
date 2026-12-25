@@ -313,16 +313,20 @@ mod tests {
 
     #[test]
     fn each_car_is_what_people_remember() {
-        let [seta, hatch, gole] =
-            ["seta", "hatch", "gole"].map(|car| garage_with(car).figures().unwrap());
+        let [seta, hatch, saideira, gole] = ["seta", "hatch", "saideira", "gole"]
+            .map(|car| garage_with(car).figures().unwrap());
         // The one litre is the slowest, light on its feet; the GTI, the fastest.
         assert!((62.0..78.0).contains(&seta.power_cv), "{seta:?}");
         assert!((10.0..14.0).contains(&seta.sprint_s), "{seta:?}");
         assert!((150.0..175.0).contains(&seta.top_kmh), "{seta:?}");
+        // The empty pickup: the engine of a family car and nothing over the rear axle.
+        assert!((82.0..96.0).contains(&saideira.power_cv), "{saideira:?}");
+        assert!((9.0..12.5).contains(&saideira.sprint_s), "{saideira:?}");
+        assert!((155.0..175.0).contains(&saideira.top_kmh), "{saideira:?}");
         assert!((112.0..128.0).contains(&gole.power_cv), "{gole:?}");
         assert!((6.0..8.5).contains(&gole.sprint_s), "{gole:?}");
         assert!((178.0..200.0).contains(&gole.top_kmh), "{gole:?}");
-        let rating = [seta, hatch, gole].map(|f| f.rating());
+        let rating = [seta, saideira, hatch, gole].map(|f| f.rating());
         assert!(rating.is_sorted_by(|a, b| a < b), "{rating:?}");
         assert!(seta.mass_kg < hatch.mass_kg, "{seta:?}");
     }

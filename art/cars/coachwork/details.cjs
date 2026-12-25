@@ -17,6 +17,13 @@ const PALETTE = {
   saia: { color: "#8d9095", metalness: .6, roughness: .38 },
   refletor: { color: "#8d1118", metalness: .1, roughness: .2 },
   aluminio: { color: "#aeb4ba", metalness: .9, roughness: .3 },
+  plastico: { color: "#6f747d", metalness: 0, roughness: .52 },
+  // Por dentro da caçamba: a tinta do carro, sem o adesivo do lado.
+  cacamba: { color: "#a3141c", metalness: .3, roughness: .4 },
+  madeira: { color: "#a8692f", metalness: 0, roughness: .5 },
+  tintaSol: { color: "#f3b51f", metalness: 0, roughness: .3 },
+  tintaTarde: { color: "#ee7a1c", metalness: 0, roughness: .3 },
+  tintaNoite: { color: "#dc3a26", metalness: 0, roughness: .3 },
 }
 
 // Medidas que a física também usa: saem da ficha do jogo, para não haver duas.
@@ -42,6 +49,7 @@ class Car {
       WheelRL: [-wheels.rear.x, wheels.rear.r, wheels.rear.z], WheelRR: [wheels.rear.x, wheels.rear.r, wheels.rear.z],
     }
     this.points = {}
+    this.leans = {}
     this.extras = {}
   }
   mesh(name, group = "Body") {
@@ -65,14 +73,15 @@ class Car {
   // `wide` é a meia largura da lata, sem os espelhos. `rim` é o raio do furo do pneu
   // e `tyre`, a largura dele. `hood` é a câmera do capô e `exit`, a saída de escape
   // pela lateral. `surface` e `optics` vão direto para os shaders.
-  // `covered` são as peças que um para-choque novo tapa, pelo fim do nome.
-  tell({ wide, rim, tyre, hood, exit, covered = [], surface, optics }) {
+  // `covered` são as peças que um para-choque novo tapa, pelo fim do nome. `cab` é
+  // onde a cabine acaba, na picape: dali para trás não há nada em cima para bater.
+  tell({ wide, rim, tyre, hood, exit, covered = [], cab = Infinity, surface, optics }) {
     const { front, rear } = this.wheels, [low, high] = this.extent(2)
     Object.assign(this.extras, {
       surface: { axles: [front.z, rear.z], post: [0, 0, 0, 0], raised_wires: false, ...surface }, optics,
       shadow: { tyres: [(front.x + rear.x) / 2, (rear.z - front.z) / 2], body: [wide - .33, (high - low) / 2 - .53], middle: (low + high) / 2 },
       wheel: [front.r, rim, 2 * seat(tyre)], hood, exit, covered,
-      hull: { lower: this.hull(wide, .30, .97), cabin: this.hull(wide, .90, this.roof()) },
+      hull: { lower: this.hull(wide, .30, .97), cabin: this.hull(wide, .90, this.roof(), cab) },
     })
   }
   points_of(accept) {
@@ -98,8 +107,8 @@ class Car {
   }
   // Os pontos mais afastados da lata em cada direção, entre duas alturas: a caixa em
   // que o carro bate. Na ponta ela sobe um pouco, para não raspar na guia.
-  hull(wide, low, high) {
-    const near = this.points_of((x, y, z) => Math.abs(x) <= wide && y >= low + (Math.abs(z) > 1.6 ? .04 : 0) && y <= high)
+  hull(wide, low, high, until = Infinity) {
+    const near = this.points_of((x, y, z) => Math.abs(x) <= wide && z <= until && y >= low + (Math.abs(z) > 1.6 ? .04 : 0) && y <= high)
     const picked = new Map()
     for (const rise of [-.6, -.15, .15, .7, 2]) for (let i = 0; i < 16; i++) {
       const a = (i + .5) / 16 * Math.PI, way = [Math.sin(a), rise, Math.cos(a)]
@@ -133,7 +142,10 @@ class Car {
       }
       groups.push({ name, translation: at, children, ...(name === "Body" ? { extras: this.extras } : {}) })
     }
-    for (const [name, at] of Object.entries(this.points)) groups.push({ name, translation: at })
+    for (const [name, at] of Object.entries(this.points)) {
+      const half = (this.leans[name] ?? 0) / 2
+      groups.push({ name, translation: at, ...(half ? { rotation: [Math.sin(half), 0, 0, Math.cos(half)] } : {}) })
+    }
     fs.mkdirSync(folder, { recursive: true })
     const glb = toGLB({ parts, groups, materials: PALETTE })
     const file = path.join(folder, `${this.id}-road.glb`)
@@ -149,8 +161,9 @@ const LAMPS = { lanterna: "Taillight", lanternaBranca: "ReverseLight", brake: "B
 /* ---------- por trás da chapa ---------- */
 // Casca escura um pouco para dentro, para a fresta entre dois painéis ter fundo.
 // `open` são as voltas dos faróis, `{ from, outline }`: ali quem faz o fundo é o
-// próprio farol, e a casca passaria na frente do refletor.
-function lining(car, skin, { from, to, floor, inset = .02, wells, open = [] }) {
+// próprio farol, e a casca passaria na frente do refletor. `gone` diz onde não há
+// casca nenhuma, como na caçamba.
+function lining(car, skin, { from, to, floor, inset = .02, wells, open = [], gone = () => false }) {
   const mesh = car.mesh("preto"), slices = span(56, from, to), around = 40
   const rows = slices.map(z => range(around + 1, j => {
     // Do meio de baixo, pelo lado direito, até o meio de cima.
@@ -161,7 +174,7 @@ function lining(car, skin, { from, to, floor, inset = .02, wells, open = [] }) {
     const n = skin.normal(p), q = sub(p, scale(n, inset))
     return { p: [Math.max(q[0], 0), Math.max(q[1], floor), q[2]], n }
   }))
-  const cut = ([x, y, z]) => wells.some(w => Math.hypot(z - w.z, y - w.y) < w.r + .012 && x > w.deep - .02)
+  const cut = ([x, y, z]) => gone([x, y, z]) || wells.some(w => Math.hypot(z - w.z, y - w.y) < w.r + .012 && x > w.deep - .02)
   const lamps = open.map(({ from, outline }) => ({ flat: eye(from).flat, ring: outline.map(eye(from).flat) }))
   const between = (p, q, t) => add(p, scale(sub(q, p), t)), steps = span(5, 0, 1)
   const shows = ([a, b, c, d]) => lamps.some(({ flat, ring }) => steps.some(s => steps.some(t =>
@@ -335,7 +348,8 @@ function wiper(car, skin, lay, { from, to, pivot, high = .012 }) {
 }
 // Peças com `_Plate`, `_Guard`, `_Fog` e `_Wing` no nome saem quando a oficina
 // põe outra no lugar.
-// Placa com a moldura; `end` é -1 na frente e 1 atrás.
+// Placa com a moldura; `end` é -1 na frente e 1 atrás, e `tilt` positivo joga a
+// beirada de cima para dentro do carro. O texto, que é do jogo, inclina junto.
 function plate(car, name, { at, size: [w, h] = [.4, .13], tilt = 0, end }) {
   const c = Math.cos(tilt), s = Math.sin(tilt)
   const place = lift => ([x, y, z]) => {
@@ -346,6 +360,7 @@ function plate(car, name, { at, size: [w, h] = [.4, .13], tilt = 0, end }) {
   car.put(`preto_${tag}`, roundedBox([w + .024, h + .02, .012], .004).place(place(.004)))
   car.put(`placa_${tag}`, roundedBox([w, h, .004], .0015, 1).place(place(.010)))
   car.points[name] = place(.0125)([0, 0, 0])
+  car.leans[name] = -tilt * end
 }
 // Retrovisor: casca arredondada com o espelho virado para trás.
 function mirror(car, { at, size: [a, b, c], root, material = "preto", square = 2.6 }) {

@@ -6,6 +6,7 @@ Carros novos do jogo, um arquivo por carro, desenhados com a mesma biblioteca. A
 |---|---|---|
 | `seta` | Rolê Seta 1.0 | Celta 1.0 duas portas, o de 2000 a 2006 |
 | `gole` | Folga Gole GTI | Gol quadrado GTI, 1989 |
+| `saideira` | Folga Saideira Verão | Saveiro Summer 1.8, 1995 |
 | `corca` | Rolê Corça Maxi 1.4, que no código e nos jogos salvos se chama `hatch` (D-110) | Corsa Hatch Maxx 1.4, com a frente de 2008 a 2012 |
 
 ## Gerar
@@ -27,6 +28,7 @@ Cada carro grava três malhas em `generated/lab/`: `<carro>-road.glb` por fora, 
 | `weave.cjs` | Malha de triângulos dentro de um contorno, com vincos |
 | `details.cjs` | Rodas, faróis, limpadores, emblemas, placas e a gravação do arquivo |
 | `interior.cjs` | O que todo interior tem: forros, bancos, portas, painel, volante e os dados dos vidros |
+| `folga.cjs` | O que o Gole e a Saideira dividem: perfil do lado, cabine, para-brisa e emblema |
 | `<carro>.cjs` | O carro por fora |
 | `<carro>-cabin.cjs` | O interior dele |
 | `<carro>-kit.cjs` | As medidas para as [peças da oficina](../hatch-v3/kit.cjs) |
@@ -67,6 +69,19 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 - Fotos no Wikimedia Commons: "1989 Volkswagen Gol GTi, Autostadt (ZeitHaus)", "Volkswagen Gol 1.8 GTS 1990" e "Volkswagen Gol GTS 1.8 (1993)".
 - Painel, volante e bancos: matérias de [Car.blog.br](https://www.car.blog.br) sobre o GTI, de 1990 e 2014.
 
+### Folga Saideira Verão
+
+| | Medida | De onde |
+|---|---|---|
+| Frente, portas e perfil | os do Gole, com faróis mais finos | mesma família do carro de verdade |
+| Bitolas | 1,350 e 1,370 m | ficha |
+| Motor e peso | 1.8 AP de 88 cv, 990 kg | ficha e estimativa |
+| Caçamba, santantônio, ripas e pintura da série | | medidos nas fotos |
+
+- Fichas: [Saveiro GL e CL 1.8 1995](https://www.fichacompleta.com.br/en/carros/comparativo/saveiro-gl-1-8-1995-vs-saveiro-cl-1-8-1995) e [GL 1.8 1993](https://www.fichacompleta.com.br/en/carros/volkswagen/saveiro-gl-1-8-1993).
+- História e série Summer: [Autoentusiastas](https://autoentusiastas.com.br/2026/06/historia-da-vw-saveiro-a-primeira-fase-quadrada/), [Car.blog.br](https://www.car.blog.br/2007/04/saveiro-summer-1995-marcou-epoca-como.html) e [AutoPapo](https://autopapo.com.br/noticia/versoes-especiais-volkswagen-saveiro/).
+- Fotos: Classic Car (classiccarbr.com.br), março de 2023, e Saveiro de 1990 e 1995 no Wikimedia Commons.
+
 ### Rolê Corça Maxi
 
 | | Medida | De onde |
@@ -89,4 +104,4 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 
 ## Conferir
 
-O gerador para com erro se uma linha de painel cruzar com ela mesma ou com um recorte. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta, 165 mil no Gole e 178 mil no Corça. O jogo troca por versões mais simples quando o carro está longe.
+O gerador para com erro se uma linha de painel cruzar com ela mesma ou com um recorte. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta, 165 mil no Gole, 178 mil no Corça e 179 mil na Saideira. O jogo troca por versões mais simples quando o carro está longe.

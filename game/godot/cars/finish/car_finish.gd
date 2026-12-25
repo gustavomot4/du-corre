@@ -12,8 +12,18 @@ const OPTICS := preload("res://cars/finish/auto_optics.gdshader")
 const Models := preload("res://cars/models.gd")
 const Wraps := preload("res://cars/finish/wraps.gd")
 const FINISHES := {
-	"pintura": 0, "vidroEscuro": 1, "vidro": 1, "trim": 2, "pneu": 3, "carbono": 4, "tela": 5
+	"pintura": 0,
+	"cacamba": 0,
+	"vidroEscuro": 1,
+	"vidro": 1,
+	"trim": 2,
+	"pneu": 3,
+	"carbono": 4,
+	"tela": 5
 }
+## Painted like the body. The bed of a pickup has its own key because a wrap, which is
+## laid from the side, would come out on its inner walls too.
+const PAINTED: PackedStringArray = ["pintura", "cacamba"]
 const LAMPS := {
 	"lanterna": 0,
 	"brake": 1,
@@ -101,8 +111,9 @@ func wear(look: Dictionary) -> void:
 	var tints: Dictionary = look.get("tints", {})
 	var design: String = styles.get("wrap", "")
 	var sheet := Wraps.sheet(design) if not design.is_empty() else null
-	_tell("pintura", "coat", _place(COATS, styles, "finish"))
-	_tell("pintura", "second_color", tints.get("second", Color.WHITE))
+	for key in PAINTED:
+		_tell(key, "coat", _place(COATS, styles, "finish"))
+		_tell(key, "second_color", tints.get("second", Color.WHITE))
 	_tell("pintura", "wrapped", sheet != null)
 	_tell("pintura", "wrap", sheet)
 	_tell("pintura", "number_at", Wraps.number_of(design, Models.vector(_surface.get("sheet"))))

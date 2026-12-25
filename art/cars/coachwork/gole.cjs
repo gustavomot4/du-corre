@@ -6,8 +6,10 @@ const path = require("node:path")
 const { clamp, smooth, lerp, add, sub, scale, unit, range, span, Soup, roundedBox, lathe, tube } = require("../hatch-v3/shapes.cjs")
 const { Skin, Mesh, curve, folded, rounded, welded, view, around, dense, flow, corners, rails, arc, flipped, sweep } = require("./skin.cjs")
 const { inside, apart } = require("./weave.cjs")
-const { Car, sheet, lining, well, wheels, stamped, emblem, ring, seat, tyre, brake, barrel, nested, bowl, wiper, plate, mirror } = require("./details.cjs")
+const { Car, sheet, lining, well, wheels, stamped, ring, seat, tyre, brake, barrel, nested, bowl, wiper, plate, mirror } = require("./details.cjs")
+const folga = require("./folga.cjs")
 
+const { LETTER, badge, profile, lean, chamfer, lip, cabinSide, screen } = folga
 const WHEELS = sheet("gole")
 const AXLES = [WHEELS.front, WHEELS.rear], HUB = WHEELS.front.r
 const ARCH = .34, STRIP = .518, SILL = .303
@@ -17,10 +19,6 @@ const ARCH = .34, STRIP = .518, SILL = .303
 const mark = folded([[-1.9, .717], [-.77, .747], [.43, .757], [1.85, .815]], .05)
 const shoulder = folded([[-1.9, .786], [-.77, .882], [.43, .928], [1.85, .980]], .05)
 const plan = curve([[-1.9, .757], [-1.7, .772], [-1.45, .788], [-1.2, .797], [-.9, .803], [1.1, .803], [1.4, .792], [1.62, .774], [1.85, .752]])
-const profile = folded([[.15, -.075], [.235, -.056], [.30, -.030], [.408, -.004], [.424, 0], [1.4, 0]], .008)
-const lean = folded([[-.6, 0], [0, 0], [.6, .174]], .009)
-const chamfer = folded([[-.6, 0], [0, 0], [.6, .54]], .009)
-const lip = folded([[-.4, 0], [0, 0], [.072, .019], [.4, .019]], .006)
 const flank = (y, z) => {
   let x = plan(z) + profile(y) - lean(y - mark(z)) - chamfer(y - shoulder(z))
   for (const w of AXLES) if (Math.abs(z - w.z) < .45) x += lip(.417 - Math.hypot(z - w.z, y - HUB)) * smooth((y - .2) / .1)
@@ -46,8 +44,6 @@ const dish = (x, y) => {
 }
 
 const ridge = curve([[-.6, 1.2], [-.33, 1.325], [-.244, 1.348], [-.1, 1.362], [.046, 1.369], [.39, 1.374], [.838, 1.359], [1.076, 1.340], [1.3, 1.31]])
-const cabinSide = (y, z) => .703 - .43 * (y - .968) - .014 * smooth((z - 1.1) / .7) + .006 * Math.sin(Math.PI * clamp((y - .95) / .4))
-const screen = (x, y) => -.815 + (y - .96) * 1.479 + lerp(.078, .026, clamp((y - .96) / .37)) * (x / .65) ** 2 - .010 * Math.sin(Math.PI * clamp((y - .96) / .37))
 
 const body = (x, y, z) => {
   const stand = rounded(x - flank(y, z), y - top(x, z), .014)
@@ -87,7 +83,6 @@ const onNose = (path, step = .014) => skin.drape(nose, ahead(dense(path, step)))
 const onTail = (path, step = .014) => skin.drape(tail, behind(dense(path, step)))
 // Linha na altura `y` que dobra a esquina: de `a` a `b`, cada um um [x, z] perto da chapa.
 const across = (look, y, a, b) => dense([a, b].map(([x, z]) => [look.flat([x, y, z])[0], y]), .012).map(q => skin.at(look, q))
-const onScreen = path => skin.drape("screen", dense(path, .014).map(([x, y]) => [x, y, screen(x, y)]))
 const onHatch = path => skin.drape("hatch", behind(dense(path, .014)))
 const rev = path => [...path].reverse()
 const loop = path => [...path, ...rev(flipped(path))].filter((p, i, all) => {
@@ -108,19 +103,11 @@ const eyeFoot = across(nose, EYE.low, [.8, EYE.edge], [0, -1.9])
 const cheek = eyeFoot.findIndex(p => p[0] <= .702 && p[2] < -1.8)
 const hoodSeam = above([[eyeTop[eyeTop.length - 1][0], eyeTop[eyeTop.length - 1][2]], [.668, -1.80], [.690, -.850]])
 const hoodRear = above(flow([[.690, -.850], [.5, -.873], [.25, -.892], [0, -.898]]))
-const glassSide = onScreen([[.648, .972], [.527, 1.318]])
-const glassTop = onScreen(flow([[.527, 1.318], [.4, 1.330], [.2, 1.338], [0, 1.340]]))
-const glassFoot = onScreen([[0, .972], [.648, .972]])
+const beltY = z => shoulder(z) + .017
+const { onScreen, glassSide, glassTop, glassFoot, shieldPane, shutHigh, shutLow, postHigh, postLow, waist: belt, frame: FRAME, doorFrame, doorGlass, vent, handle } = folga.lines(skin, { belt: beltY, strip: STRIP, sill: SILL })
 const hinge = glassSide[0]
 const cowlEnd = above([[.690, -.850], [hinge[0] + .003, hinge[2]]])
 
-const beltY = z => shoulder(z) + .017
-const shutTop = [-.768, beltY(-.768)], postTop = [.430, beltY(.430)]
-const shutHigh = side(flow([shutTop, [-.780, .75], [-.781, .62], [-.777, STRIP]]))
-const shutLow = side(flow([[-.777, STRIP], [-.770, .42], [-.757, SILL]]))
-const postHigh = side(flow([postTop, [.434, .75], [.433, .62], [.429, STRIP]]))
-const postLow = side(flow([[.429, STRIP], [.422, .42], [.406, SILL]]))
-const belt = side(span(60, shutTop[0], postTop[0]).map(z => [z, beltY(z)]))
 const strip = (a, b, y = STRIP) => side([[a, y], [b, y]])
 const [f, r] = [WHEELS.front.z, WHEELS.rear.z]
 
@@ -139,7 +126,7 @@ const LOW = .545
 
 /* ---------- vincos ---------- */
 const lineOf = (of, offsets, from, to) => skin.trace("side", rails(span(50, from, to).map(z => [z, of(z)]), offsets, .03), 1)
-const creases = [...lineOf(mark, [-.010, -.003, .003, .010], -1.78, 1.76), ...lineOf(shoulder, [-.010, -.003, .003, .008], -1.80, 1.72)]
+const creases = [...lineOf(mark, [-.010, -.003, .003, .010], -1.78, 1.76), ...lineOf(shoulder, [-.024, -.010, -.003, .003, .008], -1.80, 1.72)]
 const flares = AXLES.map(w => skin.trace("side", rails(arc(w.z, HUB, .417, -4, 184, 60), [-.006, 0, .006], .02), 1))
 const lips = AXLES.map(w => skin.trace("side", rails(arc(w.z, HUB, .349, -4, 184, 60), [-.004, .004], .02), 1))
 const clad = z => skin.trace("side", rails([[z[0], .416], [z[1], .416]], [-.014, 0, .014], .04), 1)
@@ -156,10 +143,9 @@ const fender = chain(rev(hoodSeam), eyeBrow, eyeSide, eyeFoot.slice(0, cheek + 1
 car.pair("pintura", mesh => skin.panel(mesh, { ...PAINT, from: foreside, outline: fender, seeds: [...creases, ...flares[0], ...lips[0]] }))
 skin.panel(paint, { ...PAINT, from: nose, outline: loop(chain(rev(eyeFoot.slice(cheek)), onNose([[eyeFoot[cheek][0], EYE.low], [eyeFoot[cheek][0], LOW], [0, LOW]]))) })
 
-car.pair("pintura", mesh => skin.panel(mesh, { ...PAINT, from: "shoulder", outline: chain(belt, postHigh, strip(.429, -.777), rev(shutHigh)), seeds: creases, holes: [side(corners([[.360, .846], [.235, .846], [.235, .892], [.360, .892]], .018))] }))
+car.pair("pintura", mesh => skin.panel(mesh, { ...PAINT, from: "shoulder", outline: chain(belt, postHigh, strip(.429, -.777), rev(shutHigh)), seeds: creases, holes: [handle] }))
 
 // Lateral: coluna da frente, beirada do teto, coluna de trás e o para-lama.
-const FRAME = side(chain([[postTop[0], postTop[1]], [.434, 1.1], [.428, 1.322]], [[.428, 1.322], [-.165, 1.322]], flow([[-.165, 1.322], [-.215, 1.312], [-.27, 1.280]]), [[-.27, 1.280], [-.735, .934]], [[-.735, .934], shutTop]))
 const rearOpening = side(dense(corners([[.452, .945, .012], [1.375, .985, .05], [1.452, 1.040, .03], [1.0, 1.318, .06], [.446, 1.318, .012]], .02), .016))
 const cap = side(ring(.050, 28, [1.517, .710]))
 const quarter = chain(glassSide, roofLine, hatchSide, lampBrow, lampSide, lampFoot, onTail([[.700, LAMP.low], [.700, LOW]]), side([[1.72, LOW], [r + reach(LOW), LOW]]),
@@ -217,16 +203,12 @@ for (const y of [.372, .388, .404]) car.put("preto", tube(frontGuard.front([[-.4
 const PANE = { gap: 0, bevel: 0, wall: false }
 const RUBBER = { gap: .002, bevel: .002, depth: .012 }
 const shield = loop(chain(rev(glassTop), rev(glassSide), rev(glassFoot)))
-const shieldPane = onScreen(corners([[-.496, 1.304], [.496, 1.304], [.612, .996], [-.612, .996]], .03))
 skin.panel(car.mesh("trim"), { ...RUBBER, from: "screen", outline: shield, holes: [shieldPane], sink: 0 })
 skin.panel(car.mesh("vidroEscuro"), { ...PANE, from: "screen", outline: shieldPane, sink: .006 })
 skin.panel(car.mesh("trim"), { ...RUBBER, from: "hatch", outline: lidGlass, holes: [lidPane], sink: 0 })
 skin.panel(car.mesh("vidroEscuro"), { ...PANE, from: "hatch", outline: lidPane, sink: .006 })
 // Moldura preta da porta, com o quebra-vento.
-const doorGlass = side(dense(corners([[-.312, .944, .008], [.352, .962, .008], [.350, 1.292, .012], [-.165, 1.292, .05], [-.312, 1.196, .008]], .01), .016))
-const vent = side(dense(corners([[-.652, .942, .008], [-.345, .944, .008], [-.345, 1.168, .008]], .01), .016))
-const doorFrame = chain(rev(belt), side([shutTop], 1), rev(FRAME))
-car.pair("trim", mesh => skin.panel(mesh, { ...RUBBER, from: "roofside", outline: rev(doorFrame).slice(0, -1), holes: [doorGlass, vent], sink: .002 }))
+car.pair("trim", mesh => skin.panel(mesh, { ...RUBBER, from: "roofside", outline: doorFrame, holes: [doorGlass, vent], sink: .002 }))
 const rearPane = side(dense(corners([[.572, .974, .012], [1.355, 1.008, .04], [1.408, 1.042, .02], [.985, 1.292, .05], [.566, 1.292, .012]], .02), .016))
 car.pair("trim", mesh => skin.panel(mesh, { ...RUBBER, from: "roofside", outline: rearOpening, holes: [rearPane], sink: .001 }))
 for (const pane of [doorGlass, vent, rearPane]) car.pair("vidroEscuro", mesh => skin.panel(mesh, { ...PANE, from: "side", outline: pane, sink: .007 }))
@@ -249,13 +231,7 @@ skin.panel(car.mesh("preto"), { from: nose, outline: mouth, gap: .001, bevel: 0,
 for (const y of span(6, EYE.low + .014, EYE.high - .014)) {
   car.put("preto", roundedBox([EYE.inner * 2 - .004, .0095, .03], .003, 1).place(([x, v, z]) => [x, y + v, face(y) + bow(x) + .022 + z]))
 }
-// Emblema da Folga: um F deitado para trás dentro do aro.
-const LETTER = [[-.38, -.58], [-.10, -.58], [-.10, -.12], [.28, -.12], [.28, .12], [-.10, .12], [-.10, .32], [.42, .32], [.42, .58], [-.38, .58]].map(([x, y]) => [x + y * .28, y])
-const badge = (at, end, r) => {
-  const { metal, dark } = emblem(LETTER, r), place = ([x, y, z]) => [at[0] + x * end, at[1] + y, at[2] + end * z]
-  car.put("friso", metal.place(place)); car.put("serigrafia", dark.place(place))
-}
-badge([0, .700, face(.70) - .004], -1, .046)
+badge(car, [0, .700, face(.70) - .004], -1, .046)
 
 // Garras do para-choque com os faróis de milha em cima.
 car.pair("preto_Guard", () => roundedBox([.084, .165, .075], .016).place(([x, y, z]) => [.320 + x, .522 + y, -1.936 + z]))
@@ -297,7 +273,7 @@ const gutter = chain(onScreen([[.655, .985], [.536, 1.312]]).map((p, i, all) => 
 car.pair("preto", mesh => skin.moulding(mesh, gutter, [[-.004, -.009], [.006, -.007], [.008, 0], [.006, .007], [-.004, .009]], { up: [1, .4, 0] }))
 skin.moulding(car.mesh("preto"), above([[-DRIP, 1.066], [0, 1.076], [DRIP, 1.066]], .04), [[-.004, -.012], [.006, -.010], [.009, .008], [.004, .014], [-.004, .012]], { up: [0, 0, 1] })
 skin.panel(car.mesh("preto"), { from: "side", outline: cap, gap: .003, bevel: .004, depth: .02, sink: -.004 })
-car.pair("preto", mesh => skin.panel(mesh, { from: "side", outline: side(corners([[.360, .846], [.235, .846], [.235, .892], [.360, .892]], .018)), gap: .001, bevel: 0, sink: .02, depth: -.019 }))
+car.pair("preto", mesh => skin.panel(mesh, { from: "side", outline: handle, gap: .001, bevel: 0, sink: .02, depth: -.019 }))
 car.pair("preto", () => {
   const p = skin.trace("side", [[.30, .872], [.301, .872]], 1)[0]
   return roundedBox([.020, .026, .215], .008).place(([x, y, z]) => [p[0] + .012 + x, p[1] + y, p[2] + z])
@@ -350,7 +326,7 @@ car.tell({
 
 // Linhas que o interior e as peças da oficina também seguem.
 module.exports = {
-  skin, chin, heel, car, LETTER, belt: beltY, screen, spine, onScreen, side, loop, chain, behind,
+  skin, chin, heel, car, belt: beltY, screen, spine, onScreen, side, loop, chain, behind,
   lines: { glassSide, glassTop, glassFoot, roofLine, roofRear, hatchSide, shieldPane, lidPane, doorGlass, vent, rearPane },
 }
 if (require.main === module) car.save(process.argv[2] ?? path.resolve(__dirname, "../../../generated/lab"))

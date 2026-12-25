@@ -5,6 +5,7 @@
 const { lerp, smooth, add, range, span, Soup, roundedBox, lathe, tube, bend, frame } = require("../hatch-v3/shapes.cjs")
 const { vent } = require("../hatch-v3/cabin.cjs")
 const { save, windows, fascia, binnacle, knob, tunnel } = require("./interior.cjs")
+const { LETTER } = require("./folga.cjs")
 const outer = require("./gole.cjs")
 
 const { skin, belt, screen, onScreen, side, loop, chain, lines } = outer
@@ -40,7 +41,7 @@ const extras = windows(skin, {
 })
 
 /* ---------- painel ---------- */
-const WHEEL = { at: [X, .893, -.30], tilt: -22, radius: .186, figure: outer.LETTER, spokes: [-10, 190, -52, 232], wide: .040, pad: [.150, .100], buttons: true }
+const WHEEL = { at: [X, .893, -.30], tilt: -22, radius: .186, figure: LETTER, spokes: [-10, 190, -52, 232], wide: .040, pad: [.150, .100], buttons: true }
 const GEAR = [0, .445, -.16]
 function dashboard(out) {
   const at = (x, [z, y]) => [x, y, z - .018 * (x / .7) ** 2 * smooth((z + .8) / .3)]

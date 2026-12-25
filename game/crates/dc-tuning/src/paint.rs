@@ -26,6 +26,7 @@ impl Paint {
         Self::new("piscina", "AZUL PISCINÃO", 0x19_a2_d6),
         Self::new("domingo", "AZUL DE DOMINGO", 0x93_bc_de),
         Self::new("represa", "TURQUESA REPRESA", 0x14_9a_90),
+        Self::new("mongagua", "VERDE MONGAGUÁ", 0x12_4f_4d),
         Self::new("trianon", "VERDE TRIANON", 0x1f_5a_3a),
         Self::new("bandeira", "VERDE BANDEIRA", 0x0f_8a_3c),
         Self::new("geladeira", "VERDE GELADEIRA", 0x9d_bd_9a),

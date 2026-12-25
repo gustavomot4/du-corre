@@ -149,9 +149,9 @@ function pedals(out, x) {
   }
 }
 // Túnel, console baixo e coifa da alavanca.
-function tunnel(out, { gear, from, to, wide = .2 }) {
+function tunnel(out, { gear, from, to, wide = .2, end = 1 }) {
   const hump = z => bend([[-.17, .27], [-.125, .41], [.125, .41], [.17, .27]], .05, 5).map(([x, y]) => [x, y, z])
-  out.carpet.grid([hump(-.82), hump(1)])
+  out.carpet.grid([hump(-.82), hump(end)])
   out.panel.join(roundedBox([wide, .07, to - from], .022, 3).place(p => add(p, [0, .42, (from + to) / 2])))
   out.rubber.join(lathe([[.052, 0], [.05, .012], [.041, .026], [.044, .034], [.031, .052], [.034, .06], [.02, .08], [.012, .092]], 20)
     .place(([x, y, z]) => add(gear, [x, z, -y * 1.2])))
@@ -187,6 +187,19 @@ function rearSeat(out, wall, { z, drop = 0, width = 1.24, shelf }) {
   out.panel.grid([across(from, -.022), ...span(12, from, to).map(at => across(at)), across(to, lift)])
   const deep = z + .70
   out.carpet.grid([.24, y].map(h => [-.76, 0, .76].map(x => [x, h, deep])))
+}
+
+// Cabine de picape: no lugar do banco de trás, a parede, em z = `at(y)`, e o
+// estepe em pé atrás do carona.
+function backWall(out, wall, { at, low, high, spare }) {
+  const row = y => [-1, 0, 1].map(s => [s * (wall(Math.max(y, .5), at(y)) - .012), y, at(y)]), split = lerp(low, high, .72)
+  out.carpet.grid(span(6, low, split).map(row))
+  out.panel.grid(span(4, split, high).map(row))
+  const lean = p => add(turnX(-14)(p), spare)
+  out.rubber.join(lathe([[.186, -.078], [.215, -.088], [.262, -.084], [.284, -.064], [.284, .064], [.262, .084], [.215, .088], [.186, .078]], 44).place(lean))
+  out.panel.join(lathe([[.186, .074], [.178, .070], [.170, .030], [.120, .018], [.095, .040], [.034, .040], [.030, .022], [0, .022]], 36).place(lean))
+  // Borboleta que prende a roda.
+  out.black.join(lathe([[.026, .022], [.024, .050], [.010, .056], [0, .056]], 16).place(lean))
 }
 
 /* ---------- o que se vê de fora ---------- */
@@ -267,11 +280,12 @@ function save(id, skin, plan, parts, folder) {
     plan.dashboard(out)
     doors(wall, plan.doors, out)
     pedals(out, eye[0])
-    rearSeat(out, wall, plan.rear)
+    if (plan.rear) rearSeat(out, wall, plan.rear)
+    if (plan.back) backWall(out, wall, plan.back)
     const housing = stock.plane(inner, stock.mirrorNormal(inner, stock.INNER_SIGHT))
     out.black.join(roundedBox([.236, .068, .03], .014, 3).place(([x, y, z]) => housing([x, y, z - .0165])))
     out.black.join(tube([add(inner, [0, 0, -.03]), plan.stalk], .008, 8))
-    const lamp = [0, roof(0, .42) - .022, .42]
+    const lampZ = plan.lamp ?? .42, lamp = [0, roof(0, lampZ) - .022, lampZ]
     out.panel.join(roundedBox([.13, .02, .07], .008).place(p => add(p, lamp)))
     out.mark.join(roundedBox([.08, .008, .045], .003).place(p => add(p, add(lamp, [0, -.011, 0]))))
     // Quebra-sóis rentes ao teto e alça do carona.

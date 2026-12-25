@@ -140,7 +140,7 @@ func _check_screen() -> void:
 func _check_colors(screen: Node, car: Node) -> void:
 	screen.call("open_page", "tint:wheels")
 	var chips: Node = screen.get("_chips")
-	_expect(chips.get_child_count() == 37, "%d colours for the wheels" % chips.get_child_count())
+	_expect(chips.get_child_count() == 38, "%d colours for the wheels" % chips.get_child_count())
 	(chips.get_child(5) as Button).grab_focus()
 	await _frames(2)
 	_expect(_garage.call("tint", "wheels") == "", "looking at a colour should not paint")

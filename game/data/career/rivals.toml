@@ -39,10 +39,10 @@ name = "Seu Osmar"
 respect = 60
 stake = 700
 pace = 0.92
-car = "gole"
+car = "saideira"
 paint = "trianon"
 tints = { second = "formatura", wheels = "formatura" }
-parts = ["engine/skimmed-head", "suspension/sport-springs", "tires/sport", "gearbox/short", "wheels/rally", "wrap/two-tone", "headlights/yellow", "roof/rack"]
+parts = ["engine/two-liter", "suspension/sport-springs", "tires/sport", "gearbox/short", "wheels/rally", "wrap/two-tone", "headlights/yellow", "roof/rack"]
 talk = "Corro aqui desde antes do semáforo, menino."
 lost = "No meu tempo eu ganhava essa."
 

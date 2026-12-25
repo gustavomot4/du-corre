@@ -48,7 +48,7 @@ Fechada em conversa com o dono em 25/12/2026 (D-106 e D-107). Os nomes reais sã
 
 | Grupo | Referência | Situação |
 |---|---|---|
-| **Primeira leva** | Celta, Gol quadrado GTI, Corsa Hatch Maxx, Saveiro quadrada, Chevette, Opala SS seis cilindros | [Celta, Gol e Corsa prontos](../art/cars/coachwork/README.md) (D-108 e D-110) |
+| **Primeira leva** | Celta, Gol quadrado GTI, Corsa Hatch Maxx, Saveiro quadrada, Chevette, Opala SS seis cilindros | [Celta, Gol, Corsa e Saveiro prontos](../art/cars/coachwork/README.md) (D-108, D-110 e D-114) |
 | **Primeira leva, polícia** | Spin, na viatura comum | escolhida |
 | **Populares, jogáveis** | Palio, Uno, 206, Gol bolinha, Fusca | escolhidos, ordem em aberto |
 | **Esportivos** | Golf GTI 1.8 turbo, Civic Si, Lancer Evo, Monza | escolhidos, ordem em aberto |

@@ -39,7 +39,8 @@ const HATCH = {
   hood: [[0, -1.925], [.405, -1.905], [.44, -1.84], [.47, -1.7], [.535, -1.4], [.60, -1.05], [.635, -.86], [.5, -.832], [0, -.822]],
   // Quanto cada grupo anda e estreita: o que vai no fim do teto, na beirada da
   // tampa, em pé sobre o teto e deitado nele. `bow(x)` puxa as pontas para a frente
-  // quando a beirada faz curva.
+  // quando a beirada faz curva. Na picape, `top(x, z)` diz a altura de onde ele se
+  // apoia, no lugar da chapa, e `rack` encurta o bagageiro com `long`.
   edge: { dz: 0, dy: 0, wide: 1 }, lid: { dz: 0, dy: 0, wide: 1 }, tall: { dz: 0, dy: 0, wide: 1 }, roof: { dz: 0, dy: 0, wide: 1 },
 }
 const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t))
@@ -742,7 +743,7 @@ const ROOFS = {
 const SLOTS = { front: FRONTS, rear: REARS, skirts: SKIRTS, flares: FLARES, hood: HOODS, wing: WINGS, roof: ROOFS }
 
 // Em que grupo de medidas cada peça de cima se apoia.
-const PERCH = { ducktail: "lid", street: "edge", hatch: "edge", gt: "tall", clothesline: "tall" }
+const PERCH = { ducktail: "lid", street: "edge", hatch: "edge", gt: "tall", clothesline: "tall", rack: "rack" }
 
 // `fit` são as medidas do carro. Sem ele, valem as do Hatch 03.
 function build(parts, fit = HATCH) {
@@ -759,9 +760,9 @@ function build(parts, fit = HATCH) {
     const out = Object.fromEntries(Object.keys(MATERIALS).map(k => [k, new Soup()])), children = [], name = `${slot}_${style}`
     if (slot === "skirts") fill(apart(out, sill), { fit })
     else if (slot === "wing" || slot === "roof") {
-      const { dz, dy, wide, bow = () => 0 } = fit[PERCH[style] ?? "roof"]
-      const place = (x, z) => [x * wide, z + dz - bow(Math.abs(x * wide))]
-      fill(apart(out, ([x, y, z]) => [x * wide, y + dy, place(x, z)[1]]), { fit, top: (x, z) => above(...place(x, z)) - dy })
+      const { dz, dy, wide, long = 1, bow = () => 0, top = above } = fit[PERCH[style]] ?? fit.roof
+      const place = (x, z) => [x * wide, z * long + dz - bow(Math.abs(x * wide))]
+      fill(apart(out, ([x, y, z]) => [x * wide, y + dy, place(x, z)[1]]), { fit, top: (x, z) => top(...place(x, z)) - dy })
     } else fill(out, { front, rear, side, top: above, fit })
     for (const [material, soup] of Object.entries(out)) {
       if (!soup.triangles.length) continue

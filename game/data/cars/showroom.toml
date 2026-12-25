@@ -15,6 +15,15 @@ paint = "garoa"
 about = "O primeiro carro de meio mundo. Fraco, leve e barato: não corre, mas chega em todo lugar."
 
 [[car]]
+id = "saideira"
+brand = "Folga"
+name = "Saideira Verão"
+year = 1995
+price = 3600
+paint = "mongagua"
+about = "Segunda carrega cimento, sábado carrega prancha. Vazia, a traseira quica e solta: é aí que fica divertido."
+
+[[car]]
 id = "hatch"
 brand = "Rolê"
 name = "Corça Maxi 1.4"

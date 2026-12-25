@@ -74,6 +74,8 @@ var _fire: ExhaustFire
 var _bodywork: RefCounted
 var _plates: Array[Label3D] = []
 var _spots := SPOTS.duplicate()
+## How far the plates lean back, in radians: on a pickup they follow the tailgate.
+var _leans := {}
 ## What Models.measures says about this car.
 var _measures := Models.MEASURES
 ## The shapes the scene gave the car, for a file that brings none.
@@ -366,6 +368,7 @@ func _wear(fresh: Node3D) -> void:
 	for spot: String in SPOTS:
 		var own := fresh.get_node_or_null(spot) as Node3D
 		_spots[spot] = own.position if own != null else SPOTS[spot]
+		_leans[spot] = own.rotation.x if own != null else 0.0
 	_finish.fit(_measures)
 	_fit_hull()
 	var hood := _car.get_node_or_null("HoodCamera") as Node3D
@@ -390,8 +393,8 @@ func _wear(fresh: Node3D) -> void:
 		_fire = ExhaustFire.new(_car)
 		_fire.position = _spots["Pipe"]
 		_fire.leave_from(PartMeshes.mouths("", _spots["Pipe"], _exit()))
-	_add_plate(_spots["PlateFront"], PI)
-	_add_plate(_spots["PlateRear"], 0.0)
+	_add_plate("PlateFront", PI)
+	_add_plate("PlateRear", 0.0)
 	set_weather(wetness, _dirt)
 	_follow_damage()
 	# After the dents took over what is made of metal: they would wipe its material.
@@ -452,7 +455,7 @@ func _add_contact_shadow() -> void:
 	add_child(shadow)
 
 
-func _add_plate(at: Vector3, yaw: float) -> void:
+func _add_plate(spot: String, yaw: float) -> void:
 	var plate := Label3D.new()
 	plate.text = PLATE_TEXT
 	plate.font_size = 96
@@ -461,7 +464,7 @@ func _add_plate(at: Vector3, yaw: float) -> void:
 	plate.modulate = PLATE_COLOR
 	plate.shaded = true
 	plate.double_sided = false
-	plate.position = at
-	plate.rotation.y = yaw
+	plate.position = _spots[spot]
+	plate.basis = Basis(Vector3.RIGHT, _leans[spot]) * Basis(Vector3.UP, yaw)
 	add_child(plate)
 	_plates.append(plate)
