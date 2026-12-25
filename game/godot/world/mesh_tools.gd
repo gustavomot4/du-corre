@@ -14,6 +14,34 @@ static func add(mesh: ArrayMesh, tool: SurfaceTool, material: Material) -> void:
 	mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 
 
+## One surface drawn with the first of `layers` near and the next ones from
+## `far_m` on, on a screen 1920 across. Each layer has its own corners.
+static func add_layered(
+	mesh: ArrayMesh, layers: Array[SurfaceTool], far_m: PackedFloat32Array, material: Material
+) -> void:
+	const USED := [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]
+	var all := []
+	var far := {}
+	for i in layers.size():
+		layers[i].index()
+		var arrays := layers[i].commit_to_arrays()
+		if i == 0:
+			all = arrays
+			continue
+		var first := (all[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for k in corners.size():
+			corners[k] += first
+		for kind: int in USED:
+			if all[kind] != null:
+				all[kind] += arrays[kind]
+		# Godot takes the size of the smallest thing worth drawing, and a pixel at
+		# that distance is about this large.
+		far[far_m[i - 1] * 0.0013] = corners
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all, [], far)
+	mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+
+
 static func tube(
 	tool: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float, sides: int
 ) -> void:
@@ -27,6 +55,40 @@ static func tube(
 			tool.set_normal(quad[k][1])
 			tool.set_uv(Vector2.ZERO)
 			tool.add_vertex(quad[k][0])
+
+
+## A tube through `points`, as thick as `radii` at each, with no joints to see.
+static func pipe(
+	tool: SurfaceTool, points: Array[Vector3], radii: PackedFloat32Array, sides: int
+) -> void:
+	var last := points.size() - 1
+	var side := Vector3.ZERO
+	var rings: Array[PackedVector3Array] = []
+	for i in last + 1:
+		var way := (points[mini(i + 1, last)] - points[maxi(i - 1, 0)]).normalized()
+		# Each ring follows the one before, so the tube does not twist.
+		if i == 0:
+			side = (Vector3.RIGHT if absf(way.x) < 0.9 else Vector3.UP).cross(way)
+		side = (side - way * side.dot(way)).normalized()
+		var ring := PackedVector3Array()
+		for k in sides:
+			ring.append(side.rotated(way, TAU * k / sides))
+		rings.append(ring)
+	for i in last:
+		for k in sides:
+			var next := (k + 1) % sides
+			for pick: Vector2i in [
+				Vector2i(0, k),
+				Vector2i(1, next),
+				Vector2i(1, k),
+				Vector2i(0, k),
+				Vector2i(0, next),
+				Vector2i(1, next)
+			]:
+				var normal := rings[i + pick.x][pick.y]
+				tool.set_normal(normal)
+				tool.set_uv(Vector2.ZERO)
+				tool.add_vertex(points[i + pick.x] + normal * radii[i + pick.x])
 
 
 static func box(tool: SurfaceTool, center: Vector3, size: Vector3) -> void:

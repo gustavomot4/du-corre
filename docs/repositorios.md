@@ -22,7 +22,7 @@ Em 21/12/2026 foram conferidos 18 repositórios em seis grupos. A seleção cobr
 | [Building Generator](https://github.com/Oli4k/building-generator) · MIT | 06/11/2026 | Distribuição de aberturas e política de detalhe no Godot 4.7 | Estudar as regras. Manter os lotes, materiais e usos paulistanos da V05 |
 | [ProtonScatter](https://github.com/HungryProton/scatter) · MIT | 27/09/2026 | Distância entre candidatos e projeção no solo no Godot 4 | Estudar o código do espelho. Excluir as texturas de demonstração com [restrições próprias](https://github.com/HungryProton/scatter/blob/7198cc00078ebde61307578137c3f35223c6e438/README.md#license) |
 | [Cosmo Tree Gen](https://github.com/FrogCosmonaut/cosmo_tree_gen) · MIT | 22/11/2026 | Sementes por galho, geração de folhas e representação distante no Godot 4 | Estudar o algoritmo. Conferir em separado os créditos de folhas, casca e shader |
-| [EZ-Tree](https://github.com/dgreenheck/ez-tree) · MIT | 16/07/2026 | Reutilizar o esqueleto da copa em vários níveis de detalhe | Estudar a estratégia em JavaScript. A integração de Three.js ao jogo não está prevista |
+| [EZ-Tree](https://github.com/dgreenheck/ez-tree) · MIT | 16/07/2026 | Reutilizar o esqueleto da copa em vários níveis de detalhe | Estudar a estratégia em JavaScript. A integração de Three.js ao jogo não está prevista. Lido em 25/12/2026 (`dcf309b`, `src/lib/tree.js`): normais arredondadas e galho puxado para a luz inspiraram o `tree_maker.gd`, com código próprio |
 
 As datas são dos commits fixados, não uma consulta contínua à versão mais recente. Nenhum dos quatro plugins ou projetos foi instalado no jogo. Compatibilidade de execução com o Godot 4.8 e custo na avenida ainda não foram demonstrados.
 

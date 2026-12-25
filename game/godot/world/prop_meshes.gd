@@ -13,10 +13,10 @@ const MeshTools := preload("res://world/mesh_tools.gd")
 const ThingMeshes := preload("res://world/thing_meshes.gd")
 const GroveMeshes := preload("res://world/grove_meshes.gd")
 const Foliage := preload("res://world/foliage.gd")
+const TreeMaker := preload("res://world/tree_maker.gd")
 const VARIANTS := 3
 const LAMP_HEIGHT := 8.2
 const LAMP_ARM := 1.8
-const SPRIGS := 300
 
 var leaves := ShaderMaterial.new()
 var glass := ShaderMaterial.new()
@@ -40,7 +40,7 @@ var _red := StandardMaterial3D.new()
 
 func _init() -> void:
 	leaves.shader = preload("res://world/leaves.gdshader")
-	leaves.set_shader_parameter("sprig", Foliage.atlas())
+	leaves.set_shader_parameter("sheets", Foliage.sheets())
 	glass.shader = preload("res://world/lamp_glass.gdshader")
 	paper.shader = glass.shader
 	paper.set_shader_parameter("sodium_color", Color(1.0, 0.80, 0.52))
@@ -90,58 +90,29 @@ func all() -> Array[Mesh]:
 	return out
 
 
+# A sibipiruna, wide and feathery; a round ficus; an ipe, taller, that may flower.
 func _tree(id: int) -> Mesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 71 + id * 13
-	var wood := MeshTools.begin()
-	var crown := MeshTools.begin()
-	var height := 7.4 + id * 0.9
-	var lean := Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
-	var fork := Vector3(0, 2.7 + id * 0.3, 0) + lean
-	# The foot flares out, and starts below the ground for sloping streets.
-	MeshTools.tube(wood, Vector3(0, -0.35, 0), Vector3(0, 0.05, 0), 0.42, 0.31, 10)
-	MeshTools.tube(wood, Vector3(0, 0.05, 0), Vector3(0, 0.4, 0) + fork * 0.03, 0.31, 0.2, 10)
-	MeshTools.tube(wood, Vector3(0, 0.4, 0) + fork * 0.03, fork * 0.5, 0.2, 0.15, 10)
-	MeshTools.tube(wood, fork * 0.5, fork, 0.15, 0.125, 8)
-	var tips: Array[Vector3] = []
-	var limbs := 7
-	for i in limbs:
-		var angle := i * 2.4 + rng.randf() * 0.5
-		var reach := rng.randf_range(1.3, 2.5)
-		var rise := lerpf(4.6, height, float(i) / (limbs - 1))
-		var tip := Vector3(cos(angle) * reach, rise, sin(angle) * reach) + lean
-		if i == limbs - 1:
-			tip = Vector3(lean.x, height + 0.4, lean.z)
-		var elbow := fork.lerp(tip, 0.5) + Vector3(0, -0.25, 0)
-		MeshTools.tube(wood, fork, elbow, 0.08, 0.05, 5)
-		MeshTools.tube(wood, elbow, tip, 0.05, 0.015, 5)
-		tips.append(tip)
-		tips.append(
-			elbow.lerp(tip, 0.55) + Vector3(rng.randfn(), rng.randfn() * 0.4, rng.randfn()) * 0.5
-		)
-	for i in SPRIGS:
-		var from := tips[i % tips.size()]
-		var out := Vector3(rng.randfn(), rng.randfn() * 0.65, rng.randfn()).normalized()
-		var at := from + out * rng.randf_range(0.15, 1.25)
-		var turn := Basis.from_euler(
-			Vector3(rng.randf_range(-1.2, 1.2), rng.randf() * TAU, rng.randf() * TAU)
-		)
-		# Leaves deep in the crown and low down get less sky.
-		var shade := (
-			lerpf(0.45, 1.15, clampf((at.y - 3.5) / (height - 3.0), 0, 1))
-			* rng.randf_range(0.7, 1.2)
-		)
-		Foliage.card(
-			crown,
-			at,
-			turn,
-			Vector2(0.95, 1.15) * rng.randf_range(0.8, 1.2),
-			shade,
-			(at - fork).normalized()
-		)
-	var mesh := ArrayMesh.new()
-	MeshTools.add(mesh, wood, bark)
-	MeshTools.add(mesh, crown, leaves)
+	var kind := TreeMaker.Species.new()
+	kind.dice = 71 + id * 13
+	match id:
+		0:
+			kind.leaf = Foliage.Cell.FEATHER
+			kind.clump_m = Vector3(1.25, 0.6, 1.25)
+			kind.card_m = Vector2(1.15, 1.15)
+			kind.reach_m = 2.7
+			kind.upright = 0.15
+		1:
+			kind.top_m = 8.6
+			kind.reach_m = 2.1
+			kind.clump_m = Vector3(1.1, 0.95, 1.1)
+			kind.cards = 19
+		2:
+			kind.fork_m = 3.3
+			kind.top_m = 9.6
+			kind.reach_m = 2.3
+			kind.upright = 0.8
+			kind.flowers = true
+	var mesh := TreeMaker.grow(kind, bark, leaves)
 	# The square of soil left open in the sidewalk.
 	var pit := MeshTools.begin()
 	MeshTools.box(pit, Vector3(0, -0.13, 0), Vector3(1.1, 0.3, 1.1))

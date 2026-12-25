@@ -6,7 +6,10 @@
 //! four bytes: how light it is (half of it, so 128 leaves a colour alone), the
 //! slope of the surface across and up it (as in a normal map) and whether it is the
 //! material itself or one of its joints and holes. The colour is the shader's.
+//!
+//! [`leaves`] draws the leaves of trees and bushes the same way.
 
+pub mod leaves;
 mod noise;
 mod recipes;
 
@@ -150,18 +153,25 @@ fn halve(out: &mut Vec<u8>, mut side: usize) {
 
 /// Every surface, in the order of [`Finish::ALL`], drawn on all the cores.
 pub fn sheets(side: usize) -> Vec<Vec<u8>> {
-    let mut out = vec![Vec::new(); Finish::ALL.len()];
+    on_all_cores(&Finish::ALL, |finish| sheet(finish, side))
+}
+
+/// What `draw` makes of each of `all`, in their order.
+fn on_all_cores<T: Copy + Sync>(all: &[T], draw: impl Fn(T) -> Vec<u8> + Sync) -> Vec<Vec<u8>> {
+    let mut out = vec![Vec::new(); all.len()];
     let cores = std::thread::available_parallelism().map_or(1, usize::from);
     let next = std::sync::atomic::AtomicUsize::new(0);
     let slots: Vec<_> = out.iter_mut().map(std::sync::Mutex::new).collect();
     std::thread::scope(|scope| {
-        for _ in 0..cores.min(Finish::ALL.len()) {
+        for _ in 0..cores.min(all.len()) {
             scope.spawn(|| {
-                while let Some(&finish) =
-                    Finish::ALL.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
-                {
-                    let drawn = sheet(finish, side);
-                    if let Ok(mut slot) = slots[finish as usize].lock() {
+                loop {
+                    let turn = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let (Some(&one), Some(slot)) = (all.get(turn), slots.get(turn)) else {
+                        return;
+                    };
+                    let drawn = draw(one);
+                    if let Ok(mut slot) = slot.lock() {
                         **slot = drawn;
                     }
                 }

@@ -1,4 +1,5 @@
-//! Hands the drawn surfaces of walls and roads to the graphics card.
+//! Hands the drawn surfaces of walls and roads, and the leaves of trees, to the
+//! graphics card.
 
 use std::thread::JoinHandle;
 
@@ -19,15 +20,16 @@ impl DcSurfaces {
     /// Starts to draw them, `side` texels a side, a power of two.
     #[func]
     fn start(&mut self, side: i32) {
-        let Some(texels) = usize::try_from(side).ok().filter(|n| n.is_power_of_two()) else {
-            godot_error!("DcSurfaces: {side} is not a power of two");
-            return;
-        };
-        self.side = side;
-        self.pending = Some(std::thread::spawn(move || dc_surfaces::sheets(texels)));
+        self.begin(side, dc_surfaces::sheets);
     }
 
-    /// One picture for each layer of grain.gdshaderinc, with its smaller copies.
+    /// Starts to draw the leaves instead, one picture for each `Cell` of foliage.gd.
+    #[func]
+    fn start_leaves(&mut self, side: i32) {
+        self.begin(side, dc_surfaces::leaves::cutouts);
+    }
+
+    /// The pictures in their order, each with its smaller copies.
     /// Waits for what is still being drawn; empty when nothing was started.
     #[func]
     fn take(&mut self) -> Array<Gd<Image>> {
@@ -46,5 +48,16 @@ impl DcSurfaces {
                 )
             })
             .collect()
+    }
+}
+
+impl DcSurfaces {
+    fn begin(&mut self, side: i32, draw: fn(usize) -> Vec<Vec<u8>>) {
+        let Some(texels) = usize::try_from(side).ok().filter(|n| n.is_power_of_two()) else {
+            godot_error!("DcSurfaces: {side} is not a power of two");
+            return;
+        };
+        self.side = side;
+        self.pending = Some(std::thread::spawn(move || draw(texels)));
     }
 }

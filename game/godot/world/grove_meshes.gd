@@ -2,12 +2,13 @@
 # order follows dc_world::PropKind, three of each: a tall tree, a low one with
 # a thick crown and a palm; philodendrons, ferns and a shrub.
 #
-# How branches climb towards the light and how scales spread come from reading
-# ez-tree and OSM2World's TreeModule (docs/repositorios.md); the code is ours.
+# How scales spread comes from reading OSM2World's TreeModule
+# (docs/repositorios.md); the code is ours.
 extends RefCounted
 
 const MeshTools := preload("res://world/mesh_tools.gd")
 const Foliage := preload("res://world/foliage.gd")
+const TreeMaker := preload("res://world/tree_maker.gd")
 
 var _leaves: Material
 var _bark: Material
@@ -20,8 +21,8 @@ func _init(leaves: Material, bark: Material) -> void:
 
 func trees() -> Array[Mesh]:
 	return [
-		_tree(3, Vector2(5.6, 11.6), Vector2(1.5, 3.1), 0.27, 270),
-		_tree(8, Vector2(2.0, 6.9), Vector2(1.3, 2.5), 0.17, 290),
+		_tree(3, Vector2(5.6, 12.2), 3.0, 0.27, Foliage.Cell.SPRIG),
+		_tree(8, Vector2(2.0, 7.2), 2.4, 0.17, Foliage.Cell.FEATHER),
 		_palm()
 	]
 
@@ -30,46 +31,21 @@ func bushes() -> Array[Mesh]:
 	return [_philodendron(), _fern(), _shrub()]
 
 
-## `rise` goes from the fork to the top and `spread` from the shortest to the
-## longest limb.
-func _tree(dice: int, rise: Vector2, spread: Vector2, thick: float, sprigs: int) -> Mesh:
-	const LIMBS := 9
-	var rng := RandomNumberGenerator.new()
-	rng.seed = dice
-	var wood := MeshTools.begin()
-	var crown := MeshTools.begin()
-	var lean := Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5))
-	var fork := Vector3(0, rise.x, 0) + lean
-	# Roots swell out of the soil.
-	MeshTools.tube(wood, Vector3(0, -0.4, 0), Vector3(0, 0.12, 0), thick * 2.1, thick * 1.45, 10)
-	MeshTools.tube(wood, Vector3(0, 0.12, 0), Vector3(0, 0.7, 0), thick * 1.45, thick, 10)
-	MeshTools.tube(wood, Vector3(0, 0.7, 0), fork * 0.55, thick, thick * 0.8, 9)
-	MeshTools.tube(wood, fork * 0.55, fork, thick * 0.8, thick * 0.62, 8)
-	var tips: Array[Vector3] = []
-	for i in LIMBS:
-		var t := float(i) / (LIMBS - 1)
-		var angle := i * 2.4 + rng.randf() * 0.6
-		var reach := rng.randf_range(spread.x, spread.y) * (1.0 - 0.55 * t * t)
-		var tip := (
-			Vector3(cos(angle) * reach, lerpf(rise.x + 0.7, rise.y, t), sin(angle) * reach) + lean
-		)
-		# Out first, then up to the light.
-		var elbow := fork.lerp(tip, 0.55) + Vector3(0, -0.35 * (1.0 - t), 0)
-		MeshTools.tube(wood, fork, elbow, thick * 0.4, thick * 0.24, 5)
-		MeshTools.tube(wood, elbow, tip, thick * 0.24, 0.02, 5)
-		tips.append(tip)
-		tips.append(elbow.lerp(tip, 0.5) + Vector3(rng.randfn(), 0.3, rng.randfn()) * 0.5)
-	for i in sprigs:
-		var out := Vector3(rng.randfn(), rng.randfn() * 0.6, rng.randfn()).normalized()
-		var at := tips[i % tips.size()] + out * rng.randf_range(0.2, 1.35)
-		var turn := Basis.from_euler(
-			Vector3(rng.randf_range(-1.2, 1.2), rng.randf() * TAU, rng.randf() * TAU)
-		)
-		var high := clampf((at.y - rise.x) / (rise.y - rise.x), 0, 1)
-		var shade := lerpf(0.38, 1.12, high) * rng.randf_range(0.7, 1.2)
-		var size := Vector2(1.2, 1.4) * rng.randf_range(0.8, 1.25)
-		Foliage.card(crown, at, turn, size, shade, (at - fork).normalized())
-	return _made(wood, crown)
+## `rise` goes from the fork to the top.
+func _tree(dice: int, rise: Vector2, reach: float, thick: float, leaf: Foliage.Cell) -> Mesh:
+	var kind := TreeMaker.Species.new()
+	kind.dice = dice
+	kind.fork_m = rise.x
+	kind.top_m = rise.y
+	kind.reach_m = reach
+	kind.thick_m = thick
+	kind.leaf = leaf
+	kind.clump_m = Vector3(1.25, 0.95, 1.25)
+	kind.card_m = Vector2(1.4, 1.5)
+	kind.cards = 12
+	kind.limbs = 4
+	kind.upright = 0.6
+	return TreeMaker.grow(kind, _bark, _leaves)
 
 
 func _palm() -> Mesh:
