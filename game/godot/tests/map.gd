@@ -58,9 +58,14 @@ func _run() -> void:
 		return
 	await _press(KEY_M)
 	_expect(not _map.call("is_open"), "the map opened under the curtain")
-	# The streets are read by another thread, on its own time.
+	# The streets are read by another thread, on its own time, and so is what the
+	# curtain waits for.
+	var is_ready := func() -> bool:
+		return (
+			bool(_city.get_node("Traffic").call("is_open")) and not bool(_city.call("is_covered"))
+		)
 	for _i in 200:
-		if bool(_city.get_node("Traffic").call("is_open")):
+		if is_ready.call():
 			break
 		await _wait(0.1)
 		OS.delay_msec(20)

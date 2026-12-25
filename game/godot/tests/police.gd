@@ -234,8 +234,9 @@ func _check_patrol() -> void:
 			if not met.is_empty():
 				break
 		if met.is_empty():
-			_expect(false, "no patrol in the streets")
-			return
+			# The car from the last try may be what holds them.
+			_city.call("restart")
+			continue
 		# In its lane, coming the other way.
 		var at: Transform3D = met["at"]
 		var ahead := at.origin - at.basis.z * HEAD_ON_M
@@ -250,7 +251,7 @@ func _check_patrol() -> void:
 				reasons.append(line["offence"])
 			print("  a patrol minded: %s" % [reasons])
 			return
-	_expect(false, "no patrol minded being met head-on")
+	_expect(false, "no patrol met, or none that minded")
 
 
 # Nobody between a patrol and the place to meet it, nor on that place.
