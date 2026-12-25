@@ -30,6 +30,9 @@ const LOOSE_PARTS := 4
 const LOOSE_PLATES := 2
 ## On a mesh, its versions for far away: DcBodywork writes them back with dents.
 const COARSE := &"coarse"
+## Never drawn simpler: the glass lies so close over a dark plate that the plate
+## would come through in patches.
+const ALWAYS_WHOLE: PackedStringArray = ["vidroEscuro"]
 ## What comes off lies around this long, s.
 const DEBRIS_LIFE_S := 45.0
 
@@ -293,7 +296,7 @@ static func read_model(paths: PackedStringArray) -> Node3D:
 # it is on the screen. A car has 90,000 and in a chase there are ten.
 static func _simplify(fresh: Node3D) -> void:
 	for node: MeshInstance3D in fresh.find_children("*", "MeshInstance3D", true, false):
-		if node.mesh.get_surface_count() != 1:
+		if node.mesh.get_surface_count() != 1 or node.name in ALWAYS_WHOLE:
 			continue
 		var arrays := node.mesh.surface_get_arrays(0)
 		var maker := ImporterMesh.new()

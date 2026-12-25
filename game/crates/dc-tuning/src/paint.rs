@@ -19,7 +19,7 @@ impl Paint {
         Self::new("chiclete", "ROSA CHICLETE", 0xf0_7a_a8),
         Self::new("augusta", "PINK AUGUSTA", 0xd6_1f_7a),
         Self::new("acai", "ROXO AÇAÍ", 0x46_1a_4c),
-        Self::new("balada", "ROXO BALADA", 0x6a_32_b8),
+        Self::new("balada", "ROXO BALADA", 0x8a_2c_b4),
         Self::new("quaresmeira", "LILÁS QUARESMEIRA", 0xa0_8a_d6),
         Self::new("giroflex", "AZUL GIROFLEX", 0x1f_5f_d6),
         Self::new("marginal", "AZUL MARGINAL", 0x1b_2c_4f),

@@ -85,6 +85,9 @@ func _check_model() -> bool:
 	_expect(
 		sheet != null and sheet.surface_get_material(0) != null, "contact shadow with no material"
 	)
+	# Simpler glass lets the plate behind it through.
+	var glass := body.get_node_or_null("vidroEscuro") as MeshInstance3D
+	_expect(glass != null and not glass.mesh.has_meta(&"coarse"), "the glass is drawn simpler")
 	var paint := _material(body, "pintura")
 	var brake := _material(body, "brake")
 	_expect(paint != null and brake != null, "paint or brake lamp material missing")

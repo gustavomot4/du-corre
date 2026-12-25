@@ -26,6 +26,9 @@ func _init() -> void:
 	_material.render_priority = 1
 	var quad := PlaneMesh.new()
 	quad.size = SIZE
+	# neon.gdshader changes the depth from corner to corner.
+	quad.subdivide_width = 10
+	quad.subdivide_depth = 14
 	quad.material = _material
 	mesh = quad
 	position.y = 0.004
