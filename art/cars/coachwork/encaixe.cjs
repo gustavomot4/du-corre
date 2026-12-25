@@ -16,7 +16,7 @@ const fs = require("node:fs")
 const path = require("node:path")
 const { sub, add, scale, dot, cross, range } = require("../hatch-v3/shapes.cjs")
 
-const CARS = ["corca", "seta", "gole", "saideira", "charrete"], SHEETS = { corca: "hatch" }
+const CARS = ["corca", "seta", "gole", "saideira", "charrete", "topazio"], SHEETS = { corca: "hatch" }
 const LIMITS = { solto: 6, vão: 6, aberto: 10, roda: 3, vidro: 0, porta: 3, chão: 35, simetria: 6 }
 // A suspensão a ar, a que mais baixa (game/data/parts/suspension/air.toml).
 const LOWEST = .05, STEER = 35, TRAVEL = .048

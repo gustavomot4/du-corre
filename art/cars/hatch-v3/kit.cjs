@@ -515,7 +515,8 @@ function apronOf(sill, { low, shape, swell = () => 0, hole, bevel = .004 }) {
   return { at, sheet: patch({
     at, u: [132, ends[0] - .01, ends[1] + .01], v: [30, 0, 1], bevel, depth: .024, away: () => [1, 0, 0],
     cut: (z, t) => hole ? Math.min(edge(z, t), -hole(z, t)) : edge(z, t),
-    seat: (z, t) => edge(z, t) < .003 ? [[skin(up(t), z) - .003, Math.max(up(t), hem), z]] : null,
+    // A folga é maior que o recorte da malha nos cantos, senão uma beirada fica aberta.
+    seat: (z, t) => edge(z, t) < .008 ? [[skin(up(t), z) - .003, Math.max(up(t), hem), z]] : null,
   }) }
 }
 // Perfil [quanto sai da soleira, altura] puxado de uma roda à outra.
@@ -919,11 +920,12 @@ function hatchLid(cover, limit = {}) {
   // A pintura mais alta que ainda continua a de baixo, sem contar as colunas.
   const top = x => {
     const a = Math.min(Math.abs(x), .46) * Math.sign(x)
-    let y = .84
-    while (back(a, y + .005) > back(a, y) - .02) y += .005
+    let y = limit.from ?? .84
+    while (y < 1.6 && back(a, y + .005) > back(a, y) - .02) y += .005
     return y
   }
   const half = limit.half ?? span(60, .74, .4).find(x => [.01, .05, .09].every(fall => back(x, top(x) - fall))) - .012
+  if (!Number.isFinite(half)) throw Error("Lid has no paint to hold a spoiler: give its `half` in the kit")
   const line = eased(half, x => top(Math.abs(x)) - .003)
   return { half, line, back: (x, y) => back(x, y) ?? back(x * .97, y) }
 }
@@ -1003,11 +1005,14 @@ function room(fixed, list) {
     const own = style ? list.filter(p => p.name.startsWith(`${slot}_${style}_`)) : [], all = [...body, ...own]
     return new Sheet(all, [...new Set(all.map(p => p.material))])
   }
+  // Até onde o carro vai para trás; nos curtos, a busca de sempre.
+  let tail = 2.26
+  for (const { positions: P } of body) for (let i = 2; i < P.length; i += 3) tail = Math.max(tail, P[i])
   const rear = Object.fromEntries(["", ...Object.keys(REARS)].map(style => {
-    const sheet = of("rear", style), low = [], back = []
+    const sheet = of("rear", style), low = [], back = [], deep = span(Math.round((tail - 1.56) * 100), 1.56, tail)
     for (let i = 0; i < ROOM.count; i++) {
       const x = ROOM.from + i * ROOM.step
-      const y = Math.min(...span(70, 1.56, 2.26).map(z => sheet.hit([x, 0, z], [0, 1, 0])?.[1] ?? 9))
+      const y = Math.min(...deep.map(z => sheet.hit([x, 0, z], [0, 1, 0])?.[1] ?? 9))
       low.push(round(y))
       back.push(round(Math.max(...span(6, y + .004, y + .07).map(h => sheet.hit([x, h, 4], [0, 0, -1])?.[2] ?? 0))))
     }

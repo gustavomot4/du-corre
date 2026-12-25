@@ -50,3 +50,12 @@ year = 1989
 price = 11800
 paint = "marginal"
 about = "Quadrado, dois litros e injeção eletrônica quando ninguém tinha. Pôster na parede de quem hoje tem reumatismo."
+
+[[car]]
+id = "topazio"
+brand = "Rolê"
+name = "Topázio Seis"
+year = 1978
+price = 15500
+paint = "sodio"
+about = "Seis canecos em linha e uma traseira sem juízo. Faz fila no posto, no farol e no coração de quem passou dos quarenta."

@@ -15,6 +15,7 @@ const int HIDE = 7;
 const int PLAID = 8;
 const int LEOPARD = 9;
 const int WOOD = 10;
+const int RIBBED = 11;
 
 uniform int kind;
 uniform vec4 base : source_color = vec4(0.1, 0.1, 0.1, 1.0);
@@ -167,6 +168,15 @@ void fragment() {
 		color *= 0.88 + 0.24 * bumps(uv * vec2(900.0, 260.0)) * (1.0 - smoothstep(0.0008, 0.003, pixel));
 		rough = 0.95;
 		shine = 0.12;
+	} else if (kind == RIBBED) {
+		// Vinyl pressed into long channels: round on top, a dark seam between them.
+		float across = fract(uv.x * 27.0) * 2.0 - 1.0;
+		float seen = 1.0 - smoothstep(0.004, 0.014, pixel);
+		tilt.x = 0.75 * across * across * across * seen;
+		color *= 0.9 + 0.2 * bumps(uv * 260.0) * (1.0 - smoothstep(0.0008, 0.003, pixel));
+		color *= mix(1.0, 0.3, smoothstep(0.82, 1.0, abs(across)) * seen);
+		rough = 0.5;
+		shine = 0.42;
 	} else if (kind == WOOD) {
 		// Varnished: long grain under a clear coat.
 		float grain = bumps(vec2(at.x * 260.0 + 3.0 * bumps(at.xy * 9.0), at.y * 34.0));

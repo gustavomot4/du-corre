@@ -57,6 +57,10 @@ const SURFACES := {
 	"shift": Look.Kind.LAMP,
 	"steelHose": Look.Kind.METAL,
 }
+## Upholstery some cars leave the factory with instead of the woven cloth, by the name
+## the mesh gives it.
+const CLOTHS := {"ribbed": Look.Kind.RIBBED}
+const UPHOLSTERED: PackedStringArray = ["fabric", "insert"]
 ## What the workshop swaps: the node of the mesh for each slot. The one of a style is
 ## called `<node>_<style>`; a style without its own keeps the original.
 const SWAPS := {"steering": "SteeringWheel", "shifter": "GearLever", "seats": "Seats"}
@@ -340,7 +344,7 @@ func _dress() -> void:
 		if not _made.has(key):
 			_made[key] = _material(key, original)
 			if SURFACES.has(key):
-				_factory[key] = [SURFACES[key], original.albedo_color]
+				_factory[key] = [_kind_of(key), original.albedo_color]
 		mesh.material_override = _made[key]
 		if BODY_FINISH.has(key) and _body != null and _body.has_method("adopt"):
 			_body.call("adopt", mesh)
@@ -359,10 +363,15 @@ func _material(key: String, original: StandardMaterial3D) -> Material:
 		Models.tell(material, _measures)
 		_panes.append(material)
 	elif SURFACES.has(key):
-		_paint(material, SURFACES[key], original.albedo_color)
+		_paint(material, _kind_of(key), original.albedo_color)
 	else:
 		return original
 	return material
+
+
+func _kind_of(key: String) -> Look.Kind:
+	var cloth: String = _measures.get("cloth", "")
+	return CLOTHS[cloth] if key in UPHOLSTERED and CLOTHS.has(cloth) else SURFACES[key]
 
 
 func _paint(material: ShaderMaterial, kind: Look.Kind, color: Color) -> void:

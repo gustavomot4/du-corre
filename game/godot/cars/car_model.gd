@@ -31,6 +31,9 @@ const SPOTS := {
 }
 ## Bumpers that leave everything else at the front in place.
 const OPEN_FRONTS: PackedStringArray = ["", "lip", "bullbar"]
+const OPEN_REARS: PackedStringArray = ["", "apron"]
+## End of the name of each plate, front and rear, where a car says that a bumper hides it.
+const PLATES: PackedStringArray = ["_PlateF", "_PlateR"]
 const FACTORY_WING := "_Wing"
 const PLATE_COLOR := Color("ebf2fb")
 ## In the order of `lost` in DcCar.damage_report: mirrors, then the plates.
@@ -83,8 +86,8 @@ var _leans := {}
 var _measures := Models.MEASURES
 ## The shapes the scene gave the car, for a file that brings none.
 var _own_hulls := {}
-## A new bumper is over the plate.
-var _plate_covered := false
+## Plates under a new bumper, front and rear.
+var _plate_covered: Array[bool] = [false, false]
 var _lost := PackedInt32Array([0, 0, 0, 0])
 var _hurt := false
 var _drawing := false
@@ -120,7 +123,7 @@ func _become(id: String) -> void:
 	_bodywork = null
 	_finish = null
 	_plates.clear()
-	_plate_covered = false
+	_plate_covered = [false, false]
 	_kit.clear()
 	_worn = {}
 	_rims = null
@@ -247,7 +250,7 @@ func _show_damage() -> void:
 		var plate := _plates[i]
 		var rest: Vector3 = [_spots["PlateFront"], _spots["PlateRear"]][i]
 		plate.position = rest + _car.call("damage_shift", rest)
-		plate.visible = lost[LOOSE_PLATES + i] == 0 and not (i == 0 and _plate_covered)
+		plate.visible = lost[LOOSE_PLATES + i] == 0 and not _plate_covered[i]
 
 
 # Leaves a piece of the car on the road.
@@ -298,11 +301,14 @@ func _set_piece(slot: String, style: String) -> void:
 
 # What the car came with gives way to the parts that take its place.
 func _uncover(styles: Dictionary) -> void:
-	var closed: bool = styles.get("front", "") not in OPEN_FRONTS
+	var closed: Array[bool] = [
+		styles.get("front", "") not in OPEN_FRONTS, styles.get("rear", "") not in OPEN_REARS
+	]
 	var covered: Array = _measures["covered"]
-	_plate_covered = closed and "_PlateF" in covered
-	if not _plates.is_empty():
-		_plates[0].visible = not _plate_covered and _lost[LOOSE_PLATES] == 0
+	for i in PLATES.size():
+		_plate_covered[i] = closed[i] and PLATES[i] in covered
+	for i in _plates.size():
+		_plates[i].visible = not _plate_covered[i] and _lost[LOOSE_PLATES + i] == 0
 	for part: Node in get_children():
 		if not part is MeshInstance3D:
 			continue
@@ -310,7 +316,7 @@ func _uncover(styles: Dictionary) -> void:
 		if part.name.contains(FACTORY_WING):
 			(part as Node3D).visible = str(styles.get("wing", "")).is_empty()
 		elif covered.any(ends):
-			(part as Node3D).visible = not closed
+			(part as Node3D).visible = not closed[int(part.name.contains(PLATES[1]))]
 
 
 # The pipes go under the bumper and the skirts of the moment.

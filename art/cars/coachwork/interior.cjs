@@ -229,16 +229,22 @@ function outside(parts, { hood, mirror }, out) {
 const circle = (n, r, z = 0) => range(n, i => [r * Math.cos(i / n * Math.PI * 2), r * Math.sin(i / n * Math.PI * 2), z])
 // Aro de espuma com raios largos e almofada no meio. `buttons` põe a buzina em
 // quatro botões redondos, um na raiz de cada raio. `pad` é [largura, altura] ou o
-// contorno dela, em [x, y, raio do canto].
-function wheelWith({ radius, spokes, wide, pad, buttons, figure }) {
+// contorno dela, em [x, y, raio do canto]. `drill` faz os raios de metal, com
+// tantos furos em cada um.
+function wheelWith({ radius, spokes, wide, pad, buttons, drill = 0, figure }) {
   return out => {
     out.leather.join(tube(circle(64, radius), .0155, 14, true))
     for (const a of spokes) {
       const c = Math.cos(deg(a)), s = Math.sin(deg(a)), long = radius - .035
-      out.black.join(roundedBox([long, wide, .018], .008).place(([x, y, z]) => {
+      // O raio de chapa é reto; o de espuma faz a curva.
+      const sunk = r => -.03 * (drill ? clamp((radius - r) / long) : smooth((radius - .02 - r) / .1))
+      out[drill ? "chrome" : "black"].join(roundedBox([long, wide, drill ? .005 : .018], drill ? .002 : .008).place(([x, y, z]) => {
         const r = .035 + x + long / 2, w = y * lerp(1.45, .85, r / radius)
-        return [r * c - w * s, r * s + w * c, z - .03 * smooth((radius - .02 - r) / .1)]
+        return [r * c - w * s, r * s + w * c, z + sunk(r)]
       }))
+      for (const r of drill ? span(drill - 1, radius * .46, radius * .80) : []) {
+        out.black.join(lathe([[lerp(.0115, .0085, r / radius), .0032], [0, .0032]], 22).place(([x, y, z]) => [r * c + x, r * s + y, sunk(r + x * c + y * s) + z]))
+      }
       if (buttons) {
         const at = [c * .092, s * .092, -.016]
         out.gloss.join(lathe([[.0165, 0], [.016, .006], [.013, .008], [0, .0085]], 24).place(p => add(p, at)))

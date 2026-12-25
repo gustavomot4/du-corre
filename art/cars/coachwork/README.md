@@ -8,6 +8,7 @@ Carros novos do jogo, um arquivo por carro, desenhados com a mesma biblioteca. A
 | `gole` | Folga Gole GTI | Gol quadrado GTI, 1989 |
 | `saideira` | Folga Saideira Verão | Saveiro Summer 1.8, 1995 |
 | `charrete` | Rolê Charrete 1.6/S | Chevette sedã de duas portas, 1988 |
+| `topazio` | Rolê Topázio Seis | Opala SS cupê de seis cilindros, 1978 |
 | `corca` | Rolê Corça Maxi 1.4, que no código e nos jogos salvos se chama `hatch` (D-110) | Corsa Hatch Maxx 1.4, com a frente de 2008 a 2012 |
 
 ## Gerar
@@ -18,6 +19,8 @@ Na raiz do projeto, só com Node.js:
 node art/cars/coachwork/build.cjs
 node art/cars/coachwork/build.cjs gole --out=generated/prova
 ```
+
+Sem nomes, ele faz todos, um processo por carro, em metade dos núcleos da máquina.
 
 Cada carro grava três malhas em `generated/lab/`: `<carro>-road.glb` por fora, `<carro>-cabin.glb` por dentro e `<carro>-kit.glb` com as peças da oficina. Os nomes de nós e de materiais seguem o [contrato do hatch](../../../ag/references/carro.md#montagem-v08).
 
@@ -99,6 +102,23 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 - Vistas: [Chevrolet Chevette de duas portas](https://getoutlines.com/blueprints/23566/1981-chevrolet-br-chevette-2-door-tag-blueprints), em getoutlines.com.
 - Fotos: [JK Carros](https://jkcarros.com.br/?p=9812) e a categoria Chevrolet Chevette (Brazil) no Wikimedia Commons.
 
+### Rolê Topázio Seis
+
+| | Medida | De onde |
+|---|---|---|
+| Comprimento, largura e altura | 4,575 × 1,758 × 1,365 m | ficha |
+| Entre-eixos | 2,667 m | ficha |
+| Bitola | 1,410 m | ficha |
+| Motor e peso | 4.1 de seis cilindros, 171 cv brutos a 4.800 rpm, 1.205 kg, tração atrás | ficha e estimativa |
+| Marchas | quatro, com relações estimadas | conta pela velocidade final |
+| Pneu 195/70 R14 | raio de 0,314 m | conta |
+| Curvas da chapa, faixas, vidros e interior | | medidos no desenho em vistas e nas fotos |
+
+- Fichas: [Ficha Completa, SS 4.1 1976](https://www.fichacompleta.com.br/en/carros/chevrolet/opala-coupe-ss-4-1-1976), [SS 4.1 1980](https://www.fichacompleta.com.br/carros/comparativo/opala-coupe-ss-4-1-1980-vs-opala-coupe-especial-2-5-1972) e [JK Carros, SS6 1975](https://jkcarros.com.br/ficha-tecnica-carros-antigos-chevrolet-opala-ss6-de-plaqueta-ano-1975/).
+- História: [AutoPapo](https://autopapo.com.br/noticia/chevrolet-opala/) e [Wikipédia](https://en.wikipedia.org/wiki/Chevrolet_Opala).
+- Vistas: "Chevrolet Opala SS (1972)", em the-blueprints.com, usada só para medir.
+- Fotos: [JK Carros](https://jkcarros.com.br/?p=11272) e, no Wikimedia Commons, "Chevrolet Opala SS - 1978" e "Chevrolet Opala SS 1976".
+
 ### Rolê Corça Maxi
 
 | | Medida | De onde |
@@ -113,6 +133,13 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 - Vistas: [Chevrolet Corsa 5-door hatchback 2012](https://hum2d.com/clipart/chevrolet-corsa-5-door-hatchback-2012-blueprint/), em hum2d.com.
 - Frente, traseira e painel: galeria do [Autoo](https://www.autoo.com.br/galeria/guia-do-carro-usado-chevrolet-corsa/), [Car.blog.br](https://www.car.blog.br/2012/01/corsa-hatch-2009-14-flex-maxx-usado.html) e [Carro.blog.br](https://carro.blog.br/chevrolet-corsa-maxx-1-4-2010-preco-ficha-tecnica-consumo-equipamentos-e-fotos-conforto-simples-com-bom-espaco-interno-e-direcao-leve.html).
 
+## O que cada carro pode pedir
+
+- **`covered`** diz o que some debaixo de um para-choque novo. No Topázio são as lâminas cromadas e as duas placas.
+- **`cloth: "ribbed"`** troca o tecido de fábrica por vinil em gomos.
+- **`drill`** no volante faz os raios de chapa, com furos.
+- **`lid.from`** no kit diz de que altura a tampa traseira começa.
+
 ## Farol
 
 - **Refletor:** `nested` encosta a tigela atrás da lente, e `bowl` desenha.
@@ -121,4 +148,4 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 
 ## Conferir
 
-O gerador para com erro se uma linha de painel cruzar com ela mesma ou com um recorte. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta, 165 mil no Gole, 177 mil no Charrete, 178 mil no Corça e 179 mil na Saideira. Para as peças da oficina, rode `node art/cars/coachwork/encaixe.cjs`. O jogo troca por versões mais simples quando o carro está longe.
+O gerador para com erro se uma linha de painel cruzar com ela mesma ou com um recorte. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta, 165 mil no Gole, 177 mil no Charrete, 178 mil no Corça, 179 mil na Saideira e 189 mil no Topázio. Para as peças da oficina, rode `node art/cars/coachwork/encaixe.cjs`. O jogo troca por versões mais simples quando o carro está longe.
