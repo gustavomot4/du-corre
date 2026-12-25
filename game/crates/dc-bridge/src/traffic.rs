@@ -150,6 +150,9 @@ pub struct DcTraffic {
     /// Whoever walks; without it the sidewalks stay empty.
     #[export]
     person_mesh: Option<Gd<Mesh>>,
+    /// The plain body of who is far away; without it everybody gets the first.
+    #[export]
+    person_far_mesh: Option<Gd<Mesh>>,
     /// Under those who ride along the avenue.
     #[export]
     bicycle_mesh: Option<Gd<Mesh>>,
@@ -745,7 +748,9 @@ impl DcTraffic {
         let afoot = self.streets.as_mut().and_then(|s| s.afoot.take());
         if let (Some((people, riders)), Some(mesh)) = (afoot, self.person_mesh.clone()) {
             let (bicycle, dog) = (self.bicycle_mesh.clone(), self.dog_mesh.clone());
-            let (crowd, nodes) = Crowd::new(people, riders, &mesh, bicycle.as_ref(), dog.as_ref());
+            let plain = self.person_far_mesh.clone().unwrap_or_else(|| mesh.clone());
+            let bodies = [&mesh, &plain];
+            let (crowd, nodes) = Crowd::new(people, riders, bodies, bicycle.as_ref(), dog.as_ref());
             for node in nodes {
                 self.base_mut().add_child(&node);
             }
@@ -784,12 +789,15 @@ impl DcTraffic {
 
     fn draw(&mut self) {
         let camera = self.base().get_viewport().and_then(|v| v.get_camera_3d());
+        let eye = camera
+            .as_ref()
+            .map_or(Vector3::ZERO, |c| c.get_global_position());
         let frustum: Vec<Plane> = camera
             .map(|c| c.get_frustum().iter_shared().collect())
             .unwrap_or_default();
         let seen = |p: Vector3, r: f32| frustum.iter().all(|plane| plane.distance_to(p) < r);
         if let Some(crowd) = &mut self.crowd {
-            crowd.draw(seen);
+            crowd.draw(eye, seen);
         }
         let Some(streets) = &self.streets else {
             return;

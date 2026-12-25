@@ -1,7 +1,9 @@
-# Builds the one body everybody on the sidewalks shares: about 2,700 triangles
-# in a standing pose, facing -Z, with every garment and bag any of them may
-# have. people.gdshader hides what a person does not wear, picks the colours
-# and moves the limbs.
+# Builds the one body everybody on the sidewalks shares, in a standing pose,
+# facing -Z, with every garment and bag any of them may have. people.gdshader
+# hides what a person does not wear, picks the colours and moves the limbs.
+#
+# There are two of it, from the same rings: one for who is next to the car, with
+# round limbs, fingers and a face, and a plain one for everybody further away.
 extends RefCounted
 
 ## Which limb a vertex follows, in COLOR.r.
@@ -45,11 +47,15 @@ const PONYTAIL := 16
 const SHORT_HAIR := 17
 const STEPS := 32.0
 const RIBS := 8
+## How long a stretch of skin may be before the fine body splits it, m.
+const FINE_M := 0.03
+const FINE_FACE_M := 0.012
 
 var material := ShaderMaterial.new()
 var ground := ShaderMaterial.new()
 
 var _tool := SurfaceTool.new()
+var _fine := true
 
 
 func _init() -> void:
@@ -63,13 +69,15 @@ func set_look(dark: float, wet: float) -> void:
 
 
 ## Surface 0 is the body, surface 1 the shade it leaves on the ground.
-func build() -> Mesh:
+func build(fine := true) -> Mesh:
+	_fine = fine
 	_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for side: float in [-1.0, 1.0]:
 		_leg(side)
 		_arm(side)
 	_trunk()
 	_head()
+	_locks()
 	_backpack()
 	_handbag()
 	_umbrella()
@@ -98,8 +106,15 @@ func _mark(limb: int, stuff: int, option := ALWAYS) -> Color:
 
 
 # Stretches a skin over rings of [centre, half width along `u`, along `v`].
-# `square` above 1 flattens the sides.
-func _loft(rings: Array, u: Vector3, v: Vector3, sides: int, mark: Color, square := 1.0) -> void:
+# `square` above 1 flattens the sides. The fine body gets rounder and has rings of
+# its own between these, no further apart than `finest`.
+func _loft(
+	given: Array, u: Vector3, v: Vector3, sides: int, mark: Color, square := 1.0, finest := FINE_M
+) -> void:
+	# Boxes keep their edges.
+	var rings := _smooth(given, finest) if _fine and square < 3.0 else given
+	if _fine:
+		sides = int(sides * (2.6 if finest < FINE_M else 1.75))
 	var rows: Array[PackedVector3Array] = []
 	for ring: Array in rings:
 		var row := PackedVector3Array()
@@ -109,7 +124,8 @@ func _loft(rings: Array, u: Vector3, v: Vector3, sides: int, mark: Color, square
 			c = Vector2(
 				signf(c.x) * pow(absf(c.x), 1.0 / square), signf(c.y) * pow(absf(c.y), 1.0 / square)
 			)
-			row.append(ring[0] + u * c.x * ring[1] + v * c.y * ring[2])
+			var at: Vector3 = ring[0] + u * c.x * ring[1] + v * c.y * ring[2]
+			row.append(_sculpted(at) if finest == FINE_FACE_M and _fine else at)
 		rows.append(row)
 	_tool.set_color(mark)
 	for r in rows.size() - 1:
@@ -124,6 +140,69 @@ func _loft(rings: Array, u: Vector3, v: Vector3, sides: int, mark: Color, square
 				_triangle(middle, rows[cap][i], rows[cap][i + 1])
 
 
+# Rings on a smooth curve through the given ones, closer where those are far apart.
+func _smooth(given: Array, finest: float) -> Array:
+	var points: Array[Vector3] = []
+	var sizes: Array[Vector3] = []
+	for ring: Array in given:
+		points.append(ring[0])
+		sizes.append(Vector3(ring[1], ring[2], 0))
+	var last := given.size() - 1
+	var gaps := PackedFloat32Array()
+	for i in last:
+		var step := (points[i + 1] - points[i]).length() + (sizes[i + 1] - sizes[i]).length()
+		gaps.append(maxf(step, 1e-5))
+	var out := []
+	for i in last:
+		var pieces := clampi(ceili(gaps[i] / finest), 1, 5)
+		for k in pieces:
+			var t := float(k) / pieces
+			var size := _between(sizes, gaps, i, t)
+			out.append([_between(points, gaps, i, t), maxf(size.x, 0.0), maxf(size.y, 0.0)])
+	out.append(given[last])
+	return out
+
+
+# The curve `t` of the way from one of `of` to the next.
+func _between(of: Array[Vector3], gaps: PackedFloat32Array, i: int, t: float) -> Vector3:
+	var slopes: Array[Vector3] = []
+	for k: int in [i, i + 1]:
+		var before := (of[k] - of[maxi(k - 1, 0)]) / gaps[maxi(k - 1, 0)]
+		var after := (of[mini(k + 1, gaps.size())] - of[k]) / gaps[mini(k, gaps.size() - 1)]
+		if k == 0:
+			before = after
+		elif k == gaps.size():
+			after = before
+		var left := gaps[maxi(k - 1, 0)]
+		var right := gaps[mini(k, gaps.size() - 1)]
+		# The longer side says more, or a hem would swell.
+		slopes.append((before * left + after * right) / (left + right) * gaps[i])
+	return of[i].cubic_interpolate(
+		of[i + 1], of[i + 1] - slopes[0] * 2.0, of[i] + slopes[1] * 2.0, t
+	)
+
+
+# Turns the egg of a head into a face: how far each place comes out or sinks in.
+func _sculpted(at: Vector3) -> Vector3:
+	if at.z > -0.02:
+		return at
+	var out := 0.0
+	for one: Array in [
+		# Where, how wide and tall, how far out: sockets, brow, cheeks, mouth, the
+		# hollow under it and the chin.
+		[0.030, 1.630, 0.015, 0.010, -0.0085],
+		[0.026, 1.652, 0.022, 0.007, 0.0045],
+		[0.046, 1.603, 0.016, 0.013, 0.0045],
+		[0.050, 1.572, 0.014, 0.016, -0.003],
+		[0.0, 1.553, 0.021, 0.0085, 0.0065],
+		[0.0, 1.537, 0.018, 0.006, -0.0035],
+		[0.0, 1.519, 0.017, 0.010, 0.006],
+	]:
+		var away := Vector2((absf(at.x) - one[0]) / one[2], (at.y - one[1]) / one[3])
+		out += one[4] * exp(-away.length_squared())
+	return at + Vector3(at.x * 0.6, 0, at.z).normalized() * out
+
+
 func _face(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
 	_triangle(a, c, b)
 	_triangle(a, d, c)
@@ -135,13 +214,13 @@ func _triangle(a: Vector3, b: Vector3, c: Vector3) -> void:
 
 
 # Upright rings given as [height, half width, half depth, x, z].
-func _column(rings: Array, sides: int, mark: Color, square := 1.0) -> void:
+func _column(rings: Array, sides: int, mark: Color, square := 1.0, finest := FINE_M) -> void:
 	var out := []
 	for r: Array in rings:
 		var x: float = r[3] if r.size() > 3 else 0.0
 		var z: float = r[4] if r.size() > 4 else 0.0
 		out.append([Vector3(x, r[0], z), r[1], r[2]])
-	_loft(out, Vector3.RIGHT, Vector3.BACK, sides, mark, square)
+	_loft(out, Vector3.RIGHT, Vector3.BACK, sides, mark, square, finest)
 
 
 func _leg(side: float) -> void:
@@ -152,12 +231,15 @@ func _leg(side: float) -> void:
 			[0.065, 0.058, 0.066, x, 0.012],
 			[0.13, 0.060, 0.068, x, 0.010],
 			[0.30, 0.066, 0.074, x, 0.012],
-			[0.40, 0.064, 0.070, x, 0.002],
-			[0.47, 0.066, 0.072, x, -0.006],
-			[0.54, 0.069, 0.076, x, -0.004],
-			[0.68, 0.079, 0.088, x],
-			[0.80, 0.088, 0.100, x * 0.98, 0.004],
-			[0.92, 0.086, 0.104, x * 0.9, 0.006],
+			[0.40, 0.065, 0.072, x, 0.006],
+			[0.47, 0.065, 0.071, x, -0.004],
+			[0.496, 0.066, 0.072, x, -0.006],
+			[0.504, 0.066, 0.072, x, -0.006],
+			[0.56, 0.070, 0.077, x, -0.004],
+			[0.68, 0.081, 0.090, x],
+			[0.80, 0.090, 0.105, x * 0.96, 0.006],
+			[0.86, 0.086, 0.110, x * 0.92, 0.009],
+			[0.93, 0.074, 0.098, x * 0.88, 0.006],
 		],
 		10,
 		_mark(limb, TROUSERS)
@@ -186,15 +268,19 @@ func _arm(side: float) -> void:
 			[0.96, 0.036, 0.039, x * 1.10],
 			[1.06, 0.042, 0.044, x * 1.09, 0.004],
 			[1.12, 0.043, 0.046, x * 1.08, 0.006],
-			[1.18, 0.045, 0.048, x * 1.06, 0.004],
-			[1.28, 0.051, 0.054, x * 1.02],
-			[1.37, 0.050, 0.058, x * 0.93, 0.004],
-			[1.42, 0.036, 0.046, x * 0.80, 0.008],
-			[1.44, 0.014, 0.024, x * 0.68, 0.010],
+			[1.186, 0.046, 0.049, x * 1.06, 0.004],
+			[1.194, 0.046, 0.049, x * 1.06, 0.004],
+			[1.28, 0.052, 0.056, x * 1.02],
+			[1.36, 0.051, 0.059, x * 0.93, 0.004],
+			[1.408, 0.039, 0.049, x * 0.81, 0.008],
+			[1.432, 0.016, 0.026, x * 0.66, 0.010],
 		],
 		8,
 		_mark(limb, TOP)
 	)
+	if _fine:
+		_hand(side, x, _mark(limb, SKIN))
+		return
 	_column(
 		[
 			[0.775, 0.010, 0.020, x * 1.08, -0.016],
@@ -205,26 +291,61 @@ func _arm(side: float) -> void:
 		8,
 		_mark(limb, SKIN)
 	)
-	# The thumb.
+
+
+# At rest beside the thigh, the fingers a little closed.
+func _hand(side: float, x: float, mark: Color) -> void:
+	_column(
+		[
+			[0.806, 0.011, 0.034, x * 1.07, -0.012],
+			[0.822, 0.014, 0.040, x * 1.08, -0.012],
+			[0.850, 0.017, 0.041, x * 1.10, -0.011],
+			[0.880, 0.019, 0.031, x * 1.10, -0.007],
+			[0.905, 0.022, 0.026, x * 1.10, -0.004],
+		],
+		7,
+		mark
+	)
+	for finger: Array in [
+		[-0.041, 0.060, 0.0088],
+		[-0.021, 0.070, 0.0092],
+		[-0.001, 0.066, 0.0090],
+		[0.018, 0.052, 0.0080]
+	]:
+		var long: float = finger[1]
+		var thick: float = finger[2]
+		var bent := []
+		for step: Array in [
+			[-0.10, 0.0, 1.0], [0.45, 0.10, 1.0], [0.85, 0.30, 0.86], [1.0, 0.42, 0.45]
+		]:
+			var at := Vector3(
+				x * 1.075 - side * long * step[1],
+				0.818 - long * step[0],
+				finger[0] * (1.0 - 0.1 * step[0])
+			)
+			bent.append([at, thick * step[2], thick * step[2]])
+		_loft(bent, Vector3.RIGHT, Vector3.FORWARD, 4, mark)
 	_loft(
 		[
-			[Vector3(x * 1.03, 0.878, -0.026), 0.009, 0.010],
-			[Vector3(x * 0.98, 0.848, -0.046), 0.009, 0.010],
-			[Vector3(x * 0.98, 0.822, -0.052), 0.005, 0.006],
+			[Vector3(x * 1.07, 0.880, -0.028), 0.010, 0.012],
+			[Vector3(x * 1.02, 0.852, -0.047), 0.010, 0.011],
+			[Vector3(x * 0.98, 0.826, -0.055), 0.009, 0.009],
+			[Vector3(x * 0.96, 0.808, -0.055), 0.004, 0.005],
 		],
 		Vector3.RIGHT,
 		Vector3.BACK,
-		6,
-		_mark(limb, SKIN)
+		5,
+		mark
 	)
 
 
 func _trunk() -> void:
 	_column(
 		[
-			[0.785, 0.070, 0.070],
-			[0.82, 0.142, 0.106, 0.0, 0.004],
-			[0.90, 0.158, 0.119, 0.0, 0.006],
+			[0.775, 0.030, 0.055, 0.0, 0.004],
+			[0.80, 0.085, 0.085, 0.0, 0.006],
+			[0.86, 0.150, 0.110, 0.0, 0.008],
+			[0.91, 0.158, 0.117, 0.0, 0.006],
 			[0.98, 0.150, 0.110],
 		],
 		14,
@@ -233,17 +354,19 @@ func _trunk() -> void:
 	)
 	_column(
 		[
-			[0.865, 0.150, 0.114, 0.0, 0.004],
-			[0.87, 0.167, 0.128, 0.0, 0.004],
-			[0.95, 0.162, 0.121],
+			[0.848, 0.176, 0.132, 0.0, 0.006],
+			[0.853, 0.186, 0.142, 0.0, 0.006],
+			[0.92, 0.180, 0.137, 0.0, 0.005],
+			[0.98, 0.163, 0.122],
 			[1.05, 0.147, 0.108, 0.0, -0.002],
 			[1.15, 0.151, 0.111, 0.0, -0.004],
 			[1.26, 0.169, 0.120, 0.0, -0.002],
-			[1.35, 0.177, 0.114, 0.0, 0.006],
-			[1.41, 0.162, 0.097, 0.0, 0.012],
-			[1.45, 0.118, 0.080, 0.0, 0.012],
-			[1.478, 0.070, 0.066, 0.0, 0.006],
-			[1.495, 0.060, 0.060, 0.0, 0.002],
+			[1.35, 0.173, 0.114, 0.0, 0.006],
+			[1.405, 0.150, 0.099, 0.0, 0.012],
+			[1.440, 0.112, 0.085, 0.0, 0.012],
+			[1.462, 0.080, 0.075, 0.0, 0.008],
+			[1.472, 0.069, 0.069, 0.0, 0.006],
+			[1.468, 0.061, 0.062, 0.0, 0.006],
 		],
 		14,
 		_mark(TRUNK, TOP),
@@ -265,8 +388,9 @@ func _trunk() -> void:
 func _head() -> void:
 	_column(
 		[
-			[1.455, 0.056, 0.058, 0.0, 0.006],
-			[1.50, 0.050, 0.053, 0.0, 0.002],
+			[1.425, 0.080, 0.070, 0.0, 0.010],
+			[1.458, 0.060, 0.061, 0.0, 0.007],
+			[1.50, 0.051, 0.054, 0.0, 0.002],
 			[1.54, 0.050, 0.056, 0.0, 0.004],
 		],
 		10,
@@ -285,15 +409,18 @@ func _head() -> void:
 			[1.722, 0.030, 0.040, 0.0, 0.008],
 		],
 		14,
-		_mark(HEAD, SKIN)
+		_mark(HEAD, SKIN),
+		1.0,
+		FINE_FACE_M
 	)
 	# The nose.
 	_loft(
 		[
-			[Vector3(0, 1.632, -0.092), 0.007, 0.006],
-			[Vector3(0, 1.598, -0.108), 0.012, 0.011],
-			[Vector3(0, 1.584, -0.104), 0.014, 0.008],
-			[Vector3(0, 1.578, -0.090), 0.008, 0.004],
+			[Vector3(0, 1.645, -0.088), 0.006, 0.006],
+			[Vector3(0, 1.625, -0.095), 0.007, 0.008],
+			[Vector3(0, 1.598, -0.106), 0.011, 0.012],
+			[Vector3(0, 1.586, -0.104), 0.0155, 0.010],
+			[Vector3(0, 1.578, -0.092), 0.010, 0.005],
 		],
 		Vector3.RIGHT,
 		Vector3.FORWARD,
@@ -318,11 +445,12 @@ func _head() -> void:
 		[
 			[1.575, 0.060, 0.030, 0.0, 0.064],
 			[1.605, 0.076, 0.056, 0.0, 0.048],
-			[1.640, 0.082, 0.074, 0.0, 0.032],
-			[1.668, 0.083, 0.094, 0.0, 0.014],
-			[1.700, 0.074, 0.092, 0.0, 0.006],
-			[1.728, 0.050, 0.064, 0.0, 0.008],
-			[1.742, 0.018, 0.024, 0.0, 0.010],
+			[1.640, 0.080, 0.070, 0.0, 0.034],
+			[1.668, 0.080, 0.084, 0.0, 0.022],
+			[1.690, 0.076, 0.092, 0.0, 0.010],
+			[1.712, 0.065, 0.082, 0.0, 0.006],
+			[1.733, 0.045, 0.056, 0.0, 0.008],
+			[1.744, 0.018, 0.024, 0.0, 0.010],
 		],
 		12,
 		_mark(HEAD, HAIR, SHORT_HAIR)
@@ -338,6 +466,28 @@ func _head() -> void:
 		10,
 		_mark(HEAD, HAIR, LONG_HAIR)
 	)
+
+
+# What only the fine body has: the locks beside a face.
+func _locks() -> void:
+	if not _fine:
+		return
+	for side: float in [-1.0, 1.0]:
+		_loft(
+			[
+				[Vector3(side * 0.050, 1.700, -0.052), 0.012, 0.018],
+				[Vector3(side * 0.073, 1.660, -0.044), 0.011, 0.024],
+				[Vector3(side * 0.083, 1.590, -0.022), 0.012, 0.028],
+				[Vector3(side * 0.084, 1.510, -0.012), 0.014, 0.028],
+				[Vector3(side * 0.092, 1.430, -0.050), 0.013, 0.022],
+				[Vector3(side * 0.090, 1.350, -0.098), 0.010, 0.016],
+				[Vector3(side * 0.086, 1.300, -0.112), 0.003, 0.005],
+			],
+			Vector3(1, 0, 0),
+			Vector3.BACK,
+			6,
+			_mark(HEAD, HAIR, LONG_HAIR)
+		)
 
 
 func _backpack() -> void:
@@ -571,10 +721,11 @@ func _work_things() -> void:
 	)
 	_column(
 		[
-			[0.770, 0.176, 0.140, 0.0, 0.006],
-			[0.780, 0.184, 0.147, 0.0, 0.006],
-			[0.880, 0.178, 0.137, 0.0, 0.005],
-			[1.000, 0.160, 0.119, 0.0, 0.0],
+			[0.762, 0.184, 0.146, 0.0, 0.008],
+			[0.768, 0.193, 0.154, 0.0, 0.008],
+			[0.870, 0.193, 0.150, 0.0, 0.007],
+			[0.940, 0.184, 0.142, 0.0, 0.005],
+			[1.020, 0.156, 0.117, 0.0, 0.0],
 		],
 		14,
 		_mark(TRUNK, TOP, BLAZER),

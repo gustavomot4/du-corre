@@ -211,11 +211,20 @@ void vertex() {
 		coat = true;
 		shorts = false;
 	}
-	float arms = runner || (party && woman) ? 1.385 : 1.19;
+	float arms = (runner && pick(seed, 25.0) < 0.5) || (party && woman) ? 1.5 : 1.19;
 	bare = vec2(skirt ? 0.62 : (shorts ? 0.50 : -1.0), coat ? -1.0 : arms);
 
 	vec3 p = VERTEX;
 	vec3 n = NORMAL;
+	if ((limb == 3 || limb == 4) && made == 1 && p.y < 1.19 && bare.y > 0.0) {
+		// An arm is thinner than its sleeve.
+		vec2 bone = vec2(sign(p.x) * 0.208, 0.002);
+		p.xz = bone + (p.xz - bone) * mix(0.74, 0.82, smoothstep(0.90, 1.08, p.y));
+	}
+	if (skirt && made == 1 && limb == 0 && option == 0) {
+		// The blouse goes inside.
+		p.xz *= mix(0.84, 1.0, smoothstep(0.955, 0.99, p.y));
+	}
 	// Build: from thin to fat, most in between, with broad guards.
 	float weight = mix(-0.42, 1.0, pow(pick(seed, 20.0), 2.1));
 	weight = runner ? min(weight, -0.12) : (guard ? max(weight, 0.28) : weight);
@@ -421,6 +430,82 @@ float eye(vec2 p, vec2 size) {
 	return cover((length(p / size) - 1.0) * size.y);
 }
 
+float hash(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	return mix(
+		mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+		f.y
+	);
+}
+
+// How far the cloth stands out where it hangs, bends and gathers, in metres.
+float folds(int limb, bool legs, vec2 round_it) {
+	float slant = round_it.x * 1.5 + at.y * 9.0;
+	if (legs) {
+		// Behind the knees, over the shoes and from the hips down.
+		float knee = bump(at.y * 0.5, 0.25, 0.045);
+		float hem = bump(at.y * 0.5, 0.065, 0.035);
+		float hip = bump(at.y * 0.5, 0.41, 0.045);
+		return 0.007 * knee * noise(vec2(round_it.x * 1.3 + luck * 40.0, at.y * 46.0))
+				+ 0.009 * hem * noise(vec2(round_it.x * 1.1 + 9.0, at.y * 40.0))
+				+ 0.006 * hip * noise(vec2(slant * 1.3, at.y * 17.0))
+				+ 0.004 * noise(vec2(round_it.x * 2.2, at.y * 5.0));
+	}
+	if (limb == 3 || limb == 4) {
+		float elbow = bump(at.y * 0.5, 0.56, 0.045);
+		float cuff = bump(at.y * 0.5, 0.46, 0.03);
+		float pit = bump(at.y * 0.5, 0.66, 0.035);
+		// Around the top of the shoulder the turn means nothing.
+		return smoothstep(1.41, 1.35, at.y) * (0.007 * (elbow + cuff) * noise(vec2(round_it.x * 1.2 + luck * 30.0, at.y * 52.0))
+				+ 0.007 * pit * noise(vec2(slant * 1.6, at.y * 20.0)) + 0.003 * noise(vec2(round_it.x * 2.0, at.y * 7.0)));
+	}
+	// Down from the chest and gathered at the waist.
+	float hang = smoothstep(1.32, 1.05, at.y);
+	float waist = bump(at.y * 0.5, 0.475, 0.04);
+	return 0.010 * hang * noise(vec2(round_it.x * 2.6 + luck * 20.0, at.y * 5.0))
+			+ 0.008 * waist * noise(vec2(round_it.x * 1.4, at.y * 38.0))
+			+ 0.006 * smoothstep(0.09, 0.17, abs(at.x)) * noise(vec2(slant * 1.4, at.y * 22.0));
+}
+
+// The share of the sky that arms, legs, chin and hems leave to what is beside them.
+float open_sky(int limb, int made) {
+	float out_x = abs(at.x);
+	if (limb == 0) {
+		float pit = smoothstep(0.09, 0.17, out_x) * bump(at.y * 0.5, 0.60, 0.11);
+		float chin = made == 0 ? 0.45 * smoothstep(1.45, 1.52, at.y) * step(at.z, 0.02) : 0.0;
+		float hem = made == 2 ? 0.5 * smoothstep(0.78, 0.85, at.y) : 0.0;
+		float crotch = made == 2 ? 0.4 * smoothstep(0.86, 0.78, at.y) : 0.0;
+		return 1.0 - max(max(0.42 * pit, chin), max(hem, crotch));
+	}
+	if (limb == 1 || limb == 2) {
+		float inner = smoothstep(0.085, 0.02, out_x) * smoothstep(0.45, 0.85, at.y);
+		return 1.0 - max(0.5 * inner, 0.35 * smoothstep(0.82, 0.88, at.y));
+	}
+	if (limb == 3 || limb == 4) {
+		return 1.0 - 0.42 * smoothstep(0.215, 0.165, out_x) * smoothstep(0.95, 1.15, at.y);
+	}
+	return 1.0 - 0.38 * smoothstep(1.555, 1.51, at.y);
+}
+
+// Leans the surface by a height, as in Mikkelsen's bump mapping without tangents.
+vec3 lean(vec3 n, vec3 eye_at, float height) {
+	vec3 across = dFdx(eye_at);
+	vec3 down = dFdy(eye_at);
+	vec3 r1 = cross(down, n);
+	vec3 r2 = cross(n, across);
+	float size = dot(across, r1);
+	return normalize(abs(size) * n - sign(size) * (dFdx(height) * r1 + dFdy(height) * r2));
+}
+
 void fragment() {
 	int made = int(stuff + 0.5);
 	int limb = int(limb_of + 0.5);
@@ -431,13 +516,27 @@ void fragment() {
 	bool guard = role == 2 || officer;
 	vec3 color = skin;
 	float rough = 0.55;
+	bool bare_skin = made == 0;
+	bool cloth = made == 1 || made == 2;
+	// Folds and hair count only where a pixel is smaller than they are.
+	float near = 1.0 - smoothstep(0.004, 0.012, fwidth(at.y) + fwidth(at.x));
+	float middle = limb == 1 || limb == 3 ? -1.0 : (limb == 2 || limb == 4 ? 1.0 : 0.0);
+	middle *= limb == 1 || limb == 2 ? 0.092 : 0.208;
+	vec2 round_it = vec2(atan(at.x - middle, -at.z), at.y);
+	float height = 0.0;
 	if (made == 1) {
 		bool sleeve = limb == 3 || limb == 4;
 		color = cloth_top;
 		rough = 0.86;
+		// How far down the neck of the shirt goes: some deep, most not.
+		float neck = woman && role != 3 && !office && !guard ? mix(1.335, 1.45, smoothstep(0.1, 0.8, fract(luck * 31.0))) : 1.447;
+		float line = at.y - neck - abs(at.x) * mix(0.0, 1.05, smoothstep(1.44, 1.36, neck)) - 6.0 * at.x * at.x - 0.10 * smoothstep(-0.06, 0.05, at.z);
 		if (sleeve && at.y < bare.y) {
 			color = skin;
-			rough = 0.55;
+			bare_skin = true;
+		} else if (limb == 0 && line > 0.0 && !office && !guard && role != 6 && role != 5) {
+			color = skin;
+			bare_skin = true;
 		} else if (office || (guard && bare.y < 0.0)) {
 			// Shirt and tie between the lapels.
 			if (limb == 0 && at.z < 0.0) {
@@ -483,17 +582,28 @@ void fragment() {
 			// A print on the chest.
 			color = mix(color, vec3(0.45, 0.44, 0.42) - color, cover(length((at.xy - vec2(0.0, 1.27)) / vec2(1.3, 1.0)) - 0.055));
 		}
-		// Folds under the arms and at the waist.
-		color *= 0.84 + 0.16 * smoothstep(0.86, 1.02, at.y);
+		if (!bare_skin) {
+			// The seams of the hems, a little darker.
+			float seam = sleeve ? abs(at.y - bare.y - 0.022) : abs(at.y - 0.872);
+			color *= 1.0 - 0.25 * near * cover(seam - 0.0012);
+			seam = limb == 0 && !office && !guard ? abs(line + 0.016) : 1.0;
+			color *= 1.0 - 0.3 * near * cover(seam - 0.0012);
+		}
 	} else if (made == 2) {
 		bool leg = limb == 1 || limb == 2;
 		color = cloth_legs;
 		rough = 0.9;
 		if (leg && at.y < bare.x) {
 			color = skin;
-			rough = 0.55;
+			bare_skin = true;
 		} else if (leg) {
-			color *= 0.9 + 0.2 * smoothstep(0.35, 0.7, at.y);
+			// Jeans fade on the thigh and along the seams.
+			float jeans = float(!office && !guard && role != 6 && cloth_legs.b > cloth_legs.r * 1.5);
+			float worn = bump(at.y * 0.5, 0.36, 0.07) * smoothstep(0.0, -0.08, at.z);
+			color *= 0.9 + 0.2 * smoothstep(0.35, 0.7, at.y) + 0.55 * jeans * worn;
+			float seam = abs(abs(round_it.x) - 1.57) - 0.018;
+			color *= 1.0 - near * 0.28 * cover(seam * 0.08);
+			color *= 1.0 + near * jeans * 0.22 * (noise(vec2(round_it.x * 90.0, at.y * 260.0)) - 0.5);
 			color = mix(color, vec3(0.62, 0.64, 0.60), step(abs(at.y - 0.33), 0.020) * float(role == 6));
 		}
 	} else if (made == 3) {
@@ -505,9 +615,12 @@ void fragment() {
 	} else if (made == 4) {
 		// Strands, or curls: rough enough never to shine like a helmet.
 		vec3 curl = sin(at * 210.0) * sin(at.yzx * 170.0 + 2.0);
-		float strands = sin(atan(at.x, at.z + 0.01) * 46.0 + at.y * 20.0);
-		color = hair * (1.0 + 0.28 * mix(strands, curl.x + curl.y, step(0.095, length(at.xz))));
-		rough = 0.8;
+		float turn = atan(at.x, at.z + 0.01);
+		float strands = noise(vec2(turn * 34.0 + at.y * 9.0, at.y * 14.0)) + noise(vec2(turn * 71.0, at.y * 22.0 + 5.0)) - 1.0;
+		float curly = step(0.095, length(at.xz)) * step(1.55, at.y);
+		color = hair * (1.0 + mix(0.9 * strands, 0.28 * (curl.x + curl.y), curly) * mix(0.4, 1.0, near));
+		height = mix(0.0, 0.0012 * (curl.x + curl.y), curly) * near;
+		rough = mix(0.62, 0.9, curly);
 	} else if (made == 5) {
 		color = cloth_bag;
 		rough = 0.8;
@@ -539,14 +652,33 @@ void fragment() {
 	} else if (made == 12) {
 		color = office && pattern < 0.3 ? vec3(0.30, 0.38, 0.52) : vec3(0.56, 0.56, 0.55);
 		rough = 0.8;
-	} else if (limb == 5 && at.z < -0.03) {
+	}
+	if (made == 0 && limb == 5) {
+		// Cropped hair begins on the skin: a line over the forehead, down before the
+		// ears and low at the neck.
+		float line = mix(1.676, 1.590, smoothstep(-0.055, -0.015, at.z)) - 0.03 * smoothstep(0.0, 0.05, at.z);
+		line += 0.004 * noise(at.xz * 260.0);
+		bool shaved = !woman && pick(luck, 24.0) < 0.13;
+		float ear = step(0.0725, abs(at.x)) * step(at.y, 1.645);
+		color = mix(color, mix(color, hair, 0.82), smoothstep(-0.004, 0.012, at.y - line) * (1.0 - ear) * float(!shaved));
+	}
+	if (made == 0 && limb == 5 && at.z < -0.03) {
 		vec2 face = vec2(abs(at.x), at.y);
-		color = mix(color, color * 0.62, eye(face - vec2(0.030, 1.632), vec2(0.021, 0.013)) * 0.7);
-		color = mix(color, vec3(0.27, 0.25, 0.24), eye(face - vec2(0.030, 1.628), vec2(0.0125, 0.0055)));
-		color = mix(color, vec3(0.012), eye(face - vec2(0.030, 1.628), vec2(0.0052, 0.0055)));
+		// Blood shows in the cheeks and on the nose.
+		color *= mix(vec3(1.0), vec3(1.14, 0.90, 0.88), exp(-dot(face - vec2(0.040, 1.596), face - vec2(0.040, 1.596)) * 2600.0));
+		color *= mix(vec3(1.0), vec3(1.12, 0.90, 0.88), exp(-dot(face - vec2(0.0, 1.592), face - vec2(0.0, 1.592)) * 5200.0));
+		color = mix(color, color * 0.66, eye(face - vec2(0.030, 1.632), vec2(0.021, 0.013)) * 0.6);
+		vec2 lid = face - vec2(0.030, 1.628);
+		color = mix(color, vec3(0.25, 0.23, 0.22), eye(lid, vec2(0.0125, 0.0050)));
+		color = mix(color, vec3(0.045, 0.022, 0.012), eye(lid, vec2(0.0056, 0.0056)) * step(abs(lid.y), 0.0050));
+		color = mix(color, vec3(0.004), eye(lid, vec2(0.0026, 0.0026)));
+		// The upper lid is a dark line, more so with make-up.
+		float lash = abs(length(lid / vec2(0.0135, 0.0060)) - 1.0) * 0.006 - (woman ? 0.0013 : 0.0007);
+		color = mix(color, vec3(0.010, 0.007, 0.006), cover(lash) * step(0.0, lid.y) * 0.9);
 		color = mix(color, hair, eye(face - vec2(0.031, 1.6485), vec2(0.019, 0.0036)) * 0.85);
 		vec3 lips = woman ? mix(color * vec3(0.8, 0.40, 0.38), vec3(0.36, 0.02, 0.03), step(0.55, pattern)) : color * vec3(0.72, 0.42, 0.40);
-		color = mix(color, lips, eye(face - vec2(0.0, 1.553), vec2(0.023, 0.0065)));
+		color = mix(color, lips, eye(face - vec2(0.0, 1.553), vec2(0.023, 0.0070 - 0.0016 * exp(-face.x * face.x * 60000.0))));
+		color = mix(color, color * 0.35, cover(abs(face.y - 1.5535 - face.x * 0.04) - 0.0008) * step(face.x, 0.021));
 		float beard = float(!woman && fract(luck * 39.0) < 0.36);
 		float jaw = smoothstep(1.592, 1.578, at.y + 0.35 * max(0.0, 0.045 - face.x)) * (1.0 - eye(face - vec2(0.0, 1.553), vec2(0.026, 0.008)));
 		color = mix(color, hair * 1.3, jaw * beard * 0.88);
@@ -556,11 +688,25 @@ void fragment() {
 		color = mix(color, vec3(0.012), cover(frame) * float(wears));
 		color = mix(color, vec3(0.008), cover(length((face - vec2(0.031, 1.627)) / vec2(1.15, 1.0)) - 0.0195) * float(wears && guard));
 	}
+	vec3 normal = NORMAL;
+	if (cloth && !bare_skin) {
+		// Suits are pressed, and what a guard wears is thick.
+		float stiff = office || guard ? 1.0 : 2.2;
+		height += stiff * folds(limb, made == 2, round_it);
+	}
+	normal = lean(normal, VERTEX, height * mix(0.35, 1.0, near));
+	color *= open_sky(limb, made);
+	if (bare_skin) {
+		// Light goes a little way into skin and comes out red.
+		BACKLIGHT = color * vec3(0.20, 0.07, 0.045);
+		rough = 0.48;
+	}
+	NORMAL = normal;
 	// Drops darken cloth and give it a dull shine.
 	float soaked = wet * float(made == 1 || made == 2 || made == 5) * 0.35;
 	ALBEDO = color * (1.0 - soaked * 0.5);
 	ROUGHNESS = mix(rough, 0.5, soaked);
-	SPECULAR = 0.4;
+	SPECULAR = cloth && !bare_skin ? 0.22 : 0.4;
 	if (made == 6) {
 		// Street light comes through the cloth.
 		BACKLIGHT = color * 0.3;

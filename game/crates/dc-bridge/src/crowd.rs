@@ -1,6 +1,6 @@
 //! Draws the people of `dc-traffic`: one instance each, whose shader dresses
 //! and moves it, one more for the bicycle of those who ride and one for the
-//! dog of those who walk one.
+//! dog of those who walk one. Who is next to the camera gets a finer body.
 
 use dc_traffic::{Act, Body, CarView, Dog, People, PersonView, RiderView, Riders, Role};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
@@ -12,6 +12,9 @@ use godot::prelude::*;
 const STRIDE: usize = 16;
 /// Cars this close to someone waiting matter to them, m.
 const CARS_REACH_M: f32 = 90.0;
+
+/// Up to here someone is drawn with the finer body, m.
+const FINE_REACH_M: f32 = 20.0;
 
 /// What `people.gdshader` calls riding.
 const RIDES: f32 = 7.0 + POSED;
@@ -26,31 +29,34 @@ const TROT_MPS: f32 = 2.5;
 pub struct Crowd {
     pub people: People,
     pub riders: Riders,
-    drawer: Gd<MultiMesh>,
+    near: Gd<MultiMesh>,
+    far: Gd<MultiMesh>,
     bicycles: Gd<MultiMesh>,
     dogs: Gd<MultiMesh>,
 }
 
 impl Crowd {
-    /// The people and the nodes that show them.
+    /// The people and the nodes that show them. `bodies` are the finer one and the
+    /// plain one.
     pub fn new(
         people: People,
         riders: Riders,
-        body: &Gd<Mesh>,
+        bodies: [&Gd<Mesh>; 2],
         bicycle: Option<&Gd<Mesh>>,
         dog: Option<&Gd<Mesh>>,
     ) -> (Self, Vec<Gd<MultiMeshInstance3D>>) {
-        let (drawer, afoot) = many_of(Some(body));
+        let [(near, close), (far, afoot)] = bodies.map(|body| many_of(Some(body)));
         let (bicycles, wheels) = many_of(bicycle);
         let (dogs, paws) = many_of(dog);
         let crowd = Self {
             people,
             riders,
-            drawer,
+            near,
+            far,
             bicycles,
             dogs,
         };
-        (crowd, vec![afoot, wheels, paws])
+        (crowd, vec![close, afoot, wheels, paws])
     }
 
     pub fn update(
@@ -80,14 +86,17 @@ impl Crowd {
         self.riders.clear();
     }
 
-    /// Writes whoever `seen` says is in the picture.
-    pub fn draw(&mut self, seen: impl Fn(Vector3, f32) -> bool) {
-        let mut data: Vec<f32> = Vec::with_capacity(200 * STRIDE);
+    /// Writes whoever `seen` says is in the picture taken from `eye`.
+    pub fn draw(&mut self, eye: Vector3, seen: impl Fn(Vector3, f32) -> bool) {
+        let mut near: Vec<f32> = Vec::with_capacity(32 * STRIDE);
+        let mut far: Vec<f32> = Vec::with_capacity(200 * STRIDE);
         let mut dogs: Vec<f32> = Vec::new();
         for person in self.people.people() {
             let [x, y, z] = person.at;
-            if seen(Vector3::new(x, y + 1.0, z), 1.6) {
-                write(&mut data, &person);
+            let middle = Vector3::new(x, y + 1.0, z);
+            if seen(middle, 1.6) {
+                let fine = middle.distance_to(eye) < FINE_REACH_M;
+                write(if fine { &mut near } else { &mut far }, &person);
                 if let Some(dog) = &person.dog {
                     write_dog(&mut dogs, &person, dog);
                 }
@@ -96,12 +105,16 @@ impl Crowd {
         let mut wheels: Vec<f32> = Vec::new();
         for rider in self.riders.riders() {
             let [x, y, z] = rider.at;
-            if seen(Vector3::new(x, y + 1.0, z), 1.6) {
-                write_rider(&mut data, &rider, [rider.rolled, rider.speed, RIDES]);
+            let middle = Vector3::new(x, y + 1.0, z);
+            if seen(middle, 1.6) {
+                let fine = middle.distance_to(eye) < FINE_REACH_M;
+                let body = if fine { &mut near } else { &mut far };
+                write_rider(body, &rider, [rider.rolled, rider.speed, RIDES]);
                 write_rider(&mut wheels, &rider, [rider.rolled, rider.speed, 0.0]);
             }
         }
-        fill(&mut self.drawer, data);
+        fill(&mut self.near, near);
+        fill(&mut self.far, far);
         fill(&mut self.bicycles, wheels);
         fill(&mut self.dogs, dogs);
     }
