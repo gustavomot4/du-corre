@@ -10,6 +10,8 @@
 use dc_core::frame::{UP, Vec3};
 use serde::Deserialize;
 
+use crate::boost::{NitroSpec, TurboSpec};
+
 /// Standard gravity, m/s².
 pub const GRAVITY: f32 = 9.81;
 
@@ -18,6 +20,8 @@ pub const GRAVITY: f32 = 9.81;
 pub const WHEEL_COUNT: usize = 4;
 
 const MAX_LOWERING_M: f32 = 0.08;
+/// Past this the tyre rides on its edge and the wheel comes out of the arch.
+const MAX_CAMBER_DEG: f32 = 8.0;
 /// Height of cargo in the boot, m; it sits over the rear axle.
 const BOOT_HEIGHT_M: f32 = 0.65;
 /// A wheel always moves a little on screen, m.
@@ -37,6 +41,10 @@ pub struct VehicleSpec {
     #[serde(default)]
     pub lowering_m: f32,
     pub engine: EngineSpec,
+    #[serde(default)]
+    pub turbo: Option<TurboSpec>,
+    #[serde(default)]
+    pub nitro: Option<NitroSpec>,
     pub gearbox: GearboxSpec,
     pub steering: SteeringSpec,
     pub tire: TireSpec,
@@ -56,6 +64,9 @@ pub struct EngineSpec {
     pub engine_brake_nm: f32,
     pub engine_brake_nm_per_krpm: f32,
     pub driveline_efficiency: f32,
+    /// How eagerly the exhaust pops when the driver lifts (0..=1).
+    #[serde(default)]
+    pub backfire: f32,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -178,6 +189,13 @@ pub struct AxleSpec {
     /// into the wheel arch. Only the pose uses it, never the forces.
     pub arch_clearance_m: f32,
     pub anti_roll_n_per_m: f32,
+    /// How firmly the differential keeps both wheels at the same speed
+    /// (0 open ..= 1 welded). Only a driven axle has one.
+    #[serde(default)]
+    pub diff_lock: f32,
+    /// How far the top of the wheels leans in, degrees.
+    #[serde(default)]
+    pub camber_deg: f32,
 }
 
 /// Why a spec was refused. The message names the field, so a designer can fix
@@ -229,6 +247,9 @@ pub struct WheelSetup {
     pub anti_roll: f32,
     /// Static load on this wheel, N.
     pub static_load: f32,
+    pub diff_lock: f32,
+    /// Lean of the top of the wheel towards the car, degrees.
+    pub camber_deg: f32,
     pub is_left: bool,
 }
 
@@ -321,6 +342,20 @@ impl VehicleSpec {
         if !(e.driveline_efficiency > 0.0 && e.driveline_efficiency <= 1.0) {
             return invalid("engine.driveline_efficiency must be in (0, 1]");
         }
+        unit_interval("engine.backfire", e.backfire)?;
+        if let Some(turbo) = &self.turbo {
+            positive("turbo.torque_gain", turbo.torque_gain)?;
+            positive("turbo.lag_s", turbo.lag_s)?;
+            positive("turbo.peak_bar", turbo.peak_bar)?;
+            if !(turbo.spool_rpm[0] >= 0.0 && turbo.spool_rpm[1] > turbo.spool_rpm[0]) {
+                return invalid("turbo.spool_rpm must be two increasing speeds");
+            }
+        }
+        if let Some(nitro) = &self.nitro {
+            positive("nitro.torque_nm", nitro.torque_nm)?;
+            positive("nitro.seconds", nitro.seconds)?;
+            positive("nitro.refill_s", nitro.refill_s)?;
+        }
 
         let g = &self.gearbox;
         if g.ratios.is_empty() {
@@ -393,6 +428,10 @@ impl VehicleSpec {
             positive(&format!("{name}.arch_clearance_m"), axle.arch_clearance_m)?;
             non_negative(&format!("{name}.anti_roll_n_per_m"), axle.anti_roll_n_per_m)?;
             finite_all(&format!("{name}.z_m"), &[axle.z_m])?;
+            unit_interval(&format!("{name}.diff_lock"), axle.diff_lock)?;
+            if !(axle.camber_deg.abs() <= MAX_CAMBER_DEG) {
+                return invalid("camber_deg would put the wheels on their edge");
+            }
         }
         if !(self.front.z_m < self.rear.z_m) {
             return invalid("front.z_m must be ahead (more negative) than rear.z_m");
@@ -455,6 +494,8 @@ impl VehicleSpec {
                 damper_rebound: critical * axle.damping_rebound,
                 anti_roll: axle.anti_roll_n_per_m,
                 static_load: load,
+                diff_lock: if axle.driven { axle.diff_lock } else { 0.0 },
+                camber_deg: axle.camber_deg,
                 is_left,
             }
         };

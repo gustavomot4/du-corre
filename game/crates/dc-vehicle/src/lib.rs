@@ -6,6 +6,7 @@
 //! applies the forces. See `docs/arquitetura.md`, "Física do carro".
 
 pub mod bodywork;
+pub mod boost;
 pub mod damage;
 pub mod driver;
 pub mod powertrain;
@@ -15,6 +16,7 @@ pub mod tire;
 pub mod vehicle;
 
 pub use bodywork::{Coarse, Panel, Shape};
+pub use boost::{NitroSpec, TurboSpec};
 pub use damage::{Damage, Handicap, Hit, Mark};
 pub use dc_core::frame;
 pub use driver::{Aim, Autopilot, AutopilotTuning, Driver, DriverView};

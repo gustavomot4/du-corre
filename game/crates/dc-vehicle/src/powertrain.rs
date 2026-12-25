@@ -7,6 +7,7 @@
 //! stalls. This keeps the drivetrain stable at the physics rate while still
 //! giving real torque, gears and engine braking.
 
+use crate::boost::Push;
 use crate::spec::{EngineSpec, GearboxSpec};
 
 const RAD_S_TO_RPM: f32 = 60.0 / core::f32::consts::TAU;
@@ -49,6 +50,8 @@ pub struct Controls {
     pub shift_down: bool,
     /// Pressed this step: switches automatic and manual.
     pub toggle_shift_mode: bool,
+    /// Held: opens the bottle, in a car that has one.
+    pub nitro: bool,
 }
 
 impl Controls {
@@ -324,8 +327,19 @@ pub struct EngineOutput {
 /// Engine and automatic clutch for one substep.
 ///
 /// `ratio` is [`Gearbox::total_ratio`]; `wheel_rad_s` the mean spin of the
-/// driven wheels.
-pub fn engine(spec: &EngineSpec, throttle: f32, ratio: f32, wheel_rad_s: f32) -> EngineOutput {
+/// driven wheels and `push` what a turbo or nitrous adds.
+pub fn engine(
+    spec: &EngineSpec,
+    throttle: f32,
+    push: Push,
+    ratio: f32,
+    wheel_rad_s: f32,
+) -> EngineOutput {
+    let pushed = |rpm: f32| match full_throttle_torque(spec, rpm) {
+        // The limiter cuts everything that burns.
+        0.0 => 0.0,
+        own => own * push.gain + push.extra_nm,
+    };
     let free_rpm = spec.idle_rpm + throttle * (spec.redline_rpm - spec.idle_rpm) * 0.9;
     if ratio == 0.0 {
         return EngineOutput {
@@ -338,15 +352,12 @@ pub fn engine(spec: &EngineSpec, throttle: f32, ratio: f32, wheel_rad_s: f32) ->
     let (rpm, engine_torque) = if throttle > THROTTLE_OFF && coupled_rpm < launch_rpm {
         // Clutch slipping: the engine sits at the launch speed and the clutch
         // passes its torque on.
-        (
-            launch_rpm,
-            throttle * full_throttle_torque(spec, launch_rpm),
-        )
+        (launch_rpm, throttle * pushed(launch_rpm))
     } else if coupled_rpm < spec.idle_rpm {
         // Clutch open below idle: no creep, no stall.
         (spec.idle_rpm, 0.0)
     } else {
-        let drive = throttle * full_throttle_torque(spec, coupled_rpm);
+        let drive = throttle * pushed(coupled_rpm);
         // Past the redline the limiter cuts fuel, so the engine brakes fully.
         let lift = if coupled_rpm >= spec.redline_rpm {
             1.0
@@ -376,6 +387,7 @@ mod tests {
             engine_brake_nm: 12.0,
             engine_brake_nm_per_krpm: 5.0,
             driveline_efficiency: 0.9,
+            backfire: 0.0,
         }
     }
 
@@ -401,20 +413,20 @@ mod tests {
     #[test]
     fn launch_slips_the_clutch_and_drives_forward() {
         let spec = engine_spec();
-        let out = engine(&spec, 1.0, 3.45 * 4.07, 0.0);
+        let out = engine(&spec, 1.0, Push::NONE, 3.45 * 4.07, 0.0);
         assert_eq!(out.rpm, 2800.0);
         assert!(out.axle_torque > 1000.0, "{out:?}");
     }
 
     #[test]
     fn lifting_off_brakes_with_the_engine() {
-        let out = engine(&engine_spec(), 0.0, 3.45 * 4.07, 30.0);
+        let out = engine(&engine_spec(), 0.0, Push::NONE, 3.45 * 4.07, 30.0);
         assert!(out.axle_torque < 0.0, "{out:?}");
     }
 
     #[test]
     fn reverse_drives_backwards() {
-        let out = engine(&engine_spec(), 1.0, -3.33 * 4.07, 0.0);
+        let out = engine(&engine_spec(), 1.0, Push::NONE, -3.33 * 4.07, 0.0);
         assert!(out.axle_torque < 0.0, "{out:?}");
     }
 
@@ -477,7 +489,7 @@ mod tests {
     fn engine_brakes_above_redline_even_on_throttle() {
         let spec = engine_spec();
         // 1st gear at about 100 km/h: far past the redline.
-        let out = engine(&spec, 1.0, 3.45 * 4.07, 96.0);
+        let out = engine(&spec, 1.0, Push::NONE, 3.45 * 4.07, 96.0);
         assert!(out.rpm > spec.redline_rpm);
         assert!(out.axle_torque < 0.0, "{out:?}");
     }

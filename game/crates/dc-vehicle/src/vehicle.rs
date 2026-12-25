@@ -6,6 +6,7 @@
 
 use dc_core::frame::{FORWARD, RIGHT, UP, Vec3};
 
+use crate::boost::{Backfire, Booster, Push};
 use crate::damage::Handicap;
 use crate::powertrain::{self, Controls, Gearbox, Pedals, ShiftMode};
 use crate::spec::{VehicleSpec, WHEEL_COUNT, WheelSetup};
@@ -60,6 +61,17 @@ const SLIDE_MAX_CLOSING: f32 = 0.8;
 /// Share of the sideways brake relief already given by full steer, so opening
 /// a slide does not cost as much speed as a straight-line pull.
 const SLIDE_ENTRY_RELIEF: f32 = 0.6;
+
+/// A limited-slip differential holds the wheels together with this much before
+/// any torque goes through it, N·m, fully locked.
+const DIFF_PRELOAD_NM: f32 = 90.0;
+/// And with this share of the torque that does.
+const DIFF_TORQUE_BIAS: f32 = 1.4;
+
+/// Leaning wheels put the outer tyre flat on the road in a corner and take
+/// from it on a straight: grip per degree in each case.
+const CAMBER_CORNER: f32 = 0.026;
+const CAMBER_STRAIGHT: f32 = 0.006;
 
 /// Share of the full slide angle kept with the steering released.
 const SLIDE_NEUTRAL_SHARE: f32 = 0.5;
@@ -154,6 +166,15 @@ pub struct Telemetry {
     pub brake_light: f32,
     /// True when reverse gear is engaged.
     pub reverse_light: bool,
+    /// Turbo pressure, 0..=1 of its full one.
+    pub boost: f32,
+    /// Pressure the relief valve just let go, 0 in every other step.
+    pub hiss: f32,
+    /// What is left of the nitrous, 0..=1, and how hard it flows.
+    pub bottle: f32,
+    pub nitro: f32,
+    /// How hard the exhaust popped in this step, 0 for silence.
+    pub pop: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -188,6 +209,8 @@ pub struct Vehicle {
     omega: [f32; WHEEL_COUNT],
     tires: [TireState; WHEEL_COUNT],
     gearbox: Gearbox,
+    booster: Booster,
+    backfire: Backfire,
     /// While in neutral by `park`: how the driver shifts otherwise.
     parked: Option<ShiftMode>,
     /// How much of a handbrake slide is on, 0..=1. Outlives the handbrake, so
@@ -219,6 +242,8 @@ impl Vehicle {
             omega: [0.0; WHEEL_COUNT],
             tires: [TireState::default(); WHEEL_COUNT],
             gearbox: Gearbox::default(),
+            booster: Booster::default(),
+            backfire: Backfire::default(),
             parked: None,
             slide: 0.0,
             lever_s: 0.0,
@@ -252,6 +277,8 @@ impl Vehicle {
         self.omega = [0.0; WHEEL_COUNT];
         self.tires = [TireState::default(); WHEEL_COUNT];
         self.gearbox = Gearbox::with_mode(mode);
+        // The bottle stays as it was: a reset is not a refill.
+        self.booster = Booster::with_bottle(self.booster.bottle);
         self.slide = 0.0;
         self.lever_s = 0.0;
         self.body_slip = 0.0;
@@ -266,6 +293,7 @@ impl Vehicle {
             rpm: self.spec.engine.idle_rpm,
             gear: self.gearbox.gear,
             mode,
+            bottle: self.booster.bottle,
             ..Telemetry::default()
         };
     }
@@ -379,9 +407,24 @@ impl Vehicle {
         let loads = self.suspension(contacts);
         self.update_slide(&controls, raw_pedals.throttle, body_velocity, dt_s);
 
+        let pulling = self.gearbox.gear != 0 && !self.gearbox.is_shifting();
+        let push = self.booster.step(
+            (self.spec.turbo.as_ref(), self.spec.nitro.as_ref()),
+            (pedals.throttle, self.telemetry.rpm, pulling),
+            controls.nitro && self.gearbox.gear > 0,
+            dt_s,
+        );
+
         let mut output = StepOutput::default();
-        let (long, lat, rpm) =
-            self.tire_substeps(&pedals, &controls, contacts, &loads, steer_angle, dt_s);
+        let (long, lat, rpm) = self.tire_substeps(
+            &pedals,
+            push,
+            &controls,
+            contacts,
+            &loads,
+            steer_angle,
+            dt_s,
+        );
         let stab_force =
             self.stability_couple(&controls, forward_speed, steer_angle, contacts, &loads)
                 + self.slide_couple(&controls, contacts, &loads);
@@ -461,6 +504,14 @@ impl Vehicle {
             rpm
         };
 
+        let pop = self.backfire.step(
+            self.spec.engine.backfire,
+            pedals.throttle,
+            display_rpm / self.spec.engine.redline_rpm,
+            self.gearbox.is_shifting(),
+            dt_s,
+        );
+
         self.telemetry = Telemetry {
             forward_speed,
             rpm: display_rpm,
@@ -474,6 +525,11 @@ impl Vehicle {
             pedals_brake: pedals.brake,
             brake_light,
             reverse_light: self.gearbox.gear < 0,
+            boost: self.booster.pressure,
+            hiss: self.booster.hiss,
+            bottle: self.booster.bottle,
+            nitro: self.booster.flow,
+            pop,
         };
         Ok(output)
     }
@@ -865,9 +921,11 @@ impl Vehicle {
 
     /// Runs the tyres, brakes and drivetrain at the substep rate. Returns the
     /// mean longitudinal and lateral force per wheel and the engine speed.
+    #[allow(clippy::too_many_arguments)]
     fn tire_substeps(
         &mut self,
         pedals: &Pedals,
+        push: Push,
         controls: &Controls,
         contacts: &[WheelContact; WHEEL_COUNT],
         loads: &[f32; WHEEL_COUNT],
@@ -889,16 +947,19 @@ impl Vehicle {
             .max(self.steer.abs() * SLIDE_ENTRY_RELIEF)
             .clamp(0.0, 1.0);
         let handbrake = controls.handbrake * (1.0 - 0.75 * slide * sideways);
+        let lean = self.camber_grip(loads);
 
         for _ in 0..SUBSTEPS {
             let ratio = self.gearbox.total_ratio(&self.spec.gearbox);
             let engine = powertrain::engine(
                 &self.spec.engine,
                 pedals.throttle,
+                push,
                 ratio,
                 self.driven_mean_omega(),
             );
             rpm = engine.rpm;
+            let locking = self.locking_torque(engine.axle_torque / driven_count, h);
             for i in 0..WHEEL_COUNT {
                 let wheel = self.wheels[i];
                 let contact = &contacts[i];
@@ -917,6 +978,7 @@ impl Vehicle {
                         load: loads[i],
                         nominal_load: wheel.static_load,
                         grip: contact.grip
+                            * lean[i]
                             * wheel.grip_scale
                             * if wheel.steered { 1.0 } else { slide_grip },
                         spin_mass: wheel.inertia / (wheel.radius * wheel.radius),
@@ -966,6 +1028,7 @@ impl Vehicle {
                         }
                     }
                 }
+                drive += locking[i];
                 let brake = foot_brake + handbrake * wheel.handbrake_nm;
                 let free = self.omega[i] + h * (drive - force.long * wheel.radius) / wheel.inertia;
                 let brake_change = h * brake / wheel.inertia;
@@ -983,6 +1046,43 @@ impl Vehicle {
         }
         (long_sum.map(|v| v / n), lat_sum.map(|v| v / n), rpm)
     }
+}
+
+impl Vehicle {
+    /// Torque a limited-slip differential moves from the faster wheel of each
+    /// axle to the slower one: a clutch, which can stop the difference but not
+    /// reverse it. `per_wheel` is the engine's torque at each driven wheel.
+    fn locking_torque(&self, per_wheel: f32, h: f32) -> [f32; WHEEL_COUNT] {
+        let mut moved = [0.0; WHEEL_COUNT];
+        for (left, right) in [(0, 1), (2, 3)] {
+            let wheel = &self.wheels[left];
+            if wheel.diff_lock <= 0.0 {
+                continue;
+            }
+            let limit = wheel.diff_lock * (DIFF_PRELOAD_NM + DIFF_TORQUE_BIAS * per_wheel.abs());
+            let even = 0.5 * wheel.inertia * (self.omega[left] - self.omega[right]) / h;
+            let torque = even.clamp(-limit, limit);
+            moved[left] = -torque;
+            moved[right] = torque;
+        }
+        moved
+    }
+
+    /// Grip each wheel gains or loses by leaning.
+    fn camber_grip(&self, loads: &[f32; WHEEL_COUNT]) -> [f32; WHEEL_COUNT] {
+        core::array::from_fn(|i| {
+            let other = i ^ 1;
+            let share = (loads[i] - loads[other]) / (loads[i] + loads[other]).max(1.0);
+            camber_grip(self.wheels[i].camber_deg, share)
+        })
+    }
+}
+
+/// Grip of a wheel leaning in by `camber_deg` over an upright one. `share` is
+/// how much more of the axle's weight it carries than its pair, -1..=1: the
+/// outer wheel of a corner gains and the inner one loses.
+pub fn camber_grip(camber_deg: f32, share: f32) -> f32 {
+    1.0 + camber_deg * (CAMBER_CORNER * share - CAMBER_STRAIGHT)
 }
 
 /// Angle between the car's nose and its velocity, rad: positive with the nose
@@ -1009,6 +1109,7 @@ fn ease_in_pedal(x: f32, curve: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::boost::{NitroSpec, TurboSpec};
     use crate::spec::GRAVITY;
 
     const HATCH: &str = include_str!("../../../data/cars/hatch.toml");
@@ -1133,7 +1234,102 @@ mod tests {
         shift_up: false,
         shift_down: false,
         toggle_shift_mode: false,
+        nitro: false,
     };
+
+    /// The hatch after a change to its sheet.
+    fn changed(change: impl FnOnce(&mut VehicleSpec)) -> Vehicle {
+        let mut spec = hatch().spec().clone();
+        change(&mut spec);
+        assert_eq!(spec.validate(), Ok(()));
+        Vehicle::new(spec)
+    }
+
+    fn time_to_kmh(vehicle: Vehicle, kmh: f32, controls: &Controls) -> f32 {
+        let mut run = Run {
+            vehicle,
+            ..Run::new()
+        };
+        while run.speed < kmh / 3.6 && run.time < 40.0 {
+            run.tick(controls);
+        }
+        run.time
+    }
+
+    const TURBO: TurboSpec = TurboSpec {
+        torque_gain: 0.6,
+        spool_rpm: [2000.0, 3600.0],
+        lag_s: 0.7,
+        peak_bar: 0.9,
+    };
+
+    #[test]
+    fn a_turbo_and_a_bottle_both_shorten_the_run() {
+        let button = Controls {
+            nitro: true,
+            ..full_throttle()
+        };
+        let stock = time_to_kmh(hatch(), 140.0, &full_throttle());
+        // The button does nothing in a car without a bottle.
+        assert_eq!(stock, time_to_kmh(hatch(), 140.0, &button));
+        let blown = changed(|spec| spec.turbo = Some(TURBO));
+        let turbo = time_to_kmh(blown, 140.0, &full_throttle());
+        assert!(turbo < stock * 0.85, "{turbo} vs {stock}");
+        let bottled = || {
+            changed(|spec| {
+                spec.nitro = Some(NitroSpec {
+                    torque_nm: 50.0,
+                    seconds: 5.0,
+                    refill_s: 40.0,
+                });
+            })
+        };
+        assert_eq!(stock, time_to_kmh(bottled(), 140.0, &full_throttle()));
+        let shot = time_to_kmh(bottled(), 140.0, &button);
+        assert!(shot < stock * 0.95, "{shot} vs {stock}");
+    }
+
+    /// Wheel speeds, rad/s, after pulling away with the left front on ice.
+    fn split_road(vehicle: &mut Vehicle) -> [f32; 2] {
+        vehicle.set_assists_enabled(false);
+        let mut speed = 0.0;
+        for _ in 0..240 {
+            let velocity = FORWARD * speed;
+            let mut contacts = level_contacts(vehicle, velocity);
+            contacts[0].grip = 0.15;
+            let out = match vehicle.step(&full_throttle(), velocity, &contacts, DT) {
+                Ok(out) => out,
+                Err(error) => panic!("step failed: {error}"),
+            };
+            let push: f32 = out.wheels.iter().map(|w| w.force.dot(FORWARD)).sum();
+            speed += push / vehicle.spec().mass_kg * DT;
+        }
+        [vehicle.omega[0], vehicle.omega[1]]
+    }
+
+    #[test]
+    fn a_limited_slip_differential_feeds_the_wheel_that_grips() {
+        let [icy, dry] = split_road(&mut hatch());
+        assert!(icy > 3.0 * dry, "open: {icy} and {dry}");
+        let [held, fed] = split_road(&mut changed(|spec| spec.front.diff_lock = 0.8));
+        assert!(held < 0.7 * icy && fed > 1.4 * dry, "locked: {held}, {fed}");
+        // Locked solid it stays calm, without chattering between the wheels.
+        let [a, b] = split_road(&mut changed(|spec| spec.front.diff_lock = 1.0));
+        assert!((a - b).abs() < 0.8 * a, "{a} and {b}");
+    }
+
+    #[test]
+    fn camber_helps_in_corners_and_costs_on_the_straight() {
+        let leaning = changed(|spec| {
+            spec.front.camber_deg = 2.5;
+            spec.rear.camber_deg = 2.5;
+        });
+        let straight = leaning.camber_grip(&[3000.0; 4]);
+        assert!(straight.iter().all(|grip| (0.95..1.0).contains(grip)));
+        let [inner, outer, ..] = leaning.camber_grip(&[1200.0, 4200.0, 1200.0, 3600.0]);
+        assert!(outer > 1.01 && inner < 0.99, "{inner} {outer}");
+        assert_eq!(hatch().camber_grip(&[1200.0, 4200.0, 0.0, 0.0]), [1.0; 4]);
+    }
 
     fn full_throttle() -> Controls {
         Controls {
