@@ -58,6 +58,7 @@ void vertex() {
 		power = smoothstep(0.15, 1.0, facing) * (rear > 0.5 ? 0.30 * lit + 0.7 * braking : 1.7 * lit * mix(0.3, 1.0, facing * facing * facing)) * works;
 	} else if (what < 0.1) {
 		power = 1.0;
+		lamps = vec4(size * 0.5, (size + 0.7) * 0.5);
 		spot = middle + right * (UV.x - 0.5) * (size.x + 0.7) + back * (UV.y - 0.5) * (size.y + 0.7) + up * 0.02;
 	} else if (what < 0.4) {
 		power = lit * 0.5 * (alive.x + alive.y);
@@ -109,8 +110,12 @@ void fragment() {
 		float r = min(length(q), 1.0);
 		light = tint * power * (exp(-r * r * 9.0) * 0.5 + 0.09 * (1.0 - r) * (1.0 - r));
 	} else if (what < 0.1) {
-		vec2 soft = smoothstep(vec2(1.0), vec2(0.62, 0.84), abs(q));
-		dark = 0.82 * soft.x * soft.y;
+		// Black in the middle, fading from well inside the sills to a hand's
+		// breadth outside them, as light creeps in under a car.
+		vec2 out_of = abs(q) * lamps.zw - lamps.xy + 0.3;
+		float off = length(max(out_of, vec2(0.0))) + min(max(out_of.x, out_of.y), 0.0) - 0.3;
+		float under = smoothstep(0.34, -0.55, off);
+		dark = 0.88 * under * sqrt(under);
 	} else if (what < 0.4) {
 		float ahead = 1.0 - place.y;
 		float spread = mix(0.34, 0.95, ahead);

@@ -47,6 +47,8 @@ const BODY_KEEP_M: f32 = 120.0;
 const PARKED_REACH_M: f32 = 170.0;
 /// Cars this close stand on the ground as it really is, m.
 const LEVEL_REACH_M: f32 = 95.0;
+/// Up to here a car is drawn with the finer body, m from its bumper.
+const NEAR_REACH_M: f32 = 22.0;
 const HONK_AFTER_S: f32 = 3.5;
 /// A bus is stronger than a car, but not by as much as it is heavier, kg.
 const STIFF_AS_KG: f32 = 1500.0;
@@ -144,6 +146,9 @@ pub struct DcTraffic {
     /// One per entry of `kinds()`.
     #[export]
     meshes: Array<Option<Gd<Mesh>>>,
+    /// The same, for the ones next to the camera; without them all get the first.
+    #[export]
+    near_meshes: Array<Option<Gd<Mesh>>>,
     /// Shadow and headlight pool, lying on the ground around the car.
     #[export]
     ground_mesh: Option<Gd<Mesh>>,
@@ -188,6 +193,7 @@ pub struct DcTraffic {
     rammed: Option<u32>,
     reading: Option<Reading>,
     streets: Option<Streets>,
+    /// The kinds, the ground under all of them and the kinds up close.
     drawers: Vec<Gd<MultiMesh>>,
     crowd: Option<Crowd>,
     solids: Vec<Solid>,
@@ -728,6 +734,7 @@ impl DcTraffic {
 
     fn prepare(&mut self) {
         let meshes = self.meshes.iter_shared().chain([self.ground_mesh.clone()]);
+        let meshes = meshes.chain(self.near_meshes.iter_shared());
         for mesh in meshes.collect::<Vec<_>>() {
             let mut many = MultiMesh::new_gd();
             many.set_transform_format(TransformFormat::TRANSFORM_3D);
@@ -869,10 +876,14 @@ impl DcTraffic {
                 });
             }
         }
-        let mut buffers = vec![Vec::new(); KINDS.len() + 1];
+        let up_close = KINDS.len() + 1;
+        let mut buffers = vec![Vec::new(); self.drawers.len().max(up_close)];
         for car in &all {
-            write(&mut buffers[car.kind], car, car.at);
             let k = &KINDS[car.kind];
+            let away = car.at.origin.distance_to(eye) - k.tail_m * 0.5;
+            let near = away < NEAR_REACH_M && buffers.len() > up_close;
+            let body = car.kind + if near { up_close } else { 0 };
+            write(&mut buffers[body], car, car.at);
             // The ground mesh is made for a car of 1 × 1 m.
             let long = k.nose_m + k.tail_m;
             let middle = long * 0.5 - k.nose_m - k.axles_m * 0.5;

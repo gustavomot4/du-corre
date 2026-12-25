@@ -1,12 +1,14 @@
 # Builds the light cars that fill the streets: hatch, sedan, van, pickup, taxi,
 # bus and police patrol, all invented. A body is a skin stretched over cross-sections along
 # the car; windows, lamps, seams and plates are drawn by traffic_car.gdshader,
-# so each one costs little more than a thousand triangles. The measures come
-# from DcTraffic.kinds().
+# so each one costs little more than a thousand triangles. Whoever is next to the
+# camera gets the body of traffic_car_near.gd, from the same measures. The sizes
+# come from DcTraffic.kinds().
 extends RefCounted
 
 const Signs := preload("res://world/traffic_signs.gd")
 const Stencil := preload("res://police/stencil.gd")
+const Near := preload("res://world/traffic_car_near.gd")
 ## What a triangle belongs to, in COLOR.a for the shader.
 const BODY := 1.0
 const CAP := 0.85
@@ -174,20 +176,21 @@ const SHAPES := {
 	},
 }
 
-var _materials: Array[ShaderMaterial] = []
+var _materials: Dictionary[String, ShaderMaterial] = {}
 var _ground := ShaderMaterial.new()
 
 
-## One mesh for each kind, in the order of `DcTraffic.kinds()`.
-func all(kinds: Array) -> Array[Mesh]:
+## One mesh for each kind, in the order of `DcTraffic.kinds()`; `near` are the
+## ones seen from a few metres away.
+func all(kinds: Array, near := false) -> Array[Mesh]:
 	var out: Array[Mesh] = []
 	for kind: Dictionary in kinds:
-		out.append(_car(kind))
+		out.append(_car(kind, near))
 	return out
 
 
 func set_look(dark: float, wet: float) -> void:
-	for material in _materials:
+	for material: ShaderMaterial in _materials.values():
 		material.set_shader_parameter("night", dark)
 		material.set_shader_parameter("wet", wet)
 	_ground.set_shader_parameter("night", dark)
@@ -202,7 +205,7 @@ func pass_player(car: Transform3D) -> void:
 
 
 func set_signs(texture: Texture2D) -> void:
-	for material in _materials:
+	for material: ShaderMaterial in _materials.values():
 		material.set_shader_parameter("signs", texture)
 
 
@@ -235,7 +238,7 @@ func _sheet(tool: SurfaceTool, tint: Color) -> void:
 		tool.add_vertex(Vector3(corner.x - 0.5, 0.0, corner.y - 0.5))
 
 
-func _car(kind: Dictionary) -> Mesh:
+func _car(kind: Dictionary, near: bool) -> Mesh:
 	var label: String = kind["name"]
 	var shape: Dictionary = SHAPES[SHAPED_AS.get(label, label)]
 	var half: float = kind["half_width"]
@@ -244,6 +247,68 @@ func _car(kind: Dictionary) -> Mesh:
 	var radius := 0.48 if big else (0.31 if label in ["van", "pickup"] else 0.29)
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var front: float = shape["skin"][0][0]
+	var rear: float = shape["skin"][-1][0]
+	var cut := radius + (0.07 if big else 0.045)
+	var fine := Near.new(tool, shape, half, big) if near else null
+	if near:
+		fine.skin()
+	else:
+		_plain_skin(tool, shape, half, big)
+	_inside(tool, half * 0.66, front + 0.2, rear - 0.2, shape["skin"][4][2] - 0.14)
+	for z: float in [-axle, axle]:
+		for side: float in [-1.0, 1.0]:
+			if near:
+				fine.wheel(side, z, radius, z < 0.0)
+			else:
+				_wheel(tool, side, half, z, radius, z < 0.0)
+		if near:
+			fine.arch(z, radius, cut)
+	if big:
+		# Air conditioning on the roof.
+		_block(tool, Vector3(0, 3.2, 1.2), Vector3(1.7, 0.2, 2.6), BODY)
+	else:
+		for side: float in [-1.0, 1.0]:
+			var stalk: float = shape["cabin"].x + 0.26
+			var high: float = shape["glass"].x + 0.06
+			var place := Vector3(side * (half + 0.06), high, stalk)
+			if near:
+				fine.mirror(place, Vector3(0.18, 0.125, 0.10))
+			else:
+				_block(tool, place, Vector3(0.17, 0.12, 0.08), INSIDE)
+	if label == "taxi":
+		_block(tool, Vector3(0, 1.475, 0.42), Vector3(0.62, 0.15, 0.16), SIGN)
+	if label == "patrol":
+		_block(tool, Vector3(0, 1.455, 0.45), Vector3(1.16, 0.035, 0.26), INSIDE)
+		_block(tool, Vector3(0, 1.515, 0.45), Vector3(1.16, 0.085, 0.23), BAR)
+	tool.index()
+	tool.set_material(
+		_paint(label, shape, half, Vector4(front, rear, -axle, axle), Vector2(radius, cut))
+	)
+	return tool.commit()
+
+
+# Both bodies of a kind wear the same.
+func _paint(
+	label: String, shape: Dictionary, half: float, ends: Vector4, arch: Vector2
+) -> ShaderMaterial:
+	if _materials.has(label):
+		return _materials[label]
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://world/traffic_car.gdshader")
+	material.set_shader_parameter("ends", ends)
+	material.set_shader_parameter("arch", arch)
+	material.set_shader_parameter("half_width", half)
+	material.set_shader_parameter("style", STYLES.get(label, SHAPES.keys().find(label)))
+	if label == "patrol":
+		material.set_shader_parameter("stencil", Stencil.texture())
+	for key: String in ["cabin", "posts", "glass", "head", "tail"]:
+		material.set_shader_parameter(key, shape[key])
+	_materials[label] = material
+	return material
+
+
+func _plain_skin(tool: SurfaceTool, shape: Dictionary, half: float, big: bool) -> void:
 	var sections: Array[PackedVector3Array] = []
 	var marks: Array[PackedVector3Array] = []
 	for station: Array in shape["skin"]:
@@ -255,40 +320,6 @@ func _car(kind: Dictionary) -> Mesh:
 	_skin(tool, sections, marks)
 	_cap(tool, sections[0], marks[0], -1.0)
 	_cap(tool, sections[-1], marks[-1], 1.0)
-	var front: float = shape["skin"][0][0]
-	var rear: float = shape["skin"][-1][0]
-	_inside(tool, half * 0.66, front + 0.2, rear - 0.2, shape["skin"][4][2] - 0.14)
-	for z: float in [-axle, axle]:
-		for side: float in [-1.0, 1.0]:
-			_wheel(tool, side, half, z, radius, z < 0.0)
-	if big:
-		# Air conditioning on the roof.
-		_block(tool, Vector3(0, 3.2, 1.2), Vector3(1.7, 0.2, 2.6), BODY)
-	else:
-		for side: float in [-1.0, 1.0]:
-			var stalk: float = shape["cabin"].x + 0.26
-			var high: float = shape["glass"].x + 0.06
-			_block(
-				tool, Vector3(side * (half + 0.05), high, stalk), Vector3(0.17, 0.12, 0.08), INSIDE
-			)
-	if label == "taxi":
-		_block(tool, Vector3(0, 1.475, 0.42), Vector3(0.62, 0.15, 0.16), SIGN)
-	if label == "patrol":
-		_block(tool, Vector3(0, 1.455, 0.45), Vector3(1.16, 0.035, 0.26), INSIDE)
-		_block(tool, Vector3(0, 1.515, 0.45), Vector3(1.16, 0.085, 0.23), BAR)
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://world/traffic_car.gdshader")
-	material.set_shader_parameter("ends", Vector4(front, rear, -axle, axle))
-	material.set_shader_parameter("arch", Vector2(radius, radius + (0.07 if big else 0.045)))
-	material.set_shader_parameter("half_width", half)
-	material.set_shader_parameter("style", STYLES.get(label, SHAPES.keys().find(label)))
-	if label == "patrol":
-		material.set_shader_parameter("stencil", Stencil.texture())
-	for key: String in ["cabin", "posts", "glass", "head", "tail"]:
-		material.set_shader_parameter(key, shape[key])
-	_materials.append(material)
-	tool.set_material(material)
-	return tool.commit()
 
 
 # One cross-section, from the right sill over the roof to the left one. `mark`
