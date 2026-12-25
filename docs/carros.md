@@ -42,13 +42,13 @@ A prova fecha quando o hatch conserva a leitura externa, dirige de forma estáve
 
 ## A lista de carros
 
-Fechada em conversa com o dono em 25/12/2026 (D-106 e D-107). Os nomes reais são só referência de forma e de comportamento. No jogo, marca e nome são inventados (D-014). As versões foram citadas de memória: conferir ano, medidas e fotos antes de modelar.
+Fechada em conversa com o dono em 25/12/2026 (D-106 e D-107). Os nomes reais são só referência de forma e de comportamento. No jogo, o carro é reconhecível na hora, e só marca, emblema e nome são inventados (D-014 e D-108). As versões foram citadas de memória: conferir ano, medidas e fotos antes de modelar.
 
 | Grupo | Referência | Situação |
 |---|---|---|
-| **Primeira leva** | Gol quadrado GTI, Saveiro quadrada, Chevette, Opala SS seis cilindros | escolhida |
+| **Primeira leva** | Celta, Gol quadrado GTI, Saveiro quadrada, Chevette, Opala SS seis cilindros | [Celta e Gol prontos](../art/cars/coachwork/README.md) (D-108) |
 | **Primeira leva, polícia** | Spin, na viatura comum | escolhida |
-| **Populares, jogáveis** | Celta, Palio, Uno, 206, Gol bolinha, Fusca. O Corsa já é a base do Hatch 03 | escolhidos, ordem em aberto |
+| **Populares, jogáveis** | Palio, Uno, 206, Gol bolinha, Fusca. O Corsa já é a base do Hatch 03 | escolhidos, ordem em aberto |
 | **Esportivos** | Golf GTI 1.8 turbo, Civic Si, Lancer Evo, Monza | escolhidos, ordem em aberto |
 | **Trabalho, família e utilitários** | Kombi, D20, Hilux, Doblò, Corolla, Toro, Nivus, Jeep, Dolphin Mini | escolhidos. Falta dizer quais são jogáveis e qual Jeep |
 | **Sugestões do Claude** | Omega 4.1, Marea Turbo, Escort XR3, Kadett GSi, Maverick V8, Santana, Blazer | aceitas em linha geral, ordem em aberto |
