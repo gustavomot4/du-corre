@@ -28,7 +28,7 @@ const BEAM_POWER := 24.0
 ## just by flooring it.
 const PARTS := ["engine/skimmed-head", "tires/sport", "brakes/vented-discs"]
 const STRONG_PARTS := [
-	"engine/backyard-turbo",
+	"turbo/backyard",
 	"intake/sport-filter",
 	"gearbox/close-ratio",
 	"tires/sport",

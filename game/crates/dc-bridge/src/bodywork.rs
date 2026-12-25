@@ -79,6 +79,11 @@ impl DcBodywork {
         let Some(panel) = read(&node) else {
             return false;
         };
+        // Bumpers and wings of the workshop come and go. The thread counts on the
+        // order, so nothing moves while it works.
+        if self.coming.is_none() {
+            self.held.retain(|held| held.node.is_instance_valid());
+        }
         let late = !self.shown.is_none();
         let name = node.get_name().to_string();
         let panel = if SHELL.contains(&name.as_str()) {
@@ -129,6 +134,7 @@ impl DcBodywork {
         };
         while spend(0) < VERTICES_PER_FRAME {
             match coming.try_recv() {
+                Ok((index, _)) if !self.held[index].node.is_instance_valid() => {}
                 Ok((index, fresh)) => {
                     let count = fresh.shape.points.len();
                     let again = self.held[index].update(&fresh);
@@ -147,7 +153,10 @@ impl DcBodywork {
     /// The box around a mesh with its dents, which the mesh itself does not know.
     #[func]
     fn drawn_box(&self, node: Gd<MeshInstance3D>) -> Aabb {
-        let held = self.held.iter().find(|held| held.node == node);
+        let held = self
+            .held
+            .iter()
+            .find(|held| held.node.is_instance_valid() && held.node == node);
         held.map_or_else(Aabb::default, |held| held.around)
     }
 

@@ -8,6 +8,7 @@ extends Node3D
 signal reached
 
 const CAR := preload("res://cars/test_hatch.tscn")
+const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const CarModel := preload("res://cars/car_model.gd")
 ## As in rival.gd: a layer the wheels do not feel.
 const CARS_LAYER := 2
@@ -172,11 +173,7 @@ func _strip() -> RigidBody3D:
 
 
 func _dress(body: CarModel, rival: Dictionary) -> void:
-	var garage := ClassDB.instantiate(&"DcGarage") as RefCounted
-	for part: String in rival["parts"]:
-		garage.call("install", part.get_slice("/", 0), part)
-	garage.call("set_paint", rival["paint"])
-	body.dress(garage.call("look"))
+	body.dress(PlayerGarage.of(rival).call("look"))
 	for mesh: MeshInstance3D in body.get_parent().find_children("*", "MeshInstance3D", true, false):
 		mesh.visibility_range_end = SEEN_M
 

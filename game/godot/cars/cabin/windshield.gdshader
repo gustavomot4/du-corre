@@ -13,6 +13,8 @@ uniform float clock_s = 0.0;
 uniform float airflow = 0.0;
 /// 0 windshield, 1 side windows, 2 rear window.
 uniform int window = 0;
+/// Share of the light that a dark film lets through. The windscreen has none.
+uniform float film = 1.0;
 
 /// Pivot (across, up the glass) and blade reach (near, far) of each wiper.
 uniform vec4 wiper_left = vec4(-0.5, 0.0, 0.14, 0.7);
@@ -155,4 +157,10 @@ void fragment() {
 	behind = mix(behind, dust, broken.y * 0.7);
 	ALBEDO = behind + vec3(0.012, 0.014, 0.017) * smear;
 	ALPHA = clamp(max(max(water.z, smear * 0.35), max(broken.x, broken.y)), 0.0, 1.0);
+	if (window != 0) {
+		ALBEDO *= film;
+		// Where the glass is clean the film alone darkens what is behind.
+		ALBEDO = mix(vec3(0.0), ALBEDO, ALPHA / max(1.0 - film * (1.0 - ALPHA), 0.001));
+		ALPHA = 1.0 - film * (1.0 - ALPHA);
+	}
 }

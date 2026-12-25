@@ -4,6 +4,7 @@ extends Node3D
 
 const CAR := preload("res://cars/test_hatch.tscn")
 const CarBeams := preload("res://world/car_beams.gd")
+const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const Buses := preload("res://shared/sound/buses.gd")
 const BUS := &"Rival"
 ## Wheels only feel for the ground on the first physics layer; other cars are on
@@ -39,10 +40,7 @@ func setup(race: Dictionary, world: Node3D, night: bool, wet: float, grip: float
 	_way = race["rival_way"]
 	_pace = race["pace"]
 	_grip = grip
-	var garage := ClassDB.instantiate("DcGarage") as RefCounted
-	for part: String in race["parts"]:
-		garage.call("install", part.get_slice("/", 0), part)
-	garage.call("set_paint", race["paint"])
+	var garage := PlayerGarage.of(race)
 	car = CAR.instantiate() as RigidBody3D
 	car.name = "RivalCar"
 	car.set("player_controlled", false)

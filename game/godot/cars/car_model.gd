@@ -4,8 +4,14 @@
 # it the placeholder boxes of the scene stay, so a fresh clone still drives.
 extends Node3D
 
+## Put on other parts or colours.
+signal dressed
+
 const Finish := preload("res://cars/finish/car_finish.gd")
 const PartMeshes := preload("res://cars/part_meshes.gd")
+const KitMeshes := preload("res://cars/kit_meshes.gd")
+const Neon := preload("res://cars/neon.gd")
+const ExhaustFire := preload("res://cars/exhaust_fire.gd")
 const CONTACT_SHADER := preload("res://cars/finish/contact.gdshader")
 # The shader works in metres on a quad of this size.
 const CONTACT_SIZE := Vector2(3.1, 5.2)
@@ -14,6 +20,7 @@ const WHEELS := ["WheelFL", "WheelFR", "WheelRL", "WheelRR"]
 const WHEEL_FACE := ["rim_", "bolt_", "aroLiga_"]
 # Mouth of the pipe under the rear bumper, exZ in hatch.js.
 const PIPE := Vector3(-0.45, 0.248, 1.845)
+const FACTORY_PIPE := ^"cromado_Pipe"
 const PLATE_TEXT := "DU CORRE"
 const PLATE_FRONT := Vector3(0.0, 0.35, -2.069)
 const PLATE_REAR := Vector3(0.0, 0.368, 1.877)
@@ -43,13 +50,23 @@ const MODEL_PATHS: PackedStringArray = [
 var model: Node3D
 ## Water on the car, 0 to 1. Set it with set_weather().
 var wetness := 0.0
+## The last `DcGarage.look()` it was dressed with.
+var look := {}
+## Colour of the headlights on the road.
+var beam := Finish.BEAMS[0]
 
 var _car: Node3D
 var _finish: Finish
 var _lamp_state := []
 var _dirt := 0.0
-var _wheel_style := ""
+## Parts on the car, by slot, and what they are made of.
+var _worn := {}
+var _kit := {}
+## Colour of the wheels, if they were painted.
+var _rims: Variant
 var _exhaust: MeshInstance3D
+var _neon: Neon
+var _fire: ExhaustFire
 ## A DcBodywork: draws the dents.
 var _bodywork: RefCounted
 var _plates: Array[Label3D] = []
@@ -98,13 +115,38 @@ func set_weather(water: float, dirt: float) -> void:
 
 
 ## Shows the paint and the parts of a `DcGarage.look()`.
-func dress(look: Dictionary) -> void:
-	color = look.get("color", color)
+func dress(fresh: Dictionary) -> void:
+	look = fresh
+	var tints: Dictionary = look.get("tints", {})
+	color = tints.get("body", color)
 	set_weather(wetness, _dirt)
 	if _finish == null:
 		return
-	_set_wheels(look.get("wheels", ""))
-	_exhaust.mesh = PartMeshes.exhaust(look.get("exhaust", ""))
+	_finish.wear(look)
+	var styles: Dictionary = look.get("styles", {})
+	_set_wheels(styles.get("wheels", ""), tints.get("wheels"))
+	_exhaust.mesh = PartMeshes.exhaust(styles.get("exhaust", ""))
+	var pipe := get_node_or_null(FACTORY_PIPE) as Node3D
+	if pipe != null:
+		pipe.visible = _exhaust.mesh == null
+	for slot in KitMeshes.SLOTS:
+		_set_piece(slot, styles.get(slot, ""))
+	if _fire != null and styles.get("exhaust", "") != worn("exhaust"):
+		_fire.leave_from(PartMeshes.mouths(styles.get("exhaust", "")))
+	_neon.wear(styles.get("neon", ""), tints.get("neon", Color.WHITE))
+	beam = Finish.beam_of(look)
+	_worn = styles
+	dressed.emit()
+
+
+## The meshes of the part in a slot of KitMeshes.SLOTS.
+func pieces_of(slot: String) -> Array:
+	return _kit.get(slot, [])
+
+
+## Style of the part in a slot; empty for the original.
+func worn(slot: String) -> String:
+	return _worn.get(slot, "")
 
 
 ## The lamps of a car nobody drives.
@@ -179,11 +221,37 @@ func _drop(piece: Dictionary) -> void:
 	get_tree().create_timer(DEBRIS_LIFE_S, false).timeout.connect(body.queue_free)
 
 
-func _set_wheels(style: String) -> void:
-	if style == _wheel_style:
+# Puts a part of the body on, in place of the one that was there.
+func _set_piece(slot: String, style: String) -> void:
+	if style == worn(slot):
 		return
-	_wheel_style = style
+	for old: MeshInstance3D in _kit.get(slot, []):
+		remove_child(old)
+		old.queue_free()
+	var pieces: Array[MeshInstance3D] = []
+	for mesh: ArrayMesh in KitMeshes.pieces(slot, style):
+		var piece := MeshInstance3D.new()
+		piece.name = "Kit%s%d" % [slot.capitalize(), pieces.size()]
+		piece.mesh = mesh
+		piece.layers = _layers()
+		_finish.dress(piece)
+		add_child(piece)
+		pieces.append(piece)
+		adopt(piece)
+	_kit[slot] = pieces
+
+
+# Those of the rest of the body: the garage and the player's car set their own.
+func _layers() -> int:
+	return _exhaust.layers
+
+
+func _set_wheels(style: String, painted: Variant) -> void:
+	if style == worn("wheels") and painted == _rims:
+		return
+	_rims = painted
 	var mesh := PartMeshes.wheel(style)
+	var tyre := PartMeshes.tyre(style)
 	for wheel: String in WHEELS:
 		var holder := _car.get_node_or_null(wheel)
 		if holder == null:
@@ -192,7 +260,16 @@ func _set_wheels(style: String) -> void:
 			var is_face := func(prefix: String) -> bool: return part.name.begins_with(prefix)
 			if WHEEL_FACE.any(is_face):
 				(part as Node3D).visible = mesh == null
-		(holder.get_node("PlayerWheel") as MeshInstance3D).mesh = mesh
+			elif part.name.begins_with("pneu_"):
+				(part as Node3D).visible = tyre == null
+		var own := holder.get_node("PlayerWheel") as MeshInstance3D
+		own.mesh = mesh
+		if mesh != null:
+			own.set_surface_override_material(0, PartMeshes.rim_paint(style, painted))
+		var rubber := holder.get_node("PlayerTyre") as MeshInstance3D
+		rubber.mesh = tyre
+		if tyre != null:
+			rubber.set_surface_override_material(0, _finish.material("pneu"))
 
 
 ## The mesh of the car as the generator wrote it, or null without one.
@@ -251,21 +328,28 @@ func _wear(fresh: Node3D) -> void:
 		var holder := _car.get_node_or_null(wheel)
 		if holder != null:
 			_replace_children(holder, fresh.get_node(wheel))
-			var other := MeshInstance3D.new()
-			other.name = "PlayerWheel"
-			# They are drawn for the right side.
-			other.rotation.y = PI if wheel.ends_with("L") else 0.0
-			holder.add_child(other)
+			for own: String in ["PlayerWheel", "PlayerTyre"]:
+				var other := MeshInstance3D.new()
+				other.name = own
+				# They are drawn for the right side.
+				other.rotation.y = PI if wheel.ends_with("L") else 0.0
+				holder.add_child(other)
 	_exhaust = MeshInstance3D.new()
 	_exhaust.name = "PlayerExhaust"
 	_exhaust.position = PIPE
 	add_child(_exhaust)
+	if _car.has_signal("popped"):
+		_fire = ExhaustFire.new(_car)
+		_fire.position = PIPE
+		_fire.leave_from(PartMeshes.mouths(""))
 	_add_plate(PLATE_FRONT, PI)
 	_add_plate(PLATE_REAR, 0.0)
 	set_weather(0.0, 0.0)
 	_follow_damage()
 	# After the dents took over what is made of metal: they would wipe its material.
 	_add_contact_shadow()
+	if _fire != null:
+		add_child(_fire)
 
 
 func _follow_damage() -> void:
@@ -299,6 +383,8 @@ func _add_contact_shadow() -> void:
 	shadow.name = "ContactShadow"
 	shadow.mesh = quad
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_neon = Neon.new()
+	shadow.add_child(_neon)
 	add_child(shadow)
 
 

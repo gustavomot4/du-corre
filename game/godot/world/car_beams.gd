@@ -50,9 +50,14 @@ var lit := true:
 		_light_road()
 
 ## Where the road takes the beam from; without it only the real light is there.
-var materials: RefCounted
+var materials: RefCounted:
+	set(value):
+		materials = value
+		if _body != null:
+			_on_dressed()
 
 var _car: Node3D
+var _body: Node
 var _tails: Array[OmniLight3D] = []
 var _head: SpotLight3D
 var _share := 1.0
@@ -84,7 +89,6 @@ func _ready() -> void:
 	head.spot_angle = BEAM_ANGLE
 	head.spot_angle_attenuation = 0.4
 	head.spot_attenuation = 0.7
-	head.light_color = Color(1.0, 0.93, 0.82)
 	head.light_energy = HEAD_ENERGY
 	# Both ready from the start, or the first change of beam would stutter.
 	_patterns = [_low_beam(), _high_beam()]
@@ -101,6 +105,10 @@ func _ready() -> void:
 		tail.light_specular = 0.12
 		add_child(tail)
 		_tails.append(tail)
+	_body = _car.get_node_or_null("Body")
+	if _body != null and _body.has_signal("dressed"):
+		_body.connect("dressed", _on_dressed)
+		_on_dressed()
 	if _car.has_signal("damaged"):
 		_car.connect("damaged", _on_damaged)
 		_on_damaged(false)
@@ -162,6 +170,14 @@ func _set_high(high: bool) -> void:
 func _burn() -> void:
 	_head.light_energy = (HIGH_ENERGY if _high else HEAD_ENERGY) * _share
 	_head.light_volumetric_fog_energy = _share * (HIGH_HAZE if _high else 1.0)
+
+
+# Yellow lamps and the ones from abroad throw another light.
+func _on_dressed() -> void:
+	_head.light_color = _body.get("beam")
+	if materials != null:
+		var tint := _head.light_color
+		materials.call("put_road", &"beam_color", Vector3(tint.r, tint.g, tint.b))
 
 
 func _on_damaged(_crash: bool) -> void:

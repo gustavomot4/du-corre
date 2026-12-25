@@ -12,8 +12,9 @@ signal occupied(inside: bool)
 ## The wipers start a stroke, up or down.
 signal wiped
 
-enum Kind { PLASTIC, FABRIC, FELT, SMOOTH, METAL, LAMP, DIAL }
-
+const Look := preload("res://cars/cabin/cabin_kind.gd")
+const Trims := preload("res://cars/cabin/trims.gd")
+const Gauges := preload("res://cars/cabin/gauges.gd")
 const DashPrints := preload("res://cars/cabin/dash_prints.gd")
 const RearView := preload("res://cars/cabin/rear_view.gd")
 const CockpitCamera := preload("res://cars/cabin/cockpit_camera.gd")
@@ -26,27 +27,46 @@ const LAYER := 1 << 4
 
 ## Kind of each material the generator names; the colour comes with the mesh.
 const SURFACES := {
-	"dash": Kind.PLASTIC,
-	"panel": Kind.PLASTIC,
-	"trim": Kind.PLASTIC,
-	"vinyl": Kind.PLASTIC,
-	"rubber": Kind.PLASTIC,
-	"leather": Kind.PLASTIC,
-	"fabric": Kind.FABRIC,
-	"strap": Kind.FELT,
-	"lining": Kind.FELT,
-	"carpet": Kind.FELT,
-	"ribbon": Kind.FELT,
-	"black": Kind.SMOOTH,
-	"gloss": Kind.SMOOTH,
-	"chrome": Kind.METAL,
-	"mark": Kind.LAMP,
-	"alert": Kind.LAMP,
+	"dash": Look.Kind.PLASTIC,
+	"panel": Look.Kind.PLASTIC,
+	"trim": Look.Kind.PLASTIC,
+	"vinyl": Look.Kind.PLASTIC,
+	"rubber": Look.Kind.PLASTIC,
+	"leather": Look.Kind.PLASTIC,
+	"fabric": Look.Kind.FABRIC,
+	"strap": Look.Kind.FELT,
+	"lining": Look.Kind.FELT,
+	"carpet": Look.Kind.FELT,
+	"ribbon": Look.Kind.FELT,
+	"black": Look.Kind.SMOOTH,
+	"gloss": Look.Kind.SMOOTH,
+	"chrome": Look.Kind.METAL,
+	"mark": Look.Kind.LAMP,
+	"alert": Look.Kind.LAMP,
+	"insert": Look.Kind.FABRIC,
+	"stitch": Look.Kind.FELT,
+	"suede": Look.Kind.FELT,
+	"harness": Look.Kind.FELT,
+	"wood": Look.Kind.WOOD,
+	"yellow": Look.Kind.SMOOTH,
+	"blue": Look.Kind.SMOOTH,
+	"amber": Look.Kind.SMOOTH,
+	"crab": Look.Kind.SMOOTH,
+	"shift": Look.Kind.LAMP,
+	"steelHose": Look.Kind.METAL,
 }
+## What the workshop swaps: the node of the mesh for each slot. The one of a style is
+## called `<node>_<style>`; a style without its own keeps the original.
+const SWAPS := {"steering": "SteeringWheel", "shifter": "GearLever", "seats": "Seats"}
+const GAUGES: PackedStringArray = ["tacho", "boost", "trio"]
+## The light the dashboard comes with, which the prints were drawn for.
+const FACTORY_LIGHT := Color("ff9e4d")
+## How much of the street still comes in through each window film.
+const FILMS := {"light": 0.86, "dark": 0.68, "limo": 0.46, "mirror": 0.72, "rainbow": 0.78}
 ## Shared with the painted body, so the bonnet follows its colour and rain.
 const BODY_FINISH := {"pintura": "pintura", "trimOutside": "trim"}
 const WINDOWS := {"glassFront": 0, "glassSide": 1, "glassRear": 2}
-const MOVING := ["SteeringWheel", "GearLever", "Handbrake", "Ribbon"]
+const MOVING := ["Handbrake", "Ribbon"]
 
 const STEERING_RATIO := 13.0
 const STEERING_SOFT_LIMIT := deg_to_rad(330.0)
@@ -92,6 +112,11 @@ var _gear_text: Label3D
 var _trip_text: Label3D
 var _brake_text: Label3D
 var _inside := false
+var _visited := false
+var _made := {}
+var _factory := {}
+var _gauges: Gauges
+var _bonnet: Array[MeshInstance3D] = []
 var _backlight := -1.0
 var _steer := 0.0
 var _gate := Vector2.ZERO
@@ -123,6 +148,11 @@ func prepare() -> bool:
 	_fit_dials()
 	for part: String in MOVING:
 		_loosen(_model.get_node(part))
+	_gauges = Gauges.new(self, _car)
+	add_child(_gauges)
+	if _body != null and _body.has_signal("dressed"):
+		_body.connect("dressed", _fit)
+	_fit()
 	for side: String in ["WiperL", "WiperR"]:
 		var wiper := _model.get_node(side) as Node3D
 		_loosen(wiper)
@@ -143,15 +173,85 @@ func is_occupied() -> bool:
 	return _inside
 
 
+## Lets another camera look around in here, as in the garage.
+func visit(inside: bool) -> void:
+	if prepare():
+		_visited = inside
+		_set_inside(inside)
+
+
+# Puts on what the car wears inside. The street car has no bonnet of its own in here,
+# so the ones of the workshop come in too.
+func _fit() -> void:
+	var look: Dictionary = _body.get("look") if _body != null and "look" in _body else {}
+	var styles: Dictionary = look.get("styles", {})
+	for slot: String in SWAPS:
+		var stock: String = SWAPS[slot]
+		var chosen := "%s_%s" % [stock, styles.get(slot, "")]
+		if not _model.has_node(chosen):
+			chosen = stock
+		for node: Node3D in _model.get_children():
+			if node.name == stock or node.name.begins_with(stock + "_"):
+				node.visible = node.name == chosen
+		if slot != "seats":
+			_loosen(_model.get_node(chosen))
+			_parts[stock] = _model.get_node(chosen)
+	var gauges: String = styles.get("gauges", "")
+	for style in GAUGES:
+		(_model.get_node("Gauges_" + style) as Node3D).visible = style == gauges
+	(_model.get_node("ShiftLight") as Node3D).visible = gauges == "tacho"
+	_gauges.visible = gauges in GAUGES
+	_gauges.fit(gauges, _model)
+	(_model.get_node("Bottle") as Node3D).visible = (
+		_car.has_method("has_nitro") and bool(_car.call("has_nitro"))
+	)
+	_upholster(styles)
+	_light_with((look.get("tints", {}) as Dictionary).get("dash", FACTORY_LIGHT))
+	for pane in _panes:
+		pane.set_shader_parameter("film", FILMS.get(styles.get("film", ""), 1.0))
+	_bring_bonnet()
+
+
+func _upholster(styles: Dictionary) -> void:
+	var chosen := Trims.of(styles)
+	for key: String in _factory:
+		var how: Array = chosen.get(key, _factory[key])
+		(_made[key] as ShaderMaterial).set_shader_parameter("kind", how[0])
+		(_made[key] as ShaderMaterial).set_shader_parameter("base", how[1])
+
+
+func _light_with(color: Color) -> void:
+	for material in _surfaces:
+		material.set_shader_parameter("backlight_color", color)
+		material.set_shader_parameter("print_tinted", not color.is_equal_approx(FACTORY_LIGHT))
+
+
+func _bring_bonnet() -> void:
+	for old in _bonnet:
+		old.queue_free()
+	_bonnet.clear()
+	if _body == null or not _body.has_method("pieces_of"):
+		return
+	for piece: MeshInstance3D in _body.call("pieces_of", "hood"):
+		var copy := piece.duplicate() as MeshInstance3D
+		copy.layers = LAYER
+		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(copy)
+		_bonnet.append(copy)
+		_body.call("adopt", copy)
+
+
 func _process(delta: float) -> void:
-	if eye.current != _inside:
-		_set_inside(eye.current)
+	if (eye.current or _visited) != _inside:
+		_set_inside(eye.current or _visited)
 	_trip_m += absf(float(_car.call("speed_kmh"))) / 3.6 * delta
 	if not _inside:
 		return
 	_clock = fposmod(_clock + delta, 3600.0)
 	_move_controls(delta)
 	_move_dials(delta)
+	if _gauges.visible:
+		_gauges.refresh(delta)
 	_swing_ribbon(delta)
 	_run_wipers(delta)
 	_light_up()
@@ -194,15 +294,16 @@ func _load_model() -> Node3D:
 
 
 func _dress() -> void:
-	var made := {}
 	for mesh: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		mesh.layers = LAYER
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var original := mesh.mesh.surface_get_material(0) as StandardMaterial3D
 		var key := original.resource_name
-		if not made.has(key):
-			made[key] = _material(key, original)
-		mesh.material_override = made[key]
+		if not _made.has(key):
+			_made[key] = _material(key, original)
+			if SURFACES.has(key):
+				_factory[key] = [SURFACES[key], original.albedo_color]
+		mesh.material_override = _made[key]
 		if BODY_FINISH.has(key) and _body != null and _body.has_method("adopt"):
 			_body.call("adopt", mesh)
 
@@ -225,7 +326,7 @@ func _material(key: String, original: StandardMaterial3D) -> Material:
 	return material
 
 
-func _paint(material: ShaderMaterial, kind: Kind, color: Color) -> void:
+func _paint(material: ShaderMaterial, kind: Look.Kind, color: Color) -> void:
 	material.shader = SURFACE
 	material.set_shader_parameter("kind", kind)
 	material.set_shader_parameter("base", color)
@@ -254,9 +355,9 @@ func _fit_mirrors() -> void:
 func _fit_dials() -> void:
 	var cluster := _model.get_node("Cluster") as Node3D
 	var radio := _model.get_node("Radio") as Node3D
-	var face := _print(cluster, DashPrints.FACE, DashPrints.face_region())
+	var face := print_face(cluster, DashPrints.FACE, DashPrints.face_region())
 	face.set_shader_parameter("print_arched", true)
-	var display := _print(radio, DashPrints.RADIO, DashPrints.radio_region())
+	var display := print_face(radio, DashPrints.RADIO, DashPrints.radio_region())
 	var prints := DashPrints.new()
 	prints.drawn.connect(
 		func(picture: Texture2D) -> void:
@@ -264,27 +365,30 @@ func _fit_dials() -> void:
 			display.set_shader_parameter("print_map", picture)
 	)
 	add_child(prints)
-	_speed_needle = _needle(cluster, DashPrints.SPEED_AT)
-	_rpm_needle = _needle(cluster, DashPrints.RPM_AT)
+	_speed_needle = needle(cluster, DashPrints.SPEED_AT)
+	_rpm_needle = needle(cluster, DashPrints.RPM_AT)
 	_gear_text = _label(cluster, Vector2(0, 0.012), 72, Vao.INK)
 	_trip_text = _label(cluster, DashPrints.SPEED_AT + Vector2(0, -0.0335), 24, Vao.MUTED)
 	_brake_text = _label(cluster, Vector2(0, -0.026), 34, Vao.HOT)
 	_brake_text.text = "(!)"
 
 
-func _print(holder: Node3D, size: Vector2, region: Vector4) -> ShaderMaterial:
+## A flat surface that shows a part of a printed picture.
+func print_face(holder: Node3D, size: Vector2, region: Vector4) -> ShaderMaterial:
 	var quad := QuadMesh.new()
 	quad.size = size
 	var material := ShaderMaterial.new()
-	_paint(material, Kind.DIAL, Color.BLACK)
+	_paint(material, Look.Kind.DIAL, Color.BLACK)
 	material.set_shader_parameter("print_region", region)
 	_attach(holder, quad, material, Vector3.ZERO)
 	return material
 
 
-func _needle(cluster: Node3D, at: Vector2) -> Node3D:
+## A needle over a dial. `size` 1 fits the ones the car comes with.
+func needle(cluster: Node3D, at: Vector2, size := 1.0) -> Node3D:
 	var pivot := Node3D.new()
 	pivot.position = Vector3(at.x, at.y, 0.003)
+	pivot.scale = Vector3(size, size, 1.0)
 	cluster.add_child(pivot)
 	var blade := PrismMesh.new()
 	blade.size = Vector3(0.0034, 0.05, 0.001)
@@ -295,7 +399,7 @@ func _needle(cluster: Node3D, at: Vector2) -> Node3D:
 	cap.height = 0.004
 	cap.radial_segments = 24
 	var knob := ShaderMaterial.new()
-	_paint(knob, Kind.SMOOTH, Color("111214"))
+	_paint(knob, Look.Kind.SMOOTH, Color("111214"))
 	_attach(pivot, cap, knob, Vector3(0, 0, 0.002)).rotation.x = PI * 0.5
 	_loosen(pivot)
 	return pivot
@@ -303,7 +407,7 @@ func _needle(cluster: Node3D, at: Vector2) -> Node3D:
 
 func _lamp(color: Color, glow: float) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
-	_paint(material, Kind.LAMP, color)
+	_paint(material, Look.Kind.LAMP, color)
 	material.set_shader_parameter("glow", glow)
 	return material
 
@@ -335,7 +439,8 @@ func _label(holder: Node3D, at: Vector2, size: int, color: Color) -> Label3D:
 # Moved by hand every frame, so the engine must not smooth it a second time.
 func _loosen(part: Node3D) -> void:
 	part.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_rests[part] = part.transform
+	if not _rests.has(part):
+		_rests[part] = part.transform
 	_parts[String(part.name)] = part
 	_place(part, Basis.IDENTITY)
 

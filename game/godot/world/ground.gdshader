@@ -52,6 +52,7 @@ const float FAN_SIDE = 0.62;
 uniform vec4 beam_at = vec4(0.0);
 uniform vec4 beam_way = vec4(0.0, 0.055, -1.0, 40.0);
 uniform float beam_free[FAN];
+uniform vec3 beam_color = vec3(1.0, 0.93, 0.82);
 
 varying vec3 at;
 
@@ -740,7 +741,7 @@ void fragment() {
 			beam *= smoothstep(0.3, 4.5, ahead_m) * exp(-ahead_m * beam_way.y);
 			beam *= 1.0 - smoothstep(beam_way.w * 0.55, beam_way.w, ahead_m);
 			beam *= 1.0 - smoothstep(free, free + 1.5, ahead_m);
-			glow += color * vec3(1.0, 0.92, 0.78) * beam * beam_at.w * mix(1.0, 0.6, film);
+			glow += color * beam_color * beam * beam_at.w * mix(1.0, 0.6, film);
 		}
 	}
 	EMISSION = glow;

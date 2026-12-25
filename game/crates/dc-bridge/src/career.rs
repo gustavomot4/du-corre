@@ -219,7 +219,7 @@ impl DcCareer {
     }
 
     /// Everybody who races, from the easiest to the hardest: `{id, name, paint,
-    /// parts}`, for whoever shows their cars.
+    /// tints, parts}`, for whoever shows their cars.
     #[func]
     fn cast(&self) -> Array<VarDictionary> {
         self.rivals
@@ -229,6 +229,7 @@ impl DcCareer {
                     "id" => r.id.as_str(),
                     "name" => r.name.as_str(),
                     "paint" => r.paint.as_str(),
+                    "tints" => &tints_of(r),
                     "parts" => &parts_of(r),
                 }
             })
@@ -447,6 +448,7 @@ impl DcCareer {
                 "rival_grid" => pose(grid.rival, grid.heading),
                 "pace" => rival.pace,
                 "paint" => rival.paint.as_str(),
+                "tints" => &tints_of(rival),
                 "parts" => &parts,
                 "lost_talk" => rival.lost.as_str(),
                 "boss" => rival.boss,
@@ -761,6 +763,15 @@ fn describe_job(offer: &DeliveryOffer) -> VarDictionary {
         "drop" => offer.trip.drop.street.as_str(),
         "at" => flat(&offer.trip.pickup),
     }
+}
+
+/// The other colours of a rival's car, by what they cover.
+fn tints_of(rival: &Rival) -> VarDictionary {
+    let mut out = VarDictionary::new();
+    for (key, id) in &rival.tints {
+        out.set(key.as_str(), id.as_str());
+    }
+    out
 }
 
 fn parts_of(rival: &Rival) -> PackedStringArray {

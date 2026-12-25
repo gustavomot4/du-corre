@@ -3,7 +3,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 #include "res://cars/cabin/window_light.gdshaderinc"
 
-// Same order as SURFACES in cabin.gd.
+// Same order as Kind in cabin_kind.gd.
 const int PLASTIC = 0;
 const int FABRIC = 1;
 const int FELT = 2;
@@ -11,6 +11,10 @@ const int SMOOTH = 3;
 const int METAL = 4;
 const int LAMP = 5;
 const int DIAL = 6;
+const int HIDE = 7;
+const int PLAID = 8;
+const int LEOPARD = 9;
+const int WOOD = 10;
 
 uniform int kind;
 uniform vec4 base : source_color = vec4(0.1, 0.1, 0.1, 1.0);
@@ -25,6 +29,10 @@ uniform sampler2D print_map : source_color, filter_linear_mipmap_anisotropic, hi
 uniform vec4 print_region = vec4(0.0, 0.0, 1.0, 1.0);
 /// Cuts the upper corners off, to fit under the hood of the instruments.
 uniform bool print_arched = false;
+/// Cuts it round, for a gauge on its own.
+uniform bool print_round = false;
+/// The print takes the colour of the light behind it.
+uniform bool print_tinted = false;
 
 /// Where a moving part sits in the car: quaternion and pivot.
 instance uniform vec4 turn = vec4(0.0, 0.0, 0.0, 1.0);
@@ -74,6 +82,32 @@ float thread(float v, float count, float width, float pixel) {
 	return smoothstep(width + pixel, max(width - pixel, 0.0), line);
 }
 
+// Spots of a big cat: 0 outside, 1 on the broken ring, 0.5 in the middle.
+float spots(vec2 p) {
+	vec2 q = p + 0.35 * vec2(bumps(p * 1.7), bumps(p * 1.7 + 9.0));
+	vec2 cell = floor(q);
+	float near = 9.0;
+	vec2 to_near = vec2(0.0);
+	float seed = 0.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 other = cell + vec2(float(x), float(y));
+			vec2 off = other + 0.5 + 0.55 * (vec2(hash(other), hash(other + 7.0)) - 0.5) - q;
+			float gap = length(off * vec2(1.0, 1.15));
+			if (gap < near) {
+				near = gap;
+				to_near = off;
+				seed = hash(other + 3.0);
+			}
+		}
+	}
+	float size = 0.27 + 0.12 * seed;
+	float ring = smoothstep(0.1, 0.05, abs(near - size));
+	// The ring opens on one side.
+	ring *= smoothstep(-0.1, 0.35, sin(atan(to_near.y, to_near.x) * 2.0 + seed * 40.0) + 0.45);
+	return max(ring, 0.5 * smoothstep(size, size - 0.08, near));
+}
+
 void fragment() {
 	vec3 face = normalize(car_normal) * (FRONT_FACING ? 1.0 : -1.0);
 	vec3 wide = abs(face);
@@ -104,6 +138,41 @@ void fragment() {
 		color = mix(color, vec3(0.32, 0.03, 0.035), 0.75 * red);
 		rough = 0.95;
 		shine = 0.12;
+	} else if (kind == HIDE) {
+		// Creases of tanned leather: cells of two sizes with dark lines between.
+		float seen = 1.0 - smoothstep(0.0005, 0.002, pixel);
+		vec2 grain = uv * 420.0;
+		float here = abs(bumps(grain) - 0.5) + 0.5 * abs(bumps(grain * 2.3) - 0.5);
+		tilt = vec2(here - abs(bumps(grain + vec2(0.4, 0.0)) - 0.5), here - abs(bumps(grain + vec2(0.0, 0.4)) - 0.5));
+		tilt *= 0.34 * seen;
+		color *= 0.84 + 0.2 * bumps(uv * 23.0) + 0.3 * here * seen;
+		rough = 0.46 + 0.1 * bumps(uv * 60.0);
+		shine = 0.42;
+	} else if (kind == PLAID) {
+		// Tartan: wide dark bands both ways, with a red and a white thread.
+		vec2 band = smoothstep(vec2(0.16 + pixel * 11.0), vec2(0.16 - pixel * 11.0), abs(fract(uv * 11.0) - 0.5));
+		color = mix(color, vec3(0.012), 0.62 * band.x);
+		color = mix(color, vec3(0.012), 0.62 * band.y);
+		float red = thread(uv.x + 0.045, 11.0, 0.0016, pixel) + thread(uv.y + 0.045, 11.0, 0.0016, pixel);
+		color = mix(color, vec3(0.55, 0.02, 0.025), 0.85 * min(red, 1.0));
+		float weave = sin((uv.x + uv.y) * 2600.0);
+		color *= 1.0 + 0.16 * weave * (1.0 - smoothstep(0.0004, 0.0016, pixel));
+		rough = 0.95;
+		shine = 0.12;
+	} else if (kind == LEOPARD) {
+		float spot = spots(uv * 24.0);
+		color *= 0.8 + 0.4 * bumps(uv * 14.0);
+		color = mix(color, color * vec3(0.55, 0.42, 0.3), smoothstep(0.1, 0.5, spot));
+		color = mix(color, vec3(0.018, 0.011, 0.007), smoothstep(0.55, 0.9, spot));
+		color *= 0.88 + 0.24 * bumps(uv * vec2(900.0, 260.0)) * (1.0 - smoothstep(0.0008, 0.003, pixel));
+		rough = 0.95;
+		shine = 0.12;
+	} else if (kind == WOOD) {
+		// Varnished: long grain under a clear coat.
+		float grain = bumps(vec2(at.x * 260.0 + 3.0 * bumps(at.xy * 9.0), at.y * 34.0));
+		color *= 0.62 + 0.75 * grain;
+		rough = 0.16;
+		shine = 0.55;
 	} else if (kind == FELT) {
 		color *= 0.86 + 0.24 * bumps(uv * 520.0) * (1.0 - smoothstep(0.0008, 0.003, pixel));
 		rough = 1.0;
@@ -119,6 +188,9 @@ void fragment() {
 		vec2 corner = abs(UV - 0.5) * 2.0;
 		float round_off = UV.y < 0.5 ? 3.2 : 7.0;
 		if (print_arched && dot(pow(corner, vec2(round_off)), vec2(1.0)) > 1.0) {
+			discard;
+		}
+		if (print_round && length(UV - 0.5) > 0.5) {
 			discard;
 		}
 		color = texture(print_map, print_region.xy + UV * print_region.zw).rgb;
@@ -148,7 +220,8 @@ void fragment() {
 		EMISSION += base.rgb * glow;
 	} else if (kind == DIAL) {
 		// Lit from behind: only the print shines.
-		EMISSION = color * mix(0.25, 1.5, backlight);
+		vec3 behind = print_tinted ? backlight_color.rgb * 1.25 : vec3(1.0);
+		EMISSION = color * mix(vec3(0.25), behind * 1.5, backlight);
 	}
 }
 

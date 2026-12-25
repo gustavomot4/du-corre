@@ -44,6 +44,18 @@ static func use(other: RefCounted) -> void:
 	_shared = other
 
 
+## A garage with somebody else's car: `parts`, `paint` and `tints` of a rival.
+static func of(owner: Dictionary) -> RefCounted:
+	var other := ClassDB.instantiate(&"DcGarage") as RefCounted
+	for part: String in owner["parts"]:
+		other.call("install", part.get_slice("/", 0), part)
+	other.call("set_paint", owner["paint"])
+	var tints: Dictionary = owner["tints"]
+	for key: String in tints:
+		other.call("set_tint", key, tints[key])
+	return other
+
+
 ## Puts the player's parts and paint on a parked car.
 func dress(car: Node) -> void:
 	if garage == null or not car.has_method("wear"):
