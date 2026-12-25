@@ -275,7 +275,7 @@ func _car(kind: Dictionary, near: bool) -> Mesh:
 			if near:
 				fine.mirror(place, Vector3(0.18, 0.125, 0.10))
 			else:
-				_block(tool, place, Vector3(0.17, 0.12, 0.08), INSIDE)
+				_block(tool, place, Vector3(0.17, 0.12, 0.08), Near.MIRROR)
 	if label == "taxi":
 		_block(tool, Vector3(0, 1.475, 0.42), Vector3(0.62, 0.15, 0.16), SIGN)
 	if label == "patrol":
@@ -314,7 +314,10 @@ func _plain_skin(tool: SurfaceTool, shape: Dictionary, half: float, big: bool) -
 	for station: Array in shape["skin"]:
 		var ring := PackedVector3Array()
 		var mark := PackedVector3Array()
-		_section(station, half, shape["tumble"], big, ring, mark)
+		# The lower edge runs straight across the ends, as in the near one.
+		var level := station.duplicate()
+		level[1] = minf(level[1], (0.30 if big else 0.18) + 0.09)
+		_section(level, half, shape["tumble"], big, ring, mark)
 		sections.append(ring)
 		marks.append(mark)
 	_skin(tool, sections, marks)
