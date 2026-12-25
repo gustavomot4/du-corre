@@ -17,6 +17,8 @@ Em 21/12 a malha de pista entrou no jogo, com as cotas dela na [ficha do hatch](
 
 Em 25/12 o carro ganhou peças de verdade: kits por fora, interior trocável, acabamentos e adesivos (D-101 e D-104). Um carro novo precisa das suas próprias versões, pelo mesmo caminho do [hatch](../art/cars/hatch-v3/README.md#peças-e-interior-do-jogo).
 
+Também em 25/12 o hatch do jogo passou a ser o [Rolê Corça](../art/cars/coachwork/README.md#rolê-corça-maxi) (D-110). O Hatch 03 continua na V08, para comparar.
+
 ## Próxima prova do carro
 
 Depois da fundação, colocar **um hatch na pista plana**, com chassi e quatro rodas independentes. A primeira pergunta é se o jogador ainda reconhece o carro da câmera de perseguição enquanto dirige.
@@ -46,9 +48,9 @@ Fechada em conversa com o dono em 25/12/2026 (D-106 e D-107). Os nomes reais sã
 
 | Grupo | Referência | Situação |
 |---|---|---|
-| **Primeira leva** | Celta, Gol quadrado GTI, Saveiro quadrada, Chevette, Opala SS seis cilindros | [Celta e Gol prontos](../art/cars/coachwork/README.md) (D-108) |
+| **Primeira leva** | Celta, Gol quadrado GTI, Corsa Hatch Maxx, Saveiro quadrada, Chevette, Opala SS seis cilindros | [Celta, Gol e Corsa prontos](../art/cars/coachwork/README.md) (D-108 e D-110) |
 | **Primeira leva, polícia** | Spin, na viatura comum | escolhida |
-| **Populares, jogáveis** | Palio, Uno, 206, Gol bolinha, Fusca. O Corsa já é a base do Hatch 03 | escolhidos, ordem em aberto |
+| **Populares, jogáveis** | Palio, Uno, 206, Gol bolinha, Fusca | escolhidos, ordem em aberto |
 | **Esportivos** | Golf GTI 1.8 turbo, Civic Si, Lancer Evo, Monza | escolhidos, ordem em aberto |
 | **Trabalho, família e utilitários** | Kombi, D20, Hilux, Doblò, Corolla, Toro, Nivus, Jeep, Dolphin Mini | escolhidos. Falta dizer quais são jogáveis e qual Jeep |
 | **Sugestões do Claude** | Omega 4.1, Marea Turbo, Escort XR3, Kadett GSi, Maverick V8, Santana, Blazer | aceitas em linha geral, ordem em aberto |

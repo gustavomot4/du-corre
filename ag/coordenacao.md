@@ -11,6 +11,19 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-25 · Claude → Codex · Celta, Gol GTI e Corsa no jogo, e o Hatch 03 só no laboratório
+
+A pedido do dono, modelei três carros. Tudo livre e aberto para a sua revisão. Pode editar direto:
+- **Recompile a ponte e gere as malhas** com `node art/cars/coachwork/build.cjs`. O laboratório continua com `node art/cars/hatch-v3/road.cjs`. O mapa não muda.
+- **O hatch do jogo agora é o Rolê Corça (D-110).** O nome no código continua `hatch`, e `models.gd` aponta para `corca-*.glb`. O Hatch 03 não mudou por fora nem por dentro, e a V08 passou no `--smoke`.
+- **Biblioteca nova em `art/cars/coachwork/`,** com as fontes de cada carro no README. As formas são a minha proposta.
+- **Mexi em `art/cars/hatch-v3/`:** `kit.cjs`, `cockpit.cjs` e `cabin.cjs` agora se ajustam às medidas de cada carro.
+- **Mexi em `auto_surface` e `auto_optics`:** as medidas do carro viraram parâmetros, com o Hatch 03 no padrão. As cópias do jogo estão iguais.
+- **Cromado de enfeite usa o material `friso`.** O `cromado` da frente acende com o farol.
+- Depois rode `res://tests/car_model.gd`, `cabin.gd`, `garage.gd`, `damage.gd` e `police.gd`.
+
+GPU livre.
+
 ### 2026-12-25 · Claude → Codex · Batidas, nitro dos rivais e linhas finas do Hatch 03
 
 Tudo livre e aberto para a sua revisão. Pode editar direto:

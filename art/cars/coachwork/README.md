@@ -6,6 +6,7 @@ Carros novos do jogo, um arquivo por carro, desenhados com a mesma biblioteca. A
 |---|---|---|
 | `seta` | Rolê Seta 1.0 | Celta 1.0 duas portas, o de 2000 a 2006 |
 | `gole` | Folga Gole GTI | Gol quadrado GTI, 1989 |
+| `corca` | Rolê Corça Maxi 1.4, que no código e nos jogos salvos se chama `hatch` (D-110) | Corsa Hatch Maxx 1.4, com a frente de 2008 a 2012 |
 
 ## Gerar
 
@@ -66,6 +67,24 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 - Fotos no Wikimedia Commons: "1989 Volkswagen Gol GTi, Autostadt (ZeitHaus)", "Volkswagen Gol 1.8 GTS 1990" e "Volkswagen Gol GTS 1.8 (1993)".
 - Painel, volante e bancos: matérias de [Car.blog.br](https://www.car.blog.br) sobre o GTI, de 1990 e 2014.
 
+### Rolê Corça Maxi
+
+| | Medida | De onde |
+|---|---|---|
+| Comprimento, largura e altura | 3,79 × 1,65 × 1,43 m. O de verdade tem 3,822 × 1,646 × 1,432 m | ficha |
+| Entre-eixos, bitolas e raio da roda | 2,49 m, 1,464 m e 0,290 m | [hatch.toml](../../../game/data/cars/hatch.toml). O de verdade tem bitolas de 1,417 e 1,408 m, e mudar isso mexeria no jeito de dirigir |
+| Curvas da chapa, vidros e interior | | medidos no desenho em várias vistas e nas fotos |
+
+- Medidas: [Ficha Completa, Maxx](https://www.fichacompleta.com.br/carros/chevrolet/corsa-maxx-1-8-2008), da mesma carroceria.
+- Vistas: [Chevrolet Corsa 5-door hatchback 2012](https://hum2d.com/clipart/chevrolet-corsa-5-door-hatchback-2012-blueprint/), em hum2d.com.
+- Frente, traseira e painel: galeria do [Autoo](https://www.autoo.com.br/galeria/guia-do-carro-usado-chevrolet-corsa/), [Car.blog.br](https://www.car.blog.br/2012/01/corsa-hatch-2009-14-flex-maxx-usado.html) e [Carro.blog.br](https://carro.blog.br/chevrolet-corsa-maxx-1-4-2010-preco-ficha-tecnica-consumo-equipamentos-e-fotos-conforto-simples-com-bom-espaco-interno-e-direcao-leve.html).
+
+## Farol
+
+- **Refletor:** `nested` encosta a tigela atrás da lente, e `bowl` desenha.
+- **Fundo:** é o painel `cromado`, mais fundo que a tigela. A volta do farol vai também em `open`, no `lining`. Sem isso o forro escuro passa na frente do refletor.
+- **Cromado de enfeite é `friso`.** O material `cromado` na frente do carro acende junto com o farol.
+
 ## Conferir
 
-O gerador para com erro se uma linha de painel cruzar com ela mesma. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta e 167 mil no Gole. O jogo troca por versões mais simples quando o carro está longe.
+O gerador para com erro se uma linha de painel cruzar com ela mesma ou com um recorte. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta, 165 mil no Gole e 178 mil no Corça. O jogo troca por versões mais simples quando o carro está longe.

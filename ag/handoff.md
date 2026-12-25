@@ -4,7 +4,7 @@
 
 ## Estado atual (2026-12-25)
 
-- **Fases 1 a 6 prontas, com aprovação provisória do dono (D-091). Fase 7 em andamento.** O jogo tem carreira, garagem, polícia, trânsito, dano e uma cidade de 13 km²: Paulista, Augusta, Centro e Liberdade, com os bairros reduzidos (D-092). O [plano do mapa](../docs/mapa.md) mira cerca de 30 km². **A parte de upgrade do carro, que vinha antes dos carros novos (D-095), está pronta e espera o teste do dono (D-101 a D-104).** Modelar outro carro só depois de decidir com ele (D-070). O mapa gerado está no formato 8. Quem tiver um antigo precisa gerar de novo, com os extratos `paulista.osm` e `centro.osm`, e recompilar a ponte.
+- **Fases 1 a 6 prontas, com aprovação provisória do dono (D-091). Fase 7 em andamento.** O jogo tem carreira, garagem, polícia, trânsito, dano e uma cidade de 13 km²: Paulista, Augusta, Centro e Liberdade, com os bairros reduzidos (D-092). O [plano do mapa](../docs/mapa.md) mira cerca de 30 km². **A parte de upgrade do carro, que vinha antes dos carros novos (D-095), está pronta e espera o teste do dono (D-101 a D-104).** O jogador escolhe entre três carros: Rolê Seta (Celta), Rolê Corça (Corsa) e Folga Gole GTI (Gol quadrado). A [lista](../docs/carros.md#a-lista-de-carros) diz os próximos. O mapa gerado está no formato 8. Quem tiver um antigo precisa gerar de novo, com os extratos `paulista.osm` e `centro.osm`, e recompilar a ponte.
 - **Mapa da cidade:** M abre o mapa de tela cheia, com caminho e pontos do jogador (D-097). Precisa do `places.toml` do gerador. Um mapa sem esse arquivo abre, só que sem nomes de bairro, lugares nem áreas verdes.
 - **Trilha:** são gravações do dono, fora do Git (D-094). Em outra máquina, o jogo roda sem música até alguém rodar o [preparo](../tools/music/README.md) com a pasta dos originais. Só o violão dos músicos de rua é tocado por código (D-096).
 - **Repositório:** público no GitHub (D-025). Imagens de estudo dos carros em `art/cars/` ficam fora do git: são saída de script.
@@ -13,7 +13,17 @@
 
 ## Última sessão
 
-- **Dono e Claude · Lista de carros, 25/12.** A primeira leva é Gol quadrado, Saveiro quadrada, Chevette, Opala e a Spin da polícia, e os populares são jogáveis (D-106 e D-107). A [lista](../docs/carros.md#a-lista-de-carros) diz o que ainda está em aberto. Nenhum modelo foi começado.
+- **Claude · Três carros que todo mundo conhece: Celta, Gol GTI e Corsa, 25/12.** O dono pediu inspiração forte: quem olha sabe na hora qual carro é (D-108).
+  - **Carros:** Rolê Seta e Folga Gole GTI são novos. O Rolê Corça tomou o lugar do Hatch 03 no jogo (D-110). Cada um tem interior próprio e aceita todas as peças da oficina. A biblioteca está em [art/cars/coachwork/](../art/cars/coachwork/README.md).
+  - **Frota (D-109):** o jogador escolhe o primeiro carro, compra os outros na aba CARROS e troca quando quiser. Os rivais também correm com carros diferentes.
+  - **Dirigir:** cada carro tem ficha e som próprios. Na largada, o rival agora dá espaço para o jogador.
+  - **Viatura:** usa a carroceria do Corça, com a faixa e o nome no lugar.
+  - **Corrigido no caminho:** o forro escuro escondia o refletor do farol do Seta. O emblema cromado acendia junto com o farol. Os para-choques dianteiros não tinham fresta. A cortina de abertura esperava a leitura dos carros dos rivais. Em máquina lenta, isso reprovava o `map.gd` no CI.
+  - **Referências (D-042):** o catálogo não tem carro brasileiro por código com licença compatível. O caminho é o do próprio Hatch 03 (`hatch.js`, `kit.cjs` e `cockpit.cjs`). Fichas e fotos só foram consultadas, e os endereços estão no README da pasta.
+  - **Testes:** os de Rust, os dezenove do Godot, os sete de cidade também no mapa inventado do CI, a V08, a avenida e os sete do lançador.
+  - **Limites:** as bitolas do Corça são as do Hatch 03, 5 cm mais largas que as do Corsa, para não mexer no jeito de dirigir. O hatch do trânsito ainda é o genérico. O `police.gd` reprovou uma vez no CI do Windows e não se repetiu aqui em 23 rodadas. Agora ele tenta de novo quando nenhuma viatura chega.
+  - **Próximo passo:** o dono dirigir os três e dizer o que não convence. Depois, Saveiro quadrada, Chevette, Opala e a Spin da polícia.
+- **Dono e Claude · Lista de carros, 25/12.** A primeira leva é Gol quadrado, Saveiro quadrada, Chevette, Opala e a Spin da polícia, e os populares são jogáveis (D-106 e D-107). A [lista](../docs/carros.md#a-lista-de-carros) diz o que ainda está em aberto.
 - **Claude · Árvores, pessoas e carros do trânsito, 25/12 (madrugada).** Era o que tinha ficado de fora do pedido de gráficos mais realistas. Nenhum modelo de carro novo entrou (D-070).
   - **Duas versões das mesmas medidas (D-105):** quem está perto da câmera ganha o corpo fino.
   - **Árvores:** folhas desenhadas por código na crate `dc-surfaces` (`leaves.rs`), copas cheias e ipês em flor. O tronco e os galhos saem de [tree_maker.gd](../game/godot/world/tree_maker.gd).
