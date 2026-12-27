@@ -5,14 +5,18 @@
 //! Each one is built in a frame of its own: x to the right as seen from the
 //! avenue, y up from its sidewalk, z away from the avenue.
 
+mod bandeiras;
 mod cathedral;
 mod centre;
 mod civic;
 mod copan;
+mod figures;
 mod houses;
 mod masonry;
 mod museum;
 mod neighbours;
+mod obelisco;
+mod park;
 mod ramos;
 mod theatre;
 mod walls;
@@ -21,7 +25,7 @@ use dc_world::{Shops, Surface};
 
 use crate::buildings::{Body, CONCRETE, FRONT, Kind, Side};
 use crate::dressing::{self, Shelf, Trim};
-use crate::geo::{P2, add, dist, dot, draw, hash, inside, lerp, mul, right, sub, unit};
+use crate::geo::{P2, Rect, add, dist, dot, draw, hash, inside, lerp, mul, right, sub, unit};
 use crate::mesh::{BlockBuilder, Vertex, quad};
 use crate::poly;
 use crate::streets::Network;
@@ -67,6 +71,9 @@ pub enum Landmark {
     Wave = 20,
     FinnedTower = 21,
     Station = 22,
+    /// Of the Parque Ibirapuera, in `bandeiras.rs` and `ibirapuera.rs`.
+    Bandeiras = 23,
+    Obelisco = 24,
     /// Of the avenue again, from 40 on. In `museum.rs`: the box on red pillars, whose walls are of `Kind::Gallery`,
     /// and its black tower. The two numbers that follow are walls of the tower.
     Museum = 40,
@@ -92,7 +99,7 @@ pub enum Landmark {
     RamosGarden = 96,
 }
 
-const PLACES: [(i64, Landmark); 24] = [
+const PLACES: [(i64, Landmark); 26] = [
     (258_418_502, Landmark::Podium),
     (1_218_038_200, Landmark::Slab),
     (300_541_049, Landmark::Bank),
@@ -118,6 +125,8 @@ const PLACES: [(i64, Landmark); 24] = [
     (265_727_475, Landmark::School),
     (304_688_167, Landmark::Pasteur),
     (115_800_661, Landmark::BrownSlab),
+    (1_068_372_310, Landmark::Bandeiras),
+    (125_451_290, Landmark::Obelisco),
 ];
 
 /// Outlines drawn twice, and pieces of what is modelled here.
@@ -199,6 +208,8 @@ impl Landmark {
             Self::Wave => Some(115.0),
             Self::FinnedTower => Some(158.0),
             Self::Station => Some(14.5),
+            Self::Bandeiras => Some(8.2),
+            Self::Obelisco => Some(76.7),
             Self::Annex => Some(70.0),
             _ => neighbours::of(self)?.height,
         }
@@ -247,6 +258,8 @@ impl Landmark {
                 | Self::OldMansion
                 | Self::RoseHouse
                 | Self::RamosGarden
+                | Self::Bandeiras
+                | Self::Obelisco
         ) && !self.is_kiosk()
     }
 
@@ -1276,7 +1289,33 @@ pub fn stand(
     trade: (&Shops, bool),
     block: &mut BlockBuilder,
 ) -> bool {
-    landmark == Landmark::Wave && copan::emit(body, terrain, trade, block)
+    match landmark {
+        Landmark::Wave => copan::emit(body, terrain, trade, block),
+        Landmark::Bandeiras => {
+            bandeiras::emit(body, terrain, trade.1, block);
+            true
+        }
+        Landmark::Obelisco => {
+            obelisco::emit(body, terrain, trade.1, block);
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Ground that belongs to a landmark, drawn block by block as all ground is.
+pub fn grounds(
+    bodies: &[Body],
+    terrain: &Terrain,
+    bounds: &Rect,
+    near: bool,
+    block: &mut BlockBuilder,
+) {
+    for body in bodies {
+        if body.landmark == Some(Landmark::Obelisco) {
+            obelisco::mound_in(body, terrain, bounds, near, block);
+        }
+    }
 }
 
 /// What is on the box of the museum and below it.

@@ -283,6 +283,24 @@ Cada peça foi conferida em fotos de 2015 a 2025 da Wikimedia Commons, só para 
 
 **Onde o jogo ainda se afasta do real:** há cinco mastros a menos, porque nenhum fica a menos de 7 m de uma travessia. O ônibus é um só, de 12 m, sem o articulado. A CET dá 22 m de calçada no Trianon e 6 m entre a Bela Cintra e a Consolação. A foto aérea mostra uns 10 m no Trianon, então ficou 10 m em tudo. A faixa de ônibus não rende multa.
 
+## Ibirapuera
+
+Área `ibirapuera`, em tamanho real (D-142). O que cada lugar tem e de onde saiu a medida. Fotos servem só de referência e não entram no jogo.
+
+| Lugar | O que existe | De onde vem a medida |
+| --- | --- | --- |
+| Monumento às Bandeiras | Dois cavalos com cavaleiros, duas filas de homens que puxam, um carregado, a canoa com um passageiro e quem empurra. Rocha em dois degraus, placa de pedra polida, piso de granito e holofotes nas gaiolas | Escultura de 40 × 7 × 8 m e pedestal de 43,8 × 8,4 m ([Wikidata](https://www.wikidata.org/wiki/Q2916105) e [Commons](https://commons.wikimedia.org/wiki/Category:Monumento_%C3%A0s_Bandeiras)). A praça é a do OpenStreetMap |
+| Obelisco | Fuste de travertino, quatro figuras em relevo por face, porta de bronze, o monte com piso e espelho d'água, o muro do mausoléu com três arcos, guarda-corpo verde, palmeiras e mastros | 72,075 m e planta de 7,9 × 6,7 m no OpenStreetMap. Muro, arcos e relevos por proporção em fotos do [Commons](https://commons.wikimedia.org/wiki/Category:Obelisco_de_S%C3%A3o_Paulo) |
+
+Onde o jogo se afasta do real:
+
+- As frases gravadas não aparecem. O poema do Obelisco é de Guilherme de Almeida e pode ter direito autoral.
+- A pose de cada homem segue as fotos do lado da praça. O outro lado das Bandeiras é uma variação, sem foto que o mostre inteiro.
+- O relevo do Copernicus não vê o monte do Obelisco. Ele tem 4,6 m, contados pela altura dos arcos nas fotos.
+- As figuras dos relevos têm o gesto e o lugar das reais, não o rosto nem a roupa.
+
+As praças em volta do parque são abertas, sem grade e com poucas árvores, como na vida real. Só o parque tem gradil.
+
 ## Para quem abre uma área nova
 
 A cidade é feita de áreas (D-142). Cada uma é gerada e guardada sozinha, e o jogo carrega os blocos em volta do carro sem saber de qual delas vieram. Ruas, trânsito, polícia, placas e mapa grande são juntados na abertura ([city.rs](../game/crates/dc-world/src/city.rs)).
@@ -291,7 +309,7 @@ A cidade é feita de áreas (D-142). Cada uma é gerada e guardada sozinha, e o 
 
 | Arquivo | O que tem | Quem mexe |
 |---|---|---|
-| `tools/osm-import/areas/<área>/area.toml` | nome, blocos, pontos de partida, `gone` (caminhos do OpenStreetMap a ignorar) e `ready` | a sessão da área |
+| `tools/osm-import/areas/<área>/area.toml` | nome, blocos, pontos de partida, `gone` (caminhos do OpenStreetMap a ignorar), `railed` (parques com grade), `[[lawn]]` (gramado com árvores contadas), `[[palms]]` (fila de palmeiras) e `ready` | a sessão da área |
 | `tools/osm-import/areas/<área>/map.osm.gz` | o pedaço do OpenStreetMap, com 700 m em volta | a sessão da área |
 | `tools/osm-import/src/landmarks/<área>.rs` | monumentos e prédios famosos dela. O `landmarks.rs` só ganha a chamada | a sessão da área |
 | `tools/osm-import/areas/seams/<a>-<b>.txt` | alturas da divisa entre duas áreas | quem abre a segunda, uma vez |

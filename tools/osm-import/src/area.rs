@@ -12,7 +12,7 @@ use crate::error::{ImportError, Result};
 use crate::geo::{P2, Region};
 use crate::graph::{self, Wish};
 use crate::plan;
-use crate::shrink::{Place, Plan};
+use crate::shrink::{Greens, Lawn, Place, Plan, Row};
 
 /// The folder of the area that was here first.
 pub const FIRST: &str = "paulista";
@@ -36,6 +36,15 @@ struct Told {
     /// OpenStreetMap ways that would end in mid air or lead nowhere.
     #[serde(default)]
     gone: Vec<i64>,
+    /// The parks behind a railing, by OpenStreetMap area.
+    #[serde(default)]
+    railed: Vec<i64>,
+    /// Where the trees are not as thick as elsewhere; the first that holds counts.
+    #[serde(default, rename = "lawn")]
+    lawns: Vec<Lawn>,
+    /// Rows of palms.
+    #[serde(default, rename = "palms")]
+    palms: Vec<Row>,
     #[serde(default, rename = "spawn")]
     spawns: Vec<Wish>,
 }
@@ -88,6 +97,11 @@ impl Area {
                 places: Vec::leak(vec![whole]),
                 streets: &[],
                 gone: Vec::leak(told.gone),
+                greens: Some(Greens {
+                    railed: Vec::leak(told.railed),
+                    lawns: Vec::leak(told.lawns),
+                    palms: Vec::leak(told.palms),
+                }),
             },
             spawns: told.spawns,
             map: Some(folder.join(id).join(MAP)),

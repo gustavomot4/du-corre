@@ -27,6 +27,58 @@ pub struct Plan {
     pub streets: &'static [&'static str],
     /// OpenStreetMap ways that would end in mid air or lead nowhere.
     pub gone: &'static [i64],
+    /// How the lawns and the parks of a city that did not shrink are.
+    pub greens: Option<Greens>,
+}
+
+/// Parks and verges as they are: grass with trees on it, and no railing. Without
+/// this a park is a small forest behind bars, and what lies between two streets
+/// an empty lot.
+#[derive(Debug, Clone, Copy)]
+pub struct Greens {
+    /// OpenStreetMap areas that do have a railing.
+    pub railed: &'static [i64],
+    pub lawns: &'static [Lawn],
+    pub palms: &'static [Row],
+}
+
+/// Palms in line, from one to the other.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Row {
+    pub from: P2,
+    pub to: P2,
+    /// Aimed at, m.
+    pub every: f64,
+}
+
+/// A piece of park with trees of its own.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lawn {
+    pub at: P2,
+    /// How far it goes from there, m.
+    pub reach: f64,
+    /// Of the places where a tree could stand, the share that has one.
+    pub trees: f64,
+}
+
+impl Greens {
+    const IN_A_PARK: f64 = 0.42;
+    const ON_A_VERGE: f64 = 0.22;
+
+    /// The share of the places for a tree that have one.
+    pub fn trees(&self, p: P2, in_park: bool) -> f64 {
+        let own = self.lawns.iter().find(|l| dist(l.at, p) < l.reach);
+        own.map_or(
+            if in_park {
+                Self::IN_A_PARK
+            } else {
+                Self::ON_A_VERGE
+            },
+            |l| l.trees,
+        )
+    }
 }
 
 /// A street between the places keeps at least this much of its length.
@@ -688,6 +740,7 @@ mod tests {
         ],
         streets: &["Long", "Beside"],
         gone: &[9],
+        greens: None,
     };
     const MAP: Rect = Rect {
         min: [-256.0, -256.0],
@@ -811,6 +864,7 @@ mod tests {
             places: &[],
             streets: &[],
             gone: &[],
+            greens: None,
         };
         let mut osm = city();
         let before = (osm.ways.len(), line(&osm, "Lane"));

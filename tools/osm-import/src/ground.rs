@@ -5,7 +5,9 @@ use dc_world::{BlockId, StreetClass, Surface};
 use rayon::prelude::*;
 
 use crate::avenue;
-use crate::geo::{P2, Rect, Region, add, cross, dist, dot, lerp, mul, project, right, sub, unit};
+use crate::geo::{
+    Buckets, P2, Rect, Region, add, cross, dist, dot, lerp, mul, project, right, sub, unit,
+};
 use crate::mesh::{BlockBuilder, Vertex, WHITE, Wall};
 use crate::osm::{Area, Osm};
 use crate::paving::{CycleLanes, LITTER, Laid, PLAIN, Pavement, Paving};
@@ -350,6 +352,25 @@ fn matching(osm: &Osm, test: impl Fn(&Area) -> bool) -> Shapes {
     poly::simplify(&poly::union(&all), 0.2)
 }
 
+/// The outlines of the buildings, by where they are.
+#[derive(Clone, Copy)]
+pub struct Built<'a> {
+    pub outlines: &'a [Vec<Vec<P2>>],
+    pub index: &'a Buckets,
+}
+
+impl Built<'_> {
+    /// Ground between streets where nobody ever built: grass, not a yard.
+    fn is_verge(&self, shape: &poly::Shape) -> bool {
+        let near = self.index.query(&poly::bounds(shape));
+        let over = near.into_iter().flat_map(|i| {
+            let theirs = poly::from_rings(&self.outlines[i]);
+            poly::intersect(&vec![shape.clone()], &theirs)
+        });
+        poly::area(&over.collect()) < 12.0
+    }
+}
+
 pub fn is_green(a: &Area) -> bool {
     let t = &a.tags;
     !t.has("building")
@@ -401,6 +422,7 @@ pub fn partition(
     lanes: &CycleLanes,
     area: &Rect,
     mouths: &Shapes,
+    verges: Option<Built<'_>>,
 ) -> Partition {
     let bounds = poly::subtract(&poly::rect(area), mouths);
     let (road, (cobble_band, asphalt_band)) = rayon::join(
@@ -473,7 +495,13 @@ pub fn partition(
     let water = poly::intersect(&rest, &water);
     let rest = poly::subtract(&rest, &water);
     let grass = poly::intersect(&rest, &poly::join(&green, &island_green));
-    let lot = poly::subtract(&rest, &grass);
+    let mut lot = poly::subtract(&rest, &grass);
+    let mut grass = grass;
+    if let Some(built) = verges {
+        let (verge, still): (Shapes, Shapes) = lot.into_iter().partition(|s| built.is_verge(s));
+        lot = still;
+        grass = poly::join(&grass, &verge);
+    }
     let cycle_road = poly::intersect(&road, &lanes.band(false));
     let raised = poly::intersect(&off_road, &lanes.band(true));
     let cycle = poly::subtract(&raised, &stones);

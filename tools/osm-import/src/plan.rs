@@ -102,4 +102,5 @@ pub const CITY: Plan = Plan {
         96_124_534,
         153_878_962,
     ],
+    greens: None,
 };

@@ -22,6 +22,7 @@ use crate::error::{ImportError, Result};
 use crate::geo::{Buckets, Projection, Rect, Region};
 use crate::graph::Wish;
 use crate::kiosks;
+use crate::landmarks;
 use crate::markings::Bed;
 use crate::mesh::BlockBuilder;
 use crate::old_town;
@@ -267,7 +268,17 @@ fn assemble(
 
     let lanes = CycleLanes::new(osm);
     let mouths = decks.mouths(&net, &terrain);
-    let partition = ground::partition(&net, osm, &lanes, &map, &mouths);
+    let partition = ground::partition(
+        &net,
+        osm,
+        &lanes,
+        &map,
+        &mouths,
+        ask.plan.greens.map(|_| ground::Built {
+            outlines: &footprints,
+            index: &index,
+        }),
+    );
     let paving = Paving::new(&net, osm);
     let above = decks.footprint();
     let all_parts = partition.by_block(wide);
@@ -319,7 +330,7 @@ fn assemble(
     });
     let (at, station) = station.unzip();
     clock.lap("buildings");
-    let woods = Woods::find(osm, &parts, region, &terrain);
+    let woods = Woods::find(osm, &parts, region, &terrain, ask.plan.greens.is_some());
     woods.widen(&mut parts, region);
     let yards = Yards::build(
         &parts,
@@ -331,6 +342,7 @@ fn assemble(
             decks: &decks,
             woods: &woods,
             station: station.as_ref(),
+            greens: ask.plan.greens,
         },
     );
     yards.plant(&mut parts);
@@ -351,6 +363,7 @@ fn assemble(
         lanes: &lanes,
         yards: &yards,
         woods: &woods,
+        greens: ask.plan.greens,
     };
     let set = props::place(&scene, station.as_ref());
     let (mut props, wires) = (set.props, set.wires);
@@ -390,6 +403,7 @@ fn assemble(
             for i in mine {
                 houses.emit(*i, &net, &terrain, &mut full);
             }
+            landmarks::grounds(&houses.bodies, &terrain, &bounds, true, &mut full);
             yards.emit(*id, &terrain, &mut full);
             beds.emit(*id, &terrain, &mut full);
             woods.emit(*id, &mut full);
@@ -434,6 +448,7 @@ fn assemble(
             for i in mine {
                 houses.emit_far(*i, &net, &terrain, &mut distant);
             }
+            landmarks::grounds(&houses.bodies, &terrain, &bounds, false, &mut distant);
             if let Some(station) = station {
                 station.emit(&terrain, false, &mut distant);
             }

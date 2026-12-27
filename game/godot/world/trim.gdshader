@@ -13,6 +13,7 @@ shader_type spatial;
 #include "res://world/copan_sizes.gdshaderinc"
 #include "res://world/church_looks.gdshaderinc"
 #include "res://world/masonry_looks.gdshaderinc"
+#include "res://world/park_looks.gdshaderinc"
 
 const int WALL = 0;
 const int MOULDING = 1;
@@ -51,6 +52,7 @@ const int PAINT = 60;
 const int MASONRY = 61;
 const int JOINERY = 62;
 const int ORNAMENT = 63;
+const int PARK = 39;
 /// `detail` of an emblem that is the cross of a pharmacy.
 const int CROSS = 255;
 const int RACK = 27;
@@ -178,7 +180,7 @@ Coat part_coat(int part, int kind, int seed, int detail) {
 	if (part == PLASTER) {
 		return rendered(plaster_tone(detail), seed % 3 == 0, 0.04 + 0.22 * hash(vec2(float(seed), 62.0)));
 	}
-	if (part == ASHLAR || part == TRACERY) {
+	if (part == ASHLAR || part == TRACERY || part == PARK) {
 		return coat_of(GRAIN_PAINT, vec3(1.0));
 	}
 	if (part == MASONRY) {
@@ -389,6 +391,11 @@ void fragment() {
 		float ridge = 0.5 + 0.5 * cos(m.x / 0.21 * 6.283);
 		tone = vec3(0.275, 0.120, 0.066) * mix(1.0, 0.55 + 0.65 * ridge, seen) * (0.8 + 0.4 * mix(0.5, hash(floor(m / vec2(0.21, 0.36))), seen));
 		tone *= (0.72 + 0.4 * stain) * (1.0 - 0.3 * seen * within(fract(m.y / 0.36) * 0.36, 0.014, pixel));
+	} else if (part == PARK) {
+		float sunk;
+		tone = park_skin(detail, m, at, out_dir, stain, pixel, shine, metal, sunk);
+		relief = Relief(vec2(0.0), -sunk);
+		glow = tone * park_lamps(seed, m.y, up) * night;
 	} else if (part == COPPER && seed == CATHEDRAL) {
 		tone = church_copper(m, float(kind), stain, pixel);
 		shine = 0.62;

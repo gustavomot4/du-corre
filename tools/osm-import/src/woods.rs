@@ -82,7 +82,14 @@ fn width(tags: &Tags) -> f64 {
 }
 
 impl Woods {
-    pub fn find(osm: &Osm, parts: &[Partition], region: Region, terrain: &Terrain) -> Self {
+    /// With `real`, only what the map calls a wood is a forest.
+    pub fn find(
+        osm: &Osm,
+        parts: &[Partition],
+        region: Region,
+        terrain: &Terrain,
+        real: bool,
+    ) -> Self {
         let map = region.rect().grown(-4.0);
         let parks: Vec<(Rect, Vec<Vec<P2>>, f64)> = osm
             .areas
@@ -127,11 +134,15 @@ impl Woods {
                 half: width(&way.tags) / 2.0,
             });
         }
-        let forests: Vec<(Rect, Vec<Vec<P2>>)> = parks
-            .into_iter()
-            .filter(|p| p.2 > FOREST_M2)
-            .map(|(b, r, _)| (b, r))
-            .collect();
+        let forests: Vec<(Rect, Vec<Vec<P2>>)> = if real {
+            let woods = osm.areas.iter().filter(|a| a.tags.is("natural", "wood"));
+            woods
+                .map(|a| (Rect::around(a.rings.iter().flatten()), a.rings.clone()))
+                .collect()
+        } else {
+            let large = parks.into_iter().filter(|p| p.2 > FOREST_M2);
+            large.map(|(b, r, _)| (b, r)).collect()
+        };
         let whole: Shapes = forests
             .iter()
             .flat_map(|(_, rings)| rings.iter().map(|r| poly::piece(r)))

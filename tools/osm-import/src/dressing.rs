@@ -89,6 +89,9 @@ pub enum Trim {
     Masonry = 61,
     Joinery = 62,
     Ornament = 63,
+    /// The monuments and pavilions of the Parque Ibirapuera: a `Finish` of
+    /// `landmarks/park.rs`.
+    Park = 39,
 }
 
 /// `Trim::Emblem` of a pharmacy without a brand.

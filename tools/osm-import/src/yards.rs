@@ -18,6 +18,7 @@ use crate::mesh::{BlockBuilder, Vertex, Wall, quad};
 use crate::old_town;
 use crate::osm::Osm;
 use crate::poly::{self, Shapes};
+use crate::shrink::Greens;
 use crate::station::Station;
 use crate::streets::Network;
 use crate::style::Style;
@@ -120,6 +121,7 @@ pub struct Around<'a> {
     pub decks: &'a Decks,
     pub woods: &'a Woods,
     pub station: Option<&'a Station>,
+    pub greens: Option<Greens>,
 }
 
 struct Place<'a> {
@@ -131,6 +133,8 @@ struct Place<'a> {
     station: Option<&'a Station>,
     cemeteries: Vec<(Rect, &'a Vec<Vec<P2>>)>,
     parks: Vec<(Rect, &'a Vec<Vec<P2>>)>,
+    /// Every wood has its railing.
+    wild: bool,
     /// Squares to walk across.
     squares: Vec<(Rect, &'a Vec<Vec<P2>>)>,
     /// The garden whose fence comes with its house.
@@ -188,7 +192,7 @@ impl Place<'_> {
             .parks
             .iter()
             .position(|(b, rings)| b.contains(deep) && inside(deep, rings))
-            .or_else(|| self.woods.holds(deep).then_some(self.parks.len()));
+            .or_else(|| (self.wild && self.woods.holds(deep)).then_some(self.parks.len()));
         match (park, self.street(middle, outward)) {
             (Some(i), Some(_)) if !self.decks.covers(middle, 2.0) => {
                 Edge::Fenced(i as u64, park_front())
@@ -427,6 +431,7 @@ impl Yards {
             decks,
             woods,
             station,
+            greens,
         }: &Around,
     ) -> Self {
         let rings = |s: &Shapes| s.iter().flat_map(poly::to_rings).collect::<Vec<_>>();
@@ -450,10 +455,14 @@ impl Yards {
             parks: osm
                 .areas
                 .iter()
-                .filter(|a| a.tags.is("leisure", "park"))
+                .filter(|a| match greens {
+                    Some(greens) => greens.railed.contains(&a.id),
+                    None => a.tags.is("leisure", "park"),
+                })
                 .map(|a| (Rect::around(a.rings.iter().flatten()), &a.rings))
                 .filter(|(b, _)| (b.max[0] - b.min[0]) * (b.max[1] - b.min[1]) > 6000.0)
                 .collect(),
+            wild: greens.is_none(),
             squares: osm
                 .areas
                 .iter()

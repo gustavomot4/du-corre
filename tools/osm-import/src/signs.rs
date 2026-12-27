@@ -513,6 +513,7 @@ mod tests {
             places: &[],
             streets: &[],
             gone: &[],
+            greens: None,
         };
         let region = Region::new(-1, 0, -1, 0);
         build::assemble_for_tests(osm, &flat, projection, region, &nothing_moves).unwrap()

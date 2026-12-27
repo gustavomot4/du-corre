@@ -14,6 +14,7 @@ use crate::markings::{Plan, inside_junction};
 use crate::osm::Osm;
 use crate::paving::CycleLanes;
 use crate::poly;
+use crate::shrink::{Greens, Row};
 use crate::station::Station;
 use crate::streets::{Edge, Network};
 use crate::terrain::Terrain;
@@ -298,6 +299,7 @@ pub struct Scene<'a> {
     pub lanes: &'a CycleLanes,
     pub yards: &'a Yards,
     pub woods: &'a Woods,
+    pub greens: Option<Greens>,
 }
 
 /// Props by block, positions relative to its corner.
@@ -342,6 +344,9 @@ pub fn place(scene: &Scene, station: Option<&Station>) -> Set {
             placed.put(thing.kind, thing.at, ground(thing.at), facing, thing.scale);
         }
     }
+    if let Some(greens) = scene.greens {
+        palms(greens.palms, &site, &ground, &mut placed);
+    }
     mapped_trees(osm, &site, &ground, &mut placed);
     for (i, e) in net.edges.iter().enumerate().filter(|(_, e)| !e.bridge) {
         poles(i, e, plan, &site, &ground, &mut placed);
@@ -349,7 +354,7 @@ pub fn place(scene: &Scene, station: Option<&Station>) -> Set {
     }
     park_furniture(woods, &site, &ground, &mut placed);
     forest(woods, &site, &ground, &mut placed);
-    park_trees(osm, &site, &ground, &mut placed);
+    park_trees(osm, scene.greens, &site, &ground, &mut placed);
     // Last, so that what a car can knock over never takes a tree's place. What
     // is there to be read goes before the rest.
     let (names, plates) = plates::place(scene, &site, &ground, &mut placed, &columns);
@@ -742,6 +747,30 @@ fn tree(
     }
 }
 
+/// Royal palms in a line.
+fn palms(rows: &[Row], site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut Placed) {
+    for (n, row) in rows.iter().enumerate() {
+        let long = dist(row.from, row.to);
+        let count = (long / row.every).round().max(1.0) as u64;
+        for k in 0..=count {
+            let q = crate::geo::lerp(row.from, row.to, k as f64 / count as f64);
+            if !site.free(q, 0.6, 0.6) {
+                continue;
+            }
+            let seed = 0x9a1 << 48 | (n as u64) << 16 | k;
+            let turn = draw(seed, 1) * std::f64::consts::TAU;
+            let scale = 0.82 + 0.22 * draw(seed, 2);
+            placed.put(
+                PropKind::Palm,
+                q,
+                ground(q),
+                [turn.cos(), turn.sin()],
+                scale,
+            );
+        }
+    }
+}
+
 fn mapped_trees(osm: &Osm, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut Placed) {
     for n in osm.nodes.iter().filter(|n| n.tags.is("natural", "tree")) {
         tree(n.at, n.id as u64, 2.5, site, ground, placed);
@@ -952,7 +981,13 @@ pub const AWAY_FROM_ANYTHING: [(PropKind, f64); 15] = [
 ];
 
 /// A jittered grid over parks, squares and wide medians.
-fn park_trees(osm: &Osm, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut Placed) {
+fn park_trees(
+    osm: &Osm,
+    greens: Option<Greens>,
+    site: &Site,
+    ground: &impl Fn(P2) -> f64,
+    placed: &mut Placed,
+) {
     const STEP: f64 = 8.0;
     // Sports grounds are bare; cemeteries have trees between the graves.
     let of = |test: &dyn Fn(&crate::osm::Area) -> bool| {
@@ -987,6 +1022,8 @@ fn park_trees(osm: &Osm, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut 
             let grass = site.on_grass(q);
             let share = if grass && within(q, &bare) {
                 0.0
+            } else if let Some(greens) = greens.filter(|_| grass) {
+                greens.trees(q, within(q, &dense))
             } else if within(q, &roses) {
                 if site.houses.blocked(q, 13.0) {
                     0.0
