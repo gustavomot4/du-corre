@@ -61,6 +61,16 @@ without = ["rear/diffuser", "wing/gt", "wing/hatch"]
 about = "Segunda carrega cimento, sábado carrega prancha. Vazia, a traseira quica e solta: é aí que fica divertido."
 
 [[car]]
+id = "bolota"
+brand = "Folga"
+name = "Gole Bolota 1.6"
+year = 1997
+price = 3900
+paint = "represa"
+without = ["front/bullbar", "rear/diffuser", "hood/blower", "roof/rack"]
+about = "O Gole que comeu fermento. Leve, redondo e brigão no farol: some um pouco de cada carro que já ganhou de você na rua."
+
+[[car]]
 id = "hatch"
 brand = "Rolê"
 name = "Corça Maxi 1.4"

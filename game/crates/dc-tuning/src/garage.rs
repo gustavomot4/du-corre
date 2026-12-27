@@ -353,8 +353,18 @@ mod tests {
 
     #[test]
     fn each_car_is_what_people_remember() {
-        let [unico, fuzue, seta, charrete, saideira, hatch, gole, topazio] = [
-            "unico", "fuzue", "seta", "charrete", "saideira", "hatch", "gole", "topazio",
+        let [
+            unico,
+            fuzue,
+            seta,
+            charrete,
+            saideira,
+            bolota,
+            hatch,
+            gole,
+            topazio,
+        ] = [
+            "unico", "fuzue", "seta", "charrete", "saideira", "bolota", "hatch", "gole", "topazio",
         ]
         .map(|car| garage_with(car).figures().unwrap());
         // The cheapest: the slowest of all, and the lightest.
@@ -379,6 +389,11 @@ mod tests {
         assert!((82.0..96.0).contains(&saideira.power_cv), "{saideira:?}");
         assert!((9.0..12.5).contains(&saideira.sprint_s), "{saideira:?}");
         assert!((155.0..175.0).contains(&saideira.top_kmh), "{saideira:?}");
+        // The round one: no more power than the pickup, but light and slippery.
+        assert!((82.0..96.0).contains(&bolota.power_cv), "{bolota:?}");
+        assert!((8.0..11.0).contains(&bolota.sprint_s), "{bolota:?}");
+        assert!((170.0..188.0).contains(&bolota.top_kmh), "{bolota:?}");
+        assert!(bolota.mass_kg < saideira.mass_kg, "{bolota:?}");
         // The GTI: the quick one, until the straight six turns up.
         assert!((112.0..128.0).contains(&gole.power_cv), "{gole:?}");
         assert!((6.0..8.5).contains(&gole.sprint_s), "{gole:?}");
@@ -386,8 +401,10 @@ mod tests {
         assert!((160.0..176.0).contains(&topazio.power_cv), "{topazio:?}");
         assert!((5.5..8.5).contains(&topazio.sprint_s), "{topazio:?}");
         assert!((182.0..206.0).contains(&topazio.top_kmh), "{topazio:?}");
-        let rating =
-            [unico, fuzue, seta, charrete, saideira, hatch, gole, topazio].map(|f| f.rating());
+        let rating = [
+            unico, fuzue, seta, charrete, saideira, bolota, hatch, gole, topazio,
+        ]
+        .map(|f| f.rating());
         assert!(rating.is_sorted_by(|a, b| a < b), "{rating:?}");
         assert!(seta.mass_kg < hatch.mass_kg, "{seta:?}");
     }
