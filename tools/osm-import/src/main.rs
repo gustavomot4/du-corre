@@ -51,6 +51,7 @@ mod signals;
 mod signs;
 mod station;
 mod stayed;
+mod storefront;
 mod streets;
 mod style;
 mod terrain;

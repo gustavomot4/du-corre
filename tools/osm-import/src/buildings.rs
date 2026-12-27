@@ -1949,9 +1949,12 @@ impl Body {
         outward: P2,
         length: f64,
     ) -> Option<Before> {
+        // Where everything is for sale, sheds and garages have shops too.
+        const SURE: f64 = 0.9;
+        const SET_BACK_M: f64 = 9.0;
         let shops = matches!(
             self.kind,
-            Kind::Shop | Kind::Apartments | Kind::Office | Kind::House
+            Kind::Shop | Kind::Apartments | Kind::Office | Kind::House | Kind::Industrial
         ) || self.landmark.is_some_and(Landmark::has_shops);
         let house = self.kind == Kind::House;
         if self.floating || !shops || length < if house { 3.5 } else { 2.5 } {
@@ -1961,18 +1964,21 @@ impl Body {
         if house && self.floors < 2 {
             return None;
         }
-        let before = looks_at(net, middle, outward, if house { 0.6 } else { 4.0 })?;
+        let sells = |before: &Before| match before {
+            Before::Edge(i) => trading[*i],
+            Before::Mall(_) => 0.0,
+        };
+        let before = looks_at(net, middle, outward, if house { 0.6 } else { 4.0 })
+            .or_else(|| looks_at(net, middle, outward, SET_BACK_M).filter(|b| sells(b) > SURE))?;
+        let sells = sells(&before);
         let class = match before {
             Before::Edge(i) => walked(net, trading, i),
             // People pass all day.
             Before::Mall(_) => StreetClass::Tertiary,
         };
-        let sells = match before {
-            Before::Edge(i) => trading[i],
-            Before::Mall(_) => 0.0,
-        };
         let open = match self.kind {
             Kind::Shop | Kind::Landmark => true,
+            Kind::Industrial => sells > SURE,
             Kind::Office => class <= StreetClass::Tertiary,
             Kind::House => {
                 let share = HOUSE_SHOPS[usize::from(!net.at_corner(middle, CORNER_M))];

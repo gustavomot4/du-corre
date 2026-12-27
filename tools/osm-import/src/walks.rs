@@ -17,6 +17,14 @@ use crate::woods;
 /// From the kerb. The first clears the posts, and the trunks by half a metre.
 const LANES_M: [f64; 5] = [2.05, 3.2, 4.6, 6.2, 7.9];
 const STEP_M: f64 = 1.0;
+
+/// Whether something that comes `reach` metres out of a wall is in nobody's way,
+/// on a pavement this wide.
+pub fn leaves_lanes(wide: f64, reach: f64) -> bool {
+    let blocked = |lane: &f64| (wide - reach - BODY_M..wide - BODY_M).contains(lane);
+    wide > LANES_M[0] + BODY_M + reach && !LANES_M.iter().any(blocked)
+}
+
 const LIVELY_EVERY_M: f64 = 10.0;
 /// Shorter than this is not worth a walk.
 const SHORTEST_M: f64 = 14.0;

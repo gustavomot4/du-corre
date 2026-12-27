@@ -414,3 +414,30 @@ fn a_wall_under_a_panel_has_no_windows() {
         assert!(found > 0);
     }
 }
+
+#[test]
+fn what_shops_put_out_is_in_nobody_s_way() {
+    let fronts = fronts(&WORLD.full);
+    let goods: Vec<_> = painted(&WORLD.full, Surface::Trim)
+        .into_iter()
+        .filter(|(_, _, c)| c[1] == Trim::Goods as u8)
+        .collect();
+    assert!(goods.len() > 100, "{}", goods.len());
+    let mut sorts = BTreeSet::new();
+    for (at, _, color) in &goods {
+        sorts.insert(color[0]);
+        // It has the hours of the shop behind it.
+        let p = [at[0][0], at[0][2]];
+        let away = |f: &&Face| crate::geo::project(p, f.ends[0], f.ends[1]).1;
+        let mine = |f: &&Face| away(f) < 0.62 && f.color[2] == color[2];
+        assert!(fronts.iter().any(|f| mine(&f)), "{at:?} {color:?}");
+        for walk in &WORLD.walks.walks {
+            for [a, b] in walk.points.array_windows::<2>() {
+                let flat = |p: &[f32; 3]| [f64::from(p[0]), f64::from(p[2])];
+                let near = crate::geo::project(p, flat(a), flat(b)).1;
+                assert!(near > 0.3, "{near} m from who walks at {at:?}");
+            }
+        }
+    }
+    assert!(sorts.len() > 4, "{sorts:?}");
+}

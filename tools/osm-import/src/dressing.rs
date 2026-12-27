@@ -8,6 +8,7 @@ use crate::buildings::{Body, Buildings, Front, GROUND_FLOOR_M, Kind, Side};
 use crate::geo::{P2, add, dist, dot, draw, inside, lerp, mul, right, sub, unit};
 use crate::mesh::{BlockBuilder, Vertex, quad};
 use crate::poly;
+use crate::storefront;
 use crate::streets::Network;
 use crate::style::{Guard, Style};
 use crate::trades::Sells;
@@ -111,6 +112,12 @@ pub enum Trim {
     Fascia = 71,
     /// The metal faces of old shops, by a number that chooses their pattern.
     Cladding = 72,
+    /// Corrugated plastic over a door.
+    Sheeting = 73,
+    /// What a shop puts out by its door, hidden while it is closed. The seed gives
+    /// way to what it is (`storefront::Good`), the number to the name of the shop,
+    /// which knows the hours, and the kind of building to its colours.
+    Goods = 74,
     // From here on, the railways: see `tracks.rs`.
     /// Between the rails. UV is metres from the middle of the track and along it;
     /// 1 on a slab of concrete, plus 2 for the metro.
@@ -131,6 +138,10 @@ pub enum Letters {
     Box = 0,
     /// Letters that stand on the wall behind and shine by themselves.
     Loose = 1,
+    /// Tubes of light on a black board.
+    Tubes = 2,
+    /// Painted sheet, with its ends in the other colour.
+    Slanted = 3,
 }
 
 /// `Trim::Emblem` of a pharmacy without a brand.
@@ -257,7 +268,7 @@ pub fn board(
 }
 
 /// A flat face read from `a` to `b`. `uv` takes shares of its width and height.
-fn upright(
+pub fn upright(
     block: &mut BlockBuilder,
     [a, b]: [P2; 2],
     y: [f64; 2],
@@ -295,8 +306,8 @@ pub fn advert(block: &mut BlockBuilder, ends: [P2; 2], y: [f64; 2], brand: u8, t
     });
 }
 
-/// What a shop is called over a face eight times as wide as tall, seen from
-/// `outward`: its name, or the advert of its brand in the middle.
+/// What a shop is called over a face, seen from `outward`: its name, in the
+/// middle of it and as large as it fits, or the advert of its brand.
 pub fn name_on(
     block: &mut BlockBuilder,
     ends: [P2; 2],
@@ -321,7 +332,14 @@ pub fn name_on(
         }
         Sells::Name(cell) => {
             let color = [0, Trim::Fascia as u8, cell, letters as u8];
-            upright(block, [a, b], y, color, |s, t| [s, t]);
+            // The letters are eight times as wide as tall: UV goes beyond 0 and 1
+            // where the board does.
+            let (wide, tall) = (dist(a, b), y[1] - y[0]);
+            let name = (wide * 0.97).min(tall * 8.0);
+            let grow = [wide / name, tall * 8.0 / name];
+            upright(block, [a, b], y, color, |s, t| {
+                [0.5 + (s - 0.5) * grow[0], 0.5 + (t - 0.5) * grow[1]]
+            });
         }
     }
 }
@@ -350,7 +368,6 @@ fn blade(at: P2, along: P2, outward: P2, out: [f64; 2], half: f64) -> [[P2; 2]; 
 /// Seeds for the draws of one building.
 const LEDGE: u64 = 40;
 const CANOPY: u64 = 41;
-const AWNING: u64 = 42;
 const ROOFTOP: u64 = 43;
 const UNITS: u64 = 1000;
 const NEON: u64 = 60;
@@ -410,6 +427,7 @@ pub fn dress(place: &Place, block: &mut BlockBuilder) {
         trade_marks(houses, body, side, fronts, net, block);
         shelter(houses, body, side, fronts, net, block);
     }
+    storefront::dress(place, block);
     units(body, sides, style, block);
     match style.built {
         Some(built) => typology_dress::dress(place, built, block),
@@ -723,11 +741,17 @@ fn shelter(
                 FRONT | ENDS | TOP | BOTTOM,
                 paint(style.seed, Trim::Canopy, 0, style.kind),
             );
-        } else if draw(body.seed, AWNING + 100 * (k as u64 + 1)) < 0.34
+        } else if let Some(kind) = storefront::awning_of(body, k)
             // Cloth would hide the blade.
             && !matches!(mark_of(houses, front), Some(Mark::Emblem(_)))
         {
-            awning(front, [a, b], side.outward, depth.min(1.2), style, k, block);
+            let depth = depth.min(1.2);
+            if kind == storefront::Awning::Cloth {
+                awning(front, [a, b], side.outward, depth, style, k, block);
+            } else {
+                let which = (style, k);
+                storefront::awning(kind, front, [a, b], side.outward, depth, which, block);
+            }
         }
     }
 }

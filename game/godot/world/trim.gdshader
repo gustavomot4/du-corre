@@ -65,6 +65,8 @@ const int CROSS = 255;
 const int HELIPAD = 70;
 const int FASCIA = 71;
 const int CLADDING = 72;
+const int SHEETING = 73;
+const int GOODS_OUT = 74;
 const int TRACK = 80;
 const int STEELWORK = 81;
 const int BALLAST = 82;
@@ -110,7 +112,22 @@ float shutter_down(int seed) {
 	return max(down, 1.0 - smoothstep(STAND_SHUT.y - late - SHUTTER_H, STAND_SHUT.y - late, now));
 }
 
+// Whether a shop has its goods out: from a while after it opens to a while before
+// it closes. `cell` is its name in DcShops.table().
+bool goods_are_out(int cell) {
+	float opens = texelFetch(shop_table, ivec2(cell, 1), 0).a;
+	float closes = texelFetch(shop_table, ivec2(cell, 2), 0).r;
+	if (closes == opens) {
+		return false;
+	}
+	const float LATE = 0.7;
+	return (hour > opens + LATE && hour < closes - LATE) || hour + 24.0 < closes - LATE;
+}
+
 void vertex() {
+	if (int(COLOR.g * 255.0 + 0.5) == GOODS_OUT && !goods_are_out(int(COLOR.b * 255.0 + 0.5))) {
+		VERTEX = vec3(0.0);
+	}
 	if (int(COLOR.g * 255.0 + 0.5) == SHUTTER) {
 		VERTEX.y += UV.y * (1.0 - shutter_down(int(COLOR.r * 255.0 + 0.5)));
 	}
@@ -214,6 +231,8 @@ Coat part_coat(int part, int kind, int seed, int detail) {
 	}
 	return coat_of(GRAIN_NONE, vec3(0.3));
 }
+
+#include "res://world/goods_looks.gdshaderinc"
 
 void fragment() {
 	int seed = int(data.r * 255.0 + 0.5);
@@ -593,7 +612,8 @@ void fragment() {
 		vec4 one = texelFetch(shop_table, ivec2(detail, 0), 0);
 		vec4 two = texelFetch(shop_table, ivec2(detail, 1), 0);
 		vec2 ink = texture(sign_map, sign_place(detail, vec2(clamp(m.x, 0.004, 0.996), 1.0 - clamp(m.y, 0.02, 0.98)))).rg;
-		float marks = max(ink.r, ink.g * 0.8);
+		vec2 inside = step(vec2(0.0), m) * step(m, vec2(1.0));
+		float marks = max(ink.r, ink.g * 0.8) * inside.x * inside.y;
 		// Six in ten leave it on for the street until one in the morning.
 		float on = night * (hour > 1.0 && hour < 12.0 ? 0.0 : 1.0);
 		if (kind == 1) {
@@ -604,9 +624,21 @@ void fragment() {
 			letter = max(letter, vec3(0.45));
 			tone = letter * 0.75;
 			glow = letter * 1.9 * on;
+		} else if (kind == 2) {
+			// Tubes bent into letters, with the light they throw on the board.
+			vec3 tube = dot(two.rgb, vec3(1.0)) > dot(one.rgb, vec3(1.0)) ? two.rgb : one.rgb;
+			tube = max(tube, vec3(0.10));
+			tone = mix(vec3(0.014), tube * 0.7, marks);
+			glow = (mix(tube, vec3(1.0), 0.25) * marks * 2.2 + tube * 0.05) * on;
 		} else {
-			tone = mix(one.rgb, two.rgb, marks) * 0.6;
-			glow = mix(one.rgb * 0.85, two.rgb * 1.05, marks) * on;
+			vec3 board = one.rgb;
+			vec3 letter = two.rgb;
+			if (kind == 3) {
+				float cut = min(m.x, 1.0 - m.x) + 0.02 - (m.y - 0.5) * 0.06;
+				board = mix(letter, board, smoothstep(-0.003, 0.003, cut));
+			}
+			tone = mix(board, letter, marks) * 0.6;
+			glow = mix(board * 0.85, letter * 1.05, marks) * on;
 		}
 		shine = 0.45;
 	} else if (part == CLADDING) {
@@ -636,6 +668,22 @@ void fragment() {
 		tone *= 0.72 + 0.32 * stain;
 		shine = 0.38;
 		glow = tone * night * 0.05;
+	} else if (part == SHEETING) {
+		// Ribs of plastic, green, white or amber, with leaves and soot on top.
+		const vec3 PLASTICS[4] = {vec3(0.115, 0.265, 0.165), vec3(0.420, 0.415, 0.390), vec3(0.360, 0.220, 0.070), vec3(0.130, 0.205, 0.285)};
+		vec3 plastic = PLASTICS[(seed + detail * 5) % 4];
+		float seen = 1.0 - smoothstep(0.02, 0.07, pixel);
+		float rib = fract(m.x / 0.076) - 0.5;
+		relief.lean.x = rib * 1.3 * seen;
+		float dirt = smoothstep(0.45, 0.85, noise(m * vec2(2.2, 1.1) + s) * 0.7 + 0.35 * (1.0 - m.y));
+		tone = mix(plastic, vec3(0.070, 0.062, 0.050), 0.6 * dirt);
+		// By day the sun comes through; by night, what is lit under it.
+		glow = plastic * (1.0 - 0.7 * dirt) * mix(0.16, 0.06, night) * (up < 0.0 ? 2.0 : 0.6);
+		shine = 0.35;
+	} else if (part == GOODS_OUT) {
+		tone = goods_look(seed, kind, m, pixel, up, glow, shine) * mix(stain, 1.0, 0.5);
+		// The shop lights what is by its door.
+		glow += tone * vec3(1.0, 0.88, 0.70) * night * 0.55;
 	} else if (part == ROSE) {
 		float r = length(m);
 		if (detail == 2) {
