@@ -28,6 +28,18 @@ const MOUTH_M: f64 = 12.0;
 const RIM_M: f64 = 0.06;
 /// Beside the streets that pass below, enough for the kerb, m.
 const KEPT_M: f64 = 1.0;
+/// Two decks that share a seam are found this far across it, m.
+const MOUTH_LAP_M: f64 = 0.05;
+/// The railing is cut to size in pieces this long where a ramp leaves, m.
+const FORK_M: f64 = 0.5;
+/// Two carriageways that touch for this long are one viaduct, m.
+const TWIN_M: f64 = 60.0;
+/// Between a viaduct and the ramp that has left it, m.
+const FORK_ROOM_M: f64 = 0.3;
+/// Two decks nearer than this in height cannot pass one below the other, m.
+const APART_M: f64 = 3.0;
+/// A step smaller than this between two decks is no wall, m.
+const LEVEL_M: f64 = 0.5;
 
 /// Bridge edges that touch each other.
 #[derive(Debug)]
@@ -39,6 +51,8 @@ pub struct Deck {
     /// Seams with the ground, where there is no railing.
     seams: Vec<Vec<Vec<P2>>>,
     outline: Vec<Vec<Vec<P2>>>,
+    /// Where a ramp leaves it, or the viaduct it leaves from: no railing there.
+    forks: Shapes,
     pub bounds: Rect,
 }
 
@@ -48,6 +62,20 @@ fn side_strip(e: &Edge) -> f64 {
     } else {
         1.8
     }
+}
+
+/// The rectangle out to the lines of the height grid.
+fn on_grid(r: &Rect) -> Rect {
+    let snap = |v: f64, to: fn(f64) -> f64| to(v / CELL_M) * CELL_M;
+    Rect {
+        min: r.min.map(|v| snap(v, f64::floor)),
+        max: r.max.map(|v| snap(v, f64::ceil)),
+    }
+}
+
+/// The widest strip beside a carriageway up there.
+const fn side_most() -> f64 {
+    1.8
 }
 
 /// What an edge would cover if it went on past one of its ends.
@@ -79,8 +107,25 @@ fn components(net: &Network, map: &Rect) -> Vec<Vec<usize>> {
         .filter(|(_, e)| e.bridge && Rect::around(&e.points).overlaps(map))
         .map(|(i, _)| (i, i))
         .collect();
+    let all: Vec<usize> = group.keys().copied().collect();
+    let boxes: Vec<Rect> = all
+        .iter()
+        .map(|i| Rect::around(&net.edges[*i].points).grown(12.0))
+        .collect();
+    let twins: Vec<[usize; 2]> = (0..all.len())
+        .flat_map(|a| (0..a).map(move |b| (a, b)))
+        .filter(|(a, b)| boxes[*a].overlaps(&boxes[*b]))
+        .map(|(a, b)| [all[a], all[b]])
+        .filter(|[a, b]| are_twins(&net.edges[*a], &net.edges[*b]))
+        .collect();
     loop {
         let mut changed = false;
+        for pair in &twins {
+            let low = group[&pair[0]].min(group[&pair[1]]);
+            for i in pair {
+                changed |= group.insert(*i, low) != Some(low);
+            }
+        }
         for node in &net.nodes {
             let mine: Vec<usize> = node
                 .ends
@@ -107,6 +152,146 @@ fn components(net: &Network, map: &Rect) -> Vec<Vec<usize>> {
     }
     let mut out: Vec<Vec<usize>> = out.into_values().collect();
     out.sort_by_key(|c| c.iter().map(|i| net.edges[*i].layer).max());
+    out
+}
+
+/// The edges of a bridge as they are driven: each goes straight on into the
+/// next. A ramp is a course of its own. The most important one comes first.
+fn courses(net: &Network, edges: &[usize]) -> Vec<Vec<usize>> {
+    let mut group: BTreeMap<usize, usize> = edges.iter().map(|i| (*i, *i)).collect();
+    loop {
+        let mut changed = false;
+        for i in edges {
+            for o in net.edges[*i].onward.iter().flatten() {
+                let Some(there) = group.get(o).copied() else {
+                    continue;
+                };
+                let low = there.min(group[i]);
+                for k in [i, o] {
+                    changed |= group.insert(*k, low) != Some(low);
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    let mut out: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (edge, id) in group {
+        out.entry(id).or_default().push(edge);
+    }
+    let mut out: Vec<Vec<usize>> = out.into_values().collect();
+    let weight = |c: &Vec<usize>| {
+        let area = |i: &usize| net.edges[*i].length() * net.edges[*i].width();
+        let rank = c.iter().map(|i| net.edges[*i].rank()).min();
+        (rank, -c.iter().map(area).sum::<f64>())
+    };
+    out.sort_by(|a, b| {
+        let (a, b) = (weight(a), weight(b));
+        a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))
+    });
+    out
+}
+
+/// Where along the other edge this point runs beside it, with less than
+/// `room` between the two carriageways.
+fn side_by_side(e: &Edge, other: &Edge, m: usize, room: f64) -> Option<f64> {
+    let (s, d) = other.nearest(e.points[m]);
+    let past = s <= 0.01 || s >= other.length() - 0.01;
+    (!past && d < e.half[m] + other.at(s).2 + room).then_some(s)
+}
+
+/// Room for both railings and a cell of the height grid.
+fn parapets(e: &Edge, other: &Edge) -> f64 {
+    side_strip(e) + side_strip(other) + CELL_M
+}
+
+/// Passes on how far two points of a deck are from the ground and how high they
+/// may be, if one knows better than the other.
+fn closer(a: usize, b: usize, d: f64, landing: &mut [f64], allowed: &mut [f64]) -> bool {
+    let mut changed = false;
+    for (a, b) in [(a, b), (b, a)] {
+        if landing[a] + d < landing[b] - 1e-9 {
+            landing[b] = landing[a] + d;
+            changed = true;
+        }
+        if allowed[a] < f64::MAX && allowed[a] + d * RAMP < allowed[b] - 1e-9 {
+            allowed[b] = allowed[a] + d * RAMP;
+            changed = true;
+        }
+    }
+    changed
+}
+
+/// The two carriageways of one viaduct, though they share no node.
+fn are_twins(e: &Edge, other: &Edge) -> bool {
+    if e.link || other.link || e.layer != other.layer || e.class != other.class {
+        return false;
+    }
+    let room = parapets(e, other);
+    let beside = (0..e.points.len()).filter(|m| side_by_side(e, other, *m, room).is_some());
+    beside.count() as f64 * 8.0 > TWIN_M
+}
+
+/// A ramp stays level with the viaduct until there is room for a railing,
+/// from where it leaves on. Later it goes its own way, with a wall between them.
+/// Twins stay level all along.
+fn abreast(
+    net: &Network,
+    courses: &[Vec<usize>],
+    index: &BTreeMap<usize, Vec<usize>>,
+) -> Vec<Term> {
+    let mut out = Vec::new();
+    for (k, course) in courses.iter().enumerate() {
+        for i in course {
+            let e = &net.edges[*i];
+            let last = e.points.len() - 1;
+            for o in courses[..k].iter().flatten() {
+                let other = &net.edges[*o];
+                let twins = are_twins(e, other);
+                let room = if twins {
+                    parapets(e, other)
+                } else {
+                    FORK_ROOM_M
+                };
+                let mut level = |m: usize| {
+                    let Some(s) = side_by_side(e, other, m, room) else {
+                        return false;
+                    };
+                    let j = other
+                        .along
+                        .partition_point(|a| *a <= s)
+                        .clamp(1, other.points.len() - 1)
+                        - 1;
+                    let t = (s - other.along[j]) / (other.along[j + 1] - other.along[j]).max(1e-9);
+                    let there = &index[o];
+                    let parts = vec![(index[i][m], 1.0), (there[j], t - 1.0), (there[j + 1], -t)];
+                    out.push((parts, 0.0, 300.0));
+                    true
+                };
+                if twins {
+                    (0..=last).for_each(|m| {
+                        level(m);
+                    });
+                    continue;
+                }
+                // The edge of the viaduct that leaves the same node, or the next.
+                let from = |node: usize| {
+                    let mine = |c: &usize| {
+                        let c = &net.edges[*c];
+                        c.start == node || c.end == node
+                    };
+                    courses[..k].iter().flatten().any(mine)
+                };
+                if from(e.start) {
+                    let _ = (1..=last).find(|m| !level(*m));
+                }
+                if from(e.end) {
+                    let _ = (0..last).rev().find(|m| !level(*m));
+                }
+            }
+        }
+    }
     out
 }
 
@@ -187,11 +372,19 @@ impl Decks {
             of_edge: BTreeMap::new(),
         };
         for edges in components(net, &terrain.bounds()) {
-            let profile = out.profile(net, terrain, &edges);
-            for i in &edges {
-                out.of_edge.insert(*i, out.list.len());
+            let courses = courses(net, &edges);
+            let profile = out.profile(net, terrain, &courses);
+            let first = out.list.len();
+            for own in courses {
+                for i in &own {
+                    out.of_edge.insert(*i, out.list.len());
+                }
+                let mut deck = Deck::new(net, terrain, own, &profile, &out.list[first..]);
+                for older in &mut out.list[first..] {
+                    older.open_to(&mut deck);
+                }
+                out.list.push(deck);
             }
-            out.list.push(Deck::new(net, terrain, edges, profile));
         }
         out
     }
@@ -256,8 +449,10 @@ impl Decks {
         &mut self,
         net: &Network,
         terrain: &Terrain,
-        edges: &[usize],
+        courses: &[Vec<usize>],
     ) -> BTreeMap<usize, Vec<f64>> {
+        let edges: Vec<usize> = courses.iter().flatten().copied().collect();
+        let edges = &edges[..];
         // Number the unknowns: nodes are shared, inner points are not.
         let mut nodes: BTreeMap<usize, usize> = BTreeMap::new();
         let mut places: Vec<P2> = Vec::new();
@@ -369,49 +564,76 @@ impl Decks {
                 }
             }
         }
+        // What is level with something else is as far from the ground as that.
+        let ties = abreast(net, courses, &index);
+        let level: Vec<(usize, usize, f64)> = ties
+            .iter()
+            .flat_map(|(parts, ..)| {
+                let (own, a, b) = (parts[0].0, parts[1], parts[2]);
+                let long = dist(places[a.0], places[b.0]);
+                [(own, a.0, -b.1 * long), (own, b.0, -a.1 * long)]
+            })
+            .collect();
+        fixed.extend(ties);
         // How far each point is from the ground, along the deck.
         for _ in 0..n {
             let mut changed = false;
             for (i, list) in &index {
                 let e = &net.edges[*i];
-                for k in 1..list.len() {
-                    let d = e.along[k] - e.along[k - 1];
-                    for (a, b) in [(list[k - 1], list[k]), (list[k], list[k - 1])] {
-                        if landing[a] + d < landing[b] - 1e-9 {
-                            landing[b] = landing[a] + d;
-                            changed = true;
-                        }
-                        if allowed[a] < f64::MAX && allowed[a] + d * RAMP < allowed[b] - 1e-9 {
-                            allowed[b] = allowed[a] + d * RAMP;
-                            changed = true;
-                        }
-                    }
+                let along =
+                    (1..list.len()).map(|k| (list[k - 1], list[k], e.along[k] - e.along[k - 1]));
+                for (a, b, d) in along {
+                    changed |= closer(a, b, d, &mut landing, &mut allowed);
                 }
+            }
+            for (a, b, d) in &level {
+                changed |= closer(*a, *b, *d, &mut landing, &mut allowed);
             }
             if !changed {
                 break;
             }
         }
         struct Need {
-            parts: [(usize, f64); 2],
+            parts: Vec<(usize, f64)>,
             height: f64,
-            /// Street below and where along it.
-            crossing: Option<(usize, f64)>,
+            weight: f64,
+            /// Street below, where along it and the height that would clear it,
+            /// however steep.
+            crossing: Option<(usize, f64, f64)>,
         }
+        let at = |i: usize, s: f64| {
+            let (e, list) = (&net.edges[i], &index[&i]);
+            let k = e
+                .along
+                .partition_point(|a| *a <= s)
+                .clamp(1, list.len() - 1)
+                - 1;
+            let t = (s - e.along[k]) / (e.along[k + 1] - e.along[k]).max(1e-9);
+            [(list[k], 1.0 - t), (list[k + 1], t)]
+        };
         let mut needs: Vec<Need> = Vec::new();
         for (i, list) in &index {
             let e = &net.edges[*i];
             for c in net.crossings_below(*i) {
-                let k = e
-                    .along
-                    .partition_point(|a| *a <= c.along)
-                    .clamp(1, list.len() - 1)
-                    - 1;
-                let t = (c.along - e.along[k]) / (e.along[k + 1] - e.along[k]).max(1e-9);
+                let parts = at(*i, c.along);
+                if index.contains_key(&c.below) {
+                    // Two of the same bridge: only the room between them counts.
+                    let below = at(c.below, c.below_along).map(|(k, w)| (k, -w));
+                    needs.push(Need {
+                        parts: parts.into_iter().chain(below).collect(),
+                        height: CLEARANCE_M,
+                        weight: 100.0,
+                        crossing: None,
+                    });
+                    continue;
+                }
+                let ceiling: f64 = parts.iter().map(|(k, w)| allowed[*k].min(1e6) * w).sum();
+                let height = self.height(net, terrain, c.below, c.below_along) + CLEARANCE_M;
                 needs.push(Need {
-                    parts: [(list[k], 1.0 - t), (list[k + 1], t)],
-                    height: self.height(net, terrain, c.below, c.below_along) + CLEARANCE_M,
-                    crossing: Some((c.below, c.below_along)),
+                    parts: parts.to_vec(),
+                    height: height.min(ceiling),
+                    weight: 100.0,
+                    crossing: Some((c.below, c.below_along, height)),
                 });
             }
             for k in 0..list.len() {
@@ -419,8 +641,9 @@ impl Decks {
                 let up = ((landing[list[k]] - 10.0) * 0.05).clamp(0.0, 1.5);
                 if up > 0.0 {
                     needs.push(Need {
-                        parts: [(list[k], 1.0), (list[k], 0.0)],
-                        height: terrain.height(e.points[k]) + up,
+                        parts: vec![(list[k], 1.0)],
+                        height: (terrain.height(e.points[k]) + up).min(allowed[list[k]]),
+                        weight: 30.0,
                         crossing: None,
                     });
                 }
@@ -428,27 +651,22 @@ impl Decks {
         }
         let mut heights = vec![0.0; n];
         let mut active = vec![false; needs.len()];
-        for _ in 0..10 {
+        for _ in 0..30 {
             let mut system = Small::new(n);
             for (parts, target, weight) in &fixed {
                 system.term(parts, *target, *weight);
             }
             for (need, _) in needs.iter().zip(&active).filter(|(_, on)| **on) {
-                let ceiling: f64 = need
-                    .parts
-                    .iter()
-                    .map(|(i, w)| allowed[*i].min(1e6) * w)
-                    .sum();
-                system.term(&need.parts, need.height.min(ceiling), 30.0);
+                system.term(&need.parts, need.height, need.weight);
             }
             heights = system.solve();
             let mut changed = false;
             for (need, on) in needs.iter().zip(&mut active) {
                 let h: f64 = need.parts.iter().map(|(i, w)| heights[*i] * w).sum();
-                if h < need.height - 0.05 && !*on {
-                    *on = true;
-                    changed = true;
-                }
+                // One that holds the deck down is a wish no more.
+                let wanted = h < need.height - if *on { 0.0 } else { 0.05 };
+                changed |= wanted != *on;
+                *on = wanted;
             }
             if !changed {
                 break;
@@ -456,8 +674,8 @@ impl Decks {
         }
         for need in &needs {
             let h: f64 = need.parts.iter().map(|(i, w)| heights[*i] * w).sum();
-            if let Some((street, along)) = need.crossing
-                && h < need.height - 0.1
+            if let Some((street, along, clear)) = need.crossing
+                && h < clear - 0.1
                 && !net.edges[street].bridge
                 && terrain.bounds().contains(net.edges[street].at(along).0)
             {
@@ -580,7 +798,8 @@ impl Deck {
         net: &Network,
         terrain: &Terrain,
         edges: Vec<usize>,
-        profile: BTreeMap<usize, Vec<f64>>,
+        profile: &BTreeMap<usize, Vec<f64>>,
+        older: &[Self],
     ) -> Self {
         let mut bounds = Rect::EMPTY;
         let (mut road, mut wide, mut seam) = (Shapes::new(), Shapes::new(), Shapes::new());
@@ -657,15 +876,10 @@ impl Deck {
         let road = poly::simplify(&poly::close(&poly::union(&road), 1.5), 0.03);
         let road = poly::subtract(&road, &landed);
         let wide = poly::subtract(&poly::close(&poly::union(&wide), 1.0), &landed);
-        let walk = poly::subtract(&wide, &road);
-        let outline = poly::join(&road, &walk)
-            .iter()
-            .map(poly::to_rings)
-            .collect();
-        let grid = bounds.grown(12.0);
-        let surface = Terrain::sample(&grid, |p| {
+        // As if it stood alone: the heights of its edges, smoothly from one to
+        // the next.
+        let own = |p: P2| {
             let (mut sum, mut total) = (0.0, 0.0);
-            let mut from_ground = f64::MAX;
             for i in &edges {
                 let e = &net.edges[*i];
                 let (s, d) = e.nearest(p);
@@ -673,7 +887,41 @@ impl Deck {
                 let w = (1.0 - d / reach).max(1e-4).powi(2);
                 sum += w * interpolate(e, &profile[i], s);
                 total += w;
-                if d < reach {
+            }
+            sum / total
+        };
+        // What it shares with the viaduct it hangs from belongs to that one,
+        // unless it passes below.
+        let mut taken = Shapes::new();
+        let beside: Vec<&Self> = older
+            .iter()
+            .filter(|d| d.bounds.overlaps(&bounds))
+            .collect();
+        for d in &beside {
+            let both = poly::intersect(&poly::join(&d.road, &d.walk), &wide);
+            drape(&both, &on_grid(&bounds.grown(12.0)), CELL_M, |t| {
+                let c = lerp(lerp(t[0], t[1], 0.5), t[2], 1.0 / 3.0);
+                if (d.surface.height(c) - own(c)).abs() < APART_M {
+                    taken.extend(poly::offset(&vec![poly::piece(&t)], 0.01));
+                }
+            });
+        }
+        // A little of it stays below the seam, or one could look through.
+        let taken = poly::offset(&poly::union(&taken), -LAP_M);
+        let road = poly::subtract(&road, &taken);
+        let wide = poly::subtract(&wide, &taken);
+        let walk = poly::subtract(&wide, &road);
+        let outline = poly::join(&road, &walk)
+            .iter()
+            .map(poly::to_rings)
+            .collect();
+        let grid = bounds.grown(12.0);
+        let surface = Terrain::sample(&grid, |p| {
+            let mut from_ground = f64::MAX;
+            for i in &edges {
+                let e = &net.edges[*i];
+                let (s, d) = e.nearest(p);
+                if d < e.at(s).2 + side_strip(e) + 8.0 {
                     for slot in 0..2 {
                         let s = if slot == 0 { s } else { e.length() - s };
                         if e.landing(slot) > 0.0 {
@@ -684,7 +932,7 @@ impl Deck {
             }
             // The triangles on the seam must be the ground's own. After them a
             // small difference, such as a tilt, fades out along the deck.
-            let deck = sum / total;
+            let deck = own(p);
             let on_landing = |q: P2| {
                 edges.iter().any(|i| {
                     let e = &net.edges[*i];
@@ -698,6 +946,18 @@ impl Deck {
             };
             if from_ground < 6.0 && trench::supports(p, &on_landing) {
                 return terrain.height(p);
+            }
+            let near = beside
+                .iter()
+                .filter(|d| d.near(p, 8.0))
+                .map(|d| (d.gap(p), d.surface.height(p)));
+            if let Some((gap, top)) = near.min_by(|a, b| a.0.total_cmp(&b.0)) {
+                // The same for the seam with the viaduct.
+                let t = ((gap - CELL_M * std::f64::consts::SQRT_2) / 6.0).clamp(0.0, 1.0);
+                let apart = (((top - deck).abs() - 0.6) / 0.6).clamp(0.0, 1.0);
+                if apart < 1.0 {
+                    return top + t.max(apart) * (deck - top);
+                }
             }
             let t = ((from_ground - 2.0) / 12.0).clamp(0.0, 1.0);
             let fade = 1.0 - t * t * (3.0 - 2.0 * t);
@@ -714,19 +974,60 @@ impl Deck {
             walk,
             outline,
             seams: seams.iter().map(poly::to_rings).collect(),
+            forks: Shapes::new(),
             bounds: bounds.grown(12.0),
         }
+    }
+
+    /// How far a point is from the deck; nothing when it is on it.
+    fn gap(&self, p: P2) -> f64 {
+        if self.outline.iter().any(|r| crate::geo::inside(p, r)) {
+            return 0.0;
+        }
+        let rings = self.outline.iter().flatten();
+        let sides = rings.flat_map(|r| (0..r.len()).map(|k| (r[k], r[(k + 1) % r.len()])));
+        sides
+            .map(|(a, b)| crate::geo::project(p, a, b).1)
+            .fold(f64::MAX, f64::min)
+    }
+
+    /// Lets a ramp in: its carriageway goes on into this one.
+    fn open_to(&mut self, ramp: &mut Self) {
+        if !self.bounds.overlaps(&ramp.bounds) {
+            return;
+        }
+        let mouth = poly::intersect(&poly::offset(&ramp.road, MOUTH_LAP_M), &self.walk);
+        if mouth.is_empty() {
+            return;
+        }
+        // Across the strip and its railing, where the two are at one height.
+        let reach = 2.0 * side_most();
+        let strip = poly::intersect(&poly::offset(&ramp.road, reach), &self.walk);
+        let mut through = Shapes::new();
+        let mut shut = Shapes::new();
+        drape(&strip, &on_grid(&self.bounds), CELL_M, |t| {
+            let c = lerp(lerp(t[0], t[1], 0.5), t[2], 1.0 / 3.0);
+            let level = (self.surface.height(c) - ramp.surface.height(c)).abs() < LEVEL_M;
+            (if level { &mut through } else { &mut shut }).push(poly::piece(&t));
+        });
+        if through.is_empty() {
+            return;
+        }
+        let through = poly::simplify(&poly::union(&through), 0.01);
+        let shut = poly::offset(&poly::union(&shut), 0.1);
+        self.road = poly::join(&self.road, &through);
+        self.walk = poly::subtract(&self.walk, &through);
+        self.forks = poly::join(
+            &self.forks,
+            &poly::subtract(&poly::offset(&ramp.road, 0.1), &shut),
+        );
+        ramp.forks = poly::join(&ramp.forks, &poly::offset(&through, 0.2));
     }
 
     /// Where the ground, or a pavement on it, would come up through the deck.
     fn pierced(&self, terrain: &Terrain) -> Shapes {
         let inner = poly::offset(&poly::join(&self.road, &self.walk), -RIM_M);
-        let snap = |v: f64, to: fn(f64) -> f64| to(v / CELL_M) * CELL_M;
-        let mut grid = self.bounds;
-        for k in 0..2 {
-            grid.min[k] = snap(grid.min[k], f64::floor);
-            grid.max[k] = snap(grid.max[k], f64::ceil);
-        }
+        let grid = on_grid(&self.bounds);
         let room = |p: P2| self.surface.height(p) - terrain.height(p) - KERB_M - LAP_M;
         let mut out = Shapes::new();
         // Both surfaces are flat inside a piece, so the border is a straight cut.
@@ -762,7 +1063,16 @@ impl Deck {
     }
 
     fn on_seam(&self, p: P2) -> bool {
-        self.seams.iter().any(|rings| {
+        self.forks.iter().any(|s| {
+            poly::bounds(s).grown(0.12).contains(p) && {
+                let rings = poly::to_rings(s);
+                crate::geo::inside(p, &rings)
+                    || rings.iter().any(|r| {
+                        (0..r.len())
+                            .any(|k| crate::geo::project(p, r[k], r[(k + 1) % r.len()]).1 < 0.12)
+                    })
+            }
+        }) || self.seams.iter().any(|rings| {
             crate::geo::inside(p, rings)
                 || rings.iter().any(|r| {
                     (0..r.len())
@@ -789,6 +1099,8 @@ impl Deck {
             poly::intersect(&self.road, &clip),
             poly::intersect(&self.walk, &clip),
         );
+        let coarse = |s: Shapes| if detail { s } else { poly::simplify(&s, 0.4) };
+        let (road, walk) = (coarse(road), coarse(walk));
         let step = if detail { CELL_M } else { 32.0 };
         let put = |block: &mut BlockBuilder, surface: Surface, solid: Surface, t: [Vertex; 3]| {
             if detail {
@@ -821,7 +1133,7 @@ impl Deck {
             });
         }
         if detail {
-            kerbs(&road, cell, &self.surface, true, |wall| {
+            kerbs(&self.in_pieces(&road), cell, &self.surface, true, |wall| {
                 // The road of the landing goes on; a kerb there would be a step.
                 if !self.on_seam(lerp(wall.a, wall.b, 0.5)) {
                     for t in along_street(wall, paving, true).triangles() {
@@ -835,6 +1147,11 @@ impl Deck {
             outline
         } else {
             poly::simplify(&outline, 0.4)
+        };
+        let outline = if detail {
+            self.in_pieces(&outline)
+        } else {
+            outline
         };
         kerbs(&outline, cell, &self.surface, detail, |edge| {
             let middle = lerp(edge.a, edge.b, 0.5);
@@ -906,6 +1223,34 @@ impl Deck {
         if detail {
             self.pillars(net, block, cell, terrain);
         }
+    }
+
+    /// The same outline with more corners near a fork, where the railing ends in
+    /// the middle of a side.
+    fn in_pieces(&self, shapes: &Shapes) -> Shapes {
+        if self.forks.is_empty() {
+            return shapes.clone();
+        }
+        let forks: Vec<Rect> = self
+            .forks
+            .iter()
+            .map(|s| poly::bounds(s).grown(1.0))
+            .collect();
+        let cut = |ring: &Vec<poly::Pt>| {
+            let mut out = Vec::new();
+            for k in 0..ring.len() {
+                let (a, b) = (poly::p2(ring[k]), poly::p2(ring[(k + 1) % ring.len()]));
+                out.push(ring[k]);
+                let side = Rect::around(&[a, b]);
+                if forks.iter().any(|f| f.overlaps(&side)) {
+                    let n = (dist(a, b) / FORK_M).ceil().max(1.0) as usize;
+                    out.extend((1..n).map(|i| poly::pt(lerp(a, b, i as f64 / n as f64))));
+                }
+            }
+            out
+        };
+        let shape = |s: &poly::Shape| s.iter().map(cut).collect();
+        shapes.iter().map(shape).collect()
     }
 
     /// Road paint on the part of the deck inside one block.
@@ -997,5 +1342,114 @@ mod tests {
             let top = decks.above(p, 0.0).fold(f64::MIN, f64::max);
             assert!(top > -0.7, "{top} at {p:?}");
         }
+    }
+
+    /// A viaduct of two carriageways over a street, with a ramp that comes down
+    /// beside the first of them.
+    fn viaduct() -> (Network, Decks) {
+        let trunk = "highway=trunk lanes=3 oneway=yes";
+        let up = "highway=trunk lanes=3 oneway=yes bridge=yes layer=1";
+        let net = sketch(&[
+            (trunk, &[[-380.0, 0.0], [-300.0, 0.0]]),
+            (up, &[[-300.0, 0.0], [-120.0, 0.0], [300.0, 0.0]]),
+            (trunk, &[[300.0, 0.0], [380.0, 0.0]]),
+            (trunk, &[[380.0, -13.0], [280.0, -13.0]]),
+            (up, &[[280.0, -13.0], [-280.0, -13.0]]),
+            (trunk, &[[-280.0, -13.0], [-380.0, -13.0]]),
+            (
+                "highway=trunk_link lanes=1 oneway=yes bridge=yes layer=1",
+                &[[-120.0, 0.0], [-60.0, 9.0], [60.0, 30.0]],
+            ),
+            (
+                "highway=residential",
+                &[[60.0, 30.0], [90.0, 36.0], [120.0, 60.0]],
+            ),
+            (
+                "highway=primary lanes=2",
+                &[[-150.0, -90.0], [-150.0, 90.0]],
+            ),
+            ("highway=primary lanes=2", &[[150.0, -90.0], [150.0, 25.0]]),
+        ]);
+        let map = Rect::around(&[[-380.0, -90.0], [380.0, 90.0]]);
+        let decks = Decks::build(&net, &Terrain::sample(&map, |_| 0.0));
+        (net, decks)
+    }
+
+    fn top(decks: &Decks, p: P2) -> f64 {
+        decks.above(p, 0.0).fold(f64::MIN, f64::max)
+    }
+
+    #[test]
+    fn a_viaduct_climbs_gently_and_its_two_sides_stay_level() {
+        let (_, decks) = viaduct();
+        let line: Vec<f64> = (-285..=285)
+            .map(|x| top(&decks, [f64::from(x), 0.0]))
+            .collect();
+        for w in line.windows(9) {
+            assert!((w[8] - w[0]).abs() / 8.0 < RAMP + 0.02, "{} {}", w[0], w[8]);
+        }
+        for x in [-150, 150] {
+            assert!(line[(x + 285) as usize] > CLEARANCE_M - 0.4);
+        }
+        for x in (-250..=250).step_by(10) {
+            let [a, b] = [0.0, -13.0].map(|z| top(&decks, [f64::from(x), z]));
+            assert!((a - b).abs() < 0.3, "{a} and {b} at {x}");
+        }
+    }
+
+    #[test]
+    fn a_ramp_leaves_a_viaduct_level_and_comes_down_by_itself() {
+        let (net, decks) = viaduct();
+        let i = net.edges.iter().position(|e| e.link).unwrap_or(0);
+        let ramp = &net.edges[i];
+        let heights: Vec<f64> = (0..ramp.length() as usize)
+            .map(|s| top(&decks, ramp.at(s as f64 + 0.5).0))
+            .take_while(|h| *h > f64::MIN)
+            .collect();
+        assert!(heights.len() > 150);
+        for (s, w) in heights.windows(2).enumerate() {
+            assert!((w[1] - w[0]).abs() < 0.12, "{} to {} at {s} of {heights:?}", w[0], w[1]);
+        }
+        // It lands, and the viaduct did not come down with it.
+        let there = ramp.at(170.0).0;
+        assert!(heights[170] < 2.0);
+        assert!(top(&decks, [there[0], 0.0]) > 4.5);
+    }
+
+    /// Two layers of one knot of viaducts, held together by a ramp.
+    #[test]
+    fn a_bridge_may_pass_below_another_it_hangs_from() {
+        let net = sketch(&[
+            ("highway=primary lanes=2", &[[-300.0, 0.0], [-240.0, 0.0]]),
+            (
+                "highway=primary lanes=2 bridge=yes layer=1",
+                &[[-240.0, 0.0], [150.0, 0.0]],
+            ),
+            (
+                "highway=primary lanes=2 bridge=yes layer=1",
+                &[[150.0, 0.0], [240.0, 0.0]],
+            ),
+            ("highway=primary lanes=2", &[[240.0, 0.0], [300.0, 0.0]]),
+            ("highway=trunk lanes=3", &[[0.0, -400.0], [0.0, -300.0]]),
+            (
+                "highway=trunk lanes=3 bridge=yes layer=2",
+                &[[0.0, -300.0], [0.0, 150.0]],
+            ),
+            (
+                "highway=trunk lanes=3 bridge=yes layer=2",
+                &[[0.0, 150.0], [0.0, 300.0]],
+            ),
+            ("highway=trunk lanes=3", &[[0.0, 300.0], [0.0, 400.0]]),
+            (
+                "highway=trunk_link lanes=1 bridge=yes layer=1",
+                &[[0.0, 150.0], [90.0, 100.0], [150.0, 0.0]],
+            ),
+        ]);
+        let map = Rect::around(&[[-300.0, -400.0], [300.0, 400.0]]);
+        let decks = Decks::build(&net, &Terrain::sample(&map, |_| 0.0));
+        let mut floors: Vec<f64> = decks.above([0.0, 0.0], 0.0).collect();
+        floors.sort_by(f64::total_cmp);
+        assert_eq!(floors.len(), 2, "{floors:?}");
+        assert!(floors[1] - floors[0] > CLEARANCE_M - 0.6, "{floors:?}");
     }
 }
