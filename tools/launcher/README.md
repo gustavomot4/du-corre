@@ -14,7 +14,7 @@ O instalador usa Git, Node, Python 3.11+ com as dependências de `art/brand/gera
 
 ## Atualização e recuperação
 
-O iniciador compara as árvores Git relevantes, o preparo de exportação e os tamanhos e datas das entradas locais. Confere também a presença e o tamanho das saídas. Documentação fora dessas árvores dispensa a reconstrução. O Cargo reaproveita a compilação e o mapa é copiado se o importador, o formato e os dados brutos continuam iguais. A montagem regenera as malhas com `coachwork/build.cjs` e confere as partes de cada carro do catálogo. O jogo usa `corca` para as malhas de `hatch`.
+O iniciador compara as árvores Git relevantes, o preparo de exportação e os tamanhos e datas das entradas locais. Confere também a presença e o tamanho das saídas. Documentação fora dessas árvores dispensa a reconstrução. Na primeira vez, uma janela com carros fica aberta por alguns minutos: é a gravação do [filme do carregamento](../loading/README.md). Não a minimize. As próximas atualizações copiam o filme, e só gravam outro se ele mudar. Se a gravação falhar, o jogo é instalado com a cortina simples. O Cargo reaproveita a compilação e o mapa é copiado se o importador, o formato e os dados brutos continuam iguais. A montagem regenera as malhas com `coachwork/build.cjs` e confere as partes de cada carro do catálogo. O jogo usa `corca` para as malhas de `hatch`.
 
 As pastas `A` e `B` se alternam. O arquivo `current.txt` só muda depois da importação, do teste de ida e volta à garagem, da exportação e de uma abertura sem janela. Os testes usam perfil descartável. A cópia inicial em `runtime/bin` serve de reserva antes da primeira atualização. Não mova o executável do jogo isoladamente. A DLL, o pacote, a marca e os dados têm caminhos relativos.
 

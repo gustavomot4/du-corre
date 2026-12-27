@@ -45,7 +45,7 @@ def inputs(data):
 
 
 def fingerprint(data):
-    paths = ["game", "art/cars", "art/brand", "tools/osm-import"]
+    paths = ["game", "art/cars", "art/brand", "tools/osm-import", "tools/loading"]
     trees = git("rev-parse", *["HEAD:" + p for p in paths]).splitlines()
     recipe = hashlib.sha256()
     for name in ("build.py", "windows.cfg"):
@@ -144,7 +144,22 @@ def godot(program, folder, name, *args, ok=False):
         raise RuntimeError(f"Falha na verificação de {name}. Consulte {log}")
 
 
-def export(folder, data):
+def record(editor, stage, folder):
+    """Grava o filme da tela de carregamento. Sem ele o jogo abre com a cortina simples."""
+    say("Gravando a tela de carregamento. Uma janela com os carros fica aberta por alguns minutos…")
+    out = folder / "generated/loading"
+    try:
+        run(sys.executable, "tools/loading/make.py", "--godot", editor, "--project", stage,
+            "--out", out, env=dict(os.environ, APPDATA=str(folder / "test-profile")))
+    except (OSError, subprocess.SubprocessError) as error:
+        print(error, file=sys.stderr, flush=True)
+        shutil.rmtree(out, ignore_errors=True)
+        say("A gravação falhou. O jogo segue com a cortina simples.")
+        return False
+    return True
+
+
+def export(folder, data, film):
     say("Compilando o jogo em Rust…")
     run("cargo", "build", "--locked", "--release", "-p", "dc-bridge", cwd=GAME)
     stage = folder / "game/godot"
@@ -163,6 +178,7 @@ def export(folder, data):
     godot(editor, folder, "import", "--path", stage, "--import")
     godot(editor, folder, "title", "--path", stage, "--fixed-fps", "120",
           "--script", "res://tests/title.gd", ok=True)
+    recorded = film or record(editor, stage, folder)
     say("Exportando e testando o executável…")
     exe = folder / EXE
     exe.parent.mkdir(parents=True)
@@ -173,6 +189,7 @@ def export(folder, data):
     godot(exe, folder, "start", "--quit-after", "10")
     shutil.rmtree(stage.parent)
     shutil.rmtree(folder / "test-profile")
+    return recorded
 
 
 def read_info(folder):
@@ -225,11 +242,18 @@ def build(home, data):
     else:
         cars(target)
     assets(target, data)
-    export(target, data)
+    # Uma peça ou um carro novo não pede outra gravação, que leva alguns minutos.
+    film_key = git("rev-parse", "HEAD:tools/loading", "HEAD:game/godot/loading",
+                   "HEAD:game/crates/dc-audio")
+    kept = healthy and previous.get("film") == film_key
+    if kept:
+        shutil.copytree(active / "generated/loading", target / "generated/loading")
+    recorded = export(target, data, kept)
     sizes = {p.relative_to(target).as_posix(): p.stat().st_size
              for root in ("runtime", "generated", "art")
              for p in (target / root).rglob("*") if p.is_file()}
-    info = dict(revision=revision, inputs=key, map=map_key, cars=car_key, sizes=sizes)
+    info = dict(revision=revision, inputs=key, map=map_key, cars=car_key,
+                film=film_key if recorded else "", sizes=sizes)
     if not valid(target, info) or fingerprint(data) != key:
         raise RuntimeError("Os arquivos mudaram durante a atualização.")
     write_info(target, info)

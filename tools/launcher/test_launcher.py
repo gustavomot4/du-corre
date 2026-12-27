@@ -48,10 +48,14 @@ class LauncherTest(unittest.TestCase):
         pointer = self.home / "current.txt"
         key = {"local": {"world/raw/" + name: [1, 1] for name in build.RAW}}
 
-        def fake_export(folder, data):
+        def fake_export(folder, data, film):
             (folder / build.EXE).parent.mkdir(parents=True)
             (folder / build.EXE).write_bytes(b"ok")
             (folder / "generated/world").mkdir(parents=True, exist_ok=True)
+            if not film:
+                (folder / "generated/loading").mkdir()
+                (folder / "generated/loading/film.ogv").write_bytes(b"film")
+            return True
 
         with (patch.object(build, "git", return_value="first") as git,
               patch.object(build, "fingerprint", return_value=key) as fingerprint,
@@ -72,9 +76,24 @@ class LauncherTest(unittest.TestCase):
             export.side_effect = fake_export
             build.build(self.home, self.home)
             self.assertEqual(pointer.read_text(), "B")
-            (self.home / "B" / build.EXE).unlink()
+            fingerprint.return_value = dict(key, trees=["newer car"])
             build.build(self.home, self.home)
             self.assertEqual(pointer.read_text(), "A")
+            # O filme do carregamento veio da versão anterior, sem gravar de novo.
+            self.assertTrue(export.call_args.args[2])
+            self.assertEqual((self.home / "A/generated/loading/film.ogv").read_bytes(), b"film")
+            (self.home / "A" / build.EXE).unlink()
+            build.build(self.home, self.home)
+            self.assertEqual(pointer.read_text(), "B")
+
+    def test_game_installs_without_the_loading_film(self):
+        out = self.home / "generated/loading"
+        out.mkdir(parents=True)
+        (out / "film.ogv").touch()
+        error = subprocess.CalledProcessError(1, "make.py")
+        with patch.object(build, "run", side_effect=error):
+            self.assertFalse(build.record("godot", self.home, self.home))
+        self.assertFalse(out.exists())
 
     def test_reject_unverified_map_change(self):
         old, new = self.home / "old", self.home / "new"
