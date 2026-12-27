@@ -354,7 +354,12 @@ func _picture_part(card: Card, slot: String, id: String) -> void:
 	var chart: String = Guide.CHARTS.get(slot, "")
 	if chart.is_empty():
 		var figures: Dictionary = _garage.call("figures_if", slot, id)
-		card.picture = Pictures.figure.bind(slot, figures)
+		if slot == "suspension":
+			card.picture = Pictures.stance.bind(figures, _garage.call("figures_if", slot, ""))
+		elif slot == "differential":
+			card.picture = Pictures.lock.bind(figures)
+		else:
+			card.picture = Pictures.figure.bind(slot, figures)
 	else:
 		var now: Variant = _garage.call(chart)
 		card.picture = Callable(Pictures, chart).bind(now, _garage.call(chart + "_if", slot, id))

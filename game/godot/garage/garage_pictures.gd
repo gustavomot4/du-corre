@@ -1,6 +1,7 @@
 # What the garage draws on a card when there is nothing to photograph: the curve of the
-# engine, the reach of each gear, one figure or the turn of a regulation. And what a
-# part changes, in as few words as it takes.
+# engine, the reach of each gear, how the springs leave the car, how much the differential
+# locks, one figure or the turn of a regulation. And what a part changes, in as few words
+# as it takes.
 extends RefCounted
 
 const Vao := preload("res://shared/ui/vao.gd")
@@ -11,13 +12,15 @@ const LARGE := 380.0
 ## The figure that says the most about each of these parts: key, unit, decimals.
 const FIGURE_OF := {
 	"diet": ["mass_kg", "KG", 0],
-	"differential": ["sprint_s", "S DE 0 A 100", 1],
-	"suspension": ["corner_dry_g", "G NA CURVA", 2],
-	"brakes": ["stop_m", "M PRA PARAR", 1],
-	"tires": ["corner_dry_g", "G NA CURVA", 2],
 }
-## Figure, how much of it counts as one, and how to say more and less of it.
+## Figure, how much of it counts as one, and how to say more and less of it. The ones of
+## `_told` come first.
 const CHANGES := [
+	["nitro_gain_s", 0.25, "0 A 100 COM NITRO: %s S A MENOS", "0 A 100 COM NITRO: %s S A MAIS", 1],
+	["nitro_cv", 5.0, "+%s CV NO BOTÃO", "-%s CV NO BOTÃO", 0],
+	["lock", 4.0, "%s%% MAIS BLOQUEIO", "%s%% MENOS BLOQUEIO", 0],
+	["height_mm", 4.0, "%s MM MAIS ALTO", "%s MM MAIS BAIXO", 0],
+	["spring", 4.0, "MOLA %s%% MAIS DURA", "MOLA %s%% MAIS MOLE", 0],
 	["power_cv", 5.0, "+%s CV", "-%s CV", 0],
 	["mass_kg", 6.0, "%s KG MAIS PESADO", "%s KG MAIS LEVE", 0],
 	["sprint_s", 0.25, "0 A 100: %s S A MAIS", "0 A 100: %s S A MENOS", 1],
@@ -37,8 +40,28 @@ static func number(value: float, digits: int) -> String:
 	return String.num(rounded, digits).pad_decimals(digits).replace(".", ",")
 
 
+# The figures as `now` and `then` compare them: what the bottle takes from the run, the
+# lock in percent, the middle of the body and how much stiffer its springs are than now.
+static func _told(figures: Dictionary, now: Dictionary) -> Dictionary:
+	var out := figures.duplicate()
+	if figures.has("spring_hz"):
+		out["nitro_gain_s"] = float(figures["sprint_s"]) - float(figures["sprint_nitro_s"])
+		out["lock"] = float(figures["diff_lock"]) * 100.0
+		out["height_mm"] = -500.0 * (figures["lowering_m"].x + figures["lowering_m"].y)
+		out["spring"] = stiffer(figures, now)
+	return out
+
+
+## How much stiffer the springs are than the ones of another set of figures, in percent.
+static func stiffer(figures: Dictionary, other: Dictionary) -> float:
+	var share: Vector2 = figures["spring_hz"] / other["spring_hz"]
+	return 50.0 * (share.x * share.x + share.y * share.y) - 100.0
+
+
 ## The one or two changes that matter most between two sets of figures.
-static func change(now: Dictionary, then: Dictionary) -> String:
+static func change(before: Dictionary, after: Dictionary) -> String:
+	var now := _told(before, before)
+	var then := _told(after, before)
 	var found := []
 	for row: Array in CHANGES:
 		var by := float(then.get(row[0], 0.0)) - float(now.get(row[0], 0.0))
@@ -118,21 +141,95 @@ static func figure(on: CanvasItem, area: Rect2, slot: String, figures: Dictionar
 	_figure(on, area, number(figures.get(row[0], 0.0), row[2]), row[1])
 
 
-static func _figure(on: CanvasItem, area: Rect2, words: String, unit: String) -> void:
+## How high the springs leave the car and how stiff they are, over the ones it came with.
+## The large card has the body on its two springs, with a line where it used to be.
+static func stance(on: CanvasItem, area: Rect2, figures: Dictionary, stock: Dictionary) -> void:
+	var by: Vector2 = (stock["lowering_m"] - figures["lowering_m"]) * 1000.0
+	var firm := roundi(stiffer(figures, stock))
+	var end := by.x if absf(by.x) > absf(by.y) else by.y
+	var where := "" if absf(by.x - by.y) < 5.0 else " NA FRENTE" if end == by.x else " ATRÁS"
+	var words := "%+d" % roundi(end) if absf(end) > 0.5 else "0"
+	var spring := "MOLA %+d%%" % firm if firm != 0 else "MOLA 0%"
+	if area.size.x < LARGE:
+		_figure(on, area, words, "MM%s" % where, spring)
+		return
+	var ground := area.end.y - 14.0
+	var left := area.position.x + 14.0
+	var wide := area.size.x * 0.56
+	on.draw_line(Vector2(left, ground), Vector2(left + wide, ground), Color(Vao.INK, 0.3), 2.0)
+	var wheel := area.size.y * 0.15
+	var rest := ground - wheel * 2.0 - area.size.y * 0.26
+	var body: Array[Vector2] = []
+	for i in 2:
+		var x := left + wide * (0.2 + 0.6 * i)
+		var top := rest - by[i] * area.size.y * 0.0028
+		var hub := Vector2(x, ground - wheel)
+		on.draw_circle(hub, wheel * 0.86, BEFORE, false, wheel * 0.3, true)
+		_spring(on, Vector2(x, top), hub, wheel * 0.5, 3.0 + clampf(firm / 24.0, -1.4, 6.0))
+		body.append(Vector2(x + wide * (0.4 * i - 0.2), top))
+	for x in range(0, 100, 8):
+		var from := Vector2(left + wide * x / 100.0, rest)
+		on.draw_line(from, from + Vector2(wide * 0.045, 0), Color(Vao.INK, 0.45), 3.0)
+	on.draw_line(body[0], body[1], Vao.PRIMARY, 9.0, true)
+	var room := Rect2(left + wide, area.position.y, area.end.x - left - wide, area.size.y)
+	_figure(on, room, words, "MM%s" % where, spring)
+
+
+static func _spring(on: CanvasItem, top: Vector2, foot: Vector2, half: float, thick: float) -> void:
+	var line := PackedVector2Array([top])
+	for i in 7:
+		line.append(top.lerp(foot, (i + 0.5) / 7.0) + Vector2(half * (1 - 2 * (i % 2)), 0))
+	line.append(foot)
+	on.draw_polyline(line, Vao.INK, thick, true)
+
+
+## How much of the push the wheel that slips hands to the one that grips. The large card
+## has both wheels of the axle, and how full the second one is.
+static func lock(on: CanvasItem, area: Rect2, figures: Dictionary) -> void:
+	var share := float(figures["diff_lock"])
+	var words := str(roundi(share * 100.0))
+	if area.size.x < LARGE:
+		_figure(on, area, words, "% DE", "BLOQUEIO")
+		return
+	var wide := area.size.x * 0.5
+	var tyre := Vector2(area.size.y * 0.26, area.size.y * 0.78)
+	var top := area.position + Vector2(14.0, area.size.y * 0.1)
+	var middle := top.y + tyre.y * 0.5
+	var far := top + Vector2(wide - tyre.x, 0)
+	on.draw_line(Vector2(top.x, middle), Vector2(far.x, middle), BEFORE, 10.0)
+	var bolted := Vector2(lerpf(top.x + tyre.x, far.x, 0.5), middle)
+	on.draw_circle(bolted, area.size.y * 0.13, BEFORE, true, -1.0, true)
+	on.draw_circle(bolted, area.size.y * 0.13 * share, Vao.PRIMARY, true, -1.0, true)
+	Vao.plate(on, top, tyre, Vao.PRIMARY)
+	Vao.plate(on, far, tyre, BEFORE)
+	if share > 0.01:
+		var full := Vector2(tyre.x, tyre.y * share)
+		Vao.plate(on, far + Vector2(0, tyre.y - full.y), full, Vao.PRIMARY)
+	var room := Rect2(top.x + wide, area.position.y, area.end.x - top.x - wide, area.size.y)
+	_figure(on, room, words, "% DE", "BLOQUEIO")
+
+
+static func _figure(on: CanvasItem, area: Rect2, words: String, unit: String, under := "") -> void:
 	var tall := int(minf(area.size.y * (0.62 if area.size.x > LARGE else 0.54), 140.0))
+	if not under.is_empty():
+		tall = int(tall * 0.82)
 	while tall > 20 and Vao.width(words, tall) > area.size.x:
 		tall -= 2
+	var longest := unit if Vao.width(unit, 20) > Vao.width(under, 20) else under
 	var small := int(clampf(tall * 0.3, 20.0, 32.0))
-	while small > 18 and Vao.width(unit, small) > area.size.x:
+	while small > 14 and Vao.width(longest, small) > area.size.x:
 		small -= 1
 	var center := HORIZONTAL_ALIGNMENT_CENTER
 	# Both together sit in the middle of a large card, and high on a small one, whose
 	# name may take two lines.
-	var spare := area.size.y - tall * 0.74 - small * 1.3
-	var share := 0.5 if area.size.x > LARGE else 0.06
+	var lines := 1.3 if under.is_empty() else 2.5
+	var spare := area.size.y - tall * 0.74 - small * lines
+	var share := 0.5 if area.size.x > LARGE or not under.is_empty() else 0.06
 	var foot := Vector2(area.get_center().x, area.position.y + spare * share + tall * 0.74)
 	Vao.text(on, words, foot, tall, Vao.INK, center)
 	Vao.text(on, unit, foot + Vector2(0, small * 1.3), small, Vao.BESIDE, center)
+	if not under.is_empty():
+		Vao.text(on, under, foot + Vector2(0, small * 2.5), small, Vao.BESIDE, center)
 
 
 ## A regulation: where it is between its ends, and a mark where the part came from.
