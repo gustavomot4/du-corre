@@ -19,6 +19,17 @@ without = ["front/race", "rear/diffuser", "flares/box", "hood/blower"]
 about = "Com escada no teto, passa qualquer esportivo na estrada. Sem a escada é só valente, leve e o mais barato da loja."
 
 [[car]]
+id = "fuzue"
+brand = "Folga"
+name = "Fuzuê 1600"
+year = 1975
+price = 2200
+starter = true
+paint = "domingo"
+without = ["front/race", "rear/diffuser", "flares/box", "hood/blower"]
+about = "Motor atrás, porta-malas na frente e barulho de máquina de costura brava. Já levou nove pessoas para a praia e volta para buscar o resto."
+
+[[car]]
 id = "seta"
 brand = "Rolê"
 name = "Seta 1.0"

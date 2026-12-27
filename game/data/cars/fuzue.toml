@@ -1,0 +1,128 @@
+# Folga Fuzuê 1600 (D-108), inspirado no Fusca 1600 de 1975: quatro cilindros
+# deitados, refrigerados a ar, pendurados atrás do eixo. Motor e tração na traseira:
+# larga bem, e solta se tirar o pé no meio da curva. O que cada número significa está
+# em hatch.toml.
+
+name = "Folga Fuzuê 1600"
+mass_kg = 800.0
+# Alto e com 59 % do peso atrás.
+center_of_mass = [0.0, 0.40, 0.22]
+inertia_kg_m2 = [860.0, 910.0, 285.0]
+# Cx 0,48 e 1,96 m² de frente: um ovo que empurra muito ar.
+drag_area_m2 = 0.90
+rolling_resistance = 0.0135
+
+[engine]
+idle_rpm = 850.0
+redline_rpm = 5200.0
+launch_rpm = 2600.0
+torque_curve = [
+    [900.0, 92.0],
+    [1800.0, 109.0],
+    [2600.0, 113.0],
+    [3400.0, 109.0],
+    [4200.0, 98.0],
+    [4600.0, 90.0],
+    [5200.0, 74.0],
+]
+engine_brake_nm = 9.0
+engine_brake_nm_per_krpm = 4.6
+driveline_efficiency = 0.89
+backfire = 0.20
+
+[gearbox]
+# Quatro marchas curtas em cima e a quarta de descanso.
+ratios = [3.80, 2.06, 1.32, 0.88]
+reverse = 3.88
+final_drive = 4.125
+shift_time_s = 0.15
+auto_up_rpm = [2400.0, 4950.0]
+auto_down_rpm = [1200.0, 2800.0]
+
+[steering]
+max_angle_deg = 34.0
+high_speed_angle_deg = 9.5
+high_speed_kmh = 135.0
+rate = 4.6
+return_rate = 7.0
+
+[tire]
+# Pneu alto e fino: a carcaça dobra antes de escorregar.
+friction = 1.25
+peak_slip_ratio = 0.14
+peak_slip_angle_deg = 11.0
+shape = 1.15
+load_sensitivity = 0.08
+relaxation_length_m = 0.22
+
+[assists]
+steer_limit = 0.90
+counter_steer = 0.64
+stability = 0.48
+abs = 0.86
+traction_control = 0.66
+downforce_area_m2 = 0.42
+downforce_rear_share = 0.60
+roll_center_ratio = 0.50
+pedal_curve = 0.66
+brake_override = 0.90
+slide_control = 0.86
+slide_angle_deg = 38.0
+slide_grip = 0.78
+slide_hold_s = 2.6
+
+[front]
+# Bitolas, entre-eixos e raio são os da malha (art/cars/coachwork/fuzue.cjs).
+half_track_m = 0.6525
+z_m = -1.2
+radius_m = 0.315
+wheel_inertia_kg_m2 = 0.9
+driven = false
+steered = true
+grip_scale = 1.04
+brake_nm = 760.0
+handbrake_nm = 0.0
+ride_frequency_hz = 1.6
+damping_bump = 0.38
+damping_rebound = 0.60
+bump_travel_m = 0.08
+arch_clearance_m = 0.038
+anti_roll_n_per_m = 10500.0
+
+[rear]
+half_track_m = 0.6775
+z_m = 1.2
+radius_m = 0.315
+wheel_inertia_kg_m2 = 0.95
+driven = true
+steered = false
+grip_scale = 1.03
+brake_nm = 480.0
+handbrake_nm = 1700.0
+ride_frequency_hz = 1.8
+damping_bump = 0.40
+damping_rebound = 0.62
+bump_travel_m = 0.08
+arch_clearance_m = 0.038
+anti_roll_n_per_m = 4500.0
+
+[body]
+# Medido na malha (art/cars/coachwork), do lado direito. Serve às batidas: o que
+# quebra, o que cai e onde o vidro trinca.
+headlamp = [0.56, 0.645, -1.72]
+tail_lamp = [0.585, 0.605, 1.77]
+windscreen = { at = [0.0, 1.20, -0.47], half_height = 0.14, half_width = 0.44 }
+rear_window = { at = [0.0, 1.20, 1.33], half_height = 0.09, half_width = 0.38 }
+door_window = { at = [0.60, 1.12, 0.05], half_height = 0.14, half_width = 0.32 }
+# Caixas que contêm só o que se solta: o retrovisor e as placas.
+mirror = { low = [0.66, 0.93, -0.58], high = [0.92, 1.10, -0.36] }
+front_plate = { low = [-0.25, 0.21, -1.99], high = [0.25, 0.37, -1.90] }
+rear_plate = { low = [-0.25, 0.55, 1.80], high = [0.25, 0.75, 1.92] }
+
+# Boxer a ar: seco, com a tampa de válvula batendo e a ventoinha soprando.
+[sound]
+depth = -0.2
+ticks = 3.8
+growl = 0.6
+intake = 0.8
+seed = 67

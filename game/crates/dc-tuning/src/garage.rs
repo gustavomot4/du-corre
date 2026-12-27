@@ -353,8 +353,8 @@ mod tests {
 
     #[test]
     fn each_car_is_what_people_remember() {
-        let [unico, seta, charrete, saideira, hatch, gole, topazio] = [
-            "unico", "seta", "charrete", "saideira", "hatch", "gole", "topazio",
+        let [unico, fuzue, seta, charrete, saideira, hatch, gole, topazio] = [
+            "unico", "fuzue", "seta", "charrete", "saideira", "hatch", "gole", "topazio",
         ]
         .map(|car| garage_with(car).figures().unwrap());
         // The cheapest: the slowest of all, and the lightest.
@@ -362,6 +362,11 @@ mod tests {
         assert!((11.0..15.0).contains(&unico.sprint_s), "{unico:?}");
         assert!((140.0..160.0).contains(&unico.top_kmh), "{unico:?}");
         assert!(unico.mass_kg < seta.mass_kg, "{unico:?}");
+        // The beetle: an air-cooled engine behind the axle, all torque and no top speed.
+        assert!((54.0..64.0).contains(&fuzue.power_cv), "{fuzue:?}");
+        assert!((11.0..15.0).contains(&fuzue.sprint_s), "{fuzue:?}");
+        assert!((128.0..146.0).contains(&fuzue.top_kmh), "{fuzue:?}");
+        assert!(fuzue.torque_nm > seta.torque_nm, "{fuzue:?}");
         // The other one litre, light on its feet too.
         assert!((62.0..78.0).contains(&seta.power_cv), "{seta:?}");
         assert!((10.0..14.0).contains(&seta.sprint_s), "{seta:?}");
@@ -381,7 +386,8 @@ mod tests {
         assert!((160.0..176.0).contains(&topazio.power_cv), "{topazio:?}");
         assert!((5.5..8.5).contains(&topazio.sprint_s), "{topazio:?}");
         assert!((182.0..206.0).contains(&topazio.top_kmh), "{topazio:?}");
-        let rating = [unico, seta, charrete, saideira, hatch, gole, topazio].map(|f| f.rating());
+        let rating =
+            [unico, fuzue, seta, charrete, saideira, hatch, gole, topazio].map(|f| f.rating());
         assert!(rating.is_sorted_by(|a, b| a < b), "{rating:?}");
         assert!(seta.mass_kg < hatch.mass_kg, "{seta:?}");
     }
