@@ -41,6 +41,8 @@ pub struct Edge {
     pub one_way: bool,
     pub lanes: u32,
     pub cobble: bool,
+    /// No crossings, no sidewalks, nobody on foot.
+    pub express: bool,
     pub bridge: bool,
     pub layer: i32,
     pub start: usize,
@@ -70,6 +72,7 @@ impl Edge {
             one_way: false,
             lanes: 2,
             cobble: false,
+            express: false,
             bridge: false,
             layer: 0,
             start: 0,
@@ -230,6 +233,7 @@ pub struct Network {
 struct Kind {
     class: StreetClass,
     link: bool,
+    express: bool,
 }
 
 fn kind_of(tags: &Tags) -> Option<Kind> {
@@ -257,7 +261,11 @@ fn kind_of(tags: &Tags) -> Option<Kind> {
             return None;
         }
     }
-    Some(Kind { class, link })
+    Some(Kind {
+        class,
+        link,
+        express: highway == "motorway",
+    })
 }
 
 /// Kerb to kerb. `width` when it makes sense, else lanes, else a figure that is
@@ -311,6 +319,7 @@ struct Raw {
     one_way: bool,
     lanes: u32,
     cobble: bool,
+    express: bool,
     bridge: bool,
     layer: i32,
     width: f64,
@@ -325,6 +334,7 @@ impl Raw {
             && self.one_way == other.one_way
             && self.lanes == other.lanes
             && self.cobble == other.cobble
+            && self.express == other.express
             && self.bridge == other.bridge
             && self.layer == other.layer
             && (self.width - other.width).abs() < 0.05
@@ -382,6 +392,7 @@ fn collect(osm: &Osm) -> Vec<Raw> {
                         "surface",
                         &["cobblestone", "sett", "paving_stones", "unhewn_cobblestone"],
                     ),
+                    express: kind.express,
                     bridge: tags.yes("bridge"),
                     layer: if tags.yes("bridge") {
                         tags.layer().max(1)
@@ -520,6 +531,7 @@ impl Network {
                 one_way: r.one_way,
                 lanes: r.lanes,
                 cobble: r.cobble,
+                express: r.express,
                 bridge: r.bridge,
                 layer: r.layer,
                 start,

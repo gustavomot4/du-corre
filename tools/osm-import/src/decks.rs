@@ -502,6 +502,17 @@ impl Decks {
                     }
                 }
             }
+            // A bridge hung from a mast passes it at the height it has.
+            if let Some((s, up)) = crate::stayed::wanted(e) {
+                let k = e
+                    .along
+                    .partition_point(|a| *a <= s)
+                    .clamp(1, list.len() - 1)
+                    - 1;
+                let t = (s - e.along[k]) / (e.along[k + 1] - e.along[k]).max(1e-9);
+                let parts = vec![(list[k], 1.0 - t), (list[k + 1], t)];
+                fixed.push((parts, crate::stayed::foot(terrain) + up, 1e2));
+            }
             for slot in 0..2 {
                 for back in [0.0, 1.5] {
                     let s = e.landing(slot) - back;
@@ -1279,6 +1290,7 @@ impl Deck {
                 if !cell.contains(p)
                     || top - foot < 3.0
                     || lower_deck
+                    || crate::stayed::hangs(e, p)
                     || net.on_carriageway(p, half * 0.3 + 1.0, false)
                 {
                     continue;

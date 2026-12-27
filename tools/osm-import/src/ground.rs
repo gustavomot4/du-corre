@@ -8,6 +8,7 @@ use crate::avenue;
 use crate::geo::{
     Buckets, P2, Rect, Region, add, cross, dist, dot, lerp, mul, project, right, sub, unit,
 };
+use crate::marginal;
 use crate::mesh::{BlockBuilder, Vertex, WHITE, Wall};
 use crate::osm::{Area, Osm};
 use crate::paving::{CycleLanes, LITTER, Laid, PLAIN, Pavement, Paving};
@@ -181,6 +182,9 @@ impl Layer {
 }
 
 pub fn sidewalk_width(e: &Edge) -> f64 {
+    if let Some(wide) = marginal::sidewalk(e) {
+        return wide;
+    }
     if e.link {
         return 1.6;
     }

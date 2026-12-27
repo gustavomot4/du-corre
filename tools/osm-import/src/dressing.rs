@@ -93,6 +93,15 @@ pub enum Trim {
     /// The monuments and pavilions of the Parque Ibirapuera: a `Finish` of
     /// `landmarks/park.rs`.
     Park = 39,
+    /// The mast of the cable-stayed bridge, by the numbers of `stayed.rs`. UV is
+    /// metres from the middle of a face and above the foot of the mast.
+    Stayed = 44,
+    /// Railways: 0 the bed, with its sleepers, 1 the rails, 2 galvanised steel. UV is
+    /// metres from the middle of the track and along it.
+    Rail = 45,
+    /// The green boards over the avenues: the number of the words in road_boards.gd,
+    /// or 253 the steel, 254 the arrow, 255 the board. UV is 0 to 1 on the words.
+    Board = 46,
     // From here on, what is under ordinary buildings: see `typology_dress.rs`.
     /// Where helicopters land, UV from -1 to 1.
     Helipad = 70,

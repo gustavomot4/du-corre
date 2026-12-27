@@ -120,6 +120,12 @@ impl Shrunk {
 }
 
 impl Plan {
+    /// Whether everything stays where it is. Railways and power lines are too
+    /// long to come through a city that was made smaller.
+    pub fn is_real(&self) -> bool {
+        self.streets.is_empty() && self.places.iter().all(|p| p.by == [0.0; 2])
+    }
+
     fn place(&self, p: P2) -> Option<P2> {
         let within = |r: &Rect| (0..2).all(|k| r.min[k] <= p[k] && p[k] <= r.max[k]);
         self.places

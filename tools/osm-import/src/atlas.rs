@@ -12,7 +12,7 @@ use crate::osm::{Area, Osm};
 use crate::poly::{self, Shapes};
 
 /// Written over the streets, so they stand where there is room for them.
-const DISTRICTS: [(&str, P2); 29] = [
+const DISTRICTS: [(&str, P2); 39] = [
     ("Paulista", [300.0, 330.0]),
     ("Baixo Augusta", [330.0, -640.0]),
     ("Consolação", [560.0, -1210.0]),
@@ -44,12 +44,23 @@ const DISTRICTS: [(&str, P2); 29] = [
     ("Veleiros", [-5150.0, 12950.0]),
     ("Interlagos", [-4700.0, 14300.0]),
     ("Cidade Dutra", [-4850.0, 16050.0]),
+    // Marginal Pinheiros.
+    ("Pinheiros", [-4040.0, 830.0]),
+    ("Butantã", [-5180.0, 900.0]),
+    ("Jardim Paulistano", [-3300.0, 2150.0]),
+    ("Itaim Bibi", [-2300.0, 2900.0]),
+    ("Vila Olímpia", [-2900.0, 3700.0]),
+    ("Cidade Jardim", [-4350.0, 3550.0]),
+    ("Brooklin", [-3300.0, 4900.0]),
+    ("Real Parque", [-4620.0, 5000.0]),
+    ("Morumbi", [-5250.0, 6150.0]),
+    ("Vila Cordeiro", [-4150.0, 6250.0]),
 ];
 
 /// Outlines of the survey by their number, negative for a relation, with the
 /// name people use. Whatever belongs to a company has the name it goes by in the
 /// game (docs/mapa.md).
-const NAMED: [(i64, PlaceKind, &str); 50] = [
+const NAMED: [(i64, PlaceKind, &str); 54] = [
     (1_370_081_491, PlaceKind::Landmark, "Museu do Vão"),
     (1_218_038_200, PlaceKind::Landmark, "Conjunto Nacional"),
     (407_403_382, PlaceKind::Landmark, "Pirâmide da Indústria"),
@@ -109,12 +120,31 @@ const NAMED: [(i64, PlaceKind, &str); 50] = [
     (237_048_450, PlaceKind::Park, "Largo da Concórdia"),
     (16_809_565, PlaceKind::Park, "Praça Silvio Romero"),
     (237_689_571, PlaceKind::Park, "Largo São José do Belém"),
+    // Marginal Pinheiros.
+    (51_388_366, PlaceKind::Park, "Parque do Povo"),
+    (75_196_540, PlaceKind::Park, "Parque Alfredo Volpi"),
+    (1_055_191_647, PlaceKind::Park, "Parque Bruno Covas"),
+    (423_876_509, PlaceKind::Park, "Largo da Batata"),
 ];
 
 /// Streets that are a place by themselves.
 const STREETS: [(&str, &str); 2] = [
     ("Elevado Presidente João Goulart", "Minhocão"),
     ("Avenida Duque de Caxias", "Rua do Som"),
+];
+
+/// Train stations along the river, by the part of their name that is a place.
+const TRAINS: [(&str, P2); 6] = [
+    ("Pinheiros", [-4814.0, 557.0]),
+    ("Hebraica-Rebouças", [-4364.0, 1348.0]),
+    ("Cidade Jardim", [-3602.0, 2640.0]),
+    ("Vila Olímpia", [-3760.0, 3541.0]),
+    ("Berrini", [-4174.0, 4797.0]),
+    ("Morumbi", [-4670.0, 6667.0]),
+];
+const BRIDGES: [(&str, P2); 2] = [
+    ("Ponte Estaiada", [-4401.0, 5692.0]),
+    ("Usina de Traição", [-3890.0, 3790.0]),
 ];
 
 /// Patches smaller than this are not drawn, m².
@@ -166,6 +196,16 @@ pub fn build(scene: &Scene) -> PlaceMap {
         stations(scene.metro)
             .into_iter()
             .map(|(name, at)| place(PlaceKind::Metro, &name, at)),
+    );
+    places.extend(
+        TRAINS
+            .iter()
+            .map(|(name, at)| place(PlaceKind::Metro, name, *at)),
+    );
+    places.extend(
+        BRIDGES
+            .iter()
+            .map(|(name, at)| place(PlaceKind::Landmark, name, *at)),
     );
     places.retain(|p| scene.region.holds(p.at.map(f64::from), 0.0));
     places.sort_by(|a, b| a.kind.cmp(&b.kind).then_with(|| a.name.cmp(&b.name)));

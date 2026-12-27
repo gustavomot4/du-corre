@@ -303,6 +303,17 @@ fn paint(text: Option<&str>) -> u8 {
 }
 
 /// What stands there, its height, and whether the tags say so.
+/// What everything random about a building comes from. One the map says is of
+/// glass gets a number that `Style::family` reads as a wall of glass.
+fn seed_of(area: &Area, kind: Kind) -> u64 {
+    let id = area.id as u64;
+    if kind != Kind::Office || !area.tags.is("building:material", "glass") {
+        return id;
+    }
+    let glass = |k: &u64| matches!(hash(id ^ k << 48) as u8 % 5, 0 | 2);
+    (0..64).find(glass).map_or(id, |k| id ^ k << 48)
+}
+
 fn classify(t: &Tagged<'_>, area: f64, seed: u64, place: &Setting) -> (Kind, f64, bool) {
     let tags = &t.area.tags;
     if let (Some(_), Some(top)) = (Landmark::of(t.area.id), t.top) {
@@ -1406,7 +1417,7 @@ fn place_body(r: &Rough, shape: poly::Shape, net: &Network, terrain: &Terrain) -
     // Dug into a hillside, a house still shows a floor on the high side.
     let top = (street + r.tagged.base + height).max(high + KERB_M + 2.4);
     Body {
-        seed: r.tagged.area.id as u64,
+        seed: seed_of(r.tagged.area, r.kind),
         paint: paint(r.tagged.area.tags.get("building:colour")),
         shape,
         rings,

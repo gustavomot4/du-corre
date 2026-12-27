@@ -15,7 +15,9 @@ use crate::area::Area as CityArea;
 use crate::atlas;
 use crate::autodrome::{self, Autodrome};
 use crate::avenue::{self, Median};
+use crate::barriers::Barriers;
 use crate::beds::Beds;
+use crate::boards::Boards;
 use crate::border::{self, Border};
 use crate::buildings::{self, Buildings, Tally};
 use crate::decks::Decks;
@@ -29,9 +31,13 @@ use crate::mesh::BlockBuilder;
 use crate::old_town;
 use crate::osm::{Area, Osm};
 use crate::paving::{CycleLanes, Paving};
+use crate::power::Power;
+use crate::rails::Rails;
+use crate::river::River;
 use crate::seam::{self, Seam};
 use crate::shrink::{self, Plan};
 use crate::station::Station;
+use crate::stayed::{self, Stayed};
 use crate::streets::Network;
 use crate::terrain::Terrain;
 use crate::tidy::{Tidied, tidy};
@@ -39,7 +45,9 @@ use crate::trades::{Markets, Stock};
 use crate::typology::Quarters;
 use crate::woods::Woods;
 use crate::yards::{self, Yards};
-use crate::{dem, far, graph, ground, iron, life, markings, plates, props, signs, trench, walks};
+use crate::{
+    banks, dem, far, graph, ground, iron, life, markings, plates, props, signs, trench, walks,
+};
 
 /// Middle of Avenida Paulista, by MASP.
 pub const ORIGIN: (f64, f64) = (-23.5614, -46.6559);
@@ -266,7 +274,8 @@ fn assemble(
     let net = Network::build(osm, &footprints, &index);
     clock.lap("streets");
 
-    let bare = Terrain::sample(&map, |p| recovery.ground.at(shrunk.back(p)) - base);
+    let mut bare = Terrain::sample(&map, |p| recovery.ground.at(shrunk.back(p)) - base);
+    banks::raise(osm, &mut bare);
     let mut terrain = bare.fit_streets(&net);
     clock.lap("fit the terrain");
     // Neighbouring cuttings disturb each other a little; the second round
@@ -278,6 +287,16 @@ fn assemble(
     }
     let bumps = iron::press(&net, &mut terrain);
     old_town::sink(&mut terrain);
+    if let Some(river) = River::find(osm).filter(|_| ask.plan.is_real()) {
+        river.dig(&net, &mut terrain, base);
+    }
+    let mut rails = if ask.plan.is_real() {
+        Rails::find(osm, &terrain)
+    } else {
+        Rails::default()
+    };
+    rails.level(&net, &mut terrain);
+    rails.stand(&net);
     let step = seam::settle(&mut terrain, ask.seams);
     let decks = Decks::build(&net, &terrain);
     decks.press(&net, &mut terrain);
@@ -289,6 +308,16 @@ fn assemble(
         return Ok(Made::Ground(terrain));
     }
 
+    let barriers = Barriers::build(&net);
+    let stayed = Stayed::build(&net, &decks, &terrain);
+    let (power, boards) = if ask.plan.is_real() {
+        (
+            Power::find(osm, &net, &terrain),
+            Boards::find(osm, &net, &decks, &terrain),
+        )
+    } else {
+        (Power::default(), Boards::default())
+    };
     let lanes = CycleLanes::new(osm);
     let mouths = decks.mouths(&net, &terrain);
     let partition = ground::partition(
@@ -398,6 +427,15 @@ fn assemble(
     };
     let set = props::place(&scene, station.as_ref());
     let (mut props, wires) = (set.props, set.wires);
+    // Nothing grows on the tracks, nor stands inside what the map has no kerb for.
+    for (id, list) in &mut props {
+        let (x, z) = dc_world::BlockId { x: id.0, z: id.1 }.origin();
+        list.retain(|prop| {
+            let at = [x + prop.position[0], z + prop.position[2]].map(f64::from);
+            let green = matches!(prop.kind, PropKind::Tree | PropKind::Grove | PropKind::Bush);
+            !(green && rails.on_bed(at, 1.6) || power.stands_on(at) || stayed::stands_on(at))
+        });
+    }
     clock.lap("crossings and props");
     let life = life::build(&scene, station.as_ref(), &mut props);
     clock.lap("who stays in the streets");
@@ -448,6 +486,13 @@ fn assemble(
             }
             wires.emit(*id, &mut full);
             border.emit(*id, &terrain, &decks, &mut full);
+            barriers.emit(*id, &terrain, true, &mut full);
+            rails.emit(*id, &net, true, &mut full);
+            power.emit(*id, true, &mut full);
+            boards.emit(*id, &mut full);
+            if let Some(stayed) = &stayed {
+                stayed.emit(*id, true, &mut full);
+            }
             markings::paint(
                 &mut full,
                 &plan.within(&bounds, Bed::Road),
@@ -496,6 +541,12 @@ fn assemble(
             landmarks::grounds(&houses.bodies, &terrain, &bounds, false, &mut distant);
             if let Some(station) = station {
                 station.emit(&terrain, false, &mut distant);
+            }
+            barriers.emit(*id, &terrain, false, &mut distant);
+            rails.emit(*id, &net, false, &mut distant);
+            power.emit(*id, false, &mut distant);
+            if let Some(stayed) = &stayed {
+                stayed.emit(*id, false, &mut distant);
             }
             let (mut full, mut distant) = (full.finish(), distant.finish());
             full.snap();

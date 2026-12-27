@@ -167,6 +167,8 @@ impl Place<'_> {
             .filter(|e| !e.bridge)
             .map(|e| (e.nearest(ahead).1 - e.width() / 2.0, e))
             .min_by(|a, b| a.0.total_cmp(&b.0))
+            // Nobody opens a gate to an expressway.
+            .filter(|(_, e)| !e.express)
             .map(|(_, e)| (hash(e.way as u64), e.name == "Avenida Paulista", e.class))
     }
 
