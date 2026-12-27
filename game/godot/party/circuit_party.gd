@@ -13,6 +13,8 @@ const SplitScreens := preload("res://party/split_screens.gd")
 const PartyHud := preload("res://party/party_hud.gd")
 const JoinCard := preload("res://party/join_card.gd")
 const TrackMap := preload("res://party/track_map.gd")
+const Rivals := preload("res://party/rivals.gd")
+const RivalDriver := preload("res://party/rival_driver.gd")
 const PartyMenu := preload("res://party/party_menu.gd")
 const Graphics := preload("res://shared/graphics/graphics.gd")
 const GameWindow := preload("res://shared/settings/game_window.gd")
@@ -42,19 +44,30 @@ const GROUND_LAYER := 1
 ## the side, m.
 const GRID := Vector3(5.0, 4.5, 2.4)
 const LAP_CHOICES: Array[int] = [3, 5, 10, 1]
+## Cars the computer brings: one of each level around the people's (rivals.gd), two of
+## each, or none. Never more than FIELD on the track.
+const RIVAL_CHOICES: Array[int] = [3, 6, 0]
+const FIELD := 8
+## How far from the middle of the track each rival drives, m.
+const LANES: Array[float] = [-1.5, 1.6, 0.0, 2.4, -2.4, 0.8]
 ## Around the car while it is being picked: distance and height, m, and the swing, rad.
 const LOOK := Vector2(5.6, 1.35)
 const SWING := Vector2(0.62, 0.35)
 const SWING_S := 14.0
 ## Who is home rolls on at this speed, km/h.
 const COOL_KMH := 60.0
+## A rival on the maps and in the lists, apart from the colours of the people.
+const RIVAL_TINT := Color("c9d2e0")
 const BUS := "Party%d"
 
 var phase := Phase.JOIN
-## Everybody in the race, people first, in the order they came in: `{seat, garage, model,
+## The people, in the order they came in: `{seat, garage, model,
 ## paint, ready, car, feedback}`.
 var racers: Array[Dictionary] = []
+## What the computer brings: `{step, id, name, rating, pace, garage, tint, car, driver}`.
+var rivals: Array[Dictionary] = []
 var laps := LAP_CHOICES[0]
+var rivals_wanted := RIVAL_CHOICES[0]
 var race: RefCounted
 
 var _seats := Seats.new()
@@ -189,6 +202,11 @@ func _pick(who: int, seat: String, intent: String) -> void:
 					var step := 1 if intent == "right" else -1
 					var at := LAP_CHOICES.find(laps) + step
 					laps = LAP_CHOICES[posmod(at, LAP_CHOICES.size())]
+			"up", "down":
+				if who == 0:
+					var step := 1 if intent == "up" else -1
+					var at := RIVAL_CHOICES.find(rivals_wanted) + step
+					rivals_wanted = RIVAL_CHOICES[posmod(at, RIVAL_CHOICES.size())]
 			"ok", "start":
 				if who == 0 and is_everybody_ready():
 					start()
@@ -256,6 +274,16 @@ func _try_paint(who: int, step: int) -> void:
 
 func _bring_car(who: int) -> void:
 	var racer := racers[who]
+	var car := _make_car(_models[racer["model"]]["id"])
+	racer["car"] = car
+	car.call("sit", racer["seat"])
+	_dress(who)
+	_put_on_grid(who)
+	_listen(who)
+	_polish()
+
+
+func _make_car(model: String) -> RigidBody3D:
 	var car := CAR.instantiate() as RigidBody3D
 	car.name = "PartyCar"
 	car.set("player_controlled", false)
@@ -267,14 +295,50 @@ func _bring_car(who: int) -> void:
 	var cabin := car.get_node("Cabin")
 	car.remove_child(cabin)
 	cabin.free()
-	car.get_node("Body").set("car_id", _models[racer["model"]]["id"])
-	racer["car"] = car
+	car.get_node("Body").set("car_id", model)
 	_stage.add_child(car, true)
-	car.call("sit", racer["seat"])
-	_dress(who)
-	_put_on_grid(who)
-	_listen(who)
-	_polish()
+	return car
+
+
+# Rivals around the level of the people, the same ones until the people go back to pick.
+func _bring_rivals() -> void:
+	var sum := 0.0
+	for racer in racers:
+		sum += float((racer["garage"] as RefCounted).call("figures")["rating"])
+	var chance := RandomNumberGenerator.new()
+	chance.randomize()
+	var count := mini(rivals_wanted, FIELD - racers.size())
+	rivals = Rivals.choose(sum / racers.size(), count, chance)
+	for i in rivals.size():
+		var rival := rivals[i]
+		var car := _make_car(rival["id"])
+		var driver := RivalDriver.new()
+		rival["car"] = car
+		rival["driver"] = driver
+		rival["tint"] = RIVAL_TINT
+		driver.setup(car, _track.call("route_points"), LANES[i], rival["pace"])
+		driver.stuck.connect(_put_back.bind(racers.size() + i))
+		_stage.add_child(driver)
+		driver.add_sound(i)
+	for rival in rivals:
+		var driver: RivalDriver = rival["driver"]
+		driver.people.assign(racers.map(func(r: Dictionary) -> Node: return r["car"]))
+		driver.others.assign(_field().map(func(r: Dictionary) -> Node: return r["car"]))
+		driver.others.erase(rival["car"])
+
+
+func _drop_rivals() -> void:
+	for rival in rivals:
+		for key: String in ["driver", "car"]:
+			var node: Node = rival[key]
+			_stage.remove_child(node)
+			node.queue_free()
+	rivals.clear()
+
+
+## Everybody on the track, as DcCircuitRace counts them: the people and then the rivals.
+func _field() -> Array[Dictionary]:
+	return racers + rivals
 
 
 func _drop_car(racer: Dictionary) -> void:
@@ -298,7 +362,10 @@ func _dress(who: int) -> void:
 	if int(racer["paint"]) >= 0:
 		garage.call("set_paint", _paints[racer["paint"]]["id"])
 	racer["garage"] = garage
-	var car: Node = racer["car"]
+	_wear(racer["car"], garage)
+
+
+func _wear(car: Node, garage: RefCounted) -> void:
 	car.call("wear", garage)
 	car.get_node("Body").call("dress", garage.call("look"))
 	car.call("hold", true)
@@ -379,6 +446,7 @@ func _go_to_join() -> void:
 		_huds[i].present({}, 0)
 		_huds[i].hush()
 		_look_with(i, null)
+	_drop_rivals()
 	for i in racers.size():
 		racers[i]["ready"] = false
 		var car: Node = racers[i]["car"]
@@ -398,15 +466,29 @@ func start() -> void:
 	_menu.close()
 	var count := racers.size()
 	_splits.arrange(count)
+	if rivals.is_empty() and rivals_wanted > 0:
+		_bring_rivals()
 	race = ClassDB.instantiate(&"DcCircuitRace") as RefCounted
-	race.call("open", _length, laps, count)
+	race.call("open", _length, laps, count, rivals.size())
+	# The rivals start in front, the slowest of them first, so that there is who to pass.
+	var slowest := range(rivals.size())
+	slowest.sort_custom(
+		func(a: int, b: int) -> bool: return rivals[a]["rating"] < rivals[b]["rating"]
+	)
+	for i in rivals.size():
+		var car: RigidBody3D = rivals[slowest[i]]["car"]
+		(rivals[slowest[i]]["driver"] as RivalDriver).stop()
+		_wear(car, rivals[slowest[i]]["garage"])
+		_put(car, grid_spot(i))
+	var field := _field()
+	for i in field.size():
+		_mark(field[i]["car"], CarMirror.FIRST_SEAT_LAYER << i)
 	for i in count:
 		var car: RigidBody3D = racers[i]["car"]
 		car.call("stop_autopilot")
 		_dress(i)
-		_put_on_grid(i)
+		_put(car, grid_spot(rivals.size() + i))
 		car.set("player_controlled", true)
-		_mark(car, CarMirror.FIRST_SEAT_LAYER << i)
 		var camera := ChaseCamera.new()
 		camera.own_screen = true
 		camera.seat = racers[i]["seat"]
@@ -415,9 +497,9 @@ func start() -> void:
 		# A wide piece of the window shows enough to the sides.
 		if count == 2:
 			camera.base_fov = 50.0
-		for j in count:
+		for j in field.size():
 			if j != i:
-				camera.others[racers[j]["car"]] = CarMirror.FIRST_SEAT_LAYER << j
+				camera.others[field[j]["car"]] = CarMirror.FIRST_SEAT_LAYER << j
 		_look_with(i, camera)
 		_huds[i].watch(car, _on_map(), i)
 		_huds[i].hush()
@@ -479,10 +561,13 @@ func _finish() -> void:
 	for who: int in race.call("order"):
 		var standing: Dictionary = race.call("standing", who)
 		var home: float = standing["home_s"]
-		var time := PartyHud.clock(home) if home >= 0.0 else Texts.NOT_HOME
-		var name_now: String = _models[racers[who]["model"]]["name"]
-		var row := "%dº  J%d  %s" % [place, who + 1, name_now.to_upper()]
-		rows.append([Vao.shorten(row, 32, 400.0), time, Seats.TINTS[who]])
+		var is_rival := who >= racers.size()
+		var time := Texts.OUT_THERE if is_rival else Texts.NOT_HOME
+		if home >= 0.0:
+			time = PartyHud.clock(home)
+		var row := "%dº  %s" % [place, _name_of(who)]
+		var tint: Color = RIVAL_TINT if is_rival else Seats.TINTS[who]
+		rows.append([Vao.shorten(row, 32, 400.0), time, tint])
 		place += 1
 	(
 		_menu
@@ -498,6 +583,14 @@ func _finish() -> void:
 	)
 
 
+# `J2  FUZUÊ 1600`, or only the car of a rival.
+func _name_of(who: int) -> String:
+	if who >= racers.size():
+		return str(rivals[who - racers.size()]["name"]).to_upper()
+	var car_name: String = _models[racers[who]["model"]]["name"]
+	return "J%d  %s" % [who + 1, car_name.to_upper()]
+
+
 # --- The race
 
 
@@ -506,10 +599,11 @@ func _physics_process(delta: float) -> void:
 		return
 	var along := PackedFloat32Array()
 	var aside := PackedFloat32Array()
-	for i in racers.size():
-		var car: RigidBody3D = racers[i]["car"]
-		if phase == Phase.RACE:
+	if phase == Phase.RACE:
+		for i in racers.size():
 			_take_back(i)
+	for one in _field():
+		var car: RigidBody3D = one["car"]
 		var at: float = _track.call("offset_of", car.global_position)
 		var gap: Vector3 = car.global_position - (_track.call("point_at", at) as Vector3)
 		along.append(fposmod(at - _line_m, _length))
@@ -521,10 +615,13 @@ func _physics_process(delta: float) -> void:
 # Whoever asks for it goes back to the last piece of track that counted.
 func _take_back(who: int) -> void:
 	var action := "dc_reset@" + str(racers[who]["seat"])
-	if not Input.is_action_just_pressed(action) or float(race.call("clock")) < 0.0:
-		return
+	if Input.is_action_just_pressed(action) and float(race.call("clock")) >= 0.0:
+		_put_back(who)
+
+
+func _put_back(who: int) -> void:
 	var at := _line_m + float(race.call("last_gate", who))
-	var car: RigidBody3D = racers[who]["car"]
+	var car: RigidBody3D = _field()[who]["car"]
 	_put(car, _spot(at, GRID.z * (-1.0 if who % 2 == 0 else 1.0)))
 	car.call("reset_car")
 
@@ -539,6 +636,8 @@ func _tell(news: Dictionary) -> void:
 			for i in racers.size():
 				(racers[i]["car"] as Node).call("hold", false)
 				_huds[i].say(Texts.GO, "", Seats.TINTS[i])
+			for rival in rivals:
+				(rival["driver"] as RivalDriver).go()
 		"lap":
 			_tell_lap(news)
 		"home":
@@ -549,6 +648,8 @@ func _tell(news: Dictionary) -> void:
 
 func _tell_lap(news: Dictionary) -> void:
 	var who: int = news["who"]
+	if who >= racers.size():
+		return
 	var standing: Dictionary = race.call("standing", who)
 	if float(standing["home_s"]) >= 0.0:
 		return
@@ -560,6 +661,9 @@ func _tell_lap(news: Dictionary) -> void:
 
 
 func _bring_home(who: int) -> void:
+	if who >= racers.size():
+		(rivals[who - racers.size()]["driver"] as RivalDriver).cool_down()
+		return
 	var car: Node = racers[who]["car"]
 	car.set("player_controlled", false)
 	car.call("follow_route", _track.call("route_points"), true)
@@ -581,12 +685,15 @@ func _process(delta: float) -> void:
 		return
 	for i in racers.size():
 		var standing: Dictionary = race.call("standing", i)
-		_huds[i].present(standing, racers.size())
+		_huds[i].present(standing, racers.size() + rivals.size())
 		var quiet := _huds[i].saying()
 		if standing["lost"] and quiet.is_empty():
 			_huds[i].say(Texts.LOST, Texts.LOST_HOW, Vao.DANGER)
 		elif not standing["lost"] and quiet == Texts.LOST:
 			_huds[i].hush()
+	for i in rivals.size():
+		if race.call("standing", racers.size() + i)["lost"]:
+			_put_back(racers.size() + i)
 	if _board.visible:
 		_board.queue_redraw()
 
@@ -643,7 +750,9 @@ func _show_cards() -> void:
 func _on_map() -> Array[Dictionary]:
 	var all: Array[Dictionary] = []
 	for i in racers.size():
-		all.append({"at": racers[i]["car"], "tint": Seats.TINTS[i], "number": i + 1})
+		all.append({"at": racers[i]["car"], "tint": Seats.TINTS[i]})
+	for rival in rivals:
+		all.append({"at": rival["car"], "tint": RIVAL_TINT})
 	return all
 
 
@@ -671,21 +780,35 @@ func _paint_board(on: Control) -> void:
 	elif not racers.is_empty():
 		words = Texts.WAITING
 	var rounds := Texts.ONE_LAP if laps == 1 else Texts.LAPS % laps
-	var wide := maxf(Vao.width(words, 34), 300.0) + 90.0
+	var wide := maxf(Vao.width(words, 34), 430.0) + 90.0
 	var at := Vector2(960.0 - wide * 0.5, 478)
 	Vao.plate(on, at, Vector2(wide, 112), Vao.NIGHT)
 	Vao.outline(on, Rect2(at, Vector2(wide, 112)), Vao.MUTED)
 	Vao.text(on, words, Vector2(960, 526), 34, Vao.INK, middle)
-	Vao.text(on, "<  %s  >" % rounds, Vector2(960, 568), 27, Vao.SOFT, middle)
+	Vao.text(on, "<  %s  >" % rounds, Vector2(850, 568), 27, Vao.SOFT, middle)
+	var company := Texts.NO_RIVALS if rivals_wanted == 0 else Texts.RIVALS % rivals_wanted
+	Vao.text(on, company, Vector2(1066, 568), 27, Vao.SOFT, middle)
+	var by := Vector2(1066 + Vao.width(company, 27) * 0.5 + 18.0, 558)
+	for side: float in [-1.0, 1.0]:
+		var tip := by + Vector2(0, side * 13.0)
+		var foot := by + Vector2(0, side * 3.0)
+		Vao.fill(on, [tip, foot + Vector2(7, 0), foot - Vector2(7, 0)], Vao.SOFT)
 
 
 # The order, in the quarter that three people leave free.
 func _paint_order(on: Control) -> void:
 	if race == null:
 		return
-	var at := Vector2(1010, 640)
-	for who: int in race.call("order"):
-		on.draw_rect(Rect2(at + Vector2(0, -34), Vector2(6, 42)), Seats.TINTS[who])
-		var place: int = race.call("standing", who)["place"]
-		Vao.text(on, "%dº  J%d" % [place, who + 1], at + Vector2(24, 0), 40, Vao.INK)
-		at.y += 70.0
+	var order: Array = race.call("order")
+	var step := minf(70.0, 460.0 / order.size())
+	var size := 40 if order.size() < 5 else 30
+	var at := Vector2(1010, 812.0 - (order.size() - 1) * step * 0.5)
+	for i in order.size():
+		var who: int = order[i]
+		var is_rival := who >= racers.size()
+		var tint: Color = RIVAL_TINT if is_rival else Seats.TINTS[who]
+		on.draw_rect(Rect2(at + Vector2(0, -size * 0.86), Vector2(6, size)), tint)
+		var row := "%dº  %s" % [i + 1, _name_of(who) if is_rival else "J%d" % (who + 1)]
+		var tone := Vao.BESIDE if is_rival else Vao.INK
+		Vao.text(on, Vao.shorten(row, size, 300.0), at + Vector2(24, 0), size, tone)
+		at.y += step

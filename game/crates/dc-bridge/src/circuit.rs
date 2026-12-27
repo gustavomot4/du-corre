@@ -13,13 +13,14 @@ pub struct DcCircuitRace {
 
 #[godot_api]
 impl DcCircuitRace {
-    /// Lines `people` up for `laps` laps of a track this long, m. The countdown starts
-    /// with the first `step`.
+    /// Lines `people`, and `rivals` after them, up for `laps` laps of a track this long, m.
+    /// The countdown starts with the first `step`.
     #[func]
-    fn open(&mut self, length_m: f64, laps: i64, people: i64) {
+    fn open(&mut self, length_m: f64, laps: i64, people: i64, rivals: i64) {
         let laps = laps.clamp(1, 99) as u32;
         let people = people.clamp(1, 32) as usize;
-        self.race = Some(CircuitRace::new(length_m as f32, laps, people));
+        let rivals = rivals.clamp(0, 32) as usize;
+        self.race = Some(CircuitRace::new(length_m as f32, laps, people, rivals));
     }
 
     /// One physics step. For each car, how far it is along the centre line from the

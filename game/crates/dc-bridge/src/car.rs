@@ -391,14 +391,13 @@ impl DcCar {
     /// takes bends, and `grip` is what the weather leaves of the road's.
     #[func]
     fn race_route(&mut self, points: PackedVector3Array, pace: f64, grip: f64) -> bool {
-        let usual = SpeedPlan::default();
-        let share = (pace * grip).clamp(0.2, 2.0) as f32;
-        let plan = SpeedPlan {
-            lateral_mps2: usual.lateral_mps2 * share,
-            brake_mps2: RACE_BRAKE_MPS2 * share,
-            max_mps: RACE_TOP_MPS,
-        };
-        self.drive_along(&points, false, plan)
+        self.drive_along(&points, false, in_a_hurry(pace * grip))
+    }
+
+    /// The same round and round a closed track.
+    #[func]
+    fn race_laps(&mut self, points: PackedVector3Array, pace: f64, grip: f64) -> bool {
+        self.drive_along(&points, true, in_a_hurry(pace * grip))
     }
 
     /// The autopilot leaves room for this car from now on, instead of leaning on it.
@@ -1276,6 +1275,16 @@ impl DcCar {
                 shadow.set_transform(ground);
             }
         }
+    }
+}
+
+/// How a race is driven; `share` is that of the usual grip in bends and under braking.
+fn in_a_hurry(share: f64) -> SpeedPlan {
+    let share = share.clamp(0.2, 2.0) as f32;
+    SpeedPlan {
+        lateral_mps2: SpeedPlan::default().lateral_mps2 * share,
+        brake_mps2: RACE_BRAKE_MPS2 * share,
+        max_mps: RACE_TOP_MPS,
     }
 }
 

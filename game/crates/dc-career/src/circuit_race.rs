@@ -1,5 +1,5 @@
-//! A race of laps between the people at one computer: who is ahead, who left out a
-//! piece of the track and who got home. Nobody bets anything, so it knows nothing
+//! A race of laps between the people at one computer, and rivals if they want some: who
+//! is ahead, who left out a piece of the track and who got home. Nobody bets anything, so it knows nothing
 //! about money.
 
 use crate::race::COUNTDOWN_S;
@@ -13,7 +13,7 @@ const GATE_HALF_M: f32 = 11.0;
 const JUMP_M: f32 = 25.0;
 /// How far past a gate left out, or back from the last one, somebody is told, m.
 const LOST_M: f32 = 30.0;
-/// The others may still arrive this long after the first one, s.
+/// The others may still arrive this long after the first of the people, s.
 const PATIENCE_S: f32 = 45.0;
 
 /// Where a car is, from the start line.
@@ -41,7 +41,7 @@ pub enum CircuitEvent {
         who: usize,
         time_s: f32,
     },
-    /// Everybody is home, or waited for long enough.
+    /// All the people are home, or waited for long enough. Rivals may still be out.
     Over,
 }
 
@@ -79,11 +79,14 @@ pub struct CircuitRace {
     counted: u8,
     first_home_s: Option<f32>,
     over: bool,
+    /// The first runners are people, and the race waits for them alone.
+    people: usize,
     runners: Vec<Runner>,
 }
 
 impl CircuitRace {
-    pub fn new(length_m: f32, laps: u32, people: usize) -> Self {
+    /// The people come first among the runners, and then the rivals.
+    pub fn new(length_m: f32, laps: u32, people: usize, rivals: usize) -> Self {
         Self {
             length_m: length_m.max(1.0),
             laps: laps.max(1),
@@ -91,7 +94,8 @@ impl CircuitRace {
             counted: 0,
             first_home_s: None,
             over: false,
-            runners: vec![Runner::default(); people],
+            people,
+            runners: vec![Runner::default(); people + rivals],
         }
     }
 
@@ -131,7 +135,9 @@ impl CircuitRace {
         for (who, spot) in spots.iter().enumerate().take(self.runners.len()) {
             self.follow(who, *spot, dt_s, &mut news);
         }
-        let everybody = self.runners.iter().all(|r| r.home_s.is_some());
+        let everybody = self.runners[..self.people]
+            .iter()
+            .all(|r| r.home_s.is_some());
         let waited = self
             .first_home_s
             .is_some_and(|first| self.clock_s - first > PATIENCE_S);
@@ -242,7 +248,9 @@ impl CircuitRace {
             best: time_s <= fastest,
         });
         if home {
-            self.first_home_s.get_or_insert(at_s);
+            if who < self.people {
+                self.first_home_s.get_or_insert(at_s);
+            }
             news.push(CircuitEvent::Home { who, time_s: at_s });
         }
     }
@@ -309,7 +317,7 @@ mod tests {
 
     #[test]
     fn counts_down_and_goes() {
-        let mut race = CircuitRace::new(LENGTH, 3, 2);
+        let mut race = CircuitRace::new(LENGTH, 3, 2, 0);
         let mut cars = [Car::new(6.0, 40.0), Car::new(12.0, 40.0)];
         let mut news = Vec::new();
         while !race.is_running() {
@@ -328,7 +336,7 @@ mod tests {
 
     #[test]
     fn the_grid_is_the_first_order() {
-        let mut race = CircuitRace::new(LENGTH, 1, 3);
+        let mut race = CircuitRace::new(LENGTH, 1, 3, 0);
         let mut cars = [Car::new(12.0, 0.0), Car::new(6.0, 0.0), Car::new(18.0, 0.0)];
         step(&mut race, &mut cars);
         assert_eq!(race.order(), [1, 0, 2]);
@@ -337,7 +345,7 @@ mod tests {
 
     #[test]
     fn the_faster_wins_with_the_right_time() {
-        let mut race = CircuitRace::new(LENGTH, 2, 2);
+        let mut race = CircuitRace::new(LENGTH, 2, 2, 0);
         let mut cars = [Car::new(10.0, 40.0), Car::new(20.0, 44.0)];
         let news = until_over(&mut race, &mut cars);
         let laps = news
@@ -358,7 +366,7 @@ mod tests {
 
     #[test]
     fn a_short_cut_does_not_count() {
-        let mut race = CircuitRace::new(LENGTH, 1, 2);
+        let mut race = CircuitRace::new(LENGTH, 1, 2, 0);
         let mut cars = [Car::new(6.0, 40.0), Car::new(12.0, 40.0)];
         while race.clock_s() < 5.0 {
             step(&mut race, &mut cars);
@@ -382,7 +390,7 @@ mod tests {
 
     #[test]
     fn going_round_the_wrong_way_is_noticed() {
-        let mut race = CircuitRace::new(LENGTH, 1, 1);
+        let mut race = CircuitRace::new(LENGTH, 1, 1, 0);
         let mut cars = [Car::new(6.0, 40.0)];
         while race.clock_s() < 6.0 {
             step(&mut race, &mut cars);
@@ -397,7 +405,7 @@ mod tests {
 
     #[test]
     fn being_put_back_on_the_track_goes_on_from_there() {
-        let mut race = CircuitRace::new(LENGTH, 1, 1);
+        let mut race = CircuitRace::new(LENGTH, 1, 1, 0);
         let mut cars = [Car::new(6.0, 40.0)];
         while race.clock_s() < 9.0 {
             step(&mut race, &mut cars);
@@ -409,7 +417,7 @@ mod tests {
 
     #[test]
     fn who_never_arrives_does_not_hold_the_others() {
-        let mut race = CircuitRace::new(LENGTH, 1, 3);
+        let mut race = CircuitRace::new(LENGTH, 1, 3, 0);
         let mut cars = [
             Car::new(6.0, 0.0),
             Car::new(12.0, 50.0),
@@ -418,5 +426,20 @@ mod tests {
         until_over(&mut race, &mut cars);
         assert_eq!(race.order(), [1, 2, 0]);
         assert!(at(&race, 0).home_s.is_none());
+    }
+
+    #[test]
+    fn waits_for_the_people_and_not_for_the_rivals() {
+        let mut race = CircuitRace::new(LENGTH, 2, 1, 2);
+        // One rival is home long before, and the other never gets there.
+        let mut cars = [
+            Car::new(18.0, 20.0),
+            Car::new(12.0, 50.0),
+            Car::new(6.0, 1.0),
+        ];
+        until_over(&mut race, &mut cars);
+        assert_eq!(race.order(), [1, 0, 2]);
+        assert!(at(&race, 0).home_s.is_some_and(|t| t > 100.0));
+        assert!(at(&race, 2).home_s.is_none());
     }
 }
