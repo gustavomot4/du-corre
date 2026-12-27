@@ -282,6 +282,8 @@ A área fica no lugar e no tamanho reais, sem encolher. Na divisa, os dois lados
 | `paulista` | x de −6 a 9, z de −11 a 5, com os vazios de [plan.rs](../tools/osm-import/src/plan.rs), e mais o bloco (5, 6), dos viadutos do Paraíso | |
 | `ibirapuera` | z de 6 a 16, x de −6 a 4 no norte e de −3 a 1 no sul | `paulista`, em z = 1536 m e x = 1280 m |
 
+O autódromo tem as suas em [interlagos.md](interlagos.md).
+
 A Marginal Pinheiros, a Faria Lima e a Berrini têm notas próprias, com as divisas, as medidas e as fontes: [marginal-pinheiros.md](marginal-pinheiros.md).
 
 ## Nomes

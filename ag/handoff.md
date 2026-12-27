@@ -23,6 +23,12 @@
 
 ## Última sessão
 
+- **Claude · Autódromo de Interlagos, 27/12.** Pista, boxes, arquibancadas, sinalização e áreas de escape em medidas reais (D-143). Publicado na `main`. **Recompile a ponte.** Ainda não aparece no jogo do dono: a área da cidade em volta não está pronta, e as corridas vêm depois do mapa.
+  - **Ver:** `osm-import autodrome` e a cena `tracks/interlagos.tscn`. Fontes, medidas e limites em [interlagos.md](../docs/interlagos.md).
+  - **Referências (D-042):** código próprio. Dados do OpenStreetMap, da TUM e do TracingInsights.
+  - **Testes:** Rust, `gdformat`, `gdlint` e `tests/interlagos.gd`, que dá uma volta com o piloto automático, em Linux sem janela.
+  - **Limites:** quadros por segundo no computador do dono não medidos.
+  - **Próximo passo:** a cidade em volta e o caminho pela Marginal.
 - **Claude · Luz da tarde, 27/12.** Terceira etapa dos gráficos (D-143). Publicado na `main`. Só arquivos do Godot: não precisa recompilar nem gerar o mapa por causa dela.
   - **O que mudou:** tabelas novas por altura do sol em [daylight.gd](../game/godot/world/daylight.gd) (densidade, alcance e direção da névoa, cor do ar de longe), nuvens em [sky.gdshader](../game/godot/world/sky.gdshader) e `mist_cells` por nível em [graphics.gd](../game/godot/shared/graphics/graphics.gd).
   - **Referências (D-042):** código próprio. Nada copiado.
