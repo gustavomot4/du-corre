@@ -1,6 +1,7 @@
 // Medidas da Folga Saideira para as peças da oficina (ver HATCH em hatch-v3/kit.cjs).
 const { lerp } = require("../hatch-v3/shapes.cjs")
-const { car, BED, TOP } = require("./saideira.cjs")
+const { car, belt, back, stern, BED, TOP } = require("./saideira.cjs")
+const { wall, cover, sidestep } = require("./proprias.cjs")
 
 const { front, rear } = car.wheels
 const metal = ["pintura", "plastico", "preto"]
@@ -15,4 +16,9 @@ module.exports = {
   hood: [[0, -1.850], [.44, -1.842], [.505, -1.81], [.512, -1.50], [.512, -.93], [.49, -.905], [.25, -.925], [0, -.930]],
   tall: { dz: .730, dy: -.20, wide: .98, top: gate },
   roof: { dz: -.17, dy: 0, wide: .95 }, rack: { dz: -.225, dy: 0, wide: .95, long: .56 },
+  own: {
+    trunk_wall: out => wall(out, { floor: BED.floor + .006, inner: BED.deep - .025, half: .655, front: .790, step: .735, back: 1.250, top: 1.600 }),
+    trunk_cover: out => cover(out, { half: BED.half - .004, front: BED.front + .010, back: x => back(TOP) - stern(x) - .020, edge: z => belt(z) + .012 }),
+    skirts_step: out => sidestep(out, { x: .872, y: .238, from: front.z + .44, to: rear.z - .47, inside: .745, under: .225 }),
+  },
 }

@@ -37,6 +37,7 @@ Cada carro grava três malhas em `generated/lab/`: `<carro>-road.glb` por fora, 
 | `<carro>.cjs` | O carro por fora |
 | `<carro>-cabin.cjs` | O interior dele |
 | `<carro>-kit.cjs` | As medidas para as [peças da oficina](../hatch-v3/kit.cjs) |
+| `proprias.cjs` | Peças que só um carro tem: paredão de som, capota marítima e estribo. O kit do carro escolhe em `own` (D-124) |
 | `encaixe.cjs` | A régua: mede se as peças da oficina estão presas em cada carro e sai com erro se alguma voar (D-117) |
 | `pranchas.gd` | Fotografa as peças em cada carro, no Godot |
 

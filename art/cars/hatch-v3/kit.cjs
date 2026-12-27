@@ -12,7 +12,7 @@ const {
 
 const MATERIALS = {
   pintura: "#a3141c", preto: "#141517", carbono: "#1b1c1f", tela: "#08090a", cromado: "#d9dcdf", friso: "#d9dcdf",
-  aluminio: "#aeb4ba", lampada: "#f4f6f8", refletor: "#8d1118",
+  aluminio: "#aeb4ba", lampada: "#f4f6f8", refletor: "#8d1118", cone: "#2f3138", led: "#5b8cff", lona: "#17181b",
 }
 // Rodas em ±1,245 m, com a borda da caixa a este raio. No alto, a pista levanta
 // a chapa em até 32 mm (bodyPoint em road.cjs).
@@ -971,9 +971,12 @@ function build(parts, fit = HATCH) {
     bonnet: bonnetOf(fixed, fit, cover) ?? flat,
   }
   const list = [], groups = []
-  for (const [slot, styles] of Object.entries(SLOTS)) for (const [style, fill] of Object.entries(styles)) {
+  const common = Object.entries(SLOTS).flatMap(([slot, styles]) => Object.entries(styles).map(([style, fill]) => [slot, style, fill]))
+  // As que só este carro tem, já com o nome `<vaga>_<estilo>`.
+  const own = Object.entries(fit.own ?? {}).map(([name, fill]) => [...name.split("_"), fill])
+  for (const [slot, style, fill] of [...common, ...own]) {
     const out = Object.fromEntries(Object.keys(MATERIALS).map(k => [k, new Soup()])), children = [], name = `${slot}_${style}`
-    if (PERCH[style] || slot === "roof") {
+    if (common.some(c => c[2] === fill) && (PERCH[style] || slot === "roof")) {
       const { dz, dy, wide, long = 1, top = above } = fit[PERCH[style]] ?? fit.roof
       const place = (x, z) => [x * wide, z * long + dz]
       fill(apart(out, ([x, y, z]) => [x * wide, y + dy, place(x, z)[1]]), { fit, top: (x, z) => top(...place(x, z)) - dy })
@@ -1018,7 +1021,7 @@ function room(fixed, list) {
     }
     return [style, { low, back }]
   }))
-  const skirts = Object.fromEntries(["", ...Object.keys(SKIRTS)].map(style => {
+  const skirts = Object.fromEntries(["", ...new Set(list.filter(p => p.name.startsWith("skirts_")).map(p => p.name.split("_")[1]))].map(style => {
     const sheet = of("skirts", style)
     return [style, range(ROOM.rows, i => round(Math.max(...span(6, ...ROOM.along).map(z => sheet.hit([3, ROOM.low + i * ROOM.rise, z], [-1, 0, 0])?.[0] ?? 0))))]
   }))

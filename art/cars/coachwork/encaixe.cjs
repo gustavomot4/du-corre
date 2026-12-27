@@ -25,7 +25,7 @@ const GLASS = /^(vidro|lens)/, INNER = /^(preto|caixaRoda|cacamba|vidro|lens|far
 // O que sai do carro quando a peça entra (car_model.gd).
 const GONE = { wing: /_Wing/, front: /_(Guard|Fog|Plate)/ }
 // Peças em pé, presas só pelos pés: para elas vale `solto`.
-const STANDING = /^(front_bullbar|wing_(hatch|gt|clothesline)|roof_|hood_blower)/
+const STANDING = /^(front_bullbar|skirts_step|trunk_|wing_(hatch|gt|clothesline)|roof_|hood_blower)/
 
 /* ---------- arquivos ---------- */
 function read(file) {
