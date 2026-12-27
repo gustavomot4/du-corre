@@ -16,7 +16,7 @@ Opening typed_opening(int typology, int variant, int column, int level, int last
 		o.high.x = middle + 0.62;
 		if (ground && column == 0) {
 			o = Opening(vec2(middle - 0.46, 0.0), vec2(middle + 0.46, 2.15), 0.14, DOOR, 0.0);
-		} else if (ground && bay > 2.6 && luck < 0.45) {
+		} else if (ground && column == 1 && bay > 2.6 && variant % 3 != 0) {
 			o = Opening(vec2(0.25, 0.0), vec2(bay - 0.25, 2.3), 0.12, GARAGE, 0.0);
 		}
 	} else if (typology == T_ROW) {
