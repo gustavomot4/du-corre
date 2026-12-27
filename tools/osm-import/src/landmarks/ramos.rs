@@ -334,7 +334,7 @@ impl Model<'_> {
     }
 
     /// Where a point of the map is in this frame.
-    fn local(&self, p: P2) -> P2 {
+    pub(super) fn local(&self, p: P2) -> P2 {
         let d = sub(p, self.f.corner);
         [dot(d, self.f.x), dot(d, self.f.z)]
     }

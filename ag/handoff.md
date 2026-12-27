@@ -30,6 +30,9 @@
 
 ## Última sessão
 
+- **Claude · Praça da Sé e Marco Zero, 30/12.** A praça inteira, com o piso, os jardins, as palmeiras, as estátuas e quatorze vizinhos (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
+  - **O que mudou:** medidas, fontes e o que ficou de fora estão em [mapa.md](../docs/mapa.md#prédios-históricos-do-centro).
+  - **Próximo passo:** Pátio do Colégio, depois o quarteirão do Copan.
 - **Claude · Reflexo da rua, 30/12.** Última etapa dos gráficos (D-149). Publicado na `main`. Só arquivos do Godot. **Vem desligado: AJUSTES > IMAGEM > REFLEXO DA RUA.**
   - **Onde está:** [street_mirror.gd](../game/godot/world/street_mirror.gd), sobre o [floor_mirror.gd](../game/godot/shared/graphics/floor_mirror.gd) da garagem, e o fim do [ground.gdshader](../game/godot/world/ground.gdshader).
   - **Referências (D-042):** código próprio. Nada copiado.

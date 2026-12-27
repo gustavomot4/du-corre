@@ -34,6 +34,7 @@ mod poly;
 mod preview;
 mod props;
 mod sculpt;
+mod se_square;
 mod seam;
 #[cfg(test)]
 mod shop_tests;

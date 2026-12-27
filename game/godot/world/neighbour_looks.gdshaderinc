@@ -35,7 +35,21 @@ Neighbour neighbour_of(int which) {
 		Neighbour(PANES, 5.2, 5.2, 3.6, 3.05, vec4(0.70, 0.95, 2.75, 0.10), 1.0, vec3(0.050, 0.062, 0.080)),
 		Neighbour(CLASSIC, 6.2, 6.2, 6.4, 3.45, vec4(0.56, 0.75, 2.55, 0.24), 2.0, vec3(0.0)),
 		Neighbour(PANES, 6.4, 6.4, 2.6, 3.50, vec4(0.66, 0.90, 3.00, 0.16), 1.0, vec3(0.075, 0.120, 0.118)),
-		Neighbour(PANES, 6.4, 6.4, 0.8, 3.50, vec4(0.66, 0.90, 3.00, 0.16), 1.0, vec3(0.075, 0.120, 0.118))
+		Neighbour(PANES, 6.4, 6.4, 0.8, 3.50, vec4(0.66, 0.90, 3.00, 0.16), 1.0, vec3(0.075, 0.120, 0.118)),
+		Neighbour(CLASSIC, 6.4, 6.4, 1.0, 3.05, vec4(0.60, 0.70, 2.35, 0.24), 1.0, vec3(0.0)),
+		Neighbour(CLASSIC, 7.2, 7.2, 5.8, 4.10, vec4(0.68, 0.70, 3.05, 0.30), 2.0, vec3(0.0)),
+		Neighbour(CLASSIC, 5.6, 5.6, 1.2, 3.40, vec4(0.72, 0.85, 2.50, 0.22), 1.0, vec3(0.0)),
+		Neighbour(CLASSIC, 5.8, 5.8, 1.0, 3.35, vec4(0.70, 0.85, 2.45, 0.22), 1.0, vec3(0.0)),
+		Neighbour(CLASSIC, 4.9, 4.9, 1.4, 3.30, vec4(0.62, 0.45, 2.60, 0.24), 1.0, vec3(0.0)),
+		Neighbour(STREAMLINED, 5.1, 5.1, 1.0, 3.40, vec4(1.15, 1.00, 2.55, 0.22), 1.0, vec3(0.0)),
+		Neighbour(STREAMLINED, 5.3, 5.3, 1.0, 3.30, vec4(1.10, 1.05, 2.45, 0.24), 1.0, vec3(0.0)),
+		Neighbour(LATTICE_WALL, 9.0, 9.0, 1.8, 3.80, vec4(1.35, 0.85, 3.05, 0.42), 1.0, vec3(0.0)),
+		Neighbour(CLASSIC, 8.1, 8.1, 2.2, 3.20, vec4(0.56, 0.70, 2.45, 0.26), 1.0, vec3(0.0)),
+		Neighbour(CLASSIC, 8.1, 8.1, 0.6, 3.20, vec4(0.50, 0.70, 2.45, 0.26), 1.0, vec3(0.0)),
+		Neighbour(CLASSIC, 7.6, 19.6, 3.2, 4.10, vec4(0.85, 0.75, 3.20, 0.32), 1.0, vec3(0.0)),
+		Neighbour(CLASSIC, 5.0, 5.0, 1.2, 3.30, vec4(0.66, 0.75, 2.45, 0.22), 1.0, vec3(0.0)),
+		Neighbour(STREAMLINED, 5.2, 5.2, 0.9, 3.35, vec4(1.15, 1.00, 2.50, 0.26), 1.0, vec3(0.0)),
+		Neighbour(CLASSIC, 4.9, 4.9, 1.0, 3.55, vec4(0.95, 0.80, 2.55, 0.22), 1.0, vec3(0.0))
 	};
 	return ALL[clamp(which - FIRST_NEIGHBOUR, 0, NEIGHBOURS - 1)];
 }
@@ -76,6 +90,14 @@ Wall neighbour_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outs
 	vec2 low = vec2(middle - half_wide, n.window.y);
 	vec2 high = vec2(middle + half_wide, n.window.z);
 	float round_head = 0.0;
+	if (foot && n.foot > 8.5) {
+		// The bank stands on polished black.
+		w.tone = vec3(0.022, 0.022, 0.023);
+		w.shine = 0.22;
+	} else if (n.order > 19.5 && m.y < n.foot * 0.55) {
+		// And justice on rose granite.
+		w.tone = vec3(0.300, 0.185, 0.142) * stain;
+	}
 	vec3 stone = w.tone;
 
 	if (foot && !front) {

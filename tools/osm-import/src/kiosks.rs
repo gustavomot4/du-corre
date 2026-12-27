@@ -16,6 +16,7 @@ use crate::osm::{Osm, Tags};
 use crate::paving::CycleLanes;
 use crate::poly;
 use crate::props::{in_crossing, stations};
+use crate::se_square;
 use crate::streets::{Edge, Network};
 use crate::terrain::Terrain;
 
@@ -165,6 +166,7 @@ impl Ground<'_> {
                 .all(|away| {
                     let q = at(k * a, *away);
                     self.on_pavement(q)
+                        && !se_square::is_esplanade(q)
                         && !self.houses.blocked(q, 0.5)
                         && !self.decks.covers(q, 1.0)
                         && self.lanes.distance(q) > 2.0

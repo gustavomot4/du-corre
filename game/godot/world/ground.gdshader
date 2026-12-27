@@ -367,6 +367,8 @@ vec2 p_fan(vec2 p) {
 	return vec2(asin(clamp(q.x, -1.0, 1.0)) / 0.10 + column * 17.0 + 0.5 * mod(floor(rise / 0.10), 2.0), rise / 0.10);
 }
 
+#include "res://world/se_floor.gdshaderinc"
+
 // The pavement somebody chose for a stretch. rgb = colour, a = shine; its joints and
 // the edges of its pieces go into `height`, m.
 vec4 paving_of(int style, vec2 st, vec2 world, float luck, float pixel, inout float height) {
@@ -578,7 +580,7 @@ void fragment() {
 			look = park_path(p, pixel, relief.height);
 		} else if (paved >= 8) {
 			// Chosen for this square: old_town.rs.
-			look = paving_of(paved - 8, p, p, 0.3, pixel, relief.height);
+			look = paved == 16 ? se_square(p, pixel, relief.height) : paving_of(paved - 8, p, p, 0.3, pixel, relief.height);
 			stone = GRAIN_GRANITE;
 		} else if (!known || paved == 3 || clear_m < 0.05) {
 			// Corners, refuges and squares belong to the city hall: slabs laid along

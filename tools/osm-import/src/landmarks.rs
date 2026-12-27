@@ -19,8 +19,10 @@ mod niemeyer;
 mod obelisco;
 mod park;
 mod ramos;
+mod se;
 mod theatre;
 mod walls;
+mod zero_mark;
 
 use dc_world::{Shops, Surface};
 
@@ -105,9 +107,27 @@ pub enum Landmark {
     Gloria = 71,
     Commerce = 72,
     CommerceFoot = 73,
+    /// The same round Praça da Sé.
+    OchreHouse = 74,
+    PalaceteSaoPaulo = 75,
+    FeijoCorner = 76,
+    CathedralCorner = 77,
+    Gazeau = 78,
+    Henriqueta = 79,
+    EastCorner = 80,
+    Caixa = 81,
+    Rolim = 82,
+    RolimTower = 83,
+    Justice = 84,
+    SaoFrederico = 85,
+    HotelCurve = 86,
+    Bahia = 87,
     /// Monuments of the centre, from 96 on: the garden of Praça Ramos de Azevedo, in
     /// `ramos.rs`.
     RamosGarden = 96,
+    /// Praça da Sé, in `se.rs`.
+    ZeroMark = 97,
+    SeSquare = 98,
 }
 
 const PLACES: [(i64, Landmark); 36] = [
@@ -289,6 +309,8 @@ impl Landmark {
                 | Self::OldMansion
                 | Self::RoseHouse
                 | Self::RamosGarden
+                | Self::ZeroMark
+                | Self::SeSquare
                 | Self::Bandeiras
                 | Self::Obelisco
                 | Self::Marquise
@@ -1453,6 +1475,11 @@ pub fn dress(
         | Landmark::FinnedTower
         | Landmark::Museum => {}
         Landmark::RamosGarden => m.ramos_garden(terrain),
+        Landmark::ZeroMark => m.zero_mark(terrain),
+        Landmark::SeSquare => m.se_square(terrain),
+        Landmark::PalaceteSaoPaulo => m.palacete_tower(body),
+        Landmark::RolimTower => m.rolim_lantern(body),
+        Landmark::Justice => m.palace_of_justice(body),
         _ => {}
     }
     // Cornices, the marquise of the podium and the balustrades of the mansions.
@@ -1481,7 +1508,7 @@ pub fn dress(
         for (at, tall, out) in ledges {
             let low = at + if *at < 0.0 { top } else { body.street };
             // From afar only what cuts the sky or a long shadow.
-            if near || *out > 0.6 {
+            if near || *out > 0.8 {
                 shelf(*out, [low, low + tall]).emit(m.block, Surface::Trim, faces, color);
             }
         }

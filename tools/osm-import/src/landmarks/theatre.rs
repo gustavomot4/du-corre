@@ -207,7 +207,7 @@ impl Model<'_> {
     }
 
     /// Letters cut in the stone, `tall` metres high, round `u`.
-    fn carved(&mut self, p: Place, text: &str, u: f64, y: f64, tall: f64) {
+    pub(super) fn carved(&mut self, p: Place, text: &str, u: f64, y: f64, tall: f64) {
         if !self.near {
             return;
         }
@@ -500,7 +500,7 @@ impl Model<'_> {
     }
 
     /// Granite with a carved capital, on a square foot.
-    fn granite(&mut self, c: P2, r: f64, y: P2) {
+    pub(super) fn granite(&mut self, c: P2, r: f64, y: P2) {
         if !self.near && r < 0.4 {
             return;
         }
@@ -1919,6 +1919,21 @@ pub(super) fn glyph(c: char) -> (f64, Vec<[P2; 2]>) {
                 &[[0.0, 0.52], [0.42, 0.52]],
             ]),
         ),
+        'G' => (
+            0.76,
+            line(&[
+                [0.74, 0.84],
+                [0.5, 1.0],
+                [0.24, 0.96],
+                [0.02, 0.66],
+                [0.02, 0.34],
+                [0.24, 0.04],
+                [0.5, 0.0],
+                [0.76, 0.14],
+                [0.76, 0.46],
+                [0.46, 0.46],
+            ]),
+        ),
         'H' => (
             0.7,
             join(&[
@@ -1928,6 +1943,16 @@ pub(super) fn glyph(c: char) -> (f64, Vec<[P2; 2]>) {
             ]),
         ),
         'I' => (0.0, line(&[[0.0, 0.0], [0.0, 1.0]])),
+        'J' => (
+            0.46,
+            line(&[
+                [0.46, 1.0],
+                [0.46, 0.2],
+                [0.3, 0.0],
+                [0.12, 0.0],
+                [0.0, 0.14],
+            ]),
+        ),
         'L' => (0.5, line(&[[0.0, 1.0], [0.0, 0.0], [0.5, 0.0]])),
         'M' => (
             0.9,

@@ -18,7 +18,7 @@ pub(super) struct Neighbour {
     pub(super) ledges: &'static [Ledge],
 }
 
-pub(super) const NEIGHBOURS: [Neighbour; 10] = [
+pub(super) const NEIGHBOURS: [Neighbour; 24] = [
     // Edifício Alexandre Mackenzie, of the Light, 1929.
     Neighbour {
         id: 421_318_705,
@@ -111,6 +111,132 @@ pub(super) const NEIGHBOURS: [Neighbour; 10] = [
         height: None,
         bay: 1.65,
         ledges: &[(5.8, 0.7, 0.6), (-0.4, 0.4, 0.25)],
+    },
+    // The ochre one on the west side of Praça da Sé, on arches.
+    Neighbour {
+        id: -6_321_609,
+        landmark: Landmark::OchreHouse,
+        height: None,
+        bay: 3.1,
+        ledges: &[(6.00, 0.50, 0.45), (24.00, 0.40, 0.35), (-0.60, 0.60, 0.70)],
+    },
+    // Palacete São Paulo, 1924, with the dome on its corner.
+    Neighbour {
+        id: 425_456_189,
+        landmark: Landmark::PalaceteSaoPaulo,
+        height: None,
+        bay: 5.2,
+        ledges: &[(6.80, 0.50, 0.50), (-6.20, 0.80, 0.95), (-0.40, 0.40, 0.30)],
+    },
+    // Both corners of Senador Feijó.
+    Neighbour {
+        id: 425_456_039,
+        landmark: Landmark::FeijoCorner,
+        height: None,
+        bay: 3.3,
+        ledges: &[(5.30, 0.40, 0.30), (-0.80, 0.60, 0.50)],
+    },
+    Neighbour {
+        id: 425_456_356,
+        landmark: Landmark::CathedralCorner,
+        height: None,
+        bay: 3.0,
+        ledges: &[(5.50, 0.40, 0.30), (-0.60, 0.50, 0.35)],
+    },
+    // Edifício Augusto Gazeau, with balconies round the corner.
+    Neighbour {
+        id: 425_456_027,
+        landmark: Landmark::Gazeau,
+        height: None,
+        bay: 3.0,
+        ledges: &[
+            (4.60, 0.40, 0.60),
+            (8.20, 0.25, 0.70),
+            (11.50, 0.25, 0.70),
+            (-1.00, 0.40, 0.70),
+        ],
+    },
+    // Edifício Henriqueta Bueno.
+    Neighbour {
+        id: 425_456_433,
+        landmark: Landmark::Henriqueta,
+        height: None,
+        bay: 3.4,
+        ledges: &[(4.80, 0.40, 0.30), (-0.50, 0.50, 0.30)],
+    },
+    // The grey one on the corner of Filipe de Oliveira.
+    Neighbour {
+        id: 425_459_306,
+        landmark: Landmark::EastCorner,
+        height: None,
+        bay: 3.3,
+        ledges: &[(5.00, 0.40, 0.40), (-0.60, 0.60, 0.40)],
+    },
+    // The bank of 1939, light over a foot of black granite.
+    Neighbour {
+        id: -6_325_652,
+        landmark: Landmark::Caixa,
+        height: None,
+        bay: 3.7,
+        ledges: &[(8.60, 0.50, 0.25), (-1.20, 0.50, 0.50)],
+    },
+    // Edifício Rolim, 1928: balconies one over the other, and its tower.
+    Neighbour {
+        id: 1_463_640_973,
+        landmark: Landmark::Rolim,
+        height: None,
+        bay: 2.7,
+        ledges: &[
+            (7.60, 0.50, 0.80),
+            (11.20, 0.30, 0.65),
+            (14.40, 0.30, 0.65),
+            (17.60, 0.30, 0.65),
+            (20.80, 0.30, 0.65),
+            (24.00, 0.30, 0.65),
+            (27.20, 0.30, 0.65),
+            (30.40, 0.30, 0.65),
+            (33.60, 0.30, 0.65),
+            (-2.00, 0.50, 0.90),
+        ],
+    },
+    Neighbour {
+        id: 1_323_616_031,
+        landmark: Landmark::RolimTower,
+        height: None,
+        bay: 2.2,
+        ledges: &[(-1.00, 0.40, 0.30)],
+    },
+    // Palácio da Justiça, 1933.
+    Neighbour {
+        id: -6_321_638,
+        landmark: Landmark::Justice,
+        height: None,
+        bay: 4.9,
+        ledges: &[(7.00, 0.60, 0.35), (19.60, 0.80, 0.60), (-0.80, 0.80, 1.20)],
+    },
+    // Edifício São Frederico.
+    Neighbour {
+        id: 425_456_224,
+        landmark: Landmark::SaoFrederico,
+        height: None,
+        bay: 3.2,
+        ledges: &[(4.70, 0.40, 0.35), (-0.70, 0.60, 0.60)],
+    },
+    // The curved one at the far end of the square.
+    Neighbour {
+        id: -6_325_666,
+        landmark: Landmark::HotelCurve,
+        height: None,
+        bay: 3.4,
+        ledges: &[(4.80, 0.40, 0.50), (-0.50, 0.40, 0.25)],
+    },
+    // Edifício Bahia, between it and the cathedral.
+    Neighbour {
+        id: 425_456_151,
+        landmark: Landmark::Bahia,
+        height: None,
+        bay: 3.2,
+        ledges: &[(4.7, 0.4, 0.4), (-0.7, 0.4, 0.4)],
     },
 ];
 

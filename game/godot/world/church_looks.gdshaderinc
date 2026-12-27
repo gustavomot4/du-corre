@@ -37,6 +37,11 @@ const int FINISH_FIGURE = 12;
 const int FINISH_ROUGH = 13;
 const int FINISH_MARBLE = 14;
 const int FINISH_GREY = 15;
+const int FINISH_RIBBED = 16;
+const int FINISH_STEEL = 17;
+const int FINISH_TRAVERTINE = 18;
+const int FINISH_SLATE = 19;
+const int FINISH_BRASS = 20;
 /// Statues and fountains, from here on.
 const int FIRST_MONUMENT = 96;
 
@@ -240,11 +245,37 @@ vec3 theatre_skin(int finish, vec2 m, vec3 at, float up, float stain, float pixe
 		shine = 0.42;
 		return vec3(0.640, 0.625, 0.590) * (0.90 + 0.14 * noise(at.xz * 3.0 + at.y * 2.0));
 	}
-	if (finish == FINISH_GREY) {
+	if (finish == FINISH_BRASS) {
+		// Bronze that hands keep clean.
+		shine = 0.46;
+		return mix(vec3(0.165, 0.112, 0.055), vec3(0.225, 0.158, 0.082), noise(at.xz * 6.0 + at.y));
+	}
+	if (finish == FINISH_GREY || finish == FINISH_SLATE) {
 		shine = 0.62;
-		float fine = mix(0.5, hash(floor(m * 70.0)), 1.0 - smoothstep(0.004, 0.02, pixel));
+		float fine = mix(0.5, hash(floor(m * (finish == FINISH_SLATE ? 230.0 : 70.0))), 1.0 - smoothstep(0.004, 0.02, pixel));
 		vec3 grey = vec3(0.330, 0.292, 0.262) * (0.80 + 0.40 * fine) * (0.86 + 0.26 * noise(m * vec2(1.1, 2.3)));
-		return grey * mix(stain, 1.0, 0.3);
+		return grey * mix(stain, 1.0, 0.3) * (finish == FINISH_SLATE ? vec3(0.27, 0.305, 0.35) : vec3(1.0));
+	}
+	if (finish == FINISH_RIBBED) {
+		// Concrete cast against ribs, broken along their edges, and flat on top.
+		float wall = up > 0.5 ? 0.0 : 1.0;
+		float rib = abs(fract(m.x / 0.085) - 0.5) * 2.0;
+		float seen = near * (1.0 - smoothstep(0.02, 0.06, pixel));
+		float deep = wall * mix(0.5, smoothstep(0.25, 0.60, rib + 0.35 * (noise(m * vec2(14.0, 30.0)) - 0.5)), seen);
+		sunk = 0.03 * deep;
+		vec3 grey = mix(vec3(0.225, 0.205, 0.170), vec3(0.315, 0.295, 0.250), noise(m * vec2(0.8, 2.4)));
+		return grey * (1.0 - 0.52 * deep) * mix(stain, 1.0, 0.2);
+	}
+	if (finish == FINISH_STEEL) {
+		shine = 0.24;
+		return vec3(0.360, 0.355, 0.340) * (0.88 + 0.18 * noise(m * vec2(40.0, 1.2)));
+	}
+	if (finish == FINISH_TRAVERTINE) {
+		// Marble the colour of sand, in waves, dark where hands and rain ran.
+		shine = 0.48;
+		float wave = noise(vec2(at.y * 9.0 + 1.6 * noise(at.xz * 4.0 + at.y * 2.0), at.x * 0.8 + at.z * 0.6));
+		vec3 pale = mix(vec3(0.275, 0.205, 0.140), vec3(0.385, 0.325, 0.250), wave);
+		return pale * (0.86 + 0.2 * noise(at.xz * 11.0 + at.y * 5.0));
 	}
 	if (finish == FINISH_GRANITE) {
 		shine = 0.30;

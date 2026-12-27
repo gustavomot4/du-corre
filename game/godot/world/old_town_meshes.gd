@@ -27,7 +27,7 @@ func _init(glass: Material, leaves: Material) -> void:
 	_iron.metallic = 0.35
 	_iron.roughness = 0.42
 	# Smooth and grey, with the rings of the leaves that fell.
-	_trunk.albedo_color = Color(0.36, 0.345, 0.315)
+	_trunk.albedo_color = Color(0.262, 0.245, 0.215)
 	_trunk.roughness = 0.92
 	_shaft.albedo_color = Color(0.105, 0.20, 0.052)
 	_shaft.roughness = 0.5
@@ -175,7 +175,7 @@ func _palm(id: int) -> Mesh:
 		var angle := i * 2.4 + rng.randf() * 0.3
 		var lift := lerpf(1.2, 0.05, age)
 		var way := Vector3(cos(angle) * cos(lift), sin(lift), sin(angle) * cos(lift))
-		var size := Vector2(1.25, lerpf(2.4, 3.6, minf(age * 1.6, 1.0)))
+		var size := Vector2(1.55, lerpf(3.0, 4.7, minf(age * 1.6, 1.0)))
 		var shade := lerpf(1.1, 0.68, age) * rng.randf_range(0.9, 1.1)
 		var from := head + Vector3(0, 1.62 - 0.25 * age, 0)
 		Foliage.frond(crown, from, way, size, lerpf(0.9, 2.5, age), shade)

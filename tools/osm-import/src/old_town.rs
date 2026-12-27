@@ -8,6 +8,7 @@ use crate::buildings::{Body, Kind};
 use crate::geo::{P2, Region, add, dist, dot, inside, lerp, mul, project, sub, unit};
 use crate::landmarks::Landmark;
 use crate::poly;
+use crate::se_square;
 use crate::terrain::Terrain;
 
 /// A garden with a street above it on one side: Praça Ramos de Azevedo. From the
@@ -27,10 +28,10 @@ const RAMOS_REST: [P2; 6] = [
 pub const RAMOS_FLOOR: f64 = -78.05;
 /// How far the paving of the street goes on over the garden, up to the wall.
 pub const RAMOS_WALK_M: f64 = 4.6;
-/// The ground is cut from here on, a little before the edge of the garden, so that
-/// the bank of the last cell of the terrain stays behind the wall. That cell can
+/// The ground is cut from here on, before the edge of the garden, so that the
+/// bank of the last cell of the terrain stays behind the wall and the steps. That cell can
 /// carry the cut this far back towards the street.
-const CUT_M: f64 = -0.9;
+const CUT_M: f64 = -2.7;
 const CELL_REACH_M: f64 = 5.6;
 /// Where the paving laid over that bank begins.
 pub const RAMOS_PAVED_M: f64 = CUT_M - 0.1 - CELL_REACH_M;
@@ -65,7 +66,8 @@ pub fn sink(terrain: &mut Terrain) {
     for (i, j) in nodes {
         let p = terrain.node(i, j);
         let deep = past_the_wall(p);
-        let on_the_street = (CUT_M..0.1).contains(&deep) && inside(add(p, mul(into, 1.2)), &rings);
+        let on_the_street =
+            (CUT_M..0.1).contains(&deep) && inside(add(p, mul(into, 0.3 - deep)), &rings);
         if !on_the_street && !inside(p, &rings) {
             continue;
         }
@@ -86,12 +88,12 @@ pub fn taken(p: P2) -> bool {
     let long = dist(RAMOS_WALL[0], RAMOS_WALL[1]);
     let paving = (RAMOS_PAVED_M..RAMOS_WALK_M + 2.0).contains(&z);
     let pool = (41.0..85.0).contains(&x) && (0.0..18.5).contains(&z);
-    (-1.0..long + 1.0).contains(&x) && (paving || pool)
+    (-1.0..long + 1.0).contains(&x) && (paving || pool) || se_square::taken(p)
 }
 
 /// Lawns people walk up to: no rail round them.
 pub fn is_open_lawn(p: P2) -> bool {
-    inside(p, &[ramos()])
+    inside(p, &[ramos()]) || se_square::holds(p)
 }
 
 /// The solid heart of each monument, which draws the rest round it.
@@ -110,6 +112,19 @@ pub fn monuments(region: Region, terrain: &Terrain) -> Vec<Body> {
             [street - 1.0, street],
             4.0,
         ));
+    }
+    // The square is drawn from one of its beds, in the lighter of its two blocks.
+    for (landmark, q, r, tall) in [
+        (Landmark::ZeroMark, se_square::ZERO, 0.42, 1.3),
+        (Landmark::SeSquare, [85.0, 133.0], 0.4, 0.5),
+    ] {
+        let at = se_square::on_map(q);
+        if region.holds(at, 0.0) {
+            let c = |a: f64, b: f64| add(at, [a * r, b * r]);
+            let ring = [c(-1.0, -1.0), c(1.0, -1.0), c(1.0, 1.0), c(-1.0, 1.0)];
+            let street = terrain.height(at) + crate::ground::KERB_M;
+            out.push(solid(landmark, &ring, [street - 0.5, street], tall));
+        }
     }
     out
 }
@@ -263,6 +278,7 @@ pub fn planted() -> Vec<Planted> {
     for (k, at) in SHRUBS.into_iter().enumerate() {
         put(PropKind::Bush, at, 1.1 + 0.2 * (k % 3) as f64);
     }
+    out.extend(se_square::planted());
     out
 }
 
@@ -270,6 +286,11 @@ pub fn planted() -> Vec<Planted> {
 /// `ground.gdshader`.
 pub fn pavement(p: P2) -> Option<u8> {
     const FANS: u8 = 8 + 7;
+    /// The square of the cathedral, by `se_floor.gdshaderinc`.
+    const SE: u8 = 8 + 8;
+    if se_square::holds(p) {
+        return Some(SE);
+    }
     inside(p, &[ramos()]).then_some(FANS)
 }
 
@@ -290,7 +311,8 @@ mod tests {
         assert!(!taken([1785.0, -1765.0]) && !taken(middle));
         assert!(taken([1806.0, -1741.0]));
         for thing in planted() {
-            assert!(!taken(thing.at), "{:?}", thing.at);
+            let square = se_square::holds(thing.at);
+            assert!(square || !taken(thing.at), "{:?}", thing.at);
         }
     }
 }
