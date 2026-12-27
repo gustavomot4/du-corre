@@ -192,8 +192,8 @@ function boot(out, { pane }, { from = .02, to = .98, inset = .008, by = .016 } =
 // Teto de vinil: a pele do próprio teto, da borda do para-brisa à coluna de trás,
 // com um friso onde ela acaba.
 function vinyl(out, { canopy, flank }, { low, trim }) {
-  out.vinil.join(canopy(low, .0028))
-  both(s => out.friso.join(tube(span(30, ...trim).map(z => { const y = low(z); return [s * (flank.hit([3, y, z], [-1, 0, 0])[0] + .003), y, z] }), .0055, 8)))
+  out.vinil.join(canopy(low, .007))
+  both(s => out.friso.join(tube(span(30, ...trim).map(z => { const y = low(z); return [s * (flank.hit([3, y, z], [-1, 0, 0])[0] + .006), y, z] }), .0055, 8)))
 }
 
 /* ---------- capô ---------- */
