@@ -20,7 +20,6 @@ const CONTACT_SHADER := preload("res://cars/finish/contact.gdshader")
 # The shader works in metres on a quad of this size.
 const CONTACT_SIZE := Vector2(3.1, 5.2)
 const WHEELS := ["WheelFL", "WheelFR", "WheelRL", "WheelRR"]
-# What another wheel replaces; the tyre and the brake disc stay.
 const FACTORY_PIPE := ^"cromado_Pipe"
 const PLATE_TEXT := "DU CORRE"
 ## Where the plates and the mouth of the pipe are in a file that does not say it, as
@@ -209,6 +208,12 @@ func pieces_of(slot: String) -> Array:
 ## Style of the part in a slot; empty for the original.
 func worn(slot: String) -> String:
 	return _worn.get(slot, "")
+
+
+## Takes a wheel off to show what is behind it: one of WHEELS, or none for an empty name.
+func take_off(wheel: StringName) -> void:
+	if _wheels != null:
+		_wheels.take_off(wheel)
 
 
 ## The lamps of a car nobody drives.

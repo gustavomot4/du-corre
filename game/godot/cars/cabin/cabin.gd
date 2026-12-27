@@ -64,7 +64,12 @@ const CLOTHS := {"ribbed": Look.Kind.RIBBED}
 const UPHOLSTERED: PackedStringArray = ["fabric", "insert"]
 ## What the workshop swaps: the node of the mesh for each slot. The one of a style is
 ## called `<node>_<style>`; a style without its own keeps the original.
-const SWAPS := {"steering": "SteeringWheel", "shifter": "GearLever", "seats": "Seats"}
+const SWAPS := {
+	"steering": "SteeringWheel",
+	"shifter": "GearLever",
+	"seats": "Seats",
+	"brakes": "Handbrake",
+}
 const GAUGES: PackedStringArray = ["tacho", "boost", "trio"]
 ## The nitro on the floor: one node for each part, `Bottle_<style>`.
 const BOTTLE := "Bottle"
@@ -88,7 +93,7 @@ const LEVER_RATE := 11.0
 const FIRST_SEAT := Vector3(-0.36, 1.2, 0.27)
 ## The views that are measured from a part, not from the driver: the seats of each car
 ## stand somewhere else in relation to it.
-const VIEWED_FROM := {"shifter": "GearLever"}
+const VIEWED_FROM := {"shifter": "GearLever", "brakes:hydraulic-handbrake": "Handbrake"}
 
 const RIBBON_M := 0.11
 const RIBBON_DAMPING := 1.7
