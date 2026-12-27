@@ -242,6 +242,8 @@ Cada peça foi conferida em fotos de 2015 a 2025 da Wikimedia Commons, só para 
 
 Anotado em 27/12/2026 por quem fez a Paulista, para a obra do Ibirapuera e das outras áreas.
 
+A Marginal Pinheiros, a Faria Lima e a Berrini têm notas próprias, com as divisas, as medidas e as fontes: [marginal-pinheiros.md](marginal-pinheiros.md).
+
 **De onde vem o mapa.** O `osm-import` lê um ou mais arquivos `.osm` separados por vírgula (`--osm a.osm,b.osm`) e um GeoTIFF do Copernicus. As caixas de cada área estão em [plan.rs](../tools/osm-import/src/plan.rs) e [geo.rs](../tools/osm-import/src/geo.rs). A cópia oficial do OpenStreetMap na AWS (`planet-261221.osm.pbf`) pode ser lida por pedaços, sem baixar os 96 GB: primeiro se acha o bloco do arquivo, depois os nós, os caminhos e as relações. A lista de ids vem da Overture. **A Overture junta prédios repetidos e some com alguns ids:** cinco contornos famosos da Paulista faltaram e foram buscados pelo número. Confira os ids de `landmarks.rs` antes de gerar.
 
 **O arquivo do mapa.** O formato dos blocos está em [block.rs](../game/crates/dc-world/src/block.rs) (versão 8). Tipo novo de objeto muda o que o jogo antigo consegue abrir. A faixa de ônibus é o bit 1 do byte de mão única em `streets.bin`.
