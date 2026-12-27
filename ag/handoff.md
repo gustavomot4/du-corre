@@ -27,6 +27,12 @@
 
 ## Última sessão
 
+- **Claude · Carros do trânsito, 27/12.** O trânsito usa os doze carros do jogo em versão leve (D-144). Na `main`. **Gere os carros de novo e recompile a ponte.** Sem os arquivos `<carro>-street.glb`, o jogo abre com o desenho simples antigo.
+  - **Onde está:** `art/cars/coachwork/street.cjs` e `thin.cjs` (gerador), `game/godot/world/street_cars.gd` e `street_car.gdshader` (desenho), `dc-traffic/src/kinds.rs` (tipos, medidas e frequência). O que os dois shaders dividem está em `traffic_car.gdshaderinc`.
+  - **Referências (D-042):** código próprio. O método é o de Garland e Heckbert (SIGGRAPH 1997), sem código copiado.
+  - **Testes:** Rust, `clippy`, `gdformat`, `gdlint` e os testes do Godot sem janela.
+  - **Limites:** quadros por segundo no computador do dono não medidos. Os amassados foram conferidos só em foto.
+  - **Próximo passo:** os rachadores que andam pela cidade.
 - **Claude · Quarteirão do Theatro Municipal, 27/12.** Jardim da Praça Ramos com a fonte, nove vizinhos, postes antigos e palmeiras (D-137). Feito na nuvem e publicado na `main`. **Recompile a ponte e gere o mapa de novo.** O iniciador do Windows faz os dois sozinho.
   - **O que mudou:** medidas, fontes e o que ficou de fora estão em [mapa.md](../docs/mapa.md#prédios-históricos-do-centro). O chão da praça desceu para o nível de verdade.
   - **Onde está:** [old_town.rs](../tools/osm-import/src/old_town.rs), [neighbours.rs](../tools/osm-import/src/landmarks/neighbours.rs) e [ramos.rs](../tools/osm-import/src/landmarks/ramos.rs).
