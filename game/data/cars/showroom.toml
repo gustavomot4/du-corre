@@ -8,6 +8,17 @@
 #            continua servindo. O varal fica em todos, como piada
 
 [[car]]
+id = "unico"
+brand = "Xodó"
+name = "Único Mil"
+year = 1993
+price = 1900
+starter = true
+paint = "farol"
+without = ["front/race", "rear/diffuser", "flares/box", "hood/blower"]
+about = "Com escada no teto, passa qualquer esportivo na estrada. Sem a escada é só valente, leve e o mais barato da loja."
+
+[[car]]
 id = "seta"
 brand = "Rolê"
 name = "Seta 1.0"

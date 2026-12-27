@@ -334,10 +334,16 @@ mod tests {
 
     #[test]
     fn each_car_is_what_people_remember() {
-        let [seta, charrete, saideira, hatch, gole, topazio] =
-            ["seta", "charrete", "saideira", "hatch", "gole", "topazio"]
-                .map(|car| garage_with(car).figures().unwrap());
-        // The one litre is the slowest, light on its feet.
+        let [unico, seta, charrete, saideira, hatch, gole, topazio] = [
+            "unico", "seta", "charrete", "saideira", "hatch", "gole", "topazio",
+        ]
+        .map(|car| garage_with(car).figures().unwrap());
+        // The cheapest: the slowest of all, and the lightest.
+        assert!((52.0..60.0).contains(&unico.power_cv), "{unico:?}");
+        assert!((11.0..15.0).contains(&unico.sprint_s), "{unico:?}");
+        assert!((140.0..160.0).contains(&unico.top_kmh), "{unico:?}");
+        assert!(unico.mass_kg < seta.mass_kg, "{unico:?}");
+        // The other one litre, light on its feet too.
         assert!((62.0..78.0).contains(&seta.power_cv), "{seta:?}");
         assert!((10.0..14.0).contains(&seta.sprint_s), "{seta:?}");
         assert!((150.0..175.0).contains(&seta.top_kmh), "{seta:?}");
@@ -356,7 +362,7 @@ mod tests {
         assert!((160.0..176.0).contains(&topazio.power_cv), "{topazio:?}");
         assert!((5.5..8.5).contains(&topazio.sprint_s), "{topazio:?}");
         assert!((182.0..206.0).contains(&topazio.top_kmh), "{topazio:?}");
-        let rating = [seta, charrete, saideira, hatch, gole, topazio].map(|f| f.rating());
+        let rating = [unico, seta, charrete, saideira, hatch, gole, topazio].map(|f| f.rating());
         assert!(rating.is_sorted_by(|a, b| a < b), "{rating:?}");
         assert!(seta.mass_kg < hatch.mass_kg, "{seta:?}");
     }
