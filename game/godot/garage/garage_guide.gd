@@ -26,11 +26,23 @@ const GROUPS := {
 			"knobs:engine"
 		]
 	],
-	"wheels": ["RODAS", ["wheels", "tires", "brakes", "suspension", "knobs:wheels"]],
+	"wheels": ["RODAS", ["wheels", "fitment", "tires", "brakes", "suspension", "knobs:wheels"]],
 	"body":
 	[
 		"LATARIA",
-		["front", "rear", "skirts", "flares", "hood", "wing", "roof", "trunk", "film", "knobs:body"]
+		[
+			"front",
+			"rear",
+			"skirts",
+			"flares",
+			"hood",
+			"wing",
+			"roof",
+			"louver",
+			"trunk",
+			"film",
+			"knobs:body"
+		]
 	],
 	"paint":
 	["PINTURA", ["tint:body", "finish", "wrap", "tint:second", "tint:wheels", "tint:calipers"]],
@@ -89,7 +101,9 @@ const SLOTS := {
 	"wing": "AEROFÓLIO",
 	"roof": "TETO",
 	"trunk": "PORTA-MALAS",
+	"louver": "PERSIANA",
 	"wheels": "RODAS",
+	"fitment": "TALA",
 	"headlights": "FARÓIS",
 	"taillights": "LANTERNAS",
 	"film": "PELÍCULA",
@@ -125,7 +139,9 @@ const STOCK_ABOUT := {
 	"wing": "Do jeito que a fábrica deixou.",
 	"roof": "Teto na cor do carro.",
 	"trunk": "Vazio. Cabe compra, prancha e sonho.",
+	"louver": "Vidro de trás livre, sol na nuca.",
 	"wheels": "As que vieram da fábrica. Rodam, e só.",
+	"fitment": "As quatro iguais, pretas e na medida do manual.",
 	"headlights": "Farol de fábrica. Clareia o que dá.",
 	"taillights": "Lanterna de fábrica, vermelha e âmbar.",
 	"film": "Vidro limpo. Todo mundo vê quem tá dirigindo.",
@@ -251,7 +267,9 @@ const SHOTS := {
 	"wing": [Vector3(0, 0.98, 1.5), 31.0, 13.0, 4.0],
 	"roof": [Vector3(0, 1.1, 0.2), 215.0, 26.0, 4.6],
 	"trunk": [Vector3(0, 0.95, 1.0), 28.0, 14.0, 4.8],
+	"louver": [Vector3(0, 1.05, 1.0), 26.0, 20.0, 4.4],
 	"wheels": [Vector3(-0.4, 0.42, -0.7), 244.0, 5.0, 3.6],
+	"fitment": [Vector3(-0.3, 0.45, 0.6), 312.0, 6.0, 4.6],
 	"headlights": [Vector3(0, 0.6, -1.6), 197.0, 5.0, 3.3],
 	"taillights": [Vector3(0, 0.72, 1.7), 16.0, 7.0, 3.3],
 	"film": [Vector3(0, 0.85, 0.2), 246.0, 8.0, 4.8],

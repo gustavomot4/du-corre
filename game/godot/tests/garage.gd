@@ -10,7 +10,8 @@ const CIRCUIT := "res://tracks/circuit.tscn"
 const FILE := "user://garage_test.toml"
 const SaveFile := preload("res://shared/save_file.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
-const PartMeshes := preload("res://cars/part_meshes.gd")
+const ExhaustMeshes := preload("res://cars/exhaust_meshes.gd")
+const WheelMeshes := preload("res://cars/wheel_meshes.gd")
 const CarModel := preload("res://cars/car_model.gd")
 const Models := preload("res://cars/models.gd")
 const KitMeshes := preload("res://cars/kit_meshes.gd")
@@ -77,10 +78,10 @@ func _check_looks() -> void:
 			var style: String = (look["styles"] as Dictionary).get(slot, "")
 			_expect(_is_drawn(slot, style), "%s has no look: '%s'" % [part["id"], style])
 	_check_own_parts()
-	for style: String in PartMeshes.WHEELS:
-		var box := PartMeshes.wheel(style).get_aabb()
+	for style: String in WheelMeshes.WHEELS:
+		var box := WheelMeshes.wheel(style).get_aabb()
 		var reach := maxf(box.end.y, box.end.z)
-		var rim := PartMeshes.BIG_RIM if style in PartMeshes.BIG else PartMeshes.RIM
+		var rim := WheelMeshes.BIG_RIM if style in WheelMeshes.BIG else WheelMeshes.RIM
 		_expect(absf(reach - rim) < 0.013, "wheel %s reaches %.3f m" % [style, reach])
 		_expect(box.end.x < 0.115, "wheel %s sticks out %.3f m" % [style, box.end.x])
 
@@ -105,10 +106,13 @@ func _is_drawn(slot: String, style: String) -> bool:
 	if slot in KitMeshes.SLOTS:
 		return true
 	if slot == "wheels":
-		return PartMeshes.wheel(style) != null
+		return WheelMeshes.wheel(style) != null
+	if slot == "fitment":
+		return true
 	if slot == "exhaust":
 		return (
-			PartMeshes.exhaust(style, Vector3(-0.45, 0.25, 1.8), Vector3(-0.83, 0.15, 0.7)) != null
+			ExhaustMeshes.exhaust(style, Vector3(-0.45, 0.25, 1.8), Vector3(-0.83, 0.15, 0.7))
+			!= null
 		)
 	if slot == "wrap":
 		return Wraps.sheet(style) != null
@@ -139,7 +143,7 @@ func _check_exhausts() -> void:
 		model.free()
 		for bumper: String in ["apron", "sport", "diffuser"]:
 			var points := _points(KitMeshes.pieces(id, "rear", bumper))
-			for style: String in PartMeshes.EXHAUSTS:
+			for style: String in ExhaustMeshes.EXHAUSTS:
 				if style != "side":
 					var room := CarModel.room_of(id)
 					room["rear"] = bumper
@@ -159,8 +163,8 @@ func _check_tips(
 	room: Dictionary,
 	points: PackedVector3Array
 ) -> void:
-	var tip: Array = PartMeshes.TIPS[style]
-	for outlet in PartMeshes.outlets(style, pipe, exit, room):
+	var tip: Array = ExhaustMeshes.TIPS[style]
+	for outlet in ExhaustMeshes.outlets(style, pipe, exit, room):
 		var at: Transform3D = outlet["at"]
 		at.origin += pipe
 		var half := float(tip[1]) * float(outlet["size"])

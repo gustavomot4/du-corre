@@ -61,10 +61,13 @@ const BEAMS: Array[Color] = [
 const HIGH_BEAM := 1.9
 # Painted details share the bodywork material.
 const ALIASES := {"pinturaDet": "pintura"}
+## The wrap that only changes the colour of the stripes the car came with.
+const RECOLOUR := "recolour"
 const RIM_COLOR := Color("c3c7cb")
 
 var _palette: Dictionary[String, Material] = {}
 var _caliper: Color
+var _stripe: Color
 var _surface := {}
 
 
@@ -130,6 +133,10 @@ func wear(look: Dictionary) -> void:
 	var caliper := _palette.get("caliper") as StandardMaterial3D
 	if caliper != null:
 		caliper.albedo_color = tints.get("calipers", _caliper)
+	var stripe := _palette.get("faixa") as StandardMaterial3D
+	if stripe != null:
+		var recoloured: bool = design == RECOLOUR and tints.has("second")
+		stripe.albedo_color = tints["second"] if recoloured else _stripe
 	var rim := _palette.get("aroLiga") as StandardMaterial3D
 	if rim != null and tints.has("wheels"):
 		rim.albedo_color = tints["wheels"]
@@ -209,11 +216,13 @@ func _material(key: String, original: StandardMaterial3D) -> Material:
 			"aluminio",
 			"refletor",
 			"serigrafia",
+			"faixa",
 			"saia",
 			"aroAco",
 			"cone",
 			"led",
-			"lona"
+			"lona",
+			"vinil"
 		]
 	):
 		return original
@@ -237,6 +246,10 @@ func _material(key: String, original: StandardMaterial3D) -> Material:
 		"aluminio":
 			metal.metallic = 0.92
 			metal.roughness = 0.34
+		"faixa":
+			_stripe = metal.albedo_color
+			metal.roughness = 0.12
+			metal.metallic_specular = 0.6
 		"serigrafia":
 			# Black print under the edge of the glass: as shiny as the glass.
 			metal.roughness = 0.05
@@ -257,6 +270,9 @@ func _material(key: String, original: StandardMaterial3D) -> Material:
 			metal.roughness = 0.62
 			metal.metallic_specular = 0.4
 			metal.cull_mode = BaseMaterial3D.CULL_DISABLED
+		"vinil":
+			metal.roughness = 0.68
+			metal.metallic_specular = 0.45
 		"refletor":
 			metal.roughness = 0.18
 			metal.clearcoat_enabled = true

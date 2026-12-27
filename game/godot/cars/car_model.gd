@@ -10,7 +10,8 @@ signal dressed
 
 const Models := preload("res://cars/models.gd")
 const Finish := preload("res://cars/finish/car_finish.gd")
-const PartMeshes := preload("res://cars/part_meshes.gd")
+const ExhaustMeshes := preload("res://cars/exhaust_meshes.gd")
+const CarWheels := preload("res://cars/car_wheels.gd")
 const KitMeshes := preload("res://cars/kit_meshes.gd")
 const Neon := preload("res://cars/neon.gd")
 const ExhaustFire := preload("res://cars/exhaust_fire.gd")
@@ -20,7 +21,6 @@ const CONTACT_SHADER := preload("res://cars/finish/contact.gdshader")
 const CONTACT_SIZE := Vector2(3.1, 5.2)
 const WHEELS := ["WheelFL", "WheelFR", "WheelRL", "WheelRR"]
 # What another wheel replaces; the tyre and the brake disc stay.
-const WHEEL_FACE := ["rim_", "bolt_", "aroLiga_", "aroAco_"]
 const FACTORY_PIPE := ^"cromado_Pipe"
 const PLATE_TEXT := "DU CORRE"
 ## Where the plates and the mouth of the pipe are in a file that does not say it, as
@@ -32,7 +32,7 @@ const SPOTS := {
 }
 ## Bumpers that leave everything else at the front in place.
 const OPEN_FRONTS: PackedStringArray = ["", "lip", "bullbar"]
-const OPEN_REARS: PackedStringArray = ["", "apron"]
+const OPEN_REARS: PackedStringArray = ["", "apron", "chrome"]
 ## End of the name of each plate, front and rear, where a car says that a bumper hides it.
 const PLATES: PackedStringArray = ["_PlateF", "_PlateR"]
 const FACTORY_WING := "_Wing"
@@ -73,7 +73,7 @@ var _dirt := 0.0
 var _worn := {}
 var _kit := {}
 ## Colour of the wheels, if they were painted.
-var _rims: Variant
+var _wheels: CarWheels
 var _exhaust: MeshInstance3D
 var _neon: Neon
 var _fire: ExhaustFire
@@ -130,7 +130,6 @@ func _become(id: String) -> void:
 	_kit.clear()
 	_boombox = null
 	_worn = {}
-	_rims = null
 	_lamp_state = []
 	_lost = PackedInt32Array([0, 0, 0, 0])
 	_build(fresh)
@@ -187,7 +186,7 @@ func dress(fresh: Dictionary) -> void:
 		return
 	_finish.wear(look)
 	var styles: Dictionary = look.get("styles", {})
-	_set_wheels(styles.get("wheels", ""), tints.get("wheels"))
+	_wheels.wear(look)
 	_set_exhaust(styles)
 	var pipe := get_node_or_null(FACTORY_PIPE) as Node3D
 	if pipe != null:
@@ -343,7 +342,7 @@ func _set_exhaust(styles: Dictionary) -> void:
 	var style: String = styles.get("exhaust", "")
 	var room := room_of(car_id)
 	room.merge({"rear": styles.get("rear", ""), "skirts": styles.get("skirts", "")})
-	var mesh := PartMeshes.exhaust(style, _spots["Pipe"], _exit(), room)
+	var mesh := ExhaustMeshes.exhaust(style, _spots["Pipe"], _exit(), room)
 	if mesh == _exhaust.mesh and style == worn("exhaust"):
 		return
 	_exhaust.mesh = mesh
@@ -352,10 +351,10 @@ func _set_exhaust(styles: Dictionary) -> void:
 	if mesh == null:
 		_fire.leave_from([Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.03))])
 	else:
-		_fire.leave_from(PartMeshes.mouths(style, _spots["Pipe"], _exit(), room))
+		_fire.leave_from(ExhaustMeshes.mouths(style, _spots["Pipe"], _exit(), room))
 
 
-## Where the exhaust of a car can go, for PartMeshes.exhaust(): `fit`, what its kit file
+## Where the exhaust of a car can go, for ExhaustMeshes.exhaust(): `fit`, what its kit file
 ## says, empty without one. The caller adds the styles the car has on.
 static func room_of(car: String) -> Dictionary:
 	if not _rooms.has(car):
@@ -374,35 +373,6 @@ func _exit() -> Vector3:
 # Those of the rest of the body: the garage and the player's car set their own.
 func _layers() -> int:
 	return _exhaust.layers
-
-
-func _set_wheels(style: String, painted: Variant) -> void:
-	if style == worn("wheels") and painted == _rims:
-		return
-	_rims = painted
-	var mesh := PartMeshes.wheel(style)
-	var tyre := PartMeshes.tyre(style)
-	var fit := PartMeshes.fit(style, Models.vector(_measures["wheel"]))
-	for wheel: String in WHEELS:
-		var holder := _car.get_node_or_null(wheel)
-		if holder == null:
-			continue
-		for part in holder.get_children():
-			var is_face := func(prefix: String) -> bool: return part.name.begins_with(prefix)
-			if WHEEL_FACE.any(is_face):
-				(part as Node3D).visible = mesh == null
-			elif part.name.begins_with("pneu_"):
-				(part as Node3D).visible = tyre == null
-		var own := holder.get_node("PlayerWheel") as MeshInstance3D
-		own.mesh = mesh
-		own.scale = fit
-		if mesh != null:
-			own.set_surface_override_material(0, PartMeshes.rim_paint(style, painted))
-		var rubber := holder.get_node("PlayerTyre") as MeshInstance3D
-		rubber.mesh = tyre
-		rubber.scale = fit
-		if tyre != null:
-			rubber.set_surface_override_material(0, _finish.material("pneu"))
 
 
 func _is_whole(fresh: Node3D) -> bool:
@@ -434,12 +404,7 @@ func _wear(fresh: Node3D) -> void:
 		var holder := _car.get_node_or_null(wheel)
 		if holder != null:
 			_replace_children(holder, fresh.get_node(wheel))
-			for own: String in ["PlayerWheel", "PlayerTyre"]:
-				var other := MeshInstance3D.new()
-				other.name = own
-				# They are drawn for the right side.
-				other.rotation.y = PI if wheel.ends_with("L") else 0.0
-				holder.add_child(other)
+	_wheels = CarWheels.new(_car, _finish, Models.vector(_measures["wheel"]))
 	_exhaust = MeshInstance3D.new()
 	_exhaust.name = "PlayerExhaust"
 	_exhaust.position = _spots["Pipe"]

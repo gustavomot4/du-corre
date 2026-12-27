@@ -269,13 +269,16 @@ func wear(look: Dictionary, lit: bool, steer: float) -> void:
 		_gauges = styles.get("gauges", "")
 		_wait = PRINTING
 	# DcCar keeps its frame where the springs leave the body: lower the car and the
-	# wheels come up in it.
-	var sunk := float(look.get("lowering_m", 0.0))
-	position.y = -sunk
+	# wheels come up in it. Lower one end more and the car leans on its four wheels.
+	var sunk: Vector2 = look.get("lowering_m", Vector2.ZERO)
+	var front: Vector3 = _wheels["WheelFL"]
+	var rear: Vector3 = _wheels["WheelRL"]
+	rotation.x = atan2(sunk.y - sunk.x, rear.z - front.z)
+	position.y = front.y - (front.y + sunk.x) * cos(rotation.x) + front.z * sin(rotation.x)
 	var wider := float(look.get("half_track_m", _track_m)) - _track_m
 	for wheel: String in _wheels:
 		var at: Vector3 = _wheels[wheel]
-		at += Vector3(signf(at.x) * wider, sunk, 0.0)
+		at += Vector3(signf(at.x) * wider, sunk.x if at.z < 0.0 else sunk.y, 0.0)
 		var turned := deg_to_rad(steer) if at.z < 0.0 else 0.0
 		var pose := Transform3D(Basis(Vector3.UP, turned), at)
 		(get_node(wheel) as Node3D).transform = pose
@@ -291,7 +294,12 @@ func wear(look: Dictionary, lit: bool, steer: float) -> void:
 			lamp.light_specular = 0.0
 	var shadow := body.get_node_or_null("ContactShadow") as Node3D
 	if shadow != null:
-		shadow.position.y = sunk + SHADOW_LIFT_M
+		shadow.transform = (
+			transform.affine_inverse()
+			* Transform3D(
+				Basis.IDENTITY, position * Vector3(1.0, 0.0, 1.0) + Vector3.UP * SHADOW_LIFT_M
+			)
+		)
 
 
 ## Opens the inside or closes it. False on the frames it still needs.

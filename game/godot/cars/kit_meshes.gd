@@ -5,7 +5,7 @@ extends RefCounted
 
 const Models := preload("res://cars/models.gd")
 const SLOTS: PackedStringArray = [
-	"front", "rear", "skirts", "flares", "hood", "wing", "roof", "trunk"
+	"front", "rear", "skirts", "flares", "hood", "wing", "roof", "trunk", "louver"
 ]
 
 ## By car, the meshes of each part.
