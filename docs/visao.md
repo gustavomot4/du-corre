@@ -25,7 +25,7 @@ Toda funcionalidade nova precisa servir a pelo menos um destes.
 ## O que o jogo NÃO tem (por decisão)
 
 - Andar a pé. O jogador está sempre no carro; garagem e lojas são menus.
-- Multiplayer. Só num futuro distante (a arquitetura deixa a porta aberta).
+- Multiplayer pela internet. Só num futuro distante (a arquitetura deixa a porta aberta). No mesmo computador, até quatro pessoas vão correr em [circuitos com tela dividida](circuitos.md) (D-132).
 - Marcas, logotipos e modelos reais de montadoras.
 - Conteúdo copiado de qualquer jogo existente.
 

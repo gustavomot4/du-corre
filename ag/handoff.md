@@ -20,6 +20,12 @@
 
 ## Última sessão
 
+- **Claude · Corridas em tela dividida, plano e começo da obra, 27/12.** Pedido do dono (D-132). O modo é feito agora em circuitos de teste. Os circuitos definitivos vêm depois do mapa, e o mapa não reserva nada para eles.
+  - **Onde está:** [circuitos.md](../docs/circuitos.md), com os traçados de teste, o que o código precisa ganhar e o peso medido.
+  - **Prova:** protótipo descartável, fora do repositório, com quatro carros e até quatro telas no circuito e na Paulista. Controles simulados: hoje só o primeiro dirige.
+  - **Referências (D-042):** reaproveita o que o jogo já tem. O catálogo não tem tela dividida. Nada copiado.
+  - **Limites:** a nuvem não tem placa de vídeo, então o peso é comparação entre uma, duas e quatro telas. Nenhum controle físico foi testado.
+  - **Próximo passo:** a corrida de duas a quatro pessoas na pista fechada.
 - **Claude · Trânsito mais dinâmico, com passagem entre as filas, 27/12.** Pedido do dono (D-131). Feito na nuvem e publicado na `main`.
   - **O que mudou:** as faixas se abrem aos pares e deixam um corredor, também no farol fechado. Quem vê o jogador chegar rápido não troca de faixa, e quem ia cruzar espera. A arrancada é mais rápida, e a troca de faixa não para mais no meio do caminho. **Recompile a ponte.** Malhas e mapa não mudam.
   - **Onde está:** [lanes.rs](../game/crates/dc-traffic/src/lanes.rs) (`opens`, `tight`, `left_m`), [sim.rs](../game/crates/dc-traffic/src/sim.rs), [parking.rs](../game/crates/dc-traffic/src/parking.rs) (`keep_clear`) e [temper.rs](../game/crates/dc-traffic/src/temper.rs). Para ajustar: `OPEN_M`, `QUICK_MPS` e `CUT_OFF_S`, no começo de `sim.rs`.
