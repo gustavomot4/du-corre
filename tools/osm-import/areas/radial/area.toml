@@ -1,5 +1,6 @@
 name = "Radial Leste"
 ready = true
+mix = "leste"
 rows = [
     [-10, 29, 34],
     [-9, 15, 15],
@@ -28,3 +29,21 @@ name = "Radial Leste, sentido centro"
 street = "Avenida Alcântara Machado"
 near = [7300.0, -2100.0]
 toward = [-1.0, 0.2]
+
+# The wholesale streets of Brás, round the station and Avenida Rangel Pestana.
+[[quarter]]
+mix = "atacado"
+x = [3080.0, 4900.0]
+z = [-2700.0, -1500.0]
+
+# The blocks of Glicério and of the Baixada, on the side of the centre.
+[[quarter]]
+mix = "centro"
+x = [2300.0, 3080.0]
+z = [-2700.0, -300.0]
+
+# Brick mills and workers' rows: Brás south of the line, Mooca, Belém.
+[[quarter]]
+mix = "fabrica"
+x = [3080.0, 7100.0]
+z = [-2700.0, -300.0]

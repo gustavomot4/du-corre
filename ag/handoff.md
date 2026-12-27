@@ -42,7 +42,7 @@
   - **Testes:** Rust, `clippy`, `gdformat`, `gdlint` e os testes do Godot sem janela.
   - **Limites:** quadros por segundo no computador do dono não medidos. Os amassados foram conferidos só em foto.
   - **Próximo passo:** os rachadores que andam pela cidade.
-- **Claude · Radial Leste, primeira versão dirigível, 27/12.** Do Parque Dom Pedro ao Tatuapé, 129 blocos em tamanho real (D-147). Publicado na `main`. **Gere o mapa de novo** (`osm-import build`, na raiz). O atalho do Windows faz isso sozinho. A ponte e as malhas não mudam.
+- **Claude · Radial Leste, primeira versão dirigível, 27/12.** Do Parque Dom Pedro ao Tatuapé, 129 blocos em tamanho real (D-148). Publicado na `main`. **Gere o mapa de novo** (`osm-import build`, na raiz). O atalho do Windows faz isso sozinho. A ponte e as malhas não mudam.
   - **O que existe:** avenida, viadutos, ruas e prédios dos dados crus, e a divisa com o Centro ([radial-leste.md](../docs/radial-leste.md)). O bloco (9, −3) saiu da Paulista para esta área.
   - **Mudou para todo mundo:** a altura dos viadutos ([decks.rs](../tools/osm-import/src/decks.rs)), os semáforos vizinhos num plano só e `shut` no `area.toml`. O que uma área vizinha traz não entra mais no Centro encolhido.
   - **Referências (D-042):** código próprio, sobre o que o gerador já tinha. Nada copiado.
