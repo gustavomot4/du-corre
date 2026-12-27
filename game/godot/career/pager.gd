@@ -1,5 +1,6 @@
-# The pager: who is calling, for what and for how much. The game stops while it
-# is open. It only shows what DcCareer (Rust) offers and says what was picked.
+# The pager: who is calling, for what and for how much, as a strip of pictures over the
+# street that stops while it is open. A job shows its way on the map and a race, the car
+# of who is calling. It only shows what DcCareer (Rust) offers and says what was picked.
 extends CanvasLayer
 
 signal delivery_picked(index: int)
@@ -9,76 +10,100 @@ signal wait_picked
 signal drop_picked
 
 const Vao := preload("res://shared/ui/vao.gd")
-const MenuList := preload("res://shared/ui/menu_list.gd")
+const StripMenu := preload("res://shared/ui/strip_menu.gd")
 const Texts := preload("res://career/career_texts.gd")
-const WaySheet := preload("res://career/way_sheet.gd")
-const LIST_AT := Vector2(96, 250)
-const WIDE := 980.0
+const WayPhotos := preload("res://career/way_photos.gd")
+const SkyPicture := preload("res://career/sky_picture.gd")
+const TrackPicture := preload("res://menu/track_picture.gd")
+const StagePhotos := preload("res://menu/stage_photos.gd")
+const PhotoBooth := preload("res://garage/photo_booth.gd")
+const PlayerGarage := preload("res://shared/garage/player_garage.gd")
+const Wallet := preload("res://shared/career/wallet.gd")
+## What is on the windscreen and steps aside for the menu joins this group.
+const GLASS := &"glass"
+## Where the words about what is in turn go, under the title, as in the garage.
+const WORDS_AT := Vector2(96, 142)
+const WORDS_WIDE := 1240.0
+const ABOUT_SIZE := 25
+const FACT_SIZE := 29
+const LABEL_SIZE := 23
+const FACT_GAP := 40.0
+## The map over the car of a rival: its size and the part of the picture it shows.
+const INSET := Vector2(176, 104)
+const INSET_SHOWS := Rect2(150, 8, 420, 248)
+## Share of the height that the street slides up, for the car to be seen above the strip.
+const LIFT := 0.17
+const LIFT_S := 0.18
+## From inside the car there is nothing to lift, m.
+const OUTSIDE_M := 2.0
 
 var _life: RefCounted
 var _world: Node3D
 var _car: Node3D
-## What the driver sees on the glass, out of the way while the pager is open.
-## The first is the HUD, which has the map.
-var _glass: Array[CanvasLayer] = []
-var _shade: ColorRect
-var _panel: Control
-var _list: MenuList
-var _sheet: WaySheet
+var _hud: CanvasLayer
+var _menu := StripMenu.new()
+var _ways := WayPhotos.new()
+var _photos := StagePhotos.new()
+## Made at the first race: it builds a studio of its own.
+var _booth: PhotoBooth
 var _status := {}
-## Under the list: a heading, a line in the customer's words and pairs of label
-## and value.
-var _head := ""
+## What was in sight before the pager.
+var _hidden: Array[CanvasLayer] = []
+## About the card in turn: a tag, a line in the customer's words, pairs
+## of label and value and a last line of running text.
+var _tag := ""
 var _about := ""
 var _facts: Array = []
-var _warning := ""
+var _foot := ""
+var _camera: Camera3D
+var _lifting: Tween
 
 
 func _ready() -> void:
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_shade = ColorRect.new()
-	_shade.color = Color(Vao.SHADE, 0.55)
-	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_shade)
-	_panel = Vao.layer(self, _paint)
-	_sheet = WaySheet.new()
-	_panel.add_child(_sheet)
-	_list = MenuList.new()
-	_list.position = LIST_AT
-	_panel.add_child(_list)
-	get_viewport().size_changed.connect(_fit)
-	_fit()
+	add_child(_ways)
+	add_child(_photos)
+	_menu.painter = _paint
+	add_child(_menu)
 	visible = false
 
 
-func setup(life: RefCounted, world: Node3D, car: Node3D, glass: Array[CanvasLayer]) -> void:
+## `hud` has the map of the streets.
+func setup(life: RefCounted, world: Node3D, car: Node3D, hud: CanvasLayer) -> void:
 	_life = life
 	_world = world
 	_car = car
-	_glass = glass
+	_hud = hud
 
 
 func open() -> void:
-	var map: Variant = _glass[0].get("map")
+	var map: Variant = _hud.get("map")
 	if map != null:
-		_sheet.set_streets(map.streets_mesh())
+		_ways.set_streets(map.streets_mesh())
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = true
-	_show_glass(false)
 	visible = true
+	for sheet: Node in [_hud] + get_tree().get_nodes_in_group(GLASS):
+		if sheet is CanvasLayer and (sheet as CanvasLayer).visible:
+			(sheet as CanvasLayer).visible = false
+			_hidden.append(sheet)
+	_lift(true)
 	_fill()
 
 
 func close() -> void:
 	visible = false
-	_show_glass(true)
+	_menu.strip.clear()
+	_ways.clear()
+	if _booth != null:
+		_booth.forget()
+	for sheet in _hidden:
+		if is_instance_valid(sheet):
+			sheet.visible = true
+	_hidden.clear()
+	_lift(false)
 	get_tree().paused = false
-
-
-func _show_glass(on: bool) -> void:
-	for sheet in _glass:
-		sheet.visible = on
 
 
 func _input(event: InputEvent) -> void:
@@ -93,20 +118,54 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+# Slides the picture of the street without turning the camera, so that the houses stay
+# upright.
+func _lift(on: bool) -> void:
+	if _lifting != null:
+		_lifting.kill()
+	if on:
+		_camera = get_viewport().get_camera_3d()
+	if not is_instance_valid(_camera):
+		return
+	var away := _camera.global_position.distance_to(_car.global_position)
+	var offset := 0.0
+	if on and away > OUTSIDE_M:
+		offset = -2.0 * away * tan(deg_to_rad(_camera.fov) * 0.5) * LIFT
+	_lifting = create_tween()
+	_lifting.tween_property(_camera, "v_offset", offset, LIFT_S).set_ease(Tween.EASE_OUT)
+
+
+# --- Cards
+
+
 func _fill() -> void:
 	_status = _life.call("status")
-	_warning = ""
-	_list.clear()
+	var strip := _menu.strip
+	strip.clear()
+	_ways.clear()
+	_menu.tabs.show_tabs({"pager": Texts.PAGER}, "pager")
 	var job: Dictionary = _life.call("delivery")
 	if job.is_empty():
 		_fill_offers()
 	else:
-		var drop := _list.add_action(Texts.DROP, _pick.bind(drop_picked))
-		drop.focus_entered.connect(_describe_running.bind(job))
-	var leave := _list.add_action(Texts.CLOSE, close)
-	leave.focus_entered.connect(_describe_rest)
-	_list.focus_first()
-	_panel.queue_redraw()
+		_fill_running(job)
+	strip.focus_first()
+	strip.settle()
+	_menu.queue_redraw()
+
+
+# The safe answer comes first: whoever only confirms goes on with the job.
+func _fill_running(job: Dictionary) -> void:
+	var strip := _menu.strip
+	var left := func() -> String: return clock(job["left_s"])
+	var on := strip.add_entry(Texts.CARRY_ON, left, close)
+	on.picture = _ways.shoot(_way_now, _car, Vao.PRIMARY)
+	on.glows = true
+	on.focus_entered.connect(_describe_running.bind(job))
+	var drop := strip.add_action(Texts.DROP, _pick.bind(drop_picked))
+	drop.band_tone = Vao.DANGER
+	drop.picture = _photo_of_car()
+	drop.focus_entered.connect(_say.bind("", Texts.DROP_ABOUT))
 
 
 func _fill_offers() -> void:
@@ -114,37 +173,124 @@ func _fill_offers() -> void:
 	var ahead := -_car.global_basis.z
 	var jobs: Array = _life.call("deliveries", _world, at, ahead)
 	for i in jobs.size():
-		var job: Dictionary = jobs[i]
-		var row := _list.add_entry(
-			(job["cargo"] as String).to_upper(),
-			_money.bind(job["pay_cents"]),
-			_pick.bind(delivery_picked, i)
-		)
-		row.focus_entered.connect(_describe_delivery.bind(job, i))
+		_add_delivery(jobs[i], i)
 	var races: Array = _life.call("races", _world, at, ahead)
 	for i in races.size():
-		var race: Dictionary = races[i]
-		var title: String = Texts.AGAIN if race["again"] else Texts.RACE
-		var row := _list.add_entry(
-			title % (race["name"] as String).to_upper(),
-			_money.bind(race["stake_cents"]),
-			_pick_race.bind(race, i)
-		)
-		row.set_meta("tone", Vao.DANGER)
-		row.focus_entered.connect(_describe_race.bind(race, i))
+		_add_race(races[i], i)
+	var strip := _menu.strip
 	if bool(_status["track_open"]):
 		var cost: int = _life.call("track_cents")
-		var track := _list.add_entry(Texts.TRACK_DAY, _money.bind(cost), _pick_track.bind(cost))
+		var track := strip.add_entry(Texts.TRACK_DAY, _price.bind(cost), _pick_track.bind(cost))
+		track.picture = TrackPicture.paint
+		track.glows = true
 		track.focus_entered.connect(_describe_track)
 	var night: bool = _status["night"]
-	var sleep := _list.add_action(
+	var sleep := strip.add_action(
 		Texts.WAIT_MORNING if night else Texts.WAIT_NIGHT, _pick.bind(wait_picked)
 	)
-	sleep.focus_entered.connect(_describe_wait)
+	sleep.picture = SkyPicture.paint.bind(night)
+	sleep.glows = true
+	sleep.focus_entered.connect(_describe_wait.bind((jobs + races).is_empty()))
+
+
+func _add_delivery(job: Dictionary, index: int) -> void:
+	var card := _menu.strip.add_entry(
+		(job["cargo"] as String).to_upper(),
+		_money.bind(job["pay_cents"]),
+		_pick.bind(delivery_picked, index)
+	)
+	card.picture = _ways.shoot(_ways_to.bind(false, index), _car, Vao.PRIMARY)
+	card.glows = true
+	card.focus_entered.connect(_describe_delivery.bind(job))
+
+
+func _add_race(race: Dictionary, index: int) -> void:
+	var title: String = Texts.AGAIN if race["again"] else Texts.RACE
+	var card := _menu.strip.add_entry(
+		title % (race["name"] as String).to_upper(),
+		_price.bind(race["stake_cents"], Texts.BET),
+		_pick_race.bind(race, index)
+	)
+	card.band_tone = Vao.DANGER
+	var way := _ways.shoot(_ways_to.bind(true, index), _car, Vao.DANGER)
+	var photo := _photo_of_rival(race["name"])
+	if photo == null:
+		card.picture = way
+		card.glows = true
+	else:
+		card.picture = photo
+		card.over = _paint_inset.bind(way)
+	card.focus_entered.connect(_describe_race.bind(race))
+
+
+# --- Pictures
+
+
+func _ways_to(is_race: bool, index: int) -> Dictionary:
+	return _life.call("preview", _world, _car.global_position, -_car.global_basis.z, is_race, index)
+
+
+func _way_now() -> Dictionary:
+	return {"way": _life.call("way", _world, _car.global_position, -_car.global_basis.z)}
+
+
+func _photo_of_car() -> Texture2D:
+	var at := StagePhotos.around(_car, Vector3(0, 0.74, 0), 212.0, 6.0, 5.6)
+	return _photos.shoot("car", at, 40.0)
+
+
+# The car a rival comes with, as it stands at the meeting point.
+func _photo_of_rival(rival: String) -> Texture2D:
+	for owner: Dictionary in _life.call("cast"):
+		if owner["name"] == rival:
+			if _booth == null:
+				_booth = PhotoBooth.new()
+				add_child(_booth)
+				_booth.setup(PlayerGarage.shared().get("garage"))
+			return _booth.of_look(PlayerGarage.of(owner).call("look"))
+	return null
+
+
+# The way of the race in the top corner of the photo.
+func _paint_inset(on: CanvasItem, area: Rect2, share: float, way: Texture2D) -> void:
+	if share < 0.5:
+		return
+	var alpha := (share - 0.5) * 2.0
+	var at := Vector2(area.end.x - INSET.x - 14.0, area.position.y + 14.0)
+	var edge := Vector2(3.0 * (1.0 + Vao.SLANT), 3.0)
+	Vao.plate(on, at - edge, INSET + edge * 2.0, Color(Vao.INK, alpha))
+	var lean := INSET.y * Vao.SLANT
+	var corners := PackedVector2Array(
+		[
+			Vector2(lean, 0),
+			Vector2(INSET.x, 0),
+			Vector2(INSET.x - lean, INSET.y),
+			Vector2(0, INSET.y)
+		]
+	)
+	var shape := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	for corner in corners:
+		shape.append(at + corner)
+		uvs.append(
+			(INSET_SHOWS.position + corner / INSET * INSET_SHOWS.size) / Vector2(WayPhotos.SIZE)
+		)
+	on.draw_colored_polygon(shape, Color(1, 1, 1, alpha), uvs, way)
+
+
+# --- Picking
 
 
 func _money(cents: int) -> String:
 	return _life.call("money", cents)
+
+
+# What it costs to take part, or how much is missing for it.
+func _price(cents: int, words := "%s") -> Dictionary:
+	var short := cents - int(_status["balance_cents"])
+	if short > 0:
+		return {"text": Texts.MISSING % _money(short), "tone": Vao.DANGER}
+	return {"text": words % _money(cents), "tone": Vao.BESIDE}
 
 
 func _pick(choice: Signal, index := -1) -> void:
@@ -169,12 +315,15 @@ func _affords(cents: int) -> bool:
 	var short: int = cents - int(_status["balance_cents"])
 	if short <= 0:
 		return true
-	_warning = Texts.SHORT % _money(short)
-	_panel.queue_redraw()
+	_menu.strip.remark = Texts.SHORT % _money(short)
+	_menu.strip.alarm = true
 	return false
 
 
-func _describe_delivery(job: Dictionary, index: int) -> void:
+# --- Words
+
+
+func _describe_delivery(job: Dictionary) -> void:
 	var kind: String = Texts.KINDS[job["kind"]]
 	if "%d" in kind:
 		kind = kind % int(job["kg"])
@@ -184,87 +333,73 @@ func _describe_delivery(job: Dictionary, index: int) -> void:
 		[
 			[Texts.PICK_UP, (job["pickup"] as String).to_upper()],
 			[Texts.TAKE, (job["drop"] as String).to_upper()],
-			["", "%s   %s" % [_far(job["length_m"]), clock(job["deadline_s"])]],
 			[Texts.TIP, Texts.UP_TO % _money(job["tip_cents"])],
-		]
+		],
+		"%s   %s" % [_far(job["length_m"]), clock(job["deadline_s"])],
+		Texts.ACCEPT
 	)
-	_show_ways(false, index, Vao.PRIMARY)
 
 
 func _describe_running(job: Dictionary) -> void:
-	_say(Texts.DROP_ABOUT, "", [[Texts.TAKE, (job["drop"] as String).to_upper()]])
-	var way: PackedVector3Array = _life.call(
-		"way", _world, _car.global_position, -_car.global_basis.z
+	var loaded: bool = job["loaded"]
+	_say(
+		(job["cargo"] as String).to_upper(),
+		"",
+		[[Texts.TAKE if loaded else Texts.PICK_UP, (job["street"] as String).to_upper()]]
 	)
-	_sheet.present(PackedVector3Array(), way, _car, Vao.PRIMARY)
 
 
-func _describe_race(race: Dictionary, index: int) -> void:
+func _describe_race(race: Dictionary) -> void:
 	_say(
 		"",
 		"“%s”" % race["talk"],
 		[
 			[Texts.START, (race["street"] as String).to_upper()],
 			[Texts.FINISH, (race["finish"] as String).to_upper()],
-			["", _far(race["length_m"])],
-			[Texts.STAKE, _money(race["stake_cents"])],
-		]
+		],
+		_far(race["length_m"]),
+		Texts.ACCEPT
 	)
-	_show_ways(true, index, Vao.DANGER)
 
 
 func _describe_track() -> void:
 	var facts := []
 	for medal: Dictionary in _life.call("medals"):
+		var prize := _money(medal["prize_cents"])
 		facts.append(
-			[
-				Texts.MEDALS[medal["key"]],
-				"%s   %s" % [clock(medal["time_s"], true), _money(medal["prize_cents"])]
-			]
+			[Texts.MEDALS[medal["key"]], "%s   %s" % [clock(medal["time_s"], true), prize]]
 		)
 	var best: float = _status["best_lap_s"]
-	if best > 0.0:
-		facts.append([Texts.BEST, clock(best, true)])
-	_say("", Texts.TRACK_ABOUT, facts)
-	_show_nothing()
-
-
-func _describe_wait() -> void:
-	var night: bool = _status["night"]
-	_say("", Texts.WAIT_MORNING_ABOUT if night else Texts.WAIT_NIGHT_ABOUT, _rival_facts())
-	_show_nothing()
-
-
-func _describe_rest() -> void:
-	_say("", "", _rival_facts())
-	_show_nothing()
-
-
-func _rival_facts() -> Array:
-	var next: Dictionary = _life.call("out_of_reach")
-	if next.is_empty():
-		return []
-	return [["", Texts.NEXT_RIVAL % [next["name"], next["respect"], _status["respect"]]]]
-
-
-func _show_ways(is_race: bool, index: int, tone: Color) -> void:
-	var ways: Dictionary = _life.call(
-		"preview", _world, _car.global_position, -_car.global_basis.z, is_race, index
+	_say(
+		"",
+		Texts.TRACK_ABOUT,
+		facts,
+		"%s %s" % [Texts.BEST, clock(best, true)] if best > 0.0 else ""
 	)
-	var none := PackedVector3Array()
-	_sheet.present(ways.get("approach", none), ways.get("way", none), _car, tone)
 
 
-func _show_nothing() -> void:
-	_sheet.present(PackedVector3Array(), PackedVector3Array(), _car, Vao.PRIMARY)
+func _describe_wait(is_quiet: bool) -> void:
+	var night: bool = _status["night"]
+	var about: String = Texts.WAIT_MORNING_ABOUT if night else Texts.WAIT_NIGHT_ABOUT
+	_say(
+		"",
+		Texts.NO_JOBS if is_quiet else about,
+		[[Texts.WEATHER, Texts.WEATHERS[_status["weather"]]]]
+	)
+	var next: Dictionary = _life.call("out_of_reach")
+	if not next.is_empty():
+		_foot = Texts.NEXT_RIVAL % [next["name"], next["respect"], _status["respect"]]
 
 
-func _say(head: String, about: String, facts: Array) -> void:
-	_head = head
+func _say(tag: String, about: String, facts := [], remark := "", verb := Texts.CHOOSE) -> void:
+	_tag = tag
 	_about = about
 	_facts = facts
-	_warning = ""
-	_panel.queue_redraw()
+	_foot = ""
+	_menu.strip.alarm = false
+	_menu.strip.remark = remark
+	_menu.queue_redraw()
+	_menu.hints.show_hints([["ENTER", "A", verb, Callable()], ["ESC", "B", Texts.CLOSE, close]])
 
 
 func _far(metres: float) -> String:
@@ -281,70 +416,30 @@ static func clock(seconds: float, fine := false) -> String:
 	return ("%d:%05.2f" % [minutes, whole - minutes * 60.0]).replace(".", ",")
 
 
-func _fit() -> void:
-	Vao.fit(_panel)
-
-
 func _paint(on: Control) -> void:
-	var over := absf(on.position.y / maxf(on.scale.y, 0.01))
-	var tall := Vao.FRAME.y
-	var far_left := -absf(on.position.x / maxf(on.scale.x, 0.01))
-	var shape := PackedVector2Array(
-		[
-			Vector2(far_left, -over),
-			Vector2(WIDE + over * Vao.SLANT, -over),
-			Vector2(WIDE - (tall + over) * Vao.SLANT, tall + over),
-			Vector2(far_left, tall + over)
-		]
-	)
-	Vao.fill(on, shape, Color(Vao.NIGHT, 0.95))
-	Vao.text(on, Texts.PAGER, Vector2(124, 142), 76, Vao.INK)
-	if _status.is_empty():
-		return
-	var now := (
-		"%s   %s   %s   %s"
-		% [
-			Texts.DAY % _status["day"],
-			_status["clock"],
-			Texts.NIGHT if _status["night"] else Texts.MORNING,
-			Texts.WEATHERS[_status["weather"]]
-		]
-	)
-	Vao.text(on, now, Vector2(126, 196), 27, Vao.MUTED)
-	paint_wallet(on, _status, _money(_status["balance_cents"]))
-	_paint_details(on)
-
-
-func _paint_details(on: Control) -> void:
-	var y := LIST_AT.y + _list.get_child_count() * (MenuList.ROW.y + 4.0) + 44.0
-	if not _warning.is_empty():
-		Vao.text(on, _warning.to_upper(), Vector2(124, y), 30, Vao.DANGER)
-		return
-	if not _head.is_empty():
-		Vao.text(on, _head, Vector2(124, y), 27, Vao.SOFT)
-		y += 38.0
+	Vao.glow(on, Rect2(-260, 40, 1700, 330), Color(Vao.SHADE, 0.6))
+	var x := WORDS_AT.x
+	var y := WORDS_AT.y + 24.0
+	if not _tag.is_empty():
+		Vao.text(on, _tag, Vector2(x, y), 27, Vao.SOFT)
+		x += Vao.width(_tag, 27) + 18.0
+	var tall := 27.0
 	if not _about.is_empty():
-		y += Vao.paragraph(on, _about, Vector2(124, y - 24), 600, 26, Vao.INK) + 22.0
+		var at := Vector2(x, WORDS_AT.y - 3.0)
+		tall = Vao.paragraph(on, _about, at, WORDS_WIDE - x, ABOUT_SIZE, Vao.INK)
+	y += tall + 22.0
+	x = WORDS_AT.x
 	for fact: Array in _facts:
-		if (fact[0] as String).is_empty() and (fact[1] as String).length() > 32:
-			Vao.paragraph(on, fact[1], Vector2(124, y - 24), 600, 24, Vao.MUTED)
-			y += 70.0
-			continue
-		Vao.text(on, fact[0], Vector2(124, y), 24, Vao.MUTED)
-		Vao.text(on, fact[1], Vector2(276, y), 29, Vao.INK)
-		y += 41.0
-
-
-## Balance, respect and points on the licence in the top right corner, the same on every screen.
-static func paint_wallet(on: Control, status: Dictionary, money: String) -> void:
-	var right := HORIZONTAL_ALIGNMENT_RIGHT
-	var respect := "%s %d" % [Texts.RESPECT, status["respect"]]
-	var wide := maxf(Vao.width(money, 68), Vao.width(respect, 28)) + 116.0
-	var points: int = status["licence"]
-	var tall := 178.0 if points > 0 else 136.0
-	Vao.plate(on, Vector2(1872.0 - wide, 50), Vector2(wide, tall), Color(Vao.NIGHT, 0.86))
-	Vao.text(on, money, Vector2(1824, 124), 68, Vao.INK, right)
-	Vao.text(on, respect, Vector2(1814, 166), 28, Vao.SOFT, right)
-	if points > 0:
-		var licence := Texts.LICENCE % [points, status["licence_limit"]]
-		Vao.text(on, licence, Vector2(1804, 208), 28, Vao.DANGER, right)
+		var label: String = fact[0]
+		var words: String = fact[1]
+		var wide := Vao.width(label, LABEL_SIZE) + 12.0 + Vao.width(words, FACT_SIZE)
+		if x > WORDS_AT.x and x + wide > WORDS_WIDE:
+			x = WORDS_AT.x
+			y += 42.0
+		Vao.text(on, label, Vector2(x, y), LABEL_SIZE, Vao.BESIDE)
+		var after := x + Vao.width(label, LABEL_SIZE) + 12.0
+		Vao.text(on, words, Vector2(after, y), FACT_SIZE, Vao.INK)
+		x += wide + FACT_GAP
+	if not _foot.is_empty():
+		Vao.paragraph(on, _foot, Vector2(WORDS_AT.x, y + 14.0), WORDS_WIDE, 23, Vao.BESIDE)
+	Wallet.paint(on)

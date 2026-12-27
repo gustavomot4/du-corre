@@ -15,7 +15,7 @@ const GameWindow := preload("res://shared/settings/game_window.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const Wallet := preload("res://shared/career/wallet.gd")
-const CircuitBuilder := preload("res://tracks/circuit_builder.gd")
+const TrackPicture := preload("res://menu/track_picture.gd")
 const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 
 const LOGO := "res://../../art/brand/logo-noite.svg"
@@ -59,8 +59,6 @@ var _glide := -1.0
 var _wanted_mode := ""
 var _stay := 0.0
 var _seen := false
-## The circuit from above, m, for its card.
-var _track := PackedVector2Array()
 
 @onready var _camera: Camera3D = $Camera
 @onready var _screen: CanvasLayer = $Screen
@@ -251,7 +249,7 @@ func _fill_main(came_from: String) -> void:
 	var garage := strip.add_entry("GARAGEM", _garage_note, _open_garage)
 	garage.picture = _photo("garage")
 	if _stage.scene_file_path != Trip.CIRCUIT:
-		strip.add_action("PISTA", _open.bind(Trip.CIRCUIT)).picture = _paint_track
+		strip.add_action("PISTA", _open.bind(Trip.CIRCUIT)).picture = TrackPicture.paint
 	var first_page: String = SettingsPages.TABS.keys()[0]
 	var settings := strip.add_action("AJUSTES", _show.bind(first_page))
 	settings.picture = _dials.gauge()
@@ -330,25 +328,6 @@ func _photo(key: String) -> Texture2D:
 func _take_photos() -> void:
 	for key: String in SHOTS:
 		_photo(key)
-
-
-# The circuit from above, as its line.
-func _paint_track(on: CanvasItem, area: Rect2) -> void:
-	if _track.is_empty():
-		var builder := CircuitBuilder.new()
-		_track = builder.outline()
-		builder.free()
-	var line := _track
-	var box := Rect2(line[0], Vector2.ZERO)
-	for point in line:
-		box = box.expand(point)
-	var fit := minf(area.size.x / box.size.x, area.size.y / box.size.y) * 0.92
-	var shape := PackedVector2Array()
-	for point in line:
-		shape.append(area.get_center() + (point - box.get_center()) * fit)
-	on.draw_polyline(shape, Vao.PRIMARY, maxf(area.size.y * 0.045, 4.0), true)
-	var start := shape[0]
-	on.draw_circle(start, maxf(area.size.y * 0.055, 5.0), Vao.INK, true, -1.0, true)
 
 
 func _has_map() -> bool:

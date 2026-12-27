@@ -36,6 +36,11 @@ var zoom := 1.0
 ## Whether the picture is a thing on nothing instead of a scene.
 var cutout := false
 var chip := false
+## The colour of its band in turn: `Vao.DANGER` is for races and risks.
+var band_tone := Vao.PRIMARY
+## Something small over the picture of the card in turn: a painter
+## `(on: CanvasItem, area: Rect2, share: float)`, or nothing.
+var over := Callable()
 ## Something with light of its own, such as an instrument, stays bright at rest.
 var glows := false
 ## What it gives up at rest for all of its strip to fit.
@@ -90,6 +95,8 @@ func _draw() -> void:
 	var area := Rect2(margin, size - margin * 2.0)
 	_paint_ground(area)
 	_paint_picture(area)
+	if over.is_valid() and grown > 0.0:
+		over.call(self, area, grown)
 	if not chip:
 		_paint_fade(area)
 	_paint_name(area)
@@ -165,7 +172,7 @@ func _paint_name(area: Rect2) -> void:
 		return
 	var tall := BAND * grown
 	var from := (area.size.y - tall) / area.size.y
-	_quad(area, from, 1.0, Color(Vao.PRIMARY, grown), Color(Vao.PRIMARY, grown))
+	_quad(area, from, 1.0, Color(band_tone, grown), Color(band_tone, grown))
 	if big <= 0.0:
 		return
 	var words := str(note.get("text", ""))

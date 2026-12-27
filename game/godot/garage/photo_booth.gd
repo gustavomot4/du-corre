@@ -11,6 +11,7 @@ signal developed(picture: Texture2D)
 
 const Shots := preload("res://garage/photo_booth_shots.gd")
 const Stage := preload("res://garage/photo_booth_stage.gd")
+const Workshop := preload("res://garage/workshop.gd")
 const ShaderQueue := preload("res://shared/graphics/shader_queue.gd")
 const Poser := preload("res://garage/photo_booth_car.gd")
 ## Pixels of a picture on a screen of 1080 lines; a bigger window gets more of them. What
@@ -86,6 +87,11 @@ func of_part(slot: String, id: String) -> Texture2D:
 ## A car of the shop, as the player has it or as it comes.
 func of_car(car: String) -> Texture2D:
 	return _ask("cars", _garage.call("look_of", car))
+
+
+## A car that is not in the shop, such as a rival's: `look` as DcGarage.look gives it.
+func of_look(look: Dictionary) -> Texture2D:
+	return _ask("cars", look)
 
 
 ## A picture for a group of cards: a key of Shots.GROUPS.
@@ -218,6 +224,13 @@ func _open_studio() -> void:
 	var workshop := get_parent().get_node_or_null("Workshop") as Node3D
 	if workshop != null:
 		_room.borrow(workshop)
+		return
+	# Out of the garage there is no room to copy, so the studio builds one. It stays, out
+	# of sight, because the sign on the wall is drawn by it.
+	workshop = Workshop.new()
+	_room.add_child(workshop)
+	_room.borrow(workshop)
+	workshop.hide()
 
 
 func _dress(poser: Poser, order: Order) -> void:

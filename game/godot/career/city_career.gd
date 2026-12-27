@@ -94,7 +94,7 @@ func enter() -> void:
 	_rest()
 	if _life == null:
 		return
-	_pager.setup(_life, _world, _car, [_hud, _band, _card])
+	_pager.setup(_life, _world, _car, _hud)
 	var status: Dictionary = _life.call("status")
 	_city.call("set_sky", status["hour"], status["weather"])
 	# Whoever left in the middle of a race lost it.
