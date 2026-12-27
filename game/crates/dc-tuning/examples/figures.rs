@@ -6,8 +6,8 @@ use dc_tuning::{CarModel, Catalog, Figures, Garage, Group, Slot};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (catalog, models) = (Catalog::shipped()?, CarModel::shipped()?);
     println!(
-        "{:32} {:>5} {:>6} {:>5} {:>6} {:>5} {:>5} {:>5} {:>5} {:>5} {:>4}",
-        "part", "cv", "Nm", "kg", "0-100", "km/h", "100-0", "dry", "wet", "fast", "rate"
+        "{:32} {:>5} {:>6} {:>5} {:>6} {:>6} {:>5} {:>5} {:>5} {:>5} {:>5} {:>4}",
+        "part", "cv", "Nm", "kg", "0-100", "nitro", "km/h", "100-0", "dry", "wet", "fast", "rate"
     );
     let car = std::env::args()
         .nth(1)
@@ -30,11 +30,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 fn show(name: &str, f: &Figures) {
     println!(
-        "{name:32} {:5.0} {:6.1} {:5.0} {:6.2} {:5.0} {:5.1} {:5.2} {:5.2} {:5.2} {:4}",
+        "{name:32} {:5.0} {:6.1} {:5.0} {:6.2} {:6.2} {:5.0} {:5.1} {:5.2} {:5.2} {:5.2} {:4}",
         f.power_cv,
         f.torque_nm,
         f.mass_kg,
         f.sprint_s,
+        f.sprint_nitro_s,
         f.top_kmh,
         f.stop_m,
         f.corner_dry_g,

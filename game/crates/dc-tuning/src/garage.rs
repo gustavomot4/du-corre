@@ -653,6 +653,30 @@ mod tests {
     }
 
     #[test]
+    fn figures_tell_nitros_differentials_and_springs_apart() {
+        for garage in every_garage() {
+            let stock = garage.figures().unwrap();
+            assert_eq!(stock.sprint_nitro_s, stock.sprint_s);
+            assert_eq!(stock.lowering_m, [0.0; 2]);
+            let (mut sprint, mut rating) = (stock.sprint_s, stock.rating());
+            for id in ["nitro/small", "nitro/street", "nitro/double"] {
+                let fed = garage.figures_with(Slot::Nitro, Some(id)).unwrap();
+                assert!(fed.sprint_nitro_s < sprint && fed.rating() > rating, "{id}");
+                (sprint, rating) = (fed.sprint_nitro_s, fed.rating());
+            }
+            for slot in [Slot::Differential, Slot::Suspension] {
+                let mut seen = vec![(stock.diff_lock, stock.lowering_m, stock.spring_hz)];
+                for part in garage.shelf(slot) {
+                    let f = garage.figures_with(slot, Some(&part.id)).unwrap();
+                    let own = (f.diff_lock, f.lowering_m, f.spring_hz);
+                    assert!(!seen.contains(&own), "{} looks like another", part.id);
+                    seen.push(own);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn putting_the_original_back_undoes_everything() {
         let mut garage = garage();
         let stock = garage.figures().unwrap();

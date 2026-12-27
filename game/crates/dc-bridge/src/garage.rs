@@ -572,6 +572,11 @@ fn report(figures: Result<Figures, SpecError>) -> Option<VarDictionary> {
         "corner_wet_g" => f.corner_wet_g,
         "corner_fast_g" => f.corner_fast_g,
         "nitro_cv" => f.nitro_cv,
+        "nitro_s" => f.nitro_s,
+        "sprint_nitro_s" => f.sprint_nitro_s,
+        "diff_lock" => f.diff_lock,
+        "lowering_m" => Vector2::from_array(f.lowering_m),
+        "spring_hz" => Vector2::from_array(f.spring_hz),
         "rating" => f.rating(),
     })
 }

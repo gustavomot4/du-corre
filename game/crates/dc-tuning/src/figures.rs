@@ -3,7 +3,7 @@
 //! asphalt, so a part never promises what the car will not do.
 
 use dc_vehicle::VehicleSpec;
-use dc_vehicle::boost::Booster;
+use dc_vehicle::boost::{Booster, Push};
 use dc_vehicle::powertrain::full_throttle_torque;
 use dc_vehicle::spec::GRAVITY;
 use dc_vehicle::tire::peak_force;
@@ -33,12 +33,23 @@ pub struct Figures {
     pub corner_wet_g: f32,
     /// The same flat out on a long bend, with the air pushing it down.
     pub corner_fast_g: f32,
-    /// What the bottle adds while it lasts.
+    /// What the bottle adds while it lasts, and how long that is.
     pub nitro_cv: f32,
+    pub nitro_s: f32,
+    /// 0 to 100 km/h with a full bottle open from the start, s.
+    pub sprint_nitro_s: f32,
+    /// How much the wheel that grips gets of what the other throws away, 0..=1.
+    pub diff_lock: f32,
+    /// How far each end of the body went down from where the factory left it, m.
+    pub lowering_m: [f32; 2],
+    /// How stiff each end is.
+    pub spring_hz: [f32; 2],
 }
 
 /// Speed of the long bend, m/s.
 const FAST_MPS: f32 = 160.0 / 3.6;
+/// How much the bottle counts in the rating: it is not there on every run.
+const RATED_NITRO: f32 = 0.5;
 /// The rating goes from 100, slower than anything on sale, to 999. Each pair is
 /// the figure that gives nothing and the one that gives everything.
 const RATED_SPRINT_S: (f32, f32) = (11.0, 4.0);
@@ -104,14 +115,22 @@ impl Figures {
             }
             rpm += 25.0;
         }
-        (out.sprint_s, out.top_kmh) = flat_out(spec);
+        (out.sprint_s, out.top_kmh) = flat_out(spec, false);
         out.stop_m = stop_from(spec, 100.0 / 3.6);
         out.corner_dry_g = corner(spec, 1.0, 0.0);
         out.corner_wet_g = corner(spec, SOAKED * spec.tire.wet_grip, 0.0);
         out.corner_fast_g = corner(spec, 1.0, FAST_MPS);
-        out.nitro_cv = spec.nitro.map_or(0.0, |nitro| {
-            nitro.torque_in(&spec.engine) * out.power_rpm / RPM_PER_RAD_S / WATTS_PER_CV
-        });
+        out.sprint_nitro_s = out.sprint_s;
+        if let Some(nitro) = spec.nitro {
+            let torque = nitro.torque_in(&spec.engine);
+            out.nitro_cv = torque * out.power_rpm / RPM_PER_RAD_S / WATTS_PER_CV;
+            out.nitro_s = nitro.seconds;
+            out.sprint_nitro_s = flat_out(spec, true).0;
+        }
+        out.diff_lock = spec.front.diff_lock.max(spec.rear.diff_lock);
+        let axles = [&spec.front, &spec.rear];
+        out.lowering_m = axles.map(|axle| spec.lowering_m + axle.lowering_m);
+        out.spring_hz = axles.map(|axle| axle.ride_frequency_hz);
         out
     }
 
@@ -119,7 +138,9 @@ impl Figures {
     pub fn rating(&self) -> u32 {
         let share =
             |value: f32, (none, all): (f32, f32)| ((value - none) / (all - none)).clamp(0.0, 1.0);
-        let sum = 0.38 * share(self.sprint_s, RATED_SPRINT_S)
+        let sprint = (1.0 - RATED_NITRO) * share(self.sprint_s, RATED_SPRINT_S)
+            + RATED_NITRO * share(self.sprint_nitro_s, RATED_SPRINT_S);
+        let sum = 0.38 * sprint
             + 0.20 * share(self.top_kmh, RATED_TOP_KMH)
             + 0.27
                 * share(
@@ -168,8 +189,8 @@ fn spinning_mass(spec: &VehicleSpec) -> f32 {
         .sum()
 }
 
-/// Seconds to 100 km/h and the top speed, km/h.
-fn flat_out(spec: &VehicleSpec) -> (f32, f32) {
+/// Seconds to 100 km/h and the top speed, km/h, with a full bottle or without it.
+fn flat_out(spec: &VehicleSpec, bottle: bool) -> (f32, f32) {
     let engine = &spec.engine;
     let gears = &spec.gearbox.ratios;
     let radius = if spec.front.driven {
@@ -180,12 +201,12 @@ fn flat_out(spec: &VehicleSpec) -> (f32, f32) {
     let rpm_in = |gear: usize, speed: f32| {
         speed / radius * gears[gear] * spec.gearbox.final_drive * RPM_PER_RAD_S
     };
-    let push = |gear: usize, speed: f32, gain: f32| {
+    let push = |gear: usize, speed: f32, blown: Push| {
         let rpm = rpm_in(gear, speed).max(engine.launch_rpm);
         if rpm > engine.redline_rpm {
             return 0.0;
         }
-        gain * full_throttle_torque(engine, rpm)
+        (blown.gain * full_throttle_torque(engine, rpm) + blown.extra_nm)
             * gears[gear]
             * spec.gearbox.final_drive
             * engine.driveline_efficiency
@@ -195,17 +216,20 @@ fn flat_out(spec: &VehicleSpec) -> (f32, f32) {
     let (mut speed, mut accel, mut gear) = (0.0_f32, 0.0_f32, 0);
     let (mut time, mut shifting) = (0.0_f32, 0.0_f32);
     let mut sprint = f32::INFINITY;
-    // The bottle is left out: it is not there on every run.
     let mut booster = Booster::default();
     while time < 120.0 {
         let rpm = rpm_in(gear, speed).max(engine.launch_rpm);
-        let blown = (spec.turbo.as_ref(), None);
-        let gain = booster
-            .step(blown, (1.0, rpm, shifting <= 0.0), false, STEP_S)
-            .gain;
+        let nitro = spec.nitro.as_ref().filter(|_| bottle);
+        let nitro = nitro.map(|nitro| (nitro, nitro.torque_in(engine)));
+        let blown = booster.step(
+            (spec.turbo.as_ref(), nitro),
+            (1.0, rpm, shifting <= 0.0),
+            bottle,
+            STEP_S,
+        );
         if gear + 1 < gears.len()
             && shifting <= 0.0
-            && (push(gear + 1, speed, gain) > push(gear, speed, gain)
+            && (push(gear + 1, speed, blown) > push(gear, speed, blown)
                 || rpm_in(gear, speed) > 0.99 * engine.redline_rpm)
         {
             gear += 1;
@@ -221,7 +245,7 @@ fn flat_out(spec: &VehicleSpec) -> (f32, f32) {
                 .filter(|(_, driven)| *driven)
                 .map(|(axle, _)| axle_grip(spec, axle, loads[axle], 1.0))
                 .sum();
-            push(gear, speed, gain).min(grip)
+            push(gear, speed, blown).min(grip)
         };
         shifting -= STEP_S;
         accel = (pull - resistance(spec, speed)) / mass;
