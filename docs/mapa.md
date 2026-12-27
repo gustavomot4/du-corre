@@ -186,11 +186,12 @@ Plano aceito pelo dono em 27/12/2026 (D-127). Cada etapa termina com fotos, test
 | 1. A rua da Paulista | **Pronta em 27/12/2026 (D-138).** As medidas estão [abaixo](#a-rua-da-paulista-medida) |
 | 2. Os prédios da Paulista | A torre nova do museu, preta, de alumínio perfurado. O shopping no tamanho certo. Uns dez prédios marcantes. A Professor Otávio Mendes sem carros |
 | 3. A Augusta | No lado do Centro, sobrado, toldo, palmeira, grafite e neon. No lado dos Jardins, galeria e vitrine no lugar da balada |
-| 4. O Ibirapuera | Lago, marquise, obelisco e as avenidas em volta |
+| 4. O Ibirapuera | Lago, marquise, obelisco e as avenidas em volta. **Passou para outra tarefa em 27/12/2026**, junto com as áreas novas |
 
 **Prédios históricos e monumentos com fidelidade máxima.** Pedido do dono em 27/12/2026: são os pontos onde o jogador vai parar para fotografar, quando houver modo foto. Para duas tarefas não desenharem o mesmo prédio, a divisão é esta:
 
-- **Desta frente, nas etapas 2 a 4:** todos os da beira da Paulista (o museu suspenso e a torre nova, Conjunto Nacional, Casa das Rosas, prédio da Gazeta, pirâmide da indústria, casarões da lanchonete e Franco de Melo, prédio do banco na esquina da Augusta, os dois museus e o centro cultural de vidro, banco central, igreja de colunas e shopping), os que houver na Augusta e os do Ibirapuera (Obelisco, Monumento às Bandeiras, marquise e os pavilhões do parque).
+- **Desta frente, nas etapas 2 e 3:** todos os da beira da Paulista (o museu suspenso e a torre nova, Conjunto Nacional, Casa das Rosas, prédio da Gazeta, pirâmide da indústria, casarões da lanchonete e Franco de Melo, prédio do banco na esquina da Augusta, os dois museus e o centro cultural de vidro, banco central, igreja de colunas e shopping), e os que houver na Augusta.
+- **Da obra do Ibirapuera:** Obelisco, Monumento às Bandeiras, marquise e os pavilhões do parque.
 - **De outra tarefa:** os do Centro e da Liberdade, a começar pelo Copan. O andamento está em [Prédios históricos do Centro](#prédios-históricos-do-centro).
 
 **O que está errado hoje**, visto em fotos do jogo:
@@ -220,6 +221,22 @@ Cada peça foi conferida em fotos de 2015 a 2025 da Wikimedia Commons, só para 
 | Calçada | 10 m de concreto escuro | 10 m |
 
 **Onde o jogo ainda se afasta do real:** há cinco mastros a menos, porque nenhum fica a menos de 7 m de uma travessia. O ônibus é um só, de 12 m, sem o articulado. A CET dá 22 m de calçada no Trianon e 6 m entre a Bela Cintra e a Consolação. A foto aérea mostra uns 10 m no Trianon, então ficou 10 m em tudo. A faixa de ônibus não rende multa.
+
+## Para quem abre uma área nova
+
+Anotado em 27/12/2026 por quem fez a Paulista, para a obra do Ibirapuera e das outras áreas.
+
+**De onde vem o mapa.** O `osm-import` lê um ou mais arquivos `.osm` separados por vírgula (`--osm a.osm,b.osm`) e um GeoTIFF do Copernicus. As caixas de cada área estão em [plan.rs](../tools/osm-import/src/plan.rs) e [geo.rs](../tools/osm-import/src/geo.rs). A cópia oficial do OpenStreetMap na AWS (`planet-261221.osm.pbf`) pode ser lida por pedaços, sem baixar os 96 GB: primeiro se acha o bloco do arquivo, depois os nós, os caminhos e as relações. A lista de ids vem da Overture. **A Overture junta prédios repetidos e some com alguns ids:** cinco contornos famosos da Paulista faltaram e foram buscados pelo número. Confira os ids de `landmarks.rs` antes de gerar.
+
+**O arquivo do mapa.** O formato dos blocos está em [block.rs](../game/crates/dc-world/src/block.rs) (versão 8). Tipo novo de objeto muda o que o jogo antigo consegue abrir. A faixa de ônibus é o bit 1 do byte de mão única em `streets.bin`.
+
+**A conferência do atalho do Windows.** O [iniciador](../tools/launcher/README.md) gera o mapa com `paulista.osm`, `centro.osm` e o relevo que estão no computador do dono, e roda `osm-import verify`. Se o `verify` falhar, ele só aceita um mapa idêntico ao instalado. Então:
+
+- `verify` precisa sair com 0 antes de publicar. [tidy.rs](../tools/osm-import/src/tidy.rs) abre as paredes que atravessam a pista e tira o que ficou encostado em parede ou guia.
+- Uma área nova pede dados que o computador dele não tem. O iniciador precisa saber buscar ou receber esses arquivos, senão o atalho para na versão antiga.
+- Prédio famoso sem altura no mapa entra em `HEIGHTS`, em [buildings.rs](../tools/osm-import/src/buildings.rs). Altura com dois valores (`70;3.006`) usa o primeiro.
+
+**Ibirapuera, o que já foi levantado.** O parque fica entre z = 2090 e z = 3740 m, a uns 500 m da borda de hoje. A primeira caixa pensada foi x de -1900 a 1300 e z de 1400 a 4300. O gerador ainda não faz lago nem marquise. Faltam Obelisco, Monumento às Bandeiras, marquise, pavilhões, lago e as avenidas em volta.
 
 ## Nomes
 
