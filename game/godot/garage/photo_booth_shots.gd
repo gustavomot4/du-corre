@@ -5,11 +5,10 @@ extends RefCounted
 
 enum Kind { OUTSIDE, INSIDE, WHEEL }
 
-## Slots that change nothing anyone can see. All the bottles of nitro look alike.
+## Slots that change nothing anyone can see.
 const UNSEEN: PackedStringArray = [
 	"engine",
 	"turbo",
-	"nitro",
 	"ecu",
 	"intake",
 	"gearbox",
@@ -19,8 +18,8 @@ const UNSEEN: PackedStringArray = [
 	"tires",
 	"diet"
 ]
-## Slots seen from the driver's seat only.
-const CABIN: PackedStringArray = ["steering", "shifter", "seats", "trim", "gauges"]
+## Slots seen from inside only.
+const CABIN: PackedStringArray = ["nitro", "steering", "shifter", "seats", "trim", "gauges"]
 
 ## What the card of each group shows.
 const GROUPS := {
@@ -66,13 +65,15 @@ const OUTSIDE := {
 	"wrap": ["Middle", Vector3(0.0, 0.68, 0.0), 240.0, 8.0, 9.0],
 }
 const MIRRORED: PackedStringArray = ["Pipe", "Exit"]
-## From inside, for the cabin of the first car: the eye, what it looks at and the lens.
+## From inside, measured from where Cabin.view_origin says: the eye, what it looks at and
+## the lens.
 const INSIDE := {
 	"engine": [Vector3(-0.42, 1.08, -0.18), Vector3(-0.44, 1.03, -0.62), 25.0],
 	"cabin": [Vector3(0.3, 1.2, 0.3), Vector3(-0.22, 0.95, -0.5), 48.0],
 	"steering": [Vector3(-0.1, 1.2, 0.12), Vector3(-0.36, 0.94, -0.4), 46.0],
-	"shifter": [Vector3(-0.2, 1.02, 0.18), Vector3(0.01, 0.73, -0.18), 36.0],
-	"seats": [Vector3(0.42, 1.24, -0.55), Vector3(-0.22, 0.86, 0.5), 52.0],
+	"nitro": [Vector3(0.05, 1.12, 0.1), Vector3(0.36, 0.42, -0.42), 38.0],
+	"shifter": [Vector3(-0.144, 0.707, 0.174), Vector3(0.0, 0.21, 0.02), 36.0],
+	"seats": [Vector3(0.38, 1.3, -0.42), Vector3(-0.1, 0.8, 0.5), 56.0],
 	"trim": [Vector3(0.22, 1.22, 0.32), Vector3(-0.05, 0.92, -0.5), 58.0],
 	"gauges": [Vector3(-0.33, 1.2, 0.05), Vector3(-0.35, 1.02, -0.6), 40.0],
 }
@@ -146,9 +147,7 @@ static func seen(shot: String, look: Dictionary) -> String:
 	for tint: String in _sorted(tints):
 		if kind == Kind.INSIDE or tint != "dash":
 			words.append_array([tint, tints[tint]])
-	if kind == Kind.INSIDE:
-		words.append(look.get("bottle", false))
-	else:
+	if kind != Kind.INSIDE:
 		for own: String in ["lowering_m", "half_track_m", "wheel_widths"]:
 			words.append(look.get(own, 0.0))
 	return str(words)

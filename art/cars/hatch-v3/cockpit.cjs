@@ -218,6 +218,43 @@ function clocks(group, DRIVER, name, list, extra) {
   }
 }
 
+/* ---------- garrafas de nitro, deitadas no assoalho do carona ---------- */
+// `ahead` anda no assoalho em direção ao painel e `side`, para a porta; `r` é o raio e `long`, o comprimento
+// do corpo sobre o da garrafa de rua. A válvula fica do lado da porta. O vermelho é o do
+// cinto, porque cada carro tem a sua cor de "alert".
+function bottle(out, { ahead = 0, side = 0, r = .058, long = 1, color = "blue", bands = 1 }) {
+  const put = frame([.36, .385, -.42], -28), k = r / .058
+  const ring = (material, x, wide, high) => out[material].join(lathe([[r + high - .0002, x - wide], [r + high, x - wide + .002], [r + high, x + wide - .002], [r + high - .0002, x + wide]], 32)
+    .place(([x, y, z]) => put([z + side, y, -x - ahead])))
+  const along = (material, rows, sides) => out[material].join(lathe(rows, sides).place(([x, y, z]) => put([z + side, y, -x - ahead])))
+  const end = .13 * long
+  along(color, [[0, -.075 * k - end], [.04 * k, -.07 * k - end], [.056 * k, -.05 * k - end], [r, -.03 * k - end], [r, end], [.05 * k, .035 * k + end], [.028 * k, .06 * k + end], [.018, .07 * k + end]], 32)
+  ring("mark", 0, .061 * long, .0006)
+  for (const x of bands === 1 ? [0] : [-.026 * long, .026 * long]) ring("harness", x, .012 * k, .0009)
+  const neck = .07 * k + end
+  along("chrome", [[.018, neck], [.018, neck + .022], [.011, neck + .025], [.011, neck + .045], [0, neck + .047]], 18)
+  along("harness", [[.017, neck + .047], [.02, neck + .051], [.02, neck + .059], [0, neck + .062]], 10)
+  for (const x of [-.85 * end, .77 * end]) ring("chrome", x, .011, .0025)
+  // De onde sai a mangueira.
+  return put([neck + .025 + side, .012, -ahead])
+}
+const hose = (out, points) => out.steelHose.join(tube(bend(points, .05, 5), .0052, 8))
+const BOTTLES = {
+  small(out) {
+    hose(out, [bottle(out, { r: .041, long: .62, color: "yellow" }), [.55, .45, -.5], [.52, .42, -.68], [.4, .4, -.8]])
+  },
+  street(out) {
+    hose(out, [bottle(out, {}), [.62, .45, -.5], [.55, .42, -.68], [.4, .4, -.8]])
+  },
+  double(out) {
+    // Duas iguais, lado a lado, com as mangueiras se juntando num T.
+    const tee = [.6, .47, -.55]
+    for (const [ahead, side] of [[-.066, -.035], [.066, .02]]) hose(out, [bottle(out, { ahead, side, bands: 2 }), add(tee, [.015, .012, -ahead * .7]), tee])
+    out.chrome.join(ball(.011, 14).place(p => add(tee, p)))
+    hose(out, [tee, [.55, .42, -.68], [.4, .4, -.8]])
+  },
+}
+
 // `spots` diz onde cada relógio fica; as medidas de fábrica são as do Hatch 03.
 const SPOTS = { eye: [-.36, 1.2, .27], copo: [-.098, 1.012, -.575], pillar: [-.598, 1.052, -.505], trio: [0, .988, -.53] }
 function fit(group, { WHEEL, GEAR, cushion, drop = 0, slide = 0, spots = {} }) {
@@ -247,17 +284,7 @@ function fit(group, { WHEEL, GEAR, cushion, drop = 0, slide = 0, spots = {} }) {
     out.black.join(roundedBox([.225, .03, .09], .012, 3).place(p => add(p, add(trio, [0, -.036, -.045]))))
   })
 
-  // Garrafa deitada no assoalho do carona.
-  group("Bottle", out => {
-    const put = frame([.36, .385, -.42], -28), along = soup => soup.place(([x, y, z]) => put([z, y, -x]))
-    out.blue.join(along(lathe([[0, -.205], [.04, -.2], [.056, -.18], [.058, -.16], [.058, .13], [.05, .165], [.028, .19], [.018, .2]], 32)))
-    out.mark.join(along(lathe([[.0584, -.06], [.0586, -.058], [.0586, .06], [.0584, .062]], 32)))
-    out.alert.join(along(lathe([[.0587, -.012], [.0589, -.01], [.0589, .01], [.0587, .012]], 32)))
-    out.chrome.join(along(lathe([[.018, .2], [.018, .222], [.011, .225], [.011, .245], [0, .247]], 18)))
-    out.alert.join(along(lathe([[.017, .247], [.02, .251], [.02, .259], [0, .262]], 10)))
-    for (const x of [-.11, .1]) out.chrome.join(along(lathe([[.0585, x - .011], [.0605, x - .01], [.0605, x + .01], [.0585, x + .011]], 32)))
-    out.steelHose.join(tube(bend([[.585, .4, -.42], [.62, .45, -.5], [.55, .42, -.68], [.4, .4, -.8]], .05, 5), .0052, 8))
-  })
+  for (const [style, make] of Object.entries(BOTTLES)) group(`Bottle_${style}`, make)
 }
 
 const MATERIALS = {

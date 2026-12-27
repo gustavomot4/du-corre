@@ -114,10 +114,6 @@ func _exit_tree() -> void:
 
 
 func _ask(shot: String, look: Dictionary) -> Texture2D:
-	look["bottle"] = (
-		look.get("car", "") == str(_garage.call("driving"))
-		and not str(_garage.call("installed", "nitro")).is_empty()
-	)
 	var key := Shots.seen(shot, look)
 	var order: Order = _album.get(key)
 	if order == null:
@@ -261,7 +257,7 @@ func _aim(poser: Poser, order: Order) -> void:
 	if Shots.kind_of(order.shot) == Shots.Kind.INSIDE:
 		var by_dials := Shots.DIALS.has(order.shot)
 		var seat: Array = Shots.DIALS[order.shot] if by_dials else Shots.INSIDE[order.shot]
-		var from := poser.dials() if by_dials else poser.driver()
+		var from := poser.dials() if by_dials else poser.view_origin(order.shot)
 		_room.aim(from + seat[0], from + seat[1], seat[2], LIFT, true)
 		return
 	var shot: Array = Shots.OUTSIDE[order.shot]

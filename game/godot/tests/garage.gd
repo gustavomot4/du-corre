@@ -21,8 +21,20 @@ const Neon := preload("res://cars/neon.gd")
 const Trims := preload("res://cars/cabin/trims.gd")
 const Guide := preload("res://garage/garage_guide.gd")
 const Buses := preload("res://shared/sound/buses.gd")
+const OrbitCamera := preload("res://garage/orbit_camera.gd")
+const CAR := preload("res://cars/test_hatch.tscn")
 const LAUNCH_S := 9.0
 const LAUNCH_KMH := 80.0
+## What each page of the inside is there to show: how its nodes start, from how high above
+## their foot, and the share of it that nothing may cover, on any car.
+const IN_SIGHT := {
+	"shifter": ["GearLever", 0.13, 0.95],
+	"seats": ["Seats", 0.0, 0.85],
+	"nitro": ["Bottle", 0.0, 0.7],
+	"gauges": ["", 0.0, 0.65],
+}
+## Points looked at on each mesh or dial.
+const SAMPLES := 24
 
 
 ## Stands in for a career that already paid for one part.
@@ -46,6 +58,7 @@ class Owner:
 var _store: RefCounted
 var _garage: RefCounted
 var _failures: Array[String] = []
+var _solids := {}
 
 
 func _initialize() -> void:
@@ -65,6 +78,7 @@ func _run() -> void:
 	_check_exhausts()
 	_check_neon()
 	await _check_screen()
+	await _check_views()
 	_check_file()
 	await _check_driving()
 	await _check_loudspeakers()
@@ -363,6 +377,8 @@ func _check_cabin(screen: Node, car: Node) -> void:
 			var style: String = look["styles"][slot]
 			var there := (cabin.get("_model") as Node).has_node("%s_%s" % [node, style])
 			_expect(there, "%s has no mesh" % part["id"])
+	await _check_bottles(screen, cabin.get("_model"))
+	screen.call("open_page", "steering")
 	_card(screen, 2).grab_focus()
 	await _frames(2)
 	var wheels := 0
@@ -373,6 +389,127 @@ func _check_cabin(screen: Node, car: Node) -> void:
 	await _frames(12)
 	_expect(not bool(screen.get_node("Camera").call("is_inside")), "the camera stayed inside")
 	_expect((car.get_node("Body") as Node3D).visible, "the body did not come back")
+
+
+# Each nitro is a bottle of its own on the floor, and the stock car has none.
+func _check_bottles(screen: Node, model: Node) -> void:
+	screen.call("open_page", "nitro")
+	var shelf: Array = [{"id": ""}] + Array(_garage.call("shelf", "nitro"))
+	for i in shelf.size():
+		_card(screen, i).grab_focus()
+		await _frames(2)
+		var seen: Array[String] = []
+		for node: Node3D in model.find_children("Bottle*", "Node3D", false, false):
+			if node.visible:
+				seen.append(node.name)
+		var id: String = shelf[i]["id"]
+		var wanted := [] if id.is_empty() else ["Bottle_" + id.get_slice("/", 1)]
+		_expect(seen == wanted, "'%s' shows %s" % [id, seen])
+
+
+# From where the camera of the garage stands, nothing is in front of what is being
+# picked: every car has its seats, its lever and its dashboard in other places.
+func _check_views() -> void:
+	var other: RefCounted = PlayerGarage.new("").get("garage")
+	var camera := OrbitCamera.new()
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	# The headless window has another shape.
+	var screen := SubViewport.new()
+	screen.size = Vector2i(1280, 720)
+	root.add_child(screen)
+	screen.add_child(camera)
+	camera.set_covered(Vector2(0.0, 0.3))
+	for one: Dictionary in _garage.call("cars"):
+		other.call("drive", one["id"])
+		var car := CAR.instantiate()
+		car.get_node("Body").set("car_id", one["id"])
+		car.set("player_controlled", false)
+		(car as RigidBody3D).freeze = true
+		root.add_child(car)
+		if bool(car.get_node("Cabin").call("prepare")):
+			for seats: String in ["", "seats/bucket"]:
+				other.call("install", "seats", seats)
+				for page: String in IN_SIGHT:
+					await _check_view(other, car, page, camera)
+		car.queue_free()
+		await process_frame
+	screen.queue_free()
+
+
+func _check_view(garage: RefCounted, car: Node, page: String, camera: Camera3D) -> void:
+	var cabin := car.get_node("Cabin")
+	var from: Vector3 = cabin.call("view_origin", page)
+	camera.call("look_inside", from + Guide.INSIDE[page][0], from + Guide.INSIDE[page][1])
+	await process_frame
+	camera.call("jump")
+	var eye := camera.get_camera_transform().origin
+	var seats: String = garage.call("installed", "seats")
+	var parts: Array = [seats]
+	if page != "seats":
+		parts = Array(garage.call("shelf", page)).map(
+			func(part: Dictionary) -> String: return part["id"]
+		)
+	for part: String in parts:
+		car.get_node("Body").call("dress", garage.call("look_if", page, part))
+		var shown := _dials(cabin) if page == "gauges" else PackedVector3Array()
+		var covers := []
+		for node: Node3D in (cabin.get("_model") as Node).get_children():
+			var is_it: bool = page != "gauges" and node.name.begins_with(IN_SIGHT[page][0])
+			if not node.visible:
+				continue
+			for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", false, false):
+				if is_it:
+					shown.append_array(_middles(mesh, node.position.y + float(IN_SIGHT[page][1])))
+				elif not mesh.name.contains("glass"):
+					covers.append([_solid(mesh.mesh), mesh.global_transform.affine_inverse()])
+		var framed := Array(shown).filter(camera.is_position_in_frustum)
+		var clear := framed.filter(
+			func(at: Vector3) -> bool: return not _is_covered(at, eye, covers)
+		)
+		var share := float(clear.size()) / maxi(framed.size(), 1)
+		var what := "%s, %s '%s' with seats '%s'" % [garage.call("driving"), page, part, seats]
+		_expect(share >= IN_SIGHT[page][2], "%d%% in sight: %s" % [share * 100.0, what])
+
+
+# Some points of a mesh, only the ones above a height of the car.
+func _middles(mesh: MeshInstance3D, lowest: float) -> PackedVector3Array:
+	var found := PackedVector3Array()
+	var faces := mesh.mesh.get_faces()
+	for i in range(0, faces.size(), 3 * maxi(faces.size() / 3 / SAMPLES, 1)):
+		var middle := mesh.global_transform * ((faces[i] + faces[i + 1] + faces[i + 2]) / 3.0)
+		if middle.y > lowest:
+			found.append(middle)
+	return found
+
+
+# Points on the faces of the gauges that did not come with the car.
+func _dials(cabin: Node) -> PackedVector3Array:
+	var found := PackedVector3Array()
+	for holder: Node in cabin.get_node("Gauges").get_children():
+		var face := holder.get_child(0) as MeshInstance3D if holder is Node3D else null
+		if face == null or holder.is_queued_for_deletion():
+			continue
+		var radius := (face.mesh as QuadMesh).size.x * 0.5
+		for i in SAMPLES:
+			var away := Vector2.from_angle(i * 2.4) * radius * sqrt((i + 1.0) / SAMPLES)
+			found.append(face.global_transform * Vector3(away.x, away.y, 0.004))
+	return found
+
+
+func _solid(mesh: Mesh) -> TriangleMesh:
+	if not _solids.has(mesh):
+		_solids[mesh] = mesh.generate_triangle_mesh()
+	return _solids[mesh]
+
+
+func _is_covered(at: Vector3, eye: Vector3, covers: Array) -> bool:
+	var near := at.move_toward(eye, 0.004)
+	for cover: Array in covers:
+		var solid: TriangleMesh = cover[0]
+		var to_mesh: Transform3D = cover[1]
+		if not solid.intersect_segment(to_mesh * eye, to_mesh * near).is_empty():
+			return true
+	return false
 
 
 # Looking at another car shows it without taking it, and each one keeps its parts.

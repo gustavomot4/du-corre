@@ -66,6 +66,8 @@ const UPHOLSTERED: PackedStringArray = ["fabric", "insert"]
 ## called `<node>_<style>`; a style without its own keeps the original.
 const SWAPS := {"steering": "SteeringWheel", "shifter": "GearLever", "seats": "Seats"}
 const GAUGES: PackedStringArray = ["tacho", "boost", "trio"]
+## The nitro on the floor: one node for each part, `Bottle_<style>`.
+const BOTTLE := "Bottle"
 ## The light of the dashboard that the prints were drawn for. A car may come with another.
 const FACTORY_LIGHT := Color("ff9e4d")
 ## How much of the street still comes in through each window film.
@@ -84,6 +86,9 @@ const NEEDLE_RATE := 14.0
 const LEVER_RATE := 11.0
 ## Where the first car seats its driver.
 const FIRST_SEAT := Vector3(-0.36, 1.2, 0.27)
+## The views that are measured from a part, not from the driver: the seats of each car
+## stand somewhere else in relation to it.
+const VIEWED_FROM := {"shifter": "GearLever"}
 
 const RIBBON_M := 0.11
 const RIBBON_DAMPING := 1.7
@@ -229,10 +234,14 @@ func visit(inside: bool) -> void:
 		_set_inside(inside)
 
 
-## How far this car's driver sits from the one of the first car, whose cabin the views
-## of the garage were made for.
-func seat_offset() -> Vector3:
-	return _seat() - FIRST_SEAT if _model != null else Vector3.ZERO
+## Where a view of the garage is measured from: the part it shows, or how far this car's
+## driver sits from the one of the first car, whose cabin the others were made for.
+func view_origin(shot: String) -> Vector3:
+	if _model == null:
+		return Vector3.ZERO
+	if VIEWED_FROM.has(shot):
+		return (_model.get_node(VIEWED_FROM[shot]) as Node3D).position
+	return _seat() - FIRST_SEAT
 
 
 # Puts on what the car wears inside. The street car has no bonnet of its own in here,
@@ -257,9 +266,9 @@ func _fit() -> void:
 	(_model.get_node("ShiftLight") as Node3D).visible = gauges == "tacho"
 	_gauges.visible = gauges in GAUGES
 	_gauges.fit(gauges, _model)
-	(_model.get_node("Bottle") as Node3D).visible = (
-		_car.has_method("has_nitro") and bool(_car.call("has_nitro"))
-	)
+	var bottle := "%s_%s" % [BOTTLE, styles.get("nitro", "")]
+	for node: Node3D in _model.find_children(BOTTLE + "*", "Node3D", false, false):
+		node.visible = node.name == bottle
 	_upholster(styles)
 	var own := Color(str(_measures.get("dash", "#" + FACTORY_LIGHT.to_html(false))))
 	_light_with((look.get("tints", {}) as Dictionary).get("dash", own))

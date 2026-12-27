@@ -15,7 +15,6 @@ const FIGURE_OF := {
 	"suspension": ["corner_dry_g", "G NA CURVA", 2],
 	"brakes": ["stop_m", "M PRA PARAR", 1],
 	"tires": ["corner_dry_g", "G NA CURVA", 2],
-	"nitro": ["sprint_s", "S DE 0 A 100", 1],
 }
 ## Figure, how much of it counts as one, and how to say more and less of it.
 const CHANGES := [

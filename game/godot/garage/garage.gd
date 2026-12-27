@@ -693,11 +693,10 @@ func _point() -> void:
 		cabin.call("visit", inside)
 	if inside:
 		var seat: Array = Guide.INSIDE[_shot]
-		# Springs lift and drop the car, and the head goes with it. Each car seats its
-		# driver somewhere else.
+		# Springs lift and drop the car, and the head goes with it.
 		var car := (_car as Node3D).global_transform
-		if cabin != null and cabin.has_method("seat_offset"):
-			car = car.translated_local(cabin.call("seat_offset"))
+		if cabin != null and cabin.has_method("view_origin"):
+			car = car.translated_local(cabin.call("view_origin", _shot))
 		_camera.call("look_inside", car * (seat[0] as Vector3), car * (seat[1] as Vector3))
 		return
 	var shot: Array = Guide.SHOTS.get(_shot, Guide.SHOTS[""])

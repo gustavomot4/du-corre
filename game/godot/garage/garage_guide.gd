@@ -285,14 +285,15 @@ const SHOTS := {
 	TUNE: [Vector3(0, 0.55, 0.0), 246.0, 4.0, 5.8],
 	REPAIR: [Vector3(0, 0.6, -0.5), 214.0, 8.0, 5.2],
 }
-## Where the head is and what it looks at, for what is inside.
+## Where the head is and what it looks at, for what is inside, measured from where
+## Cabin.view_origin says.
 const INSIDE := {
-	"nitro": [Vector3(-0.12, 1.12, 0.1), Vector3(0.36, 0.5, -0.42)],
+	"nitro": [Vector3(0.05, 1.22, 0.0), Vector3(0.36, 0.44, -0.42)],
 	"steering": [Vector3(-0.3, 1.2, 0.21), Vector3(-0.35, 0.93, -0.4)],
-	"shifter": [Vector3(-0.2, 1.0, 0.3), Vector3(0.0, 0.74, -0.2)],
-	"seats": [Vector3(0.42, 1.24, -0.55), Vector3(-0.22, 0.74, 0.5)],
+	"shifter": [Vector3(-0.171, 0.665, 0.25), Vector3(0.0, 0.21, 0.02)],
+	"seats": [Vector3(0.38, 1.3, -0.42), Vector3(-0.08, 0.95, 0.45)],
 	"trim": [Vector3(0.22, 1.22, 0.32), Vector3(-0.01, 0.84, -0.5)],
-	"gauges": [Vector3(-0.3, 1.18, 0.12), Vector3(-0.24, 1.02, -0.55)],
+	"gauges": [Vector3(-0.32, 1.28, 0.14), Vector3(-0.24, 1.02, -0.55)],
 	"tint:dash": [Vector3(-0.33, 1.16, 0.14), Vector3(-0.3, 1.0, -0.5)],
 }
 ## What is shown with the lamps on, and with how much of the room's light.

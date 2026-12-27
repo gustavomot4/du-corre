@@ -43,8 +43,6 @@ static var _is_leaving := false
 
 ## What the rev counter shows.
 var revs := 0.0
-## Whether there is nitro in the car.
-var bottle := false
 
 var _wheels := {}
 var _spots := {}
@@ -243,9 +241,9 @@ func spot(which: String) -> Vector3:
 	return to_global(at)
 
 
-## The driver of this car sits this far from the one of the first car.
-func driver() -> Vector3:
-	return to_global(get_node("Cabin").call("seat_offset"))
+## Where a picture from inside is measured from.
+func view_origin(shot: String) -> Vector3:
+	return to_global(get_node("Cabin").call("view_origin", shot))
 
 
 ## The middle of the gauges that did not come with the car.
@@ -264,7 +262,6 @@ func dials() -> Vector3:
 func wear(look: Dictionary, lit: bool, steer: float) -> void:
 	var body := get_node("Body") as CarModel
 	var styles: Dictionary = look.get("styles", {})
-	bottle = look.get("bottle", false)
 	if styles.get("gauges", "") != _gauges:
 		_gauges = styles.get("gauges", "")
 		_wait = PRINTING
@@ -377,7 +374,3 @@ func boost_bar() -> float:
 
 func nitro_left() -> float:
 	return 1.0
-
-
-func has_nitro() -> bool:
-	return bottle
