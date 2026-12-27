@@ -50,7 +50,7 @@ Fechada em conversa com o dono em 25/12/2026 (D-106 e D-107). Os nomes reais sã
 |---|---|---|
 | **Primeira leva** | Celta, Gol quadrado GTI, Corsa Hatch Maxx, Saveiro quadrada, Chevette, Opala SS seis cilindros | [os seis prontos](../art/cars/coachwork/README.md) (D-108, D-110, D-114, D-118 e D-119) |
 | **Primeira leva, polícia** | Spin, na viatura comum | [pronta](../art/cars/coachwork/README.md#rolê-giro) (D-120) |
-| **Populares, jogáveis** | Uno, Fusca, Gol bolinha, Palio, 206 | nesta ordem (D-123) |
+| **Populares, jogáveis** | Uno, Fusca, Gol bolinha, Palio, 206 | nesta ordem (D-123). [Uno pronto](../art/cars/coachwork/README.md#xodó-único-mil) (D-125) |
 | **Esportivos** | Golf GTI 1.8 turbo, Civic Si, Lancer Evo, Monza | escolhidos, ordem em aberto |
 | **Trabalho, família e utilitários** | Kombi, D20, Hilux, Doblò, Corolla, Toro, Nivus, Jeep, Dolphin Mini | escolhidos. Falta dizer quais são jogáveis e qual Jeep |
 | **Sugestões do Claude** | Omega 4.1, Marea Turbo, Escort XR3, Kadett GSi, Maverick V8, Santana, Blazer | aceitas em linha geral, ordem em aberto |

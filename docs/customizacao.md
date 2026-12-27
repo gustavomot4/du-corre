@@ -19,12 +19,13 @@ Proposta do Claude de 25/12/2026, **aceita pelo dono em 27/12/2026 (D-122).** O 
 | **Saideira** (Saveiro) | **Praia com som.** Suspensão a ar, faróis no teto e neon | **De trabalho.** Alta, estribo e quebra-mato | paredão de som na caçamba, capota marítima, estribo, caçamba que baixa até o chão | difusor, asa grande na caçamba, lâmina no teto |
 | **Charrete** (Chevette) | **Anda de lado.** Alargador, bazuca, farol amarelo e roda larga atrás | **Do tio.** Para-choque cromado, faixa branca no pneu e interior xadrez | persiana no vidro de trás, para-choque cromado, roda larga só atrás, volante de madeira | para-choque de pista, difusor, lâmina de hatch |
 | **Topázio** (Opala SS) | **Arrancada.** Blower, pneu largo atrás, frente erguida e escape lateral | **De garagem fechada.** Tudo de época, pintura funda e cromado novo | seis bocas de carburador para fora do capô, teto de vinil, persiana, rodas de época, faixas de outras cores | para-choque de pista, difusor, lâmina de hatch |
+| **Único** (Uno Mille), proposta | **Firma na estrada.** Bagageiro, para-choque preto e roda de ferro | **Mil envenenado.** Turbo de fundo de quintal, mola cortada e banco de corrida | escada no teto, calota de plástico, adesivo de firma na porta | para-choque de pista, difusor, alargador caixote, blower |
 
 As fotos dos cinco primeiros estilos usam só peças que já existem no jogo. Elas saem em `generated/fotos/customizacao/`, fora do Git.
 
 ## O que já dá para usar
 
-As 26 peças de lataria e os oito escapes encaixam nos seis carros, e a [régua](../art/cars/coachwork/encaixe.cjs) confere (D-117). O varal, que é a asa mais alta, continua em todos como piada.
+As 26 peças de lataria e os oito escapes encaixam em todos os carros, e a [régua](../art/cars/coachwork/encaixe.cjs) confere (D-117). O varal, que é a asa mais alta, continua em todos como piada.
 
 ## O que falta fazer, em ordem
 
