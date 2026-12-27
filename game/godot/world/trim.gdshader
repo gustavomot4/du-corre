@@ -14,6 +14,8 @@ shader_type spatial;
 #include "res://world/church_looks.gdshaderinc"
 #include "res://world/masonry_looks.gdshaderinc"
 #include "res://world/park_looks.gdshaderinc"
+#include "res://world/stayed_looks.gdshaderinc"
+#include "res://world/rail_looks.gdshaderinc"
 
 const int WALL = 0;
 const int MOULDING = 1;
@@ -53,6 +55,9 @@ const int MASONRY = 61;
 const int JOINERY = 62;
 const int ORNAMENT = 63;
 const int PARK = 39;
+const int STAYED = 44;
+const int RAIL = 45;
+const int BOARD = 46;
 /// `detail` of an emblem that is the cross of a pharmacy.
 const int CROSS = 255;
 /// Of ordinary buildings: tools/osm-import/src/typology_dress.rs.
@@ -70,6 +75,8 @@ uniform float window_power = 1.0;
 /// Hour of the day, for the clock of the avenue and the shutters of the newsstands.
 uniform float hour = 21.0;
 /// Drawn by shop_signs.gd: r = letters, g = trim.
+/// Drawn by road_boards.gd: four words in a row, 32 rows.
+uniform sampler2D board_map : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_black;
 uniform sampler2D sign_map : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_black;
 
 /// DcShops.table(): the colours of every name.
@@ -170,7 +177,7 @@ Coat part_coat(int part, int kind, int seed, int detail) {
 	if (part == MOULDING) {
 		return rendered(trim_tone(kind, seed), false, 0.0);
 	}
-	if (part == CONCRETE) {
+	if (part == CONCRETE || part == STAYED) {
 		return coat_of(GRAIN_BOARDS, vec3(0.250, 0.242, 0.226));
 	}
 	if (part == BLOCKS) {
@@ -486,6 +493,58 @@ void fragment() {
 			shine = mix(0.22, 0.88, lace.stone);
 			glow = stained(m * 7.0, float(detail)) * (1.0 - lace.stone) * night * 0.20;
 			glow += tone * lace.stone * vec3(1.0, 0.66, 0.30) * night * 0.35 * clamp(0.85 - up, 0.0, 1.0);
+		}
+	} else if (part == STAYED) {
+		Mast mast = stayed_mast(m, skin.rgb, stain, seed, detail, up, pixel);
+		tone = mast.tone;
+		glow = mast.glow * night;
+		shine = mast.shine;
+		metal = mast.metal;
+		relief.height -= mast.dent;
+	} else if (part == RAIL) {
+		Mast rail = rail_look(m, at.xz, detail, up, pixel);
+		tone = rail.tone;
+		shine = rail.shine;
+		metal = rail.metal;
+		relief.height -= rail.dent;
+	} else if (part == BOARD) {
+		// Green, with a white line round it. All the white shines back at the lamps.
+		vec3 sheet = vec3(0.006, 0.115, 0.045);
+		float ink = 0.0;
+		shine = 0.45;
+		if (detail == 253) {
+			tone = vec3(0.20, 0.21, 0.215) * (0.8 + 0.3 * stain);
+			shine = 0.5;
+			metal = 0.5;
+		} else if (detail == 255) {
+			vec2 half_m = vec2(2.2, float(kind) / 64.0);
+			vec2 q = abs(vec2(m.x, m.y - half_m.y)) - half_m + 0.18;
+			float edge = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - 0.18;
+			ink = within(abs(edge + 0.075), 0.022, pixel);
+			if (edge > 0.0) {
+				discard;
+			}
+		} else if (detail == 254) {
+			// Straight on, or leaning to the way out.
+			float lean = seed == 0 ? 0.0 : (seed == 1 ? 0.78 : -0.78);
+			vec2 q = vec2(m.x * cos(lean) - m.y * sin(lean), m.x * sin(lean) + m.y * cos(lean));
+			float shaft = max(abs(q.x) - 0.13, max(-0.78 - q.y, q.y - 0.3));
+			float head = max(abs(q.x) * 0.8 + q.y - 0.82, max(0.1 - q.y, 0.42 - abs(q.x) - (0.82 - q.y) * 0.9));
+			head = max(abs(q.x) * 0.85 + q.y - 0.80, 0.12 - q.y);
+			ink = 1.0 - smoothstep(-pixel, pixel, min(shaft, head));
+			if (ink < 0.5) {
+				discard;
+			}
+		} else {
+			vec2 cell = (vec2(float(detail % 4), float(detail / 4)) + vec2(m.x, 1.0 - m.y)) / vec2(4.0, 32.0);
+			ink = texture(board_map, cell).r;
+			if (ink < 0.45) {
+				discard;
+			}
+		}
+		if (detail != 253) {
+			tone = mix(sheet, vec3(0.62, 0.63, 0.61), ink);
+			glow = tone * night * 0.55;
 		}
 	} else if (part == SIGN) {
 		// UV goes from 0 to 1 over a board whose name is in `detail`.

@@ -50,7 +50,11 @@ void fragment() {
 		cover = mix(cover, 0.42, smoothstep(0.12, 0.35, max(aa.x, aa.y)));
 		// Red and white against the aeroplanes, and lit from below for show.
 		tone = mix(vec3(0.36, 0.36, 0.35), vec3(0.40, 0.045, 0.025), step(0.5, fract(at.y / 22.0)));
-		glow = tone * mix(vec3(0.45, 0.62, 1.0), vec3(1.0, 0.8, 0.5), step(0.5, float(seed == 3))) * night * 1.3;
+		if (seed == 7) {
+			// The tower of a power line: bare steel, and dark at night.
+			tone = vec3(0.30, 0.31, 0.32);
+		}
+		glow = (seed == 7 ? vec3(0.0) : tone) * mix(vec3(0.45, 0.62, 1.0), vec3(1.0, 0.8, 0.5), step(0.5, float(seed == 3))) * night * 1.3;
 	} else if (style == 6) {
 		// Hangs from both ends of each span, 3 m or so apart.
 		float t = fract(UV.x) * 2.0 - 1.0;
@@ -92,7 +96,7 @@ void fragment() {
 	const vec3 PAINTS[5] = {vec3(0.022, 0.022, 0.024), vec3(0.030, 0.060, 0.045), vec3(0.33, 0.33, 0.32), vec3(0.070, 0.048, 0.034), vec3(0.16, 0.165, 0.17)};
 	// The fence of the church of São Luís is black.
 	bool church = seed == 11 && int(data.a * 255.0 + 0.5) == LANDMARK;
-	tone = tone.r >= 0.0 ? tone : church ? PAINTS[0] : (style == 2 ? vec3(0.19, 0.195, 0.20) : PAINTS[pick(seed, 5)]);
+	tone = tone.r >= 0.0 ? tone : church ? PAINTS[0] : (style == 2 ? (seed == 7 ? vec3(0.055, 0.062, 0.058) : vec3(0.19, 0.195, 0.20)) : PAINTS[pick(seed, 5)]);
 	ALBEDO = tone * mix(1.0, 0.85, wetness);
 	EMISSION = glow;
 	ROUGHNESS = 0.55;
