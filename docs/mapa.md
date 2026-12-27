@@ -193,6 +193,20 @@ Cada prédio é refeito a partir de medidas e de fotos só consultadas (D-137). 
 
 **Peso:** o bloco dele tem 138 mil triângulos, o mais pesado do mapa agora (o limite é 150 mil). De longe, usa menos de 5.600 (o limite é 6 mil).
 
+**Quarteirão do Theatro, pronto em 27/12/2026.** O dono pediu o quarteirão inteiro de cada prédio histórico, não só o prédio: calçada, luz, árvores e vizinhos. O jardim está em [ramos.rs](../tools/osm-import/src/landmarks/ramos.rs), os vizinhos em [neighbours.rs](../tools/osm-import/src/landmarks/neighbours.rs), e o chão, os postes e as palmeiras em [old_town.rs](../tools/osm-import/src/old_town.rs).
+
+| Parte | No jogo | De onde vem |
+|---|---|---|
+| Jardim da Praça Ramos | Fica uns quatro metros abaixo da rua, com muro de pedra, balaustrada e duas escadas | Contorno do OpenStreetMap e fotos |
+| Fonte dos Desejos | Carlos Gomes sentado no alto, duas figuras de mármore, cavalos e a Glória na água, dois candelabros e seis bronzes em volta | Fotos |
+| Árvores e luz | Palmeiras imperiais do lado do vale, postes pretos de ferro com um globo no calçadão e com três onde passa carro | Fotos |
+| Piso | Pedrinhas escuras em leque no jardim e ondas nas calçadas | Fotos |
+| Vizinhos | Alexandre Mackenzie (Light), João Brícola, Esplanada e a ala dele, CBI, prédio de vidro da Barão de Itapetininga, Glória e Palácio do Comércio | Contorno e altura do OpenStreetMap, desenho das fotos |
+
+**Simplificado ou estimado:** a altura do Mackenzie (44 m) e do Esplanada (34,5 m) foi contada em andares nas fotos. As estátuas têm a pose e pouco rosto. Faltam o relógio do João Brícola, a placa marrom de turismo e os canteiros miúdos. O jardim não tem escada para o Anhangabaú.
+
+**Peso:** o bloco do teatro, com o quarteirão, tem 137 mil triângulos, e 5.780 de longe.
+
 ## Prédios históricos da Paulista
 
 Mesmo método do Centro (D-137): medida do OpenStreetMap, fotos só consultadas, nada copiado. Desde 27/12/2026, a pedido do dono, cada um vem com o quarteirão em volta.

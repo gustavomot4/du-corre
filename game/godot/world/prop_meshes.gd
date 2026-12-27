@@ -14,6 +14,7 @@ const MeshTools := preload("res://world/mesh_tools.gd")
 const ThingMeshes := preload("res://world/thing_meshes.gd")
 const GroveMeshes := preload("res://world/grove_meshes.gd")
 const AvenueMeshes := preload("res://world/avenue_meshes.gd")
+const OldTownMeshes := preload("res://world/old_town_meshes.gd")
 const Foliage := preload("res://world/foliage.gd")
 const TreeMaker := preload("res://world/tree_maker.gd")
 const VARIANTS := 3
@@ -93,6 +94,7 @@ func all() -> Array[Mesh]:
 	for single: Mesh in [_name_post(), _bus_totem(), _lantern(), _gate()] + avenue:
 		for i in VARIANTS:
 			out.append(single)
+	out.append_array(OldTownMeshes.new(glass, leaves).all())
 	return out
 
 

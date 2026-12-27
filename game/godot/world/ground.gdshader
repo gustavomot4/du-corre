@@ -346,6 +346,17 @@ float leaves_on(vec2 p, float rare, float pixel) {
 	return leaf * step(rare, here) * mix(1.0, 0.4, smoothstep(0.012, 0.05, pixel));
 }
 
+// Cubes of 10 cm in arcs of 1.4 m, one row of arcs inside the next: which one a
+// point is on, and where on it.
+vec2 p_fan(vec2 p) {
+	const float WIDE = 1.4;
+	float column = floor(p.x / WIDE);
+	vec2 q = vec2(p.x - (column + 0.5) * WIDE, p.y + mod(column, 2.0) * WIDE * 0.35);
+	// Every arc is the same circle, moved up by one stone.
+	float rise = q.y - sqrt(max(1.0 - q.x * q.x, 0.0));
+	return vec2(asin(clamp(q.x, -1.0, 1.0)) / 0.10 + column * 17.0 + 0.5 * mod(floor(rise / 0.10), 2.0), rise / 0.10);
+}
+
 // The pavement somebody chose for a stretch. rgb = colour, a = shine; its joints and
 // the edges of its pieces go into `height`, m.
 vec4 paving_of(int style, vec2 st, vec2 world, float luck, float pixel, inout float height) {
@@ -421,6 +432,15 @@ vec4 paving_of(int style, vec2 st, vec2 world, float luck, float pixel, inout fl
 		float joint = seen * within(min(edge.x, edge.y), 0.09, pixel / 0.055);
 		height -= 0.004 * joint - 0.004 * seen * hash(floor(q) + 3.0);
 		return vec4(color * (1.0 - 0.5 * joint), 0.66);
+	}
+	if (style == 7) {
+		// Small dark cubes laid in fans, moss and soil between them.
+		vec2 q = p_fan(st);
+		vec3 color = mix(vec3(0.088, 0.082, 0.076), vec3(0.160, 0.140, 0.124), mix(hash(floor(q) + 11.0), 0.5, 1.0 - seen));
+		vec2 edge = 0.5 - abs(fract(q) - 0.5);
+		float joint = seen * within(min(edge.x, edge.y), 0.10, pixel / 0.10);
+		height -= 0.006 * joint - 0.005 * seen * hash(floor(q) + 3.0);
+		return vec4(color * (1.0 - 0.55 * joint), 0.86);
 	}
 	// Sawn granite in front of banks and offices.
 	vec2 size = vec2(0.9, 0.45);
@@ -546,6 +566,10 @@ void fragment() {
 			look.rgb *= mix(1.0, 0.8, smoothstep(0.5, 0.75, noise(p * 2.3)));
 		} else if (paved == 5) {
 			look = park_path(p, pixel, relief.height);
+		} else if (paved >= 8) {
+			// Chosen for this square: old_town.rs.
+			look = paving_of(paved - 8, p, p, 0.3, pixel, relief.height);
+			stone = GRAIN_GRANITE;
 		} else if (!known || paved == 3 || clear_m < 0.05) {
 			// Corners, refuges and squares belong to the city hall: slabs laid along
 			// the axes of the map.

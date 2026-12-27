@@ -20,7 +20,7 @@ use crate::terrain::Terrain;
 use crate::wires::{Pole, Wires};
 use crate::woods::Woods;
 use crate::yards::Yards;
-use crate::{plates, signs};
+use crate::{old_town, plates, signs};
 
 /// From the kerb to the middle of a post.
 const POST_M: f64 = 0.7;
@@ -141,6 +141,7 @@ impl<'a> Site<'a> {
             && !self.houses.blocked(p, margin)
             && !self.decks.covers(p, margin + 0.5)
             && !self.woods.blocked(p, margin)
+            && !old_town::taken(p)
     }
 
     /// On a path through a park, or on the sidewalk it leads to.
@@ -184,6 +185,7 @@ impl<'a> Site<'a> {
             && !self.yards.blocked(p, wall.min(0.7))
             && !self.decks.covers(p, 2.5)
             && !self.woods.blocked(p, wall.min(0.7))
+            && !old_town::taken(p)
             && self.lanes.clear(p, CYCLE_ROOM_M)
     }
 
@@ -319,6 +321,7 @@ pub fn place(scene: &Scene, station: Option<&Station>) -> Set {
         terrain,
         plan,
         woods,
+        region,
         ..
     } = scene;
     let site = Site::new(scene);
@@ -332,6 +335,13 @@ pub fn place(scene: &Scene, station: Option<&Station>) -> Set {
         street_lights(net, i, e, terrain, plan, &site, &mut placed);
     }
     gates(net, osm, &site, &ground, &mut placed);
+    for thing in old_town::planted() {
+        if region.holds(thing.at, 2.0) {
+            let turn = draw(thing.at[0].to_bits(), 7) * std::f64::consts::TAU;
+            let facing = [turn.cos(), turn.sin()];
+            placed.put(thing.kind, thing.at, ground(thing.at), facing, thing.scale);
+        }
+    }
     mapped_trees(osm, &site, &ground, &mut placed);
     for (i, e) in net.edges.iter().enumerate().filter(|(_, e)| !e.bridge) {
         poles(i, e, plan, &site, &ground, &mut placed);
@@ -372,6 +382,11 @@ pub fn place(scene: &Scene, station: Option<&Station>) -> Set {
         let avenue = |i: usize| avenue::is_avenue(&net.edges[i]);
         if prop.kind == PropKind::StreetLight && near().is_some_and(avenue) {
             prop.kind = PropKind::AvenueLight;
+        }
+        if prop.kind == PropKind::StreetLight
+            && let Some(kind) = near().and_then(|i| old_town::lamp_of(&net.edges[i].name))
+        {
+            prop.kind = kind;
         }
     }
     let mut props = ByBlock::new();

@@ -684,6 +684,7 @@ Front shop_front(vec2 uv, float width, int code, int cell, float s, vec4 skin, f
 }
 
 #include "res://world/landmark_looks.gdshaderinc"
+#include "res://world/neighbour_looks.gdshaderinc"
 #include "res://world/copan_looks.gdshaderinc"
 
 void fragment() {
@@ -739,7 +740,7 @@ void fragment() {
 	} else if (kind == GALLERY) {
 		coat = coat_of(GRAIN_BOARDS, vec3(0.30, 0.29, 0.27));
 	} else if (kind == LANDMARK) {
-		coat = seed == WAVE ? copan_coat(look) : landmark_coat(seed, m, relief);
+		coat = seed == WAVE ? copan_coat(look) : (seed >= FIRST_NEIGHBOUR ? neighbour_coat(seed, m, relief) : landmark_coat(seed, m, relief));
 	} else if (blind) {
 		vec3 cement = vec3(0.225, 0.215, 0.20);
 		if (bare < 0.45) {
@@ -808,6 +809,8 @@ void fragment() {
 		Wall famous;
 		if (seed == WAVE) {
 			famous = copan_wall(look, m, bay, pulled, ray, outside, normalize(along), aa, stain, skin.rgb, relief);
+		} else if (seed >= FIRST_NEIGHBOUR) {
+			famous = neighbour_wall(seed, m, bay, floors * 0.5, ray, outside, normalize(along), aa, stain, front, skin.rgb, relief);
 		} else {
 			famous = landmark_wall(seed, m, bay, floors * 0.5, ray, outside, normalize(along), aa, stain, front, skin.rgb, relief);
 		}

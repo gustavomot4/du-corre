@@ -202,6 +202,12 @@ pub enum PropKind {
     Column = 24,
     /// The steel lamp post of the avenue's sidewalks.
     AvenueLight = 25,
+    /// The black iron post of the old centre, with one globe.
+    OldLamp = 26,
+    /// The tall one of its squares and avenues, with three.
+    TripleLamp = 27,
+    /// An imperial palm: a grey column with a small crown.
+    Palm = 28,
 }
 
 /// From the middle of a gate to each of its pillars, m.
@@ -234,7 +240,7 @@ const fn post(x: f32, z: f32, radius_m: f32, height_m: f32) -> Post {
 }
 
 impl PropKind {
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 29] = [
         Self::Tree,
         Self::StreetLight,
         Self::TrafficLight,
@@ -261,6 +267,9 @@ impl PropKind {
         Self::Mast,
         Self::Column,
         Self::AvenueLight,
+        Self::OldLamp,
+        Self::TripleLamp,
+        Self::Palm,
     ];
 
     /// Nothing to draw or to bump into: only light.
@@ -281,6 +290,8 @@ impl PropKind {
                 | Self::Mast
                 | Self::Column
                 | Self::AvenueLight
+                | Self::OldLamp
+                | Self::TripleLamp
         )
     }
 
@@ -327,6 +338,8 @@ impl PropKind {
             Self::Railing => (0.5, 1.1, 24.0),
             Self::Column => (0.2, 7.6, 90.0),
             Self::AvenueLight => (0.09, 7.5, 60.0),
+            Self::OldLamp => (0.1, 4.6, 74.0),
+            Self::TripleLamp => (0.12, 7.2, 120.0),
             _ => return None,
         };
         Some(Loose {
@@ -349,6 +362,7 @@ impl PropKind {
         const SHELTER: [Post; 2] = [post(-1.7, 0.35, 0.07, 2.5), post(1.7, 0.35, 0.07, 2.5)];
         const RAIL: [Post; 1] = [post(0.0, 0.0, 0.05, 1.1)];
         const MAST: [Post; 1] = [post(0.0, 0.0, 0.24, 8.0)];
+        const PALM: [Post; 1] = [post(0.0, 0.0, 0.3, 9.0)];
         const COLUMN: [Post; 1] = [post(0.0, 0.0, 0.2, 6.0)];
         const GATE: [Post; 2] = [
             post(-GATE_HALF_M, 0.0, 0.42, 7.0),
@@ -357,7 +371,12 @@ impl PropKind {
         match self {
             Self::Tree => &TREE,
             Self::Grove => &TRUNK,
-            Self::StreetLight | Self::Lantern | Self::AvenueLight => &LIGHT,
+            Self::StreetLight
+            | Self::Lantern
+            | Self::AvenueLight
+            | Self::OldLamp
+            | Self::TripleLamp => &LIGHT,
+            Self::Palm => &PALM,
             Self::Railing => &RAIL,
             Self::Mast => &MAST,
             Self::Column => &COLUMN,

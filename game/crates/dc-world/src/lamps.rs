@@ -75,6 +75,8 @@ pub fn light_of(prop: &Prop, corner: (f32, f32)) -> Option<([f32; 3], u8)> {
         PropKind::GardenLamp => Some(([x, y + GARDEN_LAMP_M, z], SODIUM)),
         PropKind::Lantern => Some(([x, y + LANTERN_M, z], SODIUM)),
         PropKind::Mast => Some(([x, y + MAST_M, z], LED)),
+        PropKind::OldLamp => Some(([x, y + OLD_LAMP_M, z], SODIUM)),
+        PropKind::TripleLamp => Some(([x, y + TRIPLE_LAMP_M, z], SODIUM)),
         PropKind::AvenueLight => {
             let (x, z) = (
                 x - prop.yaw.sin() * AVENUE_ARM_M,
@@ -91,6 +93,9 @@ pub fn light_of(prop: &Prop, corner: (f32, f32)) -> Option<([f32; 3], u8)> {
 pub const GARDEN_LAMP_M: f32 = 3.35;
 /// The middle of the lanterns on their post, above the ground.
 pub const LANTERN_M: f32 = 5.1;
+/// The globes of the old centre, on their posts.
+pub const OLD_LAMP_M: f32 = 4.1;
+pub const TRIPLE_LAMP_M: f32 = 6.0;
 /// The crown of the masts of Avenida Paulista, above the ground.
 pub const MAST_M: f32 = 15.0;
 /// The lamps of its sidewalks, above the ground and out over the road.

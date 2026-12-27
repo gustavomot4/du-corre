@@ -8,6 +8,7 @@ use dc_world::StreetClass;
 use crate::avenue;
 use crate::geo::{P2, add, dist, dot, hash, inside, mul, right, sub};
 use crate::ground::{ROSE_GARDEN, sidewalk_width};
+use crate::old_town;
 use crate::osm::Osm;
 use crate::poly::{self, Shapes};
 use crate::streets::{Edge, Network};
@@ -166,6 +167,9 @@ impl<'a> Paving<'a> {
     /// kerb; seed of that side, `pavement`, distance to the corner in tenths
     /// and width in sixteenths of a metre.
     pub fn walk(&self, t: [P2; 3], pavement: Option<Pavement>, bridge: bool) -> [Laid; 3] {
+        if let Some(code) = old_town::pavement(middle(t)) {
+            return t.map(|p| (p, [0, code, 0, 0]));
+        }
         let Some(i) = self.owner(middle(t), bridge) else {
             return t.map(|p| (p, PLAIN));
         };

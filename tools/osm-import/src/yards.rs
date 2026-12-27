@@ -15,6 +15,7 @@ use crate::geo::{
 };
 use crate::ground::{KERB_M, Partition, ROSE_GARDEN, is_paved_square};
 use crate::mesh::{BlockBuilder, Vertex, Wall, quad};
+use crate::old_town;
 use crate::osm::Osm;
 use crate::poly::{self, Shapes};
 use crate::station::Station;
@@ -179,7 +180,7 @@ impl Place<'_> {
 
     /// Lawns have nothing around them; parks do.
     fn judge_green(&self, middle: P2, outward: P2) -> Edge {
-        if inside(add(middle, mul(outward, -0.6)), &self.fenced) {
+        if inside(add(middle, mul(outward, -0.6)), &self.fenced) || old_town::is_open_lawn(middle) {
             return Edge::Closed;
         }
         let deep = add(middle, mul(outward, -3.0));

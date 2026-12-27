@@ -34,6 +34,11 @@ const int FINISH_CUT = 9;
 const int FINISH_SKYLIGHT = 10;
 const int FINISH_LEAD = 11;
 const int FINISH_FIGURE = 12;
+const int FINISH_ROUGH = 13;
+const int FINISH_MARBLE = 14;
+const int FINISH_GREY = 15;
+/// Statues and fountains, from here on.
+const int FIRST_MONUMENT = 96;
 
 /// Where the towers become eight-sided and the lamps of the terraces stand, m.
 const float CHURCH_LEDGE_M = 31.9;
@@ -205,6 +210,42 @@ vec3 theatre_skin(int finish, vec2 m, vec3 at, float up, float stain, float pixe
 		const float DARK[4] = {1.0, 0.80, 0.62, 0.42};
 		return base * mix(stain, 1.0, 0.25) * (1.0 - (deep ? 0.52 : 0.35) * joint) * (finish <= 3 ? DARK[finish] : 1.0);
 	}
+	if (finish == FINISH_ROUGH) {
+		// Dark stones of any shape, with the mortar standing out.
+		vec2 q = m / 0.42 + 0.35 * vec2(noise(m * 1.9), noise(m * 1.9 + 7.0));
+		vec2 cell = floor(q);
+		float first = 9.0;
+		float second = 9.0;
+		vec2 owner = cell;
+		for (int j = -1; j <= 1; j++) {
+			for (int i = -1; i <= 1; i++) {
+				vec2 g = cell + vec2(float(i), float(j));
+				vec2 d = g + vec2(hash(g), hash(g + 5.3)) - q;
+				float r = dot(d, d);
+				if (r < first) {
+					second = first;
+					first = r;
+					owner = g;
+				} else {
+					second = min(second, r);
+				}
+			}
+		}
+		float joint = within(sqrt(second) - sqrt(first), 0.07, pixel / 0.42);
+		sunk = 0.02 * (1.0 - joint) * hash(owner + 2.0);
+		vec3 rock = mix(vec3(0.120, 0.116, 0.105), vec3(0.245, 0.225, 0.190), hash(owner));
+		return mix(rock * (0.8 + 0.4 * noise(m * 9.0)), vec3(0.30, 0.285, 0.25), joint * 0.75) * mix(stain, 1.0, 0.3);
+	}
+	if (finish == FINISH_MARBLE) {
+		shine = 0.42;
+		return vec3(0.640, 0.625, 0.590) * (0.90 + 0.14 * noise(at.xz * 3.0 + at.y * 2.0));
+	}
+	if (finish == FINISH_GREY) {
+		shine = 0.62;
+		float fine = mix(0.5, hash(floor(m * 70.0)), 1.0 - smoothstep(0.004, 0.02, pixel));
+		vec3 grey = vec3(0.330, 0.292, 0.262) * (0.80 + 0.40 * fine) * (0.86 + 0.26 * noise(m * vec2(1.1, 2.3)));
+		return grey * mix(stain, 1.0, 0.3);
+	}
 	if (finish == FINISH_GRANITE) {
 		shine = 0.30;
 		float speck = mix(0.5, hash(floor(m * 90.0)), 1.0 - smoothstep(0.004, 0.02, pixel));
@@ -239,6 +280,12 @@ vec3 theatre_skin(int finish, vec2 m, vec3 at, float up, float stain, float pixe
 
 // The golden lamps at the foot of every storey, and the light that comes through the
 // glass round the hall.
+vec3 monument_lamps(int finish, float up) {
+	// A lamp in the grass for each of them.
+	float strong = finish == FINISH_BRONZE || finish == FINISH_FIGURE ? 1.6 : (finish == FINISH_MARBLE ? 0.55 : 0.22);
+	return vec3(1.0, 0.80, 0.52) * strong * clamp(0.8 - up, 0.05, 1.5);
+}
+
 vec3 theatre_lamps(int finish, float height, float up) {
 	const vec4 STOREYS = vec4(1.0, 9.4, 20.4, 28.0);
 	float lit = 0.10;

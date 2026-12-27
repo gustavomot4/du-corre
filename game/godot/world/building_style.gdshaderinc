@@ -1,6 +1,8 @@
 // How a building looks, decided from its seed byte exactly as in
 // tools/osm-import/src/style.rs: change both together. Shared by the walls and
 // by what sticks out of them, so that a balcony has the plaster of its wall.
+#include "res://world/neighbour_tones.gdshaderinc"
+
 const int HOUSE = 0;
 const int SHOP = 1;
 const int APARTMENTS = 2;
@@ -76,6 +78,9 @@ vec3 plaster_tone(int index) {
 
 // The main tone of a building.
 vec3 wall_tone(int kind, int seed) {
+	if (kind == LANDMARK && seed >= FIRST_NEIGHBOUR) {
+		return neighbour_tone(seed);
+	}
 	if (kind == LANDMARK) {
 		// In the order of tools/osm-import/src/landmarks.rs, the second list from 40 on.
 		if (seed >= 40) {
@@ -142,6 +147,9 @@ vec3 wall_tone(int kind, int seed) {
 vec3 trim_tone(int kind, int seed) {
 	vec3 wall = wall_tone(kind, seed);
 	if (kind == LANDMARK) {
+		if (seed >= FIRST_NEIGHBOUR) {
+			return wall * 1.06;
+		}
 		if (seed == 17 || seed == 22) {
 			return vec3(0.500, 0.440, 0.330);
 		}

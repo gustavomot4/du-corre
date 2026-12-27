@@ -25,6 +25,7 @@ mod lettering;
 mod life;
 mod markings;
 mod mesh;
+mod old_town;
 mod osm;
 mod paving;
 mod plan;

@@ -374,8 +374,9 @@ pub fn is_green(a: &Area) -> bool {
 
 /// Squares of stone that the map calls parks: Praça da Sé, Pátio do Colégio, Largo
 /// São Bento, Praça da Liberdade and Praça Roosevelt, this one in two pieces. And the
-/// garden of roses.
-const PAVED_SQUARES: [i64; 7] = [
+/// garden of roses, and the paths of Praça Ramos de Azevedo.
+const PAVED_SQUARES: [i64; 8] = [
+    40_790_349,
     75_488_634,
     205_784_139,
     340_291_912,

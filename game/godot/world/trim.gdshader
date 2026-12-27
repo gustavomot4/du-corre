@@ -408,7 +408,7 @@ void fragment() {
 		float seam = lines(m.x, detail == 0 ? 0.5 : 1.4, 0.02, pixel);
 		tone = skin * (0.82 + 0.25 * stain) * (1.0 - 0.3 * seam);
 		shine = 0.45;
-	} else if (part == ASHLAR && seed == THEATRE) {
+	} else if (part == ASHLAR && (seed == THEATRE || seed >= FIRST_MONUMENT)) {
 		float sunk;
 		tone = theatre_skin(detail, m, at, up, stain, pixel, shine, sunk) * mix(1.0, skin.r, detail == FINISH_BRONZE || detail >= FINISH_CUT ? 0.0 : 0.5);
 		tone *= up < -0.5 ? 0.6 : 1.0;
@@ -417,7 +417,7 @@ void fragment() {
 			relief = Relief(vec2(0.0), 0.0);
 		}
 		relief.height -= sunk;
-		glow = tone * theatre_lamps(detail, m.y, up) * night;
+		glow = tone * (seed == THEATRE ? theatre_lamps(detail, m.y, up) : monument_lamps(detail, up)) * night;
 	} else if (part == TRACERY && detail >= LACE_SALON) {
 		vec4 solid;
 		tone = theatre_lace(detail, m, pixel, night, solid, glow);

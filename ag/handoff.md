@@ -27,6 +27,13 @@
 
 ## Última sessão
 
+- **Claude · Quarteirão do Theatro Municipal, 27/12.** Jardim da Praça Ramos com a fonte, nove vizinhos, postes antigos e palmeiras (D-137). Feito na nuvem e publicado na `main`. **Recompile a ponte e gere o mapa de novo.** O iniciador do Windows faz os dois sozinho.
+  - **O que mudou:** medidas, fontes e o que ficou de fora estão em [mapa.md](../docs/mapa.md#prédios-históricos-do-centro). O chão da praça desceu para o nível de verdade.
+  - **Onde está:** [old_town.rs](../tools/osm-import/src/old_town.rs), [neighbours.rs](../tools/osm-import/src/landmarks/neighbours.rs) e [ramos.rs](../tools/osm-import/src/landmarks/ramos.rs).
+  - **Testes:** Rust, `verify` em 0 nas duas áreas e na divisa, `gdformat`, `gdlint` e `sidewalk.gd`, em Linux sem janela.
+  - **Limites:** fotos com placa simulada. Quadros por segundo no computador do dono não medidos.
+  - **Próximo passo:** Praça da Sé inteira, com o Marco Zero, e o Pátio do Colégio.
+  - **Referências (D-042):** código próprio. Fotos só consultadas, nada copiado.
 - **Claude · Autódromo de Interlagos, 27/12.** Pista, boxes, arquibancadas, sinalização e áreas de escape em medidas reais (D-143). Publicado na `main`. **Recompile a ponte.** Ainda não aparece no jogo do dono: a área da cidade em volta não está pronta, e as corridas vêm depois do mapa.
   - **Ver:** `osm-import autodrome` e a cena `tracks/interlagos.tscn`. Fontes, medidas e limites em [interlagos.md](../docs/interlagos.md).
   - **Referências (D-042):** código próprio. Dados do OpenStreetMap, da TUM e do TracingInsights.

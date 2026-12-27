@@ -12,6 +12,8 @@ mod copan;
 mod houses;
 mod masonry;
 mod museum;
+mod neighbours;
+mod ramos;
 mod theatre;
 mod walls;
 
@@ -74,6 +76,20 @@ pub enum Landmark {
     Pasteur = 45,
     /// Behind the pyramid, as tall as it.
     BrownSlab = 46,
+    /// Who stands beside them, in `neighbours.rs`.
+    Mackenzie = 64,
+    Bricola = 65,
+    BricolaFoot = 66,
+    Esplanada = 67,
+    EsplanadaWing = 68,
+    Cbi = 69,
+    GlassCorner = 70,
+    Gloria = 71,
+    Commerce = 72,
+    CommerceFoot = 73,
+    /// Monuments of the centre, from 96 on: the garden of Praça Ramos de Azevedo, in
+    /// `ramos.rs`.
+    RamosGarden = 96,
 }
 
 const PLACES: [(i64, Landmark); 24] = [
@@ -105,7 +121,11 @@ const PLACES: [(i64, Landmark); 24] = [
 ];
 
 /// Outlines drawn twice, and pieces of what is modelled here.
-const REPEATED: [i64; 15] = [
+const REPEATED: [i64; 18] = [
+    // The courts of the Edifício Alexandre Mackenzie.
+    96_124_529,
+    421_318_688,
+    421_318_689,
     1_041_613_184,
     407_381_494,
     407_381_509,
@@ -147,7 +167,8 @@ const RED_LAMP: u8 = 0;
 
 impl Landmark {
     pub fn of(id: i64) -> Option<Self> {
-        PLACES.iter().find(|(i, _)| *i == id).map(|(_, l)| *l)
+        let known = PLACES.iter().find(|(i, _)| *i == id).map(|(_, l)| *l);
+        known.or_else(|| neighbours::at(id).map(|n| n.landmark))
     }
 
     pub fn is_mansion(self) -> bool {
@@ -179,7 +200,7 @@ impl Landmark {
             Self::FinnedTower => Some(158.0),
             Self::Station => Some(14.5),
             Self::Annex => Some(70.0),
-            _ => None,
+            _ => neighbours::of(self)?.height,
         }
     }
 
@@ -199,7 +220,7 @@ impl Landmark {
             Self::PinkTower => 2.7,
             Self::Wave => 3.0,
             Self::FinnedTower => 1.1,
-            _ => 2.9,
+            _ => neighbours::of(self).map_or(2.9, |n| n.bay),
         }
     }
 
@@ -225,6 +246,7 @@ impl Landmark {
                 | Self::Pasteur
                 | Self::OldMansion
                 | Self::RoseHouse
+                | Self::RamosGarden
         ) && !self.is_kiosk()
     }
 
@@ -1317,6 +1339,8 @@ pub fn dress(
         | Landmark::Wave
         | Landmark::FinnedTower
         | Landmark::Museum => {}
+        Landmark::RamosGarden => m.ramos_garden(terrain),
+        _ => {}
     }
     // Cornices, the marquise of the podium and the balustrades of the mansions.
     let top = body.top + landmark.parapet();
@@ -1329,6 +1353,7 @@ pub fn dress(
         Landmark::WhiteTower | Landmark::FinnedTower => &[(-0.8, 0.3, 0.3)],
         _ => &[],
     };
+    let ledges = neighbours::of(landmark).map_or(&[][..], |n| n.ledges);
     for side in sides {
         let d = unit(sub(side.q, side.p));
         let shelf = |out: f64, y: [f64; 2]| Shelf {
@@ -1340,6 +1365,13 @@ pub fn dress(
             v0: body.street,
         };
         let faces = dressing::FRONT | dressing::TOP | dressing::BOTTOM;
+        for (at, tall, out) in ledges {
+            let low = at + if *at < 0.0 { top } else { body.street };
+            // From afar only what cuts the sky or a long shadow.
+            if near || *out > 0.6 {
+                shelf(*out, [low, low + tall]).emit(m.block, Surface::Trim, faces, color);
+            }
+        }
         for (low, high, out) in rows {
             shelf(*out, [top + low, top + high]).emit(m.block, Surface::Trim, faces, color);
         }

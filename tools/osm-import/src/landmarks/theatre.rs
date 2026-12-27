@@ -232,7 +232,7 @@ impl Model<'_> {
 
     /// Someone of bronze, or of stone, who stands and looks along `n`. `arms` are the
     /// two hands, across, up and out, in parts of the height, from the left as seen.
-    fn muse(&mut self, c: P2, y: f64, tall: f64, n: P2, arms: [P3; 2]) {
+    pub(super) fn muse(&mut self, c: P2, y: f64, tall: f64, n: P2, arms: [P3; 2]) {
         let color = self.stone();
         if !self.near {
             self.lathe(c, &[[tall * 0.15, y], [0.05, y + tall * 1.1]], 3, color);
@@ -302,7 +302,7 @@ impl Model<'_> {
     }
 
     /// Someone who sits on the slope of a pediment, turned to one side.
-    fn seated(&mut self, c: P2, y: f64, tall: f64, way: f64) {
+    pub(super) fn seated(&mut self, c: P2, y: f64, tall: f64, way: f64) {
         let color = self.stone();
         if !self.near {
             self.lathe(c, &[[tall * 0.3, y], [0.05, y + tall]], 3, color);
@@ -662,7 +662,7 @@ impl Model<'_> {
     }
 
     /// The great lamps before the steps: iron, with one light on top and two on arms.
-    fn candelabrum(&mut self, c: P2, y: f64) {
+    pub(super) fn candelabrum(&mut self, c: P2, y: f64) {
         self.of(BRONZE);
         let iron = self.stone();
         let sides = if self.near { 9 } else { 4 };
@@ -1400,7 +1400,9 @@ impl Model<'_> {
             lace: Lace::Salon,
         };
         self.of(RUSTIC).bays(back, u, BAYS, [-3.0, 8.6], gate);
-        self.of(RENDER).bays(back, u, BAYS, [9.2, LEDGE], window);
+        self.of(RENDER).bays(back, u, BAYS, [9.2, 14.6], window);
+        // Behind the arches it is dark: the gallery goes on above its ceiling.
+        self.of(SHADE).sheet(back, u, [14.6, LEDGE], 0.0);
         self.of(SAND);
         // Floors of the gallery, the beam over the columns and the wall of arches.
         self.block_on(p, u, [-3.0, 1.0], [-DEEP, 0.6]);

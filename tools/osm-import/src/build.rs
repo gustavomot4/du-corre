@@ -24,6 +24,7 @@ use crate::graph::Wish;
 use crate::kiosks;
 use crate::markings::Bed;
 use crate::mesh::BlockBuilder;
+use crate::old_town;
 use crate::osm::{Area, Osm};
 use crate::paving::{CycleLanes, Paving};
 use crate::seam::{self, Seam};
@@ -255,6 +256,7 @@ fn assemble(
         dug = dug.max(trench::dig(&net, &mut terrain, &needs));
     }
     let bumps = iron::press(&net, &mut terrain);
+    old_town::sink(&mut terrain);
     let step = seam::settle(&mut terrain, ask.seams);
     let decks = Decks::build(&net, &terrain);
     decks.press(&net, &mut terrain);
@@ -296,6 +298,7 @@ fn assemble(
         projection,
     });
     houses.add(kiosks.bodies);
+    houses.add(old_town::monuments(region, &terrain));
     let (stands, metro) = (kiosks.stands, kiosks.metro);
     let markets = Markets::new(&shops, &net, |p| shrunk.back(p))?;
     let mut stock = Stock::new(&shops);
