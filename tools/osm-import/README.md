@@ -120,7 +120,8 @@ Antes de tudo, `plan` e `shrink` aproximam os lugares: cada retângulo da lista 
 5. **Desenho da rua** (`paving`, `markings`). Cada ponto do chão sabe a que distância está da guia e da esquina. Disso saem sarjeta, trilha de roda, remendo, bueiro e o piso de cada calçada.
 6. **Prédios** (`buildings`, `style`, `dressing`, `landmarks`). Um byte por prédio decide família, cor, vão, sacada, marquise e o que há no telhado.
 7. **Lotes, parques e fios** (`yards`, `woods`, `wires`). Muro, portão, grade e jardim fecham a frente de casas e apartamentos. Os parques recebem caminhos e mata. Os cabos ligam um poste ao outro.
-8. **Bancas e objetos** (`kiosks`, `props`), depois os blocos distantes (`far`), quem fica na rua (`life`), os caminhos (`walks`) e o grafo (`graph`).
+8. **Rio, trilhos e via expressa** (`river`, `rails`, `power`, `barriers`, `boards`, `banks`, `stayed`). O rio escava o leito e as margens. Trem, monotrilho e linha de alta tensão seguem as linhas do OpenStreetMap. `highway=motorway` perde a calçada e ganha mureta, e cada caminho com `destination` ganha uma placa verde antes da saída. Os nomes das placas ficam em [road_boards.gd](../../game/godot/world/road_boards.gd), que o gerador também lê. `embankment=yes` com `embankment:height=a;b`, em metros, sobe a rua até a cabeceira da ponte. A ponte com estais é um desenho próprio, com as medidas em [marginal-pinheiros.md](../../docs/marginal-pinheiros.md).
+9. **Bancas e objetos** (`kiosks`, `props`), depois os blocos distantes (`far`), quem fica na rua (`life`), os caminhos (`walks`) e o grafo (`graph`).
 
 A mesma entrada sempre dá os mesmos bytes: os sorteios vêm do identificador do OSM e as contas de polígono usam números inteiros.
 

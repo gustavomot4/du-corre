@@ -43,10 +43,13 @@ Fontes: Wikipédia, Portal São Francisco e fotos do Wikimedia Commons, vistas s
 
 - Ruas, trilhos e parte dos prédios: OpenStreetMap de 21/12/2026 (ODbL).
 - Contorno dos prédios que faltam no OpenStreetMap, uns 30 mil: Google Open Buildings e Microsoft, pela Overture de 16/12/2026 (ODbL).
+- Cabeceiras das pontes: a etiqueta `bridge` do OpenStreetMap acaba em cima da pista que a ponte cruza. O extrato estica a ponte até 32 m depois da última pista e põe um aterro que desce a 5,5 %.
+- Os programas que montam o extrato ficam na pasta do projeto, em `mapa-expansao/marginal/extrato`.
 - Altura dos prédios sem altura no mapa: Google Open Buildings 2.5D Temporal, de 2023 (CC BY 4.0). Comparada com 19 mil prédios de altura conhecida, a mediana erra 1 m nas casas e uns 7 m nas torres. Ela para em 100 m.
 
 ## Onde o jogo se afasta da realidade
 
 - Os túneis (Jânio Quadros, Sebastião Camargo, Max Feffer, Ayrton Senna) ainda não existem.
 - O gramado entre as pistas e na margem é uma faixa contínua. O mapa não traz essa parte.
+- As pontes Eusébio Matoso, Cidade Jardim e Bernardo Goldfarb têm rampa e aterro calculados, não medidos.
 - Prédio alto sem uso no mapa, ao lado da Faria Lima, da Berrini, da JK e da Marginal, vira escritório, e a maioria ganha fachada de vidro.

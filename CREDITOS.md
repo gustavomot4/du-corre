@@ -4,6 +4,7 @@ Obras de terceiros usadas no Du Corre, com autor e licença. Toda dependência n
 
 ## Dados
 
+- **Prédios da Marginal:** contornos do [Google Open Buildings](https://sites.research.google/gr/open-buildings/) e do [Microsoft Building Footprints](https://github.com/microsoft/GlobalMLBuildingFootprints), pela [Overture Maps](https://overturemaps.org) (ODbL), e alturas do Google Open Buildings 2.5D Temporal (CC BY 4.0).
 - **Mapa:** © colaboradores do OpenStreetMap, sob a [Open Database License](https://www.openstreetmap.org/copyright) (ODbL). Ruas, prédios, árvores e semáforos da cidade gerada por `tools/osm-import`. Os recortes em `tools/osm-import/areas/*/map.osm.gz` seguem a mesma licença.
 - **Relevo:** Copernicus DEM GLO-30. © DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido no âmbito do Copernicus pela União Europeia e pela ESA; todos os direitos reservados.
 - **Autódromo de Interlagos:** alturas da pista tiradas da telemetria pública da Fórmula 1 reunida pelo [TracingInsights](https://github.com/TracingInsights) (Apache-2.0); larguras do [racetrack-database](https://github.com/TUMFTM/racetrack-database) da TUM (LGPL-3.0).

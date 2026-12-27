@@ -370,6 +370,7 @@ A área fica no lugar e no tamanho reais, sem encolher. Na divisa, os dois lados
 |---|---|---|
 | `paulista` | x de −6 a 9, z de −11 a 5, com os vazios de [plan.rs](../tools/osm-import/src/plan.rs), e mais o bloco (5, 6), dos viadutos do Paraíso | |
 | `radial` | x de 9 a 34, z de −10 a −2, ao longo da avenida e do trem | `paulista`, em x = 2560 m, e em volta do bloco (9, −3). Fechada ao norte de z = −1302 m |
+| `marginal` | z de −1 a 27, a oeste do Ibirapuera, com as linhas em `area.toml` | `ibirapuera`, em x = −1536 m e −1280 m; Interlagos, em z = 7168 m |
 | `ibirapuera` | z de 6 a 16, x de −6 a 4 no norte e de −3 a 1 no sul | `paulista`, em z = 1536 m e x = 1280 m |
 | `interlagos` | z de 28 a 63, da Marginal ao autódromo | nenhuma na `main`. Ao norte, a da Marginal Pinheiros, em z = 7168 m |
 
@@ -431,4 +432,4 @@ Rua, bairro, praça, parque e estação usam o nome real. **Lanchonete, banco, c
 
 ## O que o gerador ainda não faz
 
-Rio, linha de trem, túnel, barranco com grama, casa de laje, ponte com cabos, estrada de serra e pista de aeroporto. Cada um entra com o primeiro recorte que precisa dele.
+Túnel, barranco com grama, casa de laje, estrada de serra e pista de aeroporto. Cada um entra com o primeiro recorte que precisa dele.
