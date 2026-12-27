@@ -20,6 +20,13 @@
 
 ## Última sessão
 
+- **Claude · Manopla, nitro e o que tapava a vista na garagem, 27/12.** Dois defeitos que o dono viu. Feito na nuvem e publicado na `main`.
+  - **O que mudou:** a vista da manopla acompanha a alavanca de cada carro, e o encosto do banco não fica mais na frente (tapava em dez dos onze carros). Cada nitro tem a sua garrafa no assoalho e a sua foto no cartão: pequena amarela, uma azul e duas azuis. No lugar da foto havia o 0 a 100, que não conta o nitro. De carona, a vista dos bancos saía do Fuzuê pelo para-brisa, e o painel tapava metade do conta-giros copão no Único, no Fuzuê, no Gole GTI e no Firula, até para quem dirige. **Gere as malhas** (`node art/cars/coachwork/build.cjs`). A ponte e o mapa não mudam.
+  - **Onde está:** `BOTTLES`, em [cockpit.cjs](../art/cars/hatch-v3/cockpit.cjs), `view_origin`, em [cabin.gd](../game/godot/cars/cabin/cabin.gd), e as vistas em [garage_guide.gd](../game/godot/garage/garage_guide.gd) e [photo_booth_shots.gd](../game/godot/garage/photo_booth_shots.gd). O conta-giros é o `copo` de cada `-cabin.cjs`.
+  - **Referências (D-042):** conserto do que a casa já tem. O catálogo não tem fonte aplicável. Nada copiado.
+  - **Testes:** `gdformat`, `gdlint`, régua em todos os carros e os vinte e dois do Godot em Linux, os de cidade no mapa inventado do CI. O `garage.gd` agora confere em todos os carros, com os dois bancos, se algo tapa a manopla, o banco, o nitro ou os relógios.
+  - **Limites:** fotos com placa de vídeo simulada. O assoalho do carona no Fuzuê e no Topázio é escuro, mas a garrafa aparece.
+  - **Ficou de fora:** o cartão do diferencial mostra o mesmo 0 a 100 em quase todas as opções, e o da suspensão, quase o mesmo número. Freio e pneu não mudam de desenho no carro. O aviso ao escolher o nitro ainda diz que o carro fica mais lento, porque a conta deixa o nitro de fora.
 - **Claude · Nitro com fogo e neon sem o quadrado, 27/12.** Pedido do dono (D-134), que aprovou a prévia do nitro. Feito na nuvem e publicado na `main`.
   - **Neon:** a neblina somava a cor dela no plano inteiro da luz, e ele aparecia como um retângulo claro, à noite, em todos os carros. O [neon.gdshader](../game/godot/cars/finish/neon.gdshader) agora ignora a neblina, e a luz acaba redonda antes da borda (`REACH`).
   - **Nitro:** jato de fogo em cada ponteira, estouro laranja ao abrir a garrafa e luz no asfalto. A câmera recua, abre, baixa e treme. A força do motor não mudou. Os rivais usam a mesma chama. **Não precisa recompilar a ponte nem gerar malhas ou mapa.**
