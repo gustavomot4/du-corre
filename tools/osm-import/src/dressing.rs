@@ -78,6 +78,11 @@ pub enum Trim {
     /// Tesserae of two centimetres: 0 white, 1 grey, 2 dark, 3 the bare render of
     /// where they never were.
     Mosaic = 36,
+    /// What is between the stones of a church window, by its number in
+    /// `landmarks/cathedral.rs`.
+    Tracery = 37,
+    /// Blocks of cut stone. 1 is where people walk.
+    Ashlar = 38,
 }
 
 /// `Trim::Emblem` of a pharmacy without a brand.

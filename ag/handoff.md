@@ -23,6 +23,10 @@
 
 ## Última sessão
 
+- **Claude · Catedral da Sé refeita, 27/12.** Segundo dos prédios históricos do Centro (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
+  - **O que mudou:** torres, portal, rosácea, arcobotantes, cruzeiro, fundo e cúpula, com luz dourada à noite. A escadaria virou rampa para o carro. Medidas e o que ficou de fora estão em [mapa.md](../docs/mapa.md#prédios-históricos-do-centro).
+  - **Limites:** a versão de longe está a 128 triângulos do teto do `verify`. Quem puser algo perto da praça precisa conferir. O verificador segue com os quatro avisos de antes.
+  - **Referências (D-042):** o catálogo não tem peça gótica. Código próprio, sobre o `Model` de `landmarks.rs`. Fotos só consultadas, nada copiado.
 - **Claude · Pneu, freio, diferencial, suspensão e nitro que se explicam na loja, 27/12.** Três defeitos que o dono mandou consertar. Feito na nuvem e publicado na `main`. **Recompile a ponte** (`cargo build -p dc-bridge`) e **gere as malhas** (`node art/cars/coachwork/build.cjs`), por causa da alavanca nova. O mapa não muda.
   - **Pneus e freios:** cada um tem o seu desenho, no cartão e no carro, nos onze carros e com qualquer roda. Os cinco pneus mudam na banda e no nome escrito do lado. Os freios mudam no disco e na pinça, e o de mão hidráulico troca a alavanca lá dentro e põe uma segunda pinça atrás. Na página FREIOS e na cor das pinças, a roda da frente sai e o carro fica num cavalete. Na de PNEUS, a roda vira para mostrar a banda.
   - **Diferencial e suspensão:** o cartão mostra o que muda de verdade: quanto o diferencial trava, e quantos milímetros o carro desce e quanto a mola endurece.

@@ -11,6 +11,7 @@ shader_type spatial;
 #include "res://world/street_glow.gdshaderinc"
 #include "res://world/street_paper.gdshaderinc"
 #include "res://world/copan_sizes.gdshaderinc"
+#include "res://world/church_looks.gdshaderinc"
 
 const int WALL = 0;
 const int MOULDING = 1;
@@ -43,6 +44,8 @@ const int BARBER_POLE = 33;
 const int EMBLEM = 34;
 const int ADVERT = 35;
 const int MOSAIC = 36;
+const int TRACERY = 37;
+const int ASHLAR = 38;
 /// `detail` of an emblem that is the cross of a pharmacy.
 const int CROSS = 255;
 const int RACK = 27;
@@ -169,6 +172,9 @@ Coat part_coat(int part, int kind, int seed, int detail) {
 	}
 	if (part == PLASTER) {
 		return rendered(plaster_tone(detail), seed % 3 == 0, 0.04 + 0.22 * hash(vec2(float(seed), 62.0)));
+	}
+	if (part == ASHLAR || part == TRACERY) {
+		return coat_of(GRAIN_PAINT, vec3(1.0));
 	}
 	if (part == MOSAIC) {
 		const vec3 TESSERAE[4] = {vec3(0.500, 0.485, 0.440), vec3(0.255, 0.245, 0.220), vec3(0.092, 0.090, 0.086), vec3(0.385, 0.362, 0.312)};
@@ -330,12 +336,58 @@ void fragment() {
 		float ridge = 0.5 + 0.5 * cos(m.x / 0.21 * 6.283);
 		tone = vec3(0.275, 0.120, 0.066) * mix(1.0, 0.55 + 0.65 * ridge, seen) * (0.8 + 0.4 * mix(0.5, hash(floor(m / vec2(0.21, 0.36))), seen));
 		tone *= (0.72 + 0.4 * stain) * (1.0 - 0.3 * seen * within(fract(m.y / 0.36) * 0.36, 0.014, pixel));
+	} else if (part == COPPER && seed == CATHEDRAL) {
+		tone = church_copper(m, float(kind), stain, pixel);
+		shine = 0.62;
 	} else if (part == COPPER) {
 		// Green with age, or the pale metal of a modern dome.
 		vec3 skin = detail == 0 ? mix(vec3(0.115, 0.215, 0.175), vec3(0.085, 0.080, 0.060), 0.6 * noise(at.xz * 2.0 + m.y)) : vec3(0.330, 0.325, 0.305);
 		float seam = lines(m.x, detail == 0 ? 0.5 : 1.4, 0.02, pixel);
 		tone = skin * (0.82 + 0.25 * stain) * (1.0 - 0.3 * seam);
 		shine = 0.45;
+	} else if (part == ASHLAR) {
+		float joint;
+		tone = church_stone(m, m.y, stain, pixel, joint) * mix(1.0, skin.r, 0.6);
+		relief.height -= 0.010 * joint;
+		const float SHADE[4] = {1.0, 0.86, 0.66, 0.43};
+		tone *= SHADE[clamp(detail, 0, 3)] * (up < -0.5 ? 0.6 : 1.0);
+		if (detail == 1 && up < 0.5) {
+			// Seventeen steps up to the doors: each is dark at its foot.
+			tone *= mix(0.74, 0.45 + 0.65 * smoothstep(0.0, 0.8, fract(m.y / 0.17647)), 1.0 - smoothstep(0.03, 0.12, pixel));
+		}
+	} else if (part == TRACERY) {
+		float joint;
+		// Metres above the pavement, which UV does not tell here.
+		vec3 stone = church_stone(vec2(at.x + at.z, at.y), 0.0, stain, pixel, joint);
+		if (detail == LACE_PARAPET) {
+			vec2 q = vec2((fract(m.x / 0.8) - 0.5) * 0.8, (m.y - 0.5) * 1.2);
+			float hole = foils(q, 4.0, 0.15, 0.125);
+			if (hole < 0.0 && pixel < 0.35) {
+				discard;
+			}
+			tone = stone * mix(1.0, 0.7, smoothstep(0.1, 0.35, pixel));
+			glow = tone * church_lamps(20.0, 0.0) * night;
+		} else if (detail == LACE_ARCADE) {
+			vec2 q = vec2((fract(m.x / 0.72) - 0.5) * 0.72, m.y - 3.4);
+			float hole = smoothstep(pixel, -pixel, pointed(q, 0.25));
+			tone = stone * mix(1.0, 0.38 + 0.25 * smoothstep(-0.25, 0.25, q.x), hole);
+			glow = tone * church_lamps(CHURCH_LEDGE_M + m.y, 0.0) * night;
+		} else if (detail == LACE_DOORS) {
+			// Oak in panels, three doors of two leaves.
+			vec2 q = vec2(m.x * 2.95, m.y * 5.6);
+			vec2 leaf = vec2(mod(q.x + 2.95, 0.98) - 0.49, mod(q.y, 1.12) - 0.56);
+			float board = max(abs(leaf.x) - 0.36, abs(leaf.y) - 0.44);
+			tone = vec3(0.075, 0.040, 0.021) * (0.75 + 0.5 * noise(vec2(q.x * 14.0, q.y * 1.5)));
+			tone *= 1.0 - 0.55 * within(abs(board), 0.025, pixel * 3.0);
+			tone *= 1.0 - 0.6 * lines(q.x + 2.95, 0.98, 0.012, pixel * 3.0);
+			shine = 0.6;
+		} else {
+			Lace lace = church_lace(detail, m, pixel);
+			tone = mix(lace.glass * lace.shade, stone * 1.02, lace.stone);
+			shine = mix(0.22, 0.88, lace.stone);
+			glow = stained(m * 7.0, float(detail)) * (1.0 - lace.stone) * night * 0.20;
+			glow += tone * lace.stone * vec3(1.0, 0.66, 0.30) * night * 0.35 * clamp(0.85 - up, 0.0, 1.0);
+		}
 	} else if (part == SIGN) {
 		// UV goes from 0 to 1 over a board whose name is in `detail`.
 		const vec3 BOARDS[9] = {vec3(0.050, 0.022, 0.012), vec3(0.400, 0.012, 0.010), vec3(0.012, 0.030, 0.110), vec3(0.010, 0.050, 0.190), vec3(0.020, 0.008, 0.016), vec3(0.008, 0.014, 0.022), vec3(0.022, 0.012, 0.006), vec3(0.008, 0.018, 0.010), vec3(0.520, 0.125, 0.008)};
@@ -626,6 +678,9 @@ void fragment() {
 		tone = mix(tone, vec3(0.020, 0.020, 0.026), ink * 0.8 * seen);
 		shine = 0.45;
 		metal = 0.4;
+	}
+	if (seed == CATHEDRAL && kind == LANDMARK && (part == ASHLAR || part == COPPER)) {
+		glow = tone * church_lamps(m.y, up) * night;
 	}
 	if (up > 0.5 && part != HEDGE) {
 		// Whatever lies flat collects dust and moss.

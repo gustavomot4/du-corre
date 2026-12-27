@@ -160,7 +160,22 @@ Cada prédio é refeito a partir de medidas e de fotos só consultadas (D-137). 
 
 **Simplificado ou estimado:** a profundidade do brise (1,35 m) e o vão entre as aletas (4,4 m) saíram de fotos. Ficaram de fora a tela azul de proteção, a galeria por dentro, a rampa do cinema e a escada externa do térreo. O prédio baixo dos fundos continua genérico.
 
-**Peso:** o bloco do Copan é o mais pesado do mapa, com 128 mil triângulos (o limite é 150 mil). De longe, o prédio inteiro usa poucos milhares.
+**Peso:** o bloco do Copan tem 128 mil triângulos (o limite é 150 mil). De longe, o prédio inteiro usa poucos milhares.
+
+**Catedral da Sé, pronta em 27/12/2026.** Código em [cathedral.rs](../tools/osm-import/src/landmarks/cathedral.rs) e [church_looks.gdshaderinc](../game/godot/world/church_looks.gdshaderinc).
+
+| Parte | No jogo | De onde vem |
+|---|---|---|
+| Tamanho | 111 m de comprimento, 46 m de largura e torres de 92 m | Wikidata e OpenStreetMap |
+| Frente | Portal de arcos em degraus, três portas de madeira, galeria, rosácea de doze pétalas e empena entre as torres | Proporções medidas em fotos de frente, com a altura de 92 m como régua |
+| Torres | Base quadrada com estátuas em nichos, campanário de oito lados, pináculos e agulha de cobre verde com cruz | Fotos |
+| Lados e fundos | Cinco arcobotantes de cada lado do cruzeiro, janelas em ponta, braços do cruzeiro e fundo redondo | Fotos e as partes do OpenStreetMap |
+| Cúpula | Oito gomos de cobre com nervuras, tambor com arcada, lanterna e quatro torreões | Fotos e o círculo do OpenStreetMap |
+| Noite | Luz dourada de baixo para cima e vitral aceso | Fotos |
+
+**Simplificado ou estimado:** as estátuas são todas iguais, o relevo sobre as portas virou uma cruz e os vitrais são manchas de cor, não cenas. Ficaram de fora os ornamentos miúdos dos beirais, o interior, a cripta e as palmeiras da praça. As alturas dos andares da frente têm erro de até um metro.
+
+**Peso:** o bloco dela tem 131 mil triângulos, o mais pesado do mapa agora. De longe, o bloco inteiro usa 5.872 (o limite é 6 mil).
 
 ## Paulista e Augusta mais perto do real
 

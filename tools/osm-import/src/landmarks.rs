@@ -5,6 +5,7 @@
 //! Each one is built in a frame of its own: x to the right as seen from the
 //! avenue, y up from its sidewalk, z away from the avenue.
 
+mod cathedral;
 mod centre;
 mod copan;
 
@@ -188,7 +189,7 @@ impl Landmark {
 
     /// Whether the outline of the map stands as walls.
     pub fn is_walled(self) -> bool {
-        self != Self::Pyramid && !self.is_kiosk()
+        !matches!(self, Self::Pyramid | Self::Cathedral) && !self.is_kiosk()
     }
 
     /// Small, and on the sidewalk.
@@ -1560,7 +1561,7 @@ pub fn dress(
         Landmark::Slab => &[(-0.6, 0.0, 0.25)],
         l if l.is_mansion() => &[(-0.45, 0.0, 0.45), (-0.75, -0.45, 0.2)],
         Landmark::Church => &[(-0.5, 0.0, 0.4)],
-        Landmark::Cathedral | Landmark::PinkTower => &[(-0.6, 0.2, 0.5)],
+        Landmark::PinkTower => &[(-0.6, 0.2, 0.5)],
         Landmark::Opera | Landmark::Station => &[(-0.5, 0.0, 0.6), (-0.95, -0.5, 0.25)],
         Landmark::WhiteTower | Landmark::FinnedTower => &[(-0.8, 0.3, 0.3)],
         _ => &[],
