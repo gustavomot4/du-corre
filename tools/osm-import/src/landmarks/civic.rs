@@ -122,6 +122,11 @@ impl Model<'_> {
         self.school_porch([0.65, 4.45], 4.0, light);
         let fence = Wall::new([0.4, -3.7], [48.6, -3.2]);
         let gates = [(2.2, 1.1, false), (41.1, 1.1, true)];
+        // Shrubs between the fence and the windows.
+        let leaves = self.trim(Trim::Hedge, 0);
+        for x in [[5.2, 20.6], [23.0, 38.2]] {
+            self.cuboid(x, [-0.6, 0.72], [-3.1, -1.9], leaves);
+        }
         let looks = [Stone::SchoolPlaster, Stone::SchoolMoulding];
         self.garden_fence(fence, &gates, looks, Iron::Posts(1.62));
     }
