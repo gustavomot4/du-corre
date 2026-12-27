@@ -104,7 +104,7 @@ const plan = {
   doors: { belt: () => BELT + .002, cards: [[-.75, .420, "door"], [.440, 1.32, "side"]], post: .45, floor: .26 },
   seats: { x: X, drop: -.020, headrest: "pad", width: .49 },
   rear: { z: .64, drop: -.02, width: 1.20, shelf: [.945, 1.27, 1.60] },
-  spots: { copo: [-.040, .975, -.640], pillar: [-.580, 1.040, -.48], trio: [.330, .935, -.560] },
+  spots: { copo: [.050, 1.020, -.640], pillar: [-.580, 1.040, -.48], trio: [.330, .935, -.560] },
   colors: { dash: "#2a2c30", panel: "#34373b", lining: "#b9b5ab", trim: "#1d1e21", fabric: "#33363b", insert: "#8b8d8e", vinyl: "#2a2c30", carpet: "#1b1c1e", alert: "#c41a1c" },
 }
 

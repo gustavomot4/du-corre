@@ -99,7 +99,7 @@ const plan = {
   doors: { belt: low, cards: [[-.585, .360, "door"], [.360, 1.16, "side"]], post: .362, floor: .262, slim: .076 },
   seats: { x: X, drop: -.040, slide: .02, bolster: [.020, .030], headrest: "pad", width: .46 },
   rear: { z: .56, drop: -.010, width: 1.04, shelf: [.880, 1.03, 1.20, .010], slim: .14 },
-  spots: { copo: [-.030, 1.010, -.560], pillar: [-.520, 1.020, -.46], trio: [.250, 1.020, -.500] },
+  spots: { copo: [-.030, 1.095, -.520], pillar: [-.520, 1.020, -.46], trio: [.250, 1.020, -.500] },
   colors: { dash: "#17181a", panel: "#1c1d1f", lining: "#cfc7b4", trim: "#141517", fabric: "#26272a", insert: "#2e2f33", vinyl: "#202124", carpet: "#1a1a1b", alert: "#c9c2b0" },
 }
 

@@ -106,7 +106,7 @@ const plan = {
   doors: { belt, cards: [[-.80, .4305, "door"], [.4335, 1.36, "side"]], post: .46, floor: .26 },
   seats: { x: X, drop: -.025, bolster: [.036, .052], headrest: "pad", width: .50 },
   rear: { z: .64, drop: -.025, width: 1.20, shelf: [.962, 1.22, 1.60] },
-  spots: { copo: [-.150, .985, -.700], pillar: [-.600, 1.030, -.56], trio: [.200, .985, -.640] },
+  spots: { copo: [-.080, 1.042, -.700], pillar: [-.600, 1.030, -.56], trio: [.200, .985, -.640] },
   colors: { silver: "#565b62", dash: "#26282c", panel: "#32353a", lining: "#b9b7b0", trim: "#1a1b1e", fabric: "#272a30", insert: "#3d4c68", vinyl: "#24262a", carpet: "#191a1c", alert: "#d3231c" },
 }
 
