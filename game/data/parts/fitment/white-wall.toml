@@ -1,0 +1,6 @@
+name = "Faixa branca"
+brand = "Brilho Certo"
+about = "Tinta de pneu e paciência. Domingo é dia de lavar com escova."
+price = 140
+order = 1
+cars = ["charrete", "topazio"]

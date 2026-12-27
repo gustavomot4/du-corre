@@ -1,0 +1,11 @@
+name = "Cinco pétalas"
+brand = "Brilho Certo"
+about = "Cromo, fundo preto e cheiro de gasolina azul. Só fica bem em carro com seis bocas."
+price = 1900
+order = 15
+cars = ["topazio"]
+mass_kg = -2.0
+
+[wheels]
+inertia_scale = 0.96
+half_track_m = 0.012

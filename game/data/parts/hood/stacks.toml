@@ -1,0 +1,9 @@
+name = "Seis bocas"
+brand = "Turbina & Cia."
+about = "Uma corneta por cilindro, pra fora do capô. Em dia de chuva, chapéu de piscina."
+price = 2600
+order = 6
+cars = ["topazio"]
+mass_kg = 6.0
+mass_at = [0.0, 0.9, -1.3]
+drag_area_m2 = 0.015

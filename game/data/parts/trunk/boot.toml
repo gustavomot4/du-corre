@@ -1,0 +1,11 @@
+name = "Som no vidro"
+brand = "Pancadão"
+about = "Saiu o vidro, entrou a parede. Três graves virados pra quem vem atrás. Ré, só no retrovisor."
+price = 2300
+order = 3
+cars = ["seta", "hatch"]
+mass_kg = 62.0
+mass_at = [0.0, 0.8, 1.2]
+
+[look]
+speakers = 0.6

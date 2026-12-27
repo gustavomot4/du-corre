@@ -14,13 +14,26 @@ use crate::setup::{Fleet, Setup};
 use crate::showroom::CarModel;
 
 /// What shows and sounds, all parts together.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CarLook {
     /// Style of the part in each slot that does not have the original one.
     pub styles: BTreeMap<Slot, String>,
     pub exhaust_noise: f32,
     /// How much of the street hears the radio, 0..=1.
     pub speakers: f32,
+    /// How wide the wheels of each axle are over the ones of the car, front and rear.
+    pub wheel_widths: [f32; 2],
+}
+
+impl Default for CarLook {
+    fn default() -> Self {
+        Self {
+            styles: BTreeMap::new(),
+            exhaust_noise: 0.0,
+            speakers: 0.0,
+            wheel_widths: [1.0; 2],
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -245,6 +258,9 @@ impl Garage {
         for (slot, part) in self.parts_of(setup) {
             out.styles.insert(slot, part.look.style.clone());
             out.speakers = out.speakers.max(part.look.speakers);
+            for (width, scale) in out.wheel_widths.iter_mut().zip(part.look.wheel_widths) {
+                *width *= scale;
+            }
             // Two loud parts are louder than one, never past the top.
             out.exhaust_noise = 1.0 - (1.0 - out.exhaust_noise) * (1.0 - part.look.exhaust_noise);
         }
@@ -306,6 +322,9 @@ fn no_car(car: &str) -> SpecError {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    /// Slots that some cars have nothing for, which their shops leave out.
+    const OWN: [Slot; 3] = [Slot::Trunk, Slot::Louver, Slot::Fitment];
     use crate::part::Group;
 
     fn garage() -> Garage {
@@ -439,7 +458,7 @@ mod tests {
         let shift_time = garage.spec().unwrap().gearbox.shift_time_s;
         for &slot in Slot::ALL {
             let shelf = garage.shelf(slot);
-            let some = shelf.len() >= 2 || slot == Slot::Trunk;
+            let some = shelf.len() >= 2 || OWN.contains(&slot);
             assert!(some, "{slot:?} has nothing to choose from");
             for part in shelf {
                 assert!(!part.about.is_empty(), "{}", part.id);
@@ -470,7 +489,7 @@ mod tests {
                 let offered = |part: &&&Part| part.fits(&model.id) && model.suits(&part.id);
                 let left = shelf.iter().filter(offered).count();
                 assert!(
-                    left >= 2 || slot == Slot::Trunk,
+                    left >= 2 || OWN.contains(&slot),
                     "{}: {left} parts for {slot:?}",
                     model.id
                 );

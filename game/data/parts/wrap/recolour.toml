@@ -1,0 +1,6 @@
+name = "Faixa de fábrica"
+brand = "Cola na Minha"
+about = "A mesma faixa que veio de fábrica, na cor que você quiser. Só um bom olho percebe."
+price = 260
+order = 1
+cars = ["topazio"]

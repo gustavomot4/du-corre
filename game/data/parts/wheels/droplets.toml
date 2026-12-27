@@ -1,0 +1,11 @@
+name = "Pingo"
+brand = "Tietê Rodas"
+about = "Dezesseis gotas em volta do disco. Quem teve pôster na parede sabe."
+price = 1350
+order = 14
+cars = ["gole"]
+mass_kg = -5.0
+
+[wheels]
+inertia_scale = 0.9
+half_track_m = 0.004

@@ -1,0 +1,18 @@
+name = "Frente erguida"
+brand = "Serra Acima"
+about = "Nariz pra cima e peso no eixo de trás. Sai do farol olhando pro céu. Na curva, reza."
+price = 1700
+order = 7
+cars = ["topazio"]
+mass_kg = 3.0
+drag_area_m2 = 0.02
+
+[suspension]
+axle_lowering_m = [-0.055, 0.012]
+front_frequency_scale = 0.94
+rear_frequency_scale = 1.12
+bump_scale = 0.95
+rebound_scale = 0.85
+front_anti_roll_scale = 0.75
+rear_anti_roll_scale = 1.2
+travel_scale = 1.15

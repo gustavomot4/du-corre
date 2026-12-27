@@ -255,9 +255,10 @@ impl DcGarage {
     }
 
     /// How the car shows its parts: `{styles, tints, exhaust_noise,
-    /// speakers, lowering_m, half_track_m}`. `styles` has the style of the part in each
-    /// slot, by its key, and leaves out the original ones. `tints` has the
+    /// speakers, wheel_widths, lowering_m, half_track_m}`. `styles` has the style of the
+    /// part in each slot, by its key, and leaves out the original ones. `tints` has the
     /// colour of each thing that takes one and leaves out what is bare metal.
+    /// `wheel_widths` and `lowering_m` tell the front and the rear.
     #[func]
     fn look(&self) -> VarDictionary {
         self.garage.as_ref().map_or_else(VarDictionary::new, |g| {
@@ -592,7 +593,10 @@ fn dress(look: &CarLook, spec: Option<VehicleSpec>, setup: &Setup) -> VarDiction
         "tints" => &tints,
         "exhaust_noise" => look.exhaust_noise,
         "speakers" => look.speakers,
-        "lowering_m" => spec.as_ref().map_or(0.0, |s| s.lowering_m),
+        "wheel_widths" => Vector2::from_array(look.wheel_widths),
+        "lowering_m" => spec.as_ref().map_or(Vector2::ZERO, |s| {
+            Vector2::splat(s.lowering_m) + Vector2::new(s.front.lowering_m, s.rear.lowering_m)
+        }),
         "half_track_m" => spec.as_ref().map_or(0.0, |s| s.front.half_track_m),
     }
 }

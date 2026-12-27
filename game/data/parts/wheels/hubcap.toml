@@ -1,0 +1,10 @@
+name = "Calota esportiva"
+brand = "Feira da Marginal"
+about = "Jura que é roda de liga. No primeiro buraco, sai rolando sozinha pela Augusta."
+price = 90
+order = 13
+cars = ["seta"]
+mass_kg = 0.8
+
+[wheels]
+inertia_scale = 1.02

@@ -1,0 +1,7 @@
+name = "Lâmina cromada"
+brand = "Brilho Certo"
+about = "Par da frente, com garra de borracha. O tio lustra antes de cumprimentar."
+price = 580
+order = 5
+cars = ["charrete"]
+mass_kg = 5.0

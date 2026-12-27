@@ -1,0 +1,7 @@
+name = "Lâmina cromada"
+brand = "Brilho Certo"
+about = "Do tempo em que para-choque parava choque. Dá pra pentear o cabelo nele."
+price = 620
+order = 5
+cars = ["charrete"]
+mass_kg = 5.0

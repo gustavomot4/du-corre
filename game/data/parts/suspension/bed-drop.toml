@@ -1,0 +1,19 @@
+name = "Caçamba no chão"
+brand = "Baixada"
+about = "A frente anda, a caçamba arrasta. Prancha sobe sozinha, lombada só na diagonal."
+price = 2700
+order = 7
+cars = ["saideira"]
+mass_kg = 4.0
+adjustable = true
+
+[suspension]
+lowering_m = 0.014
+axle_lowering_m = [0.0, 0.056]
+front_frequency_scale = 1.12
+rear_frequency_scale = 1.3
+bump_scale = 1.08
+rebound_scale = 1.1
+rear_anti_roll_scale = 1.1
+travel_scale = 0.75
+camber_deg = [0.0, 1.0]

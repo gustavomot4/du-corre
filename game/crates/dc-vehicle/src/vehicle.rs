@@ -1839,6 +1839,20 @@ mod tests {
     }
 
     #[test]
+    fn one_end_of_the_body_can_sit_lower_than_the_other() {
+        let stock = hatch();
+        let mut spec = stock.spec().clone();
+        spec.rear.lowering_m = 0.05;
+        assert!(spec.validate().is_ok());
+        let low = Vehicle::new(spec.clone());
+        let rise =
+            |i: usize| low.wheel_setups()[i].rest_center.y - stock.wheel_setups()[i].rest_center.y;
+        assert!(rise(0).abs() < 1e-5 && (rise(2) - 0.05).abs() < 1e-5);
+        spec.rear.lowering_m = 0.2;
+        assert!(spec.validate().is_err());
+    }
+
+    #[test]
     fn cargo_sinks_the_back_and_softens_the_ride() {
         let empty = hatch().spec().clone();
         let spec = empty.loaded(300.0);

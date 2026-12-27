@@ -1,0 +1,15 @@
+name = "Tala larga atrás"
+brand = "Tietê Rodas"
+about = "Na frente, o de sempre. Atrás, uma mão a mais de borracha pra andar de lado com respeito."
+price = 980
+order = 2
+cars = ["charrete", "topazio"]
+mass_kg = 9.0
+mass_at = [0.0, 0.3, 1.2]
+drag_area_m2 = 0.008
+
+[wheels]
+axle_grip_scale = [1.0, 1.07]
+
+[look]
+wheel_widths = [1.0, 1.3]

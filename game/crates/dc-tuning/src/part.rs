@@ -69,7 +69,9 @@ slots! {
     Wing, "wing", Body;
     Roof, "roof", Body;
     Trunk, "trunk", Body;
+    Louver, "louver", Body;
     Wheels, "wheels", Body;
+    Fitment, "fitment", Body;
     Headlights, "headlights", Body;
     Taillights, "taillights", Body;
     Film, "film", Body;
@@ -209,6 +211,8 @@ pub struct SuspensionChange {
     pub travel_scale: f32,
     /// Lean of the wheels, front and rear.
     pub camber_deg: [f32; 2],
+    /// What each end of the body goes down on top of `lowering_m`, front and rear.
+    pub axle_lowering_m: [f32; 2],
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -225,10 +229,12 @@ pub struct WheelsChange {
     pub inertia_scale: f32,
     /// Moves each wheel outwards.
     pub half_track_m: f32,
+    /// Grip of the tyres of each axle over what they had, front and rear.
+    pub axle_grip_scale: [f32; 2],
 }
 
 /// What the part changes on screen and to the ear.
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Look {
     /// The name the car's scene knows it by; the name of the file if empty.
@@ -237,6 +243,19 @@ pub struct Look {
     pub exhaust_noise: f32,
     /// How much of the street hears the radio: 0 is nobody, 1 the whole block.
     pub speakers: f32,
+    /// How wide the wheels of each axle are over the ones of the car, front and rear.
+    pub wheel_widths: [f32; 2],
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self {
+            style: String::new(),
+            exhaust_noise: 0.0,
+            speakers: 0.0,
+            wheel_widths: [1.0; 2],
+        }
+    }
 }
 
 impl Default for EngineChange {
@@ -286,6 +305,7 @@ impl Default for SuspensionChange {
             rear_anti_roll_scale: 1.0,
             travel_scale: 1.0,
             camber_deg: [0.0; 2],
+            axle_lowering_m: [0.0; 2],
         }
     }
 }
@@ -305,6 +325,7 @@ impl Default for WheelsChange {
         Self {
             inertia_scale: 1.0,
             half_track_m: 0.0,
+            axle_grip_scale: [1.0; 2],
         }
     }
 }
@@ -418,29 +439,19 @@ impl Part {
 
         let s = &self.suspension;
         spec.lowering_m += s.lowering_m;
-        let both = [
-            (
-                &mut spec.front,
-                s.front_frequency_scale,
-                s.front_anti_roll_scale,
-                s.camber_deg[0],
-            ),
-            (
-                &mut spec.rear,
-                s.rear_frequency_scale,
-                s.rear_anti_roll_scale,
-                s.camber_deg[1],
-            ),
-        ];
-        for (axle, frequency, anti_roll, camber) in both {
-            axle.camber_deg += camber;
-            axle.ride_frequency_hz *= frequency;
-            axle.anti_roll_n_per_m *= anti_roll;
+        let frequency = [s.front_frequency_scale, s.rear_frequency_scale];
+        let anti_roll = [s.front_anti_roll_scale, s.rear_anti_roll_scale];
+        for (end, axle) in [&mut spec.front, &mut spec.rear].into_iter().enumerate() {
+            axle.lowering_m += s.axle_lowering_m[end];
+            axle.camber_deg += s.camber_deg[end];
+            axle.ride_frequency_hz *= frequency[end];
+            axle.anti_roll_n_per_m *= anti_roll[end];
             axle.damping_bump *= s.bump_scale;
             axle.damping_rebound *= s.rebound_scale;
             axle.bump_travel_m *= s.travel_scale;
             axle.wheel_inertia_kg_m2 *= self.wheels.inertia_scale;
             axle.half_track_m += self.wheels.half_track_m;
+            axle.grip_scale *= self.wheels.axle_grip_scale[end];
         }
         let stop = |axle: &mut AxleSpec, scale: f32| {
             axle.brake_nm *= scale;

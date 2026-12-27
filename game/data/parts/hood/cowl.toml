@@ -1,0 +1,8 @@
+name = "Capô de arrancada"
+brand = "Serra Acima"
+about = "A corcova puxa o ar do pé do para-brisa. As presilhas são pra tirar rápido, não pra enfeite."
+price = 1150
+order = 6
+cars = ["gole"]
+mass_kg = -5.0
+mass_at = [0.0, 0.85, -1.3]

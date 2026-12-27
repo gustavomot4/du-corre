@@ -1,0 +1,11 @@
+name = "Aro 17 da época"
+brand = "Tietê Rodas"
+about = "Cinco raios em dupla e pneu fininho. O sonho de todo classificado de 2005."
+price = 1750
+order = 16
+cars = ["hatch"]
+mass_kg = -1.0
+
+[wheels]
+inertia_scale = 1.06
+half_track_m = 0.008

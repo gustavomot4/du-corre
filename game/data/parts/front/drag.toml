@@ -1,0 +1,8 @@
+name = "Turbo na grade"
+brand = "Turbina & Cia."
+about = "Turbina na grade, radiador de ar na boca e cinta pra puxar. Farol de milha não faz tempo."
+price = 1850
+order = 6
+cars = ["gole"]
+mass_kg = -4.0
+drag_area_m2 = 0.01

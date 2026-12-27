@@ -1,0 +1,13 @@
+name = "Tala de arrancada"
+brand = "Tietê Rodas"
+about = "Larga na frente, que é quem puxa. Atrás, fina feito roda de bicicleta."
+price = 1100
+order = 3
+cars = ["gole"]
+mass_kg = -4.0
+
+[wheels]
+axle_grip_scale = [1.07, 0.95]
+
+[look]
+wheel_widths = [1.24, 0.74]

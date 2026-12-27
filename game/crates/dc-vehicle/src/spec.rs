@@ -231,6 +231,10 @@ pub struct AxleSpec {
     /// How far the top of the wheels leans in, degrees.
     #[serde(default)]
     pub camber_deg: f32,
+    /// How much closer to the road this end of the body sits, on top of the
+    /// `lowering_m` of the whole car, m.
+    #[serde(default)]
+    pub lowering_m: f32,
 }
 
 /// Why a spec was refused. The message names the field, so a designer can fix
@@ -470,6 +474,9 @@ impl VehicleSpec {
             if !(axle.camber_deg.abs() <= MAX_CAMBER_DEG) {
                 return invalid("camber_deg would put the wheels on their edge");
             }
+            if !(axle.lowering_m.abs() <= MAX_LOWERING_M) {
+                return invalid("lowering_m would put one end of the body through the road");
+            }
         }
         if !(self.front.z_m < self.rear.z_m) {
             return invalid("front.z_m must be ahead (more negative) than rear.z_m");
@@ -511,8 +518,9 @@ impl VehicleSpec {
             };
             // The car frame moves with the body, so a lower body has its wheels
             // higher up in it, with less room left in the arches.
-            let rest_center = Vec3::new(x, axle.radius_m + self.lowering_m, axle.z_m);
-            let arch_clearance = (axle.arch_clearance_m - self.lowering_m).max(MIN_CLEARANCE_M);
+            let sunk = self.lowering_m + axle.lowering_m;
+            let rest_center = Vec3::new(x, axle.radius_m + sunk, axle.z_m);
+            let arch_clearance = (axle.arch_clearance_m - sunk).max(MIN_CLEARANCE_M);
             WheelSetup {
                 rest_center,
                 ray_origin: rest_center + UP * axle.bump_travel_m,

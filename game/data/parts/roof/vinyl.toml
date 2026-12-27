@@ -1,0 +1,8 @@
+name = "Teto de vinil"
+brand = "Brilho Certo"
+about = "Preto, com friso cromado na volta. Garagem coberta deixa de ser luxo."
+price = 720
+order = 4
+cars = ["topazio"]
+mass_kg = 4.0
+mass_at = [0.0, 1.35, 0.3]
