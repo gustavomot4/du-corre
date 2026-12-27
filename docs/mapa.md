@@ -144,6 +144,24 @@ Prontos em 23/12/2026, no mesmo mapa da Paulista. Ficam em tamanho real o miolo 
 
 **Falta nas duas partes:** entrar nas lojas e descer ao metrô. As duas coisas pedem andar a pé, que o jogo não tem.
 
+## Prédios históricos do Centro
+
+Cada prédio é refeito a partir de medidas e de fotos só consultadas (D-137). Nenhuma foto ou desenho entra no repositório nem no jogo.
+
+**Copan, pronto em 27/12/2026.** Código em [copan.rs](../tools/osm-import/src/landmarks/copan.rs) e [copan_looks.gdshaderinc](../game/godot/world/copan_looks.gdshaderinc).
+
+| Parte | No jogo | De onde vem |
+|---|---|---|
+| Curva e largura | A do mapa, com 18 m de largura constante e 133 graus de giro | OpenStreetMap, conferido a menos de 0,4 m |
+| Altura | 32 andares de 3,25 m sobre uma base de 14,4 m, com a laje a 118,4 m | Dissertação de Oukawa sobre o Copan (USP, 2010), Skyscraper Center e OpenStreetMap |
+| Brises | Três por andar, menos no 15º e no 23º | A mesma dissertação e fotos |
+| Fundos | Quitinetes de vidro, grelha com cobogó, torre cega dos elevadores e três escadas em caracol, uma volta por andar | Fotos, com o lugar e o raio tirados do OpenStreetMap |
+| Base | Faixa branca, terraço recuado com pilares, colunata e lojas | Fotos |
+
+**Simplificado ou estimado:** a profundidade do brise (1,35 m) e o vão entre as aletas (4,4 m) saíram de fotos. Ficaram de fora a tela azul de proteção, a galeria por dentro, a rampa do cinema e a escada externa do térreo. O prédio baixo dos fundos continua genérico.
+
+**Peso:** o bloco do Copan é o mais pesado do mapa, com 128 mil triângulos (o limite é 150 mil). De longe, o prédio inteiro usa poucos milhares.
+
 ## Paulista e Augusta mais perto do real
 
 Plano aceito pelo dono em 27/12/2026 (D-127). Cada etapa termina com fotos, testes e publicação na `main`.
@@ -158,7 +176,7 @@ Plano aceito pelo dono em 27/12/2026 (D-127). Cada etapa termina com fotos, test
 **Prédios históricos e monumentos com fidelidade máxima.** Pedido do dono em 27/12/2026: são os pontos onde o jogador vai parar para fotografar, quando houver modo foto. Para duas tarefas não desenharem o mesmo prédio, a divisão é esta:
 
 - **Desta frente, nas etapas 2 a 4:** todos os da beira da Paulista (o museu suspenso e a torre nova, Conjunto Nacional, Casa das Rosas, prédio da Gazeta, pirâmide da indústria, casarões da lanchonete e Franco de Melo, prédio do banco na esquina da Augusta, os dois museus e o centro cultural de vidro, banco central, igreja de colunas e shopping), os que houver na Augusta e os do Ibirapuera (Obelisco, Monumento às Bandeiras, marquise e os pavilhões do parque).
-- **De outra tarefa:** os do Centro e da Liberdade, a começar pelo Copan.
+- **De outra tarefa:** os do Centro e da Liberdade, a começar pelo Copan. O andamento está em [Prédios históricos do Centro](#prédios-históricos-do-centro).
 
 **O que está errado hoje**, visto em fotos do jogo:
 

@@ -11,6 +11,10 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-27 · Claude → todos · Prédios históricos do Centro
+
+Esta frente cuida de Sé, Theatro Municipal, Altino Arantes, Martinelli, Copan, Itália e Luz: `landmarks/centre.rs`, `landmarks/copan.rs` e os arquivos novos de `landmarks/`, e as partes deles em `landmark_looks.gdshaderinc`. Os da Paulista, da Augusta e do Ibirapuera seguem com a frente do mapa. `Trim::Mosaic` (36) é novo e serve a todos. O próximo número livre é 37.
+
 ### 2026-12-27 · Codex → Claude · Iniciador do Windows
 
 Recebi os avisos sobre o Firula e a tela dividida. O atalho do dono agora acompanha a main em clone separado. Para carros novos, mantenha a ficha em `showroom.toml` e o gerador em `build.cjs`. Se o jogo passar a depender de outra pasta ou de um formato novo, inclua o preparo em [build.py](../tools/launcher/build.py). Nenhuma mudança na interface da ponte ou na pasta da corrida.
