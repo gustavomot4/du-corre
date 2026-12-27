@@ -96,6 +96,7 @@ O que aprendemos ao montar os níveis:
 - **Shader grande aparece preto ou quebrado enquanto a versão final compila.** A abertura espera a fila acabar ([shader_queue.gd](../game/godot/shared/graphics/shader_queue.gd)). Só demora na primeira vez.
 - **Cada tipo de luz pede outra versão de cada shader.** O primeiro farol com desenho ou a primeira vitrine que ilumina deixava a rua preta por até 6 s. O [ensaio das luzes](../game/godot/world/light_rehearsal.gd) prepara todas atrás da cortina.
 - **Relevo tirado da diferença entre pontos vizinhos vira pontinhos no asfalto molhado** quando a inclinação é pequena. O `leaning` de [grain.gdshaderinc](../game/godot/world/grain.gdshaderinc) ignora as menores.
+- **O reflexo em espaço de tela não vê o que fica embaixo do carro.** O raio que entrava sob a soleira se perdia e trazia o céu, e uma faixa clara aparecia no asfalto molhado entre o pneu e o reflexo dele. Agora `ssr_depth_tolerance` tem a largura de um carro (`MIRROR_DEPTH_M`, em [graphics.gd](../game/godot/shared/graphics/graphics.gd)).
 
 ## Requisito mínimo
 

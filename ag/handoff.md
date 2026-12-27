@@ -20,6 +20,13 @@
 
 ## Última sessão
 
+- **Claude · Faixa clara no pé do pneu, 27/12.** Pedido do dono. Feito na nuvem e publicado na `main`.
+  - **Causa:** no ALTO e no MÁXIMO, o reflexo do asfalto molhado dava a tudo 35 cm de espessura. O raio que entrava sob a soleira saía do outro lado e trazia o céu. A faixa ficava entre o pneu e o reflexo dele, mais forte de dia e em cima de poça.
+  - **O que mudou:** `MIRROR_DEPTH_M`, em [graphics.gd](../game/godot/shared/graphics/graphics.gd), agora com 1,8 m, a largura de um carro. A ponte, as malhas e o mapa não mudam. A lição está em [graficos.md](../docs/graficos.md).
+  - **Referências (D-042):** é um ajuste do reflexo do próprio Godot. O catálogo não tem fonte aplicável. Nada copiado.
+  - **Testes:** `gdformat`, `gdlint` e os vinte do Godot em Linux, os sete de cidade no mapa inventado do CI. O `police.gd` reprovou uma vez por não encontrar viatura, como já constava, e passou nas três repetições. Fotos de antes e depois na mesma rua, luz e câmera, com 35 cm, 80 cm, 1,2 m e 1,8 m.
+  - **Limites:** a anotação de 25/12 não tinha foto, então a faixa foi reconhecida pela descrição. As fotos saíram de placa de vídeo simulada, no mapa inventado. O NORMAL e o LEVE não espelham o carro no chão e não mudam.
+  - **Próximo passo:** o dono conferir na chuva, com os gráficos no ALTO.
 - **Claude · Plano da Paulista, da Augusta e do Ibirapuera, 27/12.** O dono aceitou o plano em quatro etapas e as duas escolhas (D-127). Só documento: o jogo e o mapa não mudaram.
   - **Onde está:** [mapa.md](../docs/mapa.md#paulista-e-augusta-mais-perto-do-real), com o que entra, o que está errado hoje, o custo estimado e as fontes.
   - **Prova:** a cidade completa foi gerada na nuvem com o OpenStreetMap de 21/12 e fotografada sem placa de vídeo.
@@ -81,7 +88,7 @@
   - **Swarm:** quatro frentes (mapa, menus, peças e som), agentes gerais com o modelo da sessão e esforço alto. O coordenador fez carros, tela cheia, músicas e integração.
   - **Referências (D-042):** no som, VDrift (GPL-3.0-or-later) para o esquema de laços, já em uso, e SDT `SDTMotor.c` (GPL-3.0) só como ideia do guia de onda. Nada copiado. Mapa e peças não têm fonte aplicável no catálogo. As dos carros estão no [README](../art/cars/coachwork/README.md).
   - **Testes:** os de Rust, os dezenove do Godot, os sete de cidade no mapa inventado do CI, a régua e a V08.
-  - **Limites:** parado, o conta-giros para em 90 % da faixa, embora o som chegue ao corte. No asfalto molhado, uma faixa clara aparece no pé do pneu do lado da luz. A causa ainda não foi achada.
+  - **Limites:** parado, o conta-giros para em 90 % da faixa, embora o som chegue ao corte. No asfalto molhado, uma faixa clara aparece no pé do pneu do lado da luz (corrigida em 27/12).
   - **Próximo passo:** a conversa das customizações. Depois, os populares: Palio, Uno, 206, Gol bolinha e Fusca.
 - **Claude · Três carros que todo mundo conhece: Celta, Gol GTI e Corsa, 25/12.** O dono pediu inspiração forte: quem olha sabe na hora qual carro é (D-108).
   - **Carros:** Rolê Seta e Folga Gole GTI são novos. O Rolê Corça tomou o lugar do Hatch 03 no jogo (D-110). Cada um tem interior próprio e aceita todas as peças da oficina. A biblioteca está em [art/cars/coachwork/](../art/cars/coachwork/README.md).

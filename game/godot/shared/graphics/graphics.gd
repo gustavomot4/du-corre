@@ -99,6 +99,10 @@ const LEVELS := {
 }
 ## Who goes through the levels in the menu only sees the one they stop at, s.
 const PAUSE_S := 0.45
+## How thick the reflections take what they see to be, m: as wide as a car. A ray that
+## goes in under the sills is lost with less, and a strip of sky shows on the wet road
+## between the tyres and their own reflection.
+const MIRROR_DEPTH_M := 1.8
 
 ## Empty for a place that lights its own air whatever the level.
 @export var environment_path := NodePath("../WorldEnvironment")
@@ -172,7 +176,7 @@ func _light_air(air: Environment) -> void:
 	air.ssr_max_steps = 96
 	air.ssr_fade_in = 0.05
 	air.ssr_fade_out = 1.2
-	air.ssr_depth_tolerance = 0.35
+	air.ssr_depth_tolerance = MIRROR_DEPTH_M
 	air.volumetric_fog_enabled = look["mist"]
 
 
