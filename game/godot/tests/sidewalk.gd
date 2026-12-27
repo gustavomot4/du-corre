@@ -6,6 +6,8 @@
 extends SceneTree
 
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
+const GameSettings := preload("res://shared/settings/game_settings.gd")
+const SETTINGS := "user://sidewalk_test_settings.cfg"
 const StreetNames := preload("res://world/street_names.gd")
 const CITY := "res://world/paulista.tscn"
 ## In the order of dc_world::PropKind.
@@ -32,6 +34,9 @@ var _failures: Array[String] = []
 
 func _initialize() -> void:
 	PlayerGarage.file = ""
+	# A player can turn damage off, but the post test measures the dent.
+	GameSettings.use(GameSettings.new(SETTINGS))
+	GameSettings.shared().choose(GameSettings.DAMAGE, "full")
 	_city = (load(CITY) as PackedScene).instantiate()
 	_world = _city.get_node("World")
 	_car = _city.get_node("Car")
@@ -199,6 +204,8 @@ func _expect(condition: bool, message: String) -> void:
 
 
 func _finish() -> void:
+	if FileAccess.file_exists(SETTINGS):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS))
 	if _failures.is_empty():
 		print("OK: light things fly, steel posts fall only to a fast car")
 	for failure in _failures:
