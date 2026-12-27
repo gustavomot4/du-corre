@@ -124,6 +124,9 @@ pub fn tidy(streets: &StreetGraph, full: &mut [Block], far: &mut [Block]) -> Tid
             !probe.against_wall(p, y)
                 && !(matches!(prop.kind, PropKind::Tree | PropKind::Grove)
                     && probe.by_the_road(p, y))
+                // A cone of the works that hangs over a ramp.
+                && !(prop.kind == PropKind::Cone
+                    && probe.floor(p, y).is_none_or(|f| (f.0 - y).abs() > 0.03))
         });
         if block.props.len() < before {
             out.props += before - block.props.len();

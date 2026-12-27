@@ -215,6 +215,14 @@ Mesmo método do Centro (D-137): medida do OpenStreetMap, fotos só consultadas,
 | Franco de Melo (1905) | Pavilhão com frontão redondo, varanda de três arcos, torreão com cúpula de escamas e agulha, porão com respiros e reboco caindo | Planta do OpenStreetMap e fotos |
 | Terreno dele | Grade com pilares na frente do parque e muro do lado do prédio vizinho | As cercas do OpenStreetMap |
 
+**Escola Rodrigues Alves, Instituto Pasteur e igreja São Luís Gonzaga.** Código em [civic.rs](../tools/osm-import/src/landmarks/civic.rs), com as mesmas peças.
+
+| Prédio | No jogo | De onde vem |
+|---|---|---|
+| Escola (1919) | Amarela em fiadas, miolo de seis janelas com pilastras e frontões curvos, pares de janelas nas alas, varandas com porta em arco nas pontas, urnas no telhado e grade de ferro na calçada | Planta do OpenStreetMap e fotos |
+| Instituto Pasteur (1903) | Cinco vãos com moldura branca, balcão sobre a porta, medalhões, beiral largo e telhado de barro | Planta do OpenStreetMap e fotos |
+| Igreja (1935) | Pórtico recuado com duas colunas de capitel dourado, letreiro em latim, frontão com o sol, cruz, vitrais e pilastras nos lados, grade preta | Planta do OpenStreetMap e fotos |
+
 **Simplificado ou estimado:** as alturas saíram de fotos, com erro de até meio metro. O brasão da Casa das Rosas virou uma concha, os relevos são desenho no shader e as pichações do casarão ficaram de fora. O lugar dos portões é estimado. Não há interior.
 
 ## Paulista e Augusta mais perto do real

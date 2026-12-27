@@ -243,6 +243,9 @@ impl Model<'_> {
     /// A box on a wall, without its back.
     pub(super) fn lump(&mut self, w: Wall, u: P2, y: P2, out: P2, color: [u8; 4]) {
         self.oblong(w, u, y, out[1], color);
+        if !self.near {
+            return;
+        }
         let side = [w.way[0], 0.0, w.way[1]];
         for (u, turn) in [(u[0], -1.0), (u[1], 1.0)] {
             let cheek = [
@@ -377,6 +380,10 @@ impl Model<'_> {
     /// Mouldings round a box, each row between two heights and that far out.
     pub(super) fn mouldings(&mut self, x: P2, z: P2, rows: &[(P2, f64)], color: [u8; 4]) {
         for (y, out) in rows {
+            // Only the cornices show from afar.
+            if !self.near && *out < 0.3 && y[1] - y[0] < 0.5 {
+                continue;
+            }
             let (x, z) = ([x[0] - out, x[1] + out], [z[0] - out, z[1] + out]);
             for w in Wall::round(x, z) {
                 self.oblong(w, [0.0, w.long], *y, 0.0, color);
@@ -642,6 +649,9 @@ impl Model<'_> {
         iron: Iron,
     ) {
         const PIER_M: f64 = 6.2;
+        if !self.near {
+            return;
+        }
         let [plinth, light] = looks.map(|s| self.dressed(s));
         let (wall, tall) = match iron {
             Iron::Piers => ([-1.2, 0.62], 2.25),
