@@ -30,6 +30,8 @@ As 26 peças de lataria e os oito escapes encaixam nos seis carros, e a [régua]
 
 1. ~~Uma lista por carro do que ele aceita.~~ Pronta: é o campo `without` do carro em [showroom.toml](../game/data/cars/showroom.toml).
 2. Os estilos prontos, com preço de conjunto. Falta o dono dizer se o conjunto tem desconto.
-3. As peças só dele, um carro por vez, começando pela Saideira: paredão de som na caçamba, capota marítima, estribo e caçamba que baixa até o chão. O som pode partir de [street_sound.gd](../game/godot/world/street_sound.gd), que já toca a rádio no porta-malas de um carro no ponto de encontro.
+3. As peças só dele, um carro por vez:
+   - **Saideira:** ~~paredão de som, capota marítima e estribo~~ prontos (D-124). Falta a caçamba que baixa até o chão.
+   - **Outros cinco:** nesta ordem, Charrete, Topázio, Gole, Corça e Seta.
 
 Volante de madeira, farol de máscara negra e lanterna fumê aparecem na tabela como peças de um carro só, mas já estão no catálogo comum. Ficam lá para todos.
