@@ -119,6 +119,9 @@ var _fov_vel := 0.0
 var _pull := 0.0
 var _pull_vel := 0.0
 var _pull_to := 0.0
+## How hard the gas flows, and how much the engine pushed before it did.
+var _gas := 0.0
+var _push_before := 0.0
 var _lean := 0.0
 var _jolt_shake := 0.0
 var _look_yaw := 0.0
@@ -280,8 +283,8 @@ func _update_look(delta: float) -> void:
 
 
 func _update_nitro(delta: float) -> void:
-	var flow := float(_car.call("nitro_flow")) if _car.has_method("nitro_flow") else 0.0
-	_pull_to = lerpf(_pull_to, flow * nitro_pull, 1.0 - exp(-NITRO_EASE * delta))
+	_gas = float(_car.call("nitro_flow")) if _car.has_method("nitro_flow") else 0.0
+	_pull_to = lerpf(_pull_to, _gas * nitro_pull, 1.0 - exp(-NITRO_EASE * delta))
 	var step := _spring_step(_pull, _pull_vel, _pull_to, NITRO_OMEGA, delta)
 	_pull = step.x
 	_pull_vel = step.y
@@ -297,6 +300,11 @@ func _update_dynamics(delta: float, kmh: float) -> Vector3:
 	var raw_push := clampf(forward / ACCEL_FOR_FULL_LAG, 0.0, 1.0)
 	var braking := raw_brake * (0.35 + 0.65 * minf(raw_brake, 1.0))
 	var pushing := raw_push * (0.30 + 0.70 * raw_push)
+	# The harder push of the nitrous has a pull of its own, so it does not count here too.
+	if _gas > 0.02:
+		pushing = minf(pushing, _push_before)
+	else:
+		_push_before = lerpf(_push_before, pushing, 1.0 - exp(-DYNAMICS_RATE * delta))
 
 	var dive_step := _spring_step(
 		_dive, _dive_vel, accel_lag_m * pushing - brake_dive_m * braking, DIVE_OMEGA, delta
