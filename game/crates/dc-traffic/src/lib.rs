@@ -18,7 +18,7 @@ mod wreck;
 
 pub use errands::Places;
 pub use geometry::{Point, Pose};
-pub use kinds::{KINDS, Kind, PATROL};
+pub use kinds::{KINDS, Kind, PATROL, kind_of};
 pub use lanes::{Lane, LaneNet, Light};
 pub use parking::{Spots, parked_share};
 pub use people::{Act, CrowdSettings, Dog, People, PersonView, Role};

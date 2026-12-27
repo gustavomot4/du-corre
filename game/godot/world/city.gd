@@ -281,6 +281,7 @@ func _upright(at: Transform3D) -> Transform3D:
 func _open_traffic() -> void:
 	traffic.set("meshes", traffic_cars.all(traffic.call("kinds")))
 	traffic.set("near_meshes", traffic_cars.all(traffic.call("kinds"), true))
+	traffic.set("far_meshes", traffic_cars.all(traffic.call("kinds"), false, true))
 	traffic.set("ground_mesh", traffic_cars.ground())
 	traffic.set("person_mesh", people.build(true))
 	traffic.set("person_far_mesh", people.build(false))

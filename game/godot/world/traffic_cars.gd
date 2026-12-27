@@ -1,5 +1,6 @@
-# Builds the light cars that fill the streets: hatch, sedan, van, pickup, taxi,
-# bus and police patrol, all invented. A body is a skin stretched over cross-sections along
+# Builds the light cars that fill the streets. Most are cars of the game, whose light
+# meshes street_cars.gd brings. The van and the bus are drawn here, and so is whoever has
+# no mesh, before the generators run. A body here is a skin stretched over cross-sections along
 # the car; windows, lamps, seams and plates are drawn by traffic_car.gdshader,
 # so each one costs little more than a thousand triangles. Whoever is next to the
 # camera gets the body of traffic_car_near.gd, from the same measures. The sizes
@@ -9,6 +10,7 @@ extends RefCounted
 const Signs := preload("res://world/traffic_signs.gd")
 const Stencil := preload("res://police/stencil.gd")
 const Near := preload("res://world/traffic_car_near.gd")
+const StreetCars := preload("res://world/street_cars.gd")
 ## What a triangle belongs to, in COLOR.a for the shader.
 const BODY := 1.0
 const CAP := 0.85
@@ -18,9 +20,15 @@ const SIGN := 0.2
 const BAR := 0.1
 const WHEEL_SIDES := 14
 
-## Kinds that borrow the shape of another, and the `style` of the shader for
-## those that are painted in their own way.
-const SHAPED_AS := {"taxi": "sedan", "patrol": "minivan"}
+## The shape of the kinds that do not have one of their own name, and the `style` of the
+## shader for those that are painted in their own way.
+const SHAPED_AS := {
+	"taxi": "minivan",
+	"patrol": "minivan",
+	"saideira": "pickup",
+	"charrete": "sedan",
+	"topazio": "sedan"
+}
 const STYLES := {"taxi": -1, "patrol": 5}
 
 ## Per kind: `skin` has [z, underside, belt, roof, width share] from the front
@@ -212,15 +220,20 @@ const SHAPES := {
 }
 
 var _materials: Dictionary[String, ShaderMaterial] = {}
+var _models := StreetCars.new()
 var _ground := ShaderMaterial.new()
 
 
 ## One mesh for each kind, in the order of `DcTraffic.kinds()`; `near` are the
-## ones seen from a few metres away.
-func all(kinds: Array, near := false) -> Array[Mesh]:
+## ones seen from a few metres away and `far` the ones down the street.
+func all(kinds: Array, near := false, far := false) -> Array[Mesh]:
+	var step := StreetCars.NEAR if near else (StreetCars.FAR if far else StreetCars.MID)
 	var out: Array[Mesh] = []
 	for kind: Dictionary in kinds:
-		out.append(_car(kind, near))
+		var mesh := _models.mesh(kind, step)
+		if mesh != null:
+			_materials[kind["name"]] = _models.material(kind)
+		out.append(mesh if mesh != null else _car(kind, near))
 	return out
 
 
@@ -273,13 +286,17 @@ func _sheet(tool: SurfaceTool, tint: Color) -> void:
 		tool.add_vertex(Vector3(corner.x - 0.5, 0.0, corner.y - 0.5))
 
 
+static func _shape_of(label: String) -> String:
+	return label if SHAPES.has(label) else SHAPED_AS.get(label, "hatch")
+
+
 func _car(kind: Dictionary, near: bool) -> Mesh:
 	var label: String = kind["name"]
-	var shape: Dictionary = SHAPES[SHAPED_AS.get(label, label)]
+	var shape: Dictionary = SHAPES[_shape_of(label)]
 	var half: float = kind["half_width"]
 	var axle: float = kind["axles"] * 0.5
 	var big := label == "bus"
-	var radius := 0.48 if big else (0.31 if label in ["van", "pickup", "patrol"] else 0.29)
+	var radius := 0.48 if big else (0.31 if _shape_of(label) in ["van", "minivan"] else 0.29)
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var front: float = shape["skin"][0][0]
@@ -312,7 +329,7 @@ func _car(kind: Dictionary, near: bool) -> Mesh:
 			else:
 				_block(tool, place, Vector3(0.17, 0.12, 0.08), Near.MIRROR)
 	if label == "taxi":
-		_block(tool, Vector3(0, 1.475, 0.42), Vector3(0.62, 0.15, 0.16), SIGN)
+		_block(tool, Vector3(0, 1.72, 0.30), Vector3(0.62, 0.15, 0.16), SIGN)
 	if label == "patrol":
 		_block(tool, Vector3(0, 1.695, 0.10), Vector3(1.16, 0.035, 0.26), INSIDE)
 		_block(tool, Vector3(0, 1.755, 0.10), Vector3(1.16, 0.085, 0.23), BAR)
@@ -334,7 +351,7 @@ func _paint(
 	material.set_shader_parameter("ends", ends)
 	material.set_shader_parameter("arch", arch)
 	material.set_shader_parameter("half_width", half)
-	material.set_shader_parameter("style", STYLES.get(label, SHAPES.keys().find(label)))
+	material.set_shader_parameter("style", STYLES.get(label, SHAPES.keys().find(_shape_of(label))))
 	if label == "patrol":
 		material.set_shader_parameter("stencil", Stencil.texture())
 		material.set_shader_parameter("livery_fit", Stencil.MINIVAN_FIT)

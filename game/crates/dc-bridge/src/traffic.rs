@@ -49,6 +49,8 @@ const PARKED_REACH_M: f32 = 170.0;
 const LEVEL_REACH_M: f32 = 95.0;
 /// Up to here a car is drawn with the finer body, m from its bumper.
 const NEAR_REACH_M: f32 = 22.0;
+/// And from here on with the plainest one.
+const FAR_REACH_M: f32 = 58.0;
 const HONK_AFTER_S: f32 = 3.5;
 /// A bus is stronger than a car, but not by as much as it is heavier, kg.
 const STIFF_AS_KG: f32 = 1500.0;
@@ -151,6 +153,9 @@ pub struct DcTraffic {
     /// The same, for the ones next to the camera; without them all get the first.
     #[export]
     near_meshes: Array<Option<Gd<Mesh>>>,
+    /// The same, for the ones down the street.
+    #[export]
+    far_meshes: Array<Option<Gd<Mesh>>>,
     /// Shadow and headlight pool, lying on the ground around the car.
     #[export]
     ground_mesh: Option<Gd<Mesh>>,
@@ -195,7 +200,7 @@ pub struct DcTraffic {
     rammed: Option<u32>,
     reading: Option<Reading>,
     streets: Option<Streets>,
-    /// The kinds, the ground under all of them and the kinds up close.
+    /// The kinds, the ground under all of them, the kinds up close and the far ones.
     drawers: Vec<Gd<MultiMesh>>,
     crowd: Option<Crowd>,
     solids: Vec<Solid>,
@@ -424,8 +429,9 @@ impl DcTraffic {
         small_hours(self.hour)
     }
 
-    /// What drives around: `{name, axles, nose, tail, half_width, height}`, m.
-    /// `nose` and `tail` are measured from the front axle.
+    /// What drives around: `{name, model, axles, nose, tail, half_width, height}`, m.
+    /// `model` is the car of the game it is, or empty; `nose` and `tail` are measured
+    /// from the front axle.
     #[func]
     fn kinds() -> Array<VarDictionary> {
         KINDS
@@ -433,6 +439,7 @@ impl DcTraffic {
             .map(|k| {
                 vdict! {
                     "name" => k.name,
+                    "model" => k.model,
                     "axles" => k.axles_m,
                     "nose" => k.nose_m,
                     "tail" => k.tail_m,
@@ -781,6 +788,7 @@ impl DcTraffic {
     fn prepare(&mut self) {
         let meshes = self.meshes.iter_shared().chain([self.ground_mesh.clone()]);
         let meshes = meshes.chain(self.near_meshes.iter_shared());
+        let meshes = meshes.chain(self.far_meshes.iter_shared());
         for mesh in meshes.collect::<Vec<_>>() {
             let mut many = MultiMesh::new_gd();
             many.set_transform_format(TransformFormat::TRANSFORM_3D);
@@ -923,12 +931,19 @@ impl DcTraffic {
             }
         }
         let up_close = KINDS.len() + 1;
+        let far_off = up_close + KINDS.len();
         let mut buffers = vec![Vec::new(); self.drawers.len().max(up_close)];
         for car in &all {
             let k = &KINDS[car.kind];
             let away = car.at.origin.distance_to(eye) - k.tail_m * 0.5;
-            let near = away < NEAR_REACH_M && buffers.len() > up_close;
-            let body = car.kind + if near { up_close } else { 0 };
+            let body = car.kind
+                + if away < NEAR_REACH_M && buffers.len() > up_close {
+                    up_close
+                } else if away > FAR_REACH_M && buffers.len() > far_off {
+                    far_off
+                } else {
+                    0
+                };
             write(&mut buffers[body], car, car.at);
             // The ground mesh is made for a car of 1 × 1 m with its lamps 1 m up.
             let long = k.nose_m + k.tail_m;

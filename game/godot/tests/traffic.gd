@@ -6,6 +6,8 @@
 extends SceneTree
 
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
+const Models := preload("res://cars/models.gd")
+const TrafficCars := preload("res://world/traffic_cars.gd")
 const CITY := "res://world/paulista.tscn"
 const TICK := 1.0 / 120.0
 const OPEN_S := 60.0
@@ -14,6 +16,9 @@ const RAM_MPS := 13.0
 const RUN_UP_M := 6.0
 const AIM_S := 0.2
 const BUS := 5
+## Triangles, as in STEPS of art/cars/coachwork/street.cjs, with the roof of a patrol.
+const MOST_NEAR := 9100
+const MOST_FAR := 800
 
 var _city: Node3D
 var _car: RigidBody3D
@@ -45,6 +50,27 @@ func _initialize() -> void:
 		if argument.begins_with("map="):
 			_world.set("folder", argument.substr(4))
 	root.add_child(_city)
+	_check_meshes()
+
+
+# The cars of the game come light enough to fill a street, and lighter from afar.
+func _check_meshes() -> void:
+	var kinds: Array = _traffic.call("kinds")
+	var cars := TrafficCars.new()
+	var near: Array = cars.all(kinds, true)
+	var far: Array = cars.all(kinds, false, true)
+	for i in kinds.size():
+		var model: String = kinds[i]["model"]
+		var made := Array(Models.paths(model, "street")).any(
+			func(path: String) -> bool: return FileAccess.file_exists(path)
+		)
+		if model.is_empty() or not made:
+			continue
+		var counts: Array = [near[i], far[i]].map(
+			func(mesh: Mesh) -> int: return mesh.surface_get_array_index_len(0) / 3
+		)
+		if counts[0] > MOST_NEAR or counts[1] > MOST_FAR or counts[1] == 0:
+			_failures.append("%s has %s triangles, near and far" % [model, counts])
 
 
 func _physics_process(_delta: float) -> bool:
