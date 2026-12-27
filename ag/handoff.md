@@ -48,6 +48,7 @@
   - **Próximo passo:** esperar as pendências de 27/12 (populares, faixa no pneu e trânsito mais dinâmico). Depois, a etapa 1.
 - **Claude · Firula 26 16V, o 206, 27/12.** Último dos cinco populares (D-123 e D-133). Feito na nuvem e publicado na `main`.
   - **O que mudou:** carro novo por fora, por dentro e nas 26 peças da oficina, com ficha de direção, som e lugar na loja, entre a Corça e o Gole GTI. Traz uma marca nova, a Firula, com emblema próprio. **Recompile a ponte e gere as malhas** (`node art/cars/coachwork/build.cjs firula`). O mapa não muda.
+  - **Corrigido no caminho:** o `map.gd` reprovou uma vez no Windows do CI. Ele escrevia o arquivo de pontos à mão enquanto a última gravação do jogo ainda estava a caminho, em outra linha de execução. Agora espera a gravação acabar.
   - **Onde está:** `firula.cjs`, `firula-cabin.cjs` e `firula-kit.cjs`, em [coachwork](../art/cars/coachwork/README.md), e [firula.toml](../game/data/cars/firula.toml). A biblioteca não mudou.
   - **Referências (D-042):** reaproveita a biblioteca da casa. Medidas e fotos consultadas estão no README da pasta. Nada copiado.
   - **Testes:** `fmt`, `clippy`, testes do Rust, régua em todos os carros, `gdformat`, `gdlint` e os 21 do Godot em Linux, os oito de cidade no mapa inventado do CI.

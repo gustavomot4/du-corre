@@ -360,6 +360,8 @@ func _check_pause() -> void:
 
 # Written by hand, or by a game that crashed: what is good stays.
 func _check_file() -> void:
+	# The last point is saved by another thread, and would land on top of this one.
+	SaveFile.flush()
 	var file := FileAccess.open(POINTS, FileAccess.WRITE)
 	var good := '{"kind": "star", "x": 10.0, "z": -5.0, "name": "Aqui"}'
 	var bad := '{"kind": "nope", "x": 1.0, "z": 1.0}, {"kind": "star", "x": "a"}, 7'
