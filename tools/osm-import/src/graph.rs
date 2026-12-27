@@ -91,7 +91,10 @@ pub fn streets(
             let (Some(first), Some(last)) = (run.first(), run.last()) else {
                 continue;
             };
-            if last.1 - first.1 < 0.5 {
+            // What is left past the line of the next area is joined there to the
+            // rest of its street, however short.
+            let whole = first.1 <= 0.0 && last.1 >= e.length();
+            if last.1 - first.1 < if whole { 0.5 } else { 0.05 } {
                 continue;
             }
             // A street cut by the edge of the map ends in a node of its own.
