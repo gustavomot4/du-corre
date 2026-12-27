@@ -266,9 +266,10 @@ fn the_same_input_gives_the_same_bytes() {
         build::files(&WORLD).unwrap(),
         build::files(&make()).unwrap(),
     );
-    // The index, the streets, the walks, who stays, the names, the places of the
-    // big map, two files a block and one for each of those around the map.
-    assert_eq!(a.len(), 6 + 2 * 4 + 12);
+    // The index, the streets, the walks, who stays, the names, the lamps and
+    // stops, the places of the big map, two files a block and one for each of
+    // those around the map.
+    assert_eq!(a.len(), 7 + 2 * 4 + 12);
     assert!(a == b);
 }
 
