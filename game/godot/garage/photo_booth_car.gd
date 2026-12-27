@@ -91,7 +91,7 @@ static func _is_read(car: String, part: String) -> bool:
 		if full in _unreadable or not FileAccess.file_exists(full):
 			continue
 		if not _jobs.has(full):
-			if not has_room():
+			if not _has_room():
 				return false
 			var fresh := Job.new()
 			_begin(full, fresh, _read.bind(full, FILES[part], fresh))
@@ -112,7 +112,7 @@ static func _is_drawn(design: String) -> bool:
 	if Wraps._sheets.has(design):
 		return true
 	if not _jobs.has(design):
-		if not has_room():
+		if not _has_room():
 			return false
 		var fresh := Job.new()
 		_begin(design, fresh, _draw_sheet.bind(design, fresh))
@@ -126,19 +126,11 @@ static func _is_drawn(design: String) -> bool:
 	return true
 
 
-## How many files are being read right now.
-static func reading() -> int:
-	return _jobs.values().filter(func(job: Job) -> bool: return not job.is_done()).size()
-
-
-## How many may be. At least one, or no picture would ever come.
-static func most_reading() -> int:
-	return maxi(int(OS.get_processor_count() * MOST_THREADS), 1)
-
-
-## Whether one more file may be read. Who gets a no asks again in the next frame.
-static func has_room() -> bool:
-	return reading() < most_reading()
+# Whether one more file may be read: at least one at a time, or no picture would ever
+# come. Who gets a no asks again in the next frame.
+static func _has_room() -> bool:
+	var busy := _jobs.values().filter(func(job: Job) -> bool: return not job.is_done())
+	return busy.size() < maxi(int(OS.get_processor_count() * MOST_THREADS), 1)
 
 
 static func _begin(what: String, job: Job, work: Callable) -> void:

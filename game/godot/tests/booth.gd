@@ -42,10 +42,11 @@ func _run() -> void:
 	await _check_groups_and_cars()
 	_leave_in_a_hurry()
 	# Long enough to get to work, and far from enough to end it.
+	var most := maxi(int(OS.get_processor_count() * Poser.MOST_THREADS), 1)
 	for i in 3:
 		await process_frame
-		var busy := Poser.reading()
-		_expect(busy <= Poser.most_reading(), "%d files are being read at once" % busy)
+		var busy := Poser._jobs.values().filter(func(job) -> bool: return not job.is_done())
+		_expect(busy.size() <= most, "%d files are being read at once" % busy.size())
 	_finish()
 
 
