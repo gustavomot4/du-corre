@@ -20,6 +20,12 @@
 
 ## Última sessão
 
+- **Claude · Loja por carro, 27/12.** O dono aceitou a proposta de customização e a ordem dos populares (D-122 e D-123). Feito na nuvem e publicado na `main`.
+  - **O que mudou:** o campo `without`, em `showroom.toml`, diz que peças somem da loja de cada carro. `DcGarage.shelf` diz em `suits` se a peça combina, e `garage.gd` esconde a que não combina, menos se já foi comprada ou está no carro. **Recompile a ponte.** Malhas e mapa não mudam.
+  - **Referências (D-042):** reaproveita `showroom.rs`, `garage.rs` e a prateleira da garagem. É uma lista em dados, sem fonte externa aplicável. Nada copiado.
+  - **Testes:** `fmt`, `clippy` e os testes de `dc-tuning` e `dc-career`, `gdformat`, `gdlint` e os vinte do Godot em Linux, os sete de cidade no mapa inventado do CI.
+  - **Limites:** as fotos dos doze estilos usam só peças que já existem.
+  - **Próximo passo:** o dono ver as fotos. Depois, as peças da Saideira.
 - **Claude · Menus novos, a Vitrine, 25/12 (noite).** O dono escolheu a direção B em imagem (D-121).
   - **O que mudou:** tela inicial, garagem, pausa e ajustes são uma fita de fotos embaixo, com o carro livre em cima. Setas para os lados escolhem, para cima e para baixo mudam o valor, Q e E trocam de aba.
   - **Garagem:** a primeira página tem sete grupos, e CONSERTO só aparece com o carro batido. Parar num cartão prova a peça, com uma frase do que muda ("+20 CV"). Preço, "FALTAM R$" e "NO CARRO" ficam no próprio cartão. ACERTO só aparece quando há o que regular.

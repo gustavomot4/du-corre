@@ -1,13 +1,13 @@
 # Customização de cada carro
 
-Proposta do Claude para conversar com o dono, de 25/12/2026. **Nada daqui foi decidido ainda.** O pedido dele: cada carro tem uma custom um pouco diferente do outro.
+Proposta do Claude de 25/12/2026, **aceita pelo dono em 27/12/2026 (D-122).** O pedido dele: cada carro tem uma custom um pouco diferente do outro.
 
 ## A ideia
 
 - **Catálogo comum.** Mecânica, rodas, pintura, película, neon e interior servem em todos os carros, como hoje (D-109).
 - **Peças da casa.** Cada carro ganha de três a cinco peças que só ele tem. São as que fazem alguém olhar e dizer "esse é daquela turma".
 - **Dois estilos por carro.** São montagens prontas, tiradas do que se vê na rua. O jogador compra o conjunto de uma vez ou peça a peça, e pode misturar tudo.
-- **Peça que não combina sai da loja daquele carro.** Um difusor de pista na Saveiro ou um quebra-mato no Celta só poluem a lista. Isso também deixa o menu mais curto.
+- **Peça que não combina sai da loja daquele carro.** Um difusor de pista na Saveiro ou um quebra-mato no Celta só poluem a lista. Isso também deixa o menu mais curto. Quem já comprou a peça continua com ela.
 
 ## Carro por carro
 
@@ -28,12 +28,8 @@ As 26 peças de lataria e os oito escapes encaixam nos seis carros, e a [régua]
 
 ## O que falta fazer, em ordem
 
-1. Uma lista por carro do que ele aceita, na ficha dele. É pouco código e já encurta o menu.
-2. Os estilos prontos, com preço de conjunto.
-3. As peças só dele, um carro por vez, começando pelo que o dono escolher. O paredão de som da Saideira é o que mais muda a cara do jogo, porque pode tocar a rádio na rua.
+1. ~~Uma lista por carro do que ele aceita.~~ Pronta: é o campo `without` do carro em [showroom.toml](../game/data/cars/showroom.toml).
+2. Os estilos prontos, com preço de conjunto. Falta o dono dizer se o conjunto tem desconto.
+3. As peças só dele, um carro por vez, começando pela Saideira: paredão de som na caçamba, capota marítima, estribo e caçamba que baixa até o chão. O som pode partir de [street_sound.gd](../game/godot/world/street_sound.gd), que já toca a rádio no porta-malas de um carro no ponto de encontro.
 
-## Para o dono decidir
-
-- Os estilos da tabela são os certos? Falta algum que ele vê na rua?
-- Peça que não combina some da loja, ou fica com um aviso de brincadeira?
-- Qual carro ganha as peças próprias primeiro?
+Volante de madeira, farol de máscara negra e lanterna fumê aparecem na tabela como peças de um carro só, mas já estão no catálogo comum. Ficam lá para todos.
