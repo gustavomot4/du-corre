@@ -78,6 +78,7 @@ var _settings: RefCounted
 func _ready() -> void:
 	for piece: Node in [_hint, _band, _card, _cues]:
 		add_child(piece)
+	_card.car = _car
 	for shape: Dictionary in [PatrolUnit.COMMON, PatrolUnit.TACTICAL]:
 		Models.warm(shape["car"])
 	_police.connect("news", _on_news)

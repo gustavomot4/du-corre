@@ -39,6 +39,7 @@ func _ready() -> void:
 	_band = JobBand.new()
 	add_child(_band)
 	_card = ResultCard.new()
+	_card.car = _car
 	_card.closed.connect(func() -> void: Trip.back(get_tree()))
 	add_child(_card)
 	_start.call_deferred()

@@ -31,7 +31,7 @@ const LEAVE_S := 16.0
 const LIFT_M := 0.15
 ## Side by side: nobody is ahead yet, m.
 const EVEN_M := 2.0
-## How far the strip comes down while the police has the top of the screen.
+## How far the strip and the result come down while the police has the top of the screen.
 const UNDER_POLICE := 178.0
 
 ## Off while the title screen is up.
@@ -66,6 +66,7 @@ func _ready() -> void:
 	_band = JobBand.new()
 	add_child(_band)
 	_card = ResultCard.new()
+	_card.car = _car
 	_card.closed.connect(_follow_clock)
 	add_child(_card)
 	_marker = JobMarker.new()
@@ -79,7 +80,7 @@ func _ready() -> void:
 	add_child(_pager)
 	_cues = Cues.new()
 	add_child(_cues)
-	_patrol.connect("chased", func(on: bool) -> void: _band.drop = UNDER_POLICE if on else 0.0)
+	_patrol.connect("chased", _make_room)
 	_patrol.connect("booked", _on_booked)
 	_meet_point.connect("reached", _on_reached)
 	_hud.get_node("PauseMenu").set("garage_shut", _why_not_now)
@@ -105,6 +106,12 @@ func enter() -> void:
 		_stage = Stage.DELIVERY
 		if job["loaded"]:
 			_car.call("carry", job["kg"])
+
+
+# The top of the screen is for the police while they are after the player.
+func _make_room(chased: bool) -> void:
+	_band.drop = UNDER_POLICE if chased else 0.0
+	_card.drop = UNDER_POLICE if chased else 0.0
 
 
 ## Whether the streets belong to a race now.

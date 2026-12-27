@@ -1,6 +1,7 @@
-# Headless test of a day in the career: a job is taken from the pager, driven by
-# the autopilot from pickup to drop and paid; a part is bought; the night brings
-# a race against a rival; everything comes back from the file.
+# Headless test of a day in the career: the pager answers to keys, controller and
+# mouse; a job is taken from it, driven by the autopilot from pickup to drop and
+# paid; a part is bought; the night brings a race against a rival; everything comes
+# back from the file.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/career.gd -- map=<folder>
 # The folder is as in tests/city.gd.
 extends SceneTree
@@ -61,7 +62,7 @@ func _run() -> void:
 	_career.call("open_pager")
 	_expect(not paused, "the pager should wait for the curtain")
 	await _uncovered()
-	_check_pager()
+	await _check_pager()
 	await _check_delivery()
 	_check_shop()
 	_check_file()
@@ -78,22 +79,60 @@ func _check_pager() -> void:
 	_expect(_city.get("night") == _status("night"), "the sky should follow the career's clock")
 	_career.call("open_pager")
 	var pager: CanvasLayer = _career.get("_pager")
+	var strip: Control = pager.get("_menu").get("strip")
 	_expect(pager.visible and paused, "the pager should stop the game")
-	var rows: int = pager.get("_list").get_child_count()
-	_expect(rows >= 4, "only %d rows on the pager" % rows)
+	var cards := strip.get_child_count()
+	_expect(cards >= 3, "only %d cards on the pager" % cards)
 	_expect(_career.get("_cues").playing, "the pager should beep")
-	pager.call("close")
-	_expect(not paused, "closing the pager should go on with the game")
+	_expect(not (_city.get_node("Hud") as CanvasLayer).visible, "the HUD should step aside")
+	_expect(strip.call("at_row") == 0, "the first card should be in turn")
+	await _press_key(KEY_RIGHT)
+	_expect(strip.call("at_row") == 1, "the right arrow should walk along the strip")
+	await _press_pad(JOY_BUTTON_DPAD_LEFT)
+	_expect(strip.call("at_row") == 0, "the controller should walk along the strip")
+	# The maps on the cards are drawn a few frames apart.
+	for _i in 60:
+		await process_frame
+	_expect(int(pager.get("_ways").call("waiting")) == 0, "a map was never drawn")
+	for card: Button in strip.get_children():
+		_expect(card.get("picture") != null, "%s has no picture" % card.get("title"))
+	await _press_key(KEY_TAB)
+	_expect(not pager.visible and not paused, "Tab should close the pager")
+	_expect((_city.get_node("Hud") as CanvasLayer).visible, "the HUD should come back")
+	_career.call("open_pager")
+	await _press_pad(JOY_BUTTON_B)
+	_expect(not pager.visible and not paused, "B should close the pager")
+
+
+# By mouse: the first click brings a card into turn and picks it.
+func _pick_first_job() -> void:
+	_career.call("open_pager")
+	var strip: Control = _career.get("_pager").get("_menu").get("strip")
+	await process_frame
+	var card := strip.get_child(0) as Control
+	await _click(card.get_global_transform() * (card.size * 0.5))
+	_expect(not paused, "picking a job should go on with the game")
+
+
+# With a job under way, whoever only confirms goes on with it.
+func _check_running() -> void:
+	_career.call("open_pager")
+	var strip: Control = _career.get("_pager").get("_menu").get("strip")
+	_expect(strip.get_child_count() == 2, "a job under way should offer two answers")
+	await _press_key(KEY_ENTER)
+	_expect(not paused, "the first answer should close the pager")
+	_expect(not (_life.call("delivery") as Dictionary).is_empty(), "confirming dropped the job")
 
 
 func _check_delivery() -> void:
 	var before: int = _status("balance_cents")
-	_career.call("_take_delivery", 0)
+	await _pick_first_job()
 	var job: Dictionary = _life.call("delivery")
 	if job.is_empty():
 		_expect(false, "no delivery was taken")
 		return
 	_expect(_career.get("_marker").visible, "the pickup should be marked")
+	await _check_running()
 	var mass := _car.mass
 	await _drive_way("the pickup", func() -> bool: return _life.call("delivery")["loaded"])
 	job = _life.call("delivery")
@@ -105,6 +144,8 @@ func _check_delivery() -> void:
 	_expect(earned > int(job["pay_cents"]) / 2, "the delivery paid %d cents" % earned)
 	_expect(int(_status("deliveries")) == 1, "the delivery should count")
 	_expect(_career.get("_card").is_up(), "the result should be shown")
+	var photo: Button = _career.get("_card").get("_card")
+	_expect(photo.get("picture") is Texture2D, "the result should have a photo of the car")
 	_expect(absf(_car.mass - mass) < 0.1, "the cargo should be out of the car")
 	print("  %s: %d cents, condition %.2f" % [job["cargo"], earned, job["condition"]])
 
@@ -192,6 +233,7 @@ func _check_race() -> void:
 	if races.is_empty():
 		_expect(false, "nobody races tonight")
 		return
+	_check_rival_card()
 	var stake: int = races[0]["stake_cents"]
 	var before: int = _status("balance_cents")
 	_career.call("_take_race", 0)
@@ -231,6 +273,53 @@ func _check_race() -> void:
 	print(
 		"  %s took %.0f m; the race lasted %.0f s" % [races[0]["name"], races[0]["length_m"], clock]
 	)
+
+
+# The car of who is calling, from a studio that is not the garage's.
+func _check_rival_card() -> void:
+	_career.call("open_pager")
+	var pager: CanvasLayer = _career.get("_pager")
+	var here := func(card: Button) -> bool: return (card.get("over") as Callable).is_valid()
+	_expect(
+		(pager.get("_menu").get("strip") as Control).get_children().any(here),
+		"no rival shows the car"
+	)
+	pager.call("close")
+
+
+func _press_key(code: Key) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = down
+		await _send(event)
+
+
+func _press_pad(button: JoyButton) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = down
+		await _send(event)
+
+
+func _send(event: InputEvent) -> void:
+	Input.parse_input_event(event)
+	await process_frame
+	await process_frame
+
+
+# In the pixels the game draws in, not in those of the window.
+func _click(at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = at
+		event.pressed = down
+		root.push_input(event, true)
+		await process_frame
+		await process_frame
 
 
 func _uncovered() -> void:
