@@ -172,6 +172,20 @@ const LEVERS = {
   },
 }
 
+// Freio de mão hidráulico: alavanca alta de rali, com o cilindro na frente e a mangueira.
+function hydraulic(out) {
+  out.black.join(roundedBox([.07, .012, .16], .005).place(p => add(p, [0, .002, -.01])))
+  for (const s of [-1, 1]) out.chrome.join(roundedBox([.006, .07, .06], .0025, 1).place(p => add(p, [s * .021, .038, 0])))
+  out.chrome.join(tube([[-.027, .05, 0], [.027, .05, 0]], .006, 12))
+  out.chrome.join(tube([[0, .03, 0], [0, .17, -.012], [0, .255, -.03]], t => lerp(.0125, .0095, t), 14))
+  out.harness.join(tube([[0, .25, -.029], [0, .31, -.042], [0, .385, -.058]], t => .0165 + .0016 * Math.sin(t * 22), 18))
+  out.black.join(ball(.0168, 18).place(p => add(p, [0, .388, -.0586])))
+  out.chrome.join(tube([[0, .092, -.012], [0, .088, -.075]], .0045, 10))
+  out.black.join(tube([[0, .088, -.07], [0, .086, -.085]], .017, 18))
+  out.chrome.join(tube([[0, .086, -.085], [0, .08, -.16]], .0135, 18))
+  hose(out, [[0, .08, -.16], [.004, .075, -.2], [.03, .02, -.2], [.05, .004, -.12]])
+}
+
 /* ---------- bancos concha com cinto de quatro pontas ---------- */
 function buckets(out, cushion, driver) {
   for (const x of [driver, -driver]) {
@@ -257,10 +271,11 @@ const BOTTLES = {
 
 // `spots` diz onde cada relógio fica; as medidas de fábrica são as do Hatch 03.
 const SPOTS = { eye: [-.36, 1.2, .27], copo: [-.098, 1.012, -.575], pillar: [-.598, 1.052, -.505], trio: [0, .988, -.53] }
-function fit(group, { WHEEL, GEAR, cushion, drop = 0, slide = 0, spots = {} }) {
+function fit(group, { WHEEL, GEAR, HANDBRAKE, cushion, drop = 0, slide = 0, spots = {} }) {
   const { eye: DRIVER, copo, pillar, trio } = { ...SPOTS, ...spots }
   for (const [style, make] of Object.entries(WHEELS)) group(`SteeringWheel_${style}`, make, WHEEL.at, tiltX(WHEEL.tilt))
   for (const [style, make] of Object.entries(LEVERS)) group(`GearLever_${style}`, make, GEAR)
+  group("Handbrake_hydraulic-handbrake", hydraulic, HANDBRAKE)
   group("Seats_bucket", out => {
     const own = Object.fromEntries(Object.keys(out).map(k => [k, new Soup()]))
     buckets(own, cushion, WHEEL.at[0])

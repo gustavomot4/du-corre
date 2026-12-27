@@ -308,7 +308,7 @@ function save(id, skin, plan, parts, folder) {
   group("GearLever", out => { const own = Object.fromEntries(Object.keys(out).map(k => [k, new Soup()])); stock.gearLever(own); for (const k in own) out[k].join(lever === 1 ? own[k] : own[k].place(([x, y, z]) => [x, y + (lever - 1) * .245 * clamp((y - .07) / .09), z])) }, gear)
   group("Handbrake", stock.handbrake, handbrake)
   group("Ribbon", stock.ribbon, add(inner, [0, -.028, -.022]))
-  cockpit.fit(group, { WHEEL: wheel, GEAR: gear, cushion: stock.cushion, drop: plan.seats.drop, slide: plan.seats.slide, spots: { eye, ...plan.spots } })
+  cockpit.fit(group, { WHEEL: wheel, GEAR: gear, HANDBRAKE: handbrake, cushion: stock.cushion, drop: plan.seats.drop, slide: plan.seats.slide, spots: { eye, ...plan.spots } })
   group("Cluster", null, cluster.at, tiltX(cluster.tilt))
   group("Radio", null, radio.at, tiltX(radio.tilt))
   group("DriverEye", null, eye)
