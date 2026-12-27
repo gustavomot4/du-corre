@@ -49,6 +49,7 @@ fn base_color(s: Surface, data: [u8; 4]) -> [f32; 3] {
         Surface::Concrete => [0.80, 0.55, 0.80],
         Surface::Trim => trim_color(data[1]),
         Surface::Bars | Surface::Wire => [0.15, 0.15, 0.17],
+        Surface::Venue => [0.78, 0.78, 0.74],
         Surface::Facade | Surface::Roof => {
             if data[1] & SHOP != 0 {
                 return [0.95, 0.55, 0.15];

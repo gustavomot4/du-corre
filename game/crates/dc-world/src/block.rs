@@ -65,10 +65,12 @@ pub enum Surface {
     Bars = 12,
     /// Cables between the poles.
     Wire = 13,
+    /// What stands in the autodrome, by venue.gdshader.
+    Venue = 14,
 }
 
 impl Surface {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Asphalt,
         Self::Cobble,
         Self::Sidewalk,
@@ -83,6 +85,7 @@ impl Surface {
         Self::Trim,
         Self::Bars,
         Self::Wire,
+        Self::Venue,
     ];
 
     fn from_u8(v: u8) -> Result<Self, DecodeError> {

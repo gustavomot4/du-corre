@@ -538,6 +538,7 @@ pub fn surface_name(s: Surface) -> &'static str {
         Surface::Trim => "trim",
         Surface::Bars => "bars",
         Surface::Wire => "wire",
+        Surface::Venue => "venue",
     }
 }
 

@@ -8,6 +8,7 @@ const ROOF := preload("res://world/roof.gdshader")
 const TRIM := preload("res://world/trim.gdshader")
 const BARS := preload("res://world/bars.gdshader")
 const WIRE := preload("res://world/wire.gdshader")
+const VENUE := preload("res://world/venue.gdshader")
 const Grain := preload("res://world/grain.gd")
 ## Measured: with this the lamp map matches the real lights of street_lights.gd.
 const LAMP_POWER := 2.3
@@ -27,6 +28,7 @@ const SURFACES := [
 	[TRIM],
 	[BARS],
 	[WIRE],
+	[VENUE],
 ]
 
 ## Place of the cables in the table.

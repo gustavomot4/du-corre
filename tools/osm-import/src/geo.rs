@@ -132,6 +132,10 @@ impl Rect {
         (0..2).all(|k| self.min[k] <= other.max[k] && other.min[k] <= self.max[k])
     }
 
+    pub fn middle(&self) -> P2 {
+        lerp(self.min, self.max, 0.5)
+    }
+
     pub fn contains(&self, p: P2) -> bool {
         (0..2).all(|k| p[k] >= self.min[k] && p[k] < self.max[k])
     }

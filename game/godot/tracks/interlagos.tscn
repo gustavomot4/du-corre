@@ -1,0 +1,77 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tracks/interlagos.gd" id="1_place"]
+[ext_resource type="PackedScene" path="res://cars/test_hatch.tscn" id="2_car"]
+[ext_resource type="Script" path="res://camera/chase_camera.gd" id="3_camera"]
+[ext_resource type="PackedScene" path="res://hud/driving_hud.tscn" id="4_hud"]
+[ext_resource type="PackedScene" path="res://feedback/car_feedback.tscn" id="5_feedback"]
+[ext_resource type="Script" path="res://world/street_lights.gd" id="6_lights"]
+[ext_resource type="Script" path="res://tracks/interlagos_track.gd" id="7_track"]
+[ext_resource type="Shader" path="res://world/sky.gdshader" id="9_sky"]
+[ext_resource type="Script" path="res://cars/player_car.gd" id="11_player"]
+
+[sub_resource type="ShaderMaterial" id="Mat_sky"]
+shader = ExtResource("9_sky")
+
+[sub_resource type="Sky" id="Sky_city"]
+sky_material = SubResource("Mat_sky")
+radiance_size = 2
+
+[sub_resource type="Environment" id="Env_city"]
+background_mode = 2
+sky = SubResource("Sky_city")
+ambient_light_source = 2
+tonemap_mode = 3
+tonemap_exposure = 1.08
+ssao_enabled = true
+ssao_radius = 0.83
+ssao_intensity = 2.36
+glow_enabled = true
+glow_intensity = 0.51
+glow_hdr_threshold = 1.14
+fog_enabled = true
+fog_sky_affect = 0.35
+volumetric_fog_enabled = true
+volumetric_fog_length = 90.0
+adjustment_enabled = true
+
+[node name="Interlagos" type="Node3D"]
+script = ExtResource("1_place")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_city")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.819152, -0.40558, 0.40558, 0, 0.707107, 0.707107, -0.573576, -0.579228, 0.579228, 0, 60, 0)
+shadow_enabled = true
+directional_shadow_max_distance = 180.0
+
+[node name="World" type="DcWorld" parent="."]
+folder = "res://../../generated/world/interlagos"
+
+[node name="Track" type="Node3D" parent="."]
+script = ExtResource("7_track")
+
+[node name="StartLine" type="Marker3D" parent="Track"]
+
+[node name="Car" parent="." instance=ExtResource("2_car")]
+
+[node name="PlayerCar" type="Node" parent="."]
+script = ExtResource("11_player")
+car_path = NodePath("../Car")
+
+[node name="StreetLights" type="Node3D" parent="."]
+script = ExtResource("6_lights")
+world_path = NodePath("../World")
+
+[node name="ChaseCamera" type="Camera3D" parent="."]
+far = 5000.0
+script = ExtResource("3_camera")
+target_path = NodePath("../Car")
+
+[node name="Hud" parent="." instance=ExtResource("4_hud")]
+car_path = NodePath("../Car")
+streets_path = NodePath("../Track")
+
+[node name="Feedback" parent="." instance=ExtResource("5_feedback")]
+car_path = NodePath("../Car")

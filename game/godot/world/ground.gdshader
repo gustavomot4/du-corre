@@ -293,6 +293,8 @@ Road worn_road(vec2 st, vec4 data, vec2 world, vec2 stones, float pixel, float r
 	return road;
 }
 
+#include "res://world/track_looks.gdshaderinc"
+
 // Which stretch of the sidewalk a point is on. Every owner paves in front of the
 // own house: x = number of the stretch, y = metres from its start, z = its length.
 vec3 frontage(float s, float seed) {
@@ -493,7 +495,7 @@ void fragment() {
 		Road road = Road(1.0, 1.0, 0.0, 0.0, 0.45, 0.0, 0.0);
 		vec4 bare = grain(GRAIN_WORN, p, dx, dy);
 		if (known) {
-			road = worn_road(st, street, p, bare.yz, pixel, range);
+			road = is_race(street.g) ? race_road(st, street, p, pixel, range) : worn_road(st, street, p, bare.yz, pixel, range);
 		}
 		// Tar on top where it is young, bare stones where it is old.
 		float age = clamp(road.worn + 0.9 * (large - 0.5), 0.0, 1.0) * (1.0 - road.fresh);
@@ -695,7 +697,9 @@ void fragment() {
 		relief.lean = g.yz * 0.8;
 		float near = 1.0 - smoothstep(0.004, 0.02, pixel);
 		float worn = layers(p * 1.4) * 0.62 + 0.30 * noise(p * 31.0) + 0.16 * (1.0 - g.a) * near + 0.08 * (1.0 - near);
-		float left = smoothstep(0.27, 0.40, worn);
+		// On a race track they paint it again every year.
+		bool fresh = abs(COLOR.a * 255.0 - 254.0) < 0.5;
+		float left = fresh ? smoothstep(0.10, 0.26, worn) : smoothstep(0.27, 0.40, worn);
 		color = mix(vec3(0.085, 0.086, 0.09) * g.r, COLOR.rgb * tint * (0.93 + 0.07 * g.r), mix(0.25, 1.0, left));
 		shine = mix(0.88, shine, left);
 	} else {

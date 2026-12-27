@@ -3,6 +3,7 @@
 mod adverts;
 mod area;
 mod atlas;
+mod autodrome;
 mod avenue;
 mod border;
 mod build;
@@ -66,6 +67,7 @@ osm-import areas
 osm-import build   [--area ID,ID...] [--osm FILE,FILE...] [--dem FILE] [--world FOLDER]
                    [--without ID,ID...] [--check] [--blocks X0,X1,Z0,Z1 --out FOLDER]
 osm-import seam    --area ID --with ID [--osm FILE,FILE...] [--dem FILE]
+osm-import autodrome [--dem FILE] [--out FOLDER]
 osm-import preview [--out FOLDER] [--png FILE] [--kind top|height|eye] [--far]
                    [--at X,Z] [--size METRES] [--yaw DEGREES] [--pitch DEGREES] [--up METRES]
 osm-import verify  [--world FOLDER [--borders] | --out FOLDER]
@@ -122,6 +124,7 @@ impl Arguments {
 
 const WORLD: &str = "generated/world";
 const OUT: &str = "generated/world/paulista";
+const AUTODROME: &str = "generated/world/interlagos";
 const AREAS: &str = "tools/osm-import/areas";
 const DEM: &str = "generated/world/raw/copernicus_s24_w047.tif";
 /// OpenStreetMap for the first area, which is not in the repository.
@@ -244,6 +247,19 @@ fn build_command(words: &[String]) -> Result<()> {
         0 => write_city(&atlas, &world),
         n => Err(ImportError::Failed(n)),
     }
+}
+
+/// The track of Interlagos without the city around it: seconds instead of minutes.
+fn autodrome_command(words: &[String]) -> Result<()> {
+    let a = Arguments::parse(words, &["dem", "out"], &[])?;
+    let out = a.path("out", AUTODROME);
+    let (world, race) = autodrome::alone(&a.path("dem", DEM))?;
+    let mut files = build::files(&world)?;
+    files.push(race);
+    print!("{}", build::summary(&world, &files));
+    build::write(&files, &out)?;
+    println!("written to {}", out.display());
+    Ok(())
 }
 
 /// Writes down the heights of a border as one of its sides has them.
@@ -420,6 +436,7 @@ fn run() -> Result<()> {
     let words: Vec<String> = std::env::args().skip(1).collect();
     match words.split_first() {
         Some((c, rest)) if c == "build" => build_command(rest),
+        Some((c, rest)) if c == "autodrome" => autodrome_command(rest),
         Some((c, rest)) if c == "preview" => preview_command(rest),
         Some((c, rest)) if c == "verify" => verify_command(rest),
         Some((c, rest)) if c == "seam" => seam_command(rest),
