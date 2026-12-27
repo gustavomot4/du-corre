@@ -27,6 +27,12 @@
 
 ## Última sessão
 
+- **Claude · Sombra macia do sol, 27/12.** Quarta parte dos gráficos (D-146). Publicado na `main`. Só arquivos do Godot.
+  - **O que mudou:** `sun_blur`, `sun_soft` e `SHADOW_GAP` em [graphics.gd](../game/godot/shared/graphics/graphics.gd). Com o céu fechado, o sol também deixou de brilhar no asfalto molhado (`GLINT`, em [daylight.gd](../game/godot/world/daylight.gd)).
+  - **Referências (D-042):** código próprio. Nada copiado.
+  - **Testes:** a mesma rua às 14h36 com 14 ajustes de sombra, muros de perto, e os testes do Godot em Linux. O `city.gd` confere a borda de cada nível.
+  - **Limites:** placa simulada. A maciez não cresce com a altura do prédio, como na vida real. Falta ver em movimento e medir na RX 6600.
+  - **Próximo passo:** reflexo da rua como opção em AJUSTES.
 - **Claude · Carros do trânsito, 27/12.** O trânsito usa os doze carros do jogo em versão leve (D-144). Na `main`. **Gere os carros de novo e recompile a ponte.** Sem os arquivos `<carro>-street.glb`, o jogo abre com o desenho simples antigo.
   - **Onde está:** `art/cars/coachwork/street.cjs` e `thin.cjs` (gerador), `game/godot/world/street_cars.gd` e `street_car.gdshader` (desenho), `dc-traffic/src/kinds.rs` (tipos, medidas e frequência). O que os dois shaders dividem está em `traffic_car.gdshaderinc`.
   - **Referências (D-042):** código próprio. O método é o de Garland e Heckbert (SIGGRAPH 1997), sem código copiado.
@@ -46,7 +52,7 @@
   - **Testes:** Rust, `gdformat`, `gdlint` e `tests/interlagos.gd`, que dá uma volta com o piloto automático, em Linux sem janela.
   - **Limites:** quadros por segundo no computador do dono não medidos.
   - **Próximo passo:** a cidade em volta e o caminho pela Marginal.
-- **Claude · Luz da tarde, 27/12.** Terceira etapa dos gráficos (D-143). Publicado na `main`. Só arquivos do Godot: não precisa recompilar nem gerar o mapa por causa dela.
+- **Claude · Luz da tarde, 27/12.** Terceira etapa dos gráficos (D-145). Publicado na `main`. Só arquivos do Godot: não precisa recompilar nem gerar o mapa por causa dela.
   - **O que mudou:** tabelas novas por altura do sol em [daylight.gd](../game/godot/world/daylight.gd) (densidade, alcance e direção da névoa, cor do ar de longe), nuvens em [sky.gdshader](../game/godot/world/sky.gdshader) e `mist_cells` por nível em [graphics.gd](../game/godot/shared/graphics/graphics.gd).
   - **Referências (D-042):** código próprio. Nada copiado.
   - **Testes:** céu fotografado em dez horas do dia, rua às 9h, 15h e 17h, e os testes do Godot em Linux.

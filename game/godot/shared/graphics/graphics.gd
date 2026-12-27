@@ -18,6 +18,8 @@ const Puffs := preload("res://feedback/puffs.gd")
 ## mist: air with volume, that shows the beams of light, and in how many cells a side.
 ## mirror: how the car's paint sees the street. lamp_shadows_m: how far from the camera
 ## the street lamps throw shadows. sun_m and sun_px: reach and size of the sun's.
+## sun_blur: how soft the edge of its shadow is, in points of the shadow map, and sun_soft:
+## how many samples smooth it.
 ## shop_lights: how many shop windows light the street in front of them.
 ## smoke_stops: how finely each puff of smoke is worked out; 0 draws it flat.
 ## blur: samples of the streaks of speed; 0 goes without them.
@@ -39,6 +41,8 @@ const LEVELS := {
 		"lamp_shadows_m": 0.0,
 		"sun_m": 110.0,
 		"sun_px": 2048,
+		"sun_blur": 1.0,
+		"sun_soft": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW,
 		"soft": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW,
 		"smoke_stops": 0,
 		"crowd_shadows": false,
@@ -61,6 +65,8 @@ const LEVELS := {
 		"lamp_shadows_m": 0.0,
 		"sun_m": 180.0,
 		"sun_px": 4096,
+		"sun_blur": 1.5,
+		"sun_soft": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,
 		"soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 		"smoke_stops": 0,
 		"crowd_shadows": false,
@@ -83,6 +89,8 @@ const LEVELS := {
 		"lamp_shadows_m": 24.0,
 		"sun_m": 180.0,
 		"sun_px": 4096,
+		"sun_blur": 2.0,
+		"sun_soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
 		"soft": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,
 		"smoke_stops": 4,
 		"crowd_shadows": true,
@@ -105,6 +113,8 @@ const LEVELS := {
 		"lamp_shadows_m": 48.0,
 		"sun_m": 240.0,
 		"sun_px": 8192,
+		"sun_blur": 3.0,
+		"sun_soft": RenderingServer.SHADOW_QUALITY_SOFT_ULTRA,
 		"soft": RenderingServer.SHADOW_QUALITY_SOFT_ULTRA,
 		"smoke_stops": 7,
 		"crowd_shadows": true,
@@ -120,6 +130,11 @@ const PAUSE_S := 0.45
 ## goes in under the sills is lost with less, and a strip of sky shows on the wet road
 ## between the tyres and their own reflection.
 const MIRROR_DEPTH_M := 1.8
+
+## The gap that keeps a wall out of its own shadow. The engine widens it with the blur,
+## until the car throws none: here it shrinks as the blur grows, a little more than that.
+const SHADOW_GAP := 0.1
+const GAP_SHRINK := 1.4
 
 ## Empty for a place that lights its own air whatever the level.
 @export var environment_path := NodePath("../WorldEnvironment")
@@ -177,7 +192,7 @@ func apply() -> void:
 		view.scaling_3d_scale = look["pixels"]
 		view.mesh_lod_threshold = look["mesh_px"]
 	RenderingServer.directional_shadow_atlas_set_size(look["sun_px"], true)
-	RenderingServer.directional_soft_shadow_filter_set_quality(look["soft"])
+	RenderingServer.directional_soft_shadow_filter_set_quality(look["sun_soft"])
 	RenderingServer.positional_soft_shadow_filter_set_quality(look["soft"])
 	var cells: int = look["mist_cells"]
 	RenderingServer.environment_set_volumetric_fog_volume_size(cells, cells)
@@ -209,9 +224,12 @@ func _light_air(air: Environment) -> void:
 
 
 func _light_sun(sun: DirectionalLight3D) -> void:
-	# No `light_angular_distance`: with towers this tall the sun leaks into their shade.
 	if sun != null:
 		sun.directional_shadow_max_distance = look["sun_m"]
+		# Not `light_angular_distance`: it lets the sun through the towers, and leaves the
+		# shadow of the car in dots.
+		sun.shadow_blur = look["sun_blur"]
+		sun.shadow_bias = SHADOW_GAP / pow(look["sun_blur"], GAP_SHRINK)
 
 
 func _polish(car: Node3D, pace: int) -> void:

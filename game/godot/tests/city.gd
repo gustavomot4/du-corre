@@ -217,6 +217,7 @@ func _check_graphics() -> void:
 			"shop_lights": lights.get("shops"),
 			"mirror": _car.get_node("Mirror").get("pace"),
 			"blur": MotionBlur.samples,
+			"sun_blur": (_city.get_node("Sun") as DirectionalLight3D).shadow_blur,
 		}
 		for part: String in there:
 			if there[part] != look[part]:

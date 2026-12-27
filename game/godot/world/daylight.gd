@@ -71,6 +71,8 @@ const BEAMS_LEAN := [0.2, 0.2, 0.5, 0.75, 0.75, 0.7]
 const BEAMS_FAR_M := [90.0, 90.0, 120.0, 160.0, 160.0, 160.0]
 ## What the sun adds to them, for a clear sky.
 const SUN_BEAMS := [1.0, 1.0, 1.2, 1.9, 1.9, 1.5]
+## How much of its glint gets through a closed sky. The moon of a rainy night keeps it.
+const GLINT := [1.0, 1.0, 0.3, 0.0, 0.0, 0.0]
 ## Air far away takes the colour of the sky behind it, and glows towards the sun.
 const AIR_SKY := [0.0, 0.0, 0.25, 0.45, 0.45, 0.45]
 const AIR_SUN := [0.0, 0.0, 0.1, 0.2, 0.2, 0.2]
@@ -168,6 +170,7 @@ static func paint(
 	air.volumetric_fog_length = _look(BEAMS_FAR_M, height)
 	air.volumetric_fog_ambient_inject = 0.095
 	sun.light_volumetric_fog_energy = lerpf(1.0, _look(SUN_BEAMS, height), clear)
+	sun.light_specular = lerpf(_look(GLINT, height), 1.0, clear)
 	var sky := air.sky.sky_material as ShaderMaterial
 	sky.set_shader_parameter("sun_way", sun_way(hour))
 	sky.set_shader_parameter("overcast", clouds)
