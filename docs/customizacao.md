@@ -23,6 +23,7 @@ Proposta do Claude de 25/12/2026, **aceita pelo dono em 27/12/2026 (D-122).** O 
 | **Fuzuê** (Fusca), proposta | **Praia de domingo.** Bagageiro, faixa branca no pneu e som | **Fuscão envenenado.** Traseira baixa, roda larga atrás e cano duplo cromado | bagageiro de madeira, saia de roda, tampa do motor aberta, escape de corneta | para-choque de pista, difusor, alargador caixote, blower |
 | **Bolota** (Gol bolinha), proposta | **Encontro de sábado.** Mola cortada, vidro escuro, neon e roda aro 17 | **Turbo de semáforo.** Capô com ressalto, para-choque aberto e cano reto | som no vidro de trás, calota esportiva, lanterna fumê, aerofólio de época | quebra-mato, difusor, blower, bagageiro |
 | **Páreo** (Palio), proposta | **Sedutor de shopping.** Saia, para-choque aberto, roda de liga e vidro escuro | **Firma de sábado.** Mola cortada, bagageiro, faróis no teto e roda dourada | calota esportiva, som no vidro de trás, lanterna de cristal, adesivo de firma na porta | quebra-mato, difusor, alargador caixote, blower |
+| **Firula** (206), proposta | **Rali de fim de semana.** Faróis no teto, para-barro, mola alta e roda branca | **Xênon e chiclete.** Saia, para-choque aberto, aerofólio de hatch e roda aro 17 | lanterna fumê, farol de máscara negra, pedaleira de alumínio, som no vidro de trás | quebra-mato, difusor, blower, bagageiro |
 
 As fotos dos cinco primeiros estilos usam só peças que já existem no jogo. Elas saem em `generated/fotos/customizacao/`, fora do Git.
 

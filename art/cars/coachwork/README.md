@@ -14,6 +14,7 @@ Carros novos do jogo, um arquivo por carro, desenhados com a mesma biblioteca. A
 | `fuzue` | Folga Fuzuê 1600 | Fusca 1600 de duas portas, 1975 |
 | `bolota` | Folga Gole Bolota 1.6 | Gol de segunda geração, duas portas, 1997 |
 | `pareo` | Xodó Páreo Fogo 1.3 | Palio de quatro portas, 2002 |
+| `firula` | Firula 26 16V | 206 de duas portas, 2004 |
 | `giro` | Rolê Giro 1.8, a viatura comum. Não está à venda e só existe por fora | Spin LT 1.8, 2013 |
 
 ## Gerar
@@ -191,6 +192,23 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 - Vistas: [2001 Fiat Palio II](https://getoutlines.com/blueprints/4618/2001-fiat-palio-ii-hatchback-blueprints), em getoutlines.com, com licença CC BY 4.0, usada só para medir. São fotos de longe, então a frente e a traseira saem encolhidas. A conta de volta usa o entre-eixos e o comprimento da ficha.
 - Fotos por fora e do painel: [Car.blog.br, Palio 2001](https://www.car.blog.br/2000/10/fiat-palio-siena-e-weekend-2001-fotos.html).
 
+### Firula 26 16V
+
+| | Medida | De onde |
+|---|---|---|
+| Comprimento, largura e altura | 3,835 × 1,652 × 1,432 m | ficha |
+| Entre-eixos | 2,442 m | ficha |
+| Bitolas | 1,420 m na frente e atrás | desenho de medidas, que traz de 1,416 a 1,428 m. A ficha traz de 1,434 a 1,443 m |
+| Motor e peso | 1.6 de dezesseis válvulas, 110 cv e 1.025 kg | ficha |
+| Marchas | cinco, com relações estimadas | conta pela velocidade final |
+| Pneu 175/65 R14 | raio de 0,291 m | conta. A ficha traz 185/65 |
+| Curvas da chapa, faróis, vidros e interior | | medidos no desenho em vistas e nas fotos |
+
+- Ficha: [Ficha Completa, 206 Feline 1.6 16V de 2004](https://www.fichacompleta.com.br/carros/peugeot/206-feline-1-6-16v-2004).
+- Vistas: [1998 Peugeot 206 Hatchback](https://getoutlines.com/blueprints/9129/1998-peugeot-206-hatchback-blueprints) e o desenho de medidas de número 1611, em getoutlines.com, com licença CC BY 4.0, usados só para medir. O teto sai uns 5 % baixo no desenho, e a altura foi corrigida pela ficha.
+- Fotos por fora e do painel: galeria do 206 de três portas em km77.com.
+- O emblema da Firula, um floreio, é invenção nossa. Não lembra o da marca de verdade.
+
 ### Rolê Giro
 
 | | Medida | De onde |
@@ -232,6 +250,9 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 - **Cobrir a fresta do teto:** no interior, o forro do lado pode passar um dedo da linha da tampa, como o `brim` do Bolota. Sem isso, o canto de trás mostra o céu.
 - **Quatro portas:** o contorno da lateral passa pelas duas de uma vez, e a coluna preta do meio são duas chapas por cima das molduras, uma em cada porta. Veja `blind` no Páreo.
 - **Vidro de trás até a beirada:** a borracha larga de `lidGlass` é a tarja preta. A lanterna e a tampa seguem a mesma linha.
+- **Para-choque com cordão:** em `bead`, o cordão preto salta da parede pintada e some na esquina. A chapa de baixo segue a linha dele. Veja `guard` na Firula.
+- **Lanterna com olhos:** a lente vermelha tem um furo para cada luz, e cada uma é um painel saltado. Veja `LIGHTS` na Firula.
+- **`belt`** no interior pode subir com a janela: é uma função de `z`.
 - **`pins`** no kit aproxima os pinos do capô, para o que afina na frente.
 - **`plasticoEscuro`** é o para-choque sem pintura. O material `preto` é o forro, e a régua não aceita peça presa nele.
 - **`cloth: "ribbed"`** troca o tecido de fábrica por vinil em gomos.
@@ -246,4 +267,4 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 
 ## Conferir
 
-O gerador para com erro se uma linha de painel cruzar com ela mesma ou com um recorte. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta, 155 mil no Bolota, 158 mil no Páreo, 165 mil no Gole, 167 mil no Único, 177 mil no Charrete, 178 mil no Corça, 179 mil na Saideira, 188 mil no Giro, 189 mil no Topázio e 191 mil no Fuzuê. Para as peças da oficina, rode `node art/cars/coachwork/encaixe.cjs`. O jogo troca por versões mais simples quando o carro está longe.
+O gerador para com erro se uma linha de painel cruzar com ela mesma ou com um recorte. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta, 155 mil no Bolota, 158 mil no Páreo, 159 mil na Firula, 165 mil no Gole, 167 mil no Único, 177 mil no Charrete, 178 mil no Corça, 179 mil na Saideira, 188 mil no Giro, 189 mil no Topázio e 191 mil no Fuzuê. Para as peças da oficina, rode `node art/cars/coachwork/encaixe.cjs`. O jogo troca por versões mais simples quando o carro está longe.
