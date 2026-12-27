@@ -20,6 +20,12 @@
 
 ## Última sessão
 
+- **Claude · Plano da Paulista, da Augusta e do Ibirapuera, 27/12.** O dono aceitou o plano em quatro etapas e as duas escolhas (D-127). Só documento: o jogo e o mapa não mudaram.
+  - **Onde está:** [mapa.md](../docs/mapa.md#paulista-e-augusta-mais-perto-do-real), com o que entra, o que está errado hoje, o custo estimado e as fontes.
+  - **Prova:** a cidade completa foi gerada na nuvem com o OpenStreetMap de 21/12 e fotografada sem placa de vídeo.
+  - **Referências (D-042):** fontes públicas listadas no plano, só consultadas. Nada copiado.
+  - **Limites:** tempo por quadro não medido. O tamanho em disco do Ibirapuera é estimativa.
+  - **Próximo passo:** esperar as pendências de 27/12 (populares, faixa no pneu e trânsito mais dinâmico). Depois, a etapa 1.
 - **Claude · Xodó Único Mil, o Uno, 27/12.** Primeiro dos cinco populares (D-123 e D-125), pedido do dono. Feito na nuvem e publicado na `main`.
   - **O que mudou:** carro novo por fora, por dentro e nas 26 peças da oficina, com ficha de direção, som e lugar na loja. É o mais barato e dá para começar a carreira com ele. **Recompile a ponte e gere as malhas** (`node art/cars/coachwork/build.cjs unico`). O mapa não muda.
   - **Onde está:** `unico.cjs`, `unico-cabin.cjs`, `unico-kit.cjs` e `xodo.cjs`, em [coachwork](../art/cars/coachwork/README.md), e [unico.toml](../game/data/cars/unico.toml). O painel da pele ganhou `halved`.
