@@ -160,6 +160,8 @@ pub struct DcCar {
     /// The horn is being pressed, and the headlights are on high beam.
     honking: bool,
     high_beam: bool,
+    /// Whose hands are on the wheel, when several people play: see `sit`.
+    wheel: input::Wheel,
     /// What the wheels ask the ground, kept from one step to the next.
     wheel_ray: Option<Gd<PhysicsRayQueryParameters3D>>,
     base: Base<RigidBody3D>,
@@ -217,15 +219,15 @@ impl IRigidBody3D for DcCar {
             autopilot.controls(&view, delta as f32)
         } else if self.player_controlled {
             let pad = Input::singleton();
-            self.honking = pad.is_action_pressed(input::HORN);
-            if pad.is_action_just_pressed(input::HIGH_BEAM) {
+            self.honking = pad.is_action_pressed(&self.wheel.horn);
+            if pad.is_action_just_pressed(&self.wheel.high_beam) {
                 self.high_beam = !self.high_beam;
             }
-            if pad.is_action_just_pressed(input::RESET) {
+            if pad.is_action_just_pressed(&self.wheel.reset) {
                 self.reset_car();
                 return;
             }
-            read_player_controls()
+            read_player_controls(&self.wheel)
         } else {
             self.controls
         };
@@ -347,6 +349,21 @@ impl DcCar {
     #[func]
     fn repair(&mut self) {
         self.set_damage(Damage::default());
+    }
+
+    /// Hands the wheel to one of the people at this computer: `keys`, `pad0`, `pad1`...
+    /// or empty for whoever plays alone. Their other actions are called the same way,
+    /// as in `dc_camera@pad1`. False for a seat there is no such thing as.
+    #[func]
+    fn sit(&mut self, seat: GString) -> bool {
+        let seat = seat.to_string();
+        let known = input::ensure_seat(&seat);
+        if known {
+            self.wheel = input::Wheel::of(&seat);
+        } else {
+            godot_error!("DcCar: there is no seat called {seat}");
+        }
+        known
     }
 
     /// Controls for AI and tests (ignored while `player_controlled`).
@@ -1321,18 +1338,18 @@ fn whereabouts(id: InstanceId) -> Option<(Vec3, Vec3)> {
     ))
 }
 
-fn read_player_controls() -> Controls {
+fn read_player_controls(wheel: &input::Wheel) -> Controls {
     let pad = Input::singleton();
     Controls {
-        throttle: pad.get_action_strength(input::THROTTLE),
-        brake: pad.get_action_strength(input::BRAKE),
-        steer: pad.get_action_strength(input::STEER_LEFT)
-            - pad.get_action_strength(input::STEER_RIGHT),
-        handbrake: pad.get_action_strength(input::HANDBRAKE),
-        shift_up: pad.is_action_just_pressed(input::SHIFT_UP),
-        shift_down: pad.is_action_just_pressed(input::SHIFT_DOWN),
-        toggle_shift_mode: pad.is_action_just_pressed(input::SHIFT_MODE),
-        nitro: pad.is_action_pressed(input::NITRO),
+        throttle: pad.get_action_strength(&wheel.throttle),
+        brake: pad.get_action_strength(&wheel.brake),
+        steer: pad.get_action_strength(&wheel.steer_left)
+            - pad.get_action_strength(&wheel.steer_right),
+        handbrake: pad.get_action_strength(&wheel.handbrake),
+        shift_up: pad.is_action_just_pressed(&wheel.shift_up),
+        shift_down: pad.is_action_just_pressed(&wheel.shift_down),
+        toggle_shift_mode: pad.is_action_just_pressed(&wheel.shift_mode),
+        nitro: pad.is_action_pressed(&wheel.nitro),
     }
 }
 
