@@ -28,6 +28,8 @@ pub struct CarModel {
     pub for_sale: bool,
     /// Factory colour.
     pub paint: &'static Paint,
+    /// Ids of the parts that would look silly on it.
+    pub without: Vec<String>,
     pub chassis: VehicleSpec,
 }
 
@@ -51,6 +53,8 @@ struct Line {
     #[serde(default = "yes")]
     for_sale: bool,
     paint: String,
+    #[serde(default)]
+    without: Vec<String>,
 }
 
 fn yes() -> bool {
@@ -66,6 +70,11 @@ impl CarModel {
 
     pub fn price_cents(&self) -> i64 {
         i64::from(self.price) * 100
+    }
+
+    /// Whether the shop offers this part to whoever comes in with this car.
+    pub fn suits(&self, part: &str) -> bool {
+        !self.without.iter().any(|id| id == part)
     }
 
     /// One of these with nothing changed on it.
@@ -90,6 +99,7 @@ impl CarModel {
             starter: line.starter,
             for_sale: line.for_sale,
             paint: paint.ok_or_else(|| format!("{id}: no paint {}", line.paint))?,
+            without: line.without,
             chassis,
             id,
         })

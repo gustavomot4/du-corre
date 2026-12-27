@@ -22,6 +22,25 @@ const Guide := preload("res://garage/garage_guide.gd")
 const LAUNCH_S := 9.0
 const LAUNCH_KMH := 80.0
 
+
+## Stands in for a career that already paid for one part.
+class Owner:
+	extends RefCounted
+	var _part: String
+
+	func _init(part: String) -> void:
+		_part = part
+
+	func owns_part(id: String) -> bool:
+		return id == _part
+
+	func status() -> Dictionary:
+		return {"balance_cents": 0}
+
+	func money(cents: int) -> String:
+		return str(cents)
+
+
 var _store: RefCounted
 var _garage: RefCounted
 var _failures: Array[String] = []
@@ -344,6 +363,7 @@ func _check_cars(screen: Node, car: Node) -> void:
 	await _frames(12)
 	_expect(_garage.call("driving") == "gole", "the other car was not taken")
 	_expect(_garage.call("installed", "tires") == "", "it came with the tyres of the first one")
+	_check_offers(screen)
 	screen.call("open_page", "steering")
 	await _frames(12)
 	screen.call("open_page", Guide.CARS)
@@ -352,6 +372,26 @@ func _check_cars(screen: Node, car: Node) -> void:
 	_expect(
 		_garage.call("installed", "tires") == "tires/semi-slick", "the first car lost its tyres"
 	)
+
+
+# What does not go with a car is not for sale there, but whoever has it finds it.
+func _check_offers(screen: Node) -> void:
+	var odd := "exhaust/quad"
+	var strip: Node = screen.get("_menu").get("strip")
+	var all: Array = _garage.call("shelf", "exhaust")
+	var suits := func(part: Dictionary) -> bool: return part["suits"]
+	_expect(all.filter(suits).size() == all.size() - 1, "one exhaust does not go with the gole")
+	screen.call("open_page", "exhaust")
+	_expect(strip.get_child_count() == all.size(), "the shop offers what does not go with it")
+	screen.set("_life", Owner.new(odd))
+	screen.call("open_page", "exhaust")
+	_expect(strip.get_child_count() == all.size() + 1, "a part already paid for is gone")
+	screen.set("_life", null)
+	_garage.call("install", "exhaust", odd)
+	screen.call("open_page", "exhaust")
+	_expect(strip.get_child_count() == all.size() + 1, "the part on the car has no card")
+	_expect(_garage.call("installed", "exhaust") == odd, "the part on the car came off")
+	_garage.call("install", "exhaust", "")
 
 
 func _check_file() -> void:
