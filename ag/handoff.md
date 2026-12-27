@@ -23,6 +23,13 @@
 
 ## Última sessão
 
+- **Claude · Cor de filme e gotas no chão, 27/12.** Segunda etapa dos gráficos (D-141). Publicado na `main`. **Recompile a ponte** (`cargo build -p dc-bridge`). As malhas e o mapa não mudam.
+  - **Cor:** a tabela de 32 pontos por lado sai de [film.rs](../game/crates/dc-surfaces/src/film.rs) e muda em 16 passos do dia para a noite. Vale na cidade e na garagem.
+  - **Chuva:** anéis em [ground.gdshader](../game/godot/world/ground.gdshader) (`rings`) e respingos em [splashes.gd](../game/godot/world/splashes.gd), deitados no plano dos quatro pneus ([road_plane.gd](../game/godot/world/road_plane.gd)).
+  - **Referências (D-042):** código próprio. Nada copiado.
+  - **Testes:** Rust, `gdformat`, `gdlint` e os testes do Godot em Linux. O `city.gd` confere a tabela, os respingos e o plano da rua.
+  - **Limites:** fotos com placa simulada. Os anéis só aparecem de perto e na água, e o asfalto cheio de pedra quase não mostra. As pistas de teste não usam a tabela.
+  - **Próximo passo:** luz da tarde, sombra macia do sol e reflexo da rua.
 - **Claude · Desfoque de movimento e piso encerado da garagem, 27/12.** Primeira de cinco etapas de gráficos que o dono escolheu ("Tudo"), D-140. Feito na nuvem e publicado na `main`. **Recompile a ponte** (`cargo build -p dc-bridge`). As malhas e o mapa não mudam.
   - **Desfoque:** nas câmeras de perseguição, do capô e do motorista, e em cada tela da corrida dividida. O carro de quem joga fica nítido. Rival e trânsito borram só pela diferença de velocidade, com a caixa de cada um (`DcTraffic.moving_boxes`, até 12 carros a 60 m).
   - **Garagem:** a cena é desenhada outra vez por uma câmera espelhada no chão. O estúdio de fotos dos cartões continua com o piso antigo.

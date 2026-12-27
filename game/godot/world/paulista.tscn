@@ -19,6 +19,7 @@
 [ext_resource type="Script" path="res://world/street_sound.gd" id="18_street"]
 [ext_resource type="Script" path="res://city_map/city_map.gd" id="19_map"]
 [ext_resource type="Script" path="res://shared/graphics/graphics.gd" id="20_graphics"]
+[ext_resource type="Script" path="res://world/splashes.gd" id="21_splashes"]
 
 [sub_resource type="ShaderMaterial" id="Mat_sky"]
 shader = ExtResource("9_sky")
@@ -94,6 +95,10 @@ car_path = NodePath("../Car")
 
 [node name="Rain" type="GPUParticles3D" parent="."]
 script = ExtResource("8_rain")
+
+[node name="Splashes" type="GPUParticles3D" parent="."]
+emitting = false
+script = ExtResource("21_splashes")
 
 [node name="RainSound" type="DcRainSound" parent="."]
 

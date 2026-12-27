@@ -3,6 +3,7 @@
 # screen only shows it and sends back what the player picks.
 extends Node3D
 
+const Film := preload("res://shared/graphics/film.gd")
 const Vao := preload("res://shared/ui/vao.gd")
 const StripMenu := preload("res://shared/ui/strip_menu.gd")
 const Card := preload("res://shared/ui/photo_card.gd")
@@ -34,6 +35,9 @@ const REV_UP := 3.4
 const REV_DOWN := 2.2
 ## Where the words about what is in turn go, under the names of the pages.
 const WORDS_AT := Vector2(96, 142)
+
+## How much of the colours of the night the room gets, lit by tubes as it is.
+const FILM := 0.6
 
 var _store: RefCounted
 var _garage: RefCounted
@@ -91,7 +95,9 @@ func _ready() -> void:
 	add_child(_fill)
 	add_child(_booth)
 	_booth.setup(_garage)
-	_floor.call("dress", ($WorldEnvironment as WorldEnvironment).environment)
+	var air := ($WorldEnvironment as WorldEnvironment).environment
+	air.adjustment_color_correction = Film.table(FILM)
+	_floor.call("dress", air)
 	$Graphics.connect("applied", _on_graphics)
 	_on_graphics($Graphics.get("look"))
 	_build_screen()

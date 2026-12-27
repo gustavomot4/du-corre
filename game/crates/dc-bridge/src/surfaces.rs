@@ -51,6 +51,28 @@ impl DcSurfaces {
     }
 }
 
+/// The colours of the finished picture (`dc_surfaces::film`).
+#[derive(GodotClass)]
+#[class(init, base = RefCounted)]
+pub struct DcFilm {}
+
+#[godot_api]
+impl DcFilm {
+    /// The pictures of an `ImageTexture3D` for `adjustment_color_correction`, from the
+    /// day (0) to the night (1).
+    #[func]
+    fn table(night: f32) -> Array<Gd<Image>> {
+        const SIDE: i32 = dc_surfaces::film::SIDE as i32;
+        dc_surfaces::film::table(night)
+            .iter()
+            .filter_map(|square| {
+                let bytes = PackedByteArray::from(square.as_slice());
+                Image::create_from_data(SIDE, SIDE, false, Format::RGB8, &bytes)
+            })
+            .collect()
+    }
+}
+
 impl DcSurfaces {
     fn begin(&mut self, side: i32, draw: fn(usize) -> Vec<Vec<u8>>) {
         let Some(texels) = usize::try_from(side).ok().filter(|n| n.is_power_of_two()) else {

@@ -29,6 +29,8 @@ uniform vec3 tint : source_color = vec3(0.09, 0.092, 0.097);
 uniform float rough = 0.88;
 /// 0 dry, 1 soaked: darker, smoother and with puddles.
 uniform float wetness = 0.0;
+/// How hard it rains now, 0..1: every drop leaves a ring in the water.
+uniform float drops = 0.0;
 /// 1 when the screen itself is mirrored: standing water can be as smooth as it is.
 uniform float mirrors = 0.0;
 #include "res://world/lamp_map.gdshaderinc"
@@ -86,6 +88,28 @@ float layers(vec2 p) {
 
 vec2 shift(vec2 cell) {
 	return vec2(hash(cell), hash(cell + vec2(4.7, 19.3)));
+}
+
+// How the rings of the drops lean the surface of the water: three grids of cells, and in
+// each cell one drop after another, never in the same place.
+vec2 rings(vec2 p, float pixel) {
+	vec2 lean = vec2(0.0);
+	for (int layer = 0; layer < 3; layer++) {
+		float size = 0.30 + 0.17 * float(layer);
+		vec2 q = p / size + float(layer) * 13.7;
+		vec2 cell = floor(q);
+		float every_s = 0.75 + 0.5 * hash(cell + 3.0);
+		float beat = TIME / every_s + hash(cell + 17.0 * float(layer));
+		float drop = mod(floor(beat), 997.0);
+		float age = fract(beat);
+		vec2 middle = 0.32 + 0.36 * vec2(hash(cell + drop), hash(cell + drop + 41.0));
+		vec2 d = (fract(q) - middle) * size;
+		float r = length(d);
+		float front = r - age * 0.13;
+		float wave = exp(-front * front / 0.000121) * (1.0 - age) * (1.0 - age);
+		lean += d / max(r, 0.002) * wave * cos(front * 320.0);
+	}
+	return lean * (1.0 - smoothstep(0.006, 0.03, pixel));
 }
 
 // A line of the given width on every multiple of `step_m`, without shimmer.
@@ -697,6 +721,9 @@ void fragment() {
 	// A film of water rounds the stones, and a puddle hides them.
 	float calm = mix(1.0, mix(0.25, 0.10, mirrors), film) * (1.0 - 0.92 * puddle);
 	relief.lean *= calm;
+	if (drops > 0.0 && film > 0.0) {
+		relief.lean += rings(at.xz, pixel) * drops * film * mix(0.35, 1.0, puddle);
+	}
 	// Stones too small for a mirror spread the lamps instead of breaking them up.
 	ROUGHNESS = min(sqrt(sqrt(pow(shine, 4.0) + dot(relief.lean, relief.lean))), 1.0);
 	relief.height *= (1.0 - 0.92 * puddle) * (1.0 - 0.5 * film);

@@ -148,10 +148,23 @@ func _check_weather() -> void:
 		_city.set("weather", weather)
 		_city.call("apply_look")
 	var wet := _road_grip()
+	_check_rain()
 	_city.set("weather", "dry")
 	_city.call("apply_look")
 	if not (wet < _road_grip()):
 		_failures.append("rain does not make the road slippery (%.2f, %.2f)" % [road, wet])
+
+
+# In the rain drops break on the road under the car, and the picture has its colours.
+func _check_rain() -> void:
+	if not (_city.get_node("Splashes") as GPUParticles3D).emitting:
+		_failures.append("no drop breaks on the ground in the rain")
+	var air: Environment = (_city.get_node("WorldEnvironment") as WorldEnvironment).environment
+	if air.adjustment_color_correction == null:
+		_failures.append("the picture has no table of colours")
+	var road: Plane = (_city.get("_road") as RefCounted).get("plane")
+	if road.normal.y < 0.9 or absf(road.distance_to(_car.global_position)) > 0.8:
+		_failures.append("the plane of the road is off the car: %s" % road)
 
 
 # The sun crosses the sky, the lamps know when to come on, and a new hour is

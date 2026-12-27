@@ -8,7 +8,9 @@
 //! material itself or one of its joints and holes. The colour is the shader's.
 //!
 //! [`leaves`] draws the leaves of trees and bushes the same way.
+//! [`film`] is the table of colours for the picture as a whole.
 
+pub mod film;
 pub mod leaves;
 mod noise;
 mod recipes;

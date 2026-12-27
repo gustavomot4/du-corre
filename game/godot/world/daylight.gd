@@ -3,6 +3,8 @@
 # out because here one sees much further.
 extends RefCounted
 
+const Film := preload("res://shared/graphics/film.gd")
+
 ## The light changes sides at these hours, the same as in dc-career.
 const DAWN_H := 6.0
 const DUSK_H := 18.5
@@ -142,6 +144,7 @@ static func paint(
 	air.glow_intensity = _look(GLOW, height)
 	air.adjustment_contrast = _look(CONTRAST, height)
 	air.adjustment_saturation = _look(SATURATION, height)
+	air.adjustment_color_correction = Film.table(darkness(hour, clouds))
 	air.fog_light_color = _dull(_look(FOG, height), grey)
 	air.fog_density = lerpf(0.0008, 0.0024, wet)
 	air.volumetric_fog_density = lerpf(_look(BEAMS_DRY, height), _look(BEAMS_WET, height), wet)

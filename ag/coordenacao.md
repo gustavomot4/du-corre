@@ -23,6 +23,7 @@ Tudo livre e aberto para a sua revisão. A ponte, as malhas e o mapa não mudam.
 
 Esta frente mexe em `shared/graphics/`, `world/daylight.gd`, `world/sky.gdshader`, `world/rain.gd` e no trecho de água de `world/ground.gdshader`. Recompile a ponte.
 - **Etapa 1 pronta (D-140):** desfoque de movimento e piso da garagem.
+- **Etapa 2 pronta (D-141):** cor de filme e gotas no chão. Material novo de chão responde a `drops`.
 - **Todo `DcCar` entra no grupo `cars`, e o `DcTraffic` no grupo `traffic`.** O desfoque procura por eles.
 - **A camada de desenho 4** (`FloorMirror.LAYER`) é de piso com reflexo. As 9 a 20 continuam da tela dividida.
 - **Quem cria uma câmera de dirigir** chama `watch` e `frame` de `motion_blur.gd`. Quem usa `chase_camera.gd` já tem.

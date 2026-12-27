@@ -10,6 +10,7 @@ const ShopSigns := preload("res://world/shop_signs.gd")
 const OpeningCurtain := preload("res://world/opening_curtain.gd")
 const LoadingFilm := preload("res://loading/loading_film.gd")
 const LightRehearsal := preload("res://world/light_rehearsal.gd")
+const RoadPlane := preload("res://world/road_plane.gd")
 const TrafficCars := preload("res://world/traffic_cars.gd")
 const PeopleMesh := preload("res://world/people_mesh.gd")
 const BicycleMesh := preload("res://world/bicycle_mesh.gd")
@@ -71,6 +72,7 @@ var dogs := DogMesh.new()
 var _start := Transform3D.IDENTITY
 var _floor := 0.0
 var _curtain: OpeningCurtain
+var _road := RoadPlane.new()
 # What is in the sky now, `{hour, clouds, wet, rain, grip}`, and where it came
 # from while it drifts.
 var _sky := {}
@@ -87,6 +89,7 @@ var _drift := 1.0
 @onready var _meet: Node3D = $Meet
 @onready var _street_sound: Node3D = $StreetSound
 @onready var _rain: GPUParticles3D = $Rain
+@onready var _splashes: GPUParticles3D = $Splashes
 @onready var _rain_sound: Node = $RainSound
 @onready var _sun: DirectionalLight3D = $Sun
 @onready var _graphics: Node = $Graphics
@@ -101,6 +104,7 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred(FALLBACK)
 		return
 	Soundtrack.of(get_tree()).call("arrive", "street")
+	_splashes.set("road", _road)
 	_read_arguments()
 	cover(curtain_title if not curtain_title.is_empty() else start_name, true)
 	props = PropMeshes.new()
@@ -289,6 +293,7 @@ func _open_traffic() -> void:
 
 
 func _process(delta: float) -> void:
+	_road.follow(car, delta)
 	if _drift < 1.0:
 		_drift = minf(_drift + delta / DRIFT_S, 1.0)
 		_show_sky(_blend(_sky_before, _wanted_sky(), _drift))
@@ -420,6 +425,10 @@ func _show_sky(sky: Dictionary) -> void:
 	_rain.emitting = sky["rain"] > 0.02
 	_rain.visible = _rain.emitting
 	_rain.amount_ratio = sky["rain"]
+	_splashes.emitting = _rain.emitting
+	_splashes.visible = _rain.emitting
+	_splashes.amount_ratio = sky["rain"]
+	materials.put_road(&"drops", sky["rain"])
 	_rain_sound.set("rain", sky["rain"])
 	if props != null:
 		(props.get("glass") as ShaderMaterial).set_shader_parameter("power", 9.0 * lamps)
