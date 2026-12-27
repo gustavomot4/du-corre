@@ -68,6 +68,7 @@ Protótipo descartável na nuvem, com quatro carros, 1080p e nível NORMAL. **A 
 
 - **Paulista de noite, na chuva:** uma tela só já pede uns 3,6 milhões de triângulos, com sombra, onze vezes o circuito. Duas e quatro telas não foram medidas ali.
 - **Física:** quatro carros, com efeitos e lógica, custam 3,8 ms por quadro de 60 por segundo no processador da nuvem, contra 0,9 ms de um carro.
+- **Carros do computador:** com quatro pessoas, a física e a lógica do quadro vão de 4,6 ms para 9,0 ms com três rivais e 11,2 ms com quatro, na nuvem. O desenho pesa 1,25 vez com três. Por isso o jogo começa com três.
 - **LEVE** custa metade do NORMAL com uma tela.
 - **A conferir no computador do dono (D-041):** o tempo de quadro com quatro telas nos circuitos 1 e 2, nos níveis LEVE e NORMAL, e o uso de memória da placa. Alvo de 60 por segundo.
 - **Se faltar:** o nível desce sozinho com quatro telas. Depois, nesta ordem: sombra do sol mais curta, sem neblina de volume, sem espelho da rua na pintura e resolução menor com FSR.
@@ -76,7 +77,8 @@ Protótipo descartável na nuvem, com quatro carros, 1080p e nível NORMAL. **A 
 
 Cada uma termina com algo para jogar, fotos, testes e publicação na `main`.
 
-1. **A corrida na pista fechada**, de duas a quatro pessoas: entrada, escolha de carro, voltas, posição, chegada e revanche.
+1. **A corrida na pista fechada**, de duas a quatro pessoas: entrada, escolha de carro, voltas, posição, chegada e revanche. Pronta.
+   - **Com carros do computador** (pedido do dono em 27/12). O nível é a média da nota da garagem dos carros de quem joga. Vem um igual, um acima e um abaixo, ou dois de cada, ou nenhum: quem entrou primeiro escolhe com cima e baixo. No máximo oito carros. O jogo pega o modelo mais perto e troca peças até a nota chegar. Eles largam na frente, do mais fraco ao mais forte.
 2. **Acerto com quatro telas** no computador do dono: peso, som, painel e câmera.
 3. **Um traçado de rua de teste**, com a pista inteira carregada, chuva e postes para quatro telas.
 4. **Depois do mapa:** os circuitos definitivos, desenhados com o dono.
