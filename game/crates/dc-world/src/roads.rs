@@ -203,6 +203,7 @@ mod tests {
             class: StreetClass::Secondary,
             width_m: 9.0,
             one_way,
+            bus_lane: false,
             start_node: nodes[0],
             end_node: nodes[1],
             points: points.map(|[x, z]| [x, 0.0, z]).to_vec(),

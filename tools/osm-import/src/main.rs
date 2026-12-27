@@ -2,6 +2,7 @@
 
 mod adverts;
 mod atlas;
+mod avenue;
 mod border;
 mod build;
 mod buildings;

@@ -13,6 +13,11 @@ const MOST_ROWS := 100
 const MARGIN := 15.0
 const ONE_LINE := 54
 const TWO_LINES := 40
+## Before a name written up a column (tools/osm-import, props.rs): one line that
+## fills the width of its cell, which column.gdshader cuts to its middle band.
+const UPRIGHT := "|"
+const UPRIGHT_MOST := 46
+const UPRIGHT_MARGIN := 5.0
 
 var _canvas := Node2D.new()
 var _font := FontVariation.new()
@@ -57,14 +62,18 @@ func _draw_all() -> void:
 func fit(lines: PackedStringArray, most: int) -> int:
 	var points := most
 	for line in lines:
-		var wide := _font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, most).x
-		points = mini(points, int(most * (CELL.x - 2.0 * MARGIN) / maxf(wide, 1.0)))
+		var margin := UPRIGHT_MARGIN if line.begins_with(UPRIGHT) else MARGIN
+		var text := line.trim_prefix(UPRIGHT)
+		var wide := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, most).x
+		points = mini(points, int(most * (CELL.x - 2.0 * margin) / maxf(wide, 1.0)))
 	return points
 
 
 ## One line, or the two that can be written largest.
 func lines_of(text: String) -> PackedStringArray:
 	var best := PackedStringArray([text])
+	if text.begins_with(UPRIGHT):
+		return best
 	var points := fit(best, ONE_LINE)
 	var words := text.split(" ", false)
 	for cut in range(1, words.size()):
@@ -78,6 +87,9 @@ func lines_of(text: String) -> PackedStringArray:
 
 func _write(text: String, cell: Rect2) -> void:
 	var lines := lines_of(text)
+	if text.begins_with(UPRIGHT):
+		_write_upright(text.trim_prefix(UPRIGHT), fit(lines, UPRIGHT_MOST), cell)
+		return
 	var points := fit(lines, ONE_LINE if lines.size() == 1 else TWO_LINES)
 	# From one baseline to the next; capitals are 0.7 of the size.
 	var step := points * 0.98
@@ -86,3 +98,9 @@ func _write(text: String, cell: Rect2) -> void:
 		var wide := _font.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, points).x
 		var pen := Vector2(cell.get_center().x - wide * 0.5, first + step * i)
 		_canvas.draw_string(_font, pen, lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, points)
+
+
+func _write_upright(text: String, points: int, cell: Rect2) -> void:
+	# From the foot of the column, where all of them start.
+	var pen := Vector2(cell.position.x + UPRIGHT_MARGIN, cell.get_center().y + points * 0.35)
+	_canvas.draw_string(_font, pen, text, HORIZONTAL_ALIGNMENT_LEFT, -1, points)

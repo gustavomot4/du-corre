@@ -24,7 +24,9 @@ const PlayerCareer := preload("res://shared/career/player_career.gd")
 const CareerTexts := preload("res://career/career_texts.gd")
 const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 ## Those of prop_meshes.gd that follow the hour, the rain and the lamps.
-const STREET_MATERIALS := ["leaves", "bark", "stop", "pole", "lamp_post", "road_sign", "name_post"]
+const STREET_MATERIALS := [
+	"leaves", "bark", "stop", "pole", "lamp_post", "road_sign", "name_post", "column"
+]
 const FALLBACK := "res://tracks/circuit.tscn"
 const WEATHERS := ["wet", "damp", "dry"]
 const WEATHER_NAMES := {"wet": "CHUVA", "damp": "ASFALTO ÚMIDO", "dry": "SECO"}

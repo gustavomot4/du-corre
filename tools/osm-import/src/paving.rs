@@ -5,6 +5,7 @@
 
 use dc_world::StreetClass;
 
+use crate::avenue;
 use crate::geo::{P2, add, dist, dot, hash, mul, right, sub};
 use crate::ground::sidewalk_width;
 use crate::osm::Osm;
@@ -185,7 +186,7 @@ fn middle(t: [P2; 3]) -> P2 {
 }
 
 fn pavement_of(e: &Edge) -> Pavement {
-    if e.name == "Avenida Paulista" {
+    if avenue::is_avenue(e) {
         Pavement::Avenue
     } else if e.class <= StreetClass::Tertiary {
         Pavement::Shops
@@ -201,27 +202,33 @@ const CYCLE_HALF_M: f64 = 1.25;
 #[derive(Debug, Default)]
 pub struct CycleLanes {
     pub lines: Vec<Vec<P2>>,
+    /// Half of the width of each where it is raised above the road.
+    halves: Vec<f64>,
 }
 
 impl CycleLanes {
     pub fn new(osm: &Osm) -> Self {
-        let lines = osm
+        let (lines, halves) = osm
             .ways
             .iter()
             .filter(|w| w.tags.is("highway", "cycleway") && !w.tags.yes("tunnel"))
-            .map(|w| osm.points(w))
-            .filter(|l| l.len() > 1)
-            .collect();
-        Self { lines }
+            .map(|w| {
+                let half = avenue::track_half(w).unwrap_or(CYCLE_HALF_M);
+                (osm.points(w), half)
+            })
+            .filter(|(l, _)| l.len() > 1)
+            .unzip();
+        Self { lines, halves }
     }
 
-    /// Everything the lanes cover.
-    pub fn band(&self) -> Shapes {
+    /// Everything the lanes cover, as wide as they are off the road or on it.
+    pub fn band(&self, raised: bool) -> Shapes {
         let mut out = Shapes::new();
-        for line in &self.lines {
+        for (line, half) in self.lines.iter().zip(&self.halves) {
+            let half = if raised { *half } else { CYCLE_HALF_M };
             for w in line.windows(2) {
                 let d = crate::geo::unit(sub(w[1], w[0]));
-                let n = mul(right(d), CYCLE_HALF_M);
+                let n = mul(right(d), half);
                 out.push(poly::piece(&[
                     add(w[0], n),
                     add(w[1], n),
@@ -230,7 +237,7 @@ impl CycleLanes {
                 ]));
             }
             for p in &line[1..line.len() - 1] {
-                out.push(crate::ground::disc(*p, CYCLE_HALF_M));
+                out.push(crate::ground::disc(*p, half));
             }
         }
         poly::union(&out)
@@ -239,6 +246,14 @@ impl CycleLanes {
     /// Metres from the middle of the nearest lane.
     pub fn distance(&self, p: P2) -> f64 {
         self.frame(p).map_or(f64::MAX, |(_, d)| d.abs())
+    }
+
+    /// Whether nothing of a lane is within `room` of a point.
+    pub fn clear(&self, p: P2, room: f64) -> bool {
+        self.lines.iter().zip(&self.halves).all(|(line, half)| {
+            line.windows(2)
+                .all(|w| crate::geo::project(p, w[0], w[1]).1 > half + room)
+        })
     }
 
     /// Metres along and across the nearest lane.

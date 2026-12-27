@@ -165,6 +165,7 @@ mod tests {
             class,
             width_m: 8.0,
             one_way: false,
+            bus_lane: false,
             start_node: nodes[0],
             end_node: nodes[1],
             points: ends.iter().map(|p| [p[0], 0.0, p[1]]).collect(),

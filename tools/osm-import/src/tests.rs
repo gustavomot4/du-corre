@@ -685,7 +685,9 @@ fn props_stand_clear_and_the_lights_are_seen_from_afar() {
             .any(|k| k.loose().is_some() && kinds.contains_key(k))
     );
     // Three arms stop at the signal; the wide one-way arm has a light on each side.
-    assert_eq!(kinds[&PropKind::TrafficLight], 4);
+    // On the avenue the lights hang on its columns.
+    assert_eq!(kinds[&PropKind::TrafficLight], 2);
+    assert_eq!(kinds[&PropKind::Column], 2);
 }
 
 #[test]

@@ -68,6 +68,7 @@ mod tests {
             class,
             width_m: 9.0,
             one_way: false,
+            bus_lane: false,
             start_node: 0,
             end_node: 1,
             points: vec![[0.0, 0.0, z], [200.0, 0.0, z]],

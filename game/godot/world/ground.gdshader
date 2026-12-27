@@ -516,9 +516,9 @@ void fragment() {
 		float leafy = 0.0;
 		int stone = GRAIN_CEMENT;
 		if (paved == 4) {
-			// The cycle lane: red paint between two white lines.
-			stone = GRAIN_ASPHALT;
-			look = vec4(vec3(0.255, 0.062, 0.042) * (0.85 + 0.3 * large), 0.8);
+			// The cycle track: concrete coloured through, grey where tyres wore it.
+			look = vec4(vec3(0.200, 0.050, 0.032) * (0.85 + 0.3 * large), 0.84);
+			look.rgb = mix(look.rgb, vec3(0.150, 0.075, 0.056), 0.55 * smoothstep(0.45, 0.8, noise(p * 0.9 + 4.0)));
 			look.rgb *= mix(1.0, 0.8, smoothstep(0.5, 0.75, noise(p * 2.3)));
 		} else if (paved == 5) {
 			look = park_path(p, pixel, relief.height);
@@ -529,10 +529,10 @@ void fragment() {
 		} else if (st.y > width + 0.8) {
 			look = paving_of(5, p, p, 0.3, pixel, relief.height);
 		} else if (paved == 2) {
-			// The avenue: wide slabs, a dark band across every so often.
-			look = paving_of(0, st * 0.8, p, 0.75, pixel, relief.height);
-			float band = abs(fract(st.x / 24.0) - 0.5) * 24.0;
-			look = mix(look, vec4(vec3(0.17, 0.17, 0.175), 0.6), within(band, 0.45, pixel));
+			// The avenue since 2008: concrete cast in place, dark and almost without
+			// joints, a cut across every few metres.
+			look = paving_of(0, st * 0.4, p, 0.75, pixel, relief.height);
+			look.rgb = mix(look.rgb, vec3(0.27, 0.275, 0.285), 0.75) * 0.56;
 		} else {
 			vec3 front = frontage(st.x, seed);
 			float luck = hash(vec2(front.x, seed + 71.0));
@@ -567,7 +567,9 @@ void fragment() {
 			float path = abs(st.y - (paved == 2 ? width * 0.52 : width * 0.62));
 			float ribs = mix(0.8 + 0.3 * step(0.5, fract(st.y / 0.05)), 0.95, smoothstep(0.01, 0.04, pixel));
 			float strip = within(path, 0.13, pixel);
-			look = mix(look, vec4(vec3(0.42, 0.29, 0.07) * ribs, 0.8), strip);
+			// On the avenue it is only a lighter grey.
+			vec3 line = paved == 2 ? vec3(0.36, 0.355, 0.34) : vec3(0.42, 0.29, 0.07);
+			look = mix(look, vec4(line * ribs, 0.8), strip);
 			relief.height = mix(relief.height, 0.005 * smoothstep(0.35, 0.65, abs(fract(st.y / 0.05) - 0.5) * 2.0) * (1.0 - smoothstep(0.01, 0.04, pixel)), strip);
 		}
 		g = grain(stone, p, dx, dy);

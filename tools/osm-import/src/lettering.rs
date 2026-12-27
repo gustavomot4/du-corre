@@ -1,5 +1,5 @@
 //! What is painted flat on the asphalt to be read from behind a wheel: the word
-//! PARE and the arrows of the lanes. Long along the road and narrow across it,
+//! PARE, ÔNIBUS and the arrows of the lanes. Long along the road and narrow across it,
 //! as they look right from a low and slanted view.
 //!
 //! Everything is in metres: x to the right of who reads it and y ahead.
@@ -48,6 +48,48 @@ fn letter(c: char) -> Option<Strokes> {
             top,
             area([0.0, w * 0.85], [h * 0.46, h * 0.46 + bar]),
             foot,
+        ],
+        'O' | 'Ô' | 'U' => {
+            let mut out = vec![left, area([w - t, w], [0.0, h]), foot];
+            if c != 'U' {
+                out.push(top);
+            }
+            if c == 'Ô' {
+                // The hat, half a stem above.
+                let (low, high) = (h + bar * 0.6, h + bar * 1.9);
+                for side in [0.0, w] {
+                    out.push(vec![
+                        [side, low],
+                        [w / 2.0, high - bar * 0.7],
+                        [w / 2.0, high],
+                        [side, low + bar * 0.7],
+                    ]);
+                }
+            }
+            out
+        }
+        'N' => {
+            let slant = vec![[w - t, 0.0], [w, 0.0], [t, h], [0.0, h]];
+            vec![left, area([w - t, w], [0.0, h]), slant]
+        }
+        'I' => vec![area([(w - t) / 2.0, (w + t) / 2.0], [0.0, h])],
+        'B' => {
+            let belly = |y: [f64; 2]| area([w - t, w], y);
+            // The waist is what tells it from an 8.
+            let bellies = [
+                belly([bar * 0.5, h * 0.46]),
+                belly([h * 0.54, h - bar * 0.5]),
+            ];
+            let mut out = vec![left, area([0.0, w - t * 0.5], [h - bar, h]), foot, middle];
+            out.extend(bellies);
+            out
+        }
+        'S' => vec![
+            top,
+            middle,
+            foot,
+            area([0.0, t], [h * 0.46, h]),
+            area([w - t, w], [0.0, h * 0.46 + bar]),
         ],
         _ => return None,
     })

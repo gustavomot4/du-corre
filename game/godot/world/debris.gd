@@ -21,6 +21,8 @@ const HIT_HEIGHT_M := 0.5
 ## Taller than this it is a post: it holds the car back more, stays behind and
 ## its light goes out.
 const POST_M := 3.0
+## dc_world::PropKind::Railing.
+const RAILING := 22
 const POST_PULL := 2.3
 const POST_SHARE := 0.45
 const LOUD_KMH := 60.0
@@ -79,7 +81,7 @@ func _on_knocked(
 	_show(look, mesh, post)
 	look.set_instance_shader_parameter("own_labels", labels)
 	var holder := body.get_node("Shape") as CollisionShape3D
-	(holder.shape as BoxShape3D).size = Vector3(size.x * 2.0, size.y, size.x * 2.0)
+	(holder.shape as BoxShape3D).size = _box(kind, mesh, size)
 	holder.position = Vector3(0, size.y * 0.5, 0)
 	body.mass = size.z
 	body.center_of_mass = Vector3(0, size.y * 0.45, 0)
@@ -107,6 +109,13 @@ func _on_knocked(
 		var push := -(to_car.basis * way)
 		by.call("take_hit", point, push, speed * mass / (mass + YIELD_KG))
 	_play(kind, at.origin, speed)
+
+
+# As wide as deep, but for a piece of railing, which lies flat.
+func _box(kind: int, mesh: Mesh, size: Vector3) -> Vector3:
+	if kind == RAILING:
+		return mesh.get_aabb().size.max(Vector3.ONE * 0.05)
+	return Vector3(size.x * 2.0, size.y, size.x * 2.0)
 
 
 # The next body of the ring, still and out of everybody's way. A post stays so:

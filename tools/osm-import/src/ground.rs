@@ -4,6 +4,7 @@
 use dc_world::{BlockId, StreetClass, Surface};
 use rayon::prelude::*;
 
+use crate::avenue;
 use crate::geo::{P2, Rect, Region, add, cross, dist, dot, lerp, mul, project, right, sub, unit};
 use crate::mesh::{BlockBuilder, Vertex, WHITE, Wall};
 use crate::osm::{Area, Osm};
@@ -176,8 +177,8 @@ pub fn sidewalk_width(e: &Edge) -> f64 {
     if e.link {
         return 1.6;
     }
-    if e.name == "Avenida Paulista" {
-        return 9.0;
+    if avenue::is_avenue(e) {
+        return 10.0;
     }
     match e.class {
         StreetClass::Trunk => 1.6,
@@ -467,9 +468,9 @@ pub fn partition(
     let rest = poly::subtract(&rest, &water);
     let grass = poly::intersect(&rest, &poly::join(&green, &island_green));
     let lot = poly::subtract(&rest, &grass);
-    let red = lanes.band();
-    let cycle_road = poly::intersect(&road, &red);
-    let cycle = poly::subtract(&poly::intersect(&off_road, &red), &stones);
+    let cycle_road = poly::intersect(&road, &lanes.band(false));
+    let raised = poly::intersect(&off_road, &lanes.band(true));
+    let cycle = poly::subtract(&raised, &stones);
     let taken = poly::join(&stones, &cycle);
     let left = |s: &Shapes| poly::subtract(s, &taken);
     Partition {

@@ -15,6 +15,10 @@ const GLINT_REACH := 170.0
 const NEONS := 20
 const NEON_REACH := 42.0
 const NEON_SHARE := 0.34
+## The crown of a mast of Avenida Paulista: stronger, and higher up.
+const MAST_SHARE := 3.4
+const LAMP_RANGE_M := 24.0
+const MAST_RANGE_M := 40.0
 const MIRRORED_NEONS := 10
 ## The window under a neon sign, as a surface that shines on the pavement: its size,
 ## how far under the sign its middle is and how far in front of the wall, m.
@@ -90,7 +94,7 @@ var _last := Vector3.INF
 func _ready() -> void:
 	_world = get_node(world_path)
 	for i in LAMPS:
-		_lamps.append(_make(24.0, FADE_BEGIN, FADE_LENGTH))
+		_lamps.append(_make(LAMP_RANGE_M, FADE_BEGIN, FADE_LENGTH))
 	for i in NEONS:
 		_neons.append(_make(9.0, NEON_REACH - 16.0, 14.0))
 		_neons[i].light.light_specular = 0.08
@@ -194,7 +198,7 @@ func _place(pool: Array[Lit], near: Array[Vector4], at: Vector3, reach: float) -
 			break
 		var spot := Vector3(lamp.x, lamp.y, lamp.z)
 		if spot.distance_squared_to(at) < reach * reach:
-			wanted[spot] = int(lamp.w)
+			wanted[spot] = lamp.w
 	var free: Array[Lit] = []
 	for lit in pool:
 		lit.wanted = lit.light.visible and wanted.has(lit.spot)
@@ -206,7 +210,8 @@ func _place(pool: Array[Lit], near: Array[Vector4], at: Vector3, reach: float) -
 		if free.is_empty():
 			break
 		var lit: Lit = free.pop_back()
-		var kind: int = wanted[spot]
+		var kind := int(wanted[spot])
+		var mast: bool = fmod(wanted[spot], 1.0) > 0.25
 		lit.spot = spot
 		if lit.light is AreaLight3D:
 			lit.light.light_color = COLORS[kind].lerp(INDOORS, INDOORS_SHARE)
@@ -214,6 +219,9 @@ func _place(pool: Array[Lit], near: Array[Vector4], at: Vector3, reach: float) -
 		else:
 			lit.light.light_color = COLORS[kind]
 			lit.share = [1.0, 0.9][kind] if kind < 2 else NEON_SHARE
+			if kind < 2:
+				lit.share *= MAST_SHARE if mast else 1.0
+				(lit.light as SpotLight3D).spot_range = MAST_RANGE_M if mast else LAMP_RANGE_M
 			lit.light.position = spot + Vector3.DOWN * UNDER_CASE_M
 		lit.light.visible = true
 		lit.level = 1.0 if _at_once else 0.0

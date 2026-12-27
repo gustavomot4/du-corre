@@ -39,6 +39,8 @@ pub struct Street {
     pub width_m: f32,
     /// Traffic only runs from the first point to the last.
     pub one_way: bool,
+    /// The lane by the kerb is painted for buses.
+    pub bus_lane: bool,
     pub start_node: u32,
     pub end_node: u32,
     /// Centreline on the road surface, world frame.
@@ -104,7 +106,7 @@ impl StreetGraph {
             out.text(&street.name);
             out.u8(street.class as u8);
             out.f32(street.width_m);
-            out.u8(u8::from(street.one_way));
+            out.u8(u8::from(street.one_way) | u8::from(street.bus_lane) << 1);
             out.u32(street.start_node);
             out.u32(street.end_node);
             out.floats(&street.points);
@@ -116,14 +118,19 @@ impl StreetGraph {
         let mut input = Reader::new(bytes, MAGIC, VERSION)?;
         let mut streets = Vec::new();
         for _ in 0..input.len()? {
+            let name = input.text()?;
+            let class = StreetClass::ALL
+                .get(usize::from(input.u8()?))
+                .copied()
+                .ok_or(DecodeError::Invalid("street class"))?;
+            let width_m = input.f32()?;
+            let bits = input.u8()?;
             streets.push(Street {
-                name: input.text()?,
-                class: StreetClass::ALL
-                    .get(usize::from(input.u8()?))
-                    .copied()
-                    .ok_or(DecodeError::Invalid("street class"))?,
-                width_m: input.f32()?,
-                one_way: input.u8()? != 0,
+                name,
+                class,
+                width_m,
+                one_way: bits & 1 != 0,
+                bus_lane: bits & 2 != 0,
                 start_node: input.u32()?,
                 end_node: input.u32()?,
                 points: input.floats::<3>()?,
@@ -145,6 +152,7 @@ mod tests {
                 class: StreetClass::Secondary,
                 width_m: 11.5,
                 one_way: true,
+                bus_lane: true,
                 start_node: 4,
                 end_node: 9,
                 points: vec![[0.0, 1.0, 2.0], [3.0, 4.0, 5.0]],

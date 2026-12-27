@@ -138,6 +138,7 @@ mod tests {
             class: StreetClass::Secondary,
             width_m: 9.0,
             one_way: false,
+            bus_lane: false,
             start_node: 0,
             end_node: node,
             points: vec![[0.0; 3], [end[0], 0.0, end[1]]],

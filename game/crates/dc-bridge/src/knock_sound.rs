@@ -49,7 +49,10 @@ fn sound_of(kind: PropKind) -> Option<Knock> {
         PropKind::StreetLight
         | PropKind::TrafficLight
         | PropKind::GardenLamp
-        | PropKind::Lantern => Some(Knock::Phone),
+        | PropKind::Lantern
+        | PropKind::Column
+        | PropKind::AvenueLight => Some(Knock::Phone),
+        PropKind::Railing => Some(Knock::Sign),
         _ => None,
     }
 }

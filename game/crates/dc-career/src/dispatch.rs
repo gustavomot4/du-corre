@@ -330,6 +330,7 @@ mod tests {
                         },
                         width_m: if avenue { 20.0 } else { 9.0 },
                         one_way: false,
+                        bus_lane: false,
                         start_node: node(x, z),
                         end_node: end,
                         points: vec![here, [here[0] + step[0], 0.0, here[2] + step[1]]],

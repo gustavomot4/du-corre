@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use dc_world::{Right, RightOfWay, Spawn, Street, StreetGraph};
 
+use crate::avenue;
 use crate::decks::Decks;
 use crate::error::{ImportError, Result};
 use crate::geo::{P2, Rect, Region, add, dist, dot, lerp, mul, right, unit, yaw_of};
@@ -109,6 +110,7 @@ pub fn streets(
                 class: e.class,
                 width_m: e.width() as f32,
                 one_way: e.one_way,
+                bus_lane: avenue::has_bus_lane(e),
                 start_node,
                 end_node,
                 points: run

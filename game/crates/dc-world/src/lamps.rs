@@ -57,6 +57,14 @@ pub fn light_of(prop: &Prop, corner: (f32, f32)) -> Option<([f32; 3], u8)> {
         PropKind::Downlight => Some(([x, y, z], LED)),
         PropKind::GardenLamp => Some(([x, y + GARDEN_LAMP_M, z], SODIUM)),
         PropKind::Lantern => Some(([x, y + LANTERN_M, z], SODIUM)),
+        PropKind::Mast => Some(([x, y + MAST_M, z], LED)),
+        PropKind::AvenueLight => {
+            let (x, z) = (
+                x - prop.yaw.sin() * AVENUE_ARM_M,
+                z - prop.yaw.cos() * AVENUE_ARM_M,
+            );
+            Some(([x, y + AVENUE_LIGHT_M, z], LED))
+        }
         PropKind::Neon => Some(([x, y, z], FIRST_NEON + prop.scale as u8)),
         _ => None,
     }
@@ -66,6 +74,13 @@ pub fn light_of(prop: &Prop, corner: (f32, f32)) -> Option<([f32; 3], u8)> {
 pub const GARDEN_LAMP_M: f32 = 3.35;
 /// The middle of the lanterns on their post, above the ground.
 pub const LANTERN_M: f32 = 5.1;
+/// The crown of the masts of Avenida Paulista, above the ground.
+pub const MAST_M: f32 = 15.0;
+/// The lamps of its sidewalks, above the ground and out over the road.
+pub const AVENUE_LIGHT_M: f32 = 7.4;
+pub const AVENUE_ARM_M: f32 = 1.0;
+/// The crown has eight lamps, each as strong as one of the others.
+const MAST_POWER: f32 = 4.0;
 
 impl LampMap {
     /// A dark map covering all these blocks.
@@ -93,15 +108,20 @@ impl LampMap {
             if let Some(([x, _, z], color)) = light_of(prop, block.id.origin())
                 && color < FIRST_NEON
             {
-                self.splat(x, z, usize::from(color));
+                let (height, power) = match prop.kind {
+                    PropKind::Mast => (MAST_M, MAST_POWER * (LAMP_HEIGHT_M / MAST_M).powi(2)),
+                    _ => (LAMP_HEIGHT_M, 1.0),
+                };
+                self.splat(x, z, usize::from(color), height, power);
             }
         }
     }
 
-    fn splat(&mut self, x: f32, z: f32, channel: usize) {
+    fn splat(&mut self, x: f32, z: f32, channel: usize, height: f32, power: f32) {
         let cx = (x - self.origin.0) / LAMP_PIXEL_M;
         let cz = (z - self.origin.1) / LAMP_PIXEL_M;
-        let reach = REACH_M / LAMP_PIXEL_M;
+        let reach_m = REACH_M * height / LAMP_HEIGHT_M;
+        let reach = reach_m / LAMP_PIXEL_M;
         let span = |c: f32, size: usize| {
             let low = (c - reach).floor().max(0.0) as usize;
             let high = ((c + reach).ceil().max(0.0) as usize).min(size);
@@ -110,7 +130,7 @@ impl LampMap {
         for row in span(cz, self.height) {
             for column in span(cx, self.width) {
                 let d = (column as f32 + 0.5 - cx).hypot(row as f32 + 0.5 - cz) * LAMP_PIXEL_M;
-                let level = ground_light(d);
+                let level = ground_light(d, height, reach_m) * power;
                 let pixel = &mut self.pixels[(row * self.width + column) * 2 + channel];
                 *pixel = pixel.saturating_add((level * 200.0) as u8);
             }
@@ -118,11 +138,11 @@ impl LampMap {
     }
 }
 
-/// Light on flat ground at `d` metres from under the lamp, 1 right below it:
-/// the inverse square and the slant of the light, faded out at the end.
-fn ground_light(d: f32) -> f32 {
-    let slope = (1.0 + (d / LAMP_HEIGHT_M).powi(2)).recip();
-    let fade = (1.0 - (d / REACH_M).powi(2)).max(0.0);
+/// Light on flat ground at `d` metres from under a lamp at this height, 1 right
+/// below it: the inverse square and the slant of the light, faded out at the end.
+fn ground_light(d: f32, height: f32, reach: f32) -> f32 {
+    let slope = (1.0 + (d / height).powi(2)).recip();
+    let fade = (1.0 - (d / reach).powi(2)).max(0.0);
     slope * slope.sqrt() * fade
 }
 
@@ -165,6 +185,18 @@ mod tests {
         assert!(total(&map, 256 + 3, 106) < under);
         assert!(total(&map, 250, 98) > 0, "the next block stays dark");
         assert_eq!(total(&map, 256 + 60, 98), 0);
+    }
+
+    #[test]
+    fn a_mast_lights_further_than_a_lamp() {
+        let mut map = LampMap::new(&[BlockId { x: 0, z: 0 }]);
+        let mut block = lit_block(100.0, 100.0);
+        map.add(&block);
+        assert_eq!(total(&map, 135, 98), 0);
+        block.props[0].kind = PropKind::Mast;
+        let mut tall = LampMap::new(&[block.id]);
+        tall.add(&block);
+        assert!(total(&tall, 135, 98) > 5, "{}", total(&tall, 135, 98));
     }
 
     #[test]

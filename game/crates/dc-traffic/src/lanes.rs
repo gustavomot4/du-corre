@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use dc_world::{Block, Phase, PropKind, Right, RightOfWay, Street, StreetClass, StreetGraph};
+use dc_world::{Block, Phase, Right, RightOfWay, Street, StreetClass, StreetGraph};
 
 use crate::geometry::{Line, Point, curve, direction, distance, dot};
 
@@ -37,7 +37,7 @@ impl Light {
         block
             .props
             .iter()
-            .filter(|p| p.kind == PropKind::TrafficLight)
+            .filter(|p| p.kind.is_signal())
             .filter_map(move |p| {
                 Some(Self {
                     at: [x + p.position[0], p.position[1], z + p.position[2]],
@@ -78,10 +78,12 @@ pub struct Lane {
     /// The side its cars keep to when they make room for somebody to go
     /// between: 1 right, -1 left. Lanes open in pairs, from the furthest from
     /// the kerb, like the way motorcycles have between them in São Paulo; one
-    /// alone keeps to the kerb.
+    /// alone keeps to the kerb. More than 1 leans over the line.
     pub opens: f32,
     /// Whoever drives here cannot be passed, except where nobody parks.
     pub tight: bool,
+    /// Painted for buses.
+    pub bus: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -247,8 +249,17 @@ impl LaneNet {
                 right: Right::First,
                 width_m: width,
                 left_m: width * 0.5,
-                opens: if left_of_pair || one_kerb { -1.0 } else { 1.0 },
+                opens: match (street.bus_lane, k) {
+                    // Lanes as narrow as the real ones, and a lane mostly empty: the
+                    // two beside it lean that way, so that the gap stays as wide as on
+                    // other avenues and is never behind a bus.
+                    (true, 1) => 1.3,
+                    (true, 2) => 2.0,
+                    _ if left_of_pair || one_kerb => -1.0,
+                    _ => 1.0,
+                },
                 tight,
+                bus: k == 0 && count > 1 && street.bus_lane,
             });
         }
         for pair in lanes.windows(2) {
@@ -297,7 +308,9 @@ impl LaneNet {
     }
 
     /// Which lane goes to which: ahead each keeps its own, a right turn is made
-    /// from the kerb and a left turn from the middle.
+    /// from the kerb and a left turn from the middle. Beside a bus lane cars turn
+    /// right from the next one, and into the street from the side they do not
+    /// come out in it.
     fn pairs(&self, way: &Way, exit: &Way) -> Vec<(u32, u32)> {
         let (Some(first), Some(out)) = (way.lanes.first(), exit.lanes.first()) else {
             return Vec::new();
@@ -312,25 +325,34 @@ impl LaneNet {
         }
         if ahead > 0.8 {
             let last = exit.lanes.len() - 1;
+            // Counted from the first lane anybody may drive in.
+            let (from, to) = (self.first_free(way), self.first_free(exit));
             return way
                 .lanes
                 .iter()
                 .enumerate()
-                .map(|(k, lane)| (*lane, exit.lanes[k.min(last)]))
+                .map(|(k, lane)| match k < from {
+                    true => (*lane, exit.lanes[0]),
+                    false => (*lane, exit.lanes[(k - from + to).min(last)]),
+                })
                 .collect();
         }
-        let pick = |lanes: &[u32]| {
-            if to_right {
-                lanes.first()
-            } else {
-                lanes.last()
-            }
-            .copied()
+        let (Some(last), Some(far)) = (way.lanes.last(), exit.lanes.last()) else {
+            return Vec::new();
         };
-        pick(&way.lanes)
-            .zip(pick(&exit.lanes))
-            .into_iter()
+        if !to_right {
+            return vec![(*last, *far)];
+        }
+        let into = exit.lanes[self.first_free(exit)];
+        way.lanes[..=self.first_free(way)]
+            .iter()
+            .map(|lane| (*lane, into))
             .collect()
+    }
+
+    /// The first lane from the kerb that is not for buses.
+    fn first_free(&self, way: &Way) -> usize {
+        usize::from(self.lanes[way.lanes[0] as usize].bus)
     }
 
     fn add_turn(&mut self, from: u32, to: u32, class: StreetClass) -> u32 {
@@ -366,6 +388,7 @@ impl LaneNet {
             left_m: width_m * 0.5,
             opens,
             tight: false,
+            bus: false,
         });
         self.lanes[from as usize].next.push(index);
         index
@@ -487,6 +510,7 @@ pub(crate) mod tests {
             class,
             width_m: width,
             one_way,
+            bus_lane: false,
             start_node: nodes[0],
             end_node: nodes[1],
             points: ends.iter().map(|p| [p[0], 0.0, p[1]]).collect(),

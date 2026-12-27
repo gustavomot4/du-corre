@@ -475,9 +475,10 @@ fn props(blocks: &[Block], probe: &Probe, report: &mut Report) {
                 PropKind::Tree | PropKind::Grove => {
                     c.near_kerb += usize::from(ring(1.15).any(|q| road(q, y)))
                 }
-                PropKind::StreetLight | PropKind::Lantern | PropKind::Pole => {
-                    c.turned += usize::from(!road(ahead, y))
-                }
+                PropKind::StreetLight
+                | PropKind::Lantern
+                | PropKind::AvenueLight
+                | PropKind::Pole => c.turned += usize::from(!road(ahead, y)),
                 _ => {}
             }
             if ring(0.2).any(|q| probe.wall_between(p, q, y)) {
@@ -623,7 +624,7 @@ fn lights(blocks: &[Block], report: &mut Report) {
             let (x, z) = b.id.origin();
             b.props
                 .iter()
-                .filter(|p| p.kind == PropKind::TrafficLight)
+                .filter(|p| p.kind.is_signal())
                 .filter_map(move |p| {
                     let at = [f64::from(p.position[0] + x), f64::from(p.position[2] + z)];
                     Some((at, crate::props::facing(p.yaw), p.phase?))

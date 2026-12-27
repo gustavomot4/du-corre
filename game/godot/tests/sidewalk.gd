@@ -11,9 +11,18 @@ const SETTINGS := "user://sidewalk_test_settings.cfg"
 const StreetNames := preload("res://world/street_names.gd")
 const CITY := "res://world/paulista.tscn"
 ## In the order of dc_world::PropKind.
-const NAMES := {6: "bin", 7: "rubbish", 8: "sign", 9: "telephone", 10: "cone", 18: "name post"}
-## The ones with something written on them.
-const WRITTEN := [8, 18]
+const NAMES := {
+	# First, while the car is still on the avenue, the only street that has it.
+	22: "railing",
+	6: "bin",
+	7: "rubbish",
+	8: "sign",
+	9: "telephone",
+	10: "cone",
+	18: "name post",
+}
+## The ones with something in their labels: words or, on a railing, its slope.
+const WRITTEN := [8, 18, 22]
 const POSTS_LAYER := 2
 const RUN_UP_M := 7.0
 const SPEED_MPS := 12.0

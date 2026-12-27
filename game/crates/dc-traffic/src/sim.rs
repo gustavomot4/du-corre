@@ -27,6 +27,11 @@ const SIGHT_M: f32 = 75.0;
 const PASSING_M: f32 = 0.93;
 /// Decisions per second; between them cars just keep their acceleration.
 const THINK_S: f32 = 1.0 / 30.0;
+/// When a bus lane is only theirs, h, how many of them are in it, as a share of
+/// the traffic of another lane, and how glad a car is to leave it, m/s².
+const BUS_HOURS: std::ops::Range<f32> = 6.0..22.0;
+const BUS_FLOW: f32 = 0.16;
+const BACK_ITCH: f32 = -1.0;
 /// A stretch too short to wait in without blocking the junction behind, m.
 const STUB_M: f32 = 8.0;
 /// A driver knocked aside finds the lane again from this far, m, and turned
@@ -52,6 +57,9 @@ const PRESSED: f32 = 1.4;
 /// all of it in a queue or with somebody quick about to pass, for this long, s.
 const OPEN_M: f32 = 0.55;
 const EDGE_M: f32 = 0.12;
+/// The furthest anybody keeps from the middle of a lane, with those that lean
+/// over its line, m.
+const LEAN_M: f32 = 1.1;
 const OPEN_CRUISING: f32 = 0.35;
 const OPEN_S: f32 = 2.5;
 /// Slower than this it is a queue, m/s.
@@ -339,7 +347,8 @@ impl Traffic {
     /// Hour of the day, 0..24, and whether it is dark. How many cars are out,
     /// which lights sleep and where the night life is depend on them.
     pub fn set_hour(&mut self, hour: f32, night: bool) {
-        if self.night != night {
+        let buses = |hour: f32| BUS_HOURS.contains(&hour);
+        if self.night != night || buses(self.hour) != buses(hour) {
             self.around_at = None;
         }
         (self.hour, self.night) = (hour, night);
@@ -425,6 +434,11 @@ impl Traffic {
 
     fn late(&self) -> bool {
         small_hours(self.hour)
+    }
+
+    /// For buses alone at this hour, as the signs say.
+    fn reserved(&self, lane: u32) -> bool {
+        self.net.lanes[lane as usize].bus && BUS_HOURS.contains(&self.hour)
     }
 
     /// Full of people who came for the bars.
@@ -618,6 +632,12 @@ impl Traffic {
                 true => flow(lane.class).max(CRAWL_FLOW),
                 false => flow(lane.class),
             };
+            let flow = flow
+                * if self.reserved(i as u32) {
+                    BUS_FLOW
+                } else {
+                    1.0
+                };
             total += lane.line.length() * flow;
             self.around.push((i as u32, total));
         }
@@ -748,9 +768,16 @@ impl Traffic {
     }
 
     fn pick_kind(&mut self, lane: u32) -> usize {
+        let only_buses = self.reserved(lane);
         let lane = &self.net.lanes[lane as usize];
         let buses = lane.class <= StreetClass::Secondary && lane.beside[0].is_none();
-        let weigh = |k: &Kind| if k.bus && !buses { 0.0 } else { k.share };
+        let weigh = |k: &Kind| {
+            if k.bus && !buses || only_buses && !k.bus {
+                0.0
+            } else {
+                k.share
+            }
+        };
         let mut pick = self.chance.share() * KINDS.iter().map(weigh).sum::<f32>();
         for (i, kind) in KINDS.iter().enumerate() {
             pick -= weigh(kind);
@@ -1043,7 +1070,7 @@ impl Traffic {
                     let level = (lane.line.at(near.along)[1] - p[1]).abs() < 3.0;
                     let room = start + near.along - nose - 0.7;
                     // Beside or behind the nose is not ahead.
-                    if !level || room < -0.6 || near.distance > passing + OPEN_M + 0.1 {
+                    if !level || room < -0.6 || near.distance > passing + LEAN_M {
                         continue;
                     }
                     let at = lane.line.at(near.along);
@@ -1052,7 +1079,7 @@ impl Traffic {
                     let beyond = (near.distance.powi(2) - across * across).max(0.0);
                     // Between where the car is in its lane and where it goes.
                     let own = if k == 0 {
-                        [car.aside.clamp(-OPEN_M, OPEN_M), car.keep]
+                        [car.aside.clamp(-LEAN_M, LEAN_M), car.keep]
                     } else {
                         [keeps_to(lane, &car); 2]
                     };
@@ -1298,8 +1325,14 @@ impl Traffic {
         if boxed_in {
             return;
         }
+        // Into the lane of the buses only to get round what will not go on.
+        let wreck = leader.is_some_and(|(_, j)| self.cars[*j].doing == Doing::Loose);
+        let stranded = now.is_none() && (wreck || car.held_up > 2.0);
         let mut best: Option<(f32, u32, f32)> = None;
         for beside in [lane.beside[1], lane.beside[0]].into_iter().flatten() {
+            if self.reserved(beside) && !stranded {
+                continue;
+            }
             let line = &self.net.lanes[beside as usize].line;
             let Some(near) = line.nearest(car.front, 0.0) else {
                 continue;
@@ -1352,6 +1385,9 @@ impl Traffic {
                 gain = then - now;
                 let itch = if car.urged_s > 0.0 {
                     URGED_ITCH
+                } else if self.reserved(car.lane) {
+                    // And then back to where cars belong.
+                    BACK_ITCH
                 } else {
                     car.temper.itch
                 };

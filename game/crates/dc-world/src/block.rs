@@ -183,6 +183,15 @@ pub enum PropKind {
     /// A Japanese gate over the whole street, its pillars `GATE_HALF_M` to each
     /// side at scale 1.
     Gate = 21,
+    /// Two metres of the black railing of Avenida Paulista, along its X.
+    Railing = 22,
+    /// The mast in the middle of the cycle track, with a crown of lamps.
+    Mast = 23,
+    /// The black column of the avenue: the lights of a junction and the name of
+    /// the street there, an index of `names::NameTable` in the first label.
+    Column = 24,
+    /// The steel lamp post of the avenue's sidewalks.
+    AvenueLight = 25,
 }
 
 /// From the middle of a gate to each of its pillars, m.
@@ -215,7 +224,7 @@ const fn post(x: f32, z: f32, radius_m: f32, height_m: f32) -> Post {
 }
 
 impl PropKind {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 26] = [
         Self::Tree,
         Self::StreetLight,
         Self::TrafficLight,
@@ -238,6 +247,10 @@ impl PropKind {
         Self::BusTotem,
         Self::Lantern,
         Self::Gate,
+        Self::Railing,
+        Self::Mast,
+        Self::Column,
+        Self::AvenueLight,
     ];
 
     /// Nothing to draw or to bump into: only light.
@@ -255,7 +268,15 @@ impl PropKind {
                 | Self::Neon
                 | Self::GardenLamp
                 | Self::Lantern
+                | Self::Mast
+                | Self::Column
+                | Self::AvenueLight
         )
+    }
+
+    /// Stops the traffic: its phase says when.
+    pub fn is_signal(self) -> bool {
+        matches!(self, Self::TrafficLight | Self::Column)
     }
 
     /// What flies when a car hits it, and how heavy it is.
@@ -287,6 +308,10 @@ impl PropKind {
             Self::TrafficLight => (0.09, 5.2, 55.0),
             Self::GardenLamp => (0.07, 3.6, 30.0),
             Self::Lantern => (0.09, 6.4, 58.0),
+            // Its rails reach further than its post.
+            Self::Railing => (0.5, 1.1, 24.0),
+            Self::Column => (0.2, 7.6, 90.0),
+            Self::AvenueLight => (0.09, 7.5, 60.0),
             _ => return None,
         };
         Some(Loose {
@@ -307,6 +332,9 @@ impl PropKind {
         const GARDEN: [Post; 1] = [post(0.0, 0.0, 0.06, 3.5)];
         const BENCH: [Post; 2] = [post(-0.6, 0.0, 0.2, 0.5), post(0.6, 0.0, 0.2, 0.5)];
         const SHELTER: [Post; 2] = [post(-1.7, 0.35, 0.07, 2.5), post(1.7, 0.35, 0.07, 2.5)];
+        const RAIL: [Post; 1] = [post(0.0, 0.0, 0.05, 1.1)];
+        const MAST: [Post; 1] = [post(0.0, 0.0, 0.24, 8.0)];
+        const COLUMN: [Post; 1] = [post(0.0, 0.0, 0.2, 6.0)];
         const GATE: [Post; 2] = [
             post(-GATE_HALF_M, 0.0, 0.42, 7.0),
             post(GATE_HALF_M, 0.0, 0.42, 7.0),
@@ -314,7 +342,10 @@ impl PropKind {
         match self {
             Self::Tree => &TREE,
             Self::Grove => &TRUNK,
-            Self::StreetLight | Self::Lantern => &LIGHT,
+            Self::StreetLight | Self::Lantern | Self::AvenueLight => &LIGHT,
+            Self::Railing => &RAIL,
+            Self::Mast => &MAST,
+            Self::Column => &COLUMN,
             Self::Gate => &GATE,
             Self::TrafficLight => &SIGNAL,
             Self::Pole => &POLE,
@@ -346,6 +377,8 @@ pub struct Prop {
 }
 
 pub const NO_LABEL: u16 = 0xFFFF;
+/// Of a railing that climbs a metre each metre, in its label.
+const SLOPE_ONE: f32 = 1e4;
 /// Of a prop with nothing written on it.
 pub const BLANK: [u16; 2] = [NO_LABEL; 2];
 
@@ -367,6 +400,17 @@ impl Prop {
             PropKind::Grove => GROVE[dice % GROVE.len()].min(of - 1),
             _ => dice % of,
         }
+    }
+
+    /// How much a piece of railing climbs along its X, metres each metre.
+    pub fn slope(&self) -> f32 {
+        f32::from(self.labels[0].cast_signed()) / SLOPE_ONE
+    }
+
+    /// The labels of a piece of railing that climbs like that.
+    pub fn sloping(slope: f32) -> [u16; 2] {
+        let steps = (slope * SLOPE_ONE).round().clamp(-3e4, 3e4) as i16;
+        [steps.cast_unsigned(), NO_LABEL]
     }
 
     /// The labels as the four numbers of 0 to 1 a shader gets for each instance:
@@ -524,6 +568,17 @@ mod tests {
                 }),
             }],
         }
+    }
+
+    #[test]
+    fn a_railing_keeps_its_slope() {
+        let mut rail = sample().props[0];
+        for slope in [0.0, 0.08, -0.31] {
+            rail.labels = Prop::sloping(slope);
+            assert!((rail.slope() - slope).abs() < 1e-4, "{slope}");
+        }
+        rail.labels = BLANK;
+        assert!(rail.slope().abs() < 1e-3);
     }
 
     #[test]

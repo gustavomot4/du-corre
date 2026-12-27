@@ -1,6 +1,7 @@
 # Builds the meshes repeated all over the map: trees, street lamps, traffic
 # lights, poles, bus stops and, from thing_meshes.gd, what cars knock over and,
-# from grove_meshes.gd, what grows in the parks. The
+# from grove_meshes.gd, what grows in the parks and, from avenue_meshes.gd, what
+# only Avenida Paulista has. The
 # order and the meaning of -Z follow dc_world::PropKind. Trees grow like the
 # ones in art/lab/canopy.gd, thinned to one mesh each because the city shows
 # hundreds at a time.
@@ -12,6 +13,7 @@ enum StopPart { FRAME, BENCH, STRIP, BOARD, ADVERT, HEADER, LAMP }
 const MeshTools := preload("res://world/mesh_tools.gd")
 const ThingMeshes := preload("res://world/thing_meshes.gd")
 const GroveMeshes := preload("res://world/grove_meshes.gd")
+const AvenueMeshes := preload("res://world/avenue_meshes.gd")
 const Foliage := preload("res://world/foliage.gd")
 const TreeMaker := preload("res://world/tree_maker.gd")
 const VARIANTS := 3
@@ -31,6 +33,8 @@ var lamp_post := ShaderMaterial.new()
 ## `faces` comes from sign_faces.gd, `names` from street_names.gd.
 var road_sign := ShaderMaterial.new()
 var name_post := ShaderMaterial.new()
+## Takes `names` too.
+var column := ShaderMaterial.new()
 
 var _soil := StandardMaterial3D.new()
 var _steel := StandardMaterial3D.new()
@@ -53,6 +57,7 @@ func _init() -> void:
 	lamp_post.set_shader_parameter("share", 0.4)
 	road_sign.shader = preload("res://world/road_sign.gdshader")
 	name_post.shader = preload("res://world/name_post.gdshader")
+	column.shader = preload("res://world/column.gdshader")
 	_soil.albedo_color = Color(0.14, 0.105, 0.075)
 	_soil.roughness = 1.0
 	_steel.albedo_color = Color(0.33, 0.35, 0.36)
@@ -84,7 +89,8 @@ func all() -> Array[Mesh]:
 	var grove := GroveMeshes.new(leaves, bark)
 	out.append_array(grove.trees())
 	out.append_array(grove.bushes())
-	for single: Mesh in [_name_post(), _bus_totem(), _lantern(), _gate()]:
+	var avenue := AvenueMeshes.new(glass, lens, column).all()
+	for single: Mesh in [_name_post(), _bus_totem(), _lantern(), _gate()] + avenue:
 		for i in VARIANTS:
 			out.append(single)
 	return out

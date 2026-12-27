@@ -223,11 +223,13 @@ pub struct Count {
     pub posts: usize,
 }
 
+/// `more` are texts that others write on what they put.
 pub fn place(
     scene: &Scene,
     site: &Site,
     ground: &impl Fn(P2) -> f64,
     placed: &mut Placed,
+    more: &[String],
 ) -> (NameTable, Count) {
     let net = scene.net;
     let mut posts: Vec<Post> = Vec::new();
@@ -269,7 +271,8 @@ pub fn place(
         posts.extend(chosen);
     }
     count.posts = posts.len();
-    let table = NameTable::new(posts.iter().flat_map(|p| p.names.iter().cloned()));
+    let plates = posts.iter().flat_map(|p| p.names.iter().cloned());
+    let table = NameTable::new(plates.chain(more.iter().cloned()));
     let stands = placed.of_kind(PropKind::NamePost);
     for (prop, post) in stands.zip(&posts) {
         let [a, b] = post.ways.map(yaw_of);

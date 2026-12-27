@@ -23,33 +23,41 @@ const PULL_MPS2: f32 = 4.0;
 /// How far ahead it is thought through, s, and room left to a door, m.
 const AHEAD_S: f32 = 2.2;
 const ROOM_M: f32 = 0.12;
+/// A bus is seen over the others, from further away, s, and is longer than this
+/// from its middle, m.
+const BUS_AHEAD_S: f32 = 4.0;
+const BUS_HALF_M: f32 = 4.0;
 
 struct Kind {
     name: &'static str,
     class: StreetClass,
     width_m: f32,
     one_way: bool,
+    bus_lane: bool,
 }
 
-/// The two carriageways of an avenue like the Paulista, a street like the
-/// Augusta, and one with cars left along the kerb and a single lane between.
+/// A carriageway of the Paulista, with its real width and its bus lane, a street
+/// like the Augusta, and one with cars left along the kerb and a single lane between.
 const AVENUE: Kind = Kind {
     name: "avenue",
     class: StreetClass::Primary,
-    width_m: 13.4,
+    width_m: 11.8,
     one_way: true,
+    bus_lane: true,
 };
 const TWO_LANES: Kind = Kind {
     name: "two lanes",
     class: StreetClass::Secondary,
     width_m: 7.0,
     one_way: true,
+    bus_lane: false,
 };
 const TWO_WAY: Kind = Kind {
     name: "two-way",
     class: StreetClass::Secondary,
     width_m: 9.9,
     one_way: false,
+    bus_lane: false,
 };
 
 const ONE_LANE: Kind = Kind {
@@ -57,6 +65,7 @@ const ONE_LANE: Kind = Kind {
     class: StreetClass::Tertiary,
     width_m: 7.2,
     one_way: true,
+    bus_lane: false,
 };
 
 fn town(kind: &Kind) -> (StreetGraph, Vec<Light>) {
@@ -65,6 +74,7 @@ fn town(kind: &Kind) -> (StreetGraph, Vec<Light>) {
         class,
         width_m,
         one_way,
+        bus_lane: false,
         start_node: nodes[0],
         end_node: nodes[1],
         points: ends.iter().map(|p| [p[0], 0.0, p[1]]).collect(),
@@ -74,13 +84,10 @@ fn town(kind: &Kind) -> (StreetGraph, Vec<Light>) {
     for k in 0..STRETCHES as u32 {
         let x = k as f32 * STRETCH_M;
         let along = [[x, 0.0], [x + STRETCH_M, 0.0]];
-        streets.push(street(
-            kind.class,
-            kind.width_m,
-            kind.one_way,
-            [k, k + 1],
-            along,
-        ));
+        streets.push(Street {
+            bus_lane: kind.bus_lane,
+            ..street(kind.class, kind.width_m, kind.one_way, [k, k + 1], along)
+        });
         if k == 0 {
             continue;
         }
@@ -203,14 +210,20 @@ impl Runner {
     fn free_for(&self, aim: f32, cars: &[Box2]) -> f32 {
         const STEP_S: f32 = 0.05;
         let (mut at, mut side, mut t) = (self.at, self.side, 0.0);
-        while t < AHEAD_S {
+        while t < BUS_AHEAD_S {
             self.slide(&mut at, &mut side, aim, STEP_S);
             t += STEP_S;
-            if cars.iter().any(|c| c.touches(t, at, ROOM_M)) {
+            let near = t < AHEAD_S;
+            // Whether it goes on or stops at the light, nobody follows a bus.
+            let bus = |c: &Box2| !near && c.half[0] > BUS_HALF_M && c.touches(0.0, at, ROOM_M);
+            if cars
+                .iter()
+                .any(|c| near && c.touches(t, at, ROOM_M) || bus(c))
+            {
                 return t;
             }
         }
-        AHEAD_S
+        BUS_AHEAD_S
     }
 
     fn drive(&mut self, cars: &[Box2], half_street: f32, top: f32) {
@@ -467,7 +480,8 @@ fn the_street_moves_and_nobody_drives_like_the_next() {
     for kind in [AVENUE, TWO_LANES] {
         let life = watch(&kind, 8.0, 18.0);
         println!("{}: {life:.1?}", kind.name);
-        assert!(life.kmh > 17.0 && life.changes > 0.6, "{life:?}");
+        // On the avenue cars have three lanes to choose from: the fourth is for buses.
+        assert!(life.kmh > 17.0 && life.changes > 0.45, "{life:?}");
         assert!(life.paces[1] > life.paces[0] * 2.0, "{life:?}");
     }
 }

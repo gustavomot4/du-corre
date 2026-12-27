@@ -3,8 +3,9 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use dc_world::{BLANK, GATE_HALF_M, NameTable, Prop, PropKind, StreetClass};
+use dc_world::{BLANK, GATE_HALF_M, NO_LABEL, NameTable, Prop, PropKind, StreetClass};
 
+use crate::avenue::{self, Median};
 use crate::buildings::{Buildings, NIGHT_STREETS};
 use crate::decks::Decks;
 use crate::geo::{P2, Rect, Region, add, dist, draw, inside, mul, right, sub, unit, yaw_of};
@@ -25,9 +26,14 @@ use crate::{plates, signs};
 const POST_M: f64 = 0.7;
 /// From the kerb to a trunk; the limit asked for is 1.2 m.
 const TRUNK_M: f64 = 1.3;
+/// The same for the columns of the avenue.
+const COLUMN_M: f64 = 0.42;
+/// Before a name written from the foot of a column up, in the table of names:
+/// `street_names.gd` gives it one line as wide as its cell.
+const UPRIGHT: char = '|';
 const LIGHT_EVERY_M: f64 = 32.0;
 /// Avenues with the cables underground.
-const BURIED: [&str; 1] = ["Avenida Paulista"];
+const BURIED: [&str; 1] = [avenue::NAME];
 /// Where paper lanterns on red posts light the street.
 const LANTERN_STREETS: [&str; 6] = [
     "Rua Galvão Bueno",
@@ -37,8 +43,8 @@ const LANTERN_STREETS: [&str; 6] = [
     "Rua Thomáz Gonzaga",
     "Praça da Liberdade",
 ];
-/// From the middle of a cycle lane to anything that stands.
-const CYCLE_ROOM_M: f64 = 1.5;
+/// From the edge of a cycle lane to anything that stands.
+const CYCLE_ROOM_M: f64 = 0.25;
 /// Carriageways at least this wide are lit from both sides.
 const WIDE_M: f64 = 10.5;
 
@@ -178,7 +184,18 @@ impl<'a> Site<'a> {
             && !self.yards.blocked(p, wall.min(0.7))
             && !self.decks.covers(p, 2.5)
             && !self.woods.blocked(p, wall.min(0.7))
-            && self.lanes.distance(p) > CYCLE_ROOM_M
+            && self.lanes.clear(p, CYCLE_ROOM_M)
+    }
+
+    /// On the raised track of the map's cycle lanes, clear of the roads.
+    fn on_track(&self, p: P2) -> bool {
+        self.region.holds(p, 2.0)
+            && !self.lanes.clear(p, 0.0)
+            && !self.decks.covers(p, 1.0)
+            && (0..8).all(|k| {
+                let (s, c) = (f64::from(k) * std::f64::consts::TAU / 8.0).sin_cos();
+                !self.on_road(add(p, [0.1 * c, 0.1 * s]))
+            })
     }
 
     /// Distance from the centreline to the real kerb, which junction corners
@@ -275,6 +292,7 @@ pub struct Scene<'a> {
     pub decks: &'a Decks,
     pub terrain: &'a Terrain,
     pub plan: &'a Plan,
+    pub median: &'a Median,
     pub lanes: &'a CycleLanes,
     pub yards: &'a Yards,
     pub woods: &'a Woods,
@@ -307,7 +325,8 @@ pub fn place(scene: &Scene, station: Option<&Station>) -> Set {
     let ground = |p: P2| terrain.height(p) + KERB_M;
     let mut placed = Placed::default();
 
-    traffic_lights(net, plan, &site, &ground, &mut placed);
+    let columns = traffic_lights(net, plan, &site, &ground, &mut placed);
+    on_the_median(scene.median, &site, &ground, &mut placed);
     bus_stops(net, osm, &site, &ground, &mut placed);
     for (i, e) in net.edges.iter().enumerate() {
         street_lights(net, i, e, terrain, plan, &site, &mut placed);
@@ -323,7 +342,10 @@ pub fn place(scene: &Scene, station: Option<&Station>) -> Set {
     park_trees(osm, &site, &ground, &mut placed);
     // Last, so that what a car can knock over never takes a tree's place. What
     // is there to be read goes before the rest.
-    let (names, plates) = plates::place(scene, &site, &ground, &mut placed);
+    let (names, plates) = plates::place(scene, &site, &ground, &mut placed, &columns);
+    for (prop, text) in placed.of_kind(PropKind::Column).zip(&columns) {
+        prop.labels[0] = names.find(text).unwrap_or(NO_LABEL);
+    }
     let signs = signs::place(scene, &site, &ground, &mut placed);
     for (i, e) in net.edges.iter().enumerate().filter(|(_, e)| !e.bridge) {
         clutter(i, e, plan, &site, &ground, &mut placed);
@@ -343,10 +365,13 @@ pub fn place(scene: &Scene, station: Option<&Station>) -> Set {
     // Only now: until here they are lamps like any other to what keeps away.
     for (p, prop) in &mut placed.props {
         let lit = |i: usize| LANTERN_STREETS.contains(&net.edges[i].name.as_str());
-        if prop.kind == PropKind::StreetLight
-            && nearest_edge(net, *p, 14.0, |_| true).is_some_and(lit)
-        {
+        let near = || nearest_edge(net, *p, 14.0, |_| true);
+        if prop.kind == PropKind::StreetLight && near().is_some_and(lit) {
             prop.kind = PropKind::Lantern;
+        }
+        let avenue = |i: usize| avenue::is_avenue(&net.edges[i]);
+        if prop.kind == PropKind::StreetLight && near().is_some_and(avenue) {
+            prop.kind = PropKind::AvenueLight;
         }
     }
     let mut props = ByBlock::new();
@@ -366,19 +391,23 @@ pub fn place(scene: &Scene, station: Option<&Station>) -> Set {
     }
 }
 
-/// At the stop line, on the right-hand kerb; wide roads get one on each side.
+/// At the stop line, on the right-hand kerb; wide roads get one on each side. The
+/// avenue has its black columns, and what is written on each comes back.
 fn traffic_lights(
     net: &Network,
     plan: &Plan,
     site: &Site,
     ground: &impl Fn(P2) -> f64,
     placed: &mut Placed,
-) {
+) -> Vec<String> {
+    const APART: [(PropKind, f64); 2] = [(PropKind::TrafficLight, 5.0), (PropKind::Column, 5.0)];
+    let mut names = Vec::new();
     for a in plan.approaches.iter().filter(|a| a.phase.is_some()) {
         let e = &net.edges[a.edge];
         let (p, d, half) = e.at(a.at);
         let travel = if a.forward { d } else { mul(d, -1.0) };
         let both = e.one_way && 2.0 * half >= 9.0;
+        let avenue = avenue::is_avenue(e);
         for (side, wanted) in [(1.0, true), (-1.0, both)] {
             let outward = mul(right(travel), side);
             if !wanted {
@@ -387,13 +416,46 @@ fn traffic_lights(
             let Some(kerb) = site.kerb(p, outward, half) else {
                 continue;
             };
-            let q = add(p, mul(outward, kerb + POST_M));
-            if site.free(q, 0.3, 0.2) && !placed.crowded(q, &[(PropKind::TrafficLight, 5.0)]) {
-                placed.put(PropKind::TrafficLight, q, ground(q), mul(travel, -1.0), 1.0);
-                if let Some((_, light)) = placed.props.last_mut() {
-                    light.phase = a.phase;
-                }
+            let from_kerb = if avenue { COLUMN_M } else { POST_M };
+            let q = add(p, mul(outward, kerb + from_kerb));
+            // On the median it stands at the edge of the cycle track.
+            let track = avenue && side < 0.0 && site.on_track(q);
+            if !(track || site.free(q, 0.3, 0.2)) || placed.crowded(q, &APART) {
+                continue;
             }
+            let kind = if avenue {
+                PropKind::Column
+            } else {
+                PropKind::TrafficLight
+            };
+            placed.put(kind, q, ground(q), mul(travel, -1.0), 1.0);
+            if let Some((_, light)) = placed.props.last_mut() {
+                light.phase = a.phase;
+            }
+            if avenue {
+                let name = avenue::next_street(net, a);
+                let text = name.map(|n| format!("{UPRIGHT}{}", plates::short(&n)));
+                names.push(text.unwrap_or_default());
+            }
+        }
+    }
+    names
+}
+
+/// The masts and the railings of the avenue.
+fn on_the_median(median: &Median, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut Placed) {
+    for (p, d) in &median.masts {
+        if site.on_track(*p) {
+            placed.put(PropKind::Mast, *p, ground(*p), *d, 1.0);
+        }
+    }
+    for (p, out) in &median.rails {
+        if site.on_track(*p) && !placed.crowded(*p, &[(PropKind::Column, 1.3)]) {
+            placed.put(PropKind::Railing, *p, ground(*p), *out, 1.0);
+            // Its X, to the right of the way it faces.
+            let along = mul(right(*out), avenue::RAIL_M / 2.0);
+            let rise = ground(add(*p, along)) - ground(sub(*p, along));
+            placed.label(Prop::sloping((rise / avenue::RAIL_M) as f32));
         }
     }
 }
@@ -436,6 +498,7 @@ fn bus_stops(
             (PropKind::BusStop, 15.0),
             (PropKind::BusTotem, 15.0),
             (PropKind::TrafficLight, 3.0),
+            (PropKind::Column, 3.0),
         ];
         if placed.crowded(q, &limits) {
             continue;
@@ -506,6 +569,7 @@ fn street_lights(
                 let limits = [
                     (PropKind::StreetLight, 9.0),
                     (PropKind::TrafficLight, 2.5),
+                    (PropKind::Column, 2.5),
                     (PropKind::BusStop, 3.0),
                     (PropKind::BusTotem, 1.5),
                 ];
@@ -607,6 +671,7 @@ fn poles(
         let limits = [
             (PropKind::StreetLight, 6.0),
             (PropKind::TrafficLight, 4.0),
+            (PropKind::Column, 4.0),
             (PropKind::BusStop, 3.0),
             (PropKind::BusTotem, 1.5),
             (PropKind::Pole, 14.0),
@@ -625,10 +690,11 @@ fn poles(
     }
 }
 
-const AWAY_FROM_POSTS: [(PropKind, f64); 6] = [
+const AWAY_FROM_POSTS: [(PropKind, f64); 7] = [
     (PropKind::Gate, 9.0),
     (PropKind::StreetLight, 4.0),
     (PropKind::TrafficLight, 6.0),
+    (PropKind::Column, 6.0),
     (PropKind::BusStop, 4.0),
     (PropKind::BusTotem, 1.5),
     (PropKind::Pole, 3.0),
@@ -852,12 +918,13 @@ fn clutter(
 }
 
 /// What a light thing leaves around everything else.
-pub const AWAY_FROM_ANYTHING: [(PropKind, f64); 14] = [
+pub const AWAY_FROM_ANYTHING: [(PropKind, f64); 15] = [
     (PropKind::Gate, 7.2),
     (PropKind::Table, 1.9),
     (PropKind::Tree, 1.5),
     (PropKind::StreetLight, 1.2),
     (PropKind::TrafficLight, 2.0),
+    (PropKind::Column, 2.0),
     (PropKind::Pole, 1.2),
     (PropKind::BusStop, 3.5),
     (PropKind::BusTotem, 1.5),

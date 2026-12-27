@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use dc_world::StreetClass;
 
+use crate::avenue;
 use crate::geo::{Buckets, P2, Rect, dist, dot, inside, lerp, project, sub, unit};
 use crate::osm::{Osm, Tags, Way};
 use crate::terrain::CELL_M;
@@ -260,6 +261,9 @@ fn kind_of(tags: &Tags) -> Option<Kind> {
 fn width_of(tags: &Tags, kind: &Kind, one_way: bool) -> f64 {
     use StreetClass::{Primary, Residential, Secondary, Service, Tertiary, Trunk};
     let lanes = tags.number("lanes").filter(|n| (1.0..=8.0).contains(n));
+    if tags.is("name", avenue::NAME) && one_way && lanes == Some(4.0) {
+        return avenue::CARRIAGEWAY_M;
+    }
     let (lane, least) = match (kind.class, kind.link) {
         (Service, _) => (2.8, if one_way { 4.0 } else { 4.6 }),
         (_, true) => (3.5, 4.8),

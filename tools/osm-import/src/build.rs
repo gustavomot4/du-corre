@@ -12,12 +12,14 @@ use rayon::prelude::*;
 
 use crate::adverts;
 use crate::atlas;
+use crate::avenue::{self, Median};
 use crate::border::{self, Border};
 use crate::buildings::{self, Buildings, Tally};
 use crate::decks::Decks;
 use crate::error::{ImportError, Result};
 use crate::geo::{Buckets, Projection, Rect, Region};
 use crate::kiosks;
+use crate::markings::Bed;
 use crate::mesh::BlockBuilder;
 use crate::osm::{Area, Osm};
 use crate::paving::{CycleLanes, Paving};
@@ -172,6 +174,7 @@ fn assemble(
     let base = recovery.ground.at([0.0, 0.0]).round();
     clock.lap("find the ground");
     let shrunk = shrink::apply(&mut osm, plan, &map);
+    avenue::straighten(&mut osm);
     let osm = &osm;
     let tagged = buildings::tagged(osm);
     clock.lap("shrink the city");
@@ -219,7 +222,8 @@ fn assemble(
     let mut parts: Vec<_> = inner.into_iter().map(|(_, part)| part).collect();
     // First of all, since who goes first is painted on the asphalt.
     let (streets, rights) = graph::streets(&net, region, &terrain, &decks);
-    let plan = markings::Plan::new(&net, osm, &rights);
+    let mut plan = markings::Plan::new(&net, osm, &rights);
+    let median = Median::build(&net, osm, &mut plan);
     let kiosks = kiosks::place(&kiosks::Scene {
         net: &net,
         osm,
@@ -280,6 +284,7 @@ fn assemble(
         decks: &decks,
         terrain: &terrain,
         plan: &plan,
+        median: &median,
         lanes: &lanes,
         yards: &yards,
         woods: &woods,
@@ -332,13 +337,20 @@ fn assemble(
             border.emit(*id, &terrain, &decks, &mut full);
             markings::paint(
                 &mut full,
-                &plan.within(&bounds, false),
+                &plan.within(&bounds, Bed::Road),
                 &part.cycle_road,
                 &part.road,
                 &bounds,
                 &terrain,
             );
-            let on_decks = plan.within(&bounds, true);
+            markings::paint_track(
+                &mut full,
+                &plan.within(&bounds, Bed::Track),
+                &part.cycle,
+                &bounds,
+                &terrain,
+            );
+            let on_decks = plan.within(&bounds, Bed::Deck);
             for deck in &decks.list {
                 deck.paint(&mut full, &on_decks, &bounds);
             }

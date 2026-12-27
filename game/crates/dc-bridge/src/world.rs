@@ -121,7 +121,7 @@ pub struct DcWorld {
     /// Being worked out since the map opened, until the materials get it.
     lamp_map: Option<JoinHandle<LampMap>>,
     /// By block: where each street light hangs and whether it is sodium.
-    lamps: BTreeMap<BlockId, Vec<(Vector3, u8)>>,
+    lamps: BTreeMap<BlockId, Vec<(Vector3, f32)>>,
     last_plan: Option<Vector3>,
     last_position: Option<Vector3>,
     velocity: Vector3,
@@ -448,7 +448,8 @@ impl DcWorld {
     }
 
     /// Street lamps closer than `reach` to `position`: x, y, z of the light and
-    /// w its colour: 0 white, 1 sodium, 2 and up the neon tubes.
+    /// w its colour: 0 white, 1 sodium, 2 and up the neon tubes. Half more is the
+    /// crown of a tall mast, with eight lamps.
     #[func]
     fn lamps_near(&self, position: Vector3, reach: f32) -> PackedVector4Array {
         self.lamps
@@ -456,7 +457,7 @@ impl DcWorld {
             .filter(|(id, _)| id.distance(position.x, position.z) <= reach)
             .flat_map(|(_, lamps)| lamps)
             .filter(|(at, _)| at.distance_to(position) <= reach)
-            .map(|(at, color)| Vector4::new(at.x, at.y, at.z, f32::from(*color)))
+            .map(|(at, color)| Vector4::new(at.x, at.y, at.z, *color))
             .collect()
     }
 
@@ -693,8 +694,11 @@ impl DcWorld {
         let lamps: Vec<_> = block
             .props
             .iter()
-            .filter_map(|p| lamps::light_of(p, corner))
-            .map(|(at, sodium)| (vector(at), sodium))
+            .filter_map(|p| {
+                let (at, color) = lamps::light_of(p, corner)?;
+                let high = if p.kind == PropKind::Mast { 0.5 } else { 0.0 };
+                Some((vector(at), f32::from(color) + high))
+            })
             .collect();
         if !lamps.is_empty() {
             self.lamps.insert(block.id, lamps);
@@ -944,7 +948,7 @@ fn draw(mesh: &Mesh) -> Gd<ArrayMesh> {
 
 /// The instance colour tells the material what is special about each one:
 /// r is random; g is 1 for sodium lamps; b, on the posts people stick paper on, is
-/// how busy the street is. When a traffic light turns goes in its
+/// how busy the street is, and on a column the name it shows. When a traffic light turns goes in its
 /// custom values, and so does what is written on a sign.
 fn place(
     mesh: &Gd<godot::classes::Mesh>,
@@ -962,9 +966,16 @@ fn place(
     many.set_instance_count(props.len() as i32);
     for (i, prop) in props.iter().enumerate() {
         let i = i as i32;
-        many.set_instance_transform(i, stand(prop));
+        let mut at = stand(prop);
+        if prop.kind == PropKind::Railing {
+            // Its posts stay upright and its rails follow the ground.
+            let mut along = at.basis.col_a();
+            along.y += prop.slope();
+            at.basis.set_col_a(along);
+        }
+        many.set_instance_transform(i, at);
         let special = match prop.kind {
-            PropKind::TrafficLight => false,
+            PropKind::TrafficLight | PropKind::Column => false,
             _ => lamps::light_of(prop, corner).is_some_and(|(_, color)| color == lamps::SODIUM),
         };
         let random = (prop.dice() >> 8 & 0xFF) as f32 / 255.0;
@@ -976,6 +987,9 @@ fn place(
         } else {
             let paper = if matches!(prop.kind, PropKind::Pole | PropKind::StreetLight) {
                 bustle.at([corner.0 + prop.position[0], corner.1 + prop.position[2]])
+            } else if prop.kind == PropKind::Column {
+                // Its custom values say when the light turns.
+                f32::from(prop.labels[0])
             } else {
                 0.0
             };

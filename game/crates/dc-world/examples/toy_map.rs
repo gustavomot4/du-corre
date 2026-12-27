@@ -169,6 +169,7 @@ fn block(id: BlockId, far: bool) -> Block {
                     labels: match kind {
                         PropKind::Sign => Face::Limit50.labels(),
                         PropKind::NamePost => PLATES.labels(),
+                        PropKind::Railing => Prop::sloping(0.0),
                         _ => BLANK,
                     },
                     phase: (kind == PropKind::TrafficLight).then_some(LIGHTS),
@@ -179,16 +180,23 @@ fn block(id: BlockId, far: bool) -> Block {
             }
             // Something light between the lamps, one kind after the other.
             if (z[0] / 32.0).fract() == 0.25 {
-                const LIGHT: [PropKind; 6] = [
+                const LIGHT: [PropKind; 7] = [
                     PropKind::Bin,
                     PropKind::Bags,
                     PropKind::Sign,
                     PropKind::Phone,
                     PropKind::Cone,
                     PropKind::NamePost,
+                    PropKind::Railing,
                 ];
-                let turn = ((top + z[0]) / 32.0).rem_euclid(6.0) as usize;
-                plant(LIGHT[turn], z[0], 0.7, 0.0);
+                let turn = ((top + z[0]) / 32.0).rem_euclid(7.0) as usize;
+                let along = LIGHT[turn] == PropKind::Railing;
+                let yaw = if along {
+                    std::f32::consts::FRAC_PI_2
+                } else {
+                    0.0
+                };
+                plant(LIGHT[turn], z[0], 0.7, yaw);
             }
             // Four posts around the crossing, each facing who arrives.
             let gap = top + z[0] - CROSS_Z;
@@ -262,6 +270,7 @@ fn streets() -> StreetGraph {
         class: StreetClass::Primary,
         width_m: ROAD_HALF_M * 2.0,
         one_way: false,
+        bus_lane: false,
         start_node: nodes[0],
         end_node: nodes[1],
         points,

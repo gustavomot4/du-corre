@@ -5,9 +5,10 @@ use std::collections::BTreeMap;
 
 use dc_world::{Phase, Right, StreetClass, Surface, Timing};
 
+use crate::avenue;
 use crate::geo::{P2, Rect, add, dot, mul, right, unit};
 use crate::graph::Rights;
-use crate::ground::{drape, vertex};
+use crate::ground::{KERB_M, drape, vertex};
 use crate::lettering::{self, ARROW_M, Strokes, Ways};
 use crate::mesh::{BlockBuilder, Vertex};
 use crate::osm::{Node, Osm, Way};
@@ -19,7 +20,7 @@ use crate::terrain::{CELL_M, Terrain};
 pub const WHITE_PAINT: [u8; 4] = [235, 235, 228, 255];
 pub const YELLOW_PAINT: [u8; 4] = [230, 170, 40, 255];
 /// Where a cycle lane shares the asphalt.
-const RED_PAINT: [u8; 4] = [168, 52, 38, 255];
+const RED_PAINT: [u8; 4] = [122, 34, 24, 255];
 /// Above the road: enough against z-fighting, too little to be seen as a step.
 const RAISE_M: f64 = 0.02;
 const LINE_M: f64 = 0.12;
@@ -52,12 +53,21 @@ pub struct Halt {
     pub right: Right,
 }
 
+/// What paint lies on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bed {
+    Road,
+    Deck,
+    /// A cycle track as high as the sidewalks.
+    Track,
+}
+
 #[derive(Debug)]
 struct Mark {
     shape: Shape,
     bounds: Rect,
     yellow: bool,
-    deck: bool,
+    bed: Bed,
 }
 
 #[derive(Debug, Default)]
@@ -368,7 +378,7 @@ impl Plan {
                 continue;
             }
             if !inside_junction(net, e) {
-                plan.lanes(i, e);
+                plan.lanes(net, i, e);
             }
         }
         plan
@@ -537,7 +547,8 @@ impl Plan {
         }
     }
 
-    fn lanes(&mut self, i: usize, e: &Edge) {
+    fn lanes(&mut self, net: &Network, i: usize, e: &Edge) {
+        let mut buses = Vec::new();
         let start = if e.trim[0] <= 0.5 {
             0.0
         } else {
@@ -574,8 +585,43 @@ impl Plan {
                 let t = f64::from(k) / f64::from(n);
                 for side in sides {
                     let at = if e.one_way { 2.0 * t - 1.0 } else { side * t };
-                    self.dashes(e, [a, b], at, false);
+                    // Seen from behind the wheel, the last one is by the kerb.
+                    if k + 1 == n && avenue::has_bus_lane(e) {
+                        self.bus_line(e, [a, b], at);
+                    } else {
+                        self.dashes(e, [a, b], at, false);
+                    }
                 }
+            }
+            if avenue::has_bus_lane(e) {
+                buses.push([a, b]);
+            }
+        }
+        let (middles, width) = lane_middles(e);
+        let word = lettering::word("ÔNIBUS", width - 0.5);
+        for [a, b] in buses.into_iter().filter(|[a, b]| b - a > 40.0) {
+            let Some(kerb) = middles.last() else { continue };
+            let mut foot = a + 26.0;
+            while foot < b - 12.0 {
+                let place = (foot, 0.0, kerb * e.at(foot).2);
+                self.words += usize::from(self.letters(net, i, e, true, place, &word));
+                foot += 85.0;
+            }
+        }
+    }
+
+    /// The line of the bus lane of the avenue: thick, whole along the block and
+    /// broken near the corners, where others may cross it.
+    fn bus_line(&mut self, e: &Edge, [a, b]: [f64; 2], across: f64) {
+        const WIDE_M: f64 = 0.25;
+        const BROKEN_M: f64 = 22.0;
+        let broken = BROKEN_M.min((b - a) / 3.0);
+        let place = [across, 0.0];
+        self.strip(e, [a + broken, b - broken], place, WIDE_M, false);
+        for from in [a, b - broken] {
+            for k in 0..(broken / 2.0) as usize {
+                let s = from + k as f64 * 2.0 + 0.5;
+                self.strip(e, [s, s + 1.0], place, WIDE_M, false);
             }
         }
     }
@@ -619,20 +665,30 @@ impl Plan {
 
     fn push(&mut self, e: &Edge, s: f64, shape: Shape, yellow: bool) {
         let deck = e.bridge && s > e.landing(0) && s < e.length() - e.landing(1);
+        let bed = if deck { Bed::Deck } else { Bed::Road };
+        self.lay(shape, yellow, bed);
+    }
+
+    /// Paint on a raised cycle track.
+    pub fn raised(&mut self, shape: Shape, yellow: bool) {
+        self.lay(shape, yellow, Bed::Track);
+    }
+
+    fn lay(&mut self, shape: Shape, yellow: bool, bed: Bed) {
         self.marks.push(Mark {
             bounds: poly::bounds(&shape),
             shape,
             yellow,
-            deck,
+            bed,
         });
     }
 
     /// Paint that touches a rectangle: `[white, yellow]`.
-    pub fn within(&self, cell: &Rect, deck: bool) -> [Shapes; 2] {
+    pub fn within(&self, cell: &Rect, bed: Bed) -> [Shapes; 2] {
         [false, true].map(|yellow| {
             self.marks
                 .iter()
-                .filter(|m| m.yellow == yellow && m.deck == deck && m.bounds.overlaps(cell))
+                .filter(|m| m.yellow == yellow && m.bed == bed && m.bounds.overlaps(cell))
                 .map(|m| m.shape.clone())
                 .collect()
         })
@@ -650,15 +706,40 @@ pub fn paint(
 ) {
     // The lines go over the red, never the other way round.
     let [white, yellow] = marks;
-    for (shapes, color, raise) in [
+    let coats = [
         (red, RED_PAINT, RAISE_M * 0.5),
         (white, WHITE_PAINT, RAISE_M),
         (yellow, YELLOW_PAINT, RAISE_M),
-    ] {
+    ];
+    spread(block, &coats, road, cell, terrain);
+}
+
+/// The same for the lines on a raised cycle track.
+pub fn paint_track(
+    block: &mut BlockBuilder,
+    marks: &[Shapes; 2],
+    track: &Shapes,
+    cell: &Rect,
+    terrain: &Terrain,
+) {
+    let [white, yellow] = marks;
+    let raise = KERB_M + RAISE_M;
+    let coats = [(white, WHITE_PAINT, raise), (yellow, YELLOW_PAINT, raise)];
+    spread(block, &coats, track, cell, terrain);
+}
+
+fn spread(
+    block: &mut BlockBuilder,
+    coats: &[(&Shapes, [u8; 4], f64)],
+    bed: &Shapes,
+    cell: &Rect,
+    terrain: &Terrain,
+) {
+    for &(shapes, color, raise) in coats {
         if shapes.is_empty() {
             continue;
         }
-        drape(&poly::intersect(shapes, road), cell, CELL_M, |t| {
+        drape(&poly::intersect(shapes, bed), cell, CELL_M, |t| {
             block.draw(
                 Surface::Marking,
                 t.map(|p| Vertex {
