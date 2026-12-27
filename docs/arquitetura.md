@@ -133,7 +133,7 @@ Como está na fase 1: o raio de cada roda sai do topo do curso da suspensão; a 
 - Cada carro é um **chassi com encaixes**, em quatro grupos: mecânica, visual, pintura e interior (`Slot` e `Group`, em [part.rs](../game/crates/dc-tuning/src/part.rs)).
 - Cada peça é um arquivo TOML em `game/data/parts/<encaixe>/` que **modifica parâmetros** do `dc-vehicle` (curva de torque, relações, rigidez, massa, aderência) e aponta para o visual. Os arquivos entram no executável na compilação, e um erro de escrita quebra o teste, não o jogo.
 - `dc-tuning` calcula o carro final = ficha do carro + peças, sempre na ordem dos encaixes. A ordem em que o jogador monta não muda o resultado. O carro montado passa pela mesma validação da ficha.
-- São 31 encaixes (D-101). O TOML da peça traz os números e o nome do **estilo**. Quem desenha recebe só o estilo de cada encaixe (`DcGarage.look()`), e nunca o id da peça.
+- São 34 encaixes (D-101, D-124 e D-126). O TOML da peça traz os números e o nome do **estilo**. Quem desenha recebe só o estilo de cada encaixe (`DcGarage.look()`), e nunca o id da peça.
 - As **cores** (`Tint`) e as **regulagens** (`Knob`) não são peças. Ficam na montagem (`Setup`) e se aplicam depois delas. Uma regulagem só gira se a peça do encaixe for ajustável, e volta ao meio quando a peça sai.
 - O carro da rua, o rival, o encontro e a garagem se vestem pelo mesmo caminho: `Body.dress(look)`. O sinal `dressed` avisa quem depende disso, como o interior e o facho do farol.
 - Os números da tela (0 a 100, freada, curva) saem de uma conta sobre a mesma ficha que o carro usa na rua, não de texto escrito à mão.

@@ -25,14 +25,21 @@ As fotos dos cinco primeiros estilos usam só peças que já existem no jogo. El
 
 ## O que já dá para usar
 
-As 26 peças de lataria e os oito escapes encaixam em todos os carros, e a [régua](../art/cars/coachwork/encaixe.cjs) confere (D-117). O varal, que é a asa mais alta, continua em todos como piada.
+As 26 peças comuns de lataria e os oito escapes encaixam em todos os carros, e a [régua](../art/cars/coachwork/encaixe.cjs) confere (D-117). O varal, que é a asa mais alta, continua em todos como piada.
 
 ## O que falta fazer, em ordem
 
 1. ~~Uma lista por carro do que ele aceita.~~ Pronta: é o campo `without` do carro em [showroom.toml](../game/data/cars/showroom.toml).
 2. Os estilos prontos, com preço de conjunto. Falta o dono dizer se o conjunto tem desconto.
-3. As peças só dele, um carro por vez:
-   - **Saideira:** ~~paredão de som, capota marítima e estribo~~ prontos (D-124). Falta a caçamba que baixa até o chão.
-   - **Outros cinco:** nesta ordem, Charrete, Topázio, Gole, Corça e Seta.
+3. ~~As peças só dele, um carro por vez.~~ Prontas (D-124 e D-126):
+
+| Carro | Peças só dele no jogo |
+|---|---|
+| **Seta** | calota esportiva, som no vidro de trás |
+| **Corça** | aro 17 da época, som no vidro de trás |
+| **Gole** | turbina na grade com radiador de ar, capô de arrancada, rodas de gota, tala larga na frente |
+| **Saideira** | paredão, capota marítima, estribo, caçamba no chão |
+| **Charrete** | lâmina cromada na frente e atrás, persiana, tala larga atrás, faixa branca |
+| **Topázio** | seis bocas, teto de vinil, persiana, rodas de cinco pétalas, faixa de fábrica em outra cor, frente erguida, tala larga atrás, faixa branca |
 
 Volante de madeira, farol de máscara negra e lanterna fumê aparecem na tabela como peças de um carro só, mas já estão no catálogo comum. Ficam lá para todos.
