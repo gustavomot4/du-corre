@@ -27,13 +27,13 @@
   - **Testes:** `fmt`, `clippy`, testes do Rust, régua em todos os carros, `gdformat`, `gdlint` e os vinte do Godot em Linux, os sete de cidade no mapa inventado do CI. A geometria dos outros carros saiu igual, byte a byte.
   - **Limites:** o som não foi ouvido e o jogo não foi dirigido por uma pessoa, porque a nuvem não tem som nem controle. As marchas são estimadas.
   - **Próximo passo:** o Fusca, com motor atrás. Depois Gol bolinha, Palio e 206.
-- **Claude · Peças da Saideira, 27/12.** O dono liberou a lista toda da customização (D-122 e D-124). Feito na nuvem e publicado na `main`.
-  - **O que mudou:** paredão de som e capota marítima no encaixe novo `trunk`, e estribo nas saias, só para a Saideira (`cars` na ficha). No paredão, os cones pulam e as luzes respiram com o grave da música, e o carro do jogador ganha 7 dB de grave. **Recompile a ponte e gere as malhas** (`node art/cars/coachwork/build.cjs saideira`). O mapa não muda.
-  - **Onde está:** [proprias.cjs](../art/cars/coachwork/proprias.cjs), [boombox.gd](../game/godot/cars/boombox.gd), `game/data/parts/trunk/` e a página CAÇAMBA da garagem.
+- **Claude · Peças de cada carro, 27/12.** O dono liberou a lista toda da customização (D-122, D-124 e D-126). Feito na nuvem e publicado na `main`.
+  - **O que mudou:** os seis carros têm as peças só deles. A [tabela](../docs/customizacao.md#o-que-falta-fazer-em-ordem) diz quais. No paredão e no som do vidro, os cones pulam e as luzes respiram com o grave da música, e o carro do jogador ganha até 7 dB de grave. **Recompile a ponte e gere as malhas** (`node art/cars/coachwork/build.cjs`). O mapa não muda.
+  - **Onde está:** [proprias.cjs](../art/cars/coachwork/proprias.cjs), [boombox.gd](../game/godot/cars/boombox.gd), [car_wheels.gd](../game/godot/cars/car_wheels.gd), e as fichas com `cars` em `game/data/parts/`. O antigo `part_meshes.gd` virou `wheel_meshes.gd`, `exhaust_meshes.gd` e `shapes.gd`.
   - **Referências (D-042):** reaproveita o gerador de peças, a régua, a fita da garagem e os efeitos de som do próprio Godot (filtro e analisador de espectro). Desenho e nomes próprios, sem foto nem fonte externa. Nada copiado.
-  - **Testes:** `fmt`, `clippy`, testes do Rust, régua nos seis carros, `gdformat`, `gdlint` e os vinte do Godot em Linux, os sete de cidade no mapa inventado do CI. O `garage.gd` toca uma nota grave e confere que o cone sai do lugar.
-  - **Limites:** o som não foi ouvido, porque a nuvem não tem saída de áudio. A trilha do dono também não está lá. O dono precisa dizer se 7 dB é muito.
-  - **Próximo passo:** a caçamba que baixa e as peças dos outros cinco.
+  - **Testes:** `fmt`, `clippy`, testes do Rust, régua em todos os carros, `gdformat`, `gdlint` e os vinte do Godot em Linux, os sete de cidade no mapa inventado do CI. O `garage.gd` toca uma nota grave e confere que o cone sai do lugar.
+  - **Limites:** o som não foi ouvido, porque a nuvem não tem saída de áudio nem a trilha do dono. A caçamba no chão desce uns 9 cm na ponta, e mais no acerto de altura: com avental e ponteira larga, o escape pode encostar no asfalto. O som no vidro não tapa a visão do retrovisor de dentro.
+  - **Próximo passo:** os estilos prontos com preço de conjunto, quando o dono disser se têm desconto.
 - **Claude · Bipe e cartão de resultado no desenho novo, 27/12.** Eram as duas últimas telas da carreira no desenho antigo (D-121). Feito na nuvem e publicado na `main`, a pedido do dono.
   - **Bipe:** uma fita de fotos sobre a rua parada. Cada corre mostra o caminho no mapa, e cada racha, o carro do rival com o caminho em um quadro menor. Preço, "FALTAM R$", distância e prazo ficam no cartão ou ao lado dele. A câmera desliza para o carro aparecer acima da fita.
   - **Corre em andamento:** a primeira resposta agora é VOLTAR PRO CORRE. Antes, confirmar sem olhar largava o trabalho.
