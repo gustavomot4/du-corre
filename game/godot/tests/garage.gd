@@ -562,6 +562,11 @@ func _check_view(garage: RefCounted, car: Node, page: String, camera: Camera3D) 
 	var slot := page.get_slice(":", 0)
 	if slot != page:
 		parts = [page.replace(":", "/")]
+		var own := "%s_%s" % [IN_SIGHT[page][0], page.get_slice(":", 1)]
+		if not (cabin.get("_model") as Node).has_node(own):
+			var car_id: String = garage.call("driving")
+			_expect(false, "old meshes of %s, without %s: run build.cjs again" % [car_id, own])
+			return
 	elif page != "seats":
 		parts = Array(garage.call("shelf", page)).map(
 			func(part: Dictionary) -> String: return part["id"]
