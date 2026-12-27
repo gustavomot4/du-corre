@@ -5,7 +5,7 @@
 
 use super::masonry::{Carving, Finish, Hole, Iron, Leaf, Stone, Wall};
 use super::theatre::glyph;
-use super::{Model, P3};
+use super::{BRAND_DINER, Model, P3};
 use crate::dressing::Trim;
 use crate::geo::{P2, add, mul, right, sub, unit};
 
@@ -389,6 +389,209 @@ impl Model<'_> {
         // A low rail keeps people off the windows.
         for ends in [[0.3, u - 1.6], [u + 1.6, w.long - 0.3]] {
             self.spears(w, ends, [0.0, 0.92], 0.75);
+        }
+    }
+
+    /// The stairs and the lifts of the pyramid, in a tower of brown stone with no
+    /// windows but a slit at each floor.
+    pub(super) fn brown_slab(&mut self) {
+        const TOP: f64 = 101.0;
+        const STOREY: f64 = 3.6;
+        let stone = self.dressed(Stone::BrownGranite);
+        let dark = self.trim(Trim::Window, 0);
+        let [w, d] = self.f.size;
+        for (k, wall) in Wall::round([0.0, w], [0.0, d]).into_iter().enumerate() {
+            self.oblong(wall, [0.0, wall.long], [0.0, TOP], 0.0, stone);
+            self.stop(wall, [0.0, TOP.min(30.0)]);
+            if k == 1 || k == 3 {
+                let u = wall.long * 0.5;
+                let floors = if self.near {
+                    (TOP / STOREY) as usize
+                } else {
+                    0
+                };
+                for n in 2..floors {
+                    let y = STOREY * n as f64 + 1.1;
+                    self.oblong(wall, [u - 1.6, u + 1.6], [y, y + 0.7], 0.03, dark);
+                }
+            }
+        }
+        self.cuboid(
+            [0.0, w],
+            [TOP - 0.1, TOP],
+            [0.0, d],
+            self.trim(Trim::Concrete, 0),
+        );
+    }
+
+    /// The house of the sandwiches: white, with a bowed porch of giant columns.
+    pub(super) fn diner(&mut self) {
+        const FLOOR: f64 = 0.35;
+        const UPPER: f64 = 4.55;
+        const TOP: f64 = 7.75;
+        let white = self.dressed(Stone::WhiteMoulding);
+        let stones = [Stone::WhitePlaster, Stone::WhiteMoulding];
+        let glass = Finish {
+            leaf: Leaf::Shop,
+            deep: 0.22,
+            frame: 0.16,
+            sill: false,
+        };
+        let sash = Finish::of(Leaf::Casement);
+        let boxes: [(P2, P2); 2] = [([0.7, 18.2], [1.6, 20.0]), ([0.0, 19.8], [20.0, 24.8])];
+        for (n, (x, z)) in boxes.into_iter().enumerate() {
+            for (k, w) in Wall::round(x, z).into_iter().enumerate() {
+                let all = [0.0, w.long];
+                if (n, k) == (1, 0) || (n, k) == (0, 2) {
+                    continue;
+                }
+                let count = (w.long / 3.6).round().max(1.0) as usize;
+                let at = if (n, k) == (0, 0) {
+                    vec![2.4, 6.4, 8.85, 11.3, 15.1]
+                } else {
+                    bays(all, count)
+                };
+                let low = row(&at, |u| Hole::new(u, 0.95, [0.75, 3.35]), glass);
+                let high = row(&at, |u| Hole::new(u, 0.72, [5.15, 7.05]), sash);
+                self.pierced_wall(w, all, [FLOOR, UPPER], &low, stones);
+                self.pierced_wall(w, all, [UPPER, TOP], &high, stones);
+                self.oblong(w, all, [-1.2, FLOOR], 0.06, self.dressed(Stone::Plinth));
+                self.stop(w, [-0.5, TOP]);
+            }
+            self.mouldings(
+                x,
+                z,
+                &[
+                    ([UPPER - 0.30, UPPER - 0.05], 0.12),
+                    ([TOP - 0.55, TOP - 0.42], 0.08),
+                    ([TOP, TOP + 0.18], 0.36),
+                    ([TOP + 0.18, TOP + 0.36], 0.62),
+                    ([TOP + 0.36, TOP + 0.97], 0.02),
+                    ([TOP + 0.97, TOP + 1.10], 0.12),
+                ],
+                white,
+            );
+            for w in Wall::round(x, z) {
+                self.brackets(
+                    w,
+                    [0.15, w.long - 0.15],
+                    [TOP - 0.20, TOP],
+                    0.24,
+                    0.34,
+                    white,
+                );
+            }
+            self.cuboid(
+                [x[0] + 0.1, x[1] - 0.1],
+                [TOP + 0.2, TOP + 0.4],
+                [z[0] + 0.1, z[1] - 0.1],
+                self.dressed(Stone::Lead),
+            );
+        }
+        // Balconies on brackets beside the porch.
+        let front = Wall::new([0.7, 1.6], [18.2, 1.6]);
+        for u in [2.4, 15.1] {
+            self.lump(
+                front,
+                [u - 1.45, u + 1.45],
+                [UPPER - 0.05, UPPER + 0.16],
+                [0.0, 0.85],
+                white,
+            );
+            self.brackets(
+                front,
+                [u - 1.1, u + 1.1],
+                [UPPER - 0.65, UPPER - 0.05],
+                0.66,
+                2.2,
+                white,
+            );
+            let rail = [u - 1.38, u + 1.38].map(|u| front.at(u, 0.0, 0.75));
+            self.balustrade(
+                [rail[0][0], rail[0][2]],
+                [rail[1][0], rail[1][2]],
+                UPPER + 0.16,
+            );
+        }
+        // The great porch, two floors high, and the round one of the side door.
+        self.round_porch([9.55, 5.2], 5.2, [-0.75, 0.75], [FLOOR, TOP], 4, 0.42);
+        self.round_porch([18.2, 10.7], 3.7, [0.82, 2.32], [FLOOR, UPPER], 5, 0.21);
+        self.round_porch([17.6, 5.0], 1.5, [0.55, 2.35], [FLOOR, UPPER], 2, 0.17);
+        // The board over the roof.
+        let c = 9.45;
+        let board = [c - 4.8, c + 4.8];
+        let z = 3.0;
+        let frame = self.trim(Trim::Metal, 0);
+        self.cuboid(
+            [board[0] - 0.1, board[1] + 0.1],
+            [10.9, 13.5],
+            [z, z + 0.35],
+            frame,
+        );
+        for x in [board[0] + 1.0, board[1] - 1.0] {
+            self.cuboid([x, x + 0.15], [8.1, 10.9], [z + 0.1, z + 0.25], frame);
+        }
+        for ends in [
+            [[board[0], z - 0.03], [board[1], z - 0.03]],
+            [[board[1], z + 0.38], [board[0], z + 0.38]],
+        ] {
+            self.advert(ends, [11.0, 13.4], BRAND_DINER, false);
+        }
+    }
+
+    /// Part of a circle that stands before a wall on `count` columns, with a terrace
+    /// on it. `turn` goes from the street round to the right, in radians.
+    fn round_porch(&mut self, c: P2, r: f64, turn: P2, y: P2, count: usize, thick: f64) {
+        let white = self.dressed(Stone::WhiteMoulding);
+        let marble = self.dressed(Stone::Marble);
+        let steps = if self.near { 14 } else { 6 };
+        let rim = |t: f64, r: f64| {
+            let (s, co) = (turn[0] + (turn[1] - turn[0]) * t).sin_cos();
+            [c[0] + r * s, c[1] - r * co]
+        };
+        let tall = y[1] - y[0];
+        let beam = [y[1] - tall * 0.09, y[1] + 0.02];
+        for k in 0..steps {
+            let t = [k, k + 1].map(|k| k as f64 / steps as f64);
+            let bands = [
+                (beam, 0.0),
+                ([y[1] + 0.02, y[1] + 0.18], 0.26),
+                ([y[1] + 0.18, y[1] + 0.34], 0.48),
+                ([-1.2, y[0]], 0.12),
+            ];
+            for (h, out) in bands {
+                let (a, b) = (rim(t[0], r + out), rim(t[1], r + out));
+                let away = sub(mul(add(a, b), 0.5), c);
+                let face = [
+                    [a[0], h[0], a[1]],
+                    [b[0], h[0], b[1]],
+                    [b[0], h[1], b[1]],
+                    [a[0], h[1], a[1]],
+                ];
+                self.face(
+                    dc_world::Surface::Trim,
+                    &face,
+                    [away[0], 0.0, away[1]],
+                    white,
+                );
+                for (h, up) in [(h[0], -1.0), (h[1], 1.0)] {
+                    let color = if h == y[0] { marble } else { white };
+                    // A flat piece as far as the wall behind.
+                    let (p, q) = (rim(t[0], r * 0.72), rim(t[1], r * 0.72));
+                    let lid = [
+                        [a[0], h, a[1]],
+                        [b[0], h, b[1]],
+                        [q[0], h, q[1]],
+                        [p[0], h, p[1]],
+                    ];
+                    self.face(dc_world::Surface::Trim, &lid, [0.0, up, 0.0], color);
+                }
+            }
+            self.balustrade(rim(t[0], r - 0.1), rim(t[1], r - 0.1), y[1] + 0.34);
+        }
+        for k in 0..count {
+            let p = rim((k as f64 + 0.5) / count as f64, r - thick * 1.5);
+            self.column(p, thick, [y[0], beam[0]], white);
         }
     }
 

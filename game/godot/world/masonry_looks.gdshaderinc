@@ -18,6 +18,8 @@ const int WHITE_MOULDING = 12;
 const int CHURCH_COURSES = 13;
 const int CHURCH_MOULDING = 14;
 const int GILDED = 15;
+const int WHITE_PLASTER = 16;
+const int BROWN_GRANITE = 17;
 
 const int LEAF_LOUVRES = 0;
 const int LEAF_CASEMENT = 1;
@@ -26,6 +28,7 @@ const int LEAF_OPEN = 3;
 const int LEAF_WOOD = 4;
 const int LEAF_BARRED = 5;
 const int LEAF_STAINED = 6;
+const int LEAF_SHOP = 7;
 
 const int CARVED_RINGS = 0;
 const int CARVED_LOZENGE = 1;
@@ -47,8 +50,8 @@ struct Joinery {
 };
 
 vec3 masonry_tone(int look) {
-	const vec3 TONES[16] = {vec3(0.400, 0.340, 0.255), vec3(0.480, 0.425, 0.335), vec3(0.235, 0.215, 0.185), vec3(0.560, 0.545, 0.510), vec3(0.430, 0.375, 0.280), vec3(0.450, 0.395, 0.300), vec3(0.520, 0.475, 0.390), vec3(0.690, 0.505, 0.215), vec3(0.640, 0.470, 0.230), vec3(0.105, 0.108, 0.112), vec3(0.740, 0.570, 0.275), vec3(0.590, 0.425, 0.210), vec3(0.620, 0.610, 0.580), vec3(0.370, 0.262, 0.190), vec3(0.420, 0.305, 0.225), vec3(0.330, 0.215, 0.060)};
-	return TONES[clamp(look, 0, 15)];
+	const vec3 TONES[18] = {vec3(0.400, 0.340, 0.255), vec3(0.480, 0.425, 0.335), vec3(0.235, 0.215, 0.185), vec3(0.560, 0.545, 0.510), vec3(0.430, 0.375, 0.280), vec3(0.450, 0.395, 0.300), vec3(0.520, 0.475, 0.390), vec3(0.690, 0.505, 0.215), vec3(0.640, 0.470, 0.230), vec3(0.105, 0.108, 0.112), vec3(0.740, 0.570, 0.275), vec3(0.590, 0.425, 0.210), vec3(0.620, 0.610, 0.580), vec3(0.370, 0.262, 0.190), vec3(0.420, 0.305, 0.225), vec3(0.330, 0.215, 0.060), vec3(0.580, 0.575, 0.555), vec3(0.130, 0.072, 0.046)};
+	return TONES[clamp(look, 0, 17)];
 }
 
 // What the carvings of a house are cut in.
@@ -75,10 +78,10 @@ Coat masonry_coat(int look) {
 float masonry_courses(int look, vec2 m, float stain, float pixel, out float height) {
 	height = 0.0;
 	float shade = mix(stain, 1.0, look == ROSE_MOULDING || look == WHITE_MOULDING ? 0.45 : 0.15);
-	bool blocks = look == ROSE_COURSES || look == PLINTH || look == CHURCH_COURSES;
-	bool cut = blocks || look == OLD_COURSES || look == SCHOOL_COURSES;
+	bool blocks = look == BROWN_GRANITE || look == ROSE_COURSES || look == PLINTH || look == CHURCH_COURSES;
+	bool cut = blocks || look == OLD_COURSES || look == SCHOOL_COURSES || look == WHITE_PLASTER;
 	if (cut) {
-		vec2 stone = look == ROSE_COURSES ? vec2(0.98, 0.42) : (look == CHURCH_COURSES ? vec2(1.70, 0.62) : (blocks ? vec2(1.10, 0.48) : vec2(40.0, look == SCHOOL_COURSES ? 0.46 : 0.36)));
+		vec2 stone = look == ROSE_COURSES ? vec2(0.98, 0.42) : (look == CHURCH_COURSES ? vec2(1.70, 0.62) : (look == BROWN_GRANITE ? vec2(1.40, 1.20) : blocks ? vec2(1.10, 0.48) : vec2(40.0, look == OLD_COURSES ? 0.36 : 0.46)));
 		vec2 q = m / stone;
 		q.x += 0.5 * mod(floor(q.y), 2.0);
 		vec2 edge = (0.5 - abs(fract(q) - 0.5)) * stone;
@@ -140,6 +143,16 @@ Joinery joinery(int look, vec2 q, float half_w, int house, float pixel) {
 		j.shine = mix(mix(0.09, 0.6, sash), 0.5, bar);
 		j.glow = vec3(1.0, 0.86, 0.64) * (1.0 - sash) * (1.0 - bar) * 0.30;
 		j.height = 0.010 * bar;
+		return j;
+	}
+	if (look == LEAF_SHOP) {
+		// One pane with a transom, tables and people behind it.
+		float frame = max(within(min(half_w - side, side), 0.035, pixel), within(abs(q.y - 1.95), 0.03, pixel));
+		float inside = 0.5 + 0.5 * noise(vec2(q.x * 2.2 + float(house), 1.0));
+		float tables = 1.0 - smoothstep(0.7, 1.0, q.y + 0.25 * noise(vec2(q.x * 5.0, 3.0)));
+		j.tone = mix(glass, vec3(0.05), frame);
+		j.shine = mix(0.07, 0.5, frame);
+		j.glow = vec3(1.0, 0.82, 0.55) * (1.0 - frame) * inside * mix(0.9, 0.35, tables);
 		return j;
 	}
 	if (look == LEAF_STAINED) {

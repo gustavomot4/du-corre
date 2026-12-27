@@ -9,7 +9,7 @@ use crate::avenue::{self, Median};
 use crate::buildings::{Buildings, NIGHT_STREETS};
 use crate::decks::Decks;
 use crate::geo::{P2, Rect, Region, add, dist, draw, inside, mul, right, sub, unit, yaw_of};
-use crate::ground::{KERB_M, Partition, is_green, is_paved_square, sidewalk_width};
+use crate::ground::{KERB_M, Partition, ROSE_GARDEN, is_green, is_paved_square, sidewalk_width};
 use crate::markings::{Plan, inside_junction};
 use crate::osm::Osm;
 use crate::paving::CycleLanes;
@@ -955,6 +955,8 @@ fn park_trees(osm: &Osm, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut 
     let dense =
         of(&|a| is_green(a) && (a.tags.is("natural", "wood") || a.tags.is("leisure", "park")));
     let squares = of(&is_paved_square);
+    // The roses keep the house in sight: few trees, and none by its walls.
+    let roses = of(&|a| a.id == ROSE_GARDEN);
     let graves = of(&|a| a.tags.is("landuse", "cemetery") || a.tags.is("amenity", "grave_yard"));
     let within = |p: P2, list: &[(Rect, &Vec<Vec<P2>>)]| {
         list.iter()
@@ -970,6 +972,12 @@ fn park_trees(osm: &Osm, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut 
             let grass = site.on_grass(q);
             let share = if grass && within(q, &bare) {
                 0.0
+            } else if within(q, &roses) {
+                if site.houses.blocked(q, 13.0) {
+                    0.0
+                } else {
+                    0.25
+                }
             } else if grass && within(q, &dense) {
                 0.85
             } else if grass {

@@ -40,6 +40,10 @@ pub enum Stone {
     ChurchCourses = 13,
     ChurchMoulding = 14,
     Gilded = 15,
+    /// The house of the sandwiches.
+    WhitePlaster = 16,
+    /// Polished slabs, beside the pyramid.
+    BrownGranite = 17,
 }
 
 /// `detail` of `Trim::Joinery`: what closes an opening. UV is metres from the middle
@@ -62,6 +66,8 @@ pub enum Leaf {
     Barred = 5,
     /// The coloured glass of a church.
     Stained = 6,
+    /// The clear one of a shop, lit all night.
+    Shop = 7,
 }
 
 /// `detail` of `Trim::Ornament`, carved in a panel. UV and width as in `Leaf`.

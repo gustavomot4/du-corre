@@ -72,9 +72,11 @@ pub enum Landmark {
     /// In `civic.rs`, with the church.
     School = 44,
     Pasteur = 45,
+    /// Behind the pyramid, as tall as it.
+    BrownSlab = 46,
 }
 
-const PLACES: [(i64, Landmark); 23] = [
+const PLACES: [(i64, Landmark); 24] = [
     (258_418_502, Landmark::Podium),
     (1_218_038_200, Landmark::Slab),
     (300_541_049, Landmark::Bank),
@@ -99,12 +101,12 @@ const PLACES: [(i64, Landmark); 23] = [
     (-18_874_084, Landmark::Annex),
     (265_727_475, Landmark::School),
     (304_688_167, Landmark::Pasteur),
+    (115_800_661, Landmark::BrownSlab),
 ];
 
 /// Outlines drawn twice, and pieces of what is modelled here.
-const REPEATED: [i64; 16] = [
+const REPEATED: [i64; 15] = [
     1_041_613_184,
-    115_800_661,
     407_381_494,
     407_381_509,
     // Towers, naves and domes of the centre.
@@ -160,10 +162,11 @@ impl Landmark {
             Self::Pyramid => Some(99.5),
             Self::OldMansion => Some(6.6),
             Self::RoseHouse => Some(9.0),
-            Self::Diner => Some(8.7),
+            Self::Diner => Some(8.72),
             Self::Church => Some(13.9),
             Self::School => Some(11.3),
             Self::Pasteur => Some(8.55),
+            Self::BrownSlab => Some(101.0),
             Self::PyramidFoot => Some(6.4),
             Self::Newsstand => Some(STAND_ROOF_M),
             Self::MetroStairs => Some(1.05),
@@ -217,6 +220,8 @@ impl Landmark {
                 | Self::Annex
                 | Self::Church
                 | Self::School
+                | Self::BrownSlab
+                | Self::Diner
                 | Self::Pasteur
                 | Self::OldMansion
                 | Self::RoseHouse
@@ -828,69 +833,6 @@ impl Model<'_> {
         }
     }
 
-    fn diner(&mut self, body: &Body) {
-        let light = self.trim(Trim::Moulding, 0);
-        let (x, z) = self.f.room(body);
-        let c = [(x[0] + x[1]) / 2.0, z[0] + 0.3];
-        let r = ((x[1] - x[0]) * 0.27).clamp(3.0, 4.4);
-        let n = if self.near { 12 } else { 6 };
-        let rim = |k: usize, r: f64| {
-            let (s, co) = (k as f64 * std::f64::consts::PI / n as f64).sin_cos();
-            [c[0] - r * co, c[1] - r * s]
-        };
-        // Half a circle of columns, and a balcony over them.
-        for k in 0..n {
-            let (a, b) = (rim(k, r), rim(k + 1, r));
-            let out = [a[0] - c[0], 0.0, a[1] - c[1]];
-            self.face(
-                Surface::Trim,
-                &[
-                    [a[0], 4.4, a[1]],
-                    [b[0], 4.4, b[1]],
-                    [b[0], 5.2, b[1]],
-                    [a[0], 5.2, a[1]],
-                ],
-                out,
-                light,
-            );
-            for (y, up) in [(4.4, -1.0), (5.2, 1.0)] {
-                self.face(
-                    Surface::Trim,
-                    &[[a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]]],
-                    [0.0, up, 0.0],
-                    light,
-                );
-            }
-            self.balustrade(rim(k, r - 0.15), rim(k + 1, r - 0.15), 5.2);
-        }
-        for k in 0..6 {
-            let turn = (f64::from(k) + 0.5) * std::f64::consts::PI / 6.0;
-            let (s, co) = turn.sin_cos();
-            let p = [c[0] - (r - 0.4) * co, c[1] - (r - 0.4) * s];
-            self.column(p, 0.25, [0.0, 4.4], light);
-        }
-        let board = [c[0] - 4.8, c[0] + 4.8];
-        let z = z[0] + 1.4;
-        let frame = self.trim(Trim::Metal, 0);
-        self.cuboid(
-            [board[0] - 0.1, board[1] + 0.1],
-            [10.9, 13.5],
-            [z, z + 0.35],
-            frame,
-        );
-        for x in [board[0] + 1.0, board[1] - 1.0] {
-            self.cuboid([x, x + 0.15], [8.7, 10.9], [z + 0.1, z + 0.25], frame);
-        }
-        // The first shop of the brand.
-        let y = [11.0, 13.4];
-        for ends in [
-            [[board[0], z - 0.03], [board[1], z - 0.03]],
-            [[board[1], z + 0.38], [board[0], z + 0.38]],
-        ] {
-            self.advert(ends, y, BRAND_DINER, false);
-        }
-    }
-
     fn podium(&mut self) {
         let [w, d] = self.f.size;
         // The dome over the ramps, between the avenue and the tower.
@@ -1354,10 +1296,11 @@ pub fn dress(
         Landmark::Broadcaster => m.broadcaster(body),
         Landmark::OldMansion => m.old_mansion(),
         Landmark::RoseHouse => m.rose_house(),
-        Landmark::Diner => m.diner(body),
+        Landmark::Diner => m.diner(),
         Landmark::Church => m.church(),
         Landmark::School => m.school(),
         Landmark::Pasteur => m.pasteur(),
+        Landmark::BrownSlab => m.brown_slab(),
         Landmark::Newsstand => m.newsstand(body, net),
         Landmark::MetroStairs => m.metro_stairs(),
         Landmark::MetroTotem => m.metro_totem(),
@@ -1381,7 +1324,6 @@ pub fn dress(
     let rows: &[(f64, f64, f64)] = match landmark {
         Landmark::Podium => &[(-1.1, 0.0, 0.5)],
         Landmark::Slab => &[(-0.6, 0.0, 0.25)],
-        Landmark::Diner => &[(-0.45, 0.0, 0.45), (-0.75, -0.45, 0.2)],
         Landmark::PinkTower => &[(-0.6, 0.2, 0.5)],
         Landmark::Station => &[(-0.5, 0.0, 0.6), (-0.95, -0.5, 0.25)],
         Landmark::WhiteTower | Landmark::FinnedTower => &[(-0.8, 0.3, 0.3)],
@@ -1405,15 +1347,6 @@ pub fn dress(
             let marquise = shelf(2.6, [body.street + 4.15, body.street + 4.45]);
             let color = m.trim(Trim::Canopy, 0);
             marquise.emit(m.block, Surface::Trim, faces, color);
-        }
-        if landmark == Landmark::Diner {
-            let rail = dressing::paint(landmark as u8, Trim::Metal, BALUSTERS, Kind::Landmark);
-            let v0 = body.top;
-            Shelf {
-                v0,
-                ..shelf(0.3, [v0, v0 + 0.9])
-            }
-            .emit(m.block, Surface::Bars, dressing::FRONT, rail);
         }
     }
 }

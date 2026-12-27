@@ -4,6 +4,10 @@
 
 ## Estado atual (2026-12-27)
 
+- **Claude · Prédios históricos da Paulista, 27/12.** Museu suspenso, torre preta, Casa das Rosas com o jardim, casarão Franco de Melo, escola Rodrigues Alves, Instituto Pasteur e igreja São Luís foram modelados peça por peça (D-137). As medidas, as fontes e o que ficou estimado estão em [mapa.md](../docs/mapa.md#prédios-históricos-da-paulista). Os números de `Landmark` desta frente vão de 40 em diante, e os de `Trim`, de 60 em diante. Relação do OpenStreetMap entra em `PLACES` com o número negativo.
+  - **Testes:** `verify` em 0, 106 testes do gerador e 28 dos 29 testes do Godot. O `garage.gd` falha em `brakes/hydraulic-handbrake` no Topázio, igual na `main` sem estas mudanças (nada da garagem foi tocado).
+  - **Falta:** Gazeta, Conjunto Nacional, Japan House, shopping e os museus de vidro. O tempo por quadro não foi medido, porque a nuvem não tem placa de vídeo.
+
 - **Codex · Iniciador local (D-135).** O atalho chama o [iniciador](../tools/launcher/README.md) que sincroniza só o clone privado e mantém duas instalações. A primeira montagem em `1179dc4` passou no teste de título e abriu a exportação sem janela, com 34 malhas, 11 carros jogáveis e a viatura. Quatro testes locais cobrem atualização, recusa de origem ou clone alterado, falha, nova tentativa, mapa e indisponibilidade da rede.
   - **Consulta e limite.** Revisão independente das dependências. Reuso dos geradores próprios em `art/cars/coachwork/build.cjs`, `tools/osm-import/src/main.rs` e `art/brand/gerar.py:fonte` (GPL-3.0-or-later, marca reservada), Godot 4.8 oficial MIT. As referências de exportação do catálogo tratam de CI. A instalação local é própria. O mapa refeito repetiu os 480 arquivos úteis da instalação anterior byte a byte. O verificador acusa um poste numa parede, 8 m de parede na pista e uma guia atravessada. Corrigir no importador em frente própria. Novos formatos e entradas precisam acompanhar a receita de montagem.
 
