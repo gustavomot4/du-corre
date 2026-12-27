@@ -1,12 +1,19 @@
 //! One 256 m square of the map: what to draw, what to hit and what to place.
 
-use crate::codec::{DecodeError, Reader, Writer};
+use crate::codec::{DecodeError, Reader, Writer, unpack};
 use crate::signals::Phase;
 
 pub const BLOCK_SIZE_M: f32 = 256.0;
 
 const MAGIC: &[u8; 4] = b"DCBK";
-const VERSION: u32 = 8;
+const VERSION: u32 = 9;
+/// Bytes before the part that is compressed: mark, version and place.
+const HEAD: usize = 16;
+/// Finest steps kept: positions of a millimetre and of the pictures on them a
+/// quarter of that, normals of a hundredth of a degree.
+const PER_METRE: f32 = 1024.0;
+const PER_UV: f32 = 4096.0;
+const PER_NORMAL: f32 = 16_384.0;
 
 /// Block (x, z) covers `[x, x + 1) × 256 m` east and `[z, z + 1) × 256 m` south.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -279,6 +286,11 @@ impl PropKind {
         matches!(self, Self::TrafficLight | Self::Column)
     }
 
+    /// What the game knows of the whole city from the start; see `Fixtures`.
+    pub fn is_fixture(self) -> bool {
+        self.is_light() || matches!(self, Self::BusStop | Self::BusTotem)
+    }
+
     /// What flies when a car hits it, and how heavy it is.
     pub fn loose(self) -> Option<Loose> {
         let (radius_m, height_m, mass_kg) = match self {
@@ -413,6 +425,41 @@ impl Prop {
         [steps.cast_unsigned(), NO_LABEL]
     }
 
+    pub(crate) fn encode_all(props: &[Self], out: &mut Writer) {
+        out.len(props.len());
+        for prop in props {
+            out.u8(prop.kind as u8);
+            for v in prop.position {
+                out.f32(v);
+            }
+            out.f32(prop.yaw);
+            out.f32(prop.scale);
+            for label in prop.labels {
+                out.u16(label);
+            }
+            Phase::encode(prop.phase.as_ref(), out);
+        }
+    }
+
+    pub(crate) fn decode_all(input: &mut Reader) -> Result<Vec<Self>, DecodeError> {
+        let mut props = Vec::new();
+        for _ in 0..input.len()? {
+            let kind = PropKind::ALL
+                .get(usize::from(input.u8()?))
+                .copied()
+                .ok_or(DecodeError::Invalid("prop kind"))?;
+            props.push(Self {
+                kind,
+                position: [input.f32()?, input.f32()?, input.f32()?],
+                yaw: input.f32()?,
+                scale: input.f32()?,
+                labels: [input.u16()?, input.u16()?],
+                phase: Phase::decode(input)?,
+            });
+        }
+        Ok(props)
+    }
+
     /// The labels as the four numbers of 0 to 1 a shader gets for each instance:
     /// low and high byte of the first, then of the second.
     pub fn for_plate(&self) -> [f32; 4] {
@@ -430,6 +477,24 @@ pub struct Block {
 }
 
 impl Block {
+    /// Moves everything to where the file will have it, for whoever checks a
+    /// block before writing it.
+    pub fn snap(&mut self) {
+        fn steps<const N: usize>(items: &mut [[f32; N]], per_unit: f32) {
+            for v in items.as_flattened_mut() {
+                *v = (*v * per_unit).round() / per_unit;
+            }
+        }
+        for mesh in &mut self.meshes {
+            steps(&mut mesh.positions, PER_METRE);
+            steps(&mut mesh.normals, PER_NORMAL);
+            steps(&mut mesh.uvs, PER_UV);
+        }
+        for collider in &mut self.colliders {
+            steps(&mut collider.positions, PER_METRE);
+        }
+    }
+
     pub fn encode(&self) -> Vec<u8> {
         let mut out = Writer::new(MAGIC, VERSION);
         out.i32(self.id.x);
@@ -437,33 +502,20 @@ impl Block {
         out.len(self.meshes.len());
         for mesh in &self.meshes {
             out.u8(mesh.surface as u8);
-            out.floats(&mesh.positions);
-            out.floats(&mesh.normals);
-            out.floats(&mesh.uvs);
-            out.len(mesh.colors.len());
-            out.0.extend_from_slice(mesh.colors.as_flattened());
-            out.indices(&mesh.indices);
+            out.vertices(&mesh.positions, PER_METRE);
+            out.vertices(&mesh.normals, PER_NORMAL);
+            out.vertices(&mesh.uvs, PER_UV);
+            out.colors(&mesh.colors);
+            out.triangles(&mesh.indices);
         }
         out.len(self.colliders.len());
         for collider in &self.colliders {
             out.u8(collider.surface as u8);
-            out.floats(&collider.positions);
-            out.indices(&collider.indices);
+            out.vertices(&collider.positions, PER_METRE);
+            out.triangles(&collider.indices);
         }
-        out.len(self.props.len());
-        for prop in &self.props {
-            out.u8(prop.kind as u8);
-            for v in prop.position {
-                out.f32(v);
-            }
-            out.f32(prop.yaw);
-            out.f32(prop.scale);
-            for label in prop.labels {
-                out.u16(label);
-            }
-            Phase::encode(prop.phase.as_ref(), &mut out);
-        }
-        out.0
+        Prop::encode_all(&self.props, &mut out);
+        out.packed(HEAD)
     }
 
     pub fn decode(bytes: &[u8]) -> Result<Self, DecodeError> {
@@ -472,19 +524,20 @@ impl Block {
             x: input.i32()?,
             z: input.i32()?,
         };
+        let body = unpack(input.rest())?;
+        let mut input = Reader::raw(&body);
         let mut meshes = Vec::new();
         for _ in 0..input.len()? {
             let surface = Surface::from_u8(input.u8()?)?;
-            let positions = input.floats::<3>()?;
-            let normals = input.floats::<3>()?;
-            let uvs = input.floats::<2>()?;
-            let count = input.len()?;
-            let colors: Vec<[u8; 4]> = input.take(count * 4)?.as_chunks::<4>().0.to_vec();
+            let positions = input.vertices::<3>(PER_METRE)?;
+            let normals = input.vertices::<3>(PER_NORMAL)?;
+            let uvs = input.vertices::<2>(PER_UV)?;
+            let colors = input.colors()?;
             let n = positions.len();
             if normals.len() != n || uvs.len() != n || colors.len() != n {
                 return Err(DecodeError::Invalid("vertex count"));
             }
-            let indices = input.indices(n)?;
+            let indices = input.triangles(n)?;
             meshes.push(Mesh {
                 surface,
                 positions,
@@ -497,29 +550,15 @@ impl Block {
         let mut colliders = Vec::new();
         for _ in 0..input.len()? {
             let surface = Surface::from_u8(input.u8()?)?;
-            let positions = input.floats::<3>()?;
-            let indices = input.indices(positions.len())?;
+            let positions = input.vertices::<3>(PER_METRE)?;
+            let indices = input.triangles(positions.len())?;
             colliders.push(Collider {
                 surface,
                 positions,
                 indices,
             });
         }
-        let mut props = Vec::new();
-        for _ in 0..input.len()? {
-            let kind = PropKind::ALL
-                .get(usize::from(input.u8()?))
-                .copied()
-                .ok_or(DecodeError::Invalid("prop kind"))?;
-            props.push(Prop {
-                kind,
-                position: [input.f32()?, input.f32()?, input.f32()?],
-                yaw: input.f32()?,
-                scale: input.f32()?,
-                labels: [input.u16()?, input.u16()?],
-                phase: Phase::decode(&mut input)?,
-            });
-        }
+        let props = Prop::decode_all(&mut input)?;
         Ok(Self {
             id,
             meshes,
@@ -584,6 +623,18 @@ mod tests {
     #[test]
     fn survives_a_round_trip() {
         assert_eq!(Block::decode(&sample().encode()), Ok(sample()));
+    }
+
+    #[test]
+    fn a_snapped_block_is_the_one_in_the_file() {
+        let mut block = sample();
+        block.meshes[0].positions[1] = [0.123_456, 9.876_543, -3.3];
+        block.meshes[0].normals[0] = [0.577_35, 0.577_35, 0.577_35];
+        block.colliders[0].positions[2] = [255.999_9, 1.0 / 3.0, 0.1];
+        let file = Block::decode(&block.encode());
+        assert_ne!(file, Ok(block.clone()));
+        block.snap();
+        assert_eq!(file, Ok(block));
     }
 
     #[test]

@@ -50,9 +50,12 @@ A consulta acima foi reconstruída a partir do conteúdo do extrato em uso e ain
 | `walks.bin` | linhas por onde as pessoas andam, nas calçadas e nos parques, e as travessias |
 | `names.bin` | o que está escrito nas placas de rua |
 | `places.toml` | o que o mapa grande mostra: bairros, lugares conhecidos, metrô, parques e os contornos de verde, água e prédios famosos |
+| `fixtures.bin` | postes de luz, semáforos e pontos de ônibus da área inteira, o que o jogo precisa saber de longe antes de o carro chegar |
 | `life.bin` | quem fica parado e fazendo o quê, bicicletas, postos da polícia, carros do encontro e fontes de som |
 | `blocks/<x>_<z>.dcb` | bloco completo: malhas, colisores e objetos |
 | `far/<x>_<z>.dcb` | bloco distante: chão e prédios simplificados, sem colisor, com os postes e semáforos do completo |
+
+Os blocos são comprimidos: posições em passos de 1/1024 m, UV em 1/4096 e normais em 1/16384, cada coordenada guardada como a diferença para a anterior e o resultado em zlib. O mapa de hoje caiu de 892 para 144 MB assim (D-141). `Block::snap` leva um bloco da memória para as posições que o arquivo vai ter, e o `tidy` confere depois disso.
 
 Eixos do Godot: X para leste, Y para cima, Z para sul, em metros. As posições de um bloco contam a partir do canto dele.
 
@@ -92,7 +95,7 @@ A posição é a base do objeto. Com `yaw` 0, a frente é −Z.
 - **Mesa de bar**: só nas ruas da noite, com três bancos e garrafa.
 - **Neon**: não tem forma. É a luz que a frente de bar joga na calçada, e `scale` guarda a cor.
 
-Quem segura o carro e quem voa está em `PropKind::posts` e `PropKind::loose`, na `dc-world`. O que quebra e voa em velocidade está em `PropKind::breaks`. O formato do bloco está na versão 8, o de pedestres na 3 e o de quem fica na rua na 3: um mapa de versão anterior precisa ser gerado de novo.
+Quem segura o carro e quem voa está em `PropKind::posts` e `PropKind::loose`, na `dc-world`. O que quebra e voa em velocidade está em `PropKind::breaks`. O formato do bloco está na versão 9, o de pedestres na 3 e o de quem fica na rua na 3: um mapa de versão anterior precisa ser gerado de novo.
 
 ### Prédios famosos, bancas, metrô e a noite
 

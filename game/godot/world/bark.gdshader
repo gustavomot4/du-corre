@@ -2,8 +2,7 @@
 // afar by the lamp map like the leaves.
 shader_type spatial;
 
-uniform sampler2D lamp_map : filter_linear, repeat_disable, hint_default_black;
-uniform vec4 lamp_area = vec4(0.0, 0.0, 1.0, 1.0);
+#include "res://world/lamp_map.gdshaderinc"
 uniform vec3 led_color : source_color = vec3(0.86, 0.93, 1.0);
 uniform vec3 sodium_color : source_color = vec3(1.0, 0.69, 0.35);
 uniform float lamp_power = 0.0;
@@ -16,7 +15,7 @@ varying flat vec3 lamps;
 void vertex() {
 	local = VERTEX;
 	vec2 root = MODEL_MATRIX[3].xz;
-	vec2 light = textureLod(lamp_map, (root - lamp_area.xy) / lamp_area.zw, 0.0).rg;
+	vec2 light = lamp_light(root);
 	lamps = (led_color * light.r + sodium_color * light.g) * lamp_power;
 }
 

@@ -8,7 +8,9 @@
 mod ahead;
 pub mod block;
 mod bustle;
+pub mod city;
 mod codec;
+pub mod fixtures;
 mod labels;
 pub mod lamps;
 pub mod life;
@@ -32,17 +34,19 @@ pub use block::{
     PropKind, Surface,
 };
 pub use bustle::Bustle;
+pub use city::{Areas, CITY_FILE, City, Shelves};
 pub use codec::DecodeError;
+pub use fixtures::Fixtures;
 pub use labels::StreetLabel;
 pub use lamps::LampMap;
 pub use life::{Company, Gathering, Halt, LifeMap, Ride, Source, Spot, Tune, When};
-pub use loader::{LoadError, Loaded, Loader, read_lamps};
+pub use loader::{LoadError, Loaded, Loader};
 pub use manifest::{Kerbs, Manifest, ManifestError, Spawn};
 pub use names::{Face, NamePlates, NameTable};
 pub use places::{Outline, OutlineKind, Place, PlaceKind, PlaceMap};
 pub use priority::{Right, RightOfWay};
 pub use reach::{Drive, Reach, Stop};
-pub use ring::{Detail, Ring, Step};
+pub use ring::{Detail, Ring, Step, Watcher};
 pub use roads::Roads;
 pub use shops::{Brand, Market, Room, Shops, ShopsError, Tone, Trade};
 pub use signals::{Phase, Signal, Timing};

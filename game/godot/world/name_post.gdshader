@@ -13,9 +13,9 @@ uniform float wetness = 0.0;
 uniform float night = 0.0;
 
 const vec2 CELL = vec2(256.0, 96.0);
-const int COLUMNS = 16;
-const int NAME_BITS = 11;
-const int NO_NAME = 2047;
+const int COLUMNS = 32;
+const int NAME_BITS = 12;
+const int NO_NAME = 4095;
 /// Below this belongs to the lower plate, m.
 const float SPLIT_Y = 2.46;
 const vec2 PLATE_M = vec2(1.2, 0.45);
@@ -33,7 +33,7 @@ void vertex() {
 	name = (low ? labels.y : labels.x) & NO_NAME;
 	if (low) {
 		int turn = (labels.x >> NAME_BITS) | ((labels.y >> NAME_BITS) << (16 - NAME_BITS));
-		float angle = float(turn) / 1024.0 * PI;
+		float angle = float(turn) / 256.0 * PI;
 		float s = sin(angle);
 		float c = cos(angle);
 		VERTEX.xz = vec2(c * VERTEX.x + s * VERTEX.z, c * VERTEX.z - s * VERTEX.x);

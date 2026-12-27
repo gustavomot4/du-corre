@@ -6,32 +6,24 @@ use std::path::Path;
 use std::time::Instant;
 
 use dc_traffic::{Body, Doing, KINDS, Light, Settings, Traffic};
-use dc_world::{Block, Manifest, StreetGraph};
+use dc_world::City;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
     let folder = args.next().ok_or("map folder?")?;
     let seconds: f32 = args.next().map_or(Ok(180.0), |s| s.parse())?;
-    let folder = Path::new(&folder);
-    let manifest = Manifest::from_toml(&std::fs::read_to_string(folder.join("world.toml"))?)?;
-    let graph = StreetGraph::decode(&std::fs::read(folder.join("streets.bin"))?)
-        .map_err(|e| e.to_string())?;
     let start = Instant::now();
-    let mut lights = Vec::new();
-    for id in manifest.block_ids() {
-        let Ok(bytes) = std::fs::read(folder.join("blocks").join(id.name() + ".dcb")) else {
-            continue;
-        };
-        let block = Block::decode(&bytes).map_err(|e| e.to_string())?;
-        lights.extend(Light::of_block(&block));
-    }
+    let city = City::open(Path::new(&folder))?;
+    let graph = city.streets()?;
+    let fixtures = city.fixtures()?;
+    let lights: Vec<Light> = fixtures.blocks.iter().flat_map(Light::of_block).collect();
     println!("{} lights in {:?}", lights.len(), start.elapsed());
     let start = Instant::now();
     let mut traffic = Traffic::new(&graph, &lights, Settings::default());
     let stops: usize = traffic.net().lanes.iter().map(|l| l.stops.len()).sum();
     let lanes = traffic.net().lanes.len();
     println!("{lanes} lanes, {stops} stop lines in {:?}", start.elapsed());
-    for spawn in &manifest.spawns {
+    for spawn in &city.manifest.spawns {
         let player = Body {
             at: [spawn.position[0], spawn.position[1], spawn.position[2]],
             heading: [-spawn.yaw.sin(), -spawn.yaw.cos()],

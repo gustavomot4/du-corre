@@ -51,10 +51,18 @@ impl BlockId {
     }
 }
 
+/// Somebody the map is loaded around, (x, z) in metres.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Watcher {
+    pub here: (f32, f32),
+    /// Where they will be in a moment. It only changes the order, so that the road
+    /// ahead comes first.
+    pub ahead: (f32, f32),
+}
+
 impl Ring {
-    /// Compares what is held (loaded or on its way) with what the player needs
-    /// at (`x_m`, `z_m`). `ahead` is where the player will be in a moment: it
-    /// only changes the order, so the road ahead comes first.
+    /// Compares what is held (loaded or on its way) with what the players need.
+    /// With several of them a block stays as long as any one is near.
     ///
     /// The simplified version stays while the full one is up: it is small, and
     /// it has to be there again the moment the full one goes.
@@ -62,19 +70,22 @@ impl Ring {
         &self,
         blocks: &[BlockId],
         held: &BTreeMap<BlockId, Vec<Detail>>,
-        (x_m, z_m): (f32, f32),
-        ahead: (f32, f32),
+        watchers: &[Watcher],
     ) -> Vec<Step> {
         let mut loads = Vec::new();
         let mut drops = Vec::new();
         for &id in blocks {
-            let distance = id.distance(x_m, z_m);
+            let away = |of: fn(&Watcher) -> (f32, f32)| {
+                let each = watchers.iter().map(of).map(|(x, z)| id.distance(x, z));
+                each.fold(f32::INFINITY, f32::min)
+            };
+            let distance = away(|w| w.here);
             for (detail, reach) in [(Detail::Full, self.full_m), (Detail::Far, self.far_m)] {
                 let has = held.get(&id).is_some_and(|d| d.contains(&detail));
                 if !has && distance <= reach {
                     // Something to drive on beats something to look at.
                     let rank = u8::from(detail == Detail::Far);
-                    let urgency = distance.min(id.distance(ahead.0, ahead.1));
+                    let urgency = distance.min(away(|w| w.ahead));
                     loads.push((rank, urgency, distance, Step::Load(id, detail)));
                 } else if has && distance > reach + self.slack_m {
                     drops.push(Step::Drop(id, detail));
@@ -99,6 +110,10 @@ mod tests {
         (-half..half)
             .flat_map(|x| (-half..half).map(move |z| BlockId { x, z }))
             .collect()
+    }
+
+    fn one(here: (f32, f32), ahead: (f32, f32)) -> [Watcher; 1] {
+        [Watcher { here, ahead }]
     }
 
     /// Applies a plan as if every load finished at once.
@@ -130,7 +145,11 @@ mod tests {
 
     #[test]
     fn the_block_under_the_player_comes_first_and_in_full() {
-        let plan = Ring::default().plan(&grid(6), &BTreeMap::new(), (300.0, 300.0), (300.0, 200.0));
+        let plan = Ring::default().plan(
+            &grid(6),
+            &BTreeMap::new(),
+            &one((300.0, 300.0), (300.0, 200.0)),
+        );
         assert_eq!(
             plan.first(),
             Some(&Step::Load(BlockId { x: 1, z: 1 }, Detail::Full))
@@ -150,11 +169,11 @@ mod tests {
         let blocks = grid(8);
         let mut held = BTreeMap::new();
         for x in [250.0, 262.0] {
-            let plan = ring.plan(&blocks, &held, (x, 100.0), (x, 100.0));
+            let plan = ring.plan(&blocks, &held, &one((x, 100.0), (x, 100.0)));
             apply(&mut held, &plan);
         }
         for x in [250.0, 262.0, 249.0, 263.0] {
-            let plan = ring.plan(&blocks, &held, (x, 100.0), (x, 100.0));
+            let plan = ring.plan(&blocks, &held, &one((x, 100.0), (x, 100.0)));
             assert_eq!(plan, Vec::new(), "at {x}");
         }
     }
@@ -166,11 +185,31 @@ mod tests {
         let mut held = BTreeMap::new();
         for step in 0..400 {
             let at = (-2_000.0 + step as f32 * 10.0, 120.0);
-            let plan = ring.plan(&blocks, &held, at, (at.0 + 100.0, at.1));
+            let plan = ring.plan(&blocks, &held, &one(at, (at.0 + 100.0, at.1)));
             apply(&mut held, &plan);
             let full = full(&held);
             assert!(full.contains(&BlockId::containing(at.0, at.1)));
             assert!(full.len() <= 20, "{}", full.len());
         }
+    }
+
+    #[test]
+    fn players_far_apart_each_have_their_streets() {
+        let ring = Ring::default();
+        let blocks = grid(40);
+        let mut held = BTreeMap::new();
+        let homes = [(-8_000.0, 0.0), (100.0, 100.0), (7_000.0, -9_000.0)];
+        let players = homes.map(|here| Watcher { here, ahead: here });
+        let plan = ring.plan(&blocks, &held, &players);
+        apply(&mut held, &plan);
+        for (x, z) in homes {
+            assert!(full(&held).contains(&BlockId::containing(x, z)), "{x} {z}");
+        }
+        // One of them leaves the game: only those streets go.
+        let plan = ring.plan(&blocks, &held, &players[..2]);
+        apply(&mut held, &plan);
+        let left = full(&held);
+        assert!(left.contains(&BlockId::containing(-8_000.0, 0.0)));
+        assert!(!left.contains(&BlockId::containing(7_000.0, -9_000.0)));
     }
 }

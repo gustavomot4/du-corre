@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use dc_world::{
-    Block, BlockId, Kerbs, LifeMap, Manifest, NameTable, PlaceMap, PropKind, Shops, StreetGraph,
-    Surface, WalkMap,
+    Block, BlockId, Fixtures, Kerbs, LifeMap, Manifest, NameTable, PlaceMap, PropKind, Shops,
+    StreetGraph, Surface, WalkMap,
 };
 use rayon::prelude::*;
 
@@ -375,7 +375,10 @@ fn assemble(
             if let Some(station) = station {
                 station.emit(&terrain, false, &mut distant);
             }
-            (full.finish(), distant.finish())
+            let (mut full, mut distant) = (full.finish(), distant.finish());
+            full.snap();
+            distant.snap();
+            (full, distant)
         })
         .collect();
     let (mut full, mut far): (Vec<_>, Vec<_>) = made.into_iter().unzip();
@@ -492,6 +495,10 @@ pub fn files(world: &World) -> Result<Vec<(String, Vec<u8>)>> {
         ("walks.bin".to_owned(), world.walks.encode()),
         ("life.bin".to_owned(), world.life.encode()),
         ("names.bin".to_owned(), world.names.encode()),
+        (
+            "fixtures.bin".to_owned(),
+            Fixtures::of(&world.full).encode(),
+        ),
         (
             "places.toml".to_owned(),
             world

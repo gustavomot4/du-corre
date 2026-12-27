@@ -509,7 +509,7 @@ fn props(blocks: &[Block], probe: &Probe, report: &mut Report) {
                 continue;
             }
             c.on_road += usize::from(!closes && road(p, y));
-            c.floating += usize::from(match prop.kind {
+            let floating = match prop.kind {
                 // Hangs well above whoever walks below.
                 // Over the door of its bar, at the height of the sign.
                 PropKind::Neon => {
@@ -518,7 +518,17 @@ fn props(blocks: &[Block], probe: &Probe, report: &mut Report) {
                 }
                 PropKind::Downlight => probe.floors(p).iter().any(|f| f.0 > y - 3.0 && f.0 < y),
                 _ => probe.floor(p, y).is_none_or(|f| (f.0 - y).abs() > 0.03),
-            });
+            };
+            c.floating += usize::from(floating);
+            if floating {
+                println!(
+                    "     {:?} off the ground at ({:.1}, {:.1}): {y:.2} over {:?}",
+                    prop.kind,
+                    p[0],
+                    p[1],
+                    probe.floors(p)
+                );
+            }
             let ahead = crate::geo::add(p, crate::geo::mul(crate::props::facing(prop.yaw), 1.5));
             match prop.kind {
                 PropKind::Tree | PropKind::Grove => {

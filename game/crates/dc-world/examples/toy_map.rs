@@ -8,10 +8,10 @@ use std::error::Error;
 use std::path::PathBuf;
 
 use dc_world::{
-    BLANK, BLOCK_SIZE_M, Block, BlockId, Collider, Crossing, Face, Kerbs, LifeMap, Manifest, Mesh,
-    NamePlates, NameTable, Outline, OutlineKind, Phase, Place, PlaceKind, PlaceMap, Prop, PropKind,
-    Source, Spawn, Spot, Street, StreetClass, StreetGraph, Surface, Timing, Tune, Walk, WalkMap,
-    When,
+    BLANK, BLOCK_SIZE_M, Block, BlockId, Collider, Crossing, Face, Fixtures, Kerbs, LifeMap,
+    Manifest, Mesh, NamePlates, NameTable, Outline, OutlineKind, Phase, Place, PlaceKind, PlaceMap,
+    Prop, PropKind, Source, Spawn, Spot, Street, StreetClass, StreetGraph, Surface, Timing, Tune,
+    Walk, WalkMap, When,
 };
 
 const HALF_BLOCKS: i32 = 4;
@@ -411,6 +411,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             std::fs::write(file, block(*id, far).encode())?;
         }
     }
+    let whole: Vec<Block> = ids.iter().map(|id| block(*id, false)).collect();
+    std::fs::write(folder.join("fixtures.bin"), Fixtures::of(&whole).encode())?;
     std::fs::write(folder.join("streets.bin"), streets().encode())?;
     std::fs::write(folder.join("walks.bin"), walks().encode())?;
     std::fs::write(folder.join("life.bin"), life().encode())?;

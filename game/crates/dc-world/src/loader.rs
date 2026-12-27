@@ -1,14 +1,14 @@
 //! Reads blocks on worker threads, so that the game never waits for a disk.
 
 use std::collections::{HashMap, VecDeque};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 
 use crate::block::{Block, BlockId, Collider, Mesh};
+use crate::city::Shelves;
 use crate::codec::DecodeError;
-use crate::lamps::LampMap;
 use crate::ring::Detail;
 
 /// Triangles in one piece to hit and in one to draw. The engine takes a piece
@@ -57,15 +57,15 @@ impl Shared {
 /// Dropping it waits for the workers, which matters when they live in a
 /// library that is about to be unloaded.
 pub struct Loader {
-    folder: PathBuf,
+    shelves: Arc<Shelves>,
     shared: Arc<Shared>,
     done: Receiver<Loaded>,
     workers: Vec<JoinHandle<()>>,
 }
 
 impl Loader {
-    /// `folder` is the one with `blocks/` and `far/`.
-    pub fn new(folder: &Path, threads: usize) -> Self {
+    pub fn new(shelves: Shelves, threads: usize) -> Self {
+        let shelves = Arc::new(shelves);
         let shared = Arc::new(Shared {
             queue: Mutex::default(),
             ready: Condvar::new(),
@@ -74,13 +74,13 @@ impl Loader {
         let workers = (0..threads.max(1))
             .map(|_| {
                 let shared = Arc::clone(&shared);
-                let folder = folder.to_owned();
+                let shelves = Arc::clone(&shelves);
                 let send = send.clone();
-                std::thread::spawn(move || work(&shared, &folder, &send))
+                std::thread::spawn(move || work(&shared, &shelves, &send))
             })
             .collect();
         Self {
-            folder: folder.to_owned(),
+            shelves,
             shared,
             done,
             workers,
@@ -108,7 +108,7 @@ impl Loader {
 
     /// Loads one block right here, for a spawn or a teleport.
     pub fn load_now(&self, id: BlockId, detail: Detail) -> Result<Block, LoadError> {
-        read(&self.folder, id, detail)
+        read(&self.shelves, id, detail)
     }
 }
 
@@ -125,7 +125,7 @@ impl Drop for Loader {
     }
 }
 
-fn work(shared: &Shared, folder: &Path, send: &Sender<Loaded>) {
+fn work(shared: &Shared, shelves: &Shelves, send: &Sender<Loaded>) {
     loop {
         let mut queue = shared.lock();
         let (id, detail) = loop {
@@ -141,37 +141,17 @@ fn work(shared: &Shared, folder: &Path, send: &Sender<Loaded>) {
                 .unwrap_or_else(PoisonError::into_inner);
         };
         drop(queue);
-        if send.send((id, detail, read(folder, id, detail))).is_err() {
+        if send.send((id, detail, read(shelves, id, detail))).is_err() {
             return;
         }
     }
 }
 
-/// The light of every lamp in these blocks, on one map. It opens the simplified
-/// ones, which carry the same lamps in a twentieth of the bytes; one that cannot
-/// be read stays dark, and says why when its turn to be loaded comes.
-pub fn read_lamps(folder: &Path, blocks: &[BlockId]) -> LampMap {
-    let mut map = LampMap::new(blocks);
-    for id in blocks {
-        if let Ok(block) = open(folder, *id, Detail::Far) {
-            map.add(&block);
-        }
-    }
-    map
-}
-
-fn open(folder: &Path, id: BlockId, detail: Detail) -> Result<Block, LoadError> {
-    let kind = match detail {
-        Detail::Full => "blocks",
-        Detail::Far => "far",
-    };
-    let path = folder.join(kind).join(format!("{}.dcb", id.name()));
+fn read(shelves: &Shelves, id: BlockId, detail: Detail) -> Result<Block, LoadError> {
+    let path = shelves.path(id, detail);
     let bytes = std::fs::read(&path).map_err(|e| LoadError::Io(path.clone(), e))?;
-    Block::decode(&bytes).map_err(|e| LoadError::Decode(path, e))
-}
-
-fn read(folder: &Path, id: BlockId, detail: Detail) -> Result<Block, LoadError> {
-    let mut block = open(folder, id, detail)?;
+    let mut block = Block::decode(&bytes).map_err(|e| LoadError::Decode(path, e))?;
+    shelves.relabel(&mut block);
     block.colliders = block
         .colliders
         .iter()
@@ -280,47 +260,11 @@ fn cluster(positions: &[[f32; 3]], indices: &[u32], limit: usize) -> Vec<Vec<Tri
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
     use std::time::{Duration, Instant};
 
     use super::*;
-    use crate::block::{Prop, PropKind, Surface};
-
-    #[test]
-    fn the_lamps_of_every_block_are_on_one_map() {
-        let folder = std::env::temp_dir().join(format!("dc-lamps-{}", std::process::id()));
-        let far = folder.join("far");
-        assert!(std::fs::create_dir_all(&far).is_ok());
-        let ids = [
-            BlockId { x: 0, z: 0 },
-            BlockId { x: 1, z: 0 },
-            BlockId { x: 2, z: 0 },
-        ];
-        // The last one has no file.
-        for id in &ids[..2] {
-            let block = Block {
-                id: *id,
-                meshes: Vec::new(),
-                colliders: Vec::new(),
-                props: vec![Prop {
-                    kind: PropKind::StreetLight,
-                    position: [100.0, 0.0, 100.0],
-                    yaw: 0.0,
-                    scale: 1.0,
-                    labels: crate::block::BLANK,
-                    phase: None,
-                }],
-            };
-            let path = far.join(format!("{}.dcb", id.name()));
-            assert!(std::fs::write(path, block.encode()).is_ok());
-        }
-        let map = read_lamps(&folder, &ids);
-        assert!(std::fs::remove_dir_all(&folder).is_ok());
-        let lit = |x: usize| {
-            let at = (98 * map.width + x) * 2;
-            map.pixels[at] > 0 || map.pixels[at + 1] > 0
-        };
-        assert_eq!([100, 356, 612].map(lit), [true, true, false]);
-    }
+    use crate::block::Surface;
 
     /// A flat square of `side` × `side` cells of 1 m.
     fn floor(side: u32) -> Collider {
@@ -402,7 +346,7 @@ mod tests {
             .and_then(|()| std::fs::write(folder.join("blocks/2_-1.dcb"), block.encode()));
         assert!(written.is_ok(), "{written:?}");
 
-        let loader = Loader::new(&folder, 2);
+        let loader = Loader::new(Shelves::single(&folder), 2);
         loader.want([(id, Detail::Full), (id, Detail::Far)]);
         let start = Instant::now();
         let (mut found, mut missing) = (None, 0);
@@ -426,7 +370,7 @@ mod tests {
 
     #[test]
     fn a_new_list_replaces_what_was_waiting() {
-        let loader = Loader::new(Path::new("nowhere"), 1);
+        let loader = Loader::new(Shelves::single(Path::new("nowhere")), 1);
         let many: Vec<_> = (0..200)
             .map(|x| (BlockId { x, z: 0 }, Detail::Far))
             .collect();

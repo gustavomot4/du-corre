@@ -12,8 +12,8 @@ uniform float wetness = 0.0;
 uniform float night = 0.0;
 
 const vec2 CELL = vec2(256.0, 96.0);
-const int COLUMNS = 16;
-const int NO_NAME = 2047;
+const int COLUMNS = 32;
+const int NO_NAME = 4095;
 /// Of the height of a cell, the band in the middle that shows.
 const float BAND = 0.46;
 const vec3 BLACK = vec3(0.012, 0.0125, 0.0135);

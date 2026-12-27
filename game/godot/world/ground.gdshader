@@ -31,9 +31,7 @@ uniform float rough = 0.88;
 uniform float wetness = 0.0;
 /// 1 when the screen itself is mirrored: standing water can be as smooth as it is.
 uniform float mirrors = 0.0;
-uniform sampler2D lamp_map : filter_linear, repeat_disable, hint_default_black;
-/// World x and z of the lamp map's corner, and its size in metres.
-uniform vec4 lamp_area = vec4(0.0, 0.0, 1.0, 1.0);
+#include "res://world/lamp_map.gdshaderinc"
 uniform vec3 led_color : source_color = vec3(0.86, 0.93, 1.0);
 uniform vec3 sodium_color : source_color = vec3(1.0, 0.69, 0.35);
 uniform float lamp_power = 0.0;
@@ -724,7 +722,7 @@ void fragment() {
 		glow = mirrored * film * film * mix(0.30, 0.72, puddle);
 	}
 	if (lamp_power > 0.0) {
-		vec2 light = texture(lamp_map, (at.xz - lamp_area.xy) / lamp_area.zw).rg;
+		vec2 light = lamp_light(at.xz);
 		glow += color * (led_color * light.r + sodium_color * light.g) * lamp_power * smoothstep(lamp_fade.x, lamp_fade.y, range);
 	}
 	if (beam_at.w > 0.0) {

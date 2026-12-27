@@ -1,5 +1,5 @@
 //! What is written on the signs of the streets: the names on the plates at the
-//! corners, one table for the whole map, and the faces of the traffic signs.
+//! corners, one table for each area and one for all, and the faces of the traffic signs.
 
 use std::f32::consts::PI;
 
@@ -9,7 +9,7 @@ use crate::codec::{DecodeError, Reader, Writer};
 const MAGIC: &[u8; 4] = b"DCNM";
 const VERSION: u32 = 1;
 /// A plate keeps its name in this many bits; the last number means none.
-const NAME_BITS: u32 = 11;
+const NAME_BITS: u32 = 12;
 pub const MOST_NAMES: usize = (1 << NAME_BITS) - 1;
 /// The rest of the two labels holds the turn between the plates.
 const TURN_BITS: u32 = 16 - NAME_BITS;
@@ -180,7 +180,7 @@ mod tests {
             };
             let back = NamePlates::from_labels(plates.labels());
             assert_eq!(back.names, plates.names);
-            assert!((back.turn - plates.turn).abs() < 0.002, "{back:?}");
+            assert!((back.turn - plates.turn).abs() < 0.007, "{back:?}");
         }
         assert_eq!(NamePlates::from_labels(BLANK).names, [MOST_NAMES as u16; 2]);
     }

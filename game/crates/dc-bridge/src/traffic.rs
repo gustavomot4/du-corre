@@ -15,7 +15,7 @@ use dc_traffic::{
     Settings, Spots, Traffic, Verdict, Wreck, parked_share,
 };
 use dc_world::signals::small_hours;
-use dc_world::{Block, Kerbs, LifeMap, Manifest, Source, Spot, StreetGraph, WalkMap};
+use dc_world::{City, Kerbs, Source, Spot};
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::node::PhysicsInterpolationMode;
 use godot::classes::rigid_body_3d::FreezeMode;
@@ -341,7 +341,7 @@ impl DcTraffic {
             ..CrowdSettings::default()
         };
         let (send, receive) = channel();
-        // Every block is read for its traffic lights, which takes a while.
+        // Finding out who goes where after whom takes a while.
         let reader = std::thread::spawn(move || {
             let _ = send.send(read_streets(&folder, settings, crowd));
         });
@@ -1379,24 +1379,17 @@ fn read_streets(
     settings: Settings,
     crowd: CrowdSettings,
 ) -> Result<Streets, String> {
-    let read = |name: &str| std::fs::read(folder.join(name)).map_err(|e| format!("{name}: {e}"));
-    let text = String::from_utf8(read("world.toml")?).map_err(|e| e.to_string())?;
-    let manifest = Manifest::from_toml(&text).map_err(|e| e.to_string())?;
-    let graph = StreetGraph::decode(&read("streets.bin")?).map_err(|e| e.to_string())?;
+    let city = City::open(folder)?;
+    let graph = city.streets()?;
     let mut lights = Vec::new();
     let mut places = Places::default();
-    for id in manifest.block_ids() {
-        // A block can be missing; its streets simply have no lights.
-        if let Ok(bytes) = read(&format!("blocks/{}.dcb", id.name())) {
-            let block = Block::decode(&bytes).map_err(|e| format!("{}: {e}", id.name()))?;
-            lights.extend(Light::of_block(&block));
-            places.add_block(&block);
-        }
+    for block in &city.fixtures()?.blocks {
+        lights.extend(Light::of_block(block));
+        places.add_block(block);
     }
     // Without it there are only cars.
-    let walks = read("walks.bin").unwrap_or_default();
-    let walks = WalkMap::decode(&walks).unwrap_or_default();
-    let life = LifeMap::decode(&read("life.bin").unwrap_or_default()).unwrap_or_default();
+    let walks = city.walks().unwrap_or_default();
+    let life = city.life().unwrap_or_default();
     places.lively.clone_from(&walks.lively);
     places.rides = life.rides.iter().map(|r| r.points.clone()).collect();
     let traffic = Traffic::new(&graph, &lights, settings).with_places(&places);
@@ -1407,7 +1400,7 @@ fn read_streets(
     Ok(Streets {
         traffic,
         spots,
-        kerbs: manifest.kerbs,
+        kerbs: city.manifest.kerbs,
         afoot: Some((
             People::new(&walks, crowd).with_life(&life),
             Riders::new(&life, crowd.seed),

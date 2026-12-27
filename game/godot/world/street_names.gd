@@ -7,9 +7,9 @@ signal drawn(texture: Texture2D)
 
 const Vao := preload("res://shared/ui/vao.gd")
 const CELL := Vector2(256, 96)
-const COLUMNS := 16
-## 9600 pixels; past that some cards refuse the texture.
-const MOST_ROWS := 100
+const COLUMNS := 32
+## 8192 pixels across and 12288 down; past 16384 cards refuse the texture.
+const MOST_ROWS := 128
 const MARGIN := 15.0
 const ONE_LINE := 54
 const TWO_LINES := 40
@@ -30,7 +30,8 @@ func _init(texts := PackedStringArray()) -> void:
 		push_error("street_names: %d names and room for %d" % [_texts.size(), COLUMNS * MOST_ROWS])
 		_texts.resize(COLUMNS * MOST_ROWS)
 	add_child(_canvas)
-	size = Vector2i(int(CELL.x) * COLUMNS, int(CELL.y) * maxi(ceili(_texts.size() / 16.0), 1))
+	var rows := maxi(ceili(_texts.size() / float(COLUMNS)), 1)
+	size = Vector2i(int(CELL.x) * COLUMNS, int(CELL.y) * rows)
 	transparent_bg = false
 	disable_3d = true
 	render_target_update_mode = SubViewport.UPDATE_ONCE

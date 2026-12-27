@@ -6,8 +6,7 @@ render_mode cull_disabled, diffuse_lambert_wrap;
 uniform sampler2DArray sheets : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 tint : source_color = vec3(0.36, 0.50, 0.17);
 
-uniform sampler2D lamp_map : filter_linear, repeat_disable, hint_default_black;
-uniform vec4 lamp_area = vec4(0.0, 0.0, 1.0, 1.0);
+#include "res://world/lamp_map.gdshaderinc"
 uniform vec3 led_color : source_color = vec3(0.86, 0.93, 1.0);
 uniform vec3 sodium_color : source_color = vec3(1.0, 0.69, 0.35);
 uniform float lamp_power = 0.0;
@@ -30,7 +29,7 @@ void vertex() {
 	sheet = floor(UV.x * 0.5);
 	UV.x -= sheet * 2.0;
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec2 light = textureLod(lamp_map, (MODEL_MATRIX[3].xz - lamp_area.xy) / lamp_area.zw, 0.0).rg;
+	vec2 light = lamp_light(MODEL_MATRIX[3].xz);
 	// The lamps hang at the height of the crown: they light its lower half.
 	lamps = (led_color * light.r + sodium_color * light.g) * lamp_power * exp(-max(VERTEX.y - 5.0, 0.0) * 0.5);
 	float gust = sin(TIME * 1.32 + dot(p, vec3(0.31, 0.12, 0.27)));

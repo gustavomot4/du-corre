@@ -2,10 +2,17 @@
 //! output only: nothing in this format is versioned in git.
 
 use core::fmt;
+use std::io::{Read, Write};
+
+use flate2::Compression;
+use flate2::read::ZlibDecoder;
+use flate2::write::ZlibEncoder;
 
 /// Refuses absurd lengths before allocating, so a truncated or foreign file
 /// fails with an error instead of exhausting memory.
 const MAX_ITEMS: usize = 8_000_000;
+/// The same for what a compressed part grows to, bytes.
+const MAX_UNPACKED: u64 = 1 << 28;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DecodeError {
@@ -74,17 +81,69 @@ impl Writer {
         }
     }
 
-    pub fn indices(&mut self, items: &[u32]) {
-        self.len(items.len());
-        for v in items {
-            self.u32(*v);
-        }
-    }
-
     pub fn text(&mut self, text: &str) {
         self.len(text.len());
         self.0.extend_from_slice(text.as_bytes());
     }
+
+    /// Whole numbers that change little from one to the next: only how much each
+    /// changes, the same byte of all of them together, which packs very well.
+    fn steps(&mut self, items: impl Iterator<Item = i32> + Clone) {
+        let zigzag = |step: i32| (step << 1 ^ step >> 31).cast_unsigned();
+        let mut last = 0i32;
+        let steps: Vec<u32> = items
+            .map(|v| zigzag(v.wrapping_sub(std::mem::replace(&mut last, v))))
+            .collect();
+        for byte in 0..4 {
+            self.0.extend(steps.iter().map(|v| (v >> (8 * byte)) as u8));
+        }
+    }
+
+    /// Vertices in steps of one part in `per_unit`, one axis after the other.
+    pub fn vertices<const N: usize>(&mut self, items: &[[f32; N]], per_unit: f32) {
+        self.len(items.len());
+        for axis in 0..N {
+            self.steps(items.iter().map(|v| (v[axis] * per_unit).round() as i32));
+        }
+    }
+
+    pub fn triangles(&mut self, items: &[u32]) {
+        self.len(items.len());
+        self.steps(items.iter().map(|v| v.cast_signed()));
+    }
+
+    pub fn colors(&mut self, items: &[[u8; 4]]) {
+        self.len(items.len());
+        for channel in 0..4 {
+            let mut last = 0u8;
+            self.0.extend(items.iter().map(|c| {
+                let step = c[channel].wrapping_sub(last);
+                last = c[channel];
+                step
+            }));
+        }
+    }
+
+    /// Everything after the first `keep` bytes, compressed.
+    pub fn packed(self, keep: usize) -> Vec<u8> {
+        let (head, body) = self.0.split_at(keep);
+        let mut out = ZlibEncoder::new(head.to_vec(), Compression::new(6));
+        // Writing to memory cannot fail; an empty file would be refused.
+        if out.write_all(body).is_err() {
+            return Vec::new();
+        }
+        out.finish().unwrap_or_default()
+    }
+}
+
+/// What [`Writer::packed`] compressed.
+pub(crate) fn unpack(bytes: &[u8]) -> Result<Vec<u8>, DecodeError> {
+    let mut out = Vec::with_capacity(bytes.len() * 7);
+    ZlibDecoder::new(bytes)
+        .take(MAX_UNPACKED)
+        .read_to_end(&mut out)
+        .map_err(|_| DecodeError::Truncated)?;
+    Ok(out)
 }
 
 pub(crate) struct Reader<'a> {
@@ -92,9 +151,13 @@ pub(crate) struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
-    #[cfg(test)]
+    /// Without the mark and the version, for what was packed.
     pub fn raw(bytes: &'a [u8]) -> Self {
         Self { bytes }
+    }
+
+    pub fn rest(self) -> &'a [u8] {
+        self.bytes
     }
 
     pub fn new(bytes: &'a [u8], magic: &[u8; 4], version: u32) -> Result<Self, DecodeError> {
@@ -173,18 +236,57 @@ impl<'a> Reader<'a> {
         Ok(out)
     }
 
-    /// Triangle indices, all below `vertices`.
-    pub fn indices(&mut self, vertices: usize) -> Result<Vec<u32>, DecodeError> {
+    fn steps(&mut self, n: usize) -> Result<impl Iterator<Item = i32> + 'a, DecodeError> {
+        let [a, b, c, d] = [self.take(n)?, self.take(n)?, self.take(n)?, self.take(n)?];
+        let mut last = 0i32;
+        Ok(a.iter()
+            .zip(b)
+            .zip(c.iter().zip(d))
+            .map(move |((a, b), (c, d))| {
+                let v = u32::from_le_bytes([*a, *b, *c, *d]);
+                last = last.wrapping_add((v >> 1).cast_signed() ^ -(v & 1).cast_signed());
+                last
+            }))
+    }
+
+    pub fn vertices<const N: usize>(
+        &mut self,
+        per_unit: f32,
+    ) -> Result<Vec<[f32; N]>, DecodeError> {
         let n = self.len()?;
-        let bytes = self.take(n * 4)?;
-        let out: Vec<u32> = bytes
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|raw| u32::from_le_bytes(*raw))
-            .collect();
+        // Checks the size before reserving.
+        if self.bytes.len() < n * N * 4 {
+            return Err(DecodeError::Truncated);
+        }
+        let mut out = vec![[0.0f32; N]; n];
+        for axis in 0..N {
+            for (v, step) in out.iter_mut().zip(self.steps(n)?) {
+                v[axis] = step as f32 / per_unit;
+            }
+        }
+        Ok(out)
+    }
+
+    /// Triangle indices, all below `vertices`.
+    pub fn triangles(&mut self, vertices: usize) -> Result<Vec<u32>, DecodeError> {
+        let n = self.len()?;
+        let out: Vec<u32> = self.steps(n)?.map(i32::cast_unsigned).collect();
         if n % 3 != 0 || out.iter().any(|i| *i as usize >= vertices) {
             return Err(DecodeError::Invalid("triangle"));
+        }
+        Ok(out)
+    }
+
+    pub fn colors(&mut self) -> Result<Vec<[u8; 4]>, DecodeError> {
+        let n = self.len()?;
+        let bytes = self.take(n * 4)?;
+        let mut out = vec![[0u8; 4]; n];
+        for channel in 0..4 {
+            let mut last = 0u8;
+            for (color, step) in out.iter_mut().zip(&bytes[channel * n..]) {
+                last = last.wrapping_add(*step);
+                color[channel] = last;
+            }
         }
         Ok(out)
     }
@@ -192,5 +294,31 @@ impl<'a> Reader<'a> {
     pub fn text(&mut self) -> Result<String, DecodeError> {
         let n = self.len()?;
         String::from_utf8(self.take(n)?.to_vec()).map_err(|_| DecodeError::Invalid("text"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_is_packed_comes_back_the_same() {
+        let points: Vec<[f32; 3]> = (0..500)
+            .map(|k| [k as f32 * 0.25, -3.5, (k % 7) as f32 / 1024.0])
+            .collect();
+        let colors: Vec<[u8; 4]> = (0..500u32).map(|k| (k * 7919).to_le_bytes()).collect();
+        let mut out = Writer(b"head".to_vec());
+        out.vertices(&points, 1024.0);
+        out.triangles(&[0, 499, 3, 7, 7, 1]);
+        out.colors(&colors);
+        let bytes = out.packed(4);
+        assert_eq!(&bytes[..4], b"head");
+        let body = unpack(&bytes[4..]).unwrap_or_default();
+        let mut input = Reader::raw(&body);
+        assert_eq!(input.vertices::<3>(1024.0), Ok(points));
+        assert_eq!(input.triangles(500), Ok(vec![0, 499, 3, 7, 7, 1]));
+        assert_eq!(input.colors(), Ok(colors));
+        assert!(input.rest().is_empty());
+        assert!(unpack(&bytes[4..bytes.len() - 9]).is_err());
     }
 }

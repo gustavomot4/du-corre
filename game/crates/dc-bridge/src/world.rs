@@ -11,9 +11,9 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use dc_world::{
-    BLANK, BLOCK_SIZE_M, Block, BlockId, Bustle, Collider, Detail, LampMap, Loader, Manifest, Mesh,
-    NameTable, PlaceMap, Prop, PropKind, Ring, Roads, Step, StreetClass, StreetGraph, Surface,
-    lamps, read_lamps,
+    BLANK, BLOCK_SIZE_M, Block, BlockId, Bustle, City, Collider, Detail, LampMap, Loader, Manifest,
+    Mesh, NameTable, PlaceMap, Prop, PropKind, Ring, Roads, Step, StreetClass, Surface, Watcher,
+    lamps,
 };
 use godot::classes::image::Format;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
@@ -58,6 +58,45 @@ enum Job {
     Show,
 }
 
+/// A car the map loads around.
+struct Player {
+    node: Gd<Node3D>,
+    /// Where it was in the last frame.
+    at: Option<Vector3>,
+    velocity: Vector3,
+}
+
+impl Player {
+    fn new(node: Gd<Node3D>) -> Self {
+        Self {
+            node,
+            at: None,
+            velocity: Vector3::ZERO,
+        }
+    }
+
+    fn track(&mut self, delta: f32) {
+        let position = self.node.get_global_position();
+        if let Some(last) = self.at.replace(position) {
+            let step = position - last;
+            self.velocity = if step.length() > JUMP_M || delta <= 0.0 {
+                Vector3::ZERO
+            } else {
+                self.velocity.lerp(step / delta, 0.1)
+            };
+        }
+    }
+
+    fn watcher(&self) -> Watcher {
+        let here = self.at.unwrap_or_default();
+        let ahead = here + self.velocity * LOOK_AHEAD_S;
+        Watcher {
+            here: (here.x, here.z),
+            ahead: (ahead.x, ahead.z),
+        }
+    }
+}
+
 /// A block on its way in or already standing.
 #[derive(Default)]
 struct Standing {
@@ -68,7 +107,7 @@ struct Standing {
     posts: Option<Posts>,
 }
 
-/// Loads the map in blocks around the node it follows.
+/// Loads the map in blocks around the nodes it follows.
 #[derive(GodotClass)]
 #[class(init, base = Node3D)]
 pub struct DcWorld {
@@ -102,7 +141,7 @@ pub struct DcWorld {
     #[export]
     #[init(val = 1.0)]
     grip: f32,
-    follow: Option<Gd<Node3D>>,
+    players: Vec<Player>,
     manifest: Option<Manifest>,
     ids: Vec<BlockId>,
     beyond: Vec<BlockId>,
@@ -122,9 +161,8 @@ pub struct DcWorld {
     lamp_map: Option<JoinHandle<LampMap>>,
     /// By block: where each street light hangs and whether it is sodium.
     lamps: BTreeMap<BlockId, Vec<(Vector3, f32)>>,
-    last_plan: Option<Vector3>,
-    last_position: Option<Vector3>,
-    velocity: Vector3,
+    /// Where the players were when the blocks were last chosen.
+    last_plan: Vec<Watcher>,
     strikers: Vec<Striker>,
     worst_ms: f64,
     worst_job_ms: f64,
@@ -206,45 +244,33 @@ impl DcWorld {
         let folder = ProjectSettings::singleton().globalize_path(&self.folder);
         let folder = folder.to_string();
         let folder = Path::new(&folder);
-        let read =
-            |name: &str| std::fs::read(folder.join(name)).map_err(|e| format!("{name}: {e}"));
-        let opened = read("world.toml")
-            .and_then(|b| String::from_utf8(b).map_err(|e| e.to_string()))
-            .and_then(|t| Manifest::from_toml(&t).map_err(|e| e.to_string()))
-            .and_then(|m| {
-                let graph =
-                    StreetGraph::decode(&read("streets.bin")?).map_err(|e| e.to_string())?;
-                Ok((m, graph))
+        let opened = City::open(folder).and_then(|city| {
+            let streets = city.streets()?;
+            // Without them the plates are only blue.
+            let names = city.names().unwrap_or_else(|why| {
+                godot_warn!("DcWorld: {why}");
+                NameTable::default()
             });
+            let shelves = city.shelves(&names)?;
+            Ok((city, streets, names, shelves))
+        });
         match opened {
-            Ok((manifest, streets)) => {
-                self.ids = manifest.block_ids().collect();
-                self.beyond = manifest.beyond_ids().collect();
-                let (from, ids) = (folder.to_owned(), self.ids.clone());
-                self.lamp_map = Some(std::thread::spawn(move || read_lamps(&from, &ids)));
-                self.manifest = Some(manifest);
+            Ok((city, streets, names, shelves)) => {
+                self.ids = city.manifest.block_ids().collect();
+                self.beyond = city.manifest.beyond_ids().collect();
+                self.manifest = Some(city.manifest.clone());
                 self.bustle = Bustle::new(&streets);
                 self.streets = streets.into();
-                self.loader = Some(Loader::new(folder, READERS));
-                // Without them the plates are only blue.
-                let names = read("names.bin")
-                    .and_then(|b| NameTable::decode(&b).map_err(|e| format!("names.bin: {e}")));
-                match names {
-                    Ok(names) => self.names = names,
+                self.loader = Some(Loader::new(shelves, READERS));
+                self.names = names;
+                match city.places() {
+                    Ok(places) => self.places = places,
                     Err(why) => godot_warn!("DcWorld: {why}"),
                 }
-                // A map of before the big map has none, and an invented one may not.
-                if folder.join("places.toml").exists() {
-                    let places = read("places.toml")
-                        .and_then(|b| String::from_utf8(b).map_err(|e| e.to_string()))
-                        .and_then(|t| {
-                            PlaceMap::from_toml(&t).map_err(|e| format!("places.toml: {e}"))
-                        });
-                    match places {
-                        Ok(places) => self.places = places,
-                        Err(why) => godot_warn!("DcWorld: {why}"),
-                    }
-                }
+                // Dark ground is better than no city.
+                self.lamp_map = Some(std::thread::spawn(move || {
+                    LampMap::new(&city.fixtures().unwrap_or_default().blocks)
+                }));
             }
             Err(why) => {
                 godot_warn!("DcWorld: no map in {}: {why}", folder.display());
@@ -255,16 +281,32 @@ impl DcWorld {
     /// The node the map loads around.
     #[func]
     fn follow(&mut self, node: Option<Gd<Node3D>>) {
-        self.follow = node;
-        self.last_plan = None;
-        self.last_position = None;
+        self.players = node.into_iter().map(Player::new).collect();
+        self.last_plan.clear();
+    }
+
+    /// One more, for several players on one screen, however far apart.
+    #[func]
+    fn follow_too(&mut self, node: Gd<Node3D>) {
+        self.players.push(Player::new(node));
+        self.last_plan.clear();
     }
 
     /// Loads everything needed around `position` before returning, for the
     /// first frame and for a jump across the map.
     #[func]
     fn load_around(&mut self, position: Vector3) {
-        self.replan(position, position);
+        let here = (position.x, position.z);
+        let mut watchers = vec![Watcher { here, ahead: here }];
+        // Nobody else loses the ground under them.
+        watchers.extend(
+            self.players
+                .iter()
+                .skip(1)
+                .filter(|p| p.at.is_some())
+                .map(Player::watcher),
+        );
+        self.replan(watchers);
         while self.busy() {
             self.receive();
             while self.run_job() {}
@@ -534,48 +576,38 @@ impl DcWorld {
     }
 
     fn track(&mut self, delta: f32) {
-        let Some(position) = self
-            .follow
-            .as_ref()
-            .filter(|n| n.is_instance_valid())
-            .map(|n| n.get_global_position())
-        else {
-            return;
-        };
-        if let Some(last) = self.last_position.replace(position) {
-            let step = position - last;
-            self.velocity = if step.length() > JUMP_M || delta <= 0.0 {
-                Vector3::ZERO
-            } else {
-                self.velocity.lerp(step / delta, 0.1)
-            };
+        self.players.retain(|p| p.node.is_instance_valid());
+        for player in &mut self.players {
+            player.track(delta);
         }
-        if self
-            .last_plan
-            .is_none_or(|p| p.distance_to(position) > REPLAN_M)
-        {
-            self.replan(position, position + self.velocity * LOOK_AHEAD_S);
+        let watchers: Vec<Watcher> = self.players.iter().map(Player::watcher).collect();
+        let stayed = |(a, b): (&Watcher, &Watcher)| {
+            (a.here.0 - b.here.0).hypot(a.here.1 - b.here.1) <= REPLAN_M
+        };
+        let same = self.last_plan.len() == watchers.len()
+            && self.last_plan.iter().zip(&watchers).all(stayed);
+        if !same && !watchers.is_empty() {
+            self.replan(watchers);
         }
     }
 
-    fn replan(&mut self, position: Vector3, ahead: Vector3) {
+    fn replan(&mut self, watchers: Vec<Watcher>) {
         let Some(loader) = &self.loader else {
             return;
         };
-        self.last_plan = Some(position);
         // What the readers had not started goes back into the plan, so the
-        // order always follows where the car is now.
+        // order always follows where the cars are now.
         for (id, detail) in loader.want([]) {
             forget(&mut self.held, id, detail);
         }
-        let (here, soon) = ((position.x, position.z), (ahead.x, ahead.z));
-        let mut steps = self.ring.plan(&self.ids, &self.held, here, soon);
+        let mut steps = self.ring.plan(&self.ids, &self.held, &watchers);
         // Nobody gets to where the map has ended, so there is no full version.
         let only_far = Ring {
             full_m: f32::NEG_INFINITY,
             ..self.ring
         };
-        steps.extend(only_far.plan(&self.beyond, &self.held, here, soon));
+        steps.extend(only_far.plan(&self.beyond, &self.held, &watchers));
+        self.last_plan = watchers;
         let mut wanted = Vec::new();
         let mut dropped = Vec::new();
         for step in steps {
@@ -711,27 +743,23 @@ impl DcWorld {
         let Some(map) = self.lamp_map.take().and_then(|m| m.join().ok()) else {
             return;
         };
-        let bytes = PackedByteArray::from(map.pixels.as_slice());
-        let Some(texture) = Image::create_from_data(
-            map.width as i32,
-            map.height as i32,
-            false,
-            Format::RG8,
-            &bytes,
-        )
-        .and_then(|image| ImageTexture::create_from_image(&image)) else {
+        let picture = |width: usize, height: usize, bytes: &[u8]| {
+            let bytes = PackedByteArray::from(bytes);
+            Image::create_from_data(width as i32, height as i32, false, Format::RG8, &bytes)
+                .and_then(|image| ImageTexture::create_from_image(&image))
+        };
+        let (Some(tiles), Some(plan)) = (
+            picture(map.width, map.height, &map.pixels),
+            picture(map.blocks_across, map.blocks_down, &map.plan),
+        ) else {
             return;
         };
-        let area = Vector4::new(
-            map.origin.0,
-            map.origin.1,
-            map.width as f32 * lamps::LAMP_PIXEL_M,
-            map.height as f32 * lamps::LAMP_PIXEL_M,
-        );
+        let corner = Vector2::new(map.origin.0, map.origin.1);
         for material in self.materials.iter_shared().flatten() {
             if let Ok(mut material) = material.try_cast::<ShaderMaterial>() {
-                material.set_shader_parameter("lamp_map", &texture.to_variant());
-                material.set_shader_parameter("lamp_area", &area.to_variant());
+                material.set_shader_parameter("lamp_map", &tiles.to_variant());
+                material.set_shader_parameter("lamp_plan", &plan.to_variant());
+                material.set_shader_parameter("lamp_corner", &corner.to_variant());
             }
         }
     }

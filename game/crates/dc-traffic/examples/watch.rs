@@ -9,7 +9,7 @@ use std::error::Error;
 use std::path::PathBuf;
 
 use dc_traffic::{Body, KINDS, Light, Places, Settings, Spots, Traffic, parked_share};
-use dc_world::{Block, Manifest, StreetGraph, WalkMap};
+use dc_world::City;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
@@ -17,16 +17,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut number = |or: f32| args.next().map_or(Ok(or), |a| a.parse::<f32>());
     let (x, z) = (number(0.0)?, number(0.0)?);
     let (hour, minutes) = (number(18.0)?, number(4.0)?);
-    let manifest = Manifest::from_toml(&std::fs::read_to_string(folder.join("world.toml"))?)?;
-    let graph = StreetGraph::decode(&std::fs::read(folder.join("streets.bin"))?)?;
-    let walks = WalkMap::decode(&std::fs::read(folder.join("walks.bin"))?)?;
+    let city = City::open(&folder)?;
+    let (graph, walks) = (city.streets()?, city.walks()?);
     let (mut lights, mut places) = (Vec::new(), Places::default());
-    for id in manifest.block_ids() {
-        if let Ok(bytes) = std::fs::read(folder.join(format!("blocks/{}.dcb", id.name()))) {
-            let block = Block::decode(&bytes)?;
-            lights.extend(Light::of_block(&block));
-            places.add_block(&block);
-        }
+    for block in &city.fixtures()?.blocks {
+        lights.extend(Light::of_block(block));
+        places.add_block(block);
     }
     places.lively = walks.lively;
     println!(
@@ -36,7 +32,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     );
     let mut spots = Spots::build(&graph, &places.lively);
     spots.settle(
-        |bars| parked_share(manifest.kerbs, hour, bars),
+        |bars| parked_share(city.manifest.kerbs, hour, bars),
         None,
         |_| false,
     );
