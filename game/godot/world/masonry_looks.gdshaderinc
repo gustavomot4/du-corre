@@ -20,6 +20,10 @@ const int CHURCH_MOULDING = 14;
 const int GILDED = 15;
 const int WHITE_PLASTER = 16;
 const int BROWN_GRANITE = 17;
+const int BOARDS_CAST = 18;
+const int LETTERS_CAST = 19;
+const int BLUE_POST = 20;
+const int STEEL_SLAT = 21;
 
 const int LEAF_LOUVRES = 0;
 const int LEAF_CASEMENT = 1;
@@ -50,8 +54,8 @@ struct Joinery {
 };
 
 vec3 masonry_tone(int look) {
-	const vec3 TONES[18] = {vec3(0.400, 0.340, 0.255), vec3(0.480, 0.425, 0.335), vec3(0.235, 0.215, 0.185), vec3(0.560, 0.545, 0.510), vec3(0.430, 0.375, 0.280), vec3(0.450, 0.395, 0.300), vec3(0.520, 0.475, 0.390), vec3(0.690, 0.505, 0.215), vec3(0.640, 0.470, 0.230), vec3(0.105, 0.108, 0.112), vec3(0.740, 0.570, 0.275), vec3(0.590, 0.425, 0.210), vec3(0.620, 0.610, 0.580), vec3(0.370, 0.262, 0.190), vec3(0.420, 0.305, 0.225), vec3(0.330, 0.215, 0.060), vec3(0.580, 0.575, 0.555), vec3(0.130, 0.072, 0.046)};
-	return TONES[clamp(look, 0, 17)];
+	const vec3 TONES[22] = {vec3(0.400, 0.340, 0.255), vec3(0.480, 0.425, 0.335), vec3(0.235, 0.215, 0.185), vec3(0.560, 0.545, 0.510), vec3(0.430, 0.375, 0.280), vec3(0.450, 0.395, 0.300), vec3(0.520, 0.475, 0.390), vec3(0.690, 0.505, 0.215), vec3(0.640, 0.470, 0.230), vec3(0.105, 0.108, 0.112), vec3(0.740, 0.570, 0.275), vec3(0.590, 0.425, 0.210), vec3(0.620, 0.610, 0.580), vec3(0.370, 0.262, 0.190), vec3(0.420, 0.305, 0.225), vec3(0.330, 0.215, 0.060), vec3(0.580, 0.575, 0.555), vec3(0.130, 0.072, 0.046), vec3(0.262, 0.248, 0.215), vec3(0.330, 0.312, 0.270), vec3(0.150, 0.185, 0.225), vec3(0.290, 0.270, 0.240)};
+	return TONES[clamp(look, 0, 21)];
 }
 
 // What the carvings of a house are cut in.
@@ -66,8 +70,11 @@ int carved_stone(int house) {
 }
 
 Coat masonry_coat(int look) {
-	if (look == LEAD) {
+	if (look == LEAD || look == STEEL_SLAT) {
 		return coat_of(GRAIN_NONE, masonry_tone(look));
+	}
+	if (look == BOARDS_CAST || look == LETTERS_CAST) {
+		return coat_of(GRAIN_BOARDS, masonry_tone(look));
 	}
 	bool old = look >= OLD_COURSES && look <= OLD_MOULDING;
 	return rendered(masonry_tone(look), false, old ? 0.16 : 0.0);
@@ -89,6 +96,19 @@ float masonry_courses(int look, vec2 m, float stain, float pixel, out float heig
 		float seen = 1.0 - smoothstep(0.05, 0.30, pixel);
 		shade *= (1.0 + 0.10 * (mix(0.5, hash(floor(q)), seen) - 0.5)) * (1.0 - 0.45 * joint);
 		height = -0.014 * joint;
+	}
+	if (look == BOARDS_CAST || look == LETTERS_CAST) {
+		// Cast in small forms, no two of the same grey, with half a century of rain.
+		vec2 form = vec2(1.15, 0.58);
+		vec2 q = m / form;
+		q.x += 0.37 * mod(floor(q.y), 3.0);
+		vec2 edge = (0.5 - abs(fract(q) - 0.5)) * form;
+		float seen = 1.0 - smoothstep(0.08, 0.5, pixel);
+		float joint = within(min(edge.x, edge.y), 0.012, pixel) * clamp(0.03 / pixel, 0.0, 1.0);
+		shade *= (1.0 + 0.30 * (mix(0.5, hash(floor(q) + 11.0), seen) - 0.5)) * (1.0 - 0.40 * joint);
+		float runs = noise(vec2(m.x * 3.1, m.y * 0.16)) * noise(vec2(m.x * 0.7 + 5.0, m.y * 0.05));
+		shade *= mix(1.0, 0.62, smoothstep(0.22, 0.62, runs));
+		height = -0.012 * joint;
 	}
 	// The splash of the street on the first metre.
 	shade *= mix(0.72, 1.0, smoothstep(0.0, 1.1, m.y + 0.3 * noise(m * 2.0)));

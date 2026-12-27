@@ -128,7 +128,7 @@ A Paulista já está inteira, 2,7 km da Consolação ao Paraíso, com 240 prédi
 
 Entraram também o museu de vidro leitoso, o centro cultural de vidro, o banco central e a igreja de colunas, as entradas das três estações do metrô, as bancas de jornal e a ciclovia do canteiro central.
 
-A Augusta à noite é a rua mais acesa do mapa: três em cada quatro lojas viram bar, com neon, mesa na calçada e mais gente em volta.
+A Augusta à noite é a rua mais acesa do mapa, só na descida para o Centro: três em cada quatro lojas viram bar, com neon, mesa na calçada e mais gente em volta. Do lado dos Jardins ela é de dia, com galerias, moda, salão e café (`galerias` em [shops.toml](../game/data/shops.toml)).
 
 Em 23/12/2026 as duas ruas ganharam vida: ciclistas na ciclovia, fila e mesa nos bares, músico, vendedor e segurança na calçada, gente no vão do museu, o posto da Augusta com os carros dos rivais (D-083 e D-085) e o **Parque Trianon como mata fechada**, com portões, caminhos e a passarela sobre a Alameda Santos (D-088).
 
@@ -252,6 +252,25 @@ Mesmo método do Centro (D-137): medida do OpenStreetMap, fotos só consultadas,
 | Instituto Pasteur (1903) | Cinco vãos com moldura branca, balcão sobre a porta, medalhões, beiral largo e telhado de barro | Planta do OpenStreetMap e fotos |
 | Igreja (1935) | Pórtico recuado com duas colunas de capitel dourado, letreiro em latim, frontão com o sol, cruz, vitrais e pilastras nos lados, grade preta | Planta do OpenStreetMap e fotos |
 
+**Prédio da Gazeta, Conjunto Nacional, pirâmide da indústria e casarão da lanchonete.** Código em [modern.rs](../tools/osm-import/src/landmarks/modern.rs) e, o casarão, em [civic.rs](../tools/osm-import/src/landmarks/civic.rs).
+
+| Prédio | No jogo | De onde vem |
+|---|---|---|
+| Gazeta (vira Rádio e TV Garoa) | Escadaria aberta sob a marquise, parede de concreto inclinada com as letras em relevo em três fileiras, cortina de vidro cinza, corpo da direita mais baixo e torre de TV de 90 m com plataformas | Planta do OpenStreetMap, 85 m da frente, 50 e 47 m dos outros corpos pela base da prefeitura, o resto em fotos |
+| Conjunto Nacional | Doze lâminas brancas em volta do quarteirão, marquise que abre para fora, pilares azulados, terraço com os dois pavilhões, cúpula, bandeira, arbustos e grade; lâmina de 25 andares com aparelhos de ar e o relógio na treliça | Planta do OpenStreetMap e fotos |
+| Pirâmide | Malha quadrada de alumínio, filete de aço nas quinas, bandeja de concreto sobre cinco braços e andar aberto embaixo, holofotes na borda | Partes do OpenStreetMap e fotos |
+| Torre marrom atrás dela | Ponta de granito e andares com faixa clara, mais larga que a pirâmide do lado esquerdo | 104 m do OpenStreetMap; a largura, de fotos |
+| Casarão da lanchonete | Branco, pórtico curvo de quatro colunas altas, varandas redondas dos lados e letreiro no telhado | Planta do OpenStreetMap e fotos |
+
+**Shopping e torre azul.** Código em [glass.rs](../tools/osm-import/src/landmarks/glass.rs). O mapa avisa que os dois desenhos "não são precisos".
+
+| Prédio | No jogo | De onde vem |
+|---|---|---|
+| Shopping (vira Pauliceia) | Caixa de lâminas de aço em moldura de pedra branca, vidro curvo até a torre, marquise com o letreiro e vasos | Planta do OpenStreetMap; 29 m de altura contados em fotos |
+| Torre | Vidro azul espelhado que dobra as quinas, 80 m, térreo transparente e pérgula de aço | Planta do OpenStreetMap e fotos |
+
+**Terreno em ladeira:** a Gazeta e o Conjunto Nacional têm os fundos numa rua até 7,5 m mais baixa. `above_the_avenue`, em [landmarks.rs](../tools/osm-import/src/landmarks.rs), diz a altura a partir da calçada da Paulista. **Chão da frente:** o que sobra dos lotes a até 24 m da calçada da avenida é piso de placas (`pave_fronts` em [ground.rs](../tools/osm-import/src/ground.rs)); só o terreno do casarão de 1905 continua de terra.
+
 **Simplificado ou estimado:** as alturas saíram de fotos, com erro de até meio metro. O brasão da Casa das Rosas virou uma concha, os relevos são desenho no shader e as pichações do casarão ficaram de fora. O lugar dos portões é estimado. Não há interior.
 
 ## Paulista e Augusta mais perto do real
@@ -271,10 +290,7 @@ Plano aceito pelo dono em 27/12/2026 (D-127). Cada etapa termina com fotos, test
 - **Da obra do Ibirapuera:** Obelisco, Monumento às Bandeiras, marquise e os pavilhões do parque.
 - **De outra tarefa:** os do Centro e da Liberdade, a começar pelo Copan. O andamento está em [Prédios históricos do Centro](#prédios-históricos-do-centro).
 
-**O que está errado hoje**, visto em fotos do jogo:
-
-- O Shopping Cidade São Paulo (way 186629596) não tem altura no OpenStreetMap. Desde 27/12 sai com 30 m, valor estimado, e a fachada continua genérica. Vale procurar outros prédios grandes sem altura.
-- `NIGHT_STREETS` cobre a Augusta inteira, então o lado dos Jardins também tem balada e mesa de bar.
+**O que estava errado e foi consertado em 27/12:** o Shopping Cidade São Paulo sem altura no OpenStreetMap, agora com desenho próprio, e a balada no lado dos Jardins da Augusta. `is_nightlife`, em [buildings.rs](../tools/osm-import/src/buildings.rs), separa os dois lados pela Paulista.
 
 **Custo:** o mapa vai de 13 para uns 16 km², com uns 170 MB a mais em disco, pela média de 65 MB por km². As três primeiras etapas têm teto de 1,5 ms por quadro no nível alto. São estimativas, a medir no computador do dono (D-041).
 

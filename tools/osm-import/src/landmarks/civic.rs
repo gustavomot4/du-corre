@@ -392,38 +392,6 @@ impl Model<'_> {
         }
     }
 
-    /// The stairs and the lifts of the pyramid, in a tower of brown stone with no
-    /// windows but a slit at each floor.
-    pub(super) fn brown_slab(&mut self) {
-        const TOP: f64 = 101.0;
-        const STOREY: f64 = 3.6;
-        let stone = self.dressed(Stone::BrownGranite);
-        let dark = self.trim(Trim::Window, 0);
-        let [w, d] = self.f.size;
-        for (k, wall) in Wall::round([0.0, w], [0.0, d]).into_iter().enumerate() {
-            self.oblong(wall, [0.0, wall.long], [0.0, TOP], 0.0, stone);
-            self.stop(wall, [0.0, TOP.min(30.0)]);
-            if k == 1 || k == 3 {
-                let u = wall.long * 0.5;
-                let floors = if self.near {
-                    (TOP / STOREY) as usize
-                } else {
-                    0
-                };
-                for n in 2..floors {
-                    let y = STOREY * n as f64 + 1.1;
-                    self.oblong(wall, [u - 1.6, u + 1.6], [y, y + 0.7], 0.03, dark);
-                }
-            }
-        }
-        self.cuboid(
-            [0.0, w],
-            [TOP - 0.1, TOP],
-            [0.0, d],
-            self.trim(Trim::Concrete, 0),
-        );
-    }
-
     /// The house of the sandwiches: white, with a bowed porch of giant columns.
     pub(super) fn diner(&mut self) {
         const FLOOR: f64 = 0.35;

@@ -44,6 +44,13 @@ pub enum Stone {
     WhitePlaster = 16,
     /// Polished slabs, beside the pyramid.
     BrownGranite = 17,
+    /// The broadcaster: concrete cast in small forms, and its letters.
+    Boards = 18,
+    Letters = 19,
+    /// Between the canopy of the shops and the louvres.
+    BluePost = 20,
+    /// The steel louvres of the mall.
+    Slat = 21,
 }
 
 /// `detail` of `Trim::Joinery`: what closes an opening. UV is metres from the middle

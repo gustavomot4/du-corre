@@ -5,7 +5,6 @@ const int PODIUM = 0;
 const int SLAB = 1;
 const int BANK = 2;
 const int PYRAMID = 3;
-const int BROADCASTER = 4;
 const int TREASURY = 5;
 const int MILK_GLASS = 6;
 const int GLASS_TOWER = 7;
@@ -23,6 +22,9 @@ const int STATION = 22;
 const int ANNEX = 41;
 const int ANNEX_PLAIN = 42;
 const int ANNEX_SLOT = 43;
+const int GREY_CURTAIN = 47;
+const int ROWS = 48;
+const int BLUE_TOWER = 50;
 
 struct Wall {
 	vec3 tone;
@@ -110,7 +112,7 @@ float pointed(vec2 p, vec2 low, vec2 high, vec2 aa) {
 // What each of them is made of, before its windows.
 Coat landmark_coat(int which, vec2 m, inout Relief relief) {
 	vec3 tone = wall_tone(LANDMARK, which);
-	if (which == PODIUM || which == BROADCASTER || which == TREASURY) {
+	if (which == PODIUM || which == TREASURY) {
 		return coat_of(GRAIN_BOARDS, tone);
 	}
 	if (which == BANK || which == PYRAMID || which == PYRAMID_FOOT || which == MILK_GLASS || which == GLASS_TOWER || which == FINNED_TOWER || which >= ANNEX) {
@@ -144,19 +146,17 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 	vec3 warm = vec3(1.0, 0.76, 0.48);
 
 	if (which == PODIUM) {
-		// Dark louvres all round the floors of the arcade, between two bands.
-		float field = box(m, vec2(-1e5, 4.75), vec2(1e5, top - 1.15), aa);
-		float pitch = 0.42;
-		float slat = step(0.45, fract((m.y + slope.y * 0.12) / pitch));
-		slat = mix(slat, 0.55, smoothstep(0.08, 0.25, pixel));
-		float post = lines(m.x, bay * 2.0, 0.09, pixel);
-		vec3 dark = mix(vec3(0.030, 0.029, 0.028), vec3(0.135, 0.125, 0.112), slat);
-		dark = mix(dark, vec3(0.20, 0.19, 0.17), post);
-		w.tone = mix(w.tone, dark, field);
-		w.shine = mix(0.85, 0.5, field);
+		// What is behind the louvres: long rooms with glass from floor to floor, twice.
+		float field = box(m, vec2(-1e5, top - 9.4), vec2(1e5, top - 0.8), aa);
+		vec2 q = vec2(mod(m.x, bay * 2.0), mod(m.y - top + 8.0, 3.65));
+		vec2 room = vec2(floor(m.x / (bay * 2.0)), floor((m.y - top + 8.0) / 3.65));
+		float lit = night * step(hash(room + s), 0.55) * 0.8;
+		Wall glass = pane_of(ray, outside, q, vec2(bay * 2.0, 3.65), room, m.y, vec3(0.2), 0.0, lit, warm, true, blur);
+		float post = max(lines(m.x, bay, 0.05, pixel), lines(m.y - top + 8.0, 3.65, 0.16, pixel));
+		w.tone = mix(w.tone, mix(glass.tone * 0.6, vec3(0.10, 0.098, 0.092), post), field);
+		w.shine = mix(0.85, mix(glass.shine, 0.6, post), field);
 		relief.lean *= 1.0 - field;
-		float room = hash(vec2(floor(m.x / (bay * 4.0)), 3.0));
-		w.glow = warm * 0.30 * step(room, 0.6) * (1.0 - slat) * (1.0 - post) * field * night;
+		w.glow = glass.glow * (1.0 - post) * field;
 		return w;
 	}
 	if (which == BANK) {
@@ -182,33 +182,39 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		w.glow += copper * vec3(1.0, 0.72, 0.38) * night * (1.5 * exp(-m.y * 0.075) + 0.10) * step(0.05, shown);
 		return w;
 	}
-	if (which == PYRAMID || which == PYRAMID_FOOT) {
-		// A skin of fine aluminium tubes over dark glass.
-		float tube = lines(m.x, 0.45, 0.10, pixel);
-		float storey = 6.2;
-		float slab = lines(m.y, storey, 0.16, pixel);
-		vec3 skin = mix(vec3(0.016, 0.017, 0.019), vec3(0.085, 0.088, 0.094), mix(tube, 0.42, blur));
-		w.tone = mix(skin, vec3(0.055, 0.056, 0.060), slab * 0.6) * mix(0.9, 1.0, stain);
-		w.shine = 0.42;
-		if (m.y < 7.0) {
-			// The open floor under it, all light.
-			float level = 0.0;
-			vec2 q = vec2(mod(m.x, 6.0), m.y);
-			Wall glass = pane_of(ray, outside, q, vec2(6.0, 6.2), vec2(floor(m.x / 6.0), level), m.y, vec3(0.2), 0.0, 1.0, warm * mix(0.2, 1.0, night), true, blur);
-			float post = max(lines(m.x, 6.0, 0.35, pixel), step(6.2, m.y));
-			w.tone = mix(glass.tone, vec3(0.05), post);
-			w.glow = glass.glow * (1.0 - post);
-			w.shine = mix(0.08, 0.5, post);
-		} else {
-			w.glow = led_show(m, pixel) * night * 0.85 * smoothstep(7.0, 12.0, m.y) * step(0.5, float(which == PYRAMID));
-		}
+	if (which == PYRAMID) {
+		// A skin of aluminium in small square holes, held a step in front of the glass,
+		// joined in tall sheets and streaked by the rain.
+		const float HOLE = 0.34;
+		vec2 q = abs(fract(m / HOLE) - 0.5) * HOLE;
+		vec2 seen_in = fract((m + slope * 0.10) / HOLE);
+		float bar = 1.0 - within(max(q.x, q.y), 0.115, pixel);
+		float deep = step(max(abs(seen_in.x - 0.5), abs(seen_in.y - 0.5)), 0.34);
+		float mesh = mix(max(bar, 0.45 * (1.0 - deep)), 0.60, smoothstep(0.05, 0.20, pixel));
+		vec3 metal = vec3(0.115, 0.106, 0.092) * (0.72 + 0.30 * stain) * (0.88 + 0.24 * noise(vec2(m.x * 0.45, m.y * 0.035)));
+		w.tone = mix(vec3(0.016, 0.017, 0.018), metal, mesh);
+		w.tone *= 1.0 - 0.35 * max(lines(m.y, 6.4, 0.05, pixel), lines(m.x, 5.0, 0.03, pixel));
+		// The last floors are closed.
+		w.tone = mix(w.tone, vec3(0.040, 0.037, 0.033), step(92.5, m.y));
+		w.shine = 0.45;
+		w.glow = led_show(m, pixel) * night * 0.85 * smoothstep(14.0, 20.0, m.y) * step(m.y, 92.5);
 		return w;
 	}
-	if (which == BROADCASTER || which == TREASURY) {
-		bool ribs = which == BROADCASTER;
-		float foot = ribs ? 9.0 : 5.5;
-		float storey = ribs ? 3.8 : 3.6;
-		vec3 fin = fins(m, slope, bay, ribs ? 0.62 : 0.46, ribs ? 0.95 : 0.7, pixel);
+	if (which == PYRAMID_FOOT) {
+		float tube = lines(m.x, 0.45, 0.10, pixel);
+		w.tone = mix(vec3(0.016, 0.017, 0.019), vec3(0.085, 0.088, 0.094), mix(tube, 0.42, blur)) * mix(0.9, 1.0, stain);
+		vec2 q = vec2(mod(m.x, 6.0), m.y);
+		Wall glass = pane_of(ray, outside, q, vec2(6.0, 6.2), vec2(floor(m.x / 6.0), 0.0), m.y, vec3(0.2), 0.0, 1.0, warm * mix(0.2, 1.0, night), true, blur);
+		float post = max(lines(m.x, 6.0, 0.35, pixel), step(6.2, m.y));
+		w.tone = mix(glass.tone, vec3(0.05), post);
+		w.glow = glass.glow * (1.0 - post);
+		w.shine = mix(0.08, 0.5, post);
+		return w;
+	}
+	if (which == TREASURY) {
+		float foot = 5.5;
+		float storey = 3.6;
+		vec3 fin = fins(m, slope, bay, 0.46, 0.7, pixel);
 		float level = floor((fin.z - foot) / storey);
 		vec2 q = vec2(mod(fin.y, bay), fin.z - foot - level * storey);
 		vec2 room = vec2(floor(fin.y / (bay * 4.0)), level);
@@ -219,9 +225,9 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		}
 		float lit = night * (lobby ? 1.0 : 0.8 * step(hash(room + s), hash(vec2(level, s)) < 0.35 ? 0.65 : 0.12));
 		Wall glass = pane_of(ray, outside, q, vec2(bay * (lobby ? 2.0 : 1.0), lobby ? foot - 1.0 : storey), room, m.y, vec3(0.16, 0.15, 0.13), 0.25, lit, lobby ? warm : cool, true, blur);
-		float sill = lobby ? step(foot - 1.4, m.y) : max(within(q.y, ribs ? 1.05 : 0.8, pixel), step(top - 5.0, m.y) * step(0.5, float(ribs)));
+		float sill = lobby ? step(foot - 1.4, m.y) : within(q.y, 0.8, pixel);
 		vec3 concrete = skin * (0.62 + 0.5 * stain);
-		vec3 behind = mix(glass.tone, concrete * (ribs ? 0.62 : 0.8), sill);
+		vec3 behind = mix(glass.tone, concrete * 0.8, sill);
 		float shown = mix(fin.x, 0.42, blur);
 		w.tone = mix(behind, concrete * mix(0.45 + 0.6 * fin.x, 0.8, blur), smoothstep(0.0, 0.1, shown) * mix(1.0, 0.5, blur));
 		float solid = max(sill, step(0.05, fin.x));
@@ -229,9 +235,72 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		relief.lean *= solid;
 		w.metal = glass.metal * (1.0 - solid);
 		w.glow = glass.glow * (1.0 - solid);
-		if (ribs) {
-			w.glow += concrete * vec3(0.30, 0.45, 1.0) * night * (0.9 * exp(-max(m.y - 9.0, 0.0) * 0.05) + 0.35 * smoothstep(top - 22.0, top, m.y)) * solid;
-		}
+		return w;
+	}
+	if (which == GREY_CURTAIN) {
+		// Grey glass in frames of pale aluminium: a sheet below, one that opens and one
+		// that does not. Some have stood ajar for years.
+		const float STOREY = 3.95;
+		const float PANE = 1.42;
+		float level = floor(m.y / STOREY);
+		vec2 q = vec2(mod(m.x, PANE), m.y - level * STOREY);
+		vec2 room = vec2(floor(m.x / (PANE * 3.0)), level);
+		vec2 id = vec2(floor(m.x / PANE), level);
+		float wide = max(lines(m.x, PANE, 0.055, pixel), 0.55 * lines(m.x, PANE * 0.5, 0.03, pixel) * step(1.0, q.y) * step(q.y, 2.2));
+		float across = max(lines(m.y, STOREY, 0.075, pixel), max(within(abs(q.y - 1.0), 0.04, pixel), within(abs(q.y - 2.2), 0.04, pixel)));
+		float frame = max(wide, across);
+		float lit = night * step(hash(room + s), hash(vec2(level, s)) < 0.35 ? 0.65 : 0.16) * 0.8;
+		vec3 leaning = outside;
+		float ajar = step(1.0, q.y) * step(q.y, 2.2) * step(hash(id + 31.0), 0.10);
+		leaning = normalize(outside + vec3(0.0, 0.35 * ajar, 0.0) + along * 0.02 * (hash(id + 3.0) - 0.5));
+		Wall glass = pane_of(ray, leaning, vec2(mod(m.x, PANE * 3.0), q.y), vec2(PANE * 3.0, STOREY), room, m.y, vec3(0.20, 0.22, 0.225), 0.30, lit, mix(cool, warm, step(0.6, hash(room + 5.0))), true, blur);
+		float sheet = step(q.y, 1.0);
+		glass.tone = mix(glass.tone, vec3(0.115, 0.125, 0.125) * (0.8 + 0.4 * hash(id + 2.0)), sheet);
+		float blind = step(1.0, q.y) * step(STOREY - 2.4 * hash(room + 9.0), q.y) * step(0.5, hash(room + 2.0));
+		glass.tone = mix(glass.tone, vec3(0.22, 0.215, 0.20), blind * 0.6);
+		glass.glow *= (1.0 - sheet) * mix(1.0, 0.45, blind);
+		w.tone = mix(glass.tone, vec3(0.36, 0.365, 0.355) * (0.7 + 0.35 * stain), frame);
+		w.shine = mix(mix(glass.shine, 0.3, sheet), 0.45, frame);
+		w.metal = glass.metal * (1.0 - frame) * (1.0 - sheet);
+		w.glow = glass.glow * (1.0 - frame);
+		relief.height += 0.03 * frame;
+		return w;
+	}
+	if (which == BLUE_TOWER) {
+		// A mirror from the first floors to the sky: sheets of blue glass, one tall and
+		// one short to a floor, with hardly a line between them.
+		const float STOREY = 4.2;
+		const float SHEET = 1.52;
+		float level = floor(m.y / STOREY);
+		vec2 q = vec2(mod(m.x, SHEET * 4.0), m.y - level * STOREY);
+		vec2 id = vec2(floor(m.x / SHEET), floor(m.y / STOREY * 2.0));
+		vec2 room = vec2(floor(m.x / (SHEET * 4.0)), level);
+		float joint = max(lines(m.x, SHEET, 0.018, pixel), max(lines(m.y, STOREY, 0.022, pixel), within(abs(q.y - 1.3), 0.018, pixel)));
+		float lit = night * step(hash(vec2(level, s)), 0.6) * step(hash(room + s), 0.5) * 0.5;
+		// No two sheets hang quite the same, which breaks what they mirror.
+		vec3 hung = normalize(outside + along * 0.012 * (hash(id + 3.0) - 0.5) + vec3(0.0, 0.016 * (hash(id + 8.0) - 0.5), 0.0));
+		Wall glass = pane_of(ray, hung, q, vec2(SHEET * 4.0, STOREY), room, m.y, vec3(0.30, 0.42, 0.60), 0.85, lit, cool, true, blur);
+		w.tone = mix(glass.tone, vec3(0.030, 0.036, 0.046), joint);
+		w.shine = mix(0.05, 0.5, joint);
+		w.metal = glass.metal * (1.0 - joint);
+		w.glow = glass.glow * (1.0 - joint);
+		return w;
+	}
+	if (which == ROWS) {
+		// Bands of old concrete and rows of windows between them.
+		const float STOREY = 3.95;
+		float level = floor(m.y / STOREY);
+		vec2 q = vec2(mod(m.x, 3.0), m.y - level * STOREY);
+		vec2 room = vec2(floor(m.x / 3.0), level);
+		float open_side = box(vec2(0.0, q.y), vec2(-1.0, 1.15), vec2(1.0, 3.0), aa) * step(4.0, m.y) * step(m.y, top - 1.2);
+		float lit = night * step(hash(room + s), 0.22) * 0.8;
+		Wall glass = pane_of(ray, outside, q, vec2(3.0, STOREY), room, m.y, vec3(0.2), 0.0, lit, warm, true, blur);
+		float post = max(lines(m.x, 1.0, 0.03, pixel), lines(m.x, 6.0, 0.22, pixel));
+		vec3 cement = vec3(0.262, 0.248, 0.215) * stain * (0.85 + 0.2 * noise(vec2(m.x * 1.9, m.y * 0.12)));
+		w.tone = mix(cement, mix(glass.tone, vec3(0.24), post), open_side);
+		w.shine = mix(0.88, mix(0.08, 0.5, post), open_side);
+		w.glow = glass.glow * open_side * (1.0 - post);
+		relief.lean *= 1.0 - open_side;
 		return w;
 	}
 	if (which >= ANNEX && which <= ANNEX_SLOT) {

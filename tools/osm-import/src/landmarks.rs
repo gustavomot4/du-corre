@@ -11,8 +11,10 @@ mod centre;
 mod civic;
 mod copan;
 mod figures;
+mod glass;
 mod houses;
 mod masonry;
+mod modern;
 mod museum;
 mod neighbours;
 mod niemeyer;
@@ -29,7 +31,7 @@ use dc_world::{Shops, Surface};
 
 use crate::buildings::{Body, CONCRETE, FRONT, Kind, Side};
 use crate::dressing::{self, Shelf, Trim};
-use crate::geo::{P2, Rect, add, dist, dot, draw, hash, inside, lerp, mul, right, sub, unit};
+use crate::geo::{P2, Rect, add, dist, dot, draw, hash, lerp, mul, right, sub, unit};
 use crate::mesh::{BlockBuilder, Vertex, quad};
 use crate::poly;
 use crate::streets::Network;
@@ -97,6 +99,9 @@ pub enum Landmark {
     Pasteur = 45,
     /// Behind the pyramid, as tall as it.
     BrownSlab = 46,
+    /// In `glass.rs`; 47 and 48 are walls of the broadcaster, in `modern.rs`.
+    Mall = 49,
+    BlueTower = 50,
     /// Who stands beside them, in `neighbours.rs`.
     Mackenzie = 64,
     Bricola = 65,
@@ -138,7 +143,7 @@ pub enum Landmark {
     SteelTower = 112,
 }
 
-const PLACES: [(i64, Landmark); 39] = [
+const PLACES: &[(i64, Landmark)] = &[
     (258_418_502, Landmark::Podium),
     (1_218_038_200, Landmark::Slab),
     (300_541_049, Landmark::Bank),
@@ -152,6 +157,7 @@ const PLACES: [(i64, Landmark); 39] = [
     (406_706_669, Landmark::Diner),
     (316_590_804, Landmark::Church),
     (407_381_485, Landmark::PyramidFoot),
+    (115_800_684, Landmark::PyramidFoot),
     (8_093_737, Landmark::Cathedral),
     (46_927_931, Landmark::Opera),
     (191_607_149, Landmark::WhiteTower),
@@ -179,15 +185,33 @@ const PLACES: [(i64, Landmark); 39] = [
     (449_874_123, Landmark::GateOfGlass),
     (367_518_879, Landmark::Crystal),
     (733_085_661, Landmark::SteelTower),
+    (186_629_596, Landmark::Mall),
+    (369_621_908, Landmark::BlueTower),
+    // The dark office beside the mall.
+    (178_307_788, Landmark::GlassTower),
 ];
 
 /// Outlines drawn twice, and pieces of what is modelled here.
-const REPEATED: [i64; 18] = [
+const REPEATED: &[i64] = &[
     // The courts of the Edifício Alexandre Mackenzie.
     96_124_529,
     421_318_688,
     421_318_689,
     1_041_613_184,
+    // Pieces of the broadcaster.
+    405_943_529,
+    405_943_532,
+    405_943_541,
+    405_943_578,
+    405_943_580,
+    405_943_591,
+    405_943_602,
+    405_943_619,
+    1_460_250_381,
+    1_460_250_383,
+    1_460_250_384,
+    // Of the pyramid, which stands on open pillars.
+    407_381_560,
     407_381_494,
     407_381_509,
     // Towers, naves and domes of the centre.
@@ -239,8 +263,11 @@ impl Landmark {
     /// Of the walls, where the survey has it wrong or has none.
     pub fn height(self) -> Option<f64> {
         match self {
-            Self::Podium => Some(11.0),
+            Self::Podium => Some(18.3),
             Self::Slab => Some(88.0),
+            Self::Broadcaster => Some(92.5),
+            Self::Mall => Some(28.9),
+            Self::BlueTower => Some(80.0),
             Self::Pyramid => Some(99.5),
             Self::OldMansion => Some(6.6),
             Self::RoseHouse => Some(9.0),
@@ -280,12 +307,23 @@ impl Landmark {
         }
     }
 
+    /// How tall it is from the sidewalk of the avenue, for those whose back stands in a
+    /// lower street.
+    fn above_the_avenue(self) -> Option<f64> {
+        match self {
+            Self::Podium => Some(14.4),
+            Self::Broadcaster => Some(85.0),
+            Self::Mall => Some(28.9),
+            Self::BlueTower => Some(80.0),
+            _ => None,
+        }
+    }
+
     /// Width aimed at for a bay, metres.
     pub fn bay(self) -> f64 {
         match self {
             Self::Slab => 3.3,
             Self::Bank => 0.95,
-            Self::Broadcaster => 2.4,
             Self::Treasury => 3.0,
             Self::MilkGlass => 1.2,
             Self::GlassTower => 1.25,
@@ -302,7 +340,7 @@ impl Landmark {
 
     pub fn parapet(self) -> f64 {
         match self {
-            Self::Podium | Self::Broadcaster | Self::Treasury | Self::Wave => 1.0,
+            Self::Treasury | Self::Wave => 1.0,
             _ => 0.0,
         }
     }
@@ -312,6 +350,9 @@ impl Landmark {
         !matches!(
             self,
             Self::Pyramid
+                | Self::Broadcaster
+                | Self::Mall
+                | Self::BlueTower
                 | Self::Cathedral
                 | Self::Opera
                 | Self::Annex
@@ -429,33 +470,6 @@ impl Frame {
 
     fn plan(&self, x: f64, z: f64) -> P2 {
         add(self.corner, add(mul(self.x, x), mul(self.z, z)))
-    }
-
-    /// The largest upright rectangle that fits in the outline.
-    fn room(&self, body: &Body) -> ([f64; 2], [f64; 2]) {
-        const STEP: f64 = 0.5;
-        let count = |k: usize| (self.size[k] / STEP).ceil() as usize;
-        let (across, deep) = (count(0), count(1));
-        let mut free = vec![0usize; across];
-        let mut best = (0, ([0.0, 1.0], [0.0, 1.0]));
-        for j in 0..deep {
-            for (i, run) in free.iter_mut().enumerate() {
-                let p = self.plan((i as f64 + 0.5) * STEP, (j as f64 + 0.5) * STEP);
-                *run = if inside(p, &body.rings) { *run + 1 } else { 0 };
-            }
-            for i in 0..across {
-                let mut lowest = usize::MAX;
-                for (k, run) in free.iter().enumerate().skip(i) {
-                    lowest = lowest.min(*run);
-                    let area = lowest * (k - i + 1);
-                    if area > best.0 {
-                        let at = |n: usize| n as f64 * STEP;
-                        best = (area, ([at(i), at(k + 1)], [at(j + 1 - lowest), at(j + 1)]));
-                    }
-                }
-            }
-        }
-        best.1
     }
 }
 
@@ -951,139 +965,6 @@ impl Model<'_> {
         }
     }
 
-    fn podium(&mut self) {
-        let [w, d] = self.f.size;
-        // The dome over the ramps, between the avenue and the tower.
-        let c = [w * 0.5, d * 0.2];
-        let r = 8.5;
-        let n = if self.near { 8 } else { 4 };
-        let profile: Vec<P2> = (0..=n)
-            .map(|k| {
-                let (s, co) = (f64::from(k) * std::f64::consts::FRAC_PI_2 / f64::from(n)).sin_cos();
-                [r * co, 11.6 + r * 0.62 * s]
-            })
-            .collect();
-        let copper = self.trim(Trim::Copper, 1);
-        self.lathe(
-            c,
-            &[[r + 0.3, 11.0], [r + 0.3, 11.6]],
-            20,
-            self.trim(Trim::Concrete, 0),
-        );
-        self.lathe(c, &profile, if self.near { 20 } else { 10 }, copper);
-    }
-
-    fn slab(&mut self) {
-        let [w, d] = self.f.size;
-        let frame = self.trim(Trim::Metal, 0);
-        // The clock the whole avenue goes by.
-        let (x, z) = ([w * 0.62, w * 0.62 + 20.0], [d * 0.5 - 2.6, d * 0.5 + 2.6]);
-        let y = [90.0, 98.0];
-        self.cuboid(x, [88.0, y[0]], [z[0] + 1.0, z[1] - 1.0], frame);
-        self.cuboid(x, y, z, frame);
-        let clock = self.trim(Trim::Clock, 0);
-        let faces = [
-            ([x[0], z[0] - 0.05], [x[1], z[0] - 0.05]),
-            ([x[1], z[1] + 0.05], [x[0], z[1] + 0.05]),
-        ];
-        for (a, b) in faces {
-            let n = [0.0, 0.0, if a[1] < d * 0.5 { -1.0 } else { 1.0 }];
-            let v = [
-                (a, y[0], [0.0, 0.0]),
-                (b, y[0], [1.0, 0.0]),
-                (b, y[1], [1.0, 1.0]),
-                (a, y[1], [0.0, 1.0]),
-            ]
-            .map(|(p, h, uv): (P2, f64, P2)| self.vertex([p[0], h, p[1]], n, uv, clock));
-            for t in quad(v) {
-                self.block.draw(Surface::Trim, t);
-            }
-        }
-        for (k, share) in [0.12, 0.42, 0.93].into_iter().enumerate() {
-            let half = 3.0 + k as f64;
-            let c = w * share;
-            let concrete = self.trim(Trim::Concrete, 0);
-            self.cuboid(
-                [c - half, c + half],
-                [88.0, 91.5],
-                [d * 0.3, d * 0.7],
-                concrete,
-            );
-        }
-    }
-
-    fn pyramid(&mut self) {
-        let [w, d] = self.f.size;
-        let (y0, y1) = (0.0, 99.5);
-        // How far each side stands out at the foot: left, right, front, back.
-        let (l, r, f, b) = (3.0, 9.0, 16.0, 3.0);
-        let rows = if self.near { 24 } else { 8 };
-        let color = [self.landmark as u8, Kind::Landmark as u8 | FRONT, 199, 32];
-        let ring = |t: f64| {
-            let s = 1.0 - t;
-            [
-                [-l * s, -f * s],
-                [w + r * s, -f * s],
-                [w + r * s, d + b * s],
-                [-l * s, d + b * s],
-            ]
-        };
-        let normals = [
-            [0.0, f, -(y1 - y0)],
-            [y1 - y0, r, 0.0],
-            [0.0, b, y1 - y0],
-            [-(y1 - y0), l, 0.0],
-        ]
-        .map(unit3);
-        for row in 0..rows {
-            let t = [row, row + 1].map(|k| f64::from(k) / f64::from(rows));
-            let (low, high) = (ring(t[0]), ring(t[1]));
-            let y = t.map(|t| y0 + t * (y1 - y0));
-            for k in 0..4 {
-                let n = (k + 1) % 4;
-                // The lines lean with the edges.
-                let wide = dist(ring(0.0)[k], ring(0.0)[n]);
-                let v = [
-                    (low[k], y[0], 0.0),
-                    (low[n], y[0], wide),
-                    (high[n], y[1], wide),
-                    (high[k], y[1], 0.0),
-                ]
-                .map(|(p, h, u)| self.vertex([p[0], h, p[1]], normals[k], [u, h], color));
-                for t in quad(v) {
-                    self.block.draw(Surface::Facade, t);
-                }
-            }
-        }
-        let dark = self.trim(Trim::Metal, 0);
-        self.cuboid([0.0, w], [y1 - 0.2, y1], [0.0, d], dark);
-        self.cuboid([w * 0.25, w * 0.75], [y1, y1 + 4.5], [3.0, 14.0], dark);
-        self.mast([w * 0.5, 8.0], y1 + 4.5, 12.0, [0.5, 0.15]);
-    }
-
-    fn broadcaster(&mut self, body: &Body) {
-        let w = self.f.size[0];
-        let top = body.top - self.f.y;
-        let (x, z) = self.f.room(body);
-        let middle = [(x[0] + x[1]) / 2.0, (z[0] + z[1]) / 2.0];
-        let concrete = self.trim(Trim::Concrete, 0);
-        self.cuboid(
-            [middle[0] - 9.0, middle[0] + 9.0],
-            [top, top + 5.0],
-            [middle[1] - 9.0, middle[1] + 9.0],
-            concrete,
-        );
-        self.mast(middle, top + 5.0, 78.0, [4.2, 0.35]);
-        self.sign(
-            [w * 0.5 - 12.0, 0.0, -0.7],
-            [w * 0.5 + 12.0, 0.0, -0.7],
-            [top - 4.4, top - 1.4],
-            SIGN_BROADCASTER,
-            WHITE_ON_NAVY,
-            false,
-        );
-    }
-
     /// An upright face of a kiosk, its picture starting on the left of whoever
     /// looks at it.
     fn panel(&mut self, panel: &Panel, color: [u8; 4]) {
@@ -1465,19 +1346,26 @@ pub fn dress(
         finish: 0,
         block,
     };
+    // These stand on a slope: their front goes by the avenue.
+    if let Some(tall) = landmark.above_the_avenue() {
+        m.f.y = body.top - tall;
+    }
+    let foot = body.foot - m.f.y;
     match landmark {
         Landmark::Podium => m.podium(),
         Landmark::Slab => m.slab(),
         Landmark::Bank => m.bank(),
-        Landmark::Pyramid => m.pyramid(),
-        Landmark::Broadcaster => m.broadcaster(body),
+        Landmark::Pyramid => m.pyramid(foot),
+        Landmark::Broadcaster => m.broadcaster(foot),
         Landmark::OldMansion => m.old_mansion(),
         Landmark::RoseHouse => m.rose_house(),
         Landmark::Diner => m.diner(),
         Landmark::Church => m.church(),
         Landmark::School => m.school(),
         Landmark::Pasteur => m.pasteur(),
-        Landmark::BrownSlab => m.brown_slab(),
+        Landmark::BrownSlab => m.brown_slab(foot),
+        Landmark::Mall => m.mall(foot),
+        Landmark::BlueTower => m.blue_tower(foot),
         Landmark::Newsstand => m.newsstand(body, net),
         Landmark::MetroStairs => m.metro_stairs(),
         Landmark::MetroTotem => m.metro_totem(),
@@ -1509,7 +1397,6 @@ pub fn dress(
     let top = body.top + landmark.parapet();
     let color = m.trim(Trim::Moulding, 0);
     let rows: &[(f64, f64, f64)] = match landmark {
-        Landmark::Podium => &[(-1.1, 0.0, 0.5)],
         Landmark::Slab => &[(-0.6, 0.0, 0.25)],
         Landmark::PinkTower => &[(-0.6, 0.2, 0.5)],
         Landmark::Station => &[(-0.5, 0.0, 0.6), (-0.95, -0.5, 0.25)],
@@ -1537,11 +1424,6 @@ pub fn dress(
         }
         for (low, high, out) in rows {
             shelf(*out, [top + low, top + high]).emit(m.block, Surface::Trim, faces, color);
-        }
-        if landmark == Landmark::Podium && side.front {
-            let marquise = shelf(2.6, [body.street + 4.15, body.street + 4.45]);
-            let color = m.trim(Trim::Canopy, 0);
-            marquise.emit(m.block, Surface::Trim, faces, color);
         }
     }
 }
