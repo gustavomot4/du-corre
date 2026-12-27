@@ -177,7 +177,7 @@ Como está na fase 1: o raio de cada roda sai do topo do curso da suspensão; a 
 - **Luz dos postes sem luz real:** o gerador do mapa grava onde cada poste clareia (`LampMap`), e os materiais leem isso. Só os poucos postes perto do carro são luzes de verdade.
 - **Semáforos** têm uma fase por cruzamento, gravada pelo gerador. A lente, os motoristas e os pedestres leem a mesma conta.
 - **Trânsito e gente** (`dc-traffic`) andam sobre o grafo de faixas e de calçadas do mapa, sem física, e são desenhados por instâncias (D-047, D-048).
-- **O trânsito deixa passar** (D-130). Cada faixa diz para que lado os carros dela abrem. Em movimento abrem um terço, e na fila ou com o jogador chegando a mais de 45 km/h, tudo. Quem o vê no retrovisor não troca de faixa, e quem ia cruzar espera. Os números ficam no começo de `sim.rs`: `OPEN_M` (quanto abrem), `QUICK_MPS` (a partir de que velocidade notam) e `CUT_OFF_S` (quanto antes quem cruza espera).
+- **O trânsito deixa passar** (D-131). Cada faixa diz para que lado os carros dela abrem. Em movimento abrem um terço, e na fila ou com o jogador chegando a mais de 45 km/h, tudo. Quem o vê no retrovisor não troca de faixa, e quem ia cruzar espera. Os números ficam no começo de `sim.rs`: `OPEN_M` (quanto abrem), `QUICK_MPS` (a partir de que velocidade notam) e `CUT_OFF_S` (quanto antes quem cruza espera).
 - **Origem flutuante:** ainda não existe. O mapa atual cabe em cerca de 2 km a partir da origem. Entra quando ele crescer (fase 7): longe do zero, a precisão simples do Godot começa a tremer.
 
 ## Eventos

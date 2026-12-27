@@ -20,6 +20,13 @@
 
 ## Última sessão
 
+- **Claude · Trânsito mais dinâmico, com passagem entre as filas, 27/12.** Pedido do dono (D-131). Feito na nuvem e publicado na `main`.
+  - **O que mudou:** as faixas se abrem aos pares e deixam um corredor, também no farol fechado. Quem vê o jogador chegar rápido não troca de faixa, e quem ia cruzar espera. A arrancada é mais rápida, e a troca de faixa não para mais no meio do caminho. **Recompile a ponte.** Malhas e mapa não mudam.
+  - **Onde está:** [lanes.rs](../game/crates/dc-traffic/src/lanes.rs) (`opens`, `tight`, `left_m`), [sim.rs](../game/crates/dc-traffic/src/sim.rs), [parking.rs](../game/crates/dc-traffic/src/parking.rs) (`keep_clear`) e [temper.rs](../game/crates/dc-traffic/src/temper.rs). Para ajustar: `OPEN_M`, `QUICK_MPS` e `CUT_OFF_S`, no começo de `sim.rs`.
+  - **Referências (D-042):** reaproveita o IDM, o MOBIL e a passagem da sirene que já estavam na crate. A ideia é o corredor de motos das avenidas de São Paulo. O catálogo não tem fonte aplicável. Nada copiado.
+  - **Testes:** `fmt`, `clippy`, testes do Rust, `gdformat`, `gdlint` e os vinte e um do Godot em Linux. Dois são novos: [weave.rs](../game/crates/dc-traffic/tests/weave.rs) põe alguém que dirige bem em quatro tipos de rua, e [queue.gd](../game/godot/tests/queue.gd) passa o carro do jogador entre uma fila parada a mais de 95 km/h.
+  - **Limites:** ninguém dirigiu ainda com controle, e o tempo por quadro não foi medido (D-041). Entre os faróis, a rua de uma faixa só continua sem ultrapassagem. O `police.gd` às vezes cai ao fechar, já depois do `OK`, com a biblioteca descarregada e uma thread ainda rodando. Também aconteceu na versão anterior, e a causa não foi procurada.
+  - **Próximo passo:** o dono dirigir na Paulista e dizer se a passagem está fácil ou difícil demais.
 - **Claude · Faixa clara no pé do pneu, 27/12.** Pedido do dono. Feito na nuvem e publicado na `main`.
   - **Causa:** no ALTO e no MÁXIMO, o reflexo do asfalto molhado dava a tudo 35 cm de espessura. O raio que entrava sob a soleira saía do outro lado e trazia o céu. A faixa ficava entre o pneu e o reflexo dele, mais forte de dia e em cima de poça.
   - **O que mudou:** `MIRROR_DEPTH_M`, em [graphics.gd](../game/godot/shared/graphics/graphics.gd), agora com 1,8 m, a largura de um carro. A ponte, as malhas e o mapa não mudam. A lição está em [graficos.md](../docs/graficos.md).

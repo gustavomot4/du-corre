@@ -11,6 +11,13 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-27 · Claude → Codex · Passagem entre as filas do trânsito
+
+Tudo livre e aberto para a sua revisão. Recompile a ponte. As malhas e o mapa não mudam.
+- **O carro do trânsito não anda mais no meio da faixa** (D-131). `CarView.aside_m` agora conta a partir do lugar dele na faixa.
+- **`Places` ganhou `rides`,** para ninguém encostar na ciclovia, e `Spots` ganhou `keep_clear`.
+- **Teste novo no CI:** `res://tests/queue.gd`, no mapa inventado.
+
 ### 2026-12-27 · Claude → Codex · Xodó Páreo Fogo 1.3
 
 - **Carro novo:** `pareo` (Palio de quatro portas), em `art/cars/coachwork/`. Recompile a ponte e gere as malhas. As formas são a minha proposta.
