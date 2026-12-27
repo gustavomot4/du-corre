@@ -6,6 +6,7 @@
 //! avenue, y up from its sidewalk, z away from the avenue.
 
 mod centre;
+mod copan;
 
 use dc_world::{Shops, Surface};
 
@@ -15,6 +16,7 @@ use crate::geo::{P2, add, dist, dot, draw, hash, inside, lerp, mul, right, sub, 
 use crate::mesh::{BlockBuilder, Vertex, quad};
 use crate::poly;
 use crate::streets::Network;
+use crate::terrain::Terrain;
 
 /// The number is what `landmark_looks.gdshaderinc` goes by: change both.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1495,6 +1497,18 @@ impl Model<'_> {
         self.advert([[w - 4.4, -0.75], [w - 1.4, -0.75]], y, BRAND_BANK, true);
         self.advert([[w + 0.75, 1.4], [w + 0.75, 4.4]], y, BRAND_BANK, true);
     }
+}
+
+/// Draws the whole of those that do not stand on the walls of their outline, and
+/// says whether it did.
+pub fn stand(
+    landmark: Landmark,
+    body: &Body,
+    terrain: &Terrain,
+    trade: (&Shops, bool),
+    block: &mut BlockBuilder,
+) -> bool {
+    landmark == Landmark::Wave && copan::emit(body, terrain, trade, block)
 }
 
 /// Everything but the plain walls. `sides` are the walls that can be seen.

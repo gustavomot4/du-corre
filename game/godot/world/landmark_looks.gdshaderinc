@@ -18,7 +18,6 @@ const int CATHEDRAL = 16;
 const int OPERA = 17;
 const int WHITE_TOWER = 18;
 const int PINK_TOWER = 19;
-const int WAVE = 20;
 const int FINNED_TOWER = 21;
 const int STATION = 22;
 
@@ -108,7 +107,7 @@ float pointed(vec2 p, vec2 low, vec2 high, vec2 aa) {
 // What each of them is made of, before its windows.
 Coat landmark_coat(int which, vec2 m, inout Relief relief) {
 	vec3 tone = wall_tone(LANDMARK, which);
-	if (which == PODIUM || which == BROADCASTER || which == TREASURY || which == WAVE) {
+	if (which == PODIUM || which == BROADCASTER || which == TREASURY) {
 		return coat_of(GRAIN_BOARDS, tone);
 	}
 	if (which == BANK || which == PYRAMID || which == PYRAMID_FOOT || which == MILK_GLASS || which == GLASS_TOWER || which == FINNED_TOWER) {
@@ -283,29 +282,6 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		w.shine = mix(0.85, mix(0.08, 0.5, post), window);
 		relief.lean *= 1.0 - open_side;
 		w.glow = glass.glow * window * (1.0 - post);
-		return w;
-	}
-	if (which == WAVE) {
-		// Shelves of concrete from end to end, three to a floor, over dark glass.
-		const float SHELF = 1.03;
-		float storey = SHELF * 3.0;
-		vec3 shelf = fins(m.yx, slope.yx, SHELF, 0.17, 0.95, pixel);
-		vec2 end = shelf.zy;
-		float soft = smoothstep(0.18, 0.55, pixel);
-		float level = floor(end.y / storey);
-		vec2 q = vec2(mod(end.x, bay), end.y - level * storey);
-		vec2 room = vec2(floor(end.x / bay), level);
-		float lit = night * step(hash(room + s), 0.36) * mix(0.5, 1.0, hash(room + 8.0));
-		vec3 lamp = mix(warm, cool, step(0.72, hash(room + 5.0)));
-		Wall glass = pane_of(ray, outside, q, vec2(bay, storey), room, m.y, vec3(0.2), 0.0, lit, lamp, false, blur);
-		float solid = max(step(q.y, 0.95), lines(end.x, bay, 0.10, pixel));
-		vec3 concrete = w.tone * (0.72 + 0.4 * stain);
-		vec3 behind = mix(glass.tone, concrete * 0.42, solid);
-		float shown = mix(shelf.x, 0.44, soft);
-		w.tone = mix(behind, concrete * mix(0.5 + 0.62 * shelf.x, 1.0, soft), smoothstep(0.0, 0.1, shown) * mix(1.0, 0.62, soft));
-		w.shine = mix(0.12, 0.88, max(solid, step(0.05, shelf.x)));
-		relief.lean *= step(0.05, shelf.x);
-		w.glow = glass.glow * (1.0 - solid) * (1.0 - smoothstep(0.0, 0.1, shown) * mix(1.0, 0.45, soft));
 		return w;
 	}
 	if (which == FINNED_TOWER) {

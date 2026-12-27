@@ -10,6 +10,7 @@ shader_type spatial;
 #include "res://world/brands.gdshaderinc"
 #include "res://world/street_glow.gdshaderinc"
 #include "res://world/street_paper.gdshaderinc"
+#include "res://world/copan_sizes.gdshaderinc"
 
 const int WALL = 0;
 const int MOULDING = 1;
@@ -41,6 +42,7 @@ const int KIOSK = 26;
 const int BARBER_POLE = 33;
 const int EMBLEM = 34;
 const int ADVERT = 35;
+const int MOSAIC = 36;
 /// `detail` of an emblem that is the cross of a pharmacy.
 const int CROSS = 255;
 const int RACK = 27;
@@ -168,6 +170,10 @@ Coat part_coat(int part, int kind, int seed, int detail) {
 	if (part == PLASTER) {
 		return rendered(plaster_tone(detail), seed % 3 == 0, 0.04 + 0.22 * hash(vec2(float(seed), 62.0)));
 	}
+	if (part == MOSAIC) {
+		const vec3 TESSERAE[4] = {vec3(0.500, 0.485, 0.440), vec3(0.255, 0.245, 0.220), vec3(0.092, 0.090, 0.086), vec3(0.385, 0.362, 0.312)};
+		return detail == 3 ? rendered(TESSERAE[3], false, 0.0) : tiled(TESSERAE[detail % 4], 0.02);
+	}
 	return coat_of(GRAIN_NONE, vec3(0.3));
 }
 
@@ -196,6 +202,20 @@ void fragment() {
 		tone = skin.rgb * stain;
 	} else if (part == MOULDING) {
 		tone = skin.rgb * mix(stain, 1.0, 0.3);
+	} else if (part == MOSAIC) {
+		tone = skin.rgb * mix(stain, 1.0, 0.25);
+		// Half a century of rain and exhaust took the shine, and stays underneath.
+		shine = mix(skin.a, 0.75, 0.6);
+		if (up < -0.5 && detail == 0) {
+			tone = mix(tone, vec3(0.480, 0.405, 0.290), 0.50 + 0.35 * noise(m * vec2(0.5, 2.0) + s));
+			// Under a sunshade falls the light of the window behind it: UV.y starts
+			// again at ten metres for each floor.
+			vec2 room = vec2(floor(-m.x / COPAN_BAY), floor(m.y * 0.1) - 1.0);
+			float into = mod(m.y, 10.0);
+			if (room.y >= 0.0) {
+				glow = tone * copan_lamp(room) * copan_home(room, COPAN_FRONT_SHARE) * night * mix(0.75, 0.12, clamp(into / 1.35, 0.0, 1.0));
+			}
+		}
 	} else if (part == GLASS) {
 		// Laminated guards, green at the edge, between thin posts.
 		float post = max(lines(m.x, 1.3, 0.02, pixel), within(abs(m.y - 1.06), 0.03, pixel));

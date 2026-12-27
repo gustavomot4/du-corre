@@ -949,6 +949,9 @@ impl Buildings {
         block: &mut BlockBuilder,
     ) {
         let b = &self.bodies[i];
+        if landmarks::stand(landmark, b, terrain, (&self.shops, near), block) {
+            return;
+        }
         let top = b.top + landmark.parapet();
         let Storefronts { sides, fronts, .. } = self.fronts_of(i, net, terrain);
         // A kiosk is all trim, and solid like the walls of the yards.

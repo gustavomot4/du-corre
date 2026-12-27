@@ -8,7 +8,7 @@
 // eighths of a metre. A shop front has the number of its name in b, or of its brand
 // when g has 16. building_style.gdshaderinc turns the seed into a way to
 // build: tile, brick and concrete, plaster, mouldings or glass. A landmark has
-// its number in r and its height in b, in half metres.
+// its number in r and its height in b, in half metres; the Copan, which of its walls.
 shader_type spatial;
 
 #include "res://world/paint.gdshaderinc"
@@ -17,6 +17,7 @@ shader_type spatial;
 #include "res://world/shop_rooms.gdshaderinc"
 #include "res://world/brands.gdshaderinc"
 #include "res://world/street_glow.gdshaderinc"
+#include "res://world/copan_sizes.gdshaderinc"
 
 const float GROUND_FLOOR = 4.0;
 /// The front belongs to a brand: b is its place in game/data/shops.toml.
@@ -51,8 +52,17 @@ uniform float hour = 21.0;
 varying vec3 at;
 varying vec3 out_dir;
 varying flat vec4 data;
+/// How far a wall of the Copan came forward, m.
+varying float pulled;
 
 void vertex() {
+	pulled = 0.0;
+	if (int(COLOR.r * 255.0 + 0.5) == WAVE && int(COLOR.g * 255.0 + 0.5) == LANDMARK) {
+		// Of who plays, also while the sun draws its shadows.
+		vec3 from = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
+		pulled = copan_pull(int(COLOR.b * 255.0 + 0.5), length(from));
+		VERTEX += NORMAL * pulled;
+	}
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	out_dir = NORMAL;
 	data = COLOR;
@@ -674,6 +684,7 @@ Front shop_front(vec2 uv, float width, int code, int cell, float s, vec4 skin, f
 }
 
 #include "res://world/landmark_looks.gdshaderinc"
+#include "res://world/copan_looks.gdshaderinc"
 
 void fragment() {
 	int seed = int(data.r * 255.0 + 0.5);
@@ -681,6 +692,7 @@ void fragment() {
 	int kind = code & 15;
 	bool front = (code & FACES_STREET) != 0;
 	float floors = max(data.b * 255.0, 1.0);
+	int look = int(data.b * 255.0 + 0.5);
 	float s = float(seed);
 	float distance_m = length(VERTEX);
 	bool shop = (code & SHOP_FRONT) != 0;
@@ -727,7 +739,7 @@ void fragment() {
 	} else if (kind == GALLERY) {
 		coat = coat_of(GRAIN_BOARDS, vec3(0.30, 0.29, 0.27));
 	} else if (kind == LANDMARK) {
-		coat = landmark_coat(seed, m, relief);
+		coat = seed == WAVE ? copan_coat(look) : landmark_coat(seed, m, relief);
 	} else if (blind) {
 		vec3 cement = vec3(0.225, 0.215, 0.20);
 		if (bare < 0.45) {
@@ -784,7 +796,12 @@ void fragment() {
 		glow = vec3(1.0, 0.93, 0.82) * view * glass * (1.0 - post) * mix(0.12, 1.35, night);
 		glow += concrete * (1.0 - glass) * night * 0.10;
 	} else if (kind == LANDMARK) {
-		Wall famous = landmark_wall(seed, m, bay, floors * 0.5, ray, outside, normalize(along), aa, stain, front, skin.rgb, relief);
+		Wall famous;
+		if (seed == WAVE) {
+			famous = copan_wall(look, m, bay, pulled, ray, outside, normalize(along), aa, stain, skin.rgb, relief);
+		} else {
+			famous = landmark_wall(seed, m, bay, floors * 0.5, ray, outside, normalize(along), aa, stain, front, skin.rgb, relief);
+		}
 		wall = famous.tone;
 		glow = famous.glow * 1.5;
 		shine = famous.shine;

@@ -75,6 +75,9 @@ pub enum Trim {
     /// The advert of a brand, four times as wide as tall. UV in metres from its
     /// lower left corner; the kind of building gives way to its width, of 16 m.
     Advert = 35,
+    /// Tesserae of two centimetres: 0 white, 1 grey, 2 dark, 3 the bare render of
+    /// where they never were.
+    Mosaic = 36,
 }
 
 /// `Trim::Emblem` of a pharmacy without a brand.
