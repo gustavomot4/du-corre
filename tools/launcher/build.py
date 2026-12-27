@@ -69,7 +69,7 @@ def cars(folder):
     catalog = tomllib.loads(Path("game/data/cars/showroom.toml").read_text("utf8"))
     for car in catalog["car"]:
         name = "corca" if car["id"] == "hatch" else car["id"]
-        parts = ("road", "cabin", "kit") if car.get("for_sale", True) else ("road",)
+        parts = ("road", "street", "cabin", "kit") if car.get("for_sale", True) else ("road", "street")
         for part in parts:
             path = out / f"{name}-{part}.glb"
             with path.open("rb") as mesh:

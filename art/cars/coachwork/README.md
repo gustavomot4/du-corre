@@ -28,7 +28,7 @@ node art/cars/coachwork/build.cjs gole --out=generated/prova
 
 Sem nomes, ele faz todos, um processo por carro, em metade dos núcleos da máquina.
 
-Cada carro grava três malhas em `generated/lab/`: `<carro>-road.glb` por fora, `<carro>-cabin.glb` por dentro e `<carro>-kit.glb` com as peças da oficina. Os nomes de nós e de materiais seguem o [contrato do hatch](../../../ag/references/carro.md#montagem-v08).
+Cada carro grava quatro malhas em `generated/lab/`: `<carro>-road.glb` por fora, `<carro>-cabin.glb` por dentro, `<carro>-kit.glb` com as peças da oficina e `<carro>-street.glb`, a versão leve que enche o trânsito (D-144). Os nomes de nós e de materiais seguem o [contrato do hatch](../../../ag/references/carro.md#montagem-v08).
 
 ## Arquivos
 
@@ -44,6 +44,8 @@ Cada carro grava três malhas em `generated/lab/`: `<carro>-road.glb` por fora, 
 | `<carro>-cabin.cjs` | O interior dele |
 | `<carro>-kit.cjs` | As medidas para as [peças da oficina](../hatch-v3/kit.cjs) |
 | `proprias.cjs` | Peças que só um carro tem, do paredão de som às seis bocas. O kit do carro escolhe em `own` (D-124) |
+| `street.cjs` | O carro leve do trânsito, em três distâncias e um material só |
+| `thin.cjs` | Simplifica malha pelo erro quadrático (Garland e Heckbert, 1997), sem o que ninguém vê de fora |
 | `encaixe.cjs` | A régua: mede se as peças da oficina estão presas em cada carro e sai com erro se alguma voar (D-117) |
 | `pranchas.gd` | Fotografa as peças em cada carro, no Godot |
 

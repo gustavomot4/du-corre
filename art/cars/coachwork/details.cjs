@@ -81,6 +81,8 @@ class Car {
   // onde a cabine acaba, na picape: dali para trás não há nada em cima para bater.
   tell({ wide, rim, tyre, hood, exit, covered = [], cab = Infinity, surface, optics }) {
     const { front, rear } = this.wheels, [low, high] = this.extent(2)
+    this.wide = wide
+    this.tyre = seat(tyre)
     Object.assign(this.extras, {
       surface: { axles: [front.z, rear.z], post: [0, 0, 0, 0], raised_wires: false, ...surface }, optics,
       shadow: { tyres: [(front.x + rear.x) / 2, (rear.z - front.z) / 2], body: [wide - .33, (high - low) / 2 - .53], middle: (low + high) / 2 },
