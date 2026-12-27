@@ -63,6 +63,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_check_looks()
 	_check_exhausts()
+	_check_neon()
 	await _check_screen()
 	_check_file()
 	await _check_driving()
@@ -126,6 +127,26 @@ func _is_drawn(slot: String, style: String) -> bool:
 		"seats": Trims.SEATS,
 	}
 	return not known.has(slot) or not style.is_empty() and style in known[slot]
+
+
+# The light of the tubes has to die before the edge of the quad it is drawn on, on every
+# car, and the quad must not catch the fog: either would show it as a rectangle.
+func _check_neon() -> void:
+	var code: String = Neon.SHADER.code
+	_expect(code.contains("fog_disabled"), "the fog would show the quad of the neon")
+	var reach := code.get_slice("const float REACH = ", 1).to_float()
+	_expect(reach > 1.0, "neon.gdshader no longer says how far its light goes")
+	for car: Dictionary in _garage.call("cars"):
+		var model := Models.bring(Models.paths(car["id"], "road"))
+		if model == null:
+			continue
+		var shadow: Dictionary = Models.measures(model.get_node("Body"))["shadow"]
+		model.free()
+		var body := Models.vector(shadow["body"]) as Vector2
+		var ends := body + Vector2(0.01, 0.07 + absf(float(shadow["middle"]) + 0.045))
+		ends += Vector2.ONE * reach
+		var fits := ends.x <= Neon.SIZE.x * 0.5 and ends.y <= Neon.SIZE.y * 0.5
+		_expect(fits, "the neon of %s is cut at the edge: %s" % [car["id"], ends])
 
 
 # Every exhaust under every rear bumper, and the side one with every skirt, on every car:

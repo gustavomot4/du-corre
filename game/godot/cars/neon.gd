@@ -7,7 +7,8 @@ const SHADER := preload("res://cars/finish/neon.gdshader")
 ## In the order of neon.gdshader. The first is none.
 const STYLES: PackedStringArray = ["", "under", "pulse", "wheels"]
 const PULSE := 2
-const SIZE := Vector2(4.4, 6.8)
+## The same as in neon.gdshader.
+const SIZE := Vector2(4.4, 7.5)
 const POWER := 1.25
 const LAMP_ENERGY := 1.1
 const LAMP_RANGE_M := 2.1
@@ -29,7 +30,7 @@ func _init() -> void:
 	quad.size = SIZE
 	# neon.gdshader changes the depth from corner to corner.
 	quad.subdivide_width = 10
-	quad.subdivide_depth = 14
+	quad.subdivide_depth = 15
 	quad.material = _material
 	mesh = quad
 	position.y = 0.004
