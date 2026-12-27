@@ -61,6 +61,50 @@ function rounded(a, b, r) {
 }
 const welded = (a, b, r) => -rounded(-a, -b, r)
 
+// Perfil de lataria redonda: distância até uma linha que passa macia por [u, v], para
+// quando ela sobe, vira e desce e não cabe numa `curve`. Positiva à esquerda de quem
+// anda pela linha. Depois das pontas segue reto.
+function lane(points, { step = .004, soft = 50 } = {}) {
+  const rough = flow(points, step), far = rough.reduce((s, p, i) => (s.push(i ? s[i - 1] + Math.hypot(p[0] - rough[i - 1][0], p[1] - rough[i - 1][1]) : 0), s), [])
+  const n = Math.ceil(far[far.length - 1] / step), pace = far[far.length - 1] / n
+  let k = 0, line = Array.from({ length: n + 1 }, (_, i) => {
+    while (k < far.length - 2 && far[k + 1] < i * pace) k++
+    const t = clamp((i * pace - far[k]) / (far[k + 1] - far[k] || 1))
+    return [lerp(rough[k][0], rough[k + 1][0], t), lerp(rough[k][1], rough[k + 1][1], t)]
+  })
+  for (let pass = 0; pass < soft; pass++) line = line.map((p, i) => i && i < n ? p.map((v, j) => (line[i - 1][j] + 2 * v + line[i + 1][j]) / 4) : p)
+  const T = line.map((_, i) => {
+    const a = line[Math.max(i - 1, 0)], b = line[Math.min(i + 1, n)], d = Math.hypot(b[0] - a[0], b[1] - a[1])
+    return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]
+  })
+  // Quanto a linha vira à direita por metro: de longe, um passo de lado anda pouco nela.
+  const turns = T.map((_, i) => { const a = T[Math.max(i - 2, 0)], b = T[Math.min(i + 2, n)]; return (a[1] * b[0] - a[0] * b[1]) / (4 * pace) })
+  const CELL = .03, first = new Map()
+  const guess = (u, v) => {
+    const a = Math.round(u / CELL), b = Math.round(v / CELL), key = a * 8192 + b
+    let best = first.get(key)
+    if (best === undefined) {
+      let least = Infinity
+      line.forEach(([x, y], i) => { const d = (x - a * CELL) ** 2 + (y - b * CELL) ** 2; if (d < least) { least = d; best = i } })
+      first.set(key, best)
+    }
+    return best
+  }
+  return (u, v) => {
+    let i = guess(u, v), t = 0
+    for (let pass = 0; pass < 10; pass++) {
+      const a = u - line[i][0], b = v - line[i][1], out = b * T[i][0] - a * T[i][1]
+      t = (a * T[i][0] + b * T[i][1]) / pace / Math.max(1 + out * turns[i], .25)
+      const next = clamp(i + Math.round(t), 0, n)
+      if (next === i) break
+      i = next
+    }
+    const s = clamp(i + t, 0, n), j = Math.min(Math.floor(s), n - 1), w = s - j
+    const tx = lerp(T[j][0], T[j + 1][0], w), ty = lerp(T[j][1], T[j + 1][1], w), long = Math.hypot(tx, ty)
+    return ((v - lerp(line[j][1], line[j + 1][1], w)) * tx - (u - lerp(line[j][0], line[j + 1][0], w)) * ty) / long
+  }
+}
+
 /* ---------- vistas ---------- */
 // De onde se olha um painel: `way` é o rumo do raio que entra na chapa.
 function view(way) {
@@ -93,6 +137,21 @@ function around({ end, straight, pivot, turn = .35, dive = 0 }) {
   // De frente para o carro o X cresce para a esquerda de quem olha: a folha sai
   // espelhada, e quem recorta precisa saber para onde é dentro.
   return { ray, flat, way: q => ray(q).way, mirrored: end < 0 }
+}
+// Vista de peça redonda: cada raio vem de fora para o ponto `at`. A folha abre em volta
+// do eixo `pole`, "x" para o para-lama, que tem a roda no meio, e "y" para a cabine.
+function dome(at, pole = "x", S = 1) {
+  const turn = pole === "x" ? ([x, y, z]) => [x, -z, y] : ([x, y, z]) => [y, x, z]
+  const back = pole === "x" ? ([a, b, c]) => [a, c, -b] : ([a, b, c]) => [b, a, c]
+  const ray = ([u, v]) => {
+    const far = Math.hypot(u, v), a = far / S, k = far ? Math.sin(a) / far : 0, d = back([Math.cos(a), u * k, v * k])
+    return { from: add(at, scale(d, 3)), way: scale(d, -1) }
+  }
+  const flat = p => {
+    const [a, b, c] = turn(sub(p, at)), wide = Math.hypot(b, c), k = wide ? Math.atan2(wide, a) * S / wide : 0
+    return [b * k, c * k]
+  }
+  return { ray, flat, way: q => ray(q).way, mirrored: pole === "y" }
 }
 const VIEWS = {
   side: view([-1, 0, 0]), top: view([0, -1, 0]), front: view([0, 0, 1]), rear: view([0, 0, -1]),
@@ -128,6 +187,33 @@ function flow(points, step = .012, closed = false) {
     }
   }
   if (!closed) out.push(points[n - 1])
+  return out
+}
+// Como `flow`, para pontos espalhados sem régua: a curva não passa da conta entre
+// um ponto longe e um perto, e os pontos de saída ficam todos à mesma distância.
+function glide(points, step = .012, closed = false) {
+  const n = points.length, rough = []
+  const at = i => closed ? points[(i + 2 * n) % n] : i < 0 ? points[0].map((v, k) => 2 * v - points[1][k]) : i >= n ? points[n - 1].map((v, k) => 2 * v - points[n - 2][k]) : points[i]
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const P = [at(i - 1), at(i), at(i + 1), at(i + 2)], T = [0]
+    for (let k = 1; k < 4; k++) T.push(T[k - 1] + Math.sqrt(Math.hypot(...P[k].map((v, j) => v - P[k - 1][j]))))
+    const mid = (a, b, from, to, t) => a.map((v, j) => (v * (to - t) + b[j] * (t - from)) / (to - from))
+    const k = Math.max(4, Math.ceil(Math.hypot(...P[1].map((v, j) => P[2][j] - v)) / step * 4))
+    for (let j = 0; j < k; j++) {
+      const t = lerp(T[1], T[2], j / k), A = [0, 1, 2].map(q => mid(P[q], P[q + 1], T[q], T[q + 1], t)), B = [0, 1].map(q => mid(A[q], A[q + 1], T[q], T[q + 2], t))
+      rough.push(mid(B[0], B[1], T[1], T[2], t))
+    }
+  }
+  rough.push(closed ? rough[0] : points[n - 1])
+  const far = [0]
+  for (let i = 1; i < rough.length; i++) far.push(far[i - 1] + Math.hypot(...rough[i].map((v, j) => v - rough[i - 1][j])))
+  const m = Math.max(2, Math.round(far[far.length - 1] / step)), out = []
+  for (let i = 0, k = 0; i < (closed ? m : m + 1); i++) {
+    const d = far[far.length - 1] * i / m
+    while (k < far.length - 2 && far[k + 1] < d) k++
+    const t = clamp((d - far[k]) / (far[k + 1] - far[k] || 1))
+    out.push(rough[k].map((v, j) => lerp(v, rough[k + 1][j], t)))
+  }
   return out
 }
 // Polígono com cada canto arredondado: [u, v] ou [u, v, raio].
@@ -467,5 +553,5 @@ function sweep(mesh, rows, { closed = false, caps = true, round = false } = {}) 
 }
 
 module.exports = {
-  Skin, Mesh, eye, curve, folded, table, rounded, welded, view, around, VIEWS, dense, flow, corners, rails, arc, flipped, length, sweep,
+  Skin, Mesh, eye, curve, folded, lane, table, rounded, welded, view, around, dome, VIEWS, dense, flow, glide, corners, rails, arc, flipped, length, sweep,
 }

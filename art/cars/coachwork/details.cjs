@@ -367,7 +367,7 @@ function plate(car, name, { at, size: [w, h] = [.4, .13], tilt = 0, end }) {
   car.leans[name] = -tilt * end
 }
 // Retrovisor: casca arredondada com o espelho virado para trás.
-function mirror(car, { at, size: [a, b, c], root, material = "preto", square = 2.6 }) {
+function mirror(car, { at, size: [a, b, c], root, material = "preto", square = 2.6, arm = "preto", thick = [.03, .022] }) {
   const power = (v, e) => Math.sign(v) * Math.abs(v) ** e
   const loop = (f, z) => range(28, i => {
     const q = i / 28 * Math.PI * 2
@@ -384,7 +384,7 @@ function mirror(car, { at, size: [a, b, c], root, material = "preto", square = 2
     return soup
   })
   car.pair("espelho", () => { const soup = new Soup(); soup.fan(loop(rim * .925, end - .006)); return soup })
-  car.pair("preto", () => tube([root, [lerp(root[0], at[0], .55), lerp(root[1], at[1], .5), lerp(root[2], at[2], .5)], [at[0] - a * .5, at[1] - b * .3, at[2]]], t => lerp(.03, .022, t), 12))
+  car.pair(arm, () => tube([root, [lerp(root[0], at[0], .55), lerp(root[1], at[1], .5), lerp(root[2], at[2], .5)], [at[0] - a * .5, at[1] - b * .3, at[2]]], t => lerp(...thick, t), 12))
 }
 
 module.exports = { Car, PALETTE, LAMPS, sheet, lining, well, wheels, stamped, loose, emblem, ring, seat, tyre, brake, barrel, nested, bowl, wiper, plate, mirror, VIEWS, dense, flipped, sweep }

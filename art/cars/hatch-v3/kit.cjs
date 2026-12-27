@@ -497,8 +497,8 @@ function reflectors(out, rear) {
 /* ---------- lados ---------- */
 // Soleira do carro, do pé da porta até a barra, entre as duas caixas de roda.
 // `out(z)` é o ponto mais saltado dela e `skin`, a chapa em cada altura.
-function rocker(sheet, { axles, hub, arch, side: { foot } }) {
-  const ends = [axles[0] + arch + .012, axles[1] - arch - .012], read = (up, z) => sheet.hit([3, up, clamp(z, ends[0] + .004, ends[1] - .004)], [-1, 0, 0])?.[0] ?? 0
+function rocker(sheet, { axles, hub, arch, side: { foot, ends = [axles[0] + arch + .012, axles[1] - arch - .012] } }) {
+  const read = (up, z) => sheet.hit([3, up, clamp(z, ends[0] + .004, ends[1] - .004)], [-1, 0, 0])?.[0] ?? 0
   const most = read(foot - .02, 0), hem = Math.max(...[-.5, 0, .5].map(z => span(80, .14, .34).find(up => read(up, z) > most - .06) ?? .25)) + .004
   let line = span(60, ...ends).map(z => Math.max(...span(8, hem, foot - .006).map(up => read(up, z))))
   for (let pass = 0; pass < 6; pass++) line = line.map((v, i) => (line[Math.max(i - 1, 0)] + 2 * v + line[Math.min(i + 1, 60)]) / 4)
@@ -713,7 +713,7 @@ const HOODS = {
   carbon(out, { top, fit, bonnet }) {
     const front = fit.hood[0][1] + .15
     out.carbono.join(bonnet(.0028))
-    for (const x of [-.36, .36]) {
+    for (const x of [-(fit.pins ?? .36), fit.pins ?? .36]) {
       const y = top(x, front)
       out.cromado.join(lathe([[.021, -.014], [.021, .003], [.017, .005], [0, .005]], 22).place(([a, b, c]) => [x + a, y + .0035 + c, front - b]))
       out.cromado.join(tube([[x, y, front], [x, y + .026, front]], .0042, 8))

@@ -11,6 +11,7 @@ Carros novos do jogo, um arquivo por carro, desenhados com a mesma biblioteca. A
 | `topazio` | Rolê Topázio Seis | Opala SS cupê de seis cilindros, 1978 |
 | `corca` | Rolê Corça Maxi 1.4, que no código e nos jogos salvos se chama `hatch` (D-110) | Corsa Hatch Maxx 1.4, com a frente de 2008 a 2012 |
 | `unico` | Xodó Único Mil | Uno Mille de duas portas, 1990 a 1994 |
+| `fuzue` | Folga Fuzuê 1600 | Fusca 1600 de duas portas, 1975 |
 | `giro` | Rolê Giro 1.8, a viatura comum. Não está à venda e só existe por fora | Spin LT 1.8, 2013 |
 
 ## Gerar
@@ -139,6 +140,23 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 - Vistas: "1986 Fiat Uno 3-door 60", em getoutlines.com, com licença CC BY 4.0, usada só para medir. Conferido também em carsized.com, Fiat Uno 3 portas de 1989.
 - Fotos por fora e do painel: Car.blog.br, Fiat Uno Mille de 1990 a 1994.
 
+### Folga Fuzuê 1600
+
+| | Medida | De onde |
+|---|---|---|
+| Comprimento, largura e altura | 4,03 × 1,55 × 1,49 m. O de verdade tem 4,026 × 1,540 × 1,500 m | ficha |
+| Entre-eixos | 2,400 m | ficha |
+| Bitolas | 1,305 e 1,355 m | ficha e reportagem |
+| Motor e peso | 1.6 de 59 cv e 800 kg. A ficha achada é a do 1300, com 780 kg | estimado |
+| Marchas | quatro, com relações estimadas | conta pela velocidade final e pelo 0 a 100 |
+| Pneu 5.60-15 | raio de 0,315 m | conta |
+| Curvas da chapa, para-lamas e vidros | | medidos no desenho em vistas e nas fotos |
+| Mostradores | dois redondos, os de todo carro do jogo. O de verdade tem um grande no meio | escolha do jogo |
+
+- Ficha: Ficha Completa, comparativo entre Fusca 1300 1975 e Fusca 1300 1979. A bitola de trás é de um texto do Autoentusiastas, de maio de 2025.
+- Vistas: "1972 Volkswagen Beetle 1300", em getoutlines.com, com licença CC BY 4.0, usada só para medir.
+- Fotos: um Fusca 1300 1976 em carrosp.com.br. Painel e bancos: descrição do Autoo.
+
 ### Rolê Giro
 
 | | Medida | De onde |
@@ -174,6 +192,10 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 - **Carro só por fora:** sem os arquivos `-cabin.cjs` e `-kit.cjs`, o gerador faz só a carroceria. É o caso da viatura.
 - **`covered`** diz o que some debaixo de um para-choque novo. No Topázio são as lâminas cromadas e as duas placas.
 - **`halved: true`** num painel desenha a metade direita, e o espelho completa sem fresta no meio. Serve para o capô em concha e a tampa que dobram a esquina, como no Único.
+- **Lataria redonda:** `lane` faz o perfil que sobe, vira e desce, e `dome` olha a chapa de um ponto de dentro, em leque. Com os dois, o para-lama e a cabine do Fuzuê são uma folha só, sem emenda.
+- **`glide`** é a curva para poucos pontos mal espaçados, como o contorno de um vidro oval.
+- **`slim`** no plano do interior estreita forros e assoalho. O Fuzuê é uns 8 cm mais estreito de cada lado que os quadrados.
+- **`pins`** no kit aproxima os pinos do capô, para o que afina na frente.
 - **`plasticoEscuro`** é o para-choque sem pintura. O material `preto` é o forro, e a régua não aceita peça presa nele.
 - **`cloth: "ribbed"`** troca o tecido de fábrica por vinil em gomos.
 - **`drill`** no volante faz os raios de chapa, com furos.
@@ -187,4 +209,4 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 
 ## Conferir
 
-O gerador para com erro se uma linha de painel cruzar com ela mesma ou com um recorte. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta, 165 mil no Gole, 167 mil no Único, 177 mil no Charrete, 178 mil no Corça, 179 mil na Saideira, 188 mil no Giro e 189 mil no Topázio. Para as peças da oficina, rode `node art/cars/coachwork/encaixe.cjs`. O jogo troca por versões mais simples quando o carro está longe.
+O gerador para com erro se uma linha de painel cruzar com ela mesma ou com um recorte. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta, 165 mil no Gole, 167 mil no Único, 177 mil no Charrete, 178 mil no Corça, 179 mil na Saideira, 188 mil no Giro, 189 mil no Topázio e 191 mil no Fuzuê. Para as peças da oficina, rode `node art/cars/coachwork/encaixe.cjs`. O jogo troca por versões mais simples quando o carro está longe.
