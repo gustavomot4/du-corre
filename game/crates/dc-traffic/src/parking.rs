@@ -6,8 +6,9 @@ use std::collections::HashMap;
 use dc_world::{Kerbs, StreetGraph};
 
 use crate::chance::Chance;
-use crate::geometry::{Line, Point, Pose, dot};
+use crate::geometry::{Line, Point, Pose, dot, right};
 use crate::kinds::{KINDS, PATROL};
+use crate::lanes::{Lane, LaneNet};
 
 const SPOT_M: f32 = 5.6;
 /// Clear of corners, m.
@@ -18,6 +19,11 @@ const AXLES_M: f32 = 2.49;
 /// around the place: a car could not get past.
 const BEND_REACH_M: f32 = 9.0;
 const BEND: f32 = 0.94;
+/// Where a street has room for one car between those at the kerb, nobody parks
+/// this far before a light, m, nor this far after it, on the side where the
+/// queue is passed.
+const QUEUE_M: f32 = 55.0;
+const BACK_IN_M: f32 = 30.0;
 /// People leave the car this close to the street of the bars, m.
 const BARS_M: f32 = 110.0;
 /// One street fills up more than the next by this much either way.
@@ -173,6 +179,56 @@ impl Spots {
             }
         }
         spots
+    }
+
+    /// Leaves a way around the queue at the lights of the narrow streets, and
+    /// back into the lane after them: the places on one side stay empty for
+    /// good.
+    #[must_use]
+    pub fn keep_clear(mut self, net: &LaneNet) -> Self {
+        for lane in net.lanes.iter().filter(|l| l.tight) {
+            for (stop, _) in &lane.stops {
+                self.bar(lane, stop - QUEUE_M, stop + 4.0);
+            }
+            let end = lane.line.length();
+            if lane.stops.last().is_none_or(|(s, _)| end - s > BACK_IN_M) {
+                continue;
+            }
+            for turn in &lane.next {
+                let turn = &net.lanes[*turn as usize];
+                for exit in turn.next.iter().filter(|_| turn.straight > 0.9) {
+                    let exit = &net.lanes[*exit as usize];
+                    if exit.tight {
+                        self.bar(exit, 0.0, BACK_IN_M);
+                    }
+                }
+            }
+        }
+        self
+    }
+
+    /// Nobody parks from `from` to `to` along a lane, on the side its cars leave
+    /// free.
+    fn bar(&mut self, lane: &Lane, from: f32, to: f32) {
+        let middle = lane.line.at((from + to) * 0.5);
+        for spot in self.around(middle, (to - from) * 0.5 + SPOT_M) {
+            let at = self.all[spot as usize].middle();
+            let Some(near) = lane.line.nearest(at, 0.0) else {
+                continue;
+            };
+            let p = lane.line.at(near.along);
+            let side = right(lane.line.heading(near.along));
+            let across = dot([at[0] - p[0], at[2] - p[2]], side);
+            let beside = near.distance < 4.5 && across * lane.opens < 0.0;
+            if beside && (from..to).contains(&near.along) {
+                self.rank[spot as usize] = f32::INFINITY;
+            }
+        }
+    }
+
+    /// Whether anybody may park there at all.
+    pub fn is_allowed(&self, spot: u32) -> bool {
+        self.rank[spot as usize].is_finite()
     }
 
     /// Fills and empties the places as `share` says, given whether they are by

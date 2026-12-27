@@ -1352,12 +1352,14 @@ fn read_streets(
     let walks = WalkMap::decode(&walks).unwrap_or_default();
     let life = LifeMap::decode(&read("life.bin").unwrap_or_default()).unwrap_or_default();
     places.lively.clone_from(&walks.lively);
-    let mut spots = Spots::build(&graph, &places.lively);
+    places.rides = life.rides.iter().map(|r| r.points.clone()).collect();
+    let traffic = Traffic::new(&graph, &lights, settings).with_places(&places);
+    let mut spots = Spots::build(&graph, &places.lively).keep_clear(traffic.net());
     for post in &life.posts {
         spots.add_post(post.at, post.heading);
     }
     Ok(Streets {
-        traffic: Traffic::new(&graph, &lights, settings).with_places(&places),
+        traffic,
         spots,
         kerbs: manifest.kerbs,
         afoot: Some((

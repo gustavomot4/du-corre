@@ -11,6 +11,13 @@ use dc_world::{Block, Phase, PropKind, Right, RightOfWay, Street, StreetClass, S
 use crate::geometry::{Line, Point, curve, direction, distance, dot};
 
 const LANE_M: f32 = 2.6;
+/// Two abreast in less than this each, m, would close the street to whoever
+/// comes from behind: they go in single file.
+const ABREAST_M: f32 = 2.7;
+/// One in single file keeps no further than this from the kerb, twice, m.
+const FILE_M: f32 = 3.2;
+/// Without this much a car does not fit beside another, m.
+const TIGHT_M: f32 = 3.8;
 /// Two turns whose middles come closer than this cannot be used together, m.
 const CONFLICT_M: f32 = 2.1;
 
@@ -65,6 +72,16 @@ pub struct Lane {
     pub beside: [Option<u32>; 2],
     /// What the signs at its end say. With lights there, those decide.
     pub right: Right,
+    pub width_m: f32,
+    /// From its middle to what a car must stay out of on the left, m.
+    pub left_m: f32,
+    /// The side its cars keep to when they make room for somebody to go
+    /// between: 1 right, -1 left. Lanes open in pairs, from the furthest from
+    /// the kerb, like the way motorcycles have between them in São Paulo; one
+    /// alone keeps to the kerb.
+    pub opens: f32,
+    /// Whoever drives here cannot be passed, except where nobody parks.
+    pub tight: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -86,7 +103,13 @@ struct Way {
 /// How many lanes there are in each direction.
 pub fn lanes_per_way(street: &Street) -> usize {
     let [inner, kerb] = street.clear_room();
-    (((kerb - inner) / 3.2).round() as usize).clamp(1, 5)
+    let room = kerb - inner;
+    let count = ((room / 3.2).round() as usize).clamp(1, 5);
+    if count > 1 && room < ABREAST_M * count as f32 {
+        count - 1
+    } else {
+        count
+    }
 }
 
 fn cruise(class: StreetClass) -> f32 {
@@ -192,8 +215,13 @@ impl LaneNet {
         let [inner, kerb] = street.clear_room();
         let count = lanes_per_way(street);
         let width = (kerb - inner) / count as f32;
+        let tight = count == 1 && street.one_way && width < TIGHT_M;
+        // The gap is where nobody parks before a light: see `Spots::keep_clear`.
+        let one_kerb = tight && street.parked_sides() == 1;
+        let width = if count == 1 { width.min(FILE_M) } else { width };
         let mut lanes = Vec::new();
         for k in 0..count {
+            let left_of_pair = k > 0 && (count - k) % 2 == 1;
             let aside = kerb - width * (k as f32 + 0.5);
             let mut points = if back {
                 centre.stretch(a, b, -aside)
@@ -217,6 +245,10 @@ impl LaneNet {
                 straight: 1.0,
                 beside: [None, None],
                 right: Right::First,
+                width_m: width,
+                left_m: width * 0.5,
+                opens: if left_of_pair || one_kerb { -1.0 } else { 1.0 },
+                tight,
             });
         }
         for pair in lanes.windows(2) {
@@ -312,9 +344,11 @@ impl LaneNet {
         let line = Line::new(curve(start, out, end, into));
         let slow = (line.length() * 0.33).clamp(3.6, 7.0);
         let index = self.lanes.len() as u32;
-        let cruise = self.lanes[to as usize]
-            .speed
-            .min(self.lanes[from as usize].speed);
+        let (before, after) = (&self.lanes[from as usize], &self.lanes[to as usize]);
+        let cruise = after.speed.min(before.speed);
+        let width_m = before.width_m.min(after.width_m);
+        // The gap goes on across the junction.
+        let opens = if straight > 0.9 { before.opens } else { 0.0 };
         self.lanes.push(Lane {
             line,
             speed: slow + (cruise - slow).max(0.0) * straight.powi(6),
@@ -328,6 +362,10 @@ impl LaneNet {
             straight,
             beside: [None, None],
             right: Right::First,
+            width_m,
+            left_m: width_m * 0.5,
+            opens,
+            tight: false,
         });
         self.lanes[from as usize].next.push(index);
         index

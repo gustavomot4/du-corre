@@ -50,8 +50,8 @@ impl Temper {
         let steady = kind.bus || kind.pace < 1.0;
         let (careful, quick, weaver) = match (steady, night) {
             (true, _) => (0.30, 0.0, 0.0),
-            (false, false) => (0.24, 0.17, 0.09),
-            (false, true) => (0.16, 0.24, 0.17),
+            (false, false) => (0.20, 0.22, 0.11),
+            (false, true) => (0.14, 0.27, 0.18),
         };
         let pick = chance.share();
         let manner = if pick < weaver {
@@ -77,13 +77,13 @@ impl Temper {
         let mix = |calm: f32, rushed: f32| calm + (rushed - calm) * hurry;
         let usual = Self {
             manner,
-            pace: mix(0.74, 1.28) * kind.pace,
-            pull: mix(1.35, 2.15),
-            headway_s: mix(1.85, 0.80),
+            pace: mix(0.80, 1.34) * kind.pace,
+            pull: mix(1.8, 2.8),
+            headway_s: mix(1.55, 0.75),
             gap_m: mix(2.8, 1.15),
-            react_s: mix(1.4, 0.15) * chance.between(0.7, 1.3),
+            react_s: mix(0.8, 0.15) * chance.between(0.7, 1.3),
             nerve: mix(4.2, 1.8),
-            itch: mix(1.4, 0.15),
+            itch: mix(0.30, 0.03),
             rude: mix(1.0, 1.8),
             swerve: mix(0.75, 1.35),
             squeeze: mix(1.25, 0.8),
@@ -92,7 +92,7 @@ impl Temper {
         match manner {
             Manner::Weaver => Self {
                 pace: chance.between(1.38, 1.52) * kind.pace,
-                pull: 2.7,
+                pull: 3.3,
                 headway_s: 0.65,
                 itch: 0.02,
                 rude: 3.2,
@@ -102,7 +102,7 @@ impl Temper {
             },
             // Stays in lane unless it makes a real difference.
             Manner::Careful => Self {
-                itch: 3.0,
+                itch: 1.2,
                 squeeze: 1.5,
                 ..usual
             },

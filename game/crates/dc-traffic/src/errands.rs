@@ -4,13 +4,16 @@
 
 use dc_world::{Block, Prop, PropKind};
 
-use crate::geometry::{Point, dot, right};
+use crate::geometry::{Line, Point, dot, right};
 use crate::lanes::LaneNet;
 
 /// A bus stop is on the kerb, this far from the lane at most, m.
 const STOP_REACH_M: f32 = 6.5;
 /// A lane this close to the street of the bars belongs to it, m.
 const LIVELY_M: f32 = 9.0;
+/// Half of a cycle lane, m, and how often along a lane it is looked for, m.
+const RIDE_HALF_M: f32 = 1.25;
+const RIDE_EVERY_M: f32 = 8.0;
 
 /// What there is along the streets that matters to who drives.
 #[derive(Debug, Clone, Default)]
@@ -18,6 +21,8 @@ pub struct Places {
     pub bus_stops: Vec<Point>,
     /// Along the streets that are full of people at night, x and z.
     pub lively: Vec<[f32; 2]>,
+    /// The middles of the cycle lanes.
+    pub rides: Vec<Vec<Point>>,
 }
 
 impl Places {
@@ -32,7 +37,11 @@ impl Places {
 
     /// Tells the lanes what is beside them.
     pub(crate) fn settle(&self, net: &mut LaneNet) {
+        let rides: Vec<Line> = self.rides.iter().map(|r| Line::new(r.clone())).collect();
         for lane in net.lanes.iter_mut().filter(|l| !l.turn) {
+            if lane.beside[1].is_none() {
+                lane.left_m = lane.left_m.min(room_beside(&lane.line, &rides));
+            }
             let (low, high) = lane.line.bounds();
             let within = |x: f32, z: f32, by: f32| {
                 x > low[0] - by && x < high[0] + by && z > low[1] - by && z < high[1] + by
@@ -72,6 +81,21 @@ impl Places {
     }
 }
 
+/// From the middle of a lane to the cycle lane beside it, m: as little as it is
+/// along most of it.
+fn room_beside(line: &Line, rides: &[Line]) -> f32 {
+    let count = (line.length() / RIDE_EVERY_M).ceil().max(1.0) as usize;
+    let mut rooms: Vec<f32> = (0..=count)
+        .map(|k| {
+            let p = line.at(line.length() * k as f32 / count as f32);
+            let near = rides.iter().filter_map(|r| r.nearest(p, 0.0));
+            near.map(|n| n.distance).fold(f32::INFINITY, f32::min) - RIDE_HALF_M
+        })
+        .collect();
+    rooms.sort_by(f32::total_cmp);
+    rooms[count / 4].max(0.0)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Why {
     /// People get on and off.
@@ -103,5 +127,37 @@ impl Errand {
             Why::Park(_) => self.aside.abs() * 2.0 + 5.0,
             _ => 16.0,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lanes::tests::street;
+    use dc_world::{StreetClass, StreetGraph};
+
+    #[test]
+    fn only_the_lane_beside_the_bicycles_leaves_them_room() {
+        let ends = [[0.0, 0.0], [120.0, 0.0]];
+        let graph = StreetGraph {
+            streets: vec![street(StreetClass::Primary, 13.4, true, [0, 1], ends)],
+        };
+        let mut net = LaneNet::build(&graph, &[]);
+        // Heading east the left is towards -z, and the last lane is 5 m from the
+        // middle of the street.
+        let places = Places {
+            rides: vec![vec![[-10.0, 0.0, -7.3], [130.0, 0.0, -7.3]]],
+            ..Places::default()
+        };
+        places.settle(&mut net);
+        let left: Vec<f32> = net.lanes.iter().map(|l| l.left_m).collect();
+        assert!(
+            (left[3] - (7.3 - 5.025 - RIDE_HALF_M)).abs() < 0.01,
+            "{left:?}"
+        );
+        assert!(
+            left[..3].iter().all(|m| (m - 1.675).abs() < 0.01),
+            "{left:?}"
+        );
     }
 }
