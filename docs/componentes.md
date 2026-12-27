@@ -212,6 +212,7 @@ Os componentes previstos, para que ninguém crie um segundo com outro nome:
 
 | Componente | Onde | O que faz | Como usar | Estado |
 |---|---|---|---|---|
+| Iniciador local do Windows | [launcher](../tools/launcher/README.md) | Atualiza um clone separado da main, prepara os dados, testa e alterna entre duas instalações | `./tools/launcher/install.ps1` na máquina preparada | pronto |
 | Biblioteca de referências | [sync.py](../tools/references/README.md) | Localiza, baixa e valida revisões para estudo em `generated/references/` | `python tools/references/sync.py --list` e [guia por tarefa](../ag/references/README.md) | pronto |
 | Preparo da trilha | [prepare.py](../tools/music/README.md) | Acha a batida e o ponto forte, fecha o loop em compasso inteiro, mede e iguala o volume (ITU-R BS.1770) e grava `.ogg` | `python tools/music/prepare.py <pasta>` | pronto |
 | Gerador da marca | [gerar.py](../art/brand/gerar.py) | Fonte Du Corre Vão (TTF e WOFF2), logos, símbolo e ícone (PNG e ICO) | `python art/brand/gerar.py` | pronto |

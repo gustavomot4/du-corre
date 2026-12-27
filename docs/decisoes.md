@@ -139,6 +139,8 @@ Uma linha por decisão. Para mudar uma decisão, adicione uma nova que substitui
 | D-133 | 2026-12-27 | **O 206 do jogo é o Firula 26 16V, de 2004, azul giroflex, com duas portas.** Custa R$ 6.500, tem 110 cv, 1.025 kg e tração na frente. Fica entre a Corça e o Gole GTI. Saem da loja dele o quebra-mato, o difusor, o blower e o bagageiro | É o último dos cinco populares (D-123) e o degrau que faltava entre a Corça e o GTI. Firula é uma marca nova, porque nenhuma da casa faz os franceses. Nome, preço e cor são proposta e mudam com o dono |
 | D-134 | 2026-12-27 | **O nitro é um jato de fogo em cada ponteira, com um estouro laranja ao abrir a garrafa, e a câmera fica para trás.** Ela recua cerca de 1 m, abre uns 7 graus, baixa um pouco e treme. O empurrão do motor não mudou. Vale também para os rivais, que usam a mesma chama | O dono pediu fogo e a câmera puxando, e aprovou a prévia em 27/12. A chama antiga era um par de folhas que, vistas de trás, quase não apareciam | ativa |
 
+| D-135 | 2026-12-27 | **O atalho local do Windows confere a main antes de jogar.** O [iniciador](../tools/launcher/README.md) prepara o jogo em outra pasta e troca a versão ativa depois dos testes. Sem rede ou com falha de compilação, usa a instalação anterior | O dono pediu que o executável incorpore carros novos e outras mudanças automaticamente. O clone separado preserva a pasta de desenvolvimento compartilhada e os arquivos gerados ficam locais | ativa |
+
 ## Em aberto
 
 - Ao distribuir o mapa gerado: oferecer os dados derivados do OpenStreetMap sob a ODbL.

@@ -57,7 +57,7 @@ As regras completas estão em [padroes.md](docs/padroes.md) e os nomes dos conce
 |---|---|---|
 | `game/` | Workspace Rust (`game/crates/`), [projeto Godot 4.8](game/godot/README.md) com a tela inicial, a cidade, a carreira, a garagem e as pistas, [ficha do hatch](game/data/cars/hatch.toml), [peças](game/data/parts/), [corres e rivais](game/data/career/) e [músicas](game/data/music/) | fases 1 e 2 prontas, fases 3 a 6 em teste, fase 7 em andamento |
 | `art/` | Frente visual do Codex (D-035): propostas de HUD (`hud/`, do Claude), marca (`brand/`, com `MARCA.md`, `DESIGN.md`, logos, fontes e o gerador), carros (`cars/`: hatches e protótipo web), laboratório Godot (`lab/`), cenas do Blender (`blender/`) e as correções do dono (`correcoes.md`) | existe |
-| `tools/` | Bancada de medição (`visual-bench/`), avenida dirigível (`avenue-drive/`), biblioteca de consulta (`references/`), gerador do mapa (`osm-import/`) e preparo da trilha (`music/`) | existe |
+| `tools/` | Iniciador local (`launcher/`), bancada de medição (`visual-bench/`), avenida dirigível (`avenue-drive/`), biblioteca de consulta (`references/`), gerador do mapa (`osm-import/`) e preparo da trilha (`music/`) | existe |
 | `docs/` | O jogo em texto: visão, arquitetura, decisões, roadmap, padrões, componentes, glossário | existe |
 | `ag/` | Operação dos agentes: handoff, roteador, quadro de coordenação, fichas de tarefa e planos | existe |
 | `generated/` | Saídas locais e clones em `references/`, ignorados pelo Git | existe |
@@ -68,6 +68,10 @@ As regras completas estão em [padroes.md](docs/padroes.md) e os nomes dos conce
 O que foi descartado antes da reorganização (rodadas de marca, logos e fontes antigos, direções Plantão e Lastro) está no histórico, na etiqueta `pre-reorg` (D-040).
 
 ## Comandos
+
+### Iniciador Windows
+
+Na máquina de desenvolvimento preparada, `./tools/launcher/install.ps1` instala o [iniciador local](tools/launcher/README.md) e aponta o atalho para ele. A abertura consulta a main em clone separado. Testes sem rede com `python tools/launcher/test_launcher.py`. Mantenha o preparo de conteúdo novo em `build.py` junto da mudança que o exige.
 
 ### Referências locais (V05.1)
 

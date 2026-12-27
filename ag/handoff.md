@@ -4,6 +4,9 @@
 
 ## Estado atual (2026-12-27)
 
+- **Codex · Iniciador local (D-135).** O atalho chama o [iniciador](../tools/launcher/README.md) que sincroniza só o clone privado e mantém duas instalações. A primeira montagem em `1179dc4` passou no teste de título e abriu a exportação sem janela, com 34 malhas, 11 carros jogáveis e a viatura. Quatro testes locais cobrem atualização, recusa de origem ou clone alterado, falha, nova tentativa, mapa e indisponibilidade da rede.
+  - **Consulta e limite.** Revisão independente das dependências. Reuso dos geradores próprios em `art/cars/coachwork/build.cjs`, `tools/osm-import/src/main.rs` e `art/brand/gerar.py:fonte` (GPL-3.0-or-later, marca reservada), Godot 4.8 oficial MIT. As referências de exportação do catálogo tratam de CI. A instalação local é própria. O mapa refeito repetiu os 480 arquivos úteis da instalação anterior byte a byte. O verificador acusa um poste numa parede, 8 m de parede na pista e uma guia atravessada. Corrigir no importador em frente própria. Novos formatos e entradas precisam acompanhar a receita de montagem.
+
 - **Claude · Garagem fechada, e uma trava ao sair dela, 27/12.** O dono aprovou a garagem. No CI da `12178f9`, o `title.gd` parou para sempre nos três sistemas. O estúdio de fotos lia os carros em todas as threads de uma vez, e cada leitura espera a thread principal. Num computador com poucas threads, sair da garagem travava. Agora a leitura usa no máximo metade delas ([photo_booth_car.gd](../game/godot/garage/photo_booth_car.gd)), e o `booth.gd` confere esse limite. Código próprio, sem referência aplicável no catálogo.
   - **Onde está:** na `main`. O dono confirmou em 27/12 que o trabalho segue só nela (D-038).
   - **Limites:** conferido só no CI, sem janela. Com menos threads lendo, os cartões da página CARROS podem demorar mais para ganhar foto.
