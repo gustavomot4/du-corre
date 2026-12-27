@@ -1,0 +1,32 @@
+name = "Radial Leste"
+ready = true
+rows = [
+    [-10, 29, 34],
+    [-9, 15, 15],
+    [-9, 22, 34],
+    [-8, 10, 15],
+    [-8, 19, 34],
+    [-7, 10, 34],
+    [-6, 10, 28],
+    [-5, 10, 24],
+    [-4, 10, 21],
+    [-3, 9, 21],
+    [-2, 10, 12],
+]
+# A way into a car park that ends on the border.
+gone = [1351827731]
+# North of here the centre is shrunk: Rua Vinte e Cinco de Março is not at the
+# same place on the two sides. x0, z0, x1, z1.
+shut = [[2550.0, -2048.0, 2570.0, -1302.0]]
+
+[[spawn]]
+name = "Radial Leste, sentido bairro"
+street = "Avenida Alcântara Machado"
+near = [3700.0, -950.0]
+toward = [1.0, 0.0]
+
+[[spawn]]
+name = "Radial Leste, sentido centro"
+street = "Avenida Alcântara Machado"
+near = [7300.0, -2100.0]
+toward = [-1.0, 0.2]

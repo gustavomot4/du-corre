@@ -173,11 +173,13 @@ fn sources<'a>(
             osm.push(area::unpacked(&path)?);
         }
     }
+    let shut = beside.iter().copied().chain([area]);
     Ok(build::Options {
         area,
         region: area
             .region
-            .open_to(beside.iter().map(|b| b.region).collect()),
+            .open_to(beside.iter().map(|b| b.region).collect())
+            .shut_in(shut.flat_map(|a| a.shut.iter().copied()).collect()),
         osm,
         dem: a.path("dem", DEM),
         seams: Vec::new(),
@@ -323,7 +325,7 @@ fn areas_command(words: &[String]) -> Result<()> {
 }
 
 fn verify_command(words: &[String]) -> Result<()> {
-    let a = Arguments::parse(words, &["world", "out"], &["borders"])?;
+    let a = Arguments::parse(words, &["world", "out", "areas"], &["borders"])?;
     if a.has("out") {
         return verify::run(&a.path("out", OUT));
     }
@@ -344,7 +346,9 @@ fn verify_command(words: &[String]) -> Result<()> {
         note(verify::run(&world.join(id)))?;
     }
     let folders: Vec<PathBuf> = areas.iter().map(|id| world.join(id)).collect();
-    note(verify::between(&folders))?;
+    let atlas = Atlas::read(&a.path("areas", AREAS))?;
+    let shut: Vec<_> = atlas.areas.iter().flat_map(|a| a.shut.clone()).collect();
+    note(verify::between(&folders, &shut))?;
     match failed {
         0 => Ok(()),
         n => Err(ImportError::Failed(n)),

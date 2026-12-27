@@ -27,6 +27,8 @@ pub const REGION: Region = Region {
         Region::new(9, 9, -11, -11),
         // Glicério and Aclimação.
         Region::new(7, 9, -1, 6),
+        // Where the viaducts of Glicério begin, which are of the Radial Leste.
+        Region::new(9, 9, -3, -3),
         // The bridges of Paraíso over 23 de Maio stay whole on this side; the
         // rest of the row is of the Ibirapuera.
         Region::new(-6, 4, 6, 6),
@@ -98,6 +100,8 @@ pub const CITY: Plan = Plan {
         936_855_636,
         38_583_165,
         426_253_598,
+        // A way into a car park that ends on the border with the Radial Leste.
+        1_351_827_731,
         // A ramp over 23 de Maio that lands on the very kerb of the avenue.
         96_124_534,
         153_878_962,

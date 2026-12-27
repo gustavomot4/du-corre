@@ -12,7 +12,7 @@ use crate::osm::{Area, Osm};
 use crate::poly::{self, Shapes};
 
 /// Written over the streets, so they stand where there is room for them.
-const DISTRICTS: [(&str, P2); 15] = [
+const DISTRICTS: [(&str, P2); 21] = [
     ("Paulista", [300.0, 330.0]),
     ("Baixo Augusta", [330.0, -640.0]),
     ("Consolação", [560.0, -1210.0]),
@@ -28,12 +28,19 @@ const DISTRICTS: [(&str, P2); 15] = [
     ("Santa Cecília", [700.0, -2060.0]),
     ("Santa Ifigênia", [1780.0, -2260.0]),
     ("Luz", [2180.0, -2520.0]),
+    // Radial Leste.
+    ("Parque Dom Pedro", [3020.0, -1560.0]),
+    ("Glicério", [2760.0, -700.0]),
+    ("Brás", [3700.0, -1560.0]),
+    ("Mooca", [4900.0, -900.0]),
+    ("Belém", [6500.0, -1850.0]),
+    ("Tatuapé", [8330.0, -1980.0]),
 ];
 
 /// Outlines of the survey by their number, negative for a relation, with the
 /// name people use. Whatever belongs to a company has the name it goes by in the
 /// game (docs/mapa.md).
-const NAMED: [(i64, PlaceKind, &str); 32] = [
+const NAMED: [(i64, PlaceKind, &str); 50] = [
     (1_370_081_491, PlaceKind::Landmark, "Museu do Vão"),
     (1_218_038_200, PlaceKind::Landmark, "Conjunto Nacional"),
     (407_403_382, PlaceKind::Landmark, "Pirâmide da Indústria"),
@@ -70,6 +77,29 @@ const NAMED: [(i64, PlaceKind, &str); 32] = [
     (75_488_634, PlaceKind::Park, "Praça da Sé"),
     (237_212_801, PlaceKind::Park, "Praça da Liberdade"),
     (101_534_723, PlaceKind::Park, "Praça do Ciclista"),
+    // Radial Leste.
+    (-6_310_510, PlaceKind::Landmark, "Palácio das Indústrias"),
+    (303_343_981, PlaceKind::Landmark, "Casa das Retortas"),
+    (
+        424_631_382,
+        PlaceKind::Landmark,
+        "Quartel do Parque Dom Pedro",
+    ),
+    (345_613_921, PlaceKind::Landmark, "Bom Jesus do Brás"),
+    (207_393_698, PlaceKind::Landmark, "Estádio da Rua Javari"),
+    (198_295_047, PlaceKind::Landmark, "Cotonifício Crespi"),
+    (50_226_583, PlaceKind::Landmark, "São José do Belém"),
+    (1_392_878_292, PlaceKind::Landmark, "Fábrica do Belenzinho"),
+    (409_875_802, PlaceKind::Metro, "Pedro II"),
+    (230_397_723, PlaceKind::Metro, "Brás"),
+    (466_026_357, PlaceKind::Metro, "Bresser-Mooca"),
+    (16_945_503, PlaceKind::Metro, "Belém"),
+    (16_945_487, PlaceKind::Metro, "Tatuapé"),
+    (299_735_681, PlaceKind::Park, "Parque Dom Pedro II"),
+    (342_616_610, PlaceKind::Park, "Parque Benemérito José Brás"),
+    (237_048_450, PlaceKind::Park, "Largo da Concórdia"),
+    (16_809_565, PlaceKind::Park, "Praça Silvio Romero"),
+    (237_689_571, PlaceKind::Park, "Largo São José do Belém"),
 ];
 
 /// Streets that are a place by themselves.
@@ -100,7 +130,7 @@ pub fn build(scene: &Scene) -> PlaceMap {
     for area in &scene.osm.areas {
         let named = NAMED.iter().find(|(id, ..)| *id == area.id);
         let kind = match named {
-            Some((_, PlaceKind::Landmark, _)) => OutlineKind::Building,
+            Some((_, PlaceKind::Landmark | PlaceKind::Metro, _)) => OutlineKind::Building,
             Some(_) => OutlineKind::Green,
             _ if area.tags.is("natural", "water") => OutlineKind::Water,
             _ if is_green(area) => OutlineKind::Green,

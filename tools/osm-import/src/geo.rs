@@ -143,7 +143,7 @@ impl Rect {
 
 /// Whole blocks `x0..=x1` × `z0..=z1`, without the `gaps`: the map grows by
 /// joining pieces of the city, and they do not make a rectangle.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Region {
     pub x0: i32,
     pub x1: i32,
@@ -153,6 +153,8 @@ pub struct Region {
     /// Blocks of the neighbouring areas: the map goes on there, but somebody
     /// else makes them.
     pub open: &'static [Region],
+    /// Where the way to a neighbour is closed all the same.
+    pub shut: &'static [Rect],
 }
 
 impl Region {
@@ -164,6 +166,7 @@ impl Region {
             z1,
             gaps: &[],
             open: &[],
+            shut: &[],
         }
     }
 
@@ -197,6 +200,14 @@ impl Region {
     pub fn open_to(self, neighbours: Vec<Self>) -> Self {
         Self {
             open: Vec::leak(neighbours),
+            ..self
+        }
+    }
+
+    /// Closed to the neighbours in these places.
+    pub fn shut_in(self, places: Vec<Rect>) -> Self {
+        Self {
+            shut: Vec::leak(places),
             ..self
         }
     }

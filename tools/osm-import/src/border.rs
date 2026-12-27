@@ -116,16 +116,22 @@ impl Border {
             };
             let mut mine = Vec::new();
             for side in sides(id, &rect) {
-                if around.region.has(side.beyond) || around.region.is_open(side.beyond) {
+                let open = around.region.is_open(side.beyond);
+                if around.region.has(side.beyond) || open && around.region.shut.is_empty() {
                     continue;
                 }
+                let closed = |p: P2| !open || around.region.shut.iter().any(|r| r.contains(p));
                 let length = dist(side.a, side.b);
                 let n = (length / STEP_M).round() as usize;
                 let at = |k: usize| lerp(side.a, side.b, k as f64 / n as f64);
                 let middle = |k: usize| lerp(at(k), at(k + 1), 0.5);
-                let seen: Vec<What> = (0..n).map(|k| judge(middle(k))).collect();
+                let seen: Vec<Option<What>> = (0..n)
+                    .map(|k| closed(middle(k)).then(|| judge(middle(k))))
+                    .collect();
                 for (i, deck) in around.decks.list.iter().enumerate() {
-                    let over: Vec<usize> = (0..n).filter(|k| deck.near(middle(*k), 0.4)).collect();
+                    let over: Vec<usize> = (0..n)
+                        .filter(|k| closed(middle(*k)) && deck.near(middle(*k), 0.4))
+                        .collect();
                     if let (Some(first), Some(last)) = (over.first(), over.last()) {
                         mine.push(Stretch {
                             from: at(*first),
@@ -141,11 +147,11 @@ impl Border {
                 let mut k = 0;
                 while k < n {
                     let run = seen[k..].iter().take_while(|w| **w == seen[k]).count();
-                    if seen[k] != What::Building {
+                    if let Some(what) = seen[k].filter(|w| *w != What::Building) {
                         let (from, to) = (at(k), at(k + run));
                         let luck = hash(from[0].to_bits() ^ hash(from[1].to_bits()));
                         let mut cones = Vec::new();
-                        if seen[k] == What::Street {
+                        if what == What::Street {
                             cones = cones_before(from, to, side.inward, luck);
                             // Each with the whole foot on the carriageway.
                             cones.retain(|p| {
@@ -158,7 +164,7 @@ impl Border {
                             from,
                             to,
                             inward: side.inward,
-                            what: seen[k],
+                            what,
                             luck,
                             cones,
                             deck: None,

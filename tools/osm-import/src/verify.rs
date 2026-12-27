@@ -12,7 +12,7 @@ use dc_world::{Phase, Signal};
 use rayon::prelude::*;
 
 use crate::error::{ImportError, Result};
-use crate::geo::{P2, dist, dot, draw, lerp, sub, unit};
+use crate::geo::{P2, Rect, dist, dot, draw, lerp, sub, unit};
 use crate::ground::KERB_M;
 
 const CELL_M: f64 = 4.0;
@@ -715,7 +715,10 @@ fn lights(blocks: &[Block], report: &mut Report) {
         for b in &all[i + 1..] {
             if crate::geo::dist(a.0, b.0) < 25.0 && crate::geo::dot(a.1, b.1).abs() < 0.5 {
                 pairs += 1;
-                clash += usize::from(open(&a.2, &b.2));
+                if open(&a.2, &b.2) {
+                    clash += 1;
+                    println!("     green together at ({:.0}, {:.0})", a.0[0], a.0[1]);
+                }
             }
         }
     }
@@ -738,7 +741,7 @@ fn lights(blocks: &[Block], report: &mut Report) {
 
 /// Drives and walks over the borders between the areas, as the game will with
 /// all of them open.
-pub fn between(folders: &[PathBuf]) -> Result<()> {
+pub fn between(folders: &[PathBuf], shut: &[Rect]) -> Result<()> {
     const NEAR_M: f64 = 40.0;
     let Some(first) = folders.first().filter(|_| folders.len() > 1) else {
         return Ok(());
@@ -802,7 +805,7 @@ pub fn between(folders: &[PathBuf]) -> Result<()> {
         crossed += usize::from(owners.collect::<BTreeSet<_>>().len() > 1);
         for w in points.windows(2) {
             let [(a, ya), (b, yb)] = [w[0], w[1]];
-            if !near(a) {
+            if !near(a) || shut.iter().any(|r| r.contains(a)) {
                 continue;
             }
             let (Some(from), Some(to)) = (probe.floor(a, ya), probe.floor(b, yb)) else {
@@ -845,7 +848,8 @@ pub fn between(folders: &[PathBuf]) -> Result<()> {
             let on_line = p
                 .iter()
                 .any(|v| (v - (v / size).round() * size).abs() < 0.01);
-            *count == 1 && on_line && near(p) && {
+            let open = !shut.iter().any(|r| r.contains(p));
+            *count == 1 && on_line && open && near(p) && {
                 let owner = |x: f64, z: f64| {
                     let id = BlockId::containing((p[0] + x) as f32, (p[1] + z) as f32);
                     whose.get(&id)

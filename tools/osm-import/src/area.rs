@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 use crate::error::{ImportError, Result};
-use crate::geo::{P2, Region};
+use crate::geo::{P2, Rect, Region};
 use crate::graph::{self, Wish};
 use crate::plan;
 use crate::shrink::{Greens, Lawn, Place, Plan, Row};
@@ -46,6 +46,10 @@ struct Told {
     /// Rows of palms.
     #[serde(default, rename = "palms")]
     palms: Vec<Row>,
+    /// Parts of the border where the two sides show different places, since the
+    /// centre is shrunk: x0, z0, x1, z1. Nobody passes there.
+    #[serde(default)]
+    shut: Vec<[f64; 4]>,
     #[serde(default, rename = "spawn")]
     spawns: Vec<Wish>,
     /// Which ordinary buildings it has, one of `areas/mixes.toml`, and where it
@@ -63,6 +67,7 @@ pub struct Area {
     pub plan: Plan,
     pub spawns: Vec<Wish>,
     pub quarters: Quarters,
+    pub shut: Vec<Rect>,
     /// Where its extract is, if it has one in the repository.
     map: Option<PathBuf>,
 }
@@ -77,6 +82,7 @@ impl Area {
             plan: plan::CITY,
             spawns: graph::first_spawns(),
             quarters: Quarters::first()?,
+            shut: Vec::new(),
             map: None,
         })
     }
@@ -113,6 +119,14 @@ impl Area {
             },
             spawns: told.spawns,
             quarters: Quarters::of(told.mix.as_deref(), &told.quarters)?,
+            shut: told
+                .shut
+                .iter()
+                .map(|[x0, z0, x1, z1]| Rect {
+                    min: [*x0, *z0],
+                    max: [*x1, *z1],
+                })
+                .collect(),
             map: Some(folder.join(id).join(MAP)),
         })
     }

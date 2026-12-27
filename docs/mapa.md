@@ -309,7 +309,7 @@ A cidade é feita de áreas (D-142). Cada uma é gerada e guardada sozinha, e o 
 
 | Arquivo | O que tem | Quem mexe |
 |---|---|---|
-| `tools/osm-import/areas/<área>/area.toml` | nome, blocos, pontos de partida, `gone` (caminhos do OpenStreetMap a ignorar), `railed` (parques com grade), `[[lawn]]` (gramado com árvores contadas), `[[palms]]` (fila de palmeiras) e `ready` | a sessão da área |
+| `tools/osm-import/areas/<área>/area.toml` | nome, blocos, pontos de partida, `gone` (caminhos do OpenStreetMap a ignorar), `shut` (pedaços da divisa onde ninguém passa), `railed` (parques com grade), `[[lawn]]` (gramado com árvores contadas), `[[palms]]` (fila de palmeiras) e `ready` | a sessão da área |
 | `tools/osm-import/areas/<área>/map.osm.gz` | o pedaço do OpenStreetMap, com 700 m em volta | a sessão da área |
 | `tools/osm-import/src/landmarks/<área>.rs` | monumentos e prédios famosos dela. O `landmarks.rs` só ganha a chamada | a sessão da área |
 | `tools/osm-import/areas/seams/<a>-<b>.txt` | alturas da divisa entre duas áreas | quem abre a segunda, uma vez |
@@ -343,11 +343,12 @@ A área fica no lugar e no tamanho reais, sem encolher. Na divisa, os dois lados
 | Área | Blocos | Vizinha e divisa |
 |---|---|---|
 | `paulista` | x de −6 a 9, z de −11 a 5, com os vazios de [plan.rs](../tools/osm-import/src/plan.rs), e mais o bloco (5, 6), dos viadutos do Paraíso | |
+| `radial` | x de 9 a 34, z de −10 a −2, ao longo da avenida e do trem | `paulista`, em x = 2560 m, e em volta do bloco (9, −3). Fechada ao norte de z = −1302 m |
 | `ibirapuera` | z de 6 a 16, x de −6 a 4 no norte e de −3 a 1 no sul | `paulista`, em z = 1536 m e x = 1280 m |
 
 O autódromo tem as suas em [interlagos.md](interlagos.md).
 
-A Marginal Pinheiros, a Faria Lima e a Berrini têm notas próprias, com as divisas, as medidas e as fontes: [marginal-pinheiros.md](marginal-pinheiros.md).
+A Radial Leste tem notas próprias, com a divisa e os viadutos: [radial-leste.md](radial-leste.md). A Marginal Pinheiros, a Faria Lima e a Berrini também, com as divisas, as medidas e as fontes: [marginal-pinheiros.md](marginal-pinheiros.md).
 
 ## Prédios comuns: escolher a mistura
 
