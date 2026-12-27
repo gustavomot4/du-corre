@@ -77,7 +77,13 @@ vec3 plaster_tone(int index) {
 // The main tone of a building.
 vec3 wall_tone(int kind, int seed) {
 	if (kind == LANDMARK) {
-		// In the order of tools/osm-import/src/landmarks.rs.
+		// In the order of tools/osm-import/src/landmarks.rs, the second list from 40 on.
+		if (seed >= 40) {
+			const vec3 OF_THE_AVENUE[4] = {
+				vec3(0.270, 0.260, 0.240), vec3(0.030, 0.031, 0.034), vec3(0.092, 0.094, 0.098), vec3(0.030, 0.031, 0.034)
+			};
+			return OF_THE_AVENUE[(seed - 40) % 4];
+		}
 		const vec3 FAMOUS[23] = {
 			vec3(0.275, 0.265, 0.240), vec3(0.420, 0.405, 0.365), vec3(0.300, 0.135, 0.062), vec3(0.045, 0.047, 0.052),
 			vec3(0.270, 0.260, 0.240), vec3(0.225, 0.212, 0.192), vec3(0.460, 0.470, 0.470), vec3(0.300, 0.310, 0.320),

@@ -5,6 +5,7 @@ mod area;
 mod atlas;
 mod autodrome;
 mod avenue;
+mod beds;
 mod border;
 mod build;
 mod buildings;

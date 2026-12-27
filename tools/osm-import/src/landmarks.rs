@@ -8,6 +8,9 @@
 mod cathedral;
 mod centre;
 mod copan;
+mod houses;
+mod masonry;
+mod museum;
 mod theatre;
 mod walls;
 
@@ -61,9 +64,13 @@ pub enum Landmark {
     Wave = 20,
     FinnedTower = 21,
     Station = 22,
+    /// Of the avenue again, from 40 on. In `museum.rs`: the box on red pillars, whose walls are of `Kind::Gallery`,
+    /// and its black tower. The two numbers that follow are walls of the tower.
+    Museum = 40,
+    Annex = 41,
 }
 
-const PLACES: [(i64, Landmark); 20] = [
+const PLACES: [(i64, Landmark); 21] = [
     (258_418_502, Landmark::Podium),
     (1_218_038_200, Landmark::Slab),
     (300_541_049, Landmark::Bank),
@@ -84,6 +91,7 @@ const PLACES: [(i64, Landmark); 20] = [
     (8_100_248, Landmark::Wave),
     (251_211_619, Landmark::FinnedTower),
     (8_105_832, Landmark::Station),
+    (18_874_084, Landmark::Annex),
 ];
 
 /// Outlines drawn twice, and pieces of what is modelled here.
@@ -158,6 +166,7 @@ impl Landmark {
             Self::Wave => Some(115.0),
             Self::FinnedTower => Some(158.0),
             Self::Station => Some(14.5),
+            Self::Annex => Some(70.0),
             _ => None,
         }
     }
@@ -191,7 +200,15 @@ impl Landmark {
 
     /// Whether the outline of the map stands as walls.
     pub fn is_walled(self) -> bool {
-        !matches!(self, Self::Pyramid | Self::Cathedral | Self::Opera) && !self.is_kiosk()
+        !matches!(
+            self,
+            Self::Pyramid
+                | Self::Cathedral
+                | Self::Opera
+                | Self::Annex
+                | Self::OldMansion
+                | Self::RoseHouse
+        ) && !self.is_kiosk()
     }
 
     /// Small, and on the sidewalk.
@@ -823,174 +840,6 @@ impl Model<'_> {
         }
     }
 
-    fn old_mansion(&mut self, body: &Body) {
-        let w = self.f.size[0];
-        let (wall, light) = (self.trim(Trim::Wall, 0), self.trim(Trim::Moulding, 0));
-        let front = -3.2;
-        // The pavilion under a round gable.
-        let half = 2.3;
-        self.wing([0.0, 2.0 * half], [-0.6, 7.2], [front, 1.2], [1.0, 1.0]);
-        let arc = |r: f64, k: usize, n: usize| {
-            let (s, c) = (k as f64 * std::f64::consts::PI / n as f64).sin_cos();
-            [half - r * c, 7.2 + r * s]
-        };
-        let n = if self.near { 14 } else { 6 };
-        let disc: Vec<P3> = (0..=n)
-            .map(|k| {
-                let [x, y] = arc(half, k, n);
-                [x, y, front]
-            })
-            .collect();
-        self.face(Surface::Trim, &disc, [0.0, 0.0, -1.0], wall);
-        for k in 0..n {
-            let (a, b) = (arc(half + 0.24, k, n), arc(half + 0.24, k + 1, n));
-            let (c, d) = (arc(half - 0.3, k, n), arc(half - 0.3, k + 1, n));
-            let z = front - 0.22;
-            let out = [a[0] - half, a[1] - 7.0, 0.0];
-            let back = 1.2;
-            self.face(
-                Surface::Trim,
-                &[
-                    [a[0], a[1], z],
-                    [b[0], b[1], z],
-                    [b[0], b[1], back],
-                    [a[0], a[1], back],
-                ],
-                out,
-                light,
-            );
-            self.face(
-                Surface::Trim,
-                &[
-                    [a[0], a[1], z],
-                    [b[0], b[1], z],
-                    [d[0], d[1], z],
-                    [c[0], c[1], z],
-                ],
-                [0.0, 0.0, -1.0],
-                light,
-            );
-        }
-        self.cuboid(
-            [-0.15, 2.0 * half + 0.15],
-            [6.95, 7.25],
-            [front - 0.2, 1.2],
-            light,
-        );
-        // The turret, open at the top, under its onion of copper.
-        let (t0, t1) = (w - 3.1, w);
-        let (c, z1) = ([w - 1.55, front + 1.55], front + 3.1);
-        self.wing([t0, t1], [-0.6, 8.1], [front, z1], [1.0, 1.0]);
-        self.cuboid(
-            [t0 - 0.25, t1 + 0.25],
-            [8.1, 8.45],
-            [front - 0.25, z1 + 0.25],
-            light,
-        );
-        for (i, j) in [
-            (t0, front),
-            (t1 - 0.5, front),
-            (t0, z1 - 0.5),
-            (t1 - 0.5, z1 - 0.5),
-        ] {
-            self.cuboid([i, i + 0.5], [8.45, 10.6], [j, j + 0.5], wall);
-        }
-        self.cuboid(
-            [t0 - 0.2, t1 + 0.2],
-            [10.6, 11.1],
-            [front - 0.2, z1 + 0.2],
-            light,
-        );
-        let onion = [
-            [1.45, 11.1],
-            [1.80, 11.6],
-            [1.86, 12.1],
-            [1.62, 12.7],
-            [1.10, 13.3],
-            [0.55, 13.9],
-            [0.24, 14.5],
-            [0.10, 15.1],
-            [0.05, 17.4],
-        ];
-        let sides = if self.near { 16 } else { 8 };
-        self.lathe(c, &onion, sides, self.trim(Trim::Copper, 0));
-        // The porch between them.
-        let (p0, p1) = (2.0 * half, t0);
-        for k in 0..4 {
-            let x = p0 + 0.45 + (p1 - p0 - 0.9) * f64::from(k) / 3.0;
-            self.column([x, front + 0.45], 0.24, [1.1, 5.3], light);
-        }
-        self.cuboid([p0, p1], [5.3, 6.35], [front, 0.6], light);
-        self.balustrade([p0, front + 0.12], [p1, front + 0.12], 6.35);
-        let third = (p1 - p0) / 3.0;
-        self.balustrade([p0, front + 0.3], [p0 + third, front + 0.3], 1.1);
-        self.balustrade([p1 - third, front + 0.3], [p1, front + 0.3], 1.1);
-        self.steps([p0 + third, p1 - third], front, 1.1, 6);
-        let (x, z) = self.f.room(body);
-        self.mansard(
-            [x[0] - 0.3, x[1] + 0.3],
-            [z[0].max(0.6), z[1] + 0.3],
-            6.6,
-            3.0,
-            4.6,
-            Trim::Clay,
-        );
-    }
-
-    fn rose_house(&mut self, body: &Body) {
-        let light = self.trim(Trim::Moulding, 0);
-        let (x, z) = self.f.room(body);
-        // A porch round the front and one side, with a terrace on it.
-        let (f0, f1) = (x[0] + 4.6, x[1] + 2.6);
-        let front = z[0] - 2.8;
-        self.cuboid([f0, f1], [4.5, 5.3], [front, z[0] + 0.2], light);
-        self.cuboid([x[1] - 0.2, f1], [4.5, 5.3], [z[0], z[1] * 0.8], light);
-        self.balustrade([f0, front + 0.15], [f1, front + 0.15], 5.3);
-        self.balustrade([f1 - 0.15, front], [f1 - 0.15, z[1] * 0.8], 5.3);
-        self.balustrade([f0, front + 0.35], [f1 - 4.0, front + 0.35], 1.0);
-        let spots = ((f1 - f0) / 3.0).round().max(2.0) as usize;
-        for k in 0..=spots {
-            let x = f0 + 0.6 + (f1 - f0 - 1.2) * k as f64 / spots as f64;
-            for pair in [-0.3, 0.3] {
-                self.column([x + pair, front + 0.4], 0.17, [1.0, 4.5], light);
-            }
-        }
-        for k in 1..4 {
-            let z = front + 0.4 + (z[1] * 0.8 - front - 0.8) * f64::from(k) / 3.0;
-            self.column([f1 - 0.4, z], 0.17, [1.0, 4.5], light);
-        }
-        self.steps([f1 - 3.9, f1 - 0.9], front, 1.0, 5);
-        self.mansard(
-            [x[0] + 0.2, x[1] - 0.2],
-            [z[0] + 0.2, z[1] - 0.2],
-            9.0,
-            2.7,
-            1.3,
-            Trim::Slate,
-        );
-        // The corner tower.
-        let (t, d) = ([x[0] - 0.7, x[0] + 4.6], [z[0] - 1.1, z[0] + 4.2]);
-        self.wing(t, [-0.6, 10.2], d, [2.0, 2.0]);
-        self.cuboid(
-            [t[0] - 0.3, t[1] + 0.3],
-            [10.2, 10.6],
-            [d[0] - 0.3, d[1] + 0.3],
-            light,
-        );
-        self.mansard(t, d, 10.6, 3.6, 1.35, Trim::Slate);
-        if self.near {
-            let glass = self.trim(Trim::Window, 0);
-            for k in 0..2 {
-                let c = x[0] + 6.8 + 4.0 * f64::from(k);
-                if c + 1.0 < x[1] {
-                    let z = z[0] + 0.45;
-                    self.cuboid([c - 0.75, c + 0.75], [9.1, 11.1], [z, z + 1.4], light);
-                    self.cuboid([c - 0.5, c + 0.5], [9.4, 10.8], [z - 0.03, z], glass);
-                }
-            }
-        }
-    }
-
     fn diner(&mut self, body: &Body) {
         let light = self.trim(Trim::Moulding, 0);
         let (x, z) = self.f.room(body);
@@ -1516,6 +1365,20 @@ pub fn stand(
     landmark == Landmark::Wave && copan::emit(body, terrain, trade, block)
 }
 
+/// What is on the box of the museum and below it.
+pub fn dress_museum(body: &Body, net: &Network, shops: &Shops, block: &mut BlockBuilder) {
+    let mut m = Model {
+        f: Frame::new(Landmark::Museum, body, net),
+        landmark: Landmark::Museum,
+        shops,
+        near: true,
+        finish: 0,
+        block,
+    };
+    m.museum(body);
+    m.pools();
+}
+
 /// Everything but the plain walls. `sides` are the walls that can be seen.
 pub fn dress(
     landmark: Landmark,
@@ -1539,8 +1402,8 @@ pub fn dress(
         Landmark::Bank => m.bank(),
         Landmark::Pyramid => m.pyramid(),
         Landmark::Broadcaster => m.broadcaster(body),
-        Landmark::OldMansion => m.old_mansion(body),
-        Landmark::RoseHouse => m.rose_house(body),
+        Landmark::OldMansion => m.old_mansion(),
+        Landmark::RoseHouse => m.rose_house(),
         Landmark::Diner => m.diner(body),
         Landmark::Church => m.church(body),
         Landmark::Newsstand => m.newsstand(body, net),
@@ -1551,12 +1414,14 @@ pub fn dress(
         Landmark::WhiteTower => m.white_tower(),
         Landmark::PinkTower => m.pink_tower(body.top - body.street),
         Landmark::Station => m.station(body.top - body.street),
+        Landmark::Annex => m.annex(body),
         Landmark::Treasury
         | Landmark::MilkGlass
         | Landmark::GlassTower
         | Landmark::PyramidFoot
         | Landmark::Wave
-        | Landmark::FinnedTower => {}
+        | Landmark::FinnedTower
+        | Landmark::Museum => {}
     }
     // Cornices, the marquise of the podium and the balustrades of the mansions.
     let top = body.top + landmark.parapet();
@@ -1564,7 +1429,7 @@ pub fn dress(
     let rows: &[(f64, f64, f64)] = match landmark {
         Landmark::Podium => &[(-1.1, 0.0, 0.5)],
         Landmark::Slab => &[(-0.6, 0.0, 0.25)],
-        l if l.is_mansion() => &[(-0.45, 0.0, 0.45), (-0.75, -0.45, 0.2)],
+        Landmark::Diner => &[(-0.45, 0.0, 0.45), (-0.75, -0.45, 0.2)],
         Landmark::Church => &[(-0.5, 0.0, 0.4)],
         Landmark::PinkTower => &[(-0.6, 0.2, 0.5)],
         Landmark::Station => &[(-0.5, 0.0, 0.6), (-0.95, -0.5, 0.25)],
@@ -1604,26 +1469,19 @@ pub fn dress(
 
 /// Solid pieces in front of a landmark: the floors of the porches and the foot
 /// of the stairs.
-pub fn annexes(landmark: Landmark, body: &Body, net: &Network) -> Vec<Body> {
+pub fn annexes(body: &Body, net: &Network) -> Vec<Body> {
+    let landmark = match body.landmark {
+        Some(landmark) => landmark,
+        None if body.kind == Kind::Gallery => Landmark::Museum,
+        None => return Vec::new(),
+    };
     let f = Frame::new(landmark, body, net);
-    let w = f.size[0];
+
     let boxes: Vec<([f64; 2], [f64; 2], f64)> = match landmark {
-        Landmark::OldMansion => vec![
-            ([0.05, 4.55], [-3.15, 1.0], 7.1),
-            ([w - 3.05, w - 0.05], [-3.15, 1.0], 8.0),
-            ([4.55, w - 3.05], [-3.1, 1.0], 1.1),
-        ],
-        Landmark::RoseHouse => {
-            let (x, z) = f.room(body);
-            vec![
-                ([x[0] + 4.6, x[1] + 2.6], [z[0] - 2.8, z[0] + 0.5], 1.0),
-                ([x[1] - 0.5, x[1] + 2.6], [z[0] - 2.8, z[1] * 0.8], 1.0),
-                ([x[0] - 0.65, x[0] + 4.55], [z[0] - 1.05, z[0] + 1.0], 10.1),
-            ]
-        }
         Landmark::Church => {
             vec![(f.face(body), [-3.4, 0.5], 1.0)]
         }
+        Landmark::Museum => museum::solids(f.size),
         _ => Vec::new(),
     };
     boxes
@@ -1641,6 +1499,7 @@ pub fn annexes(landmark: Landmark, body: &Body, net: &Network) -> Vec<Body> {
                 paint: CONCRETE,
                 floors: 1,
                 floating: false,
+                foot: body.foot.min(body.street - 1.5),
                 top: body.street + height,
                 ..body.clone()
             }

@@ -77,6 +77,10 @@ const CEILING_LIGHTS_EVERY_M: f64 = 13.0;
 /// Walls keep this far from the kerb.
 const CLEAR_M: f64 = 0.7;
 
+/// Heights that the survey lacks, by the place in the map, m. Shopping Cidade São
+/// Paulo: six floors of shops, counted on photos.
+const HEIGHTS: [(i64, f64); 1] = [(186_629_596, 30.0)];
+
 /// What the tags say, before geometry.
 #[derive(Debug, Clone, Copy)]
 pub struct Tagged<'a> {
@@ -125,6 +129,7 @@ pub fn tagged(osm: &Osm) -> Vec<Tagged<'_>> {
                 .clamp(0.0, 150.0);
             let top = landmark
                 .and_then(Landmark::height)
+                .or_else(|| HEIGHTS.iter().find(|h| h.0 == area.id).map(|h| h.1))
                 .or_else(|| t.metres("height"))
                 .or_else(|| t.number("building:levels").map(|l| l * 3.1 + 1.0))
                 .map(|h| h.min(180.0));
@@ -511,8 +516,7 @@ impl Buildings {
         }
         let annexes: Vec<Body> = bodies
             .iter()
-            .filter_map(|b| b.landmark.map(|l| landmarks::annexes(l, b, net)))
-            .flatten()
+            .flat_map(|b| landmarks::annexes(b, net))
             .collect();
         bodies.extend(annexes);
         let mut index = Buckets::default();
@@ -931,6 +935,9 @@ impl Buildings {
             b.slab(b.top, 1.0, b.flat_data(), &mut |t| {
                 block.draw(Surface::Roof, t)
             });
+        }
+        if b.kind == Kind::Gallery {
+            landmarks::dress_museum(b, net, &self.shops, block);
         }
         if b.floating {
             b.slab(b.foot, -1.0, b.flat_data(), &mut |t| {
@@ -1692,7 +1699,7 @@ impl Body {
         })
     }
 
-    fn slab(&self, y: f64, up: f64, color: [u8; 4], emit: &mut dyn FnMut([Vertex; 3])) {
+    pub fn slab(&self, y: f64, up: f64, color: [u8; 4], emit: &mut dyn FnMut([Vertex; 3])) {
         poly::triangulate(&self.shape, |t| {
             emit(t.map(|p| {
                 let p = poly::p2(p);

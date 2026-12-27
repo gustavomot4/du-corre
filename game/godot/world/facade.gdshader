@@ -776,13 +776,17 @@ void fragment() {
 	} else if (kind == GALLERY) {
 		float tall = data.a * 255.0 / 8.0;
 		float y = UV.y - data.b * 255.0 / 8.0;
-		// Two floors of glass from slab to slab between bands of raw concrete.
-		float slab = tall * 0.47;
-		vec2 pane = y < slab ? vec2(0.95, slab - 0.35) : vec2(slab + 0.35, tall - 1.15);
+		// Glass from the slab to the beam of raw concrete, with the upper floor behind
+		// the middle of it. landmarks/museum.rs has the same measures and draws the
+		// posts from close by.
+		float slab = 0.75 + (tall - 2.70) * 0.52;
+		vec2 pane = y < slab ? vec2(0.75, slab - 0.06) : vec2(slab + 0.06, tall - 1.95);
 		float glass = smoothstep(pane.x - aa.y, pane.x + aa.y, y) * (1.0 - smoothstep(pane.y - aa.y, pane.y + aa.y, y));
-		float blur = smoothstep(0.25, 0.8, aa.x / 1.55 * 2.0);
-		float post = 1.0 - smoothstep(0.035, 0.05 + aa.x, abs(fract(UV.x / 1.55 + 0.5) - 0.5) * 1.55);
+		const float PANE = 1.485;
+		float blur = smoothstep(0.25, 0.8, aa.x / PANE * 2.0);
+		float post = 1.0 - smoothstep(0.035, 0.05 + aa.x, abs(fract(UV.x / PANE + 0.5) - 0.5) * PANE);
 		post = mix(post, 0.06, blur);
+		bool frame = y > 0.75 && y < tall - 1.95 && glass < 0.5;
 		vec3 concrete = skin.rgb * (0.45 + 0.6 * stain);
 		solid = 1.0 - glass;
 		vec3 view = vec3(0.24, 0.23, 0.22);
@@ -791,7 +795,12 @@ void fragment() {
 			vec3 seen = gallery_light(ray, normalize(out_dir), vec2(UV.x, y - pane.x + 0.1), pane.y - pane.x + 0.2, y < slab ? 9.0 : 24.0);
 			view = mix(seen, view, blur);
 		}
-		wall = mix(concrete, mix(vec3(0.02, 0.024, 0.028), vec3(0.05), post), glass);
+		concrete = frame ? vec3(0.045) : concrete;
+		// By day the glass is dull green and gives the sky back.
+		vec4 across = mirrored_city(reflect(ray, outside), m.y);
+		float facing = 1.0 - clamp(dot(-ray, outside), 0.0, 1.0);
+		vec3 day = (across.rgb * across.a * 0.35 + vec3(0.050, 0.068, 0.070)) * (0.4 + 0.6 * facing) * (1.0 - night);
+		wall = mix(concrete, mix(vec3(0.02, 0.024, 0.028) + day, vec3(0.045), post), glass);
 		shine = mix(0.85, mix(0.08, 0.5, post), glass);
 		glow = vec3(1.0, 0.93, 0.82) * view * glass * (1.0 - post) * mix(0.12, 1.35, night);
 		glow += concrete * (1.0 - glass) * night * 0.10;

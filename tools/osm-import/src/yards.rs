@@ -14,7 +14,6 @@ use crate::geo::{
     Buckets, P2, Rect, Region, add, dist, draw, hash, inside, lerp, mul, project, right, sub, unit,
 };
 use crate::ground::{KERB_M, Partition, is_paved_square};
-use crate::landmarks::Landmark;
 use crate::mesh::{BlockBuilder, Vertex, Wall, quad};
 use crate::osm::Osm;
 use crate::poly::{self, Shapes};
@@ -333,22 +332,8 @@ fn before(style: &Style, floors: u8, id: u64, owner: &Owner, avenue: bool) -> Op
         PLAIN_BARS
     };
     match style.kind {
-        Kind::Painted | Kind::Gallery => None,
-        // Only the old houses keep a fence before their garden.
-        Kind::Landmark => [Landmark::OldMansion, Landmark::RoseHouse]
-            .iter()
-            .any(|l| *l as u8 == style.seed)
-            .then(|| Front {
-                fence: Fence::Rail {
-                    base: 0.9,
-                    height: 2.3,
-                    bars: POINTED_BARS,
-                },
-                gate: Some((3.2, Trim::Slats)),
-                garden: garden(12.0),
-                hedge: style.seed == Landmark::RoseHouse as u8,
-                ..base
-            }),
+        // The old houses bring the fence of their garden: landmarks/houses.rs.
+        Kind::Painted | Kind::Gallery | Kind::Landmark => None,
         Kind::Shop => (!owner.ahead).then_some(base),
         Kind::Office if avenue || owner.ahead && luck(1) < 0.65 => None,
         Kind::House => {

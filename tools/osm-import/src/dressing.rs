@@ -83,6 +83,12 @@ pub enum Trim {
     Tracery = 37,
     /// Blocks of cut stone. 1 is where people walk.
     Ashlar = 38,
+    /// Plain colours of the landmarks of the avenue: 0 still water, 1 graphite.
+    Paint = 60,
+    /// `detail` of these is in landmarks/masonry.rs.
+    Masonry = 61,
+    Joinery = 62,
+    Ornament = 63,
 }
 
 /// `Trim::Emblem` of a pharmacy without a brand.

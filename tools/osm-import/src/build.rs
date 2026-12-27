@@ -14,6 +14,7 @@ use crate::adverts;
 use crate::area::Area as CityArea;
 use crate::atlas;
 use crate::avenue::{self, Median};
+use crate::beds::Beds;
 use crate::border::{self, Border};
 use crate::buildings::{self, Buildings, Tally};
 use crate::decks::Decks;
@@ -331,6 +332,7 @@ fn assemble(
     );
     yards.plant(&mut parts);
     woods.lay(&mut parts, region);
+    let beds = Beds::find(osm, region);
     clock.lap("yards and parks");
 
     let scene = props::Scene {
@@ -386,6 +388,7 @@ fn assemble(
                 houses.emit(*i, &net, &terrain, &mut full);
             }
             yards.emit(*id, &terrain, &mut full);
+            beds.emit(*id, &terrain, &mut full);
             woods.emit(*id, &mut full);
             let station = station.as_ref().filter(|_| at == Some(*id));
             if let Some(station) = station {

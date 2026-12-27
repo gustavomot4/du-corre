@@ -12,6 +12,7 @@ shader_type spatial;
 #include "res://world/street_paper.gdshaderinc"
 #include "res://world/copan_sizes.gdshaderinc"
 #include "res://world/church_looks.gdshaderinc"
+#include "res://world/masonry_looks.gdshaderinc"
 
 const int WALL = 0;
 const int MOULDING = 1;
@@ -46,6 +47,10 @@ const int ADVERT = 35;
 const int MOSAIC = 36;
 const int TRACERY = 37;
 const int ASHLAR = 38;
+const int PAINT = 60;
+const int MASONRY = 61;
+const int JOINERY = 62;
+const int ORNAMENT = 63;
 /// `detail` of an emblem that is the cross of a pharmacy.
 const int CROSS = 255;
 const int RACK = 27;
@@ -176,6 +181,12 @@ Coat part_coat(int part, int kind, int seed, int detail) {
 	if (part == ASHLAR || part == TRACERY) {
 		return coat_of(GRAIN_PAINT, vec3(1.0));
 	}
+	if (part == MASONRY) {
+		return masonry_coat(detail);
+	}
+	if (part == ORNAMENT) {
+		return rendered(masonry_tone(seed == HOUSE_OF_1905 ? OLD_MOULDING : ROSE_MOULDING), false, 0.0);
+	}
 	if (part == MOSAIC) {
 		const vec3 TESSERAE[4] = {vec3(0.500, 0.485, 0.440), vec3(0.255, 0.245, 0.220), vec3(0.092, 0.090, 0.086), vec3(0.385, 0.362, 0.312)};
 		return detail == 3 ? rendered(TESSERAE[3], false, 0.0) : tiled(TESSERAE[detail % 4], 0.02);
@@ -281,6 +292,36 @@ void fragment() {
 	} else if (part == METAL) {
 		tone = vec3(0.045, 0.045, 0.048);
 		shine = 0.5;
+	} else if (part == MASONRY) {
+		float joint;
+		tone = skin.rgb * masonry_courses(detail, m, stain, pixel, joint);
+		relief.height += joint;
+		shine = detail == LEAD ? 0.45 : (detail == MARBLE ? 0.4 : skin.a);
+		if (seed != HOUSE_OF_1905) {
+			// Lamps hidden at the foot of the walls.
+			glow = tone * vec3(1.0, 0.76, 0.48) * night * 0.55 * exp(-max(m.y - 0.6, 0.0) * 0.20) * step(abs(up), 0.6);
+		}
+	} else if (part == JOINERY) {
+		Joinery leaf = joinery(detail, m, float(kind) / 32.0, seed, pixel);
+		tone = leaf.tone * mix(1.0, stain, 0.4);
+		glow = leaf.glow * night;
+		shine = leaf.shine;
+		relief.height += leaf.height;
+	} else if (part == ORNAMENT) {
+		float gap = carving(detail, m, float(kind) / 32.0);
+		bool open = detail == CARVED_RINGS || detail == CARVED_LOZENGE;
+		if (open && gap > 0.0 && pixel < 0.12) {
+			discard;
+		}
+		float carved = smoothstep(-pixel, pixel, gap);
+		tone = skin.rgb * mix(stain, 1.0, 0.4) * mix(1.0, open ? 0.45 : 0.66, carved);
+		relief.height += 0.03 * smoothstep(0.03, -0.03, gap);
+		glow = seed == HOUSE_OF_1905 ? vec3(0.0) : tone * vec3(1.0, 0.76, 0.48) * night * 0.12;
+	} else if (part == PAINT) {
+		// Plain colours of the landmarks, in the order of landmarks/museum.rs.
+		const vec3 COLOURS[2] = {vec3(0.010, 0.014, 0.015), vec3(0.075, 0.077, 0.080)};
+		tone = COLOURS[detail % 2] * (detail == 0 ? 1.0 : 0.8 + 0.25 * stain);
+		shine = detail == 0 ? 0.03 : 0.55;
 	} else if (part == HOARDING) {
 		// Sheets round an empty lot, white or green, patched and pasted over.
 		tone = mix(vec3(0.33, 0.33, 0.31), vec3(0.055, 0.130, 0.085), step(0.5, hash(vec2(s, 4.0))));
@@ -316,6 +357,17 @@ void fragment() {
 		float near = 1.0 - smoothstep(0.02, 0.12, pixel);
 		tone = mix(vec3(0.030, 0.055, 0.018), vec3(0.085, 0.140, 0.040), mix(0.5, smoothstep(0.25, 0.75, leaf), near));
 		tone *= mix(0.55, 1.05, smoothstep(0.0, 0.8, m.y)) * (0.8 + 0.4 * noise(at.xz * 0.7));
+		if (detail >= 2) {
+			// Roses among the leaves, a hand apart, darker in their heart.
+			const vec3 PETALS[4] = {vec3(0.430, 0.012, 0.022), vec3(0.560, 0.120, 0.190), vec3(0.600, 0.560, 0.470), vec3(0.560, 0.300, 0.035)};
+			vec2 cell = vec2(m.x, m.y) / vec2(0.19, 0.15);
+			vec2 id = floor(cell);
+			vec2 c = fract(cell) - 0.5 - 0.3 * (vec2(hash(id + 2.0), hash(id + 7.0)) - 0.5);
+			float open = step(hash(id + floor(at.xz * 1.1)), 0.5) * smoothstep(0.15, 0.30, m.y);
+			float r = length(c);
+			vec3 petal = PETALS[(detail - 2) % 4] * (0.55 + 0.6 * smoothstep(0.0, 0.25, r));
+			tone = mix(tone, petal, open * mix(0.35, 1.0 - smoothstep(0.26, 0.34, r), near));
+		}
 		if (up < 0.5 && detail == 0) {
 			NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(vec3(leaf - 0.5, noise(q.zy) - 0.3, noise(q.yx) - 0.5) * near, 0.0)).xyz);
 		}
@@ -339,6 +391,16 @@ void fragment() {
 	} else if (part == COPPER && seed == CATHEDRAL) {
 		tone = church_copper(m, float(kind), stain, pixel);
 		shine = 0.62;
+	} else if (part == COPPER && detail == 2) {
+		// Round scales in rows, green and brown in stripes, as on the house of 1905.
+		vec2 q = m / vec2(0.30, 0.22);
+		q.x += 0.5 * mod(floor(q.y), 2.0);
+		vec2 c = fract(q) - vec2(0.5, 0.75);
+		float seen = 1.0 - smoothstep(0.03, 0.14, pixel);
+		float rim = smoothstep(0.42, 0.56, length(c * vec2(1.0, 0.8)));
+		vec3 skin_tone = mix(vec3(0.080, 0.105, 0.075), vec3(0.125, 0.085, 0.050), step(0.5, fract(floor(q.y) / 4.0)));
+		tone = skin_tone * (0.75 + 0.5 * mix(0.5, hash(floor(q)), seen)) * (1.0 - 0.5 * rim * seen) * (0.8 + 0.25 * stain);
+		shine = 0.5;
 	} else if (part == COPPER) {
 		// Green with age, or the pale metal of a modern dome.
 		vec3 skin = detail == 0 ? mix(vec3(0.115, 0.215, 0.175), vec3(0.085, 0.080, 0.060), 0.6 * noise(at.xz * 2.0 + m.y)) : vec3(0.330, 0.325, 0.305);
