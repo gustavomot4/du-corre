@@ -68,6 +68,7 @@ slots! {
     Hood, "hood", Body;
     Wing, "wing", Body;
     Roof, "roof", Body;
+    Trunk, "trunk", Body;
     Wheels, "wheels", Body;
     Headlights, "headlights", Body;
     Taillights, "taillights", Body;
@@ -118,6 +119,9 @@ pub struct Part {
     /// Place in the list of its slot, cheapest idea first.
     #[serde(default)]
     pub order: u32,
+    /// Names of the sheets of the only cars that take it; empty when any does.
+    #[serde(default)]
+    pub cars: Vec<String>,
     /// Weight over the original part, kg, and where it sits in the car.
     #[serde(default)]
     pub mass_kg: f32,
@@ -231,6 +235,8 @@ pub struct Look {
     pub style: String,
     /// 0 is a stock exhaust, 1 a loud one.
     pub exhaust_noise: f32,
+    /// How much of the street hears the radio: 0 is nobody, 1 the whole block.
+    pub speakers: f32,
 }
 
 impl Default for EngineChange {
@@ -338,6 +344,11 @@ impl Part {
             part.look.style = name.to_owned();
         }
         Ok(part)
+    }
+
+    /// Whether a car has where to put it.
+    pub fn fits(&self, car: &str) -> bool {
+        self.cars.is_empty() || self.cars.iter().any(|id| id == car)
     }
 
     pub fn slot(&self) -> Option<Slot> {

@@ -182,12 +182,7 @@ impl DcGarage {
                 "suits" => garage.suits(&part.id),
             }
         };
-        garage
-            .catalog()
-            .of(slot)
-            .into_iter()
-            .map(describe)
-            .collect()
+        garage.shelf(slot).into_iter().map(describe).collect()
     }
 
     /// Puts a part on the car, or the original back when `id` is empty.
@@ -260,7 +255,7 @@ impl DcGarage {
     }
 
     /// How the car shows its parts: `{styles, tints, exhaust_noise,
-    /// lowering_m, half_track_m}`. `styles` has the style of the part in each
+    /// speakers, lowering_m, half_track_m}`. `styles` has the style of the part in each
     /// slot, by its key, and leaves out the original ones. `tints` has the
     /// colour of each thing that takes one and leaves out what is bare metal.
     #[func]
@@ -596,6 +591,7 @@ fn dress(look: &CarLook, spec: Option<VehicleSpec>, setup: &Setup) -> VarDiction
         "styles" => &styles,
         "tints" => &tints,
         "exhaust_noise" => look.exhaust_noise,
+        "speakers" => look.speakers,
         "lowering_m" => spec.as_ref().map_or(0.0, |s| s.lowering_m),
         "half_track_m" => spec.as_ref().map_or(0.0, |s| s.front.half_track_m),
     }

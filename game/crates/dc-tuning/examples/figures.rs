@@ -21,7 +21,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     garage.drive(&car);
     let felt = |slot: &&Slot| matches!(slot.group(), Group::Mechanics | Group::Body);
     for &slot in Slot::ALL.iter().filter(felt) {
-        for part in garage.catalog().of(slot) {
+        for part in garage.shelf(slot) {
             show(&part.id, &garage.figures_with(slot, Some(&part.id))?);
         }
     }

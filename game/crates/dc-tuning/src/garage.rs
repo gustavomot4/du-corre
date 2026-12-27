@@ -19,6 +19,8 @@ pub struct CarLook {
     /// Style of the part in each slot that does not have the original one.
     pub styles: BTreeMap<Slot, String>,
     pub exhaust_noise: f32,
+    /// How much of the street hears the radio, 0..=1.
+    pub speakers: f32,
 }
 
 #[derive(Debug, Clone)]
@@ -94,6 +96,14 @@ impl Garage {
             .is_none_or(|model| model.suits(part))
     }
 
+    /// The parts that fit a slot of the car being driven, in the order of the
+    /// shelf. Empty where this car has nothing to put.
+    pub fn shelf(&self, slot: Slot) -> Vec<&Part> {
+        let mut found = self.catalog.of(slot);
+        found.retain(|part| part.fits(&self.fleet.car.car));
+        found
+    }
+
     pub fn setup(&self) -> &Setup {
         &self.fleet.car
     }
@@ -118,9 +128,10 @@ impl Garage {
     }
 
     fn checked(&self, mut setup: Setup, lost: &mut Vec<String>) -> Setup {
+        let car = setup.car.clone();
         let fits = |key: &String, id: &String| {
-            let slot = self.catalog.get(id).and_then(Part::slot);
-            slot.is_some_and(|s| s.key() == key)
+            let part = self.catalog.get(id).filter(|part| part.fits(&car));
+            part.and_then(Part::slot).is_some_and(|s| s.key() == key)
         };
         setup.parts.retain(|key, id| {
             let keep = fits(key, id);
@@ -233,6 +244,7 @@ impl Garage {
         let mut out = CarLook::default();
         for (slot, part) in self.parts_of(setup) {
             out.styles.insert(slot, part.look.style.clone());
+            out.speakers = out.speakers.max(part.look.speakers);
             // Two loud parts are louder than one, never past the top.
             out.exhaust_noise = 1.0 - (1.0 - out.exhaust_noise) * (1.0 - part.look.exhaust_noise);
         }
@@ -248,7 +260,9 @@ impl Garage {
 
     fn with(&self, slot: Slot, part: Option<&str>) -> Result<Setup, SpecError> {
         if let Some(id) = part {
-            let fits = self.catalog.get(id).and_then(Part::slot) == Some(slot);
+            let car = &self.fleet.car.car;
+            let part = self.catalog.get(id).filter(|part| part.fits(car));
+            let fits = part.and_then(Part::slot) == Some(slot);
             if !fits {
                 return Err(SpecError::Invalid(format!(
                     "no part {id} for the {} slot",
@@ -418,8 +432,9 @@ mod tests {
         let stock = garage.figures().unwrap();
         let shift_time = garage.spec().unwrap().gearbox.shift_time_s;
         for &slot in Slot::ALL {
-            let shelf = garage.catalog().of(slot);
-            assert!(shelf.len() >= 2, "{slot:?} has nothing to choose from");
+            let shelf = garage.shelf(slot);
+            let some = shelf.len() >= 2 || slot == Slot::Trunk;
+            assert!(some, "{slot:?} has nothing to choose from");
             for part in shelf {
                 assert!(!part.about.is_empty(), "{}", part.id);
                 let spec = garage.spec_with(slot, Some(&part.id)).unwrap();
@@ -446,8 +461,13 @@ mod tests {
             assert!(model.suits("wing/clothesline"), "{}", model.id);
             for &slot in Slot::ALL {
                 let shelf = garage.catalog().of(slot);
-                let left = shelf.iter().filter(|part| model.suits(&part.id)).count();
-                assert!(left >= 2, "{}: {left} parts for {slot:?}", model.id);
+                let offered = |part: &&&Part| part.fits(&model.id) && model.suits(&part.id);
+                let left = shelf.iter().filter(offered).count();
+                assert!(
+                    left >= 2 || slot == Slot::Trunk,
+                    "{}: {left} parts for {slot:?}",
+                    model.id
+                );
             }
         }
         // It follows the car, and what is already the player's still goes on.
@@ -455,6 +475,34 @@ mod tests {
         garage.install(Slot::Exhaust, Some("exhaust/quad")).unwrap();
         assert!(garage.drive("hatch"));
         assert!(garage.suits("exhaust/quad") && !garage.suits("hood/blower"));
+    }
+
+    #[test]
+    fn some_parts_are_made_for_one_car() {
+        let models = CarModel::shipped().unwrap();
+        let known = |id: &String| models.iter().any(|model| model.id == *id);
+        for part in Catalog::shipped().unwrap().all() {
+            assert!(part.cars.iter().all(known), "{}: {:?}", part.id, part.cars);
+        }
+        let wall = Some("trunk/wall");
+        let mut garage = garage_with("saideira");
+        let empty = garage.spec().unwrap().mass_kg;
+        garage.install(Slot::Trunk, wall).unwrap();
+        assert!(garage.look().speakers > 0.9 && garage.spec().unwrap().mass_kg > empty + 100.0);
+        assert!(garage.drive("hatch"));
+        assert!(garage.install(Slot::Trunk, wall).is_err());
+        assert!(
+            garage
+                .shelf(Slot::Trunk)
+                .iter()
+                .all(|p| p.id != "trunk/wall")
+        );
+        // A file that says otherwise loses the part and keeps the car.
+        let mut odd = Setup::stock("hatch");
+        odd.put(Slot::Trunk, wall);
+        let parked = Vec::new();
+        assert_eq!(garage.restore(Fleet { car: odd, parked }), ["trunk/wall"]);
+        assert_eq!(garage.setup().car, "hatch");
     }
 
     #[test]
@@ -468,7 +516,10 @@ mod tests {
     fn drive_any_mix(garage: &mut Garage) {
         for turn in 0..6 {
             for &slot in Slot::ALL {
-                let shelf = garage.catalog().of(slot);
+                let shelf = garage.shelf(slot);
+                if shelf.is_empty() {
+                    continue;
+                }
                 let id = shelf[turn % shelf.len()].id.clone();
                 garage.install(slot, Some(&id)).unwrap();
             }
@@ -545,7 +596,9 @@ mod tests {
         let mut garage = garage();
         let stock = garage.figures().unwrap();
         for &slot in Slot::ALL {
-            let id = garage.catalog().of(slot)[0].id.clone();
+            let Some(id) = garage.shelf(slot).first().map(|part| part.id.clone()) else {
+                continue;
+            };
             garage.install(slot, Some(&id)).unwrap();
             garage.install(slot, None).unwrap();
         }
