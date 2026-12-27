@@ -17,7 +17,7 @@ O gerador já faz isso (`shrink.rs`): [plan.rs](../tools/osm-import/src/plan.rs)
 |---|---|---|
 | Paulista e Augusta | 9,4 km² | pronta |
 | Centro e Liberdade | 3,8 km² | pronta, falta o dono avaliar |
-| Ibirapuera e Moema | 2,5 km² | proposta |
+| Ibirapuera e Moema | 2,5 km² | escolhido, é o próximo (D-127) |
 | Marginal Tietê e sambódromo | 2,5 km² | proposta |
 | Marginal Pinheiros e ponte estaiada | 2 km² | proposta |
 | Interlagos | 2 km² | proposta |
@@ -144,6 +144,28 @@ Prontos em 23/12/2026, no mesmo mapa da Paulista. Ficam em tamanho real o miolo 
 
 **Falta nas duas partes:** entrar nas lojas e descer ao metrô. As duas coisas pedem andar a pé, que o jogo não tem.
 
+## Paulista e Augusta mais perto do real
+
+Plano aceito pelo dono em 27/12/2026 (D-127). Cada etapa termina com fotos, testes e publicação na `main`.
+
+| Etapa | O que entra |
+|---|---|
+| 1. A rua da Paulista | Gradil preto dos dois lados da ciclovia, que quebra na batida. Linha amarela tracejada e travessia de bicicleta pintada. Coluna preta com farol no canteiro. Poste de aço de 7,5 m com luz mais forte. Faixa de ônibus à direita e ônibus laranja e branco. Calçada de 10 m, com 22 m no Trianon e 6 m entre a Bela Cintra e a Consolação |
+| 2. Os prédios da Paulista | A torre nova do museu, preta, de alumínio perfurado. O shopping no tamanho certo. Uns dez prédios marcantes. A Professor Otávio Mendes sem carros |
+| 3. A Augusta | No lado do Centro, sobrado, toldo, palmeira, grafite e neon. No lado dos Jardins, galeria e vitrine no lugar da balada |
+| 4. O Ibirapuera | Lago, marquise, obelisco e as avenidas em volta |
+
+**O que está errado hoje**, visto em fotos do jogo:
+
+- A torre do museu sai de concreto cinza, com mural colorido. A altura dela no OpenStreetMap é `70;3.006`, e o gerador não lê esse formato.
+- O Shopping Cidade São Paulo (way 186629596) não tem altura no mapa e sai como sobrado de dois andares. Vale procurar outros prédios grandes sem altura.
+- `NIGHT_STREETS` cobre a Augusta inteira, então o lado dos Jardins também tem balada e mesa de bar.
+- O OpenStreetMap marca a faixa de ônibus da Paulista (`lanes:bus`), e o gerador não usa.
+
+**Custo:** o mapa vai de 13 para uns 16 km², com uns 170 MB a mais em disco, pela média de 65 MB por km². As três primeiras etapas têm teto de 1,5 ms por quadro no nível alto. São estimativas, a medir no computador do dono (D-041).
+
+**Fontes consultadas em 27/12:** Boletim Técnico 48 da CET (larguras, de antes da ciclovia), páginas da Prefeitura de São Paulo (postes, luz e calçada), Dezeen (torre do museu), Gestão Urbana (rua ao lado do museu) e fotos da Wikimedia Commons, só para olhar. Nada copiado. Ruas e prédios vêm do OpenStreetMap (ODbL).
+
 ## Nomes
 
 Rua, bairro, praça, parque e estação usam o nome real. **Lanchonete, banco, clube de futebol e emissora são inventados**, com a mesma arquitetura e outro letreiro, como já é com as lojas.
@@ -153,7 +175,7 @@ Rua, bairro, praça, parque e estação usam o nome real. **Lanchonete, banco, c
 0. ~~Melhorar os prédios e as ruas do recorte de hoje.~~ Feito em 22/12/2026. A lista de melhorias do dono para as duas ruas foi feita em 23/12/2026 e espera a revisão dele.
 1. ~~Ensinar o gerador a encolher o caminho e aproximar lugares.~~ Feito em 23/12/2026.
 2. ~~Centro, Liberdade e Minhocão.~~ Feito em 23/12/2026, à espera do dono.
-3. A parte de melhorar o carro vem antes do carro novo (D-095). Os próximos bairros são combinados com o dono (D-070). A sugestão é Ibirapuera e Congonhas, que encostam no mapa de hoje.
+3. A parte de melhorar o carro vem antes do carro novo (D-095). Os próximos bairros são combinados com o dono (D-070). O escolhido é o Ibirapuera, depois do [detalhe da Paulista e da Augusta](#paulista-e-augusta-mais-perto-do-real) (D-127).
 4. Leste e norte: Radial, metrô e trem, estádio, quebrada, Tietê, sambódromo e Jaraguá.
 5. Sul: Marginal Pinheiros, ponte estaiada e autódromo. O dia de pista da carreira passa para lá.
 
