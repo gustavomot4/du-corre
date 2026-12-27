@@ -16,6 +16,8 @@ const CLOSE := 0.035
 ## What makes a car faster or slower, tried in this order.
 const PARTS: Array[String] = ["tires", "brakes", "exhaust", "suspension", "engine", "turbo"]
 const TRIES := 14
+## Whoever the draw left short looks at every part, at most this many times.
+const LOOKS := 6
 
 
 ## Rivals for people whose cars average `level`, as `{step, id, name, rating, pace, garage}`.
@@ -91,4 +93,27 @@ static func _tune(
 		if absf(then - wanted) < absf(rating - wanted):
 			garage.call("install", slot, part)
 			rating = then
+	for i in LOOKS:
+		if absf(rating - wanted) <= wanted * CLOSE:
+			break
+		var best := _best(garage, rating, wanted)
+		if best.is_empty():
+			break
+		garage.call("install", best["slot"], best["part"])
+		rating = best["rating"]
 	return rating
+
+
+# The part that brings the car closest to the level: {slot, part, rating}, or nothing.
+static func _best(garage: RefCounted, rating: int, wanted: float) -> Dictionary:
+	var best := {}
+	var gap := absf(rating - wanted)
+	for slot: String in PARTS:
+		for part: Dictionary in garage.call("shelf", slot):
+			if not part["suits"]:
+				continue
+			var then := int(garage.call("figures_if", slot, part["id"])["rating"])
+			if absf(then - wanted) < gap:
+				gap = absf(then - wanted)
+				best = {"slot": slot, "part": part["id"], "rating": then}
+	return best
