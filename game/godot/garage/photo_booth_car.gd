@@ -26,6 +26,10 @@ const HEAD_LAMPS := "lens"
 const BODY := "pintura"
 const LENS := Vector3(0.14, 0.08, 0.1)
 const NAP_US := 500
+## The share of the engine's threads that may read at once. Who reads also waits for the
+## main thread; with every thread in that wait, a main one waiting for any of them, as a
+## street does while it opens, would never come back.
+const MOST_THREADS := 0.5
 const REDLINE_RPM := 6800.0
 
 ## What is being read, by file or design: static, because a garage that closes halfway
@@ -87,6 +91,8 @@ static func _is_read(car: String, part: String) -> bool:
 		if full in _unreadable or not FileAccess.file_exists(full):
 			continue
 		if not _jobs.has(full):
+			if not has_room():
+				return false
 			var fresh := Job.new()
 			_begin(full, fresh, _read.bind(full, FILES[part], fresh))
 		var job: Job = _jobs[full]
@@ -106,6 +112,8 @@ static func _is_drawn(design: String) -> bool:
 	if Wraps._sheets.has(design):
 		return true
 	if not _jobs.has(design):
+		if not has_room():
+			return false
 		var fresh := Job.new()
 		_begin(design, fresh, _draw_sheet.bind(design, fresh))
 	var job: Job = _jobs[design]
@@ -116,6 +124,21 @@ static func _is_drawn(design: String) -> bool:
 	if not Wraps._sheets.has(design):
 		Wraps._sheets[design] = job.sheet
 	return true
+
+
+## How many files are being read right now.
+static func reading() -> int:
+	return _jobs.values().filter(func(job: Job) -> bool: return not job.is_done()).size()
+
+
+## How many may be. At least one, or no picture would ever come.
+static func most_reading() -> int:
+	return maxi(int(OS.get_processor_count() * MOST_THREADS), 1)
+
+
+## Whether one more file may be read. Who gets a no asks again in the next frame.
+static func has_room() -> bool:
+	return reading() < most_reading()
 
 
 static func _begin(what: String, job: Job, work: Callable) -> void:

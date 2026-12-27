@@ -1,12 +1,14 @@
 # Headless test of the photo booth of the garage: every slot either has a picture or says
 # it has none, the same car in the same clothes is the same picture, the page on the
-# screen comes first, what was dropped is not taken, and a game that quits while the cars
-# are still being read ends. Nothing is drawn without a window, so the pictures stay empty.
+# screen comes first, what was dropped is not taken, reading leaves threads for the others,
+# and a game that quits while the cars are still being read ends. Nothing is drawn without
+# a window, so the pictures stay empty.
 # Run: godot --headless --path godot --script res://tests/booth.gd
 extends SceneTree
 
 const PhotoBooth := preload("res://garage/photo_booth.gd")
 const Shots := preload("res://garage/photo_booth_shots.gd")
+const Poser := preload("res://garage/photo_booth_car.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const Models := preload("res://cars/models.gd")
 ## The longest wait for the pictures of a page, cars still to be read included, ms.
@@ -42,6 +44,8 @@ func _run() -> void:
 	# Long enough to get to work, and far from enough to end it.
 	for i in 3:
 		await process_frame
+		var busy := Poser.reading()
+		_expect(busy <= Poser.most_reading(), "%d files are being read at once" % busy)
 	_finish()
 
 
