@@ -26,15 +26,20 @@ pub const REGION: Region = Region {
         Region::new(1, 3, -11, -11),
         Region::new(9, 9, -11, -11),
         // Glicério and Aclimação.
-        Region::new(7, 9, -1, 5),
+        Region::new(7, 9, -1, 6),
+        // The bridges of Paraíso over 23 de Maio stay whole on this side; the
+        // rest of the row is of the Ibirapuera.
+        Region::new(-6, 4, 6, 6),
+        Region::new(6, 6, 6, 6),
     ],
-    ..Region::new(-6, 9, -11, 5)
+    ..Region::new(-6, 9, -11, 6)
 };
 
 pub const CITY: Plan = Plan {
     places: &[
-        // Paulista and Augusta, with some of what is beyond the border.
-        place((-1700.0, 1792.0), (-1290.0, 1700.0), STAYS),
+        // Paulista and Augusta, with what is beyond the border: to the south
+        // the next area begins, and it has to find the same streets.
+        place((-1700.0, 1792.0), (-1290.0, 2200.0), STAYS),
         place((-1700.0, 700.0), (-1430.0, -1290.0), STAYS),
         // Minhocão, Copan, República, Theatro Municipal, São Bento.
         place((700.0, 2430.0), (-2090.0, -1280.0), STAYS),

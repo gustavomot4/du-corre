@@ -224,13 +224,16 @@ name = "osm-import"
 version = "0.1.0"
 dependencies = [
  "dc-world",
+ "flate2",
  "i_overlay",
  "i_triangle",
  "png",
  "rayon",
  "roxmltree",
+ "serde",
  "thiserror",
  "tiff",
+ "toml",
 ]
 
 [[package]]

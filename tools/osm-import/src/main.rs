@@ -1,6 +1,7 @@
 //! `osm-import`: OpenStreetMap and an elevation model in, map blocks out.
 
 mod adverts;
+mod area;
 mod atlas;
 mod avenue;
 mod border;
@@ -29,6 +30,7 @@ mod plates;
 mod poly;
 mod preview;
 mod props;
+mod seam;
 #[cfg(test)]
 mod shop_tests;
 mod shrink;
@@ -53,16 +55,23 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use dc_world::{Block, BlockId, Manifest};
+use area::{Area, Atlas};
+use dc_world::{Areas, Block, BlockId, CITY_FILE, Manifest};
 use error::{ImportError, Result};
 use rayon::prelude::*;
+use seam::Seam;
 
 const USAGE: &str = "\
-osm-import build   [--osm FILE,FILE...] [--dem FILE] [--out FOLDER] [--check]
-                   [--blocks X0,X1,Z0,Z1]
+osm-import areas
+osm-import build   [--area ID,ID...] [--osm FILE,FILE...] [--dem FILE] [--world FOLDER]
+                   [--without ID,ID...] [--check] [--blocks X0,X1,Z0,Z1 --out FOLDER]
+osm-import seam    --area ID --with ID [--osm FILE,FILE...] [--dem FILE]
 osm-import preview [--out FOLDER] [--png FILE] [--kind top|height|eye] [--far]
                    [--at X,Z] [--size METRES] [--yaw DEGREES] [--pitch DEGREES] [--up METRES]
-osm-import verify  [--out FOLDER]";
+osm-import verify  [--world FOLDER [--borders] | --out FOLDER]
+
+The areas are those of tools/osm-import/areas (--areas FOLDER), and `paulista`.
+Without --area, `build` makes the ones that are ready, but for those of --without.";
 
 /// `--name value` pairs; a flag without a value is empty.
 struct Arguments(BTreeMap<String, String>);
@@ -111,7 +120,11 @@ impl Arguments {
     }
 }
 
+const WORLD: &str = "generated/world";
 const OUT: &str = "generated/world/paulista";
+const AREAS: &str = "tools/osm-import/areas";
+const DEM: &str = "generated/world/raw/copernicus_s24_w047.tif";
+/// OpenStreetMap for the first area, which is not in the repository.
 const PIECES: [&str; 2] = [
     "generated/world/raw/paulista.osm",
     "generated/world/raw/centro.osm",
@@ -133,41 +146,186 @@ pub fn manifest(out: &Path) -> Result<Manifest> {
     Ok(Manifest::from_toml(&text)?)
 }
 
-fn build_command(words: &[String]) -> Result<()> {
-    let a = Arguments::parse(words, &["osm", "dem", "out", "blocks"], &["check"])?;
-    let region = if a.has("blocks") {
-        let [x0, x1, z0, z1] = a.numbers("blocks", [0.0; 4])?.map(|v| v as i32);
-        geo::Region::new(x0, x1, z0, z1)
-    } else {
-        plan::REGION
-    };
-    let options = build::Options {
-        osm: a.0.get("osm").map_or_else(
+/// Everything the build of an area reads.
+fn sources<'a>(
+    a: &Arguments,
+    atlas: &Atlas,
+    area: &'a Area,
+    beside: &[&Area],
+) -> Result<build::Options<'a>> {
+    let mut osm = atlas.maps(area, beside)?;
+    if area.id == area::FIRST {
+        let pieces = a.0.get("osm").map_or_else(
             || PIECES.map(PathBuf::from).to_vec(),
             |list| list.split(',').map(PathBuf::from).collect(),
-        ),
-        dem: a.path("dem", "generated/world/raw/copernicus_s24_w047.tif"),
-        out: a.path("out", OUT),
-        region,
-    };
-    let world = build::run(&options)?;
-    let files = build::files(&world)?;
-    print!("{}", build::summary(&world, &files));
-    if a.has("check") {
-        let differ = build::differences(&files, &options.out);
-        println!(
-            "compared with {}: {} file(s) differ",
-            options.out.display(),
-            differ.len()
         );
-        return match differ.len() {
-            0 => Ok(()),
-            n => Err(ImportError::Failed(n)),
-        };
+        for path in pieces {
+            osm.push(area::unpacked(&path)?);
+        }
     }
-    build::write(&files, &options.out)?;
-    println!("written to {}", options.out.display());
+    Ok(build::Options {
+        area,
+        region: area
+            .region
+            .open_to(beside.iter().map(|b| b.region).collect()),
+        osm,
+        dem: a.path("dem", DEM),
+        seams: Vec::new(),
+    })
+}
+
+/// Says which areas are there, for the game.
+fn write_city(atlas: &Atlas, world: &Path) -> Result<()> {
+    let there = atlas
+        .ready()
+        .filter(|a| world.join(&a.id).join("world.toml").is_file());
+    let city = Areas {
+        areas: there.map(|a| a.id.clone()).collect(),
+    };
+    let path = world.join(CITY_FILE);
+    let text = city.to_toml().map_err(ImportError::City)?;
+    std::fs::write(&path, text).map_err(ImportError::io(&path))
+}
+
+fn build_command(words: &[String]) -> Result<()> {
+    let known = [
+        "area", "areas", "without", "osm", "dem", "world", "out", "blocks",
+    ];
+    let a = Arguments::parse(words, &known, &["check"])?;
+    let mut atlas = Atlas::read(&a.path("areas", AREAS))?;
+    for id in a.0.get("without").iter().flat_map(|list| list.split(',')) {
+        atlas.leave_out(id)?;
+    }
+    let world = a.path("world", WORLD);
+    let areas: Vec<&Area> = match a.0.get("area") {
+        Some(list) => list
+            .split(',')
+            .map(|id| atlas.find(id))
+            .collect::<Result<_>>()?,
+        None if a.has("blocks") => vec![atlas.find(area::FIRST)?],
+        None => atlas.ready().collect(),
+    };
+    if a.has("out") && areas.len() > 1 {
+        return Err(ImportError::Usage("--out is for one area".to_owned()));
+    }
+    let mut differ = 0;
+    for area in areas {
+        let beside = atlas.neighbours(area);
+        let mut options = sources(&a, &atlas, area, &beside)?;
+        if a.has("blocks") {
+            let [x0, x1, z0, z1] = a.numbers("blocks", [0.0; 4])?.map(|v| v as i32);
+            options.region = geo::Region::new(x0, x1, z0, z1);
+        } else {
+            options.seams = beside
+                .iter()
+                .map(|b| Seam::read(&atlas.seam(area, b)))
+                .collect::<Result<_>>()?;
+        }
+        let out = a.0.get("out").map_or(world.join(&area.id), PathBuf::from);
+        println!("== {} ({})", area.name, area.id);
+        let made = build::run(options)?;
+        let files = build::files(&made)?;
+        print!("{}", build::summary(&made, &files));
+        if a.has("check") {
+            let list = build::differences(&files, &out);
+            println!(
+                "compared with {}: {} file(s) differ",
+                out.display(),
+                list.len()
+            );
+            differ += list.len();
+            continue;
+        }
+        build::write(&files, &out)?;
+        println!("written to {}", out.display());
+    }
+    match differ {
+        0 if a.has("check") || a.has("out") => Ok(()),
+        0 => write_city(&atlas, &world),
+        n => Err(ImportError::Failed(n)),
+    }
+}
+
+/// Writes down the heights of a border as one of its sides has them.
+fn seam_command(words: &[String]) -> Result<()> {
+    let a = Arguments::parse(words, &["area", "with", "areas", "osm", "dem"], &[])?;
+    let atlas = Atlas::read(&a.path("areas", AREAS))?;
+    let one = |name: &str| {
+        let id = a.0.get(name);
+        let id = id.ok_or_else(|| ImportError::Usage(format!("--{name} needs an area")))?;
+        atlas.find(id)
+    };
+    let (area, other) = (one("area")?, one("with")?);
+    let border = area.region.open_to(vec![other.region]);
+    if border.seams().is_empty() {
+        let what = format!("{} and {} have no border in common", area.id, other.id);
+        return Err(ImportError::Usage(what));
+    }
+    let mut beside = atlas.neighbours(area);
+    beside.retain(|b| b.id != other.id);
+    let mut options = sources(&a, &atlas, area, &[&beside[..], &[other]].concat())?;
+    for b in beside {
+        options.seams.push(Seam::read(&atlas.seam(area, b))?);
+    }
+    let seam = Seam::take(&build::ground_of(options)?, border);
+    let path = atlas.seam(area, other);
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder).map_err(ImportError::io(folder))?;
+    }
+    std::fs::write(&path, seam.to_text()).map_err(ImportError::io(&path))?;
+    println!("{} heights written to {}", seam.len(), path.display());
     Ok(())
+}
+
+fn areas_command(words: &[String]) -> Result<()> {
+    let a = Arguments::parse(words, &["areas"], &[])?;
+    let atlas = Atlas::read(&a.path("areas", AREAS))?;
+    for area in &atlas.areas {
+        let r = area.region;
+        let beside: Vec<_> = atlas.neighbours(area).iter().map(|b| &*b.id).collect();
+        println!(
+            "{}: {}, {}, {} blocks in x {}..{} and z {}..{}, beside: {}",
+            area.id,
+            area.name,
+            if area.ready { "ready" } else { "not ready" },
+            r.blocks().count(),
+            r.x0,
+            r.x1,
+            r.z0,
+            r.z1,
+            beside.join(", ")
+        );
+    }
+    Ok(())
+}
+
+fn verify_command(words: &[String]) -> Result<()> {
+    let a = Arguments::parse(words, &["world", "out"], &["borders"])?;
+    if a.has("out") {
+        return verify::run(&a.path("out", OUT));
+    }
+    let world = a.path("world", WORLD);
+    let path = world.join(CITY_FILE);
+    let text = std::fs::read_to_string(&path).map_err(ImportError::io(&path))?;
+    let areas = Areas::from_toml(&text).map_err(ImportError::City)?.areas;
+    let mut failed = 0;
+    let mut note = |done: Result<()>| match done {
+        Err(ImportError::Failed(n)) => {
+            failed += n;
+            Ok(())
+        }
+        other => other,
+    };
+    for id in areas.iter().filter(|_| !a.has("borders")) {
+        println!("== {id}");
+        note(verify::run(&world.join(id)))?;
+    }
+    let folders: Vec<PathBuf> = areas.iter().map(|id| world.join(id)).collect();
+    note(verify::between(&folders))?;
+    match failed {
+        0 => Ok(()),
+        n => Err(ImportError::Failed(n)),
+    }
 }
 
 fn preview_command(words: &[String]) -> Result<()> {
@@ -263,10 +421,9 @@ fn run() -> Result<()> {
     match words.split_first() {
         Some((c, rest)) if c == "build" => build_command(rest),
         Some((c, rest)) if c == "preview" => preview_command(rest),
-        Some((c, rest)) if c == "verify" => {
-            let a = Arguments::parse(rest, &["out"], &[])?;
-            verify::run(&a.path("out", OUT))
-        }
+        Some((c, rest)) if c == "verify" => verify_command(rest),
+        Some((c, rest)) if c == "seam" => seam_command(rest),
+        Some((c, rest)) if c == "areas" => areas_command(rest),
         _ => Err(ImportError::Usage(USAGE.to_owned())),
     }
 }

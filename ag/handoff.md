@@ -23,6 +23,11 @@
 
 ## Última sessão
 
+- **Claude · Cidade em áreas, 27/12.** Base para várias frentes de mapa ao mesmo tempo (D-142). Publicado na `main`. **O formato do mapa mudou: recompile a ponte e gere o mapa de novo** (`cargo build -p dc-bridge`, em `game`, e `osm-import build`, na raiz). O atalho do Windows faz os dois sozinho.
+  - **O que existe:** áreas em `tools/osm-import/areas/`, divisa com altura combinada ([seam.rs](../tools/osm-import/src/seam.rs)), blocos comprimidos e `City::open`. O [guia](../docs/mapa.md#para-quem-abre-uma-área-nova) diz como abrir uma área e de quem é cada arquivo.
+  - **Ibirapuera:** ruas, avenidas, árvores e água dos dados crus, em 89 blocos. Faltam a obra das avenidas, o lago caprichado, a marquise e os monumentos.
+  - **Testes:** `verify` em 0 nas duas áreas e na divisa (42 ruas atravessam), nove testes do Godot com o mapa junto, em Linux sem janela.
+  - **Limites:** quadros por segundo e tempo no computador do dono não medidos. O mapa da `main` foi feito aqui com um extrato reconstruído, não com os arquivos dele.
 - **Claude · Cor de filme e gotas no chão, 27/12.** Segunda etapa dos gráficos (D-141). Publicado na `main`. **Recompile a ponte** (`cargo build -p dc-bridge`). As malhas e o mapa não mudam.
   - **Cor:** a tabela de 32 pontos por lado sai de [film.rs](../game/crates/dc-surfaces/src/film.rs) e muda em 16 passos do dia para a noite. Vale na cidade e na garagem.
   - **Chuva:** anéis em [ground.gdshader](../game/godot/world/ground.gdshader) (`rings`) e respingos em [splashes.gd](../game/godot/world/splashes.gd), deitados no plano dos quatro pneus ([road_plane.gd](../game/godot/world/road_plane.gd)).

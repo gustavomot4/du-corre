@@ -11,6 +11,7 @@ use dc_world::{
 use rayon::prelude::*;
 
 use crate::adverts;
+use crate::area::Area as CityArea;
 use crate::atlas;
 use crate::avenue::{self, Median};
 use crate::border::{self, Border};
@@ -18,12 +19,13 @@ use crate::buildings::{self, Buildings, Tally};
 use crate::decks::Decks;
 use crate::error::{ImportError, Result};
 use crate::geo::{Buckets, Projection, Rect, Region};
+use crate::graph::Wish;
 use crate::kiosks;
 use crate::markings::Bed;
 use crate::mesh::BlockBuilder;
 use crate::osm::{Area, Osm};
 use crate::paving::{CycleLanes, Paving};
-use crate::plan::CITY;
+use crate::seam::{self, Seam};
 use crate::shrink::{self, Plan};
 use crate::station::Station;
 use crate::streets::Network;
@@ -36,13 +38,31 @@ use crate::{dem, far, graph, ground, iron, life, markings, plates, props, signs,
 
 /// Middle of Avenida Paulista, by MASP.
 pub const ORIGIN: (f64, f64) = (-23.5614, -46.6559);
-pub struct Options {
-    /// Neighbouring pieces of the city; what is in more than one counts once.
-    pub osm: Vec<PathBuf>,
-    pub dem: PathBuf,
-    pub out: PathBuf,
-    /// The whole map, or a few blocks of it to look at something quickly.
+/// Of that place, m. Every area counts its heights from here.
+const ALTITUDE_M: f64 = 817.0;
+
+pub struct Options<'a> {
+    pub area: &'a CityArea,
+    /// The whole area, open to its neighbours, or a few blocks of it to look at
+    /// something quickly.
     pub region: Region,
+    /// Pieces of OpenStreetMap; what is in more than one counts once, as it is
+    /// in the first.
+    pub osm: Vec<String>,
+    pub dem: PathBuf,
+    /// The heights along the borders with the neighbours.
+    pub seams: Vec<Seam>,
+}
+
+/// What is to be made, from data that is already read.
+struct Ask<'a> {
+    name: &'a str,
+    region: Region,
+    plan: &'a Plan,
+    spawns: &'a [Wish],
+    seams: &'a [Seam],
+    /// Altitude of y = 0, or what the ground at the origin says.
+    altitude: Option<f64>,
 }
 
 pub struct World {
@@ -73,6 +93,8 @@ pub struct Notes {
     pub dug: usize,
     /// Places where a street breaks, before and after the ironing.
     pub bumps: (usize, usize),
+    /// What the ground had to make up for along the borders of the area, m.
+    pub step: f64,
     /// Bridges with no room to land, turned into crossings at street level.
     pub flattened: Vec<String>,
     pub zebras: usize,
@@ -107,30 +129,49 @@ impl Clock {
     }
 }
 
-fn read(path: &Path) -> Result<String> {
-    std::fs::read_to_string(path).map_err(ImportError::io(path))
+/// The whole area.
+pub fn run(options: Options) -> Result<World> {
+    match make(options, false)? {
+        Made::World(world) => Ok(*world),
+        Made::Ground(_) => Err(ImportError::Osm("only the ground was made")),
+    }
 }
 
-pub fn run(options: &Options) -> Result<World> {
+/// Only the ground everything will stand on.
+pub fn ground_of(options: Options) -> Result<Terrain> {
+    match make(options, true)? {
+        Made::Ground(terrain) => Ok(terrain),
+        Made::World(_) => Err(ImportError::Osm("more than the ground was made")),
+    }
+}
+
+enum Made {
+    Ground(Terrain),
+    World(Box<World>),
+}
+
+fn make(options: Options, only_ground: bool) -> Result<Made> {
     let mut clock = Clock(Instant::now(), Vec::new());
     let projection = Projection::new(ORIGIN.0, ORIGIN.1);
-    let files: Vec<String> = options.osm.iter().map(|p| read(p)).collect::<Result<_>>()?;
-    let osm = Osm::join(&files, projection)?;
-    drop(files);
+    let osm = Osm::join(&options.osm, projection)?;
+    drop(options.osm);
     clock.lap("read OpenStreetMap");
-    let source = CITY.source(&options.region.beyond().rect()).grown(260.0);
-    let surface = dem::read(&options.dem, projection, &source)?;
-    let world = assemble(
-        osm,
-        &surface,
-        projection,
-        (options.region, &CITY),
-        &mut clock,
-    );
-    world.map(|mut w| {
-        w.notes.steps = clock.1;
-        w
-    })
+    let area = options.area;
+    let source = area.plan.source(&options.region.beyond().rect());
+    let surface = dem::read(&options.dem, projection, &source.grown(260.0))?;
+    let ask = Ask {
+        name: &area.name,
+        region: options.region,
+        plan: &area.plan,
+        spawns: &area.spawns,
+        seams: &options.seams,
+        altitude: Some(ALTITUDE_M),
+    };
+    let mut made = assemble(osm, &surface, projection, &ask, only_ground, &mut clock)?;
+    if let Made::World(world) = &mut made {
+        world.notes.steps = clock.1;
+    }
+    Ok(made)
 }
 
 #[cfg(test)]
@@ -141,22 +182,30 @@ pub fn assemble_for_tests(
     region: Region,
     plan: &Plan,
 ) -> Result<World> {
-    assemble(
-        osm,
-        surface,
-        projection,
-        (region, plan),
-        &mut Clock(Instant::now(), Vec::new()),
-    )
+    let ask = Ask {
+        name: "Test",
+        region,
+        plan,
+        spawns: &graph::first_spawns(),
+        seams: &[],
+        altitude: None,
+    };
+    let mut clock = Clock(Instant::now(), Vec::new());
+    match assemble(osm, surface, projection, &ask, false, &mut clock)? {
+        Made::World(world) => Ok(*world),
+        Made::Ground(_) => Err(ImportError::Osm("only the ground was made")),
+    }
 }
 
 fn assemble(
     mut osm: Osm,
     surface: &dem::Raster,
     projection: Projection,
-    (region, plan): (Region, &Plan),
+    ask: &Ask,
+    only_ground: bool,
     clock: &mut Clock,
-) -> Result<World> {
+) -> Result<Made> {
+    let region = ask.region;
     // One more block around is only seen from inside, but it has to be there.
     let wide = region.beyond();
     let map = wide.rect();
@@ -173,9 +222,10 @@ fn assemble(
         .filter(|a| a.tags.is("leisure", "park") || a.tags.is("natural", "wood"))
         .collect();
     let recovery = dem::ground_under(surface, &heights, &trees);
-    let base = recovery.ground.at([0.0, 0.0]).round();
+    let origin = || recovery.ground.at([0.0, 0.0]).round();
+    let base = ask.altitude.unwrap_or_else(origin);
     clock.lap("find the ground");
-    let shrunk = shrink::apply(&mut osm, plan, &map);
+    let shrunk = shrink::apply(&mut osm, ask.plan, &map);
     avenue::straighten(&mut osm);
     let osm = &osm;
     let tagged = buildings::tagged(osm);
@@ -204,9 +254,13 @@ fn assemble(
         dug = dug.max(trench::dig(&net, &mut terrain, &needs));
     }
     let bumps = iron::press(&net, &mut terrain);
+    let step = seam::settle(&mut terrain, ask.seams);
     let decks = Decks::build(&net, &terrain);
     decks.press(&net, &mut terrain);
     clock.lap("bridges and the streets below them");
+    if only_ground {
+        return Ok(Made::Ground(terrain));
+    }
 
     let lanes = CycleLanes::new(osm);
     let mouths = decks.mouths(&net, &terrain);
@@ -217,10 +271,12 @@ fn assemble(
     clock.lap("divide the ground");
 
     let mut houses = Buildings::build(&tagged, &net, &all_parts, &above, wide, &terrain, &shops);
-    let (inner, outer): (Vec<_>, Vec<_>) = wide
+    let (inner, mut outer): (Vec<_>, Vec<_>) = wide
         .blocks()
         .zip(all_parts)
         .partition(|(id, _)| region.has(*id));
+    // A neighbour makes its own blocks, near and far.
+    outer.retain(|(id, _)| !region.is_open(*id));
     let mut parts: Vec<_> = inner.into_iter().map(|(_, part)| part).collect();
     // First of all, since who goes first is painted on the asphalt.
     let (streets, rights) = graph::streets(&net, region, &terrain, &decks);
@@ -400,16 +456,16 @@ fn assemble(
         .collect();
     clock.lap("blocks");
 
-    let spawns = graph::spawns(&net, &terrain)?;
+    let spawns = graph::spawns(ask.spawns, &net, &terrain)?;
     clock.lap("street graph");
 
     let mut areas: BTreeMap<&'static str, f64> = BTreeMap::new();
     for (layer, shapes) in partition.layers() {
         *areas.entry(surface_name(layer.surface())).or_default() += crate::poly::area(shapes);
     }
-    Ok(World {
+    Ok(Made::World(Box::new(World {
         manifest: Manifest {
-            name: "Paulista".to_owned(),
+            name: ask.name.to_owned(),
             attribution: vec![
                 "© colaboradores do OpenStreetMap (ODbL)".to_owned(),
                 "Relevo: Copernicus DEM GLO-30. © DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido no âmbito do Copernicus pela União Europeia e pela ESA; todos os direitos reservados".to_owned(),
@@ -439,6 +495,7 @@ fn assemble(
             decks: decks.list.len(),
             dug,
             bumps,
+            step,
             flattened: net
                 .flattened
                 .iter()
@@ -462,7 +519,7 @@ fn assemble(
             metro,
             steps: Vec::new(),
         },
-    })
+    })))
 }
 
 pub fn surface_name(s: Surface) -> &'static str {
@@ -734,8 +791,8 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
     );
     let _ = writeln!(
         s,
-        "bumps in the streets: {} before the ironing, {} after",
-        n.bumps.0, n.bumps.1
+        "bumps in the streets: {} before the ironing, {} after; {:.2} m made up for at the borders",
+        n.bumps.0, n.bumps.1, n.step
     );
     let areas: Vec<String> = n
         .areas

@@ -99,19 +99,48 @@ def check_world(program, out, previous):
             old = previous / path.relative_to(out)
             if not old.is_file() or old.read_bytes() != path.read_bytes():
                 raise
-        say("Mapa idêntico ao instalado. Mantendo a Paulista…")
+        say("Mapa idêntico ao instalado. Mantendo…")
+
+
+def failed_areas(program, out, previous):
+    """As áreas que não passaram no verificador. A primeira não pode faltar."""
+    areas = tomllib.loads((out / "city.toml").read_text("utf8"))["areas"]
+    bad = []
+    for area in areas:
+        try:
+            check_world(program, out / area, previous / area)
+        except (OSError, subprocess.SubprocessError):
+            if area == areas[0]:
+                raise
+            bad.append(area)
+    if not bad and len(areas) > 1:
+        try:
+            run(program, "verify", "--borders", "--world", out)
+        except subprocess.CalledProcessError:
+            bad = areas[1:]
+    return bad
 
 
 def world(folder, data, active):
-    say("Construindo e verificando a Paulista…")
+    say("Construindo e verificando a cidade. Leva alguns minutos…")
     importer = Path("tools/osm-import")
     run("cargo", "build", "--locked", "--release", cwd=importer)
     program = importer / "target/release/osm-import.exe"
     raw = data / "world/raw"
-    out = folder / "generated/world/paulista"
-    run(program, "build", "--osm", ",".join(str(raw / name) for name in RAW[:2]),
-        "--dem", raw / RAW[2], "--out", out)
-    check_world(program, out, active / "generated/world/paulista")
+    out = folder / "generated/world"
+    left_out = []
+    while True:
+        # Uma área com defeito fica de fora, e as outras fecham a divisa com ela.
+        run(program, "build", "--osm", ",".join(str(raw / name) for name in RAW[:2]),
+            "--dem", raw / RAW[2], "--world", out,
+            *(["--without", ",".join(left_out)] if left_out else []))
+        bad = failed_areas(program, out, active / "generated/world")
+        if not bad:
+            return
+        say("Ficou de fora por um defeito no mapa: " + ", ".join(bad))
+        left_out += bad
+        for area in bad:
+            shutil.rmtree(out / area)
 
 
 def assets(folder, data):

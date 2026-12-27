@@ -29,7 +29,17 @@ pub enum ImportError {
     #[error("image: {0}")]
     Png(#[from] png::EncodingError),
     #[error("no street called {0:?} in the map; cannot place a spawn on it")]
-    MissingStreet(&'static str),
+    MissingStreet(String),
+    #[error("{path}: {what}")]
+    Area { path: PathBuf, what: String },
+    #[error("no area called {0:?}; there are {1}")]
+    NoArea(String, String),
+    #[error("{0}")]
+    City(String),
+    #[error("{0} and {1} both have the block {2}")]
+    Shared(String, String, String),
+    #[error("{0} is missing: `osm-import seam` makes it, once")]
+    NoSeam(PathBuf),
     #[error(transparent)]
     Shops(#[from] dc_world::ShopsError),
     #[error("shops.toml has no market {0:?}")]

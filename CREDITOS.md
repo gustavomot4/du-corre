@@ -4,7 +4,7 @@ Obras de terceiros usadas no Du Corre, com autor e licença. Toda dependência n
 
 ## Dados
 
-- **Mapa:** © colaboradores do OpenStreetMap, sob a [Open Database License](https://www.openstreetmap.org/copyright) (ODbL). Ruas, prédios, árvores e semáforos da cidade gerada por `tools/osm-import`.
+- **Mapa:** © colaboradores do OpenStreetMap, sob a [Open Database License](https://www.openstreetmap.org/copyright) (ODbL). Ruas, prédios, árvores e semáforos da cidade gerada por `tools/osm-import`. Os recortes em `tools/osm-import/areas/*/map.osm.gz` seguem a mesma licença.
 - **Relevo:** Copernicus DEM GLO-30. © DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido no âmbito do Copernicus pela União Europeia e pela ESA; todos os direitos reservados.
 
 O jogo mostra os dois créditos na abertura da cidade. Os textos vêm do `world.toml` do mapa.

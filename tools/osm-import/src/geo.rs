@@ -146,6 +146,9 @@ pub struct Region {
     pub z0: i32,
     pub z1: i32,
     pub gaps: &'static [Region],
+    /// Blocks of the neighbouring areas: the map goes on there, but somebody
+    /// else makes them.
+    pub open: &'static [Region],
 }
 
 impl Region {
@@ -156,7 +159,81 @@ impl Region {
             z0,
             z1,
             gaps: &[],
+            open: &[],
         }
+    }
+
+    /// From rows of blocks: z, the first and the last x. What is missing in the
+    /// box around them is a gap. Nothing without a block.
+    pub fn of_rows(rows: &[[i32; 3]]) -> Option<Self> {
+        if rows.is_empty() || rows.iter().any(|[_, x0, x1]| x0 > x1) {
+            return None;
+        }
+        let (z0, z1) = (
+            rows.iter().map(|r| r[0]).min()?,
+            rows.iter().map(|r| r[0]).max()?,
+        );
+        let (x0, x1) = (
+            rows.iter().map(|r| r[1]).min()?,
+            rows.iter().map(|r| r[2]).max()?,
+        );
+        let there = |x: i32, z: i32| rows.iter().any(|r| r[0] == z && (r[1]..=r[2]).contains(&x));
+        let gaps: Vec<Self> = (z0..=z1)
+            .flat_map(|z| (x0..=x1).map(move |x| (x, z)))
+            .filter(|(x, z)| !there(*x, *z))
+            .map(|(x, z)| Self::one(BlockId { x, z }))
+            .collect();
+        Some(Self {
+            gaps: Vec::leak(gaps),
+            ..Self::new(x0, x1, z0, z1)
+        })
+    }
+
+    /// The same blocks, beside those of the neighbours.
+    pub fn open_to(self, neighbours: Vec<Self>) -> Self {
+        Self {
+            open: Vec::leak(neighbours),
+            ..self
+        }
+    }
+
+    /// Somebody else's block, where the map goes on.
+    pub fn is_open(self, id: BlockId) -> bool {
+        self.open.iter().any(|r| r.has(id))
+    }
+
+    /// Whether a block of one has a side in common with a block of the other.
+    pub fn touches(self, other: Self) -> bool {
+        self.blocks().any(|id| {
+            [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|(x, z)| {
+                other.has(BlockId {
+                    x: id.x + x,
+                    z: id.z + z,
+                })
+            })
+        })
+    }
+
+    /// The sides of its blocks beyond which a neighbour begins.
+    pub fn seams(self) -> Vec<(P2, P2)> {
+        let mut out = Vec::new();
+        for id in self.blocks().filter(|_| !self.open.is_empty()) {
+            let Rect { min, max } = Self::one(id).rect();
+            for ((x, z), side) in [
+                ((0, -1), (min, [max[0], min[1]])),
+                ((0, 1), ([min[0], max[1]], max)),
+                ((-1, 0), (min, [min[0], max[1]])),
+                ((1, 0), ([max[0], min[1]], max)),
+            ] {
+                if self.is_open(BlockId {
+                    x: id.x + x,
+                    z: id.z + z,
+                }) {
+                    out.push(side);
+                }
+            }
+        }
+        out
     }
 
     pub const fn one(id: BlockId) -> Self {
@@ -193,11 +270,8 @@ impl Region {
             .map(|(x, z)| Self::one(BlockId { x, z }))
             .collect();
         Self {
-            x0: self.x0 - 1,
-            x1: self.x1 + 1,
-            z0: self.z0 - 1,
-            z1: self.z1 + 1,
             gaps: Vec::leak(gaps),
+            ..Self::new(self.x0 - 1, self.x1 + 1, self.z0 - 1, self.z1 + 1)
         }
     }
 
@@ -205,14 +279,51 @@ impl Region {
     pub fn holds(self, p: P2, margin: f64) -> bool {
         let side = f64::from(BLOCK_SIZE_M);
         let block = |v: f64| (v / side).floor() as i32;
-        [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)]
-            .into_iter()
-            .all(|(x, z)| {
-                self.has(BlockId {
-                    x: block(p[0] + x * margin),
-                    z: block(p[1] + z * margin),
-                })
-            })
+        let at = |x: f64, z: f64| BlockId {
+            x: block(p[0] + x * margin),
+            z: block(p[1] + z * margin),
+        };
+        self.has(at(0.0, 0.0))
+            && [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)]
+                .into_iter()
+                .map(|(x, z)| at(x, z))
+                .all(|id| self.has(id) || self.is_open(id))
+    }
+
+    /// A point on the border with a neighbour, moved a little to this side of
+    /// it; any other point as it is.
+    pub fn on_this_side(self, p: P2) -> P2 {
+        const HAIR: f64 = 0.02;
+        if self.open.is_empty() {
+            return p;
+        }
+        let block = |p: P2| BlockId::containing(p[0] as f32, p[1] as f32);
+        for by in [[HAIR, 0.0], [-HAIR, 0.0], [0.0, HAIR], [0.0, -HAIR]] {
+            if self.has(block(add(p, by))) && self.is_open(block(sub(p, by))) {
+                return add(p, by);
+            }
+        }
+        p
+    }
+
+    /// Where a line crosses from this side to a neighbour or back, 0..1.
+    pub fn crossing(self, a: P2, b: P2) -> Option<f64> {
+        if self.open.is_empty() {
+            return None;
+        }
+        let block = |p: P2| BlockId::containing(p[0] as f32, p[1] as f32);
+        let (from, to) = (block(a), block(b));
+        let over = self.has(from) && self.is_open(to) || self.is_open(from) && self.has(to);
+        if !over {
+            return None;
+        }
+        let side = f64::from(BLOCK_SIZE_M);
+        let (axis, line) = if from.x != to.x {
+            (0, from.x.max(to.x))
+        } else {
+            (1, from.z.max(to.z))
+        };
+        Some((f64::from(line) * side - a[axis]) / (b[axis] - a[axis]))
     }
 
     /// The smallest box around it.
@@ -327,6 +438,7 @@ impl Buckets {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
@@ -342,6 +454,33 @@ mod tests {
         assert!((yaw_of([-1.0, 0.0]) - core::f32::consts::FRAC_PI_2).abs() < 1e-6);
         // Heading north, the right-hand side is east.
         assert_eq!(right([0.0, -1.0]), [1.0, 0.0]);
+    }
+
+    #[test]
+    fn a_region_of_rows_is_open_only_towards_its_neighbours() {
+        let id = |x: i32, z: i32| BlockId { x, z };
+        assert_eq!(Region::of_rows(&[]), None);
+        assert_eq!(Region::of_rows(&[[0, 2, 1]]), None);
+        // Two rows, the second with a hole.
+        let own = Region::of_rows(&[[0, 0, 2], [1, 0, 0], [1, 2, 2]]).unwrap();
+        assert_eq!(own.blocks().count(), 5);
+        assert!(own.has(id(2, 1)) && !own.has(id(1, 1)));
+        let south = Region::new(0, 2, 2, 2);
+        assert!(own.touches(south) && !own.touches(Region::new(5, 5, 0, 0)));
+        assert!(own.seams().is_empty());
+        let own = own.open_to(vec![south]);
+        assert_eq!(own.seams().len(), 2);
+        // Four metres from the border: the end of the map or not.
+        let near = [128.0, 508.0];
+        assert!(own.holds(near, 10.0));
+        assert!(!own.holds([128.0, 4.0], 10.0));
+        // The other side is somebody else's, however near.
+        assert!(!own.holds([128.0, 516.0], 0.0));
+        assert_eq!(own.crossing([10.0, 511.0], [10.0, 513.0]), Some(0.5));
+        assert_eq!(own.crossing([10.0, 505.0], [10.0, 507.0]), None);
+        let at = own.on_this_side([10.0, 512.0]);
+        assert!(at[1] < 512.0 && at[1] > 511.9);
+        assert_eq!(own.on_this_side(near), near);
     }
 
     #[test]

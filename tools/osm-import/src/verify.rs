@@ -2,11 +2,11 @@
 //! street graph. Knows nothing about how they were made.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use dc_world::{
-    BLOCK_SIZE_M, Block, BlockId, Company, LifeMap, Manifest, PlaceMap, Prop, PropKind, Street,
-    StreetGraph, Surface, WalkMap,
+    BLOCK_SIZE_M, Block, BlockId, City, Company, LifeMap, Manifest, PlaceMap, Prop, PropKind,
+    Street, StreetGraph, Surface, WalkMap,
 };
 use dc_world::{Phase, Signal};
 use rayon::prelude::*;
@@ -16,6 +16,15 @@ use crate::geo::{P2, dist, dot, draw, lerp, sub, unit};
 use crate::ground::KERB_M;
 
 const CELL_M: f64 = 4.0;
+/// Drives to check in the first area: the street, from where, towards where and
+/// for how long at least.
+const PAULISTA: [(&str, P2, P2, f64); 5] = [
+    ("Avenida Paulista", [-560.0, -470.0], [0.72, 0.69], 2300.0),
+    ("Avenida Paulista", [1150.0, 1070.0], [-0.72, -0.69], 2300.0),
+    ("Rua Augusta", [-300.0, -330.0], [0.6, -0.8], 700.0),
+    ("Rua Augusta", [-900.0, 200.0], [0.6, -0.8], 700.0),
+    ("Rua Haddock Lobo", [-700.0, -230.0], [-0.7, 0.7], 300.0),
+];
 /// The map ends behind its hoardings, this wide with their cones.
 const EDGE_M: f64 = 3.5;
 
@@ -537,7 +546,10 @@ fn props(blocks: &[Block], probe: &Probe, report: &mut Report) {
                 PropKind::StreetLight
                 | PropKind::Lantern
                 | PropKind::AvenueLight
-                | PropKind::Pole => c.turned += usize::from(!road(ahead, y)),
+                | PropKind::Pole => {
+                    // On a border the road may be in the next area.
+                    c.turned += usize::from(!road(ahead, y) && probe.within(ahead, 0.0))
+                }
                 _ => {}
             }
             if probe.against_wall(p, y) {
@@ -724,6 +736,156 @@ fn lights(blocks: &[Block], report: &mut Report) {
     );
 }
 
+/// Drives and walks over the borders between the areas, as the game will with
+/// all of them open.
+pub fn between(folders: &[PathBuf]) -> Result<()> {
+    const NEAR_M: f64 = 40.0;
+    let Some(first) = folders.first().filter(|_| folders.len() > 1) else {
+        return Ok(());
+    };
+    println!("== borders");
+    let mut whose: HashMap<BlockId, usize> = HashMap::new();
+    for (n, folder) in folders.iter().enumerate() {
+        whose.extend(crate::manifest(folder)?.block_ids().map(|id| (id, n)));
+    }
+    let around = |id: BlockId| {
+        (-1..=1).flat_map(move |x| {
+            (-1..=1).map(move |z| BlockId {
+                x: id.x + x,
+                z: id.z + z,
+            })
+        })
+    };
+    let mut blocks = Vec::new();
+    for (n, folder) in folders.iter().enumerate() {
+        let by_a_border = |id: &BlockId| {
+            whose[id] == n && around(*id).any(|b| whose.get(&b).is_some_and(|m| *m != n))
+        };
+        let mut ids: Vec<BlockId> = whose.keys().copied().filter(by_a_border).collect();
+        ids.sort_unstable();
+        blocks.extend(crate::load(folder, "blocks", &ids)?);
+    }
+    let mut report = Report { failed: 0 };
+    let probes: HashMap<BlockId, Probe> = blocks
+        .par_iter()
+        .map(|b| (b.id, Probe::new(std::slice::from_ref(b))))
+        .collect();
+    let (tested, bad, gap) = borders(&blocks, &probes);
+    report.check(
+        bad == 0,
+        &format!(
+            "{tested} points on the borders: {bad} mismatched, largest step {:.1} mm",
+            gap * 1000.0
+        ),
+    );
+    let probe = Probe::new(&blocks);
+    let near = |p: P2| {
+        let owner = |x: f64, z: f64| {
+            let id = BlockId::containing((p[0] + x) as f32, (p[1] + z) as f32);
+            whose.get(&id)
+        };
+        let here = owner(0.0, 0.0);
+        let m = NEAR_M;
+        [(m, 0.0), (-m, 0.0), (0.0, m), (0.0, -m)]
+            .iter()
+            .any(|(x, z)| owner(*x, *z).is_some_and(|o| Some(o) != here))
+    };
+    let city = City::open(first).map_err(ImportError::City)?;
+    let graph = city.streets().map_err(ImportError::City)?;
+    let (mut crossed, mut trouble) = (0, 0);
+    for street in &graph.streets {
+        let points = samples(&probe, std::slice::from_ref(&street.points), 0.0);
+        let owners = street
+            .points
+            .iter()
+            .filter_map(|p| whose.get(&BlockId::containing(p[0], p[2])));
+        crossed += usize::from(owners.collect::<BTreeSet<_>>().len() > 1);
+        for w in points.windows(2) {
+            let [(a, ya), (b, yb)] = [w[0], w[1]];
+            if !near(a) {
+                continue;
+            }
+            let (Some(from), Some(to)) = (probe.floor(a, ya), probe.floor(b, yb)) else {
+                trouble += 1;
+                println!(
+                    "     no ground at ({:.0}, {:.0}) {}",
+                    a[0], a[1], street.name
+                );
+                continue;
+            };
+            let shut = probe.wall_between(a, b, to.0)
+                || probe.kerb_between((a, from.0), (b, to.0))
+                || (from.0 - ya).abs().max((to.0 - yb).abs()) > 0.25;
+            if shut {
+                trouble += 1;
+                println!("     shut at ({:.0}, {:.0}) {}", a[0], a[1], street.name);
+            }
+        }
+    }
+    report.check(
+        crossed > 0 && trouble == 0,
+        &format!("{crossed} streets go on over the borders, {trouble} m of them do not"),
+    );
+    // Whoever is cut at a border and finds nobody on the other side.
+    let mut ends: BTreeMap<u32, (usize, [f32; 3], &str)> = BTreeMap::new();
+    for s in &graph.streets {
+        for (node, p) in [
+            (s.start_node, s.points.first()),
+            (s.end_node, s.points.last()),
+        ] {
+            let end = ends.entry(node).or_insert((0, [0.0; 3], &s.name));
+            *end = (end.0 + 1, p.copied().unwrap_or_default(), &s.name);
+        }
+    }
+    let size = f64::from(BLOCK_SIZE_M);
+    let lost: Vec<_> = ends
+        .values()
+        .filter(|(count, p, _)| {
+            let p = [f64::from(p[0]), f64::from(p[2])];
+            let on_line = p
+                .iter()
+                .any(|v| (v - (v / size).round() * size).abs() < 0.01);
+            *count == 1 && on_line && near(p) && {
+                let owner = |x: f64, z: f64| {
+                    let id = BlockId::containing((p[0] + x) as f32, (p[1] + z) as f32);
+                    whose.get(&id)
+                };
+                let sides = [
+                    owner(1.0, 0.0),
+                    owner(-1.0, 0.0),
+                    owner(0.0, 1.0),
+                    owner(0.0, -1.0),
+                ];
+                sides[0] != sides[1] && sides[0].is_some() && sides[1].is_some()
+                    || sides[2] != sides[3] && sides[2].is_some() && sides[3].is_some()
+            }
+        })
+        .collect();
+    for (_, p, name) in &lost {
+        println!(
+            "     ends on the border at ({:.1}, {:.1}): {name}",
+            p[0], p[2]
+        );
+    }
+    report.check(
+        lost.is_empty(),
+        &format!("{} streets end on a border", lost.len()),
+    );
+    let walks = city.walks().map_err(ImportError::City)?;
+    let over = walks.walks.iter().filter(|w| {
+        let owners = w
+            .points
+            .iter()
+            .filter_map(|p| whose.get(&BlockId::containing(p[0], p[2])));
+        owners.collect::<BTreeSet<_>>().len() > 1
+    });
+    println!("     {} walks go on over the borders", over.count());
+    match report.failed {
+        0 => Ok(()),
+        n => Err(ImportError::Failed(n)),
+    }
+}
+
 pub fn run(out: &Path) -> Result<()> {
     let manifest: Manifest = crate::manifest(out)?;
     let ids: Vec<BlockId> = manifest.block_ids().collect();
@@ -831,14 +993,12 @@ pub fn run(out: &Path) -> Result<()> {
         ),
     );
 
-    let routes: [(&str, P2, P2, f64); 5] = [
-        ("Avenida Paulista", [-560.0, -470.0], [0.72, 0.69], 2300.0),
-        ("Avenida Paulista", [1150.0, 1070.0], [-0.72, -0.69], 2300.0),
-        ("Rua Augusta", [-300.0, -330.0], [0.6, -0.8], 700.0),
-        ("Rua Augusta", [-900.0, 200.0], [0.6, -0.8], 700.0),
-        ("Rua Haddock Lobo", [-700.0, -230.0], [-0.7, 0.7], 300.0),
-    ];
-    for (name, from, toward, least) in routes {
+    let routes: &[(&str, P2, P2, f64)] = if manifest.name == "Paulista" {
+        &PAULISTA
+    } else {
+        &[]
+    };
+    for (name, from, toward, least) in routes.iter().copied() {
         let legs = chain(&graph, name, from, toward);
         let r = ride(&probe, &legs, 0.0);
         let lanes = [ride(&probe, &legs, -2.5), ride(&probe, &legs, 2.5)];

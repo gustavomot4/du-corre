@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use dc_world::{Right, RightOfWay, Spawn, Street, StreetGraph};
 
+use crate::area::wish;
 use crate::avenue;
 use crate::decks::Decks;
 use crate::error::{ImportError, Result};
@@ -139,38 +140,38 @@ pub fn streets(
 }
 
 /// Where to put a car on a street: nearest to `near`, heading like `toward`.
-struct Wish {
-    label: &'static str,
-    street: &'static str,
-    near: P2,
-    toward: P2,
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wish {
+    pub name: String,
+    pub street: String,
+    pub near: P2,
+    pub toward: P2,
 }
 
-const WISHES: [Wish; 3] = [
-    // Two blocks in from Consolação, towards Paraíso.
-    Wish {
-        label: "Av. Paulista",
-        street: "Avenida Paulista",
-        near: [-560.0, -470.0],
-        toward: [0.72, 0.69],
-    },
-    // Just past the avenue, downhill to the centre.
-    Wish {
-        label: "Rua Augusta",
-        street: "Rua Augusta",
-        near: [-300.0, -330.0],
-        toward: [0.6, -0.8],
-    },
-    Wish {
-        label: "Rua Haddock Lobo",
-        street: "Rua Haddock Lobo",
-        near: [-700.0, -230.0],
-        toward: [-0.7, 0.7],
-    },
-];
+/// The starting points of Paulista.
+pub fn first_spawns() -> Vec<Wish> {
+    vec![
+        // Two blocks in from Consolação, towards Paraíso.
+        wish(
+            "Av. Paulista",
+            "Avenida Paulista",
+            [-560.0, -470.0],
+            [0.72, 0.69],
+        ),
+        // Just past the avenue, downhill to the centre.
+        wish("Rua Augusta", "Rua Augusta", [-300.0, -330.0], [0.6, -0.8]),
+        wish(
+            "Rua Haddock Lobo",
+            "Rua Haddock Lobo",
+            [-700.0, -230.0],
+            [-0.7, 0.7],
+        ),
+    ]
+}
 
-pub fn spawns(net: &Network, terrain: &Terrain) -> Result<Vec<Spawn>> {
-    WISHES
+pub fn spawns(wishes: &[Wish], net: &Network, terrain: &Terrain) -> Result<Vec<Spawn>> {
+    wishes
         .iter()
         .map(|w| {
             let mut best: Option<(f64, P2, P2)> = None;
@@ -203,9 +204,9 @@ pub fn spawns(net: &Network, terrain: &Terrain) -> Result<Vec<Spawn>> {
                     best = Some((score, at, heading));
                 }
             }
-            let (_, p, heading) = best.ok_or(ImportError::MissingStreet(w.street))?;
+            let (_, p, heading) = best.ok_or(ImportError::MissingStreet(w.street.clone()))?;
             Ok(Spawn {
-                name: w.label.to_owned(),
+                name: w.name.clone(),
                 position: [p[0] as f32, terrain.height(p) as f32, p[1] as f32],
                 yaw: yaw_of(heading),
             })

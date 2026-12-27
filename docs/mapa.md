@@ -240,21 +240,49 @@ Cada peça foi conferida em fotos de 2015 a 2025 da Wikimedia Commons, só para 
 
 ## Para quem abre uma área nova
 
-Anotado em 27/12/2026 por quem fez a Paulista, para a obra do Ibirapuera e das outras áreas.
+A cidade é feita de áreas (D-142). Cada uma é gerada e guardada sozinha, e o jogo carrega os blocos em volta do carro sem saber de qual delas vieram. Ruas, trânsito, polícia, placas e mapa grande são juntados na abertura ([city.rs](../game/crates/dc-world/src/city.rs)).
+
+**O que é de cada área**
+
+| Arquivo | O que tem | Quem mexe |
+|---|---|---|
+| `tools/osm-import/areas/<área>/area.toml` | nome, blocos, pontos de partida, `gone` (caminhos do OpenStreetMap a ignorar) e `ready` | a sessão da área |
+| `tools/osm-import/areas/<área>/map.osm.gz` | o pedaço do OpenStreetMap, com 700 m em volta | a sessão da área |
+| `tools/osm-import/src/landmarks/<área>.rs` | monumentos e prédios famosos dela. O `landmarks.rs` só ganha a chamada | a sessão da área |
+| `tools/osm-import/areas/seams/<a>-<b>.txt` | alturas da divisa entre duas áreas | quem abre a segunda, uma vez |
+| `generated/world/<área>/` | o resultado, fora do Git | ninguém: sai do `build` |
+
+O resto do gerador é de todos. Mudança ali vale para a cidade inteira, então vai em commit pequeno, com o `verify` de todas as áreas em dia. Listas e enums compartilhados (`Surface`, `PropKind`, `HEIGHTS`) só crescem no fim.
+
+**Passo a passo**
+
+1. Escreva o `area.toml` com `ready = false`. Uma linha de `rows` é `[z, primeiro x, último x]`, em blocos de 256 m. Um bloco só pode ser de uma área. **Ponha a divisa longe de viaduto, túnel e trevo**, pelo menos 40 m, e nunca ao longo de uma avenida. Se for preciso, dê um bloco a mais para um dos lados.
+2. Baixe o OpenStreetMap da área com folga e rode `python3 tools/osm-import/areas/extract.py <área> arquivo.osm`. O arquivo recortado entra no Git: o computador do dono não tem outro jeito de recebê-lo.
+3. `osm-import seam --area <vizinha pronta> --with <área>` para cada vizinha pronta. A vizinha manda na altura, e a área nova se ajeita em uns 110 m.
+4. `osm-import build --area <área>` até ficar bom. A área já nasce aberta para as vizinhas prontas, e elas seguem fechadas para ela.
+5. Mude para `ready = true`, rode `osm-import build` e `osm-import verify`. **Só publique com o `verify` em 0.** O atalho do Windows deixa de fora a área que não passar e abre as outras.
+
+A área fica no lugar e no tamanho reais, sem encolher. Na divisa, os dois lados usam o mesmo extrato, então a rua é a mesma. Não gere o arquivo da divisa de novo sem refazer as duas áreas.
+
+**De onde baixar.** A cópia oficial do OpenStreetMap na AWS (`planet-261221.osm.pbf`) pode ser lida por pedaços, sem baixar os 96 GB: primeiro se acha o bloco do arquivo, depois os nós, os caminhos e as relações. A lista de ids vem da Overture. **A Overture junta prédios repetidos e some com alguns ids:** cinco contornos famosos da Paulista faltaram e foram buscados pelo número. Confira os ids de `landmarks.rs` antes de gerar. O relevo é o mesmo GeoTIFF para todas.
+
+**Bom saber**
+
+- O formato dos blocos está em [block.rs](../game/crates/dc-world/src/block.rs) (versão 9). Tipo novo de objeto muda o que o jogo antigo consegue abrir. A faixa de ônibus é o bit 1 do byte de mão única em `streets.bin`.
+- [tidy.rs](../tools/osm-import/src/tidy.rs) abre as paredes que atravessam a pista e tira o que ficou encostado em parede ou guia.
+- Prédio famoso sem altura no mapa entra em `HEIGHTS`, em [buildings.rs](../tools/osm-import/src/buildings.rs). Altura com dois valores (`70;3.006`) usa o primeiro.
+- Túnel some do mapa, por enquanto.
+- As contas do jogo perdem precisão longe da origem. A 16 km, em Interlagos, um passo é de uns 2 mm, e a vista de dentro do carro pode tremer. Quem abrir essa área confere primeiro e, se tremer, a origem acompanha o carro.
+- Tela dividida: `DcWorld` carrega em volta de vários carros ao mesmo tempo (`follow` e `follow_too`), mesmo longe um do outro. Os circuitos de teste ainda não usam a cidade.
+
+**Divisas de hoje**
+
+| Área | Blocos | Vizinha e divisa |
+|---|---|---|
+| `paulista` | x de −6 a 9, z de −11 a 5, com os vazios de [plan.rs](../tools/osm-import/src/plan.rs), e mais o bloco (5, 6), dos viadutos do Paraíso | |
+| `ibirapuera` | z de 6 a 16, x de −6 a 4 no norte e de −3 a 1 no sul | `paulista`, em z = 1536 m e x = 1280 m |
 
 A Marginal Pinheiros, a Faria Lima e a Berrini têm notas próprias, com as divisas, as medidas e as fontes: [marginal-pinheiros.md](marginal-pinheiros.md).
-
-**De onde vem o mapa.** O `osm-import` lê um ou mais arquivos `.osm` separados por vírgula (`--osm a.osm,b.osm`) e um GeoTIFF do Copernicus. As caixas de cada área estão em [plan.rs](../tools/osm-import/src/plan.rs) e [geo.rs](../tools/osm-import/src/geo.rs). A cópia oficial do OpenStreetMap na AWS (`planet-261221.osm.pbf`) pode ser lida por pedaços, sem baixar os 96 GB: primeiro se acha o bloco do arquivo, depois os nós, os caminhos e as relações. A lista de ids vem da Overture. **A Overture junta prédios repetidos e some com alguns ids:** cinco contornos famosos da Paulista faltaram e foram buscados pelo número. Confira os ids de `landmarks.rs` antes de gerar.
-
-**O arquivo do mapa.** O formato dos blocos está em [block.rs](../game/crates/dc-world/src/block.rs) (versão 8). Tipo novo de objeto muda o que o jogo antigo consegue abrir. A faixa de ônibus é o bit 1 do byte de mão única em `streets.bin`.
-
-**A conferência do atalho do Windows.** O [iniciador](../tools/launcher/README.md) gera o mapa com `paulista.osm`, `centro.osm` e o relevo que estão no computador do dono, e roda `osm-import verify`. Se o `verify` falhar, ele só aceita um mapa idêntico ao instalado. Então:
-
-- `verify` precisa sair com 0 antes de publicar. [tidy.rs](../tools/osm-import/src/tidy.rs) abre as paredes que atravessam a pista e tira o que ficou encostado em parede ou guia.
-- Uma área nova pede dados que o computador dele não tem. O iniciador precisa saber buscar ou receber esses arquivos, senão o atalho para na versão antiga.
-- Prédio famoso sem altura no mapa entra em `HEIGHTS`, em [buildings.rs](../tools/osm-import/src/buildings.rs). Altura com dois valores (`70;3.006`) usa o primeiro.
-
-**Ibirapuera, o que já foi levantado.** O parque fica entre z = 2090 e z = 3740 m, a uns 500 m da borda de hoje. A primeira caixa pensada foi x de -1900 a 1300 e z de 1400 a 4300. O gerador ainda não faz lago nem marquise. Faltam Obelisco, Monumento às Bandeiras, marquise, pavilhões, lago e as avenidas em volta.
 
 ## Nomes
 

@@ -100,7 +100,11 @@ pub fn build(
 ) -> WalkMap {
     let site = Site::new(scene);
     let clutter = Clutter::new(props, life);
-    let ok = |p: P2| clutter.clear(p) && site.walkable(p, BODY_M);
+    let region = scene.region;
+    let ok = |p: P2| clutter.clear(p) && site.walkable(region.on_this_side(p), BODY_M);
+    // A line that goes on in the next area is cut on the border itself, where
+    // the other half begins.
+    let cut = |a: P2, b: P2| region.crossing(a, b);
     let mut walks: Vec<Walk> = LANES_M
         .par_iter()
         .flat_map(|kerb| {
@@ -110,7 +114,7 @@ pub fn build(
                 .collect();
             rings
                 .into_par_iter()
-                .flat_map_iter(|ring| clear_runs(&ring, &ok))
+                .flat_map_iter(|ring| clear_runs(&ring, &ok, &cut))
                 .map(|line| Walk {
                     points: settle(&line, scene.terrain),
                     kerb_m: *kerb as f32,
@@ -118,7 +122,7 @@ pub fn build(
                 .collect::<Vec<_>>()
         })
         .collect();
-    let stroll = |p: P2| clutter.clear(p) && site.strollable(p, BODY_M);
+    let stroll = |p: P2| clutter.clear(p) && site.strollable(region.on_this_side(p), BODY_M);
     walks.extend(
         woods::strolls(scene.woods, &stroll)
             .iter()
@@ -137,12 +141,20 @@ pub fn build(
 
 /// The parts of a closed ring where every step passes `ok`. A ring that is
 /// clear all around comes back closed.
-fn clear_runs(ring: &[P2], ok: &impl Fn(P2) -> bool) -> Vec<Vec<P2>> {
+fn clear_runs(
+    ring: &[P2],
+    ok: &impl Fn(P2) -> bool,
+    cut: &impl Fn(P2, P2) -> Option<f64>,
+) -> Vec<Vec<P2>> {
     let mut steps: Vec<P2> = Vec::new();
     for i in 0..ring.len() {
         let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
         let n = (dist(a, b) / STEP_M).ceil().max(1.0);
-        steps.extend((0..n as usize).map(|k| lerp(a, b, k as f64 / n)));
+        for k in 0..n as usize {
+            let [p, q] = [k, k + 1].map(|k| lerp(a, b, k as f64 / n));
+            steps.push(p);
+            steps.extend(cut(p, q).map(|t| lerp(p, q, t)));
+        }
     }
     let clear: Vec<bool> = steps.iter().map(|p| ok(*p)).collect();
     let Some(gap) = clear.iter().position(|c| !c) else {
@@ -257,17 +269,19 @@ mod tests {
     #[test]
     fn walks_stop_at_obstacles_and_close_around_free_blocks() {
         let ring = [[0.0, 0.0], [60.0, 0.0], [60.0, 40.0], [0.0, 40.0]];
-        let whole = clear_runs(&ring, &|_| true);
+        let whole = clear_runs(&ring, &|_| true, &|_, _| None);
         assert_eq!(whole.len(), 1);
         assert_eq!(whole[0].first(), whole[0].last());
         assert!((length(&whole[0]) - 200.0).abs() < 1e-6);
         // Two gaps leave two pieces; the one through the corner is not cut
         // where the ring starts.
-        let cut = clear_runs(&ring, &|p| {
-            dist(p, [30.0, 0.0]) > 2.0 && dist(p, [30.0, 40.0]) > 2.0
-        });
+        let cut = clear_runs(
+            &ring,
+            &|p| dist(p, [30.0, 0.0]) > 2.0 && dist(p, [30.0, 40.0]) > 2.0,
+            &|_, _| None,
+        );
         assert_eq!(cut.len(), 2);
         assert!(cut.iter().all(|run| length(run) > 90.0));
-        assert!(clear_runs(&ring, &|p| p[0] < 5.0 && p[1] < 5.0).is_empty());
+        assert!(clear_runs(&ring, &|p| p[0] < 5.0 && p[1] < 5.0, &|_, _| None).is_empty());
     }
 }

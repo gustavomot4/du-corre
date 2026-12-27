@@ -1,6 +1,6 @@
 # Importador do mapa (`osm-import`)
 
-Transforma o OpenStreetMap e o relevo do Copernicus nos blocos de mapa do jogo, nas ruas para o trânsito (`streets.bin`), nos caminhos de pedestre (`walks.bin`) e em quem fica na rua (`life.bin`). Hoje cobre a Avenida Paulista e o entorno: 143 blocos de 256 m (x de −6 a 6, z de −5 a 5), com origem perto do MASP. O formato de saída é o de [`dc-world`](../../game/crates/dc-world/src/block.rs).
+Transforma o OpenStreetMap e o relevo do Copernicus nos blocos de mapa do jogo, nas ruas para o trânsito (`streets.bin`), nos caminhos de pedestre (`walks.bin`) e em quem fica na rua (`life.bin`). A cidade é feita de áreas, cada uma na sua pasta: a Paulista com o centro, que veio primeiro, e as de [areas/](areas). Todas usam a mesma grade de blocos de 256 m, com origem perto do MASP. O [mapa.md](../../docs/mapa.md#para-quem-abre-uma-área-nova) explica como abrir uma. O formato de saída é o de [`dc-world`](../../game/crates/dc-world/src/block.rs).
 
 ## Comandos
 
@@ -8,21 +8,24 @@ Na raiz do repositório. No Windows, use o PowerShell: o `link.exe` do Git Bash 
 
 ```sh
 cargo build --release --manifest-path tools/osm-import/Cargo.toml
-tools/osm-import/target/release/osm-import build            # escreve generated/world/paulista (uns 25 s)
+tools/osm-import/target/release/osm-import areas            # lista as áreas, os blocos e as vizinhas
+tools/osm-import/target/release/osm-import build            # escreve todas as áreas prontas em generated/world (uns 3 min)
+tools/osm-import/target/release/osm-import build --area ibirapuera   # só uma
 tools/osm-import/target/release/osm-import build --check    # refaz na memória e compara byte a byte com o disco
 tools/osm-import/target/release/osm-import verify           # relê a saída como o jogo faria e procura defeitos
 tools/osm-import/target/release/osm-import preview --at 0,0 --size 400 --png generated/world/preview/masp.png
 ```
 
-- `build` aceita `--osm ARQUIVO`, `--dem ARQUIVO` e `--out PASTA`. O programa usa metade dos núcleos, no máximo seis.
+- `build` aceita `--dem ARQUIVO`, `--world PASTA` e `--without ÁREA,ÁREA`, que faz como se elas não estivessem prontas. `--osm ARQUIVO,ARQUIVO` troca os extratos da Paulista. Com `--blocks X0,X1,Z0,Z1 --out PASTA` sai só um pedaço, fechado em volta, para olhar algo depressa. No fim escreve `generated/world/city.toml`, a lista de áreas que o jogo abre. O programa usa metade dos núcleos, no máximo seis.
 - `preview` desenha na CPU, sem janela nem GPU. `--kind top` mostra a planta, `height` mostra as alturas com curvas de nível e `eye` a vista de uma pessoa (`--yaw`, `--pitch`, `--up`). `--far` usa os blocos distantes.
-- `verify` sai com erro quando encontra buraco no chão, borda que não casa entre blocos, parede na pista, objeto fora do lugar ou orçamento estourado. Também percorre todas as ruas e lista ondulações, rampas e viadutos baixos. Essas listas informam, não reprovam.
+- `seam --area A --with B` escreve em `areas/seams/` as alturas da divisa entre duas áreas. Só se faz uma vez.
+- `verify` confere cada área de `city.toml` e depois as divisas entre elas: chão no mesmo nível, ruas que continuam e nada fechado no meio. Com `--out PASTA` confere uma só. Ele sai com erro quando encontra buraco no chão, borda que não casa entre blocos, parede na pista, objeto fora do lugar ou orçamento estourado. Também percorre todas as ruas e lista ondulações, rampas e viadutos baixos. Essas listas informam, não reprovam.
 
 Testes e estilo, dentro de `tools/osm-import/`: `cargo test`, `cargo fmt --check` e `cargo clippy --all-targets -- -D warnings`. Os testes montam um bairro inventado de quatro blocos e não precisam dos dados reais.
 
 ## Entrada
 
-Dois arquivos em `generated/world/raw/`, fora do Git. Eles são grandes: baixe uma vez e guarde. O mapa muda todo dia, então um extrato novo gera uma saída diferente. A saída atual vem do extrato de 22/12/2026, 02:44 UTC.
+As áreas de `areas/` trazem o próprio pedaço do OpenStreetMap, `map.osm.gz`, recortado por [extract.py](areas/extract.py). A Paulista usa `paulista.osm` e `centro.osm`. Eles e o relevo, que serve a todas, ficam em `generated/world/raw/`, fora do Git. Eles são grandes: baixe uma vez e guarde. O mapa muda todo dia, então um extrato novo gera uma saída diferente. A saída atual vem do extrato de 22/12/2026, 02:44 UTC.
 
 ```sh
 mkdir -p generated/world/raw
@@ -55,7 +58,7 @@ A consulta acima foi reconstruída a partir do conteúdo do extrato em uso e ain
 | `blocks/<x>_<z>.dcb` | bloco completo: malhas, colisores e objetos |
 | `far/<x>_<z>.dcb` | bloco distante: chão e prédios simplificados, sem colisor, com os postes e semáforos do completo |
 
-Os blocos são comprimidos: posições em passos de 1/1024 m, UV em 1/4096 e normais em 1/16384, cada coordenada guardada como a diferença para a anterior e o resultado em zlib. O mapa de hoje caiu de 892 para 144 MB assim (D-141). `Block::snap` leva um bloco da memória para as posições que o arquivo vai ter, e o `tidy` confere depois disso.
+Os blocos são comprimidos: posições em passos de 1/1024 m, UV em 1/4096 e normais em 1/16384, cada coordenada guardada como a diferença para a anterior e o resultado em zlib. O mapa de hoje caiu de 892 para 144 MB assim (D-142). `Block::snap` leva um bloco da memória para as posições que o arquivo vai ter, e o `tidy` confere depois disso.
 
 Eixos do Godot: X para leste, Y para cima, Z para sul, em metros. As posições de um bloco contam a partir do canto dele.
 

@@ -1,0 +1,21 @@
+name = "Ibirapuera"
+ready = true
+rows = [
+    [6, -6, 4],
+    [7, -6, 4],
+    [8, -5, 3],
+    [9, -5, 2],
+    [10, -5, 1],
+    [11, -5, 1],
+    [12, -5, 2],
+    [13, -5, 2],
+    [14, -5, 2],
+    [15, -4, 2],
+    [16, -3, 1],
+]
+
+[[spawn]]
+name = "Av. República do Líbano"
+street = "Avenida República do Líbano"
+near = [-780.0, 2700.0]
+toward = [0.0, 1.0]

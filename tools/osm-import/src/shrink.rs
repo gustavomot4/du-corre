@@ -457,6 +457,7 @@ fn thin_out(osm: &mut Osm, plan: &Plan) {
 
 pub fn apply(osm: &mut Osm, plan: &Plan, map: &Rect) -> Shrunk {
     if plan.places.iter().all(|p| p.by == [0.0; 2]) {
+        osm.ways.retain(|way| !plan.gone.contains(&way.id));
         return Shrunk::default();
     }
     thin_out(osm, plan);

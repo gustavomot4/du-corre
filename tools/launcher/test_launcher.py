@@ -1,5 +1,6 @@
 """Testes locais do iniciador. Git e pastas temporárias, sem GitHub nem GPU."""
 
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -105,6 +106,31 @@ class LauncherTest(unittest.TestCase):
             (new / "world.toml").write_text("changed")
             with self.assertRaises(subprocess.CalledProcessError):
                 build.check_world("importer", new, old)
+
+    def test_a_broken_area_stays_out_and_the_first_one_may_not(self):
+        out = self.home / "generated/world"
+        broken, built = {"radial"}, []
+
+        def importer(program, *args, **_):
+            if program == "cargo":
+                return
+            if args[0] == "build":
+                out_of_it = args[args.index("--without") + 1].split(",") if "--without" in args else []
+                areas = [a for a in ("paulista", "ibirapuera", "radial") if a not in out_of_it]
+                built.append(areas)
+                for area in areas:
+                    (out / area).mkdir(parents=True, exist_ok=True)
+                (out / "city.toml").write_text(f"areas = {json.dumps(areas)}")
+            elif args[0] == "verify" and any(Path(a).name in broken for a in args[1:]):
+                raise subprocess.CalledProcessError(1, "verify")
+
+        with patch.object(build, "run", side_effect=importer):
+            build.world(self.home, self.home, self.home / "old")
+            self.assertEqual(built, [["paulista", "ibirapuera", "radial"], ["paulista", "ibirapuera"]])
+            self.assertFalse((out / "radial").exists())
+            broken.add("paulista")
+            with self.assertRaises(subprocess.CalledProcessError):
+                build.world(self.home, self.home, self.home / "old")
 
     def test_offline_keeps_pointer(self):
         (self.home / "launcher.json").write_text('{"paths":[]}')

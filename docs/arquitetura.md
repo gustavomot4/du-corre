@@ -173,7 +173,8 @@ Como está na fase 1: o raio de cada roda sai do topo do curso da suspensão; a 
 ## Mundo e carregamento em blocos
 
 - O mapa é dividido em **blocos de 256 × 256 m**, gerados pelo `tools/osm-import` e guardados em `generated/`.
-- **Dois níveis em volta do jogador** (`Ring`): completo, com física, a menos de 260 m; simplificado, só para ver, até 2,6 km. Árvores e postes somem depois de 420 m. Uma folga evita carregar e soltar o mesmo bloco na divisa.
+- **A cidade é feita de áreas** (D-142), uma pasta para cada, e o `city.toml` diz quais. O `City` junta ruas, caminhos, placas, luz e pontos de partida na abertura e sabe em que pasta está cada bloco. O gerador segue o [guia](mapa.md#para-quem-abre-uma-área-nova).
+- **Dois níveis em volta de cada jogador** (`Ring`): completo, com física, a menos de 260 m; simplificado, só para ver, até 2,6 km. Árvores e postes somem depois de 420 m. Uma folga evita carregar e soltar o mesmo bloco na divisa.
 - **Nada trava o quadro.** Ler e montar a malha acontece em threads. A thread principal só entrega o que ficou pronto, dentro de um orçamento por quadro (`budget_ms`, 1,5 ms). O bloco à frente do carro vem primeiro.
 - **Luz dos postes sem luz real:** o gerador do mapa grava onde cada poste clareia (`LampMap`), e os materiais leem isso. Só os poucos postes perto do carro são luzes de verdade.
 - **Semáforos** têm uma fase por cruzamento, gravada pelo gerador. A lente, os motoristas e os pedestres leem a mesma conta.

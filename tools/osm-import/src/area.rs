@@ -1,0 +1,242 @@
+//! The areas the city is made in. Paulista and the centre are in `plan.rs`,
+//! with the shrinking between them; every other one is a folder in `areas/`,
+//! where it says what it is, stays where and as large as it is in the real city
+//! and brings its piece of OpenStreetMap along.
+
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+
+use crate::error::{ImportError, Result};
+use crate::geo::{P2, Region};
+use crate::graph::{self, Wish};
+use crate::plan;
+use crate::shrink::{Place, Plan};
+
+/// The folder of the area that was here first.
+pub const FIRST: &str = "paulista";
+const FILE: &str = "area.toml";
+/// Its piece of OpenStreetMap, packed.
+const MAP: &str = "map.osm.gz";
+/// Around an area everything keeps its real size too, m.
+const AROUND_M: f64 = 2000.0;
+
+/// `area.toml`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Told {
+    name: String,
+    /// Part of the city. Until then it is only built when asked for, and the
+    /// others keep their borders closed to it.
+    ready: bool,
+    /// Rows of blocks: z, and the first and the last x. A row with a hole in it
+    /// comes twice.
+    rows: Vec<[i32; 3]>,
+    /// OpenStreetMap ways that would end in mid air or lead nowhere.
+    #[serde(default)]
+    gone: Vec<i64>,
+    #[serde(default, rename = "spawn")]
+    spawns: Vec<Wish>,
+}
+
+pub struct Area {
+    pub id: String,
+    pub name: String,
+    pub ready: bool,
+    pub region: Region,
+    pub plan: Plan,
+    pub spawns: Vec<Wish>,
+    /// Where its extract is, if it has one in the repository.
+    map: Option<PathBuf>,
+}
+
+impl Area {
+    fn first() -> Self {
+        Self {
+            id: FIRST.to_owned(),
+            name: "Paulista".to_owned(),
+            ready: true,
+            region: plan::REGION,
+            plan: plan::CITY,
+            spawns: graph::first_spawns(),
+            map: None,
+        }
+    }
+
+    fn read(folder: &Path, id: &str) -> Result<Self> {
+        let path = folder.join(id).join(FILE);
+        let text = std::fs::read_to_string(&path).map_err(ImportError::io(&path))?;
+        let bad = |what: String| ImportError::Area {
+            path: path.clone(),
+            what,
+        };
+        let told: Told = toml::from_str(&text).map_err(|e| bad(e.to_string()))?;
+        let region = Region::of_rows(&told.rows)
+            .ok_or_else(|| bad("rows need a block, and the first x before the last".to_owned()))?;
+        // Lives as long as the program, which reads each area once.
+        let whole = Place {
+            from: region.rect().grown(AROUND_M),
+            by: [0.0; 2],
+        };
+        Ok(Self {
+            id: id.to_owned(),
+            name: told.name,
+            ready: told.ready,
+            region,
+            plan: Plan {
+                places: Vec::leak(vec![whole]),
+                streets: &[],
+                gone: Vec::leak(told.gone),
+            },
+            spawns: told.spawns,
+            map: Some(folder.join(id).join(MAP)),
+        })
+    }
+}
+
+/// All of them, the first one first and the others by name.
+pub struct Atlas {
+    pub areas: Vec<Area>,
+    folder: PathBuf,
+}
+
+impl Atlas {
+    pub fn read(folder: &Path) -> Result<Self> {
+        let mut ids: Vec<String> = Vec::new();
+        for entry in std::fs::read_dir(folder).map_err(ImportError::io(folder))? {
+            let entry = entry.map_err(ImportError::io(folder))?;
+            if entry.path().join(FILE).is_file()
+                && let Ok(name) = entry.file_name().into_string()
+            {
+                ids.push(name);
+            }
+        }
+        ids.sort();
+        let mut areas = vec![Area::first()];
+        for id in ids {
+            areas.push(Area::read(folder, &id)?);
+        }
+        let out = Self {
+            areas,
+            folder: folder.to_owned(),
+        };
+        out.check()?;
+        Ok(out)
+    }
+
+    /// No block in two areas, whether they are ready or not.
+    fn check(&self) -> Result<()> {
+        for (n, a) in self.areas.iter().enumerate() {
+            for b in &self.areas[n + 1..] {
+                if let Some(id) = a.region.blocks().find(|id| b.region.has(*id)) {
+                    return Err(ImportError::Shared(
+                        a.id.clone(),
+                        b.id.clone(),
+                        format!("{}, {}", id.x, id.z),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub fn find(&self, id: &str) -> Result<&Area> {
+        let known = || self.areas.iter().map(|a| a.id.as_str()).collect::<Vec<_>>();
+        self.areas
+            .iter()
+            .find(|a| a.id == id)
+            .ok_or_else(|| ImportError::NoArea(id.to_owned(), known().join(", ")))
+    }
+
+    /// As if it was not ready yet.
+    pub fn leave_out(&mut self, id: &str) -> Result<()> {
+        self.find(id)?;
+        for area in self.areas.iter_mut().filter(|a| a.id == id) {
+            area.ready = false;
+        }
+        Ok(())
+    }
+
+    pub fn ready(&self) -> impl Iterator<Item = &Area> {
+        self.areas.iter().filter(|a| a.ready)
+    }
+
+    /// The ready areas that share a border with this one.
+    pub fn neighbours(&self, area: &Area) -> Vec<&Area> {
+        self.ready()
+            .filter(|a| a.id != area.id && a.region.touches(area.region))
+            .collect()
+    }
+
+    /// What is in OpenStreetMap around this area, as text. The neighbours come
+    /// too, always in the same order, so that both sides of a border are made
+    /// from the same streets even if one of them was brought up to date.
+    pub fn maps(&self, area: &Area, beside: &[&Area]) -> Result<Vec<String>> {
+        let mut out = Vec::new();
+        for a in &self.areas {
+            if a.id != area.id && !beside.iter().any(|b| b.id == a.id) {
+                continue;
+            }
+            if let Some(path) = &a.map {
+                out.push(unpacked(path)?);
+            }
+        }
+        Ok(out)
+    }
+
+    /// The heights both sides of a border keep to.
+    pub fn seam(&self, a: &Area, b: &Area) -> PathBuf {
+        let (first, second) = if a.id < b.id { (a, b) } else { (b, a) };
+        let name = format!("{}-{}.txt", first.id, second.id);
+        self.folder.join("seams").join(name)
+    }
+}
+
+/// A file of OpenStreetMap, packed or not.
+pub fn unpacked(path: &Path) -> Result<String> {
+    let bytes = std::fs::read(path).map_err(ImportError::io(path))?;
+    let mut text = String::new();
+    if bytes.starts_with(&[0x1f, 0x8b]) {
+        flate2::read::GzDecoder::new(&bytes[..])
+            .read_to_string(&mut text)
+            .map_err(ImportError::io(path))?;
+    } else {
+        text = String::from_utf8(bytes).map_err(|_| ImportError::Osm("the file is not text"))?;
+    }
+    Ok(text)
+}
+
+/// Where to put a car, for the graph.
+pub fn wish(name: &str, street: &str, near: P2, toward: P2) -> Wish {
+    Wish {
+        name: name.to_owned(),
+        street: street.to_owned(),
+        near,
+        toward,
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+    use crate::seam::Seam;
+
+    /// What is in the repository must be ready to build.
+    #[test]
+    fn the_areas_do_not_overlap_and_their_borders_are_written_down() {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("areas");
+        let atlas = Atlas::read(&folder).unwrap();
+        assert_eq!(atlas.areas[0].id, FIRST);
+        for area in atlas.ready() {
+            assert!(!area.spawns.is_empty(), "{} has no spawn", area.id);
+            for other in atlas.neighbours(area) {
+                let border = area.region.open_to(vec![other.region]);
+                let seam = Seam::read(&atlas.seam(area, other)).unwrap();
+                assert!(seam.covers(border), "{} and {}", area.id, other.id);
+            }
+        }
+        assert!(atlas.find("atlantida").is_err());
+    }
+}

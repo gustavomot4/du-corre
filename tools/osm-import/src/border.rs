@@ -60,7 +60,7 @@ pub struct Around<'a> {
 }
 
 /// Buildings that stand across the edge belong to the map: whoever drives into
-/// them finds a wall.
+/// them finds a wall. Those of a neighbour come with the neighbour.
 pub fn bring_in(
     by_block: &mut BTreeMap<(i32, i32), Vec<usize>>,
     houses: &Buildings,
@@ -68,17 +68,19 @@ pub fn bring_in(
 ) {
     let mut moved: Vec<((i32, i32), usize)> = Vec::new();
     for (home, bodies) in by_block.iter_mut() {
-        if region.has(BlockId {
+        let home = BlockId {
             x: home.0,
             z: home.1,
-        }) {
+        };
+        if region.has(home) || region.is_open(home) {
             continue;
         }
         bodies.retain(|i| {
             let corners = houses.bodies[*i].rings.iter().flatten();
             let inner = corners
                 .map(|p| BlockId::containing(p[0] as f32, p[1] as f32))
-                .find(|id| region.has(*id));
+                .find(|id| region.has(*id) || region.is_open(*id))
+                .filter(|id| region.has(*id));
             if let Some(id) = inner {
                 moved.push(((id.x, id.z), *i));
             }
@@ -114,7 +116,7 @@ impl Border {
             };
             let mut mine = Vec::new();
             for side in sides(id, &rect) {
-                if around.region.has(side.beyond) {
+                if around.region.has(side.beyond) || around.region.is_open(side.beyond) {
                     continue;
                 }
                 let length = dist(side.a, side.b);
@@ -145,7 +147,12 @@ impl Border {
                         let mut cones = Vec::new();
                         if seen[k] == What::Street {
                             cones = cones_before(from, to, side.inward, luck);
-                            cones.retain(|p| judge(*p) == What::Street);
+                            // Each with the whole foot on the carriageway.
+                            cones.retain(|p| {
+                                [[0.0, 0.0], [0.3, 0.0], [-0.3, 0.0], [0.0, 0.3], [0.0, -0.3]]
+                                    .iter()
+                                    .all(|by| judge(add(*p, *by)) == What::Street)
+                            });
                         }
                         mine.push(Stretch {
                             from,
