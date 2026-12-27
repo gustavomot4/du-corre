@@ -2,7 +2,11 @@
 
 > Atualize ao fim de cada sessão. O próximo agente começa por aqui.
 
-## Estado atual (2026-12-25)
+## Estado atual (2026-12-27)
+
+- **Codex · Vitrine e instalação local.** Retomei a entrega de Claude a partir de `a0719cf`, incluindo a garagem e o estúdio pendentes. Revisão independente em leitura e integração pelo coordenador. O catálogo descreve os métodos reais do estúdio. O teste de postes usa `GameSettings.use` de `game/godot/shared/settings/game_settings.gd` (mesma revisão, GPL-3.0-or-later), como o teste de cidade. Com danos desligados no perfil pessoal ele falhava. Os 20 testes Godot passaram após repetir o de postes e conferir que o arquivo do jogador não mudou. Drive, câmera e HUD avisaram sobre objetos restantes ao sair.
+  - **Windows x64 local.** Godot 4.8 estável (MIT), modelo oficial de exportação conferido por SHA-512 e ponte release ao lado do executável. A cópia de exportação adapta `dc.gdextension` para a DLL local. Em `%LOCALAPPDATA%/Du Corre`, manter `runtime/bin` dois níveis abaixo da raiz para os caminhos físicos de `cars/models.gd`, fontes, logo, mapa, materiais e gravações. Atalho na Área de Trabalho. Sem distribuição. Uma nova versão exige nova exportação.
+  - **Prova visual.** Uma troca direta de cena no roteiro de revisão terminou em falha nativa. Com a transição do jogo por `Trip.to_garage` e espera pelo carregamento, duas passagens completas terminaram com código zero e fila vazia. Capturas locais em `generated/fotos/vitrine/`. Próximo passo é o dono jogar e avaliar a Vitrine.
 
 - **Fases 1 a 6 prontas, com aprovação provisória do dono (D-091). Fase 7 em andamento.** O jogo tem carreira, garagem, polícia, trânsito, dano e uma cidade de 13 km²: Paulista, Augusta, Centro e Liberdade, com os bairros reduzidos (D-092). O [plano do mapa](../docs/mapa.md) mira cerca de 30 km². **A parte de upgrade do carro, que vinha antes dos carros novos (D-095), está pronta e espera o teste do dono (D-101 a D-104).** O jogador escolhe entre seis carros: Rolê Seta (Celta), Rolê Charrete (Chevette), Folga Saideira (Saveiro), Rolê Corça (Corsa), Folga Gole GTI (Gol quadrado) e Rolê Topázio Seis (Opala SS). A [lista](../docs/carros.md#a-lista-de-carros) diz os próximos. O mapa gerado está no formato 8. Quem tiver um antigo precisa gerar de novo, com os extratos `paulista.osm` e `centro.osm`, e recompilar a ponte.
 - **Mapa da cidade:** M abre o mapa de tela cheia, com caminho e pontos do jogador (D-097). Precisa do `places.toml` do gerador. Um mapa sem esse arquivo abre, só que sem nomes de bairro, lugares nem áreas verdes.
@@ -13,6 +17,17 @@
 
 ## Última sessão
 
+- **Claude · Menus novos, a Vitrine, 25/12 (noite).** O dono escolheu a direção B em imagem (D-121).
+  - **O que mudou:** tela inicial, garagem, pausa e ajustes são uma fita de fotos embaixo, com o carro livre em cima. Setas para os lados escolhem, para cima e para baixo mudam o valor, Q e E trocam de aba.
+  - **Garagem:** a primeira página tem sete grupos, e CONSERTO só aparece com o carro batido. Parar num cartão prova a peça, com uma frase do que muda ("+20 CV"). Preço, "FALTAM R$" e "NO CARRO" ficam no próprio cartão. ACERTO só aparece quando há o que regular.
+  - **Fotos:** o jogo fotografa o carro do jogador com cada peça ([photo_booth.gd](../game/godot/garage/photo_booth.gd)), uma por quadro, sem arquivo novo no Git. Onde não há o que ver, o cartão mostra um número ou uma curva.
+  - **Onde está:** as peças de menu ficam em [shared/ui](../game/godot/shared/ui/strip_menu.gd) e no [catálogo](../docs/componentes.md). Menu novo começa por `StripMenu`.
+  - **Testes não tocam no save:** `PlayerGarage.file = ""` no começo. Antes, trocar para o modo livre num teste lia a garagem do jogador.
+  - **Swarm:** um agente geral fez o estúdio de fotos, com o modelo da sessão. O coordenador fez o resto e a integração.
+  - **Referências (D-042):** o catálogo não tem menu em Godot aplicável. A ideia de cada página vem da proposta em [art/menus](../art/menus/README.md), e o desenho segue o kit-frontend e o `DESIGN.md`. Código próprio, nada copiado.
+  - **Testes:** os dezenove do Godot, quatro deles também no mapa inventado do CI, a avenida, a V08 e um roteiro só com mouse e só com controle. Fotos em 16:9, 16:10 e 21:9.
+  - **Limites:** o bipe e o cartão de resultado da carreira continuam no desenho antigo.
+  - **Próximo passo:** o dono usar os menus. Depois, bipe e resultado no mesmo desenho, a conversa das [customizações](../docs/customizacao.md) e os populares.
 - **Claude · Mapa firme, peças presas, som novo, Saveiro, Chevette, Opala e a Spin da polícia, 25/12 (tarde).** Veio de uma lista do dono depois de testar o jogo. Está instalado no computador dele e espera o teste.
   - **Tela cheia e músicas (D-112 e D-113):** o jogo abre em tela cheia, e as nove músicas novas tocam na garagem e na rádio.
   - **Mapa (D-115):** cada nome tem lugar e zoom de entrada fixos. O processador gasta cerca de 1 ms por quadro no lugar de 8 a 9.
@@ -23,13 +38,13 @@
   - **Trânsito de perto:** a dobra da caixa de roda estava virada do avesso, e dava para ver a rua por dentro do carro. Agora fecha em todos.
   - **Gerador dos carros:** o `build.cjs` desenha vários ao mesmo tempo, com malhas idênticas às de antes. Os seis saem em 50 s no lugar de 120.
   - **Garagem em preto e branco:** a sonda de reflexo saía corrompida em cerca de uma abertura a cada dez. Agora ela captura doze vezes antes de congelar, e 96 aberturas seguidas saíram certas. A causa exata dentro do Godot não foi achada.
-  - **Menus:** três direções em imagem em [art/menus](../art/menus/README.md). **Nada de código antes de o dono escolher.** A recomendação é a B, Vitrine.
+  - **Menus:** três direções em imagem em [art/menus](../art/menus/README.md). O dono escolheu a B, na sessão acima.
   - **Customização por carro:** proposta em [customizacao.md](../docs/customizacao.md), para conversar.
   - **Swarm:** quatro frentes (mapa, menus, peças e som), agentes gerais com o modelo da sessão e esforço alto. O coordenador fez carros, tela cheia, músicas e integração.
   - **Referências (D-042):** no som, VDrift (GPL-3.0-or-later) para o esquema de laços, já em uso, e SDT `SDTMotor.c` (GPL-3.0) só como ideia do guia de onda. Nada copiado. Mapa e peças não têm fonte aplicável no catálogo. As dos carros estão no [README](../art/cars/coachwork/README.md).
   - **Testes:** os de Rust, os dezenove do Godot, os sete de cidade no mapa inventado do CI, a régua e a V08.
   - **Limites:** parado, o conta-giros para em 90 % da faixa, embora o som chegue ao corte. No asfalto molhado, uma faixa clara aparece no pé do pneu do lado da luz. A causa ainda não foi achada.
-  - **Próximo passo:** a escolha do menu e a conversa das customizações. Depois, os populares: Palio, Uno, 206, Gol bolinha e Fusca.
+  - **Próximo passo:** a conversa das customizações. Depois, os populares: Palio, Uno, 206, Gol bolinha e Fusca.
 - **Claude · Três carros que todo mundo conhece: Celta, Gol GTI e Corsa, 25/12.** O dono pediu inspiração forte: quem olha sabe na hora qual carro é (D-108).
   - **Carros:** Rolê Seta e Folga Gole GTI são novos. O Rolê Corça tomou o lugar do Hatch 03 no jogo (D-110). Cada um tem interior próprio e aceita todas as peças da oficina. A biblioteca está em [art/cars/coachwork/](../art/cars/coachwork/README.md).
   - **Frota (D-109):** o jogador escolhe o primeiro carro, compra os outros na aba CARROS e troca quando quiser. Os rivais também correm com carros diferentes.

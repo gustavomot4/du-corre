@@ -1,4 +1,4 @@
-# Headless test of the garage: every part has its look, the screen lists every slot,
+# Headless test of the garage: every part has its look, the screen has a way to every slot,
 # trying a part or a colour on changes the car without buying it, installing keeps it,
 # the regulations turn, the parts reach the physics (faster, lower, louder) and the file
 # brings them back.
@@ -169,13 +169,12 @@ func _check_screen() -> void:
 	root.add_child(screen)
 	await _frames(30)
 	var car := screen.get_node("Car") as RigidBody3D
-	var list: Node = screen.get("_list")
-	_expect(list.get_child_count() == 13, "%d rows on the first page" % list.get_child_count())
-	for tab: String in Guide.TABS:
-		screen.call("open_tab", tab)
-		await process_frame
-		_expect(list.get_child_count() > 1, "nothing on the page %s" % tab)
-	screen.call("open_tab", "mechanics")
+	var strip: Control = screen.get("_menu").get("strip")
+	# All but the workshop, which waits for a battered car.
+	var groups := strip.get_child_count()
+	_expect(groups == Guide.GROUPS.size() - 1, "%d cards on the first page" % groups)
+	await _check_pages(screen, strip)
+	await _frames(2)
 	_expect(car.call("gear") == 0, "the car should be in neutral")
 	car.call("set_controls", 1.0, 0.0, 0.0, 1.0)
 	await _frames(60)
@@ -183,21 +182,20 @@ func _check_screen() -> void:
 
 	var stock: Dictionary = _garage.call("figures")
 	screen.call("open_page", "tires")
-	list = screen.get("_list")
-	(list.get_child(4) as Button).grab_focus()
+	_card(screen, 4).grab_focus()
 	await _frames(2)
 	_expect(_garage.call("installed", "tires") == "", "looking at a part should not buy it")
-	var tried: Dictionary = (screen.get("_card") as RefCounted).get("then")
-	_expect(tried["corner_dry_g"] > stock["corner_dry_g"], "the card should show the new tyre")
-	(list.get_child(4) as Button).pressed.emit()
+	var tried: Dictionary = screen.get("_then")
+	_expect(tried["corner_dry_g"] > stock["corner_dry_g"], "it should tell what the tyre does")
+	_expect(not str(strip.get("remark")).is_empty(), "nothing is said about the new tyre")
+	_card(screen, 4).pressed.emit()
 	await _frames(2)
 	_expect(_garage.call("installed", "tires") == "tires/semi-slick", "the tyre was not installed")
 
 	screen.call("open_page", "suspension")
-	list = screen.get("_list")
 	await _frames(120)
 	var high := car.global_position.y
-	(list.get_child(3) as Button).grab_focus()
+	_card(screen, 3).grab_focus()
 	await _frames(240)
 	var drop := high - car.global_position.y
 	_expect(absf(drop - 0.036) < 0.006, "coilovers lowered the car %.3f m" % drop)
@@ -213,35 +211,80 @@ func _check_screen() -> void:
 	await process_frame
 
 
+func _card(screen: Node, index: int) -> Button:
+	return (screen.get("_menu").get("strip") as Node).get_child(index)
+
+
+# Every slot, colour and regulation has its page, behind one of the cards and beside the
+# others of its group.
+func _check_pages(screen: Node, strip: Control) -> void:
+	var pages := {}
+	for group: String in Guide.GROUPS:
+		_expect(Guide.GROUP_SHOTS.has(group), "%s has no place for the camera" % group)
+		for page: String in Guide.GROUPS[group][1]:
+			pages[page] = true
+			screen.call("open_page", page)
+			await process_frame
+			_expect(strip.get_child_count() > 0, "nothing on the page %s" % page)
+			_expect(int(strip.call("at_row")) >= 0, "no card is in turn on the page %s" % page)
+	for slot: String in _garage.call("slots"):
+		_expect(pages.has(slot), "no way to the parts of %s" % slot)
+	for tint: String in Guide.TINTS:
+		_expect(pages.has(Guide.TINT + tint), "no way to the colours of %s" % tint)
+	var known: Variant = Array(Guide.KNOBS_OF.values()).reduce(
+		func(all: Array, some: Array) -> Array: return all + some, []
+	)
+	for knob: Dictionary in _garage.call("knobs"):
+		_expect(knob["key"] in known, "no way to regulate %s" % knob["key"])
+	screen.call("open_page", "tires")
+	screen.get("_menu").call("turn_page", _key(KEY_E))
+	_expect(screen.call("page") == "brakes", "E should open the page beside")
+	screen.get("_menu").call("turn_page", _key(KEY_Q))
+	_expect(screen.call("page") == "tires", "Q should open the one before")
+	screen.call("open_page", "")
+	_expect(int(strip.call("at_row")) == 2, "the first page forgot where the player was")
+	_card(screen, 2).pressed.emit()
+	_expect(screen.call("page") == "tires", "the wheels forgot the page they were on")
+
+
+func _key(code: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = true
+	return event
+
+
 func _check_colors(screen: Node, car: Node) -> void:
 	screen.call("open_page", "tint:wheels")
-	var chips: Node = screen.get("_chips")
-	_expect(chips.get_child_count() == 38, "%d colours for the wheels" % chips.get_child_count())
-	(chips.get_child(5) as Button).grab_focus()
+	var count: int = screen.get("_menu").get("strip").get_child_count()
+	_expect(count == 38, "%d colours for the wheels" % count)
+	_card(screen, 5).grab_focus()
 	await _frames(2)
 	_expect(_garage.call("tint", "wheels") == "", "looking at a colour should not paint")
 	var shown: Dictionary = (car.get_node("Body").get("look") as Dictionary)["tints"]
 	_expect(shown.has("wheels"), "the colour being looked at is not on the car")
-	(chips.get_child(5) as Button).pressed.emit()
+	_card(screen, 5).pressed.emit()
 	_expect(_garage.call("tint", "wheels") != "", "the wheels were not painted")
 
 
 # A regulation only turns with the right part on, and shows what it does.
 func _check_knobs(screen: Node) -> void:
 	_garage.call("install", "suspension", "")
-	screen.call("open_tab", "tune")
-	var list: Node = screen.get("_list")
+	screen.call("open_page", "knobs:wheels")
 	var height := func() -> Dictionary: return _garage.call("knobs")[0]
-	screen.call("_turn", 1, 0)
+	screen.call("_turn", 1, "height")
 	_expect(int(height.call()["step"]) == 0, "the stock suspension was regulated")
-	(list.get_child(0) as Button).pressed.emit()
-	_expect(screen.get("_slot") == "suspension", "a locked regulation should open its shelf")
+	(_card(screen, 0).get_parent().get_node("Altura") as Button).pressed.emit()
+	_expect(screen.call("page") == "suspension", "a locked regulation should open its shelf")
 	_garage.call("install", "suspension", "suspension/coilovers")
-	screen.call("open_tab", "tune")
+	screen.call("open_page", "knobs:wheels")
 	var before := float(height.call()["reading"])
-	screen.call("_turn", 1, 0)
+	(_card(screen, 0).get("turn") as Callable).call(1)
 	await _frames(2)
 	_expect(float(height.call()["reading"]) < before - 4.0, "turning it did not lower the car")
+	_card(screen, 0).pressed.emit()
+	_expect(is_equal_approx(height.call()["reading"], before), "confirming did not undo it")
+	screen.call("_turn", 1, "height")
 	screen.call("_untune")
 	_expect(is_equal_approx(height.call()["reading"], before), "it did not go back")
 
@@ -262,14 +305,13 @@ func _check_cabin(screen: Node, car: Node) -> void:
 			var style: String = look["styles"][slot]
 			var there := (cabin.get("_model") as Node).has_node("%s_%s" % [node, style])
 			_expect(there, "%s has no mesh" % part["id"])
-	(screen.get("_list").get_child(2) as Button).grab_focus()
+	_card(screen, 2).grab_focus()
 	await _frames(2)
 	var wheels := 0
 	for node: Node3D in (cabin.get("_model") as Node).get_children():
 		wheels += int(node.name.begins_with("SteeringWheel") and node.visible)
 	_expect(wheels == 1, "%d steering wheels at once" % wheels)
 	screen.call("open_page", "")
-	screen.call("open_tab", "body")
 	await _frames(12)
 	_expect(not bool(screen.get_node("Camera").call("is_inside")), "the camera stayed inside")
 	_expect((car.get_node("Body") as Node3D).visible, "the body did not come back")
@@ -278,42 +320,34 @@ func _check_cabin(screen: Node, car: Node) -> void:
 # Looking at another car shows it without taking it, and each one keeps its parts.
 func _check_cars(screen: Node, car: Node) -> void:
 	var body := car.get_node("Body")
-	screen.call("open_tab", Guide.CARS)
-	var list: Node = screen.get("_list")
+	screen.call("open_page", Guide.CARS)
 	var cars: Array = _garage.call("cars")
-	_expect(list.get_child_count() == cars.size() + 1, "%d cars" % (list.get_child_count() - 1))
-	var other := cars.find_custom(func(one: Dictionary) -> bool: return one["id"] == "gole")
+	var count: int = screen.get("_menu").get("strip").get_child_count()
+	_expect(count == cars.size(), "%d cars" % count)
+	var place := func(id: String) -> int:
+		return cars.find_custom(func(one: Dictionary) -> bool: return one["id"] == id)
 	var weight := (car as RigidBody3D).mass
-	(list.get_child(other) as Button).grab_focus()
+	_card(screen, place.call("gole")).grab_focus()
 	await _frames(12)
 	_expect(_garage.call("driving") == "hatch", "looking at a car should not take it")
 	_expect((body.get("look") as Dictionary)["car"] == "gole", "the other car did not show up")
 	_expect((car as RigidBody3D).mass > weight, "the other car weighs the same")
-	screen.call("open_tab", "body")
+	screen.call("open_page", "hood")
 	await _frames(12)
 	_expect(
 		(body.get("look") as Dictionary)["car"] == "hatch", "the player's car did not come back"
 	)
 	_expect(is_equal_approx((car as RigidBody3D).mass, weight), "it came back with another weight")
-	screen.call("open_tab", Guide.CARS)
-	(list.get_child(other) as Button).grab_focus()
-	(list.get_child(other) as Button).pressed.emit()
+	screen.call("open_page", Guide.CARS)
+	_card(screen, place.call("gole")).grab_focus()
+	_card(screen, place.call("gole")).pressed.emit()
 	await _frames(12)
 	_expect(_garage.call("driving") == "gole", "the other car was not taken")
 	_expect(_garage.call("installed", "tires") == "", "it came with the tyres of the first one")
 	screen.call("open_page", "steering")
 	await _frames(12)
-	screen.call("open_tab", Guide.CARS)
-	(
-		(
-			list.get_child(
-				cars.find_custom(func(one: Dictionary) -> bool: return one["id"] == "hatch")
-			)
-			as Button
-		)
-		. pressed
-		. emit()
-	)
+	screen.call("open_page", Guide.CARS)
+	_card(screen, place.call("hatch")).pressed.emit()
 	await _frames(12)
 	_expect(
 		_garage.call("installed", "tires") == "tires/semi-slick", "the first car lost its tyres"
@@ -335,7 +369,7 @@ func _check_file() -> void:
 
 # The same launch with the stock car and with the wildest parts.
 func _check_driving() -> void:
-	PlayerGarage.use(PlayerGarage.new(""))
+	PlayerGarage.file = ""
 	var stock := await _launch()
 	var wild := PlayerGarage.new("")
 	var garage: RefCounted = wild.get("garage")

@@ -1,62 +1,62 @@
-# The garage: pick a car, a part, a colour or a regulation and see it, next to what
-# it changes. The view model is DcGarage (Rust): this screen only shows it and sends back
-# what the player picks.
+# The garage: a strip of pictures along the bottom and the car above it. Pick a car, a
+# part, a colour or a regulation and see it on. The view model is DcGarage (Rust): this
+# screen only shows it and sends back what the player picks.
 extends Node3D
 
 const Vao := preload("res://shared/ui/vao.gd")
-const MenuList := preload("res://shared/ui/menu_list.gd")
+const StripMenu := preload("res://shared/ui/strip_menu.gd")
+const Card := preload("res://shared/ui/photo_card.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
-const Trip := preload("res://shared/trip.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
-const Pager := preload("res://career/pager.gd")
+const Wallet := preload("res://shared/career/wallet.gd")
+const Trip := preload("res://shared/trip.gd")
 const CareerTexts := preload("res://career/career_texts.gd")
 const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 const Guide := preload("res://garage/garage_guide.gd")
-const Card := preload("res://garage/garage_card.gd")
-const ColorChart := preload("res://garage/color_chart.gd")
-const Tabs := preload("res://garage/garage_tabs.gd")
+const Pictures := preload("res://garage/garage_pictures.gd")
+const PhotoBooth := preload("res://garage/photo_booth.gd")
 const Models := preload("res://cars/models.gd")
 
-## Before the name of what takes a colour, in the name of its page.
-const TINT := "tint:"
-const TABS_AT := Vector2(118, 40)
-const LIST_AT := Vector2(64, 196)
-const CHIPS_AT := Vector2(88, 206)
-const ROW := Vector2(510, 48)
-const ROW_TEXT := 31
-const ROW_NOTE := 23
-const COVERED := Vector2(0.33, 0.16)
-## Top edge of the slanted panel under the menu.
-const WIDE := 800.0
+const TITLE := "GARAGEM"
+## Share of the height that the strip covers; the car is centred in the rest.
+const COVERED := Vector2(0.0, 0.3)
+## The shots of the guide were framed for the whole height, and the close ones want more
+## room. The far ones have the wall right behind them.
+const FURTHER := 1.14
+const FAR := 5.6
 const FADE_S := 0.28
 const BATTERED := 0.4
 ## The engine answers the pedal like one with a flywheel, not at once.
 const REV_UP := 3.4
 const REV_DOWN := 2.2
+## Where the words about what is in turn go, under the names of the pages.
+const WORDS_AT := Vector2(96, 142)
 
 var _store: RefCounted
 var _garage: RefCounted
 ## The DcCareer that pays for the parts; null in the free mode, where they are
 ## all the player's.
 var _life: RefCounted
-var _tab := "mechanics"
-## Page that is open: empty for the first one of the tab, a slot, or a colour.
-var _slot := ""
-## Pages behind each row of the first page.
-var _keys: Array[String] = []
-var _slots_of := {}
+## Page that is open: empty for the first one, a slot, `tint:` or `knobs:` and a name,
+## Guide.CARS or Guide.REPAIR.
+var _page := ""
+var _group := Guide.CARS
+## The page each group was left on.
+var _last := {}
+## What the car does, and what it would do with what is in turn.
+var _now := {}
+var _then := {}
+## A few words in the voice of the game about what is in turn, and who made it.
+var _brand := ""
+var _about := ""
 var _tried := false
 var _rev := 0.0
 var _shot := ""
 var _cutting := false
 ## The car on the page of cars that is in sight; empty for the one being driven.
 var _looking_at := ""
-var _panel: Control
-var _plate: Control
-var _card := Card.new()
-var _tabs: Tabs
-var _list: MenuList
-var _chips: ColorChart
+var _menu := StripMenu.new()
+var _booth := PhotoBooth.new()
 var _shade: ColorRect
 
 @onready var _car: RigidBody3D = $Car
@@ -70,8 +70,6 @@ func _ready() -> void:
 	if _garage == null:
 		push_error("garage: DcGarage is missing; was the extension built?")
 		return
-	for group: Dictionary in _garage.call("groups"):
-		_slots_of[group["key"]] = group["slots"]
 	var career := PlayerCareer.active()
 	_life = career.get("life") if career != null else null
 	_store.call("dress", _car)
@@ -81,14 +79,14 @@ func _ready() -> void:
 		(part as GeometryInstance3D).layers = 2
 	for model: Dictionary in _garage.call("cars"):
 		Models.warm(model["id"])
+	add_child(_booth)
+	_booth.setup(_garage)
 	_build_screen()
 	_camera.call("set_covered", COVERED)
-	if _is_choosing():
-		_tab = Guide.CARS
 	# A battered car goes straight to the workshop.
-	if _harm("mechanical") + _harm("bodywork") > BATTERED:
-		_tab = Guide.REPAIR
-	open_page("")
+	if _all_harm() > BATTERED:
+		_group = Guide.REPAIR
+	open_page(Guide.CARS if _is_choosing() else "")
 	_camera.call("jump")
 
 
@@ -98,25 +96,9 @@ func _build_screen() -> void:
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	$Screen.add_child(_shade)
-	_panel = Vao.layer($Screen, _paint_panel)
-	_plate = Vao.layer(_panel, _card.paint)
-	_tabs = Tabs.new()
-	_tabs.position = TABS_AT
-	_tabs.fill(Guide.TABS)
-	_tabs.picked.connect(open_tab)
-	_panel.add_child(_tabs)
-	_list = MenuList.new()
-	_list.position = LIST_AT
-	_list.row_size = ROW
-	_list.text_size = ROW_TEXT
-	_list.note_size = ROW_NOTE
-	_list.add_theme_constant_override("separation", 0)
-	_panel.add_child(_list)
-	_chips = ColorChart.new()
-	_chips.position = CHIPS_AT
-	_panel.add_child(_chips)
-	get_viewport().size_changed.connect(_fit)
-	_fit()
+	_menu.painter = _paint
+	_menu.turned.connect(open_page)
+	$Screen.add_child(_menu)
 
 
 func _physics_process(delta: float) -> void:
@@ -132,109 +114,128 @@ func _physics_process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if _garage == null:
 		return
-	var aside := _side_of(event)
-	if aside != 0:
-		get_viewport().set_input_as_handled()
-		open_tab(_tabs.beside(aside))
-	elif event.is_action_pressed("ui_cancel"):
-		get_viewport().set_input_as_handled()
-		if _slot.is_empty():
+	if event.is_action_pressed("ui_cancel"):
+		if _page.is_empty():
 			leave()
 		else:
 			open_page("")
-
-
-func _side_of(event: InputEvent) -> int:
-	if not event.is_pressed() or event.is_echo():
-		return 0
-	var key := event as InputEventKey
-	if key != null:
-		return int(key.physical_keycode == KEY_E) - int(key.physical_keycode == KEY_Q)
-	var button := event as InputEventJoypadButton
-	if button == null:
-		return 0
-	var index := button.button_index
-	return int(index == JOY_BUTTON_RIGHT_SHOULDER) - int(index == JOY_BUTTON_LEFT_SHOULDER)
+	elif not _menu.turn_page(event):
+		return
+	get_viewport().set_input_as_handled()
 
 
 func leave() -> void:
 	Trip.back(get_tree())
 
 
-func open_tab(tab: String) -> void:
-	_tab = tab
-	_slot = ""
-	_keys.clear()
-	open_page("")
+## Page in sight, as in `_page`.
+func page() -> String:
+	return _page
 
 
-## Shows what fits a slot, the colours of something (`tint:` and its name) or, for an
-## empty name, the first page of the tab.
+# --- Pages
+
+
+## Shows what fits a slot, the colours of something, some regulations, the cars, the
+## workshop or, for an empty name, the first page.
 func open_page(page: String) -> void:
-	var came_from := _slot
-	_slot = page
+	_page = page
 	if not page.is_empty():
-		_tab = _tab_of(page)
-	_list.clear()
-	_chips.clear()
+		_group = _group_of(page)
+		_last[_group] = page
+	var strip := _menu.strip
+	strip.clear()
+	strip.chips = page.begins_with(Guide.TINT)
+	_booth.forget()
 	_put_back()
-	_card.now = _garage.call("figures")
-	_card.then = _card.now
-	_card.chart = ""
-	_card.with_figures = _tab != Guide.PAINT and _tab != "cabin"
-	_tabs.show_tab(_tab, _alarms())
-	if page.begins_with(TINT):
-		_fill_chart(page.trim_prefix(TINT))
-	elif not page.is_empty():
-		_fill_shelf(page)
-	elif _tab == Guide.CARS:
-		_fill_cars()
-	elif _tab == Guide.TUNE:
-		_fill_knobs()
-	elif _tab == Guide.REPAIR:
-		_fill_repairs()
+	_now = _garage.call("figures")
+	_then = _now
+	_brand = ""
+	_about = ""
+	if page.is_empty():
+		_menu.tabs.show_tabs({"home": TITLE}, "home")
+		_fill_groups()
 	else:
-		_fill_slots(came_from)
-	_panel.queue_redraw()
+		_menu.tabs.show_tabs(_tabs_of(_group), page)
+		if page == Guide.CARS:
+			_fill_cars()
+		elif page == Guide.REPAIR:
+			_fill_repairs()
+		elif page.begins_with(Guide.TINT):
+			_fill_chart(page.trim_prefix(Guide.TINT))
+		elif page.begins_with(Guide.KNOB_PAGE):
+			_fill_knobs(page)
+		else:
+			_fill_shelf(page)
+	strip.settle()
+	_menu.queue_redraw()
 
 
-func _tab_of(page: String) -> String:
-	if page.begins_with(TINT):
-		return Guide.TINTS[page.trim_prefix(TINT)][0]
-	for tab: String in _slots_of:
-		if page in _slots_of[tab]:
-			return tab
-	return _tab
+func _group_of(page: String) -> String:
+	for group: String in Guide.GROUPS:
+		if page in Guide.GROUPS[group][1]:
+			return group
+	return _group
 
 
-func _alarms() -> Dictionary:
-	return {Guide.REPAIR: true} if _harm("mechanical") + _harm("bodywork") > 0.0 else {}
+# The pages of a group that have something to do now.
+func _tabs_of(group: String) -> Dictionary:
+	var tabs := {}
+	for page: String in Guide.GROUPS[group][1]:
+		if page.begins_with(Guide.TINT):
+			var tint := page.trim_prefix(Guide.TINT)
+			var needs: String = Guide.TINT_NEEDS.get(tint, "")
+			if needs.is_empty() or not str(_garage.call("installed", needs)).is_empty():
+				tabs[page] = Guide.TINTS[tint][0]
+		elif page.begins_with(Guide.KNOB_PAGE):
+			# It waits for a part that can be regulated. The ready ones come first.
+			if _knobs_of(page)[0]["ready"]:
+				tabs[page] = Guide.TUNE_TITLE
+		elif page in [Guide.CARS, Guide.REPAIR]:
+			tabs[page] = Guide.GROUPS[group][0]
+		else:
+			tabs[page] = Guide.SLOTS[page]
+	return tabs
 
 
-func _fill_slots(came_from: String) -> void:
-	_keys.clear()
-	var tints: Array[String] = []
-	for tint: String in Guide.TINTS:
-		var needs: String = Guide.TINT_NEEDS.get(tint, "")
-		var useful := needs.is_empty() or not str(_garage.call("installed", needs)).is_empty()
-		if Guide.TINTS[tint][0] == _tab and useful:
-			tints.append(TINT + tint)
-	# Paint starts with the colour; elsewhere the colours come after the parts.
-	if _tab == Guide.PAINT:
-		_keys.append(tints.pop_front())
-	_keys.append_array(Array(_slots_of[_tab] as PackedStringArray))
-	_keys.append_array(tints)
-	for key in _keys:
-		var row := _list.add_entry(_title_of(key), _note_of.bind(key), open_page.bind(key))
-		row.focus_entered.connect(_show_row.bind(key))
-	_list.add_action(Guide.LEAVE, leave).focus_entered.connect(_show_row.bind(""))
-	_list.focus_row(maxi(_keys.find(came_from), 0))
+func _show_hints(verb: String) -> void:
+	var back := open_page.bind("") if not _page.is_empty() else leave
+	var hints := [
+		["W", "RT", "ACELERAR", Callable()],
+		["ESC", "B", "VOLTAR" if not _page.is_empty() else "SAIR", back],
+	]
+	if not verb.is_empty():
+		hints.insert(1, ["ENTER", "A", verb, Callable()])
+	if _page.begins_with(Guide.KNOB_PAGE):
+		hints.insert(1, ["SETAS", "DIREC.", "REGULAR", Callable()])
+	_menu.hints.show_hints(hints)
 
 
-func _title_of(page: String) -> String:
-	if page.begins_with(TINT):
-		return Guide.TINTS[page.trim_prefix(TINT)][1]
-	return Guide.SLOTS[page]
+func _fill_groups() -> void:
+	for group: String in Guide.GROUPS:
+		if group == Guide.REPAIR and _all_harm() <= 0.0:
+			continue
+		var card := _menu.strip.add_action(Guide.GROUPS[group][0], _open_group.bind(group))
+		card.picture = _booth.of_group(group)
+		card.focus_entered.connect(_show_group.bind(group))
+	_menu.strip.focus_title(Guide.GROUPS[_group][0])
+	if _menu.strip.at_row() < 0:
+		_menu.strip.focus_first()
+
+
+func _open_group(group: String) -> void:
+	var tabs := _tabs_of(group)
+	var page: String = _last.get(group, "")
+	open_page(page if tabs.has(page) else str(tabs.keys()[0]))
+
+
+func _show_group(group: String) -> void:
+	_group = group
+	_aim(Guide.GROUP_SHOTS[group])
+	_show_hints("ABRIR")
+
+
+# --- Cars
 
 
 # A career that did not start yet: the first car is still to be picked.
@@ -251,52 +252,51 @@ func _fill_cars() -> void:
 	for model: Dictionary in _garage.call("cars"):
 		var id: String = model["id"]
 		var title := (model["name"] as String).to_upper()
-		var row := _list.add_entry(title, _note_of_car.bind(id), _take_car.bind(model))
-		row.focus_entered.connect(_show_car.bind(model))
+		var card := _menu.strip.add_entry(title, _note_of_car.bind(id), _take_car.bind(model))
+		card.picture = _booth.of_car(id)
+		card.focus_entered.connect(_show_car.bind(model))
 		if id == str(_garage.call("driving")):
-			here = row.get_index()
-	_list.add_action(Guide.LEAVE, leave).focus_entered.connect(_show_car.bind({}))
-	_list.focus_row(here)
+			here = card.get_index()
+	_menu.strip.focus_row(here)
 
 
-func _note_of_car(id: String) -> String:
+func _note_of_car(id: String) -> Dictionary:
 	if str(_garage.call("driving")) == id:
-		return Guide.DRIVING
+		return {"text": Guide.DRIVING, "tone": Vao.SOFT, "on": true}
 	var stand := PlayerCareer.stand_with(_garage, id)
 	if int(stand["yard_cents"]) > 0:
-		return Guide.IN_YARD % _life.call("money", stand["yard_cents"])
+		return {"text": Guide.IN_YARD % _money(stand["yard_cents"]), "tone": Vao.DANGER}
 	if stand["owned"]:
-		return Guide.YOURS
-	return Guide.SWAP if stand["swap"] else str(_life.call("money", stand["cents"]))
+		return {"text": Guide.YOURS if _life != null else "", "tone": Vao.SOFT}
+	if stand["swap"]:
+		return {"text": Guide.SWAP, "tone": Vao.SOFT}
+	return _price(stand["cents"])
 
 
 # The car itself comes through the dark, in _cut: nobody sees it being put together.
 func _show_car(model: Dictionary) -> void:
-	var driven := str(_garage.call("driving"))
-	_looking_at = model.get("id", driven)
-	_tried = _tried or _looking_at != driven
-	_card.then = _garage.call("figures_of", _looking_at)
+	_looking_at = model["id"]
+	_tried = _tried or _looking_at != str(_garage.call("driving"))
+	_now = _garage.call("figures_of", _looking_at)
+	_then = _now
 	_aim(Guide.CARS)
-	if model.is_empty():
-		_say("", "")
-		return
 	var stand := PlayerCareer.stand_with(_garage, _looking_at)
 	var about: String = model["about"]
 	if int(stand["yard_cents"]) > 0:
 		about = Guide.YARD_ABOUT
-	elif _is_choosing():
-		about += "\n" + Guide.SWAP_ABOUT
-	_say(Guide.MADE_IN % [model["brand"], model["year"]], about)
+	var free := Guide.FIRST_CAR if _is_choosing() and stand["swap"] else ""
+	_say(Guide.MADE_IN % [model["brand"], model["year"]], about, free)
+	_show_hints("PEGAR" if _looking_at != str(_garage.call("driving")) else "MEXER NELE")
 
 
 func _take_car(model: Dictionary) -> void:
 	var id: String = model["id"]
-	if id == str(_garage.call("driving")) or not _pays(PlayerCareer.take_car(_garage, id)):
-		return
-	_card.now = _garage.call("figures")
-	_show_car(model)
-	_list.refresh()
-	_tabs.show_tab(_tab, _alarms())
+	if id == str(_garage.call("driving")):
+		_group = "engine"
+		open_page("")
+	elif _pays(PlayerCareer.take_car(_garage, id)):
+		_menu.strip.refresh()
+		_show_car(model)
 
 
 # Whether the car in the room is not the one to be seen.
@@ -318,19 +318,103 @@ func _bring_car() -> void:
 	_car.call("park")
 
 
+# --- Parts
+
+
 func _fill_shelf(slot: String) -> void:
 	var here := str(_garage.call("installed", slot))
 	var stock := {"id": "", "name": "Original", "brand": "", "about": Guide.STOCK_ABOUT[slot]}
 	var picked := 0
 	for part: Dictionary in [stock] + Array(_garage.call("shelf", slot)):
 		var id: String = part["id"]
-		var note := _note_of_part.bind(slot, part)
 		var title := (part["name"] as String).to_upper()
-		var row := _list.add_entry(title, note, _install.bind(slot, id))
-		row.focus_entered.connect(_try.bind(slot, part))
+		var note := _note_of_part.bind(slot, part)
+		var card := _menu.strip.add_entry(title, note, _install.bind(slot, id))
+		_picture_part(card, slot, id)
+		card.focus_entered.connect(_try.bind(slot, part))
 		if id == here:
-			picked = row.get_index()
-	_list.focus_row(picked)
+			picked = card.get_index()
+	_menu.strip.focus_row(picked)
+
+
+# A photo of the part where there is one to see, or what it does as a drawing.
+func _picture_part(card: Card, slot: String, id: String) -> void:
+	if _booth.has_picture(slot):
+		card.picture = _booth.of_part(slot, id)
+		card.cutout = slot == "wheels"
+		return
+	card.glows = true
+	var chart: String = Guide.CHARTS.get(slot, "")
+	if chart.is_empty():
+		var figures: Dictionary = _garage.call("figures_if", slot, id)
+		card.picture = Pictures.figure.bind(slot, figures)
+	else:
+		var now: Variant = _garage.call(chart)
+		card.picture = Callable(Pictures, chart).bind(now, _garage.call(chart + "_if", slot, id))
+
+
+func _note_of_part(slot: String, part: Dictionary) -> Dictionary:
+	if str(_garage.call("installed", slot)) == part["id"]:
+		return {"text": CareerTexts.ON_CAR, "tone": Vao.SOFT, "on": true}
+	if _life == null or (part["id"] as String).is_empty():
+		return {}
+	if bool(_life.call("owns_part", part["id"])):
+		return {"text": CareerTexts.OWNED, "tone": Vao.SOFT}
+	return _price(int(part["price"]) * 100)
+
+
+# What something costs, or how much is missing for it.
+func _price(cents: int) -> Dictionary:
+	var missing := cents - int((_life.call("status") as Dictionary)["balance_cents"])
+	if missing > 0:
+		return {"text": Guide.MISSING % _money(missing), "tone": Vao.DANGER}
+	return {"text": _money(cents), "tone": Vao.BESIDE}
+
+
+func _money(cents: int) -> String:
+	return _life.call("money", cents)
+
+
+# Whether the player walks out with it. `missing` is in cents.
+func _pays(missing: int) -> bool:
+	if missing > 0:
+		_menu.strip.remark = CareerTexts.SHORT % _money(missing)
+		_menu.strip.alarm = true
+	return missing <= 0
+
+
+func _try(slot: String, part: Dictionary) -> void:
+	var id: String = part["id"]
+	_tried = true
+	_aim(slot)
+	_then = _garage.call("figures_if", slot, id)
+	_car.call("try_on", _garage, slot, id)
+	_car.call("park")
+	_dress(_garage.call("look_if", slot, id))
+	_say(part["brand"], part["about"], Pictures.change(_now, _then))
+	var on: bool = str(_garage.call("installed", slot)) == id
+	_show_hints("" if on else "INSTALAR" if _life == null else "COMPRAR")
+
+
+func _install(slot: String, id: String) -> void:
+	if str(_garage.call("installed", slot)) == id:
+		return
+	if _life != null and not _pays(_life.call("buy_part", _garage, id)):
+		return
+	if not bool(_garage.call("install", slot, id)):
+		return
+	_car.call("wear", _garage)
+	_car.call("park")
+	_now = _garage.call("figures")
+	_then = _now
+	_say(_brand, _about)
+	_show_hints("")
+	_menu.strip.refresh()
+	# What only fits this part may have come or gone.
+	_menu.tabs.show_tabs(_tabs_of(_group), _page)
+
+
+# --- Colours
 
 
 func _fill_chart(tint: String) -> void:
@@ -341,84 +425,141 @@ func _fill_chart(tint: String) -> void:
 		chart = [{"id": "", "name": "ORIGINAL", "color": null}] + chart
 	for paint: Dictionary in chart:
 		var id: String = paint["id"]
-		var is_on := func() -> bool: return str(_garage.call("tint", tint)) == id
-		var pick := _paint_it.bind(tint, paint)
-		var chip := _chips.add_chip(paint["name"], paint["color"], is_on, pick)
-		chip.focus_entered.connect(_try_color.bind(tint, paint))
+		var title := (paint["name"] as String).to_upper()
+		var note := _note_of_color.bind(tint, id)
+		var card := _menu.strip.add_entry(title, note, _paint_it.bind(tint, paint))
+		card.picture = paint["color"] if paint["color"] is Color else Pictures.bare
+		card.focus_entered.connect(_try_color.bind(tint, paint))
 		if id == here:
-			picked = chip.get_index()
-	_chips.focus_chip(picked)
+			picked = card.get_index()
+	_menu.strip.focus_row(picked)
 
 
-func _fill_repairs() -> void:
-	for what: String in Guide.REPAIRS:
-		var title: String = Guide.REPAIRS[what]
-		var row := _list.add_entry(title, _note_of_repair.bind(what), _mend.bind(what))
-		row.focus_entered.connect(_show_repair.bind(what))
-	_list.focus_row(0 if _harm("mechanical") > 0.0 or _harm("bodywork") <= 0.0 else 1)
+func _note_of_color(tint: String, id: String) -> Dictionary:
+	if str(_garage.call("tint", tint)) == id:
+		return {"text": CareerTexts.ON_CAR, "on": true}
+	if _life == null or id.is_empty():
+		return {}
+	if bool(_garage.call("is_light", tint)):
+		return {"text": Guide.GIFT}
+	if bool(_life.call("owns_paint", id)):
+		return {"text": CareerTexts.OWNED}
+	return _price(_life.call("paint_cents"))
 
 
-func _fill_knobs() -> void:
-	_card.chart_now = null
+func _try_color(tint: String, paint: Dictionary) -> void:
+	_tried = true
+	_aim(Guide.TINT + tint)
+	_dress(_garage.call("look_tinted", tint, paint["id"]))
+	_say("", Guide.TINTS[tint][1] if (paint["id"] as String).is_empty() else "")
+	var on: bool = str(_garage.call("tint", tint)) == paint["id"]
+	_show_hints("" if on else "PINTAR")
+
+
+func _paint_it(tint: String, paint: Dictionary) -> void:
+	var id: String = paint["id"]
+	var is_free := id.is_empty() or bool(_garage.call("is_light", tint))
+	if _life != null and not is_free and not _pays(_life.call("buy_paint", id)):
+		return
+	_garage.call("set_tint", tint, id)
+	_menu.strip.refresh()
+	_menu.queue_redraw()
+	_show_hints("")
+
+
+# --- Regulations
+
+
+# The regulations of a page, the ones that can be turned before the ones that wait for
+# another part.
+func _knobs_of(page: String) -> Array:
+	var knobs := (Guide.KNOBS_OF[page] as Array).map(_knob)
+	var is_ready := func(knob: Dictionary) -> bool: return knob["ready"]
+	var waits := func(knob: Dictionary) -> bool: return not knob["ready"]
+	return knobs.filter(is_ready) + knobs.filter(waits)
+
+
+func _knob(key: String) -> Dictionary:
+	var all: Array = _garage.call("knobs")
+	return all[all.find_custom(func(knob: Dictionary) -> bool: return knob["key"] == key)]
+
+
+func _fill_knobs(page: String) -> void:
 	var measured := {"dyno": _garage.call("dyno"), "gears": _garage.call("gears")}
-	for i in (_garage.call("knobs") as Array).size():
-		var knob: Dictionary = _garage.call("knobs")[i]
+	for knob: Dictionary in _knobs_of(page):
 		var key: String = knob["key"]
-		var read := func() -> Dictionary: return _dial_of(_garage.call("knobs")[i])
-		var row := _list.add_dial(Guide.KNOBS[key][0], read, _turn.bind(i))
-		row.focus_entered.connect(_show_knob.bind(i, measured))
-		row.pressed.connect(_open_part_of.bind(i))
-	_list.add_action(Guide.UNTUNE, _untune).focus_entered.connect(
-		func() -> void:
-			_aim(Guide.TUNE)
-			_card.chart = ""
-			_say(Guide.UNTUNE, Guide.UNTUNE_ABOUT)
-	)
-	_list.focus_first()
+		var read := func() -> Dictionary: return _dial_of(_knob(key))
+		var card := _menu.strip.add_entry(Guide.KNOBS[key][0], read, _press_knob.bind(key))
+		card.glows = true
+		card.focus_entered.connect(_show_knob.bind(key))
+		var chart: String = Guide.CHARTS.get(key, "")
+		if not bool(knob["ready"]):
+			card.picture = Pictures.knob.bind(read)
+			continue
+		card.turn = _turn.bind(key)
+		if chart.is_empty():
+			card.picture = Pictures.knob.bind(read)
+		else:
+			card.picture = func(on: CanvasItem, area: Rect2) -> void:
+				Callable(Pictures, chart).call(on, area, measured[chart], _garage.call(chart))
+	if _knobs_of(page)[0]["ready"]:
+		var reset := _menu.strip.add_action(Guide.UNTUNE, _untune)
+		reset.picture = Pictures.bare
+		reset.focus_entered.connect(
+			func() -> void:
+				_aim(Guide.TUNE)
+				_say("", Guide.UNTUNE_ABOUT)
+				_show_hints("ZERAR")
+		)
+	_menu.strip.focus_first()
 
 
+# What a card says about a regulation, and what its drawing needs.
 func _dial_of(knob: Dictionary) -> Dictionary:
-	var about: Array = Guide.KNOBS[knob["key"]]
 	if not bool(knob["ready"]):
-		return {"text": Guide.LOCKED, "ready": false}
+		return {"text": Guide.LOCKED, "tone": Vao.MUTED, "ready": false}
+	var about: Array = Guide.KNOBS[knob["key"]]
 	var reach := float(knob["most"]) - float(knob["least"])
-	var text := "%s %s" % [Card.number(knob["reading"], about[2]), about[1]]
+	var text := "%s %s" % [Pictures.number(knob["reading"], about[2]), about[1]]
 	return {
 		"text": text.strip_edges(),
+		"tone": Vao.BESIDE,
 		"at": (float(knob["step"]) - float(knob["least"])) / reach,
 		"home": -float(knob["least"]) / reach,
 		"ready": true,
 	}
 
 
-func _show_knob(index: int, measured: Dictionary) -> void:
-	var knob: Dictionary = _garage.call("knobs")[index]
-	var key: String = knob["key"]
+func _show_knob(key: String) -> void:
+	var knob := _knob(key)
 	var slot: String = knob["slot"]
 	var shot := slot if slot in ["wing", "brakes", "turbo"] else Guide.TUNE
 	_aim("tires" if key == "pressure" else shot)
 	var ready: bool = knob["ready"]
-	_card.chart = Guide.CHARTS.get(key, "") if ready else ""
-	if not _card.chart.is_empty():
-		_card.chart_now = measured[_card.chart]
-		_card.chart_then = _garage.call(_card.chart)
-	var title: String = Guide.KNOBS[key][0]
-	_say(title, Guide.KNOBS[key][3] if ready else Guide.LOCKED_ABOUT % Guide.SLOTS[slot])
+	var about: String = Guide.KNOBS[key][3] if ready else Guide.LOCKED_ABOUT % Guide.SLOTS[slot]
+	_say("", about, Pictures.change(_now, _then))
+	_show_hints("ZERAR ESSA" if ready else "VER %s" % Guide.SLOTS[slot])
 
 
-func _turn(side: int, index: int) -> void:
-	var knob: Dictionary = _garage.call("knobs")[index]
-	var step := clampi(int(knob["step"]) + side, knob["least"], knob["most"])
-	if not bool(knob["ready"]) or step == int(knob["step"]):
-		return
-	_garage.call("turn", knob["key"], step)
-	_after_tuning()
-
-
-func _open_part_of(index: int) -> void:
-	var knob: Dictionary = _garage.call("knobs")[index]
-	if not bool(knob["ready"]):
+# Confirming takes a regulation back to where it came from, or opens the shelf of the
+# part that has it.
+func _press_knob(key: String) -> void:
+	var knob := _knob(key)
+	if bool(knob["ready"]):
+		_set_knob(knob, 0)
+	else:
 		open_page(knob["slot"])
+
+
+func _turn(side: int, key: String) -> void:
+	var knob := _knob(key)
+	_set_knob(knob, clampi(int(knob["step"]) + side, knob["least"], knob["most"]))
+
+
+func _set_knob(knob: Dictionary, step: int) -> void:
+	if bool(knob["ready"]) and step != int(knob["step"]):
+		_garage.call("turn", knob["key"], step)
+		_after_tuning()
 
 
 func _untune() -> void:
@@ -430,11 +571,12 @@ func _after_tuning() -> void:
 	_car.call("wear", _garage)
 	_car.call("park")
 	_dress(_garage.call("look"))
-	_card.then = _garage.call("figures")
-	if not _card.chart.is_empty():
-		_card.chart_then = _garage.call(_card.chart)
-	_list.refresh()
-	_plate.queue_redraw()
+	_then = _garage.call("figures")
+	_say("", _about, Pictures.change(_now, _then))
+	_menu.strip.refresh()
+
+
+# --- Workshop
 
 
 # How bad it is, 0..1.
@@ -442,12 +584,25 @@ func _harm(what: String) -> float:
 	return (_garage.call("harm") as Dictionary)[what]
 
 
-func _note_of_repair(what: String) -> String:
+func _all_harm() -> float:
+	return _harm("mechanical") + _harm("bodywork")
+
+
+func _fill_repairs() -> void:
+	for what: String in Guide.REPAIRS:
+		var title: String = Guide.REPAIRS[what]
+		var card := _menu.strip.add_entry(title, _note_of_repair.bind(what), _mend.bind(what))
+		card.picture = _booth.of_group("engine" if what == "mechanical" else Guide.REPAIR)
+		card.focus_entered.connect(_show_repair.bind(what))
+	_menu.strip.focus_row(0 if _harm("mechanical") > 0.0 or _harm("bodywork") <= 0.0 else 1)
+
+
+func _note_of_repair(what: String) -> Dictionary:
 	if _harm(what) <= 0.0:
-		return "EM ORDEM"
+		return {"text": Guide.SOUND, "tone": Vao.SOFT, "on": true}
 	if _life == null:
-		return "DE GRAÇA"
-	return _life.call("money", _life.call("repair_cents", _garage, what))
+		return {"text": Guide.GIFT, "tone": Vao.BESIDE}
+	return _price(_life.call("repair_cents", _garage, what))
 
 
 func _show_repair(what: String) -> void:
@@ -456,6 +611,7 @@ func _show_repair(what: String) -> void:
 		if _harm(what) >= verdict[0]:
 			_say("", verdict[1])
 			break
+	_show_hints("CONSERTAR" if _harm(what) > 0.0 else "")
 
 
 func _mend(what: String) -> void:
@@ -466,133 +622,13 @@ func _mend(what: String) -> void:
 	_garage.call("repair", what)
 	_store.call("dress", _car)
 	_car.call("park")
-	_card.now = _garage.call("figures")
-	_card.then = _card.now
-	_list.refresh()
-	_tabs.show_tab(_tab, _alarms())
+	_now = _garage.call("figures")
+	_then = _now
+	_menu.strip.refresh()
 	_show_repair(what)
 
 
-func _note_of(page: String) -> Variant:
-	if page.begins_with(TINT):
-		var id := str(_garage.call("tint", page.trim_prefix(TINT)))
-		for paint: Dictionary in _garage.call("chart", page.trim_prefix(TINT)):
-			if paint["id"] == id:
-				return paint["color"]
-		return "ORIGINAL"
-	var part := _part_on(page)
-	return "ORIGINAL" if part.is_empty() else (part["name"] as String).to_upper()
-
-
-# The part in a slot; empty for the original one.
-func _part_on(slot: String) -> Dictionary:
-	var id := str(_garage.call("installed", slot))
-	for part: Dictionary in _garage.call("shelf", slot):
-		if part["id"] == id:
-			return part
-	return {}
-
-
-func _note_of_part(slot: String, part: Dictionary) -> String:
-	if str(_garage.call("installed", slot)) == part["id"]:
-		return CareerTexts.ON_CAR
-	if _life == null or (part["id"] as String).is_empty():
-		return ""
-	if bool(_life.call("owns_part", part["id"])):
-		return CareerTexts.OWNED
-	return _life.call("money", int(part["price"]) * 100)
-
-
-# Whether the player walks out with it. `missing` is in cents.
-func _pays(missing: int) -> bool:
-	if missing > 0:
-		_say(CareerTexts.BROKE, CareerTexts.SHORT % _life.call("money", missing), true)
-	else:
-		_panel.queue_redraw()
-	return missing <= 0
-
-
-func _show_row(page: String) -> void:
-	_aim(page)
-	if page.is_empty():
-		_say("", "")
-	elif page.begins_with(TINT):
-		var tint := page.trim_prefix(TINT)
-		_say(_name_of_color(tint), "")
-	else:
-		var part := _part_on(page)
-		_say(part.get("brand", ""), part.get("about", Guide.STOCK_ABOUT[page]))
-
-
-func _name_of_color(tint: String) -> String:
-	var id := str(_garage.call("tint", tint))
-	for paint: Dictionary in _garage.call("chart", tint):
-		if paint["id"] == id:
-			return paint["name"]
-	return "ORIGINAL"
-
-
-func _try(slot: String, part: Dictionary) -> void:
-	var id: String = part["id"]
-	_tried = true
-	_aim(slot)
-	_card.then = _garage.call("figures_if", slot, id)
-	_card.chart = Guide.CHARTS.get(slot, "")
-	if not _card.chart.is_empty():
-		_card.chart_now = _garage.call(_card.chart)
-		_card.chart_then = _garage.call(_card.chart + "_if", slot, id)
-	_car.call("try_on", _garage, slot, id)
-	_car.call("park")
-	_dress(_garage.call("look_if", slot, id))
-	_say(part["brand"], part["about"])
-
-
-func _install(slot: String, id: String) -> void:
-	if _life != null and not _pays(_life.call("buy_part", _garage, id)):
-		return
-	if not bool(_garage.call("install", slot, id)):
-		return
-	_car.call("wear", _garage)
-	_car.call("park")
-	_card.now = _garage.call("figures")
-	_card.then = _card.now
-	if not _card.chart.is_empty():
-		_card.chart_now = _card.chart_then
-	_list.refresh()
-	_plate.queue_redraw()
-
-
-func _try_color(tint: String, paint: Dictionary) -> void:
-	_tried = true
-	_aim(TINT + tint)
-	_dress(_garage.call("look_tinted", tint, paint["id"]))
-	_say(paint["name"], _price_of_color(tint, paint["id"]))
-
-
-func _price_of_color(tint: String, id: String) -> String:
-	if id.is_empty():
-		return Guide.TINTS[tint][2]
-	if str(_garage.call("tint", tint)) == id:
-		return "É a que está no carro."
-	if bool(_garage.call("is_light", tint)):
-		return "Trocar a luz é de graça."
-	if _life == null:
-		return ""
-	if bool(_life.call("owns_paint", id)):
-		return "Essa lata já é sua. Pinta o que quiser."
-	return (
-		"A lata sai por %s e pinta o carro todo." % _life.call("money", _life.call("paint_cents"))
-	)
-
-
-func _paint_it(tint: String, paint: Dictionary) -> void:
-	var id: String = paint["id"]
-	var is_free := id.is_empty() or bool(_garage.call("is_light", tint))
-	if _life != null and not is_free and not _pays(_life.call("buy_paint", id)):
-		return
-	_garage.call("set_tint", tint, id)
-	_chips.refresh()
-	_say(paint["name"], _price_of_color(tint, id))
+# --- The car in the room
 
 
 # Undoes what was only being tried.
@@ -615,7 +651,8 @@ func _dress(look: Dictionary) -> void:
 		body.call("dress", look)
 
 
-# Takes the camera to a row, with the lamps and the light of the room that suit it.
+# Takes the camera to what is in turn, with the lamps and the light of the room that
+# suit it.
 func _aim(page: String) -> void:
 	_shot = page
 	($Workshop as Node).call("dim", Guide.LIT.get(page, 1.0))
@@ -657,57 +694,41 @@ func _point() -> void:
 		_camera.call("look_inside", car * (seat[0] as Vector3), car * (seat[1] as Vector3))
 		return
 	var shot: Array = Guide.SHOTS.get(_shot, Guide.SHOTS[""])
-	_camera.call("look", shot[0], shot[1], shot[2], shot[3])
+	var away := clampf(shot[3], minf(shot[3] * FURTHER, FAR), FAR)
+	_camera.call("look", shot[0], shot[1], shot[2], away)
 
 
-func _say(head: String, about: String, alarm := false) -> void:
-	_card.head = head
-	_card.about = about
-	_card.alarm = alarm
-	_plate.queue_redraw()
-	_panel.queue_redraw()
+# --- Words
 
 
-func _fit() -> void:
-	var window := get_viewport().get_visible_rect().size
-	var fit := minf(window.x / Vao.FRAME.x, window.y / Vao.FRAME.y)
-	_panel.scale = Vector2(fit, fit)
-	# A window that is not 16:9 keeps the menu on the left and centred in height.
-	_panel.position.y = (window.y - Vao.FRAME.y * fit) * 0.5
-	_panel.queue_redraw()
+func _say(brand: String, about: String, change := "") -> void:
+	_brand = brand
+	_about = about
+	_menu.strip.alarm = false
+	_menu.strip.remark = change
+	_menu.queue_redraw()
 
 
-func _paint_panel(on: Control) -> void:
-	var tall := Vao.FRAME.y
-	var over := absf(on.position.y / maxf(on.scale.y, 0.01))
-	var shape := PackedVector2Array(
-		[
-			Vector2(0, -over),
-			Vector2(WIDE + over * Vao.SLANT, -over),
-			Vector2(WIDE - (tall + over) * Vao.SLANT, tall + over),
-			Vector2(0, tall + over)
-		]
-	)
-	Vao.fill(on, shape, Color(Vao.NIGHT, 0.9))
-	var title: String = "GARAGEM" if _slot.is_empty() else _title_of(_slot)
-	Vao.text(on, title, Vector2(92, 172), 54, Vao.INK)
-	Vao.text(on, _hint(), Vector2(92, 1050), 20, Vao.MUTED)
+func _paint(on: Control) -> void:
+	_paint_words(on)
+	var rating := int(_then.get("rating", 0))
+	var found := Guide.class_of(rating)
+	var by := rating - int(_now.get("rating", 0))
+	var change := "%+d" % by if by != 0 else ""
+	var tone := Vao.PRIMARY if by > 0 else Vao.DANGER
+	var car_class := "CLASSE %s" % found[0]
 	if _life != null:
-		var status: Dictionary = _life.call("status")
-		Pager.paint_wallet(on, status, _life.call("money", status["balance_cents"]))
+		Vao.corner(on, Wallet.balance(_life), "%s   %d" % [car_class, rating], change, tone)
+	else:
+		Vao.corner(on, car_class, "%s   %d" % [found[1], rating], change, tone)
 
 
-func _hint() -> String:
-	if _tab == Guide.TUNE and _slot.is_empty():
-		return "SETAS: REGULAR     ESC / B: SAIR"
-	var verb := "INSTALAR" if _life == null else "COMPRAR"
-	var back := "VOLTAR"
-	if _tab == Guide.REPAIR:
-		verb = "CONSERTAR"
-	elif _tab == Guide.CARS:
-		verb = "PEGAR"
-	elif _slot.is_empty():
-		verb = "ABRIR"
-	if _slot.is_empty():
-		back = "SAIR"
-	return "ENTER / A: %s     ESC / B: %s     W / RT: ACELERAR" % [verb, back]
+func _paint_words(on: Control) -> void:
+	if (_brand + _about).is_empty():
+		return
+	Vao.glow(on, Rect2(-260, 60, 1500, 220), Color(Vao.SHADE, 0.5))
+	var x := WORDS_AT.x
+	if not _brand.is_empty():
+		Vao.text(on, _brand.to_upper(), Vector2(x, WORDS_AT.y + 24.0), 27, Vao.SOFT)
+		x += Vao.width(_brand.to_upper(), 27) + 18.0
+	Vao.paragraph(on, _about, Vector2(x, WORDS_AT.y - 3.0), 1240.0 - x, 25, Vao.INK)

@@ -72,7 +72,7 @@ components:
 
 **Direção aprovada:** Vão, escolhida pelo dono em 2026-12-20 (D-029), entre Vão, Plantão e Lastro. A avaliação cega com dois agentes preferia Lastro. Continua o Giroflex da rodada 3, de que o dono gostou.
 
-**Elemento-assinatura:** a borda de luz. No logo, é o contorno vermelho e azul. No menu, é a faixa azul inclinada do item escolhido. No símbolo, é o risco vermelho que corta o D. Fora disso, a tela fica escura e quieta.
+**Elemento-assinatura:** a borda de luz. No logo, é o contorno vermelho e azul. No menu, é o cartão da vez, com a moldura clara e a faixa azul inclinada no pé. No símbolo, é o risco vermelho que corta o D. Fora disso, a tela fica escura e quieta.
 
 **Voz:** marra, de quem é da rua (ver [MARCA.md](MARCA.md)). Botão: "Bora". Vazio: "Garagem vazia. Vai fazer corre." Erro: "Tá duro? Vai fazer corre. Faltam R$ 350."
 
@@ -110,7 +110,7 @@ Contraste calculado pelo kit: texto 15,0:1 à noite e 16,1:1 de dia; texto da se
 
 ## Layout
 
-Telas de 16:9, pensadas para 1080p a 3 m de distância. Margem lateral de 5% da largura. O menu fica à esquerda, o carro no centro e à direita, o saldo no canto superior direito. Ícone de botão do controle ao lado de cada ação.
+Telas de 16:9, pensadas para 1080p a 3 m de distância. Margem lateral de 5% da largura. O menu é uma fita de fotos no terço de baixo (D-121), o carro fica no centro, acima dela, as abas no alto à esquerda e o saldo no canto superior direito. Os comandos ficam no rodapé à direita, com a tecla e o botão do controle.
 
 ## Elevation & Depth
 
@@ -122,7 +122,7 @@ Canto vivo nos controles (0 px) e quase vivo nas superfícies (4 px). A faixa de
 
 ## Components
 
-- **Item de menu:** Du Corre Vão; selecionado, faixa `primary` inclinada com texto `on-primary` e seta. O foco de teclado acrescenta um contorno claro.
+- **Item de menu:** cartão inclinado com foto. Parado, foto escurecida e nome claro no pé. Na vez, ele cresce, ganha moldura `ink` e faixa `primary` com texto `on-primary`. Setas para cima e para baixo só aparecem quando ele muda um valor. O que não tem foto mostra um número grande ou um desenho em linha.
 - **Aviso:** superfície com borda inteira, ícone e texto; cor de situação sempre com rótulo escrito.
 - **HUD de direção (D-043):** com turbina ou nitro no carro, o velocímetro ganha dois relógios pequenos ou duas barras. Sem eles, nada aparece. Copo é o padrão; Lâmina e Cerco são ajustes do jogador. Os números ficam sobre fundo escuro próprio, nunca direto na cena. No tamanho Normal, o mostrador do Copo ocupa menos de um quarto da altura da tela. O corte de giro se lê pela posição, não só pelo vermelho. Só mostra dado que o jogo tem: sem saldo nem nome de rua inventados. Código em `game/godot/hud/`.
 - **Mapa da cidade (D-097):** fundo escuro, painel inclinado à esquerda e a cidade à direita. Âmbar (`warning`) é só do que o jogador pôs ali: o caminho e os pontos dele. Azul é trabalho, salmão é racha e polícia, verde é parque. O que o jogo chama vem em placa cheia, e o resto em placa escura com o desenho colorido. Todo tipo tem desenho e nome na legenda, então a cor nunca fala sozinha.

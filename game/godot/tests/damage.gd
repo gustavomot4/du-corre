@@ -132,17 +132,18 @@ func _check_workshop() -> void:
 	var screen := (load(GARAGE) as PackedScene).instantiate()
 	root.add_child(screen)
 	await _frames(10)
-	var list: Node = screen.get("_list")
-	var alarms := func() -> Dictionary: return screen.call("_alarms")
-	_expect((alarms.call() as Dictionary).has("repair"), "the garage hides the workshop")
-	screen.call("open_tab", "repair")
+	var strip: Control = screen.get("_menu").get("strip")
+	var offered := func() -> bool: return strip.has_node("Conserto")
+	screen.call("open_page", "")
+	_expect(offered.call(), "the garage hides the workshop")
+	screen.call("open_page", "repair")
 	await _frames(5)
 	for row in 2:
 		var what: String = ["mechanical", "bodywork"][row]
 		var price: int = life.call("repair_cents", _garage, what)
 		var had: int = life.call("status")["balance_cents"]
 		_expect(price > 0, "%s costs %d" % [what, price])
-		(list.get_child(row) as Button).pressed.emit()
+		(strip.get_child(row) as Button).pressed.emit()
 		await _frames(2)
 		var paid := had - int(life.call("status")["balance_cents"])
 		var fixed: bool = _garage.call("harm")[what] == 0.0
@@ -151,7 +152,8 @@ func _check_workshop() -> void:
 		else:
 			_expect(paid == 0 and not fixed, "%s was fixed on credit" % what)
 			_garage.call("repair", what)
-	_expect((alarms.call() as Dictionary).is_empty(), "the workshop still wants the car")
+	screen.call("open_page", "")
+	_expect(not offered.call(), "the workshop still wants the car")
 	screen.queue_free()
 
 

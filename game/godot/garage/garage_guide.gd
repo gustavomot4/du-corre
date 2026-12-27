@@ -3,18 +3,70 @@
 extends RefCounted
 
 const CARS := "cars"
-const PAINT := "paint"
-const TUNE := "tune"
 const REPAIR := "repair"
-## The pages, in the order of the tabs. The ones of the parts come from DcGarage.groups().
-const TABS := {
-	CARS: "CARROS",
-	"mechanics": "MECÂNICA",
-	"body": "VISUAL",
-	PAINT: "PINTURA",
-	"cabin": "INTERIOR",
-	TUNE: "ACERTO",
-	REPAIR: "CONSERTO",
+## Before the name of what takes a colour, and of the regulations, in the name of a page.
+const TINT := "tint:"
+const KNOB_PAGE := "knobs:"
+## The cards of the first page, in order, and the pages behind each one.
+const GROUPS := {
+	CARS: ["CARROS", [CARS]],
+	"engine":
+	[
+		"MOTOR",
+		[
+			"engine",
+			"turbo",
+			"nitro",
+			"ecu",
+			"intake",
+			"exhaust",
+			"gearbox",
+			"differential",
+			"diet",
+			"knobs:engine"
+		]
+	],
+	"wheels": ["RODAS", ["wheels", "tires", "brakes", "suspension", "knobs:wheels"]],
+	"body":
+	[
+		"LATARIA",
+		["front", "rear", "skirts", "flares", "hood", "wing", "roof", "film", "knobs:body"]
+	],
+	"paint":
+	["PINTURA", ["tint:body", "finish", "wrap", "tint:second", "tint:wheels", "tint:calipers"]],
+	"lights": ["LUZES", ["headlights", "taillights", "neon", "tint:neon"]],
+	"cabin": ["INTERIOR", ["steering", "shifter", "seats", "trim", "gauges", "tint:dash"]],
+	REPAIR: ["CONSERTO", [REPAIR]],
+}
+## Where the camera goes for each of those cards: a key of SHOTS.
+const GROUP_SHOTS := {
+	CARS: CARS,
+	"engine": "engine",
+	"wheels": "wheels",
+	"body": "front",
+	"paint": "tint:body",
+	"lights": "headlights",
+	"cabin": "film",
+	REPAIR: REPAIR,
+}
+const TUNE := "tune"
+const TUNE_TITLE := "ACERTO"
+const KNOBS_OF := {
+	"knobs:engine": ["boost", "final_drive", "diff_lock"],
+	"knobs:wheels":
+	[
+		"height",
+		"spring_front",
+		"spring_rear",
+		"damping",
+		"bar_front",
+		"bar_rear",
+		"camber_front",
+		"camber_rear",
+		"brake_balance",
+		"pressure"
+	],
+	"knobs:body": ["wing_angle"],
 }
 const SLOTS := {
 	"engine": "MOTOR",
@@ -82,14 +134,14 @@ const STOCK_ABOUT := {
 	"trim": "Cinza de fábrica. Não suja e não anima.",
 	"gauges": "Só o painel que veio.",
 }
-## What takes a colour: page, title and what it says with nothing on.
+## What takes a colour: title and what it says with nothing on.
 const TINTS := {
-	"body": [PAINT, "COR", ""],
-	"second": [PAINT, "SEGUNDA COR", "A cor que veio com o adesivo."],
-	"wheels": [PAINT, "COR DAS RODAS", "No metal, como saiu da caixa."],
-	"calipers": [PAINT, "COR DAS PINÇAS", "Pinça crua. Ninguém repara."],
-	"neon": ["body", "COR DO NEON", "Branco de posto."],
-	"dash": ["cabin", "LUZ DO PAINEL", "Como veio de fábrica."],
+	"body": ["COR", ""],
+	"second": ["SEGUNDA COR", "A cor que veio com o adesivo."],
+	"wheels": ["COR DAS RODAS", "No metal, como saiu da caixa."],
+	"calipers": ["PINÇAS", "Pinça crua. Ninguém repara."],
+	"neon": ["COR DO NEON", "Branco de posto."],
+	"dash": ["LUZ DO PAINEL", "Como veio de fábrica."],
 }
 ## The slot that must have something on before its colour matters.
 const TINT_NEEDS := {"second": "wrap", "neon": "neon"}
@@ -116,17 +168,19 @@ const KNOBS := {
 	"wing_angle": ["ÂNGULO DA ASA", "°", 0, "Mais asa cola na curva rápida e segura na reta."],
 }
 const LOCKED := "TRAVADO"
-const LOCKED_ABOUT := "A peça que está no carro não regula. ENTER abre %s."
+const LOCKED_ABOUT := "A peça que está no carro não regula. A que regula tá em %s."
 const UNTUNE := "VOLTAR TUDO"
 const UNTUNE_ABOUT := "Cada regulagem volta pra onde a peça veio."
-const LEAVE := "BORA"
 
 ## How the player stands with each car.
 const DRIVING := "NA MÃO"
+const MISSING := "FALTAM %s"
+const GIFT := "DE GRAÇA"
+const SOUND := "EM ORDEM"
 const YOURS := "SEU"
 const SWAP := "TROCA DE GRAÇA"
 const IN_YARD := "PÁTIO: %s"
-const SWAP_ABOUT := "Escolhe com qual começar. Depois do primeiro corre, carro custa."
+const FIRST_CAR := "O PRIMEIRO É DE GRAÇA. DEPOIS DO PRIMEIRO CORRE, CARRO CUSTA"
 const YARD_ABOUT := "Tá no pátio, tomando sol. Paga e ele volta."
 const MADE_IN := "%s, %d"
 

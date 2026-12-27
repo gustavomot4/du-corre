@@ -283,6 +283,15 @@ jobs:
           grep -q '^OK: ' garage.log || { echo "garage test did not print OK"; exit 1; }
           exit "$status"
 
+      # Check shot coverage, caching and queue order without rendering the cards.
+      - name: Photo booth test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/booth.log" --script res://tests/booth.gd || status=$?
+          cat booth.log
+          grep -q '^OK: ' booth.log || { echo "booth test did not print OK"; exit 1; }
+          exit "$status"
+
       # The way in: title screen, start of a drive, garage and back.
       - name: Title screen test
         run: |

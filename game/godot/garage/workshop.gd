@@ -19,7 +19,7 @@ const STREET := Color("ff9a3d")
 const NEON_RED := Color("ff2149")
 const NEON_BLUE := Color("1f63ff")
 const NEON_SIZE := Vector2i(1280, 320)
-const NEON_AT := Vector3(0.05, 2.5, ROOM.z - 0.06)
+const NEON_AT := Vector3(0.05, 1.95, ROOM.z - 0.06)
 
 ## How long the room is captured for its own reflections before it is kept.
 const PROBE_FRAMES := 12
