@@ -35,6 +35,8 @@ const THICK_M: f64 = 0.15;
 const STEP_M: f64 = 5.0;
 /// Below the ground, where it falls between two points.
 const FOOT_M: f64 = 0.35;
+/// Less wall than this, touching no house, is left out.
+const LONELY_M: f64 = 6.0;
 const RETURN_M: f64 = 13.0;
 
 /// Style of `Surface::Bars`, in its `b`.
@@ -706,6 +708,20 @@ fn runs_along(
                 run.returns.push([from, add(from, mul(inward, deep + 0.4))]);
             }
         }
+    }
+    // A few metres between two empty lots, with no house at either end, would be a
+    // gate alone in the middle of the pavement.
+    let long: f64 = out.iter().map(Run::length).sum();
+    let ends = [
+        out.first().map(|r| r.line[0].0),
+        out.last().and_then(|r| r.line.last()).map(|l| l.0),
+    ];
+    let held = ends
+        .into_iter()
+        .flatten()
+        .any(|p| place.houses.blocked(p, 0.8));
+    if long < LONELY_M && !held && out.iter().all(|r| r.returns.is_empty()) {
+        out.clear();
     }
     out
 }
