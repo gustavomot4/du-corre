@@ -23,6 +23,15 @@
 
 ## Última sessão
 
+- **Claude · Pneu, freio, diferencial, suspensão e nitro que se explicam na loja, 27/12.** Três defeitos que o dono mandou consertar. Feito na nuvem e publicado na `main`. **Recompile a ponte** (`cargo build -p dc-bridge`) e **gere as malhas** (`node art/cars/coachwork/build.cjs`), por causa da alavanca nova. O mapa não muda.
+  - **Pneus e freios:** cada um tem o seu desenho, no cartão e no carro, nos onze carros e com qualquer roda. Os cinco pneus mudam na banda e no nome escrito do lado. Os freios mudam no disco e na pinça, e o de mão hidráulico troca a alavanca lá dentro e põe uma segunda pinça atrás. Na página FREIOS e na cor das pinças, a roda da frente sai e o carro fica num cavalete. Na de PNEUS, a roda vira para mostrar a banda.
+  - **Diferencial e suspensão:** o cartão mostra o que muda de verdade: quanto o diferencial trava, e quantos milímetros o carro desce e quanto a mola endurece.
+  - **Nitro:** o aviso diz quanto cai o 0 a 100 com o botão apertado e quantos cavalos entram. A nota do carro conta metade desse ganho, então carro com garrafa sobe de nota, e os rivais do mesmo nível acompanham.
+  - **De quebra:** o miolo da roda de fábrica do Topázio não fica mais por cima das outras rodas.
+  - **Onde está:** [tyre_meshes.gd](../game/godot/cars/tyre_meshes.gd) (`TREADS` e `NAMES`), [brake_meshes.gd](../game/godot/cars/brake_meshes.gd), [car_wheels.gd](../game/godot/cars/car_wheels.gd) (`take_off`), [garage_pictures.gd](../game/godot/garage/garage_pictures.gd) (`stance` e `lock`) e [figures.rs](../game/crates/dc-tuning/src/figures.rs). A alavanca é `hydraulic`, em [cockpit.cjs](../art/cars/hatch-v3/cockpit.cjs).
+  - **Referências (D-042):** continuação das rodas em código da casa. O catálogo não tem pneu nem freio que se adapte ao tamanho de cada carro. Nada copiado. As marcas são as inventadas que já estavam nas fichas.
+  - **Testes:** Rust, `gdformat`, `gdlint`, régua em todos os carros e os vinte e dois do Godot em Linux. O `garage.gd` agora reprova duas opções de pneu, freio, diferencial ou suspensão que pareçam iguais em qualquer carro, e freio que não caiba na roda.
+  - **Limites:** fotos com placa de vídeo simulada. O disco não esquenta nem acende ao frear. O freio de tambor da traseira de fábrica continua desenhado como disco.
 - **Claude · A rua da Paulista com as medidas reais, 27/12.** Etapa 1 do [plano](../docs/mapa.md#paulista-e-augusta-mais-perto-do-real) (D-138). Feito na nuvem e publicado na `main`.
   - **Para ver:** recompile a ponte (`cargo build -p dc-bridge`) e **gere o mapa de novo** (`tools/osm-import`). O jogo novo abre o mapa antigo, mas um jogo antigo não abre o mapa novo.
   - **O que mudou:** pistas de 11,8 m, ciclovia de 4 m com as pinturas, gradil que cai, mastros, colunas com semáforo e nome da rua, faixa de ônibus e luz. A tabela do que é real e do que é aproximado está em [mapa.md](../docs/mapa.md#a-rua-da-paulista-medida).
@@ -44,7 +53,6 @@
   - **Referências (D-042):** conserto do que a casa já tem. O catálogo não tem fonte aplicável. Nada copiado.
   - **Testes:** `gdformat`, `gdlint`, régua em todos os carros e os vinte e dois do Godot em Linux, os de cidade no mapa inventado do CI. O `garage.gd` agora confere em todos os carros, com os dois bancos, se algo tapa a manopla, o banco, o nitro ou os relógios.
   - **Limites:** fotos com placa de vídeo simulada. O assoalho do carona no Fuzuê e no Topázio é escuro, mas a garrafa aparece.
-  - **Ficou de fora:** o cartão do diferencial mostra o mesmo 0 a 100 em quase todas as opções, e o da suspensão, quase o mesmo número. Freio e pneu não mudam de desenho no carro. O aviso ao escolher o nitro ainda diz que o carro fica mais lento, porque a conta deixa o nitro de fora.
 - **Claude · Nitro com fogo e neon sem o quadrado, 27/12.** Pedido do dono (D-134), que aprovou a prévia do nitro. Feito na nuvem e publicado na `main`.
   - **Neon:** a neblina somava a cor dela no plano inteiro da luz, e ele aparecia como um retângulo claro, à noite, em todos os carros. O [neon.gdshader](../game/godot/cars/finish/neon.gdshader) agora ignora a neblina, e a luz acaba redonda antes da borda (`REACH`).
   - **Nitro:** jato de fogo em cada ponteira, estouro laranja ao abrir a garrafa e luz no asfalto. A câmera recua uns 40 cm e abre um pouco, sem tranco. Os rivais usam a mesma chama. **Recompile a ponte**, por causa da força. Malhas e mapa não mudam.
