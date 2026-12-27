@@ -12,7 +12,7 @@ use crate::osm::{Area, Osm};
 use crate::poly::{self, Shapes};
 
 /// Written over the streets, so they stand where there is room for them.
-const DISTRICTS: [(&str, P2); 21] = [
+const DISTRICTS: [(&str, P2); 29] = [
     ("Paulista", [300.0, 330.0]),
     ("Baixo Augusta", [330.0, -640.0]),
     ("Consolação", [560.0, -1210.0]),
@@ -35,6 +35,15 @@ const DISTRICTS: [(&str, P2); 21] = [
     ("Mooca", [4900.0, -900.0]),
     ("Belém", [6500.0, -1850.0]),
     ("Tatuapé", [8330.0, -1980.0]),
+    // Marginal Pinheiros to Interlagos.
+    ("Granja Julieta", [-5750.0, 8250.0]),
+    ("Panamby", [-6900.0, 7950.0]),
+    ("Santo Amaro", [-6000.0, 10250.0]),
+    ("Socorro", [-5850.0, 11950.0]),
+    ("Jurubatuba", [-4550.0, 12500.0]),
+    ("Veleiros", [-5150.0, 12950.0]),
+    ("Interlagos", [-4700.0, 14300.0]),
+    ("Cidade Dutra", [-4850.0, 16050.0]),
 ];
 
 /// Outlines of the survey by their number, negative for a relation, with the
@@ -196,7 +205,7 @@ fn middle(shapes: &Shapes) -> Option<P2> {
 }
 
 /// Triangles in decimetres, cut where the map ends.
-fn corners(shapes: &Shapes, region: Region) -> Vec<[i32; 2]> {
+pub fn corners(shapes: &Shapes, region: Region) -> Vec<[i32; 2]> {
     let shapes = poly::simplify(&poly::union(shapes), ROUGH_M);
     let mut out = Vec::new();
     for id in region.blocks() {

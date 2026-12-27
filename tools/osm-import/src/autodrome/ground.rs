@@ -350,6 +350,24 @@ impl Ground {
         STREET_STEP_M * (1.0 - least / STREET_REACH_M).max(0.0)
     }
 
+    pub fn middle(&self) -> P2 {
+        Rect::around(self.site.iter().flatten()).middle()
+    }
+
+    /// Where cars drive, race or not.
+    pub fn is_driven(&self, p: P2) -> bool {
+        self.layers.iter().any(|(look, shapes)| {
+            look.surfaces().1 == Surface::Asphalt
+                && shapes.iter().any(|s| {
+                    poly::bounds(s).contains(p) && crate::geo::inside(p, &poly::to_rings(s))
+                })
+        })
+    }
+
+    pub fn shape(&self) -> Shapes {
+        pieces(self.site.clone())
+    }
+
     /// Whether a place belongs to the autodrome.
     pub fn holds(&self, p: P2) -> bool {
         crate::geo::inside(p, &self.site)
@@ -462,15 +480,23 @@ fn follow(line: &Line, code: u8, t: [P2; 3], out: &mut [Vertex; 3]) {
 }
 
 /// The yard behind the pits, for the lorries.
-const PADDOCK: [P2; 8] = [
-    [-4400.0, 15640.0],
-    [-4230.0, 15600.0],
-    [-4150.0, 15700.0],
+const PADDOCK: [P2; 16] = [
+    [-4163.1, 15433.8],
+    [-4051.2, 15463.8],
+    [-4100.3, 15540.3],
+    [-4138.5, 15638.6],
+    [-4124.9, 15701.3],
+    [-4122.1, 15775.1],
+    [-4152.2, 15847.7],
     [-4180.0, 15930.0],
     [-4240.0, 15990.0],
     [-4330.0, 15960.0],
     [-4360.0, 15990.0],
     [-4440.0, 15690.0],
+    [-4400.0, 15640.0],
+    [-4288.7, 15608.5],
+    [-4255.9, 15562.1],
+    [-4206.8, 15474.8],
 ];
 
 /// The lane for its whole length and the apron before the garages.

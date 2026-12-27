@@ -2,7 +2,9 @@
 //! stands and what is around them. Everything comes from `autodrome/data/`, so
 //! it stands alone as the map of a race and can be set into the map of the city.
 
+mod arena;
 mod barriers;
+mod gates;
 mod ground;
 mod kit;
 mod letters;
@@ -13,15 +15,22 @@ mod stands;
 mod survey;
 mod things;
 
-use dc_world::{Block, BlockId, Kerbs, Manifest, Spawn};
+use std::collections::HashSet;
+
+use dc_world::{
+    Block, BlockId, Kerbs, Manifest, Outline, OutlineKind, Place, PlaceKind, PlaceMap, Spawn,
+};
 use rayon::prelude::*;
 
+use crate::atlas;
 use crate::build::{Notes, ORIGIN, World};
 use crate::dem;
 use crate::error::Result;
 use crate::geo::{P2, Projection, Rect, Region, yaw_of};
 use crate::ground::Partition;
 use crate::mesh::BlockBuilder;
+use crate::osm::{Osm, Way};
+use crate::poly::Shapes;
 use crate::terrain::Terrain;
 use ground::Ground;
 use kit::{Built, Kit};
@@ -29,21 +38,79 @@ use survey::Survey;
 
 /// Altitude of y = 0, as in the rest of the city.
 const BASE_M: f64 = 817.0;
+const NAME: &str = "Autódromo de Interlagos";
+/// The track is seen across the valley, so it keeps its shape from afar.
+const FAR_CELL_M: f64 = 16.0;
 
 pub struct Autodrome {
     survey: Survey,
     ground: Ground,
+    blocks: Vec<BlockId>,
 }
 
 impl Autodrome {
     pub fn new() -> Self {
         let survey = Survey::shipped();
         let ground = Ground::new(&survey);
-        Self { survey, ground }
+        let blocks = relief::blocks(&survey);
+        Self {
+            survey,
+            ground,
+            blocks,
+        }
     }
 
-    pub fn blocks(&self) -> Vec<BlockId> {
-        relief::blocks(&self.survey)
+    /// The autodrome, if this part of the city has it.
+    pub fn within(region: Region) -> Option<Self> {
+        let it = Self::new();
+        it.blocks.iter().all(|id| region.has(*id)).then_some(it)
+    }
+
+    pub fn has(&self, id: BlockId) -> bool {
+        self.blocks.contains(&id)
+    }
+
+    /// Takes away what the map of the city says of the place: here it is drawn
+    /// from better measures. Streets that go in end at the wall.
+    pub fn clear(&self, osm: &mut Osm) {
+        let gone: HashSet<i64> = osm
+            .nodes
+            .iter()
+            .filter(|n| self.ground.holds(n.at))
+            .map(|n| n.id)
+            .collect();
+        let mut kept = Vec::with_capacity(osm.ways.len());
+        for way in std::mem::take(&mut osm.ways) {
+            if !way.nodes.iter().any(|n| gone.contains(n)) {
+                kept.push(way);
+                continue;
+            }
+            for run in way.nodes.split(|n| gone.contains(n)) {
+                if run.len() > 1 {
+                    kept.push(Way {
+                        nodes: run.to_vec(),
+                        ..way.clone()
+                    });
+                }
+            }
+        }
+        osm.ways = kept;
+        osm.areas.retain(|a| {
+            let ring = a.rings.first().map_or(&[][..], Vec::as_slice);
+            let inner = ring.iter().filter(|p| self.ground.holds(**p)).count();
+            a.tags.has("name") && !a.tags.has("building") || inner * 2 < ring.len().max(1)
+        });
+        osm.retain_nodes(|n| !gone.contains(&n.id));
+    }
+
+    /// The ground of the city stops at the wall.
+    pub fn cut(&self, part: &Partition) -> Partition {
+        part.without(&self.ground.shape())
+    }
+
+    pub fn race(&self, terrain: &Terrain) -> (String, Vec<u8>) {
+        let text = race::json(&self.survey, terrain);
+        (race::FILE.to_owned(), text.into_bytes())
     }
 
     /// Bends the ground of the map to the heights of the track.
@@ -55,6 +122,7 @@ impl Autodrome {
     pub fn build(&self, terrain: &Terrain) -> Built {
         let mut kit = Kit::new(terrain, &self.ground);
         barriers::build(&mut kit, &self.survey);
+        gates::build(&mut kit, &self.survey);
         pits::build(&mut kit, &self.survey);
         stands::build(&mut kit, &self.survey);
         things::build(&mut kit, &self.survey);
@@ -66,38 +134,65 @@ impl Autodrome {
         self.ground.emit(&self.survey, terrain, &bounds, block);
     }
 
-    pub fn emit_far(&self, id: BlockId, terrain: &Terrain, block: &mut BlockBuilder) {
+    /// The ground from afar, with what the city has around it.
+    pub fn emit_far(
+        &self,
+        id: BlockId,
+        around: &Partition,
+        terrain: &Terrain,
+        block: &mut BlockBuilder,
+    ) {
         let bounds = Region::one(id).rect();
         let square = crate::poly::rect(&bounds);
         let (road, grass) = self.ground.seen_from_afar();
+        let mine = |shapes: &Shapes| crate::poly::intersect(shapes, &square);
         let part = Partition {
-            road: crate::poly::intersect(&road, &square),
-            grass: crate::poly::intersect(&grass, &square),
-            ..Partition::default()
+            road: crate::poly::join(&around.road, &mine(&road)),
+            grass: crate::poly::join(&around.grass, &mine(&grass)),
+            ..around.clone()
         };
-        crate::far::ground(block, &part, &bounds, terrain);
+        crate::far::ground_by(FAR_CELL_M, block, &part, &bounds, terrain);
     }
 
-    fn spawn(&self, name: &str, s: f64, lat: f64) -> Spawn {
-        let p = self.survey.track.at(s);
-        let [x, z] = self.survey.track.point(s, lat);
-        let y = relief::on_track(&self.survey.track, s, lat);
+    /// Its name and the track, on the big map.
+    pub fn mark(&self, region: Region, map: &mut PlaceMap) {
+        let track = &self.survey.track;
+        let rings = track.band(0.0, track.length, 12.0, |p| [-p.half, p.half]);
+        let road: Shapes = rings.iter().map(|r| crate::poly::piece(r)).collect();
+        let mut corners = atlas::corners(&road, region);
+        let kind = OutlineKind::Building;
+        match map.outlines.iter_mut().find(|o| o.kind == kind) {
+            Some(outline) => outline.corners.append(&mut corners),
+            None => map.outlines.push(Outline { kind, corners }),
+        }
+        let [x, z] = self.ground.middle();
+        map.places.push(Place {
+            kind: PlaceKind::Landmark,
+            name: NAME.to_owned(),
+            at: [x.round() as f32, z.round() as f32],
+        });
+    }
+
+    /// On the pole.
+    pub fn spawn(&self) -> Spawn {
+        let track = &self.survey.track;
+        let (s, lat) = ground::grid(&self.survey)[0];
+        let [x, z] = track.point(s, lat);
         Spawn {
-            name: name.to_owned(),
-            position: [x as f32, y as f32, z as f32],
-            yaw: yaw_of(p.ahead),
+            name: NAME.to_owned(),
+            position: [x as f32, relief::on_track(track, s, lat) as f32, z as f32],
+            yaw: yaw_of(track.at(s).ahead),
         }
     }
 }
 
-/// The autodrome alone, on the bare ground of the elevation model, and the file
-/// with what a race needs.
-pub fn alone(dem: &std::path::Path) -> Result<(World, (String, Vec<u8>))> {
+/// The autodrome alone, on the bare ground of the elevation model.
+pub fn alone(dem: &std::path::Path) -> Result<World> {
     let projection = Projection::new(ORIGIN.0, ORIGIN.1);
     let autodrome = Autodrome::new();
-    let ids = autodrome.blocks();
+    let ids = &autodrome.blocks;
     let mut map = Rect::EMPTY;
-    for id in &ids {
+    for id in ids {
         let r = Region::one(*id).rect();
         map.grow_to(r.min);
         map.grow_to(r.max);
@@ -113,7 +208,9 @@ pub fn alone(dem: &std::path::Path) -> Result<(World, (String, Vec<u8>))> {
             autodrome.emit(*id, &terrain, &mut near);
             built.emit(*id, &mut near);
             let mut distant = BlockBuilder::new(*id);
-            autodrome.emit_far(*id, &terrain, &mut distant);
+            let lights = near.props.iter().filter(|p| p.kind.is_light());
+            distant.props = lights.copied().collect();
+            autodrome.emit_far(*id, &Partition::default(), &terrain, &mut distant);
             built.emit_far(*id, &mut distant);
             let (mut near, mut distant) = (near.finish(), distant.finish());
             near.snap();
@@ -121,8 +218,7 @@ pub fn alone(dem: &std::path::Path) -> Result<(World, (String, Vec<u8>))> {
             (near, distant)
         })
         .unzip();
-    let race = race::json(&autodrome.survey, &terrain).into_bytes();
-    let world = World {
+    Ok(World {
         manifest: Manifest {
             name: "Interlagos".to_owned(),
             attribution: CREDITS.map(str::to_owned).to_vec(),
@@ -132,7 +228,7 @@ pub fn alone(dem: &std::path::Path) -> Result<(World, (String, Vec<u8>))> {
             kerbs: Kerbs::Centre,
             blocks: ids.iter().map(|b| [b.x, b.z]).collect(),
             beyond: Vec::new(),
-            spawns: vec![autodrome.spawn("Reta dos boxes", 4200.0, 0.0)],
+            spawns: vec![autodrome.spawn()],
         },
         streets: dc_world::StreetGraph::default(),
         walks: dc_world::WalkMap::default(),
@@ -143,11 +239,11 @@ pub fn alone(dem: &std::path::Path) -> Result<(World, (String, Vec<u8>))> {
         far,
         beyond: Vec::new(),
         notes: Notes::default(),
-    };
-    Ok((world, (race::FILE.to_owned(), race)))
+        others: vec![autodrome.race(&terrain)],
+    })
 }
 
-const CREDITS: [&str; 4] = [
+pub const CREDITS: [&str; 4] = [
     "© colaboradores do OpenStreetMap (ODbL)",
     "Relevo: Copernicus DEM GLO-30. © DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido no âmbito do Copernicus pela União Europeia e pela ESA; todos os direitos reservados",
     "Alturas da pista: telemetria pública da Fórmula 1 reunida pelo TracingInsights (Apache-2.0)",

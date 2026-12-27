@@ -96,6 +96,11 @@ impl Partition {
         }
     }
 
+    /// The same with a hole in it.
+    pub fn without(&self, hole: &Shapes) -> Self {
+        self.map(|s| poly::subtract(s, hole))
+    }
+
     /// The part inside each block, in the order of `region.blocks()`.
     pub fn by_block(&self, region: Region) -> Vec<Partition> {
         let whole = region.rect();

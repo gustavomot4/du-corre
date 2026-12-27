@@ -13,6 +13,17 @@ const CELL_M: f64 = 32.0;
 const SKIRT_M: f64 = 4.0;
 
 pub fn ground(block: &mut BlockBuilder, part: &Partition, bounds: &Rect, terrain: &Terrain) {
+    ground_by(CELL_M, block, part, bounds, terrain);
+}
+
+/// The same with triangles of another size.
+pub fn ground_by(
+    cell: f64,
+    block: &mut BlockBuilder,
+    part: &Partition,
+    bounds: &Rect,
+    terrain: &Terrain,
+) {
     let road = poly::simplify(&part.road, 0.7);
     let rest = poly::subtract(&poly::rect(bounds), &road);
     let green = if part.wood.is_empty() {
@@ -28,7 +39,7 @@ pub fn ground(block: &mut BlockBuilder, part: &Partition, bounds: &Rect, terrain
         (Surface::Lot, poly::subtract(&rest, &green), KERB_M),
     ];
     for (surface, shapes, raise) in &layers {
-        drape(shapes, bounds, CELL_M, |t| {
+        drape(shapes, bounds, cell, |t| {
             block.draw(*surface, t.map(|p| vertex(terrain, p, *raise)));
         });
     }

@@ -1,6 +1,7 @@
 # Headless test of Interlagos: the places of the grid and of the pits stand on the
 # ground, cars wait on the grid without sliding, and the autopilot (Rust) drives a whole
-# lap inside the white lines. The map comes from `osm-import autodrome`.
+# lap inside the white lines. Then it drives in from the street, through the two open
+# gates. The map comes from `osm-import build --area interlagos`.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/interlagos.gd
 extends SceneTree
 
@@ -14,6 +15,50 @@ const LENGTH_M := Vector2(4280.0, 4325.0)
 ## How far the asphalt may be from where the file says that it is, m.
 const GROUND_SLACK_M := 0.12
 const SLIDE_M := 0.5
+## From the square to the track: by the houses of the gate, round the outside of the
+## track and in where it climbs to the pits.
+const WAY_IN: Array[Vector2] = [
+	Vector2(-4645, 15487),
+	Vector2(-4624, 15478),
+	Vector2(-4608, 15465),
+	Vector2(-4599, 15445),
+	Vector2(-4595, 15425),
+	Vector2(-4591, 15405),
+	Vector2(-4589, 15385),
+	Vector2(-4586, 15365),
+	Vector2(-4577, 15345),
+	Vector2(-4572, 15325),
+	Vector2(-4566, 15305),
+	Vector2(-4562, 15285),
+	Vector2(-4557, 15265),
+	Vector2(-4552, 15245),
+	Vector2(-4547, 15225),
+	Vector2(-4543, 15205),
+	Vector2(-4538, 15185),
+	Vector2(-4533, 15165),
+	Vector2(-4530, 15145),
+	Vector2(-4515, 15125),
+	Vector2(-4499, 15109),
+	Vector2(-4483, 15093),
+	Vector2(-4467, 15077),
+	Vector2(-4451, 15061),
+	Vector2(-4435, 15047),
+	Vector2(-4415, 15036),
+	Vector2(-4395, 15024),
+	Vector2(-4375, 15012),
+	Vector2(-4355, 15005),
+	Vector2(-4335, 15005),
+	Vector2(-4315, 15005),
+	Vector2(-4295, 15010),
+	Vector2(-4313, 15022),
+	Vector2(-4329, 15038),
+	Vector2(-4349, 15048),
+	Vector2(-4369, 15053),
+	Vector2(-4389, 15060),
+	Vector2(-4392, 15061),
+]
+const WAY_IN_KMH := 45.0
+const WAY_IN_S := 150.0
 
 var _scene: Node3D
 var _car: RigidBody3D
@@ -27,6 +72,7 @@ var _top_kmh := 0.0
 var _flight_s := 0.0
 var _gap := 0.0
 var _seen := {}
+var _entering := false
 
 
 func _initialize() -> void:
@@ -41,12 +87,14 @@ func _initialize() -> void:
 func _physics_process(_delta: float) -> bool:
 	if _time == 0.0:
 		if not bool(_scene.get_node("World").call("is_open")):
-			print("SKIP: no map of Interlagos; make it with osm-import autodrome")
+			print("SKIP: no map of Interlagos; make it with osm-import build --area interlagos")
 			quit(0)
 			return true
 		_check_places()
 		_spot = _car.global_position
 	_time += TICK
+	if _entering:
+		return _come_in()
 	if _time < SETTLE_S:
 		_car.call("set_controls", 0.0, 0.0, 0.0, 1.0)
 		return false
@@ -60,11 +108,13 @@ func _physics_process(_delta: float) -> bool:
 	if progress < float(_car.call("route_length")):
 		if _time > TIME_LIMIT_S:
 			_wrong.append("no full lap in %.0f s: %.0f m" % [TIME_LIMIT_S, progress])
+			_report_lap()
 			_finish()
 			return true
 		return false
-	_finish()
-	return true
+	_report_lap()
+	_go_to_the_street()
+	return false
 
 
 func _check_places() -> void:
@@ -116,7 +166,7 @@ func _check_ground(middle: Vector3) -> void:
 	_gap = maxf(_gap, absf((hit["position"] as Vector3).y - middle.y))
 
 
-func _finish() -> void:
+func _report_lap() -> void:
 	var lap_s := _time - SETTLE_S
 	var length: float = _track.call("length")
 	print("  volta de %.0f m em %.1f s, máxima de %.0f km/h" % [length, lap_s, _top_kmh])
@@ -132,6 +182,49 @@ func _finish() -> void:
 		_wrong.append("%.2f s in the air" % _flight_s)
 	if _gap > GROUND_SLACK_M:
 		_wrong.append("the ground is %.2f m away from the file" % _gap)
+
+
+func _go_to_the_street() -> void:
+	_entering = true
+	_time = 0.0
+	_scene.get_node("World").call("load_around", Vector3(WAY_IN[0].x, 0.0, WAY_IN[0].y))
+	var route := PackedVector3Array()
+	for point in WAY_IN:
+		route.append(Vector3(point.x, 0.0, point.y))
+	var ground := _floor(route[0])
+	var way := route[1] - route[0]
+	var turn := Basis(Vector3.UP, atan2(-way.x, -way.z))
+	_car.call("stop_autopilot")
+	_car.global_transform = Transform3D(turn, ground + Vector3.UP * 0.3)
+	_car.linear_velocity = Vector3.ZERO
+	_car.angular_velocity = Vector3.ZERO
+	_car.call("reset_car")
+	_car.call("follow_route", route, false)
+	_car.call("limit_route_speed", 0.0, _car.call("route_length"), WAY_IN_KMH)
+
+
+func _floor(point: Vector3) -> Vector3:
+	var ray := PhysicsRayQueryParameters3D.create(
+		Vector3(point.x, 20.0, point.z), Vector3(point.x, -120.0, point.z)
+	)
+	ray.exclude = [_car.get_rid()]
+	var hit := _scene.get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit.get("position", Vector3(point.x, -36.0, point.z))
+
+
+func _come_in() -> bool:
+	var left := float(_car.call("route_length")) - float(_car.call("route_progress"))
+	if left > 6.0 and _time < WAY_IN_S:
+		return false
+	if left > 6.0:
+		_wrong.append("stopped %.0f m before the track at %s" % [left, _car.global_position])
+	else:
+		print("  da rua até a pista em %.0f s" % _time)
+	_finish()
+	return true
+
+
+func _finish() -> void:
 	if _wrong.is_empty():
 		print("OK: Interlagos is ready for a race")
 		quit(0)

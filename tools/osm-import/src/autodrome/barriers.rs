@@ -1,6 +1,7 @@
 //! What stops a car: guard rails, concrete, tyres and fences.
 
-use super::kit::{Kit, P3, Part, Tone, look, walked, ways};
+use super::gates::{at_gate, steps};
+use super::kit::{Kit, P3, Part, Tone, look, ways};
 use super::pits;
 use super::survey::Survey;
 use crate::geo::{P2, add, dist, lerp, mul, right};
@@ -13,7 +14,7 @@ const POST_M: f64 = 4.0;
 const TYRES_HIGH_M: f64 = 1.05;
 const TYRES_DEEP_M: f64 = 0.66;
 
-fn lift(p: P2, y: f64) -> P3 {
+pub fn lift(p: P2, y: f64) -> P3 {
     [p[0], y, p[1]]
 }
 
@@ -233,13 +234,14 @@ fn by_the_pits(s: f64, lat: f64) -> bool {
 
 pub fn build(kit: &mut Kit, survey: &Survey) {
     let (track, pit) = (&survey.track, &survey.pit);
+    let gates = super::gates::places(survey);
     // Of the map, piece by piece: what each one is depends on where it runs.
     for d in survey
         .drawn
         .iter()
         .filter(|d| matches!(d.kind, "fence" | "wall"))
     {
-        let points = walked(&d.points, 4.0);
+        let points = steps(&d.points, &gates);
         let place = |p: P2| track.beside(p);
         let mut runs: Vec<(u8, f64, Vec<P2>)> = Vec::new();
         for w in points.windows(2) {
@@ -250,7 +252,7 @@ pub fn build(kit: &mut Kit, survey: &Survey) {
                     .beside(middle)
                     .is_some_and(|b| b.lat.abs() < pit.at(b.s).half + 0.3);
             let kind = match on_track {
-                _ if in_way => 9,
+                _ if in_way || at_gate(&gates, middle) => 9,
                 Some(b) if by_the_pits(b.s, b.lat) => 9,
                 _ if d.kind == "wall" => 2,
                 Some(b) if b.lat.abs() < 46.0 => u8::from(b.lat > 0.0),

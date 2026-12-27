@@ -13,6 +13,7 @@ use rayon::prelude::*;
 use crate::adverts;
 use crate::area::Area as CityArea;
 use crate::atlas;
+use crate::autodrome::{self, Autodrome};
 use crate::avenue::{self, Median};
 use crate::beds::Beds;
 use crate::border::{self, Border};
@@ -88,6 +89,8 @@ pub struct World {
     /// The blocks around the map, only as they look from afar.
     pub beyond: Vec<Block>,
     pub notes: Notes,
+    /// Files that only this area has.
+    pub others: Vec<(String, Vec<u8>)>,
 }
 
 #[derive(Debug, Default)]
@@ -241,6 +244,10 @@ fn assemble(
     let origin = || recovery.ground.at([0.0, 0.0]).round();
     let base = ask.altitude.unwrap_or_else(origin);
     clock.lap("find the ground");
+    let venue = Autodrome::within(region);
+    if let Some(venue) = &venue {
+        venue.clear(&mut osm);
+    }
     let shrunk = shrink::apply(&mut osm, ask.plan, &map, ask.own);
     avenue::straighten(&mut osm);
     let osm = &osm;
@@ -274,6 +281,9 @@ fn assemble(
     let step = seam::settle(&mut terrain, ask.seams);
     let decks = Decks::build(&net, &terrain);
     decks.press(&net, &mut terrain);
+    if let Some(venue) = &venue {
+        venue.shape(&mut terrain);
+    }
     clock.lap("bridges and the streets below them");
     if only_ground {
         return Ok(Made::Ground(terrain));
@@ -294,7 +304,14 @@ fn assemble(
     );
     let paving = Paving::new(&net, osm);
     let above = decks.footprint();
-    let all_parts = partition.by_block(wide);
+    let mut all_parts = partition.by_block(wide);
+    if let Some(venue) = &venue {
+        for (id, part) in wide.blocks().zip(&mut all_parts) {
+            if venue.has(id) {
+                *part = venue.cut(part);
+            }
+        }
+    }
     clock.lap("divide the ground");
 
     let mut houses = Buildings::build(&tagged, &net, &all_parts, &above, wide, &terrain, &shops);
@@ -393,15 +410,19 @@ fn assemble(
     border.warn(&terrain, &mut props);
     clock.lap("where the map ends");
     let walks = walks::build(&scene, &partition.road, &props, &life);
-    let places = atlas::build(&atlas::Scene {
+    let mut places = atlas::build(&atlas::Scene {
         osm,
         region,
         streets: &streets,
         metro: &metro,
         props: &props,
     });
+    if let Some(venue) = &venue {
+        venue.mark(region, &mut places);
+    }
     clock.lap("walks");
 
+    let built = venue.as_ref().map(|v| (v, v.build(&terrain)));
     let blocks: Vec<_> = region.blocks().collect();
     let made: Vec<(Block, Block)> = blocks
         .par_iter()
@@ -447,6 +468,10 @@ fn assemble(
                 deck.paint(&mut full, &on_decks, &bounds);
             }
             full.props = props.get(&(id.x, id.z)).cloned().unwrap_or_default();
+            if let Some((venue, built)) = built.as_ref().filter(|b| b.0.has(*id)) {
+                venue.emit(*id, &terrain, &mut full);
+                built.emit(*id, &mut full);
+            }
             let mut distant = BlockBuilder::new(*id);
             // The city at night is lit from these, near and far alike.
             distant.props = full
@@ -455,7 +480,13 @@ fn assemble(
                 .filter(|p| p.kind.is_light())
                 .copied()
                 .collect();
-            far::ground(&mut distant, part, &bounds, &terrain);
+            match &built {
+                Some((venue, built)) if venue.has(*id) => {
+                    venue.emit_far(*id, part, &terrain, &mut distant);
+                    built.emit_far(*id, &mut distant);
+                }
+                _ => far::ground(&mut distant, part, &bounds, &terrain),
+            }
             for deck in &decks.list {
                 deck.emit(&net, &paving, &mut distant, &bounds, &terrain, false);
             }
@@ -491,20 +522,26 @@ fn assemble(
         .collect();
     clock.lap("blocks");
 
-    let spawns = graph::spawns(ask.spawns, &net, &terrain)?;
+    let mut spawns = graph::spawns(ask.spawns, &net, &terrain)?;
+    spawns.extend(venue.iter().map(Autodrome::spawn));
     clock.lap("street graph");
 
     let mut areas: BTreeMap<&'static str, f64> = BTreeMap::new();
     for (layer, shapes) in partition.layers() {
         *areas.entry(surface_name(layer.surface())).or_default() += crate::poly::area(shapes);
     }
+    let mut credits = vec![
+        "© colaboradores do OpenStreetMap (ODbL)".to_owned(),
+        "Relevo: Copernicus DEM GLO-30. © DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido no âmbito do Copernicus pela União Europeia e pela ESA; todos os direitos reservados".to_owned(),
+    ];
+    if venue.is_some() {
+        credits.extend(autodrome::CREDITS[2..].iter().map(|c| (*c).to_owned()));
+    }
+    let others = venue.iter().map(|v| v.race(&terrain)).collect();
     Ok(Made::World(Box::new(World {
         manifest: Manifest {
             name: ask.name.to_owned(),
-            attribution: vec![
-                "© colaboradores do OpenStreetMap (ODbL)".to_owned(),
-                "Relevo: Copernicus DEM GLO-30. © DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido no âmbito do Copernicus pela União Europeia e pela ESA; todos os direitos reservados".to_owned(),
-            ],
+            attribution: credits,
             origin_lat: projection.lat0,
             origin_lon: projection.lon0,
             base_altitude_m: base as f32,
@@ -555,6 +592,7 @@ fn assemble(
             metro,
             steps: Vec::new(),
         },
+        others,
     })))
 }
 
@@ -613,6 +651,7 @@ pub fn files(world: &World) -> Result<Vec<(String, Vec<u8>)>> {
             .collect();
         out.extend(bytes);
     }
+    out.extend(world.others.iter().cloned());
     Ok(out)
 }
 

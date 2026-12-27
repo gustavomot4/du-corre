@@ -373,7 +373,7 @@ impl<'a> Kit<'a> {
     }
 
     pub fn prop(&mut self, kind: PropKind, at: P2, y: f64, yaw: f32, scale: f32) {
-        if !self.floor.holds(at) {
+        if !self.floor.holds(at) || self.floor.is_driven(at) {
             return;
         }
         let id = BlockId::containing(at[0] as f32, at[1] as f32);
@@ -424,8 +424,6 @@ impl Built {
         for (surface, t) in &pile.far {
             block.draw(*surface, *t);
         }
-        let lights = pile.props.iter().filter(|p| p.kind.is_light());
-        block.props.extend(lights.copied());
     }
 }
 

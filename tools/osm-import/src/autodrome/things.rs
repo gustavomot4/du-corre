@@ -26,6 +26,7 @@ pub fn build(kit: &mut Kit, survey: &Survey) {
             "house" if !special(survey, d) => shed(kit, d, seed, 3.6),
             "hall" => shed(kit, d, seed, 7.0),
             "tent" => tent(kit, d),
+            "arena" => super::arena::build(kit, d),
             _ => {}
         }
     }
@@ -662,7 +663,7 @@ fn lamps(kit: &mut Kit, survey: &Survey) {
             || survey
                 .drawn
                 .iter()
-                .filter(|d| matches!(d.kind, "house" | "hall" | "tent" | "lake"))
+                .filter(|d| matches!(d.kind, "house" | "hall" | "tent" | "arena" | "lake"))
                 .any(|d| inside(p, std::slice::from_ref(&d.points)))
     };
     let mut placed: Vec<P2> = Vec::new();
@@ -715,7 +716,7 @@ fn trees(kit: &mut Kit, survey: &Survey) {
             && !survey
                 .drawn
                 .iter()
-                .filter(|d| matches!(d.kind, "house" | "hall" | "tent" | "lake"))
+                .filter(|d| matches!(d.kind, "house" | "hall" | "tent" | "arena" | "lake"))
                 .any(|d| inside(p, std::slice::from_ref(&d.points)))
     };
     let one = |kit: &mut Kit, kind: PropKind, p: P2, seed: u64| {

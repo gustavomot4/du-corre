@@ -32,7 +32,7 @@ impl Known {
         };
         Self {
             site: rings(&["site"]),
-            covers: rings(&["house", "hall", "tent", "wood"])
+            covers: rings(&["house", "hall", "tent", "arena", "wood"])
                 .into_iter()
                 .map(|r| (Rect::around(&r).grown(DEAF_M), vec![r]))
                 .collect(),

@@ -132,7 +132,7 @@ impl Arguments {
 
 const WORLD: &str = "generated/world";
 const OUT: &str = "generated/world/paulista";
-const AUTODROME: &str = "generated/world/interlagos";
+const AUTODROME: &str = "generated/world/autodrome";
 const AREAS: &str = "tools/osm-import/areas";
 const DEM: &str = "generated/world/raw/copernicus_s24_w047.tif";
 /// OpenStreetMap for the first area, which is not in the repository.
@@ -269,9 +269,8 @@ fn build_command(words: &[String]) -> Result<()> {
 fn autodrome_command(words: &[String]) -> Result<()> {
     let a = Arguments::parse(words, &["dem", "out"], &[])?;
     let out = a.path("out", AUTODROME);
-    let (world, race) = autodrome::alone(&a.path("dem", DEM))?;
-    let mut files = build::files(&world)?;
-    files.push(race);
+    let world = autodrome::alone(&a.path("dem", DEM))?;
+    let files = build::files(&world)?;
     print!("{}", build::summary(&world, &files));
     build::write(&files, &out)?;
     println!("written to {}", out.display());
