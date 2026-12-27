@@ -163,8 +163,9 @@ impl DcGarage {
         part.map_or_else(GString::new, |p| GString::from(p.id.as_str()))
     }
 
-    /// What fits a slot: `{id, name, brand, about, price, adjustable}`. The original part
-    /// is not listed; its id is the empty string.
+    /// What fits a slot: `{id, name, brand, about, price, adjustable, suits}`. The original
+    /// part is not listed; its id is the empty string. The shop of this car only offers what
+    /// `suits` it.
     #[func]
     fn shelf(&self, slot: GString) -> Array<VarDictionary> {
         let Some((garage, slot)) = self.garage.as_ref().zip(slot_of(&slot)) else {
@@ -178,6 +179,7 @@ impl DcGarage {
                 "about" => part.about.as_str(),
                 "price" => i64::from(part.price),
                 "adjustable" => part.adjustable,
+                "suits" => garage.suits(&part.id),
             }
         };
         garage

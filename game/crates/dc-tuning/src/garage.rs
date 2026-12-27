@@ -87,6 +87,13 @@ impl Garage {
         &self.catalog
     }
 
+    /// Whether a part goes with the car being driven. One that does not still
+    /// fits, for whoever already has it.
+    pub fn suits(&self, part: &str) -> bool {
+        self.model(&self.fleet.car.car)
+            .is_none_or(|model| model.suits(part))
+    }
+
     pub fn setup(&self) -> &Setup {
         &self.fleet.car
     }
@@ -427,6 +434,27 @@ mod tests {
                 assert!(changed, "{} does nothing", part.id);
             }
         }
+    }
+
+    #[test]
+    fn each_shop_leaves_out_what_does_not_go_with_the_car() {
+        let mut garage = garage_with("gole");
+        for model in CarModel::shipped().unwrap() {
+            for id in &model.without {
+                assert!(garage.catalog().get(id).is_some(), "{}: no {id}", model.id);
+            }
+            assert!(model.suits("wing/clothesline"), "{}", model.id);
+            for &slot in Slot::ALL {
+                let shelf = garage.catalog().of(slot);
+                let left = shelf.iter().filter(|part| model.suits(&part.id)).count();
+                assert!(left >= 2, "{}: {left} parts for {slot:?}", model.id);
+            }
+        }
+        // It follows the car, and what is already the player's still goes on.
+        assert!(!garage.suits("exhaust/quad") && garage.suits("hood/blower"));
+        garage.install(Slot::Exhaust, Some("exhaust/quad")).unwrap();
+        assert!(garage.drive("hatch"));
+        assert!(garage.suits("exhaust/quad") && !garage.suits("hood/blower"));
     }
 
     #[test]

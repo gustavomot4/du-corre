@@ -325,7 +325,7 @@ func _fill_shelf(slot: String) -> void:
 	var here := str(_garage.call("installed", slot))
 	var stock := {"id": "", "name": "Original", "brand": "", "about": Guide.STOCK_ABOUT[slot]}
 	var picked := 0
-	for part: Dictionary in [stock] + Array(_garage.call("shelf", slot)):
+	for part: Dictionary in [stock] + Array(_garage.call("shelf", slot)).filter(_is_offered):
 		var id: String = part["id"]
 		var title := (part["name"] as String).to_upper()
 		var note := _note_of_part.bind(slot, part)
@@ -335,6 +335,13 @@ func _fill_shelf(slot: String) -> void:
 		if id == here:
 			picked = card.get_index()
 	_menu.strip.focus_row(picked)
+
+
+# What does not go with this car stays out of sight, unless it is already the player's.
+func _is_offered(part: Dictionary) -> bool:
+	if part["suits"] or part["id"] == str(_garage.call("installed", _page)):
+		return true
+	return _life != null and bool(_life.call("owns_part", part["id"]))
 
 
 # A photo of the part where there is one to see, or what it does as a drawing.

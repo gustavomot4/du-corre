@@ -4,6 +4,8 @@
 #   starter  dá para começar a carreira com ele
 #   for_sale com false, só a polícia tem: não aparece na loja nem no modo livre
 #   paint    cor de fábrica (dc-tuning, paint.rs)
+#   without  peças que não combinam com ele e somem da loja (D-122). A que já foi comprada
+#            continua servindo. O varal fica em todos, como piada
 
 [[car]]
 id = "seta"
@@ -13,6 +15,7 @@ year = 2003
 price = 2600
 starter = true
 paint = "garoa"
+without = ["front/bullbar", "front/race", "flares/box", "hood/blower"]
 about = "O primeiro carro de meio mundo. Fraco, leve e barato: não corre, mas chega em todo lugar."
 
 [[car]]
@@ -22,6 +25,7 @@ name = "Charrete 1.6/S"
 year = 1988
 price = 3200
 paint = "vinho"
+without = ["front/race", "rear/diffuser", "wing/hatch"]
 about = "Motor na frente, força atrás. Todo tio teve um, e todo tio jura que andava de lado de propósito."
 
 [[car]]
@@ -31,6 +35,7 @@ name = "Saideira Verão"
 year = 1995
 price = 3600
 paint = "mongagua"
+without = ["rear/diffuser", "wing/gt", "wing/hatch"]
 about = "Segunda carrega cimento, sábado carrega prancha. Vazia, a traseira quica e solta: é aí que fica divertido."
 
 [[car]]
@@ -41,6 +46,7 @@ year = 2008
 price = 4200
 starter = true
 paint = "farol"
+without = ["front/bullbar", "hood/blower", "roof/rack"]
 about = "Quatro portas, cabe a família e ainda aguenta desaforo. O equilíbrio entre boleto e diversão."
 
 [[car]]
@@ -50,6 +56,7 @@ name = "Gole GTI"
 year = 1989
 price = 11800
 paint = "marginal"
+without = ["front/race", "rear/diffuser", "exhaust/quad"]
 about = "Quadrado, dois litros e injeção eletrônica quando ninguém tinha. Pôster na parede de quem hoje tem reumatismo."
 
 [[car]]
@@ -59,6 +66,7 @@ name = "Topázio Seis"
 year = 1978
 price = 15500
 paint = "sodio"
+without = ["front/race", "rear/diffuser", "wing/hatch"]
 about = "Seis canecos em linha e uma traseira sem juízo. Faz fila no posto, no farol e no coração de quem passou dos quarenta."
 
 [[car]]
