@@ -56,6 +56,7 @@ const SURFACES := {
 	"crab": Look.Kind.SMOOTH,
 	"shift": Look.Kind.LAMP,
 	"steelHose": Look.Kind.METAL,
+	"silver": Look.Kind.SMOOTH,
 }
 ## Upholstery some cars leave the factory with instead of the woven cloth, by the name
 ## the mesh gives it.

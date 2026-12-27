@@ -13,6 +13,7 @@ Carros novos do jogo, um arquivo por carro, desenhados com a mesma biblioteca. A
 | `unico` | Xodó Único Mil | Uno Mille de duas portas, 1990 a 1994 |
 | `fuzue` | Folga Fuzuê 1600 | Fusca 1600 de duas portas, 1975 |
 | `bolota` | Folga Gole Bolota 1.6 | Gol de segunda geração, duas portas, 1997 |
+| `pareo` | Xodó Páreo Fogo 1.3 | Palio de quatro portas, 2002 |
 | `giro` | Rolê Giro 1.8, a viatura comum. Não está à venda e só existe por fora | Spin LT 1.8, 2013 |
 
 ## Gerar
@@ -174,6 +175,22 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 - Vistas: [1996 Volkswagen Gol G2 GTI 2-door](https://getoutlines.com/blueprints/6885), em getoutlines.com, com licença CC BY 4.0, usada só para medir. O GTI tem para-choques e rodas próprios. Os do jogo seguem as fotos do carro comum.
 - Fotos: reportagens da Oficina Brasil, sobre o GTI 16V, e do NSC Total, sobre o Gol bolinha.
 
+### Xodó Páreo Fogo 1.3
+
+| | Medida | De onde |
+|---|---|---|
+| Comprimento, largura e altura | 3,763 × 1,614 × 1,445 m | ficha |
+| Entre-eixos | 2,361 m | ficha |
+| Bitolas | 1,384 m na frente e atrás | estimado pelas rodas no desenho |
+| Motor e peso | 1.3 de 80 cv e 930 kg. A ficha achada é a dos 1.0, com 895 a 950 kg | estimado |
+| Marchas | cinco, com relações estimadas | conta pela velocidade final e pelo 0 a 100 |
+| Pneu 165/70 R13 | raio de 0,280 m | conta |
+| Curvas da chapa, faróis, vidros e interior | | medidos no desenho em vistas e nas fotos |
+
+- Ficha: [Ficha Completa, Palio de 2000 a 2005](https://www.fichacompleta.com.br/carros/comparativo/palio-ex-1-0-8v-2001-vs-palio-elx-1-0-8v-2000-vs-palio-fire-1-0-2005-gasolina-vs-palio-ex-1-0-16v-2003-gasolina).
+- Vistas: [2001 Fiat Palio II](https://getoutlines.com/blueprints/4618/2001-fiat-palio-ii-hatchback-blueprints), em getoutlines.com, com licença CC BY 4.0, usada só para medir. São fotos de longe, então a frente e a traseira saem encolhidas. A conta de volta usa o entre-eixos e o comprimento da ficha.
+- Fotos por fora e do painel: [Car.blog.br, Palio 2001](https://www.car.blog.br/2000/10/fiat-palio-siena-e-weekend-2001-fotos.html).
+
 ### Rolê Giro
 
 | | Medida | De onde |
@@ -213,6 +230,8 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 - **`glide`** é a curva para poucos pontos mal espaçados, como o contorno de um vidro oval.
 - **`slim`** no plano do interior estreita forros e assoalho. O Fuzuê é uns 8 cm mais estreito de cada lado que os quadrados.
 - **Cobrir a fresta do teto:** no interior, o forro do lado pode passar um dedo da linha da tampa, como o `brim` do Bolota. Sem isso, o canto de trás mostra o céu.
+- **Quatro portas:** o contorno da lateral passa pelas duas de uma vez, e a coluna preta do meio são duas chapas por cima das molduras, uma em cada porta. Veja `blind` no Páreo.
+- **Vidro de trás até a beirada:** a borracha larga de `lidGlass` é a tarja preta. A lanterna e a tampa seguem a mesma linha.
 - **`pins`** no kit aproxima os pinos do capô, para o que afina na frente.
 - **`plasticoEscuro`** é o para-choque sem pintura. O material `preto` é o forro, e a régua não aceita peça presa nele.
 - **`cloth: "ribbed"`** troca o tecido de fábrica por vinil em gomos.
@@ -227,4 +246,4 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 
 ## Conferir
 
-O gerador para com erro se uma linha de painel cruzar com ela mesma ou com um recorte. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta, 155 mil no Bolota, 165 mil no Gole, 167 mil no Único, 177 mil no Charrete, 178 mil no Corça, 179 mil na Saideira, 188 mil no Giro, 189 mil no Topázio e 191 mil no Fuzuê. Para as peças da oficina, rode `node art/cars/coachwork/encaixe.cjs`. O jogo troca por versões mais simples quando o carro está longe.
+O gerador para com erro se uma linha de painel cruzar com ela mesma ou com um recorte. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta, 155 mil no Bolota, 158 mil no Páreo, 165 mil no Gole, 167 mil no Único, 177 mil no Charrete, 178 mil no Corça, 179 mil na Saideira, 188 mil no Giro, 189 mil no Topázio e 191 mil no Fuzuê. Para as peças da oficina, rode `node art/cars/coachwork/encaixe.cjs`. O jogo troca por versões mais simples quando o carro está longe.

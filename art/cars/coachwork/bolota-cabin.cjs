@@ -94,7 +94,7 @@ const plan = {
   radio: { at: stack([0, .0350, .0098]), tilt: STACK.tilt },
   mirror: { at: [.880, .965, -.612], size: [.070, .046], root: [.745, .945, -.640], material: "pintura", round: .85 },
   hood: [-.86, .80, -.80],
-  doors: { belt: () => BELT + .004, cards: [[-.80, .415, "door"], [.435, 1.36, "side"]], post: .44, floor: .26 },
+  doors: { belt: () => BELT + .004, cards: [[-.80, .4235, "door"], [.4265, 1.36, "side"]], post: .44, floor: .26 },
   seats: { x: X, drop: -.030, bolster: [.030, .044], headrest: "pad", width: .50 },
   rear: { z: .64, drop: -.030, width: 1.20, shelf: [.945, 1.24, 1.62] },
   spots: { copo: [-.055, .985, -.640], pillar: [-.600, 1.020, -.56], trio: [.200, .975, -.600] },
