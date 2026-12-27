@@ -1,5 +1,7 @@
 name = "Marginal Pinheiros"
 ready = true
+# Offices of glass along the avenues; the rest is said below.
+mix = "berrini"
 rows = [
     [-1, -24, -15],
     [0, -22, -14],
@@ -31,6 +33,36 @@ rows = [
     [26, -23, -16],
     [27, -24, -17],
 ]
+
+# Jardim Europa and Jardim Paulistano: rich, low and green.
+[[quarter]]
+mix = "jardins"
+x = [-3150.0, -1700.0]
+z = [-300.0, 1450.0]
+
+# Pinheiros, from the Rua Teodoro Sampaio down.
+[[quarter]]
+mix = "vila"
+x = [-4900.0, -3150.0]
+z = [-1024.0, 200.0]
+
+# Cidade Jardim and Morumbi, over the river.
+[[quarter]]
+mix = "jardins"
+x = [-6400.0, -4000.0]
+z = [1500.0, 4600.0]
+
+# Itaim, Vila Nova Conceição, Moema and Brooklin away from the offices: towers
+# of flats with verandas.
+[[quarter]]
+mix = "moema"
+x = [-2350.0, -1200.0]
+z = [2000.0, 4100.0]
+
+[[quarter]]
+mix = "moema"
+x = [-3450.0, -1200.0]
+z = [4100.0, 7168.0]
 
 [[spawn]]
 name = "Marginal Pinheiros"
