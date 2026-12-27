@@ -24,6 +24,7 @@ Leia só o que a tarefa pede. Comece sempre pelo [handoff.md](handoff.md).
 | Logo, ícone, cores, letra, regras de interface | [DESIGN.md](../art/brand/DESIGN.md) e [manual.html](../art/brand/manual.html) |
 | Que peças e estilos cada carro ganha (proposta em conversa) | [customizacao.md](../docs/customizacao.md) |
 | Lugares do jogo, mapa reduzido e ordem de construção | [mapa.md](../docs/mapa.md) |
+| Filme da tela de carregamento (carros, cenas e música) | [tools/loading](../tools/loading/README.md) |
 | Corridas em circuito com tela dividida (modo, circuitos de teste e peso medido) | [circuitos.md](../docs/circuitos.md) |
 | Mexer no mapa do protótipo (Paulista e arredores) | [mapa-prototipo.md](../docs/mapa-prototipo.md) |
 | Explicar um termo técnico ao usuário | [glossario.md](../docs/glossario.md) |

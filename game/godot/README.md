@@ -119,6 +119,10 @@ godot --headless --path godot --fixed-fps 120 --script res://tests/damage.gd
 godot --headless --path godot --fixed-fps 120 --script res://tests/music.gd
 ```
 
+```powershell
+godot --headless --path godot --fixed-fps 120 --script res://tests/loading.gd
+```
+
 O da carreira e o da calçada precisam de um mapa. O inventado serve:
 
 ```powershell

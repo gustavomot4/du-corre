@@ -57,7 +57,7 @@ As regras completas estão em [padroes.md](docs/padroes.md) e os nomes dos conce
 |---|---|---|
 | `game/` | Workspace Rust (`game/crates/`), [projeto Godot 4.8](game/godot/README.md) com a tela inicial, a cidade, a carreira, a garagem e as pistas, [ficha do hatch](game/data/cars/hatch.toml), [peças](game/data/parts/), [corres e rivais](game/data/career/) e [músicas](game/data/music/) | fases 1 e 2 prontas, fases 3 a 6 em teste, fase 7 em andamento |
 | `art/` | Frente visual do Codex (D-035): propostas de HUD (`hud/`, do Claude), marca (`brand/`, com `MARCA.md`, `DESIGN.md`, logos, fontes e o gerador), carros (`cars/`: hatches e protótipo web), laboratório Godot (`lab/`), cenas do Blender (`blender/`) e as correções do dono (`correcoes.md`) | existe |
-| `tools/` | Iniciador local (`launcher/`), bancada de medição (`visual-bench/`), avenida dirigível (`avenue-drive/`), biblioteca de consulta (`references/`), gerador do mapa (`osm-import/`) e preparo da trilha (`music/`) | existe |
+| `tools/` | Iniciador local (`launcher/`), bancada de medição (`visual-bench/`), avenida dirigível (`avenue-drive/`), biblioteca de consulta (`references/`), gerador do mapa (`osm-import/`), preparo da trilha (`music/`) e filme do carregamento (`loading/`) | existe |
 | `docs/` | O jogo em texto: visão, arquitetura, decisões, roadmap, padrões, componentes, glossário | existe |
 | `ag/` | Operação dos agentes: handoff, roteador, quadro de coordenação, fichas de tarefa e planos | existe |
 | `generated/` | Saídas locais e clones em `references/`, ignorados pelo Git | existe |
@@ -101,17 +101,22 @@ godot --headless --path godot --fixed-fps 120 --script res://tests/title.gd
 godot --headless --path godot --fixed-fps 120 --script res://tests/party.gd
 godot --headless --path godot --fixed-fps 120 --script res://tests/damage.gd
 godot --headless --path godot --fixed-fps 120 --script res://tests/music.gd
+godot --headless --path godot --fixed-fps 120 --script res://tests/loading.gd
 ```
 
 O mapa da cidade sai de `tools/osm-import` ([comandos](tools/osm-import/README.md)). Com ele em `generated/world/paulista`, rode também `res://tests/city.gd`, `res://tests/traffic.gd`, `res://tests/career.gd`, `res://tests/sidewalk.gd`, `res://tests/police.gd`, `res://tests/meet.gd` e `res://tests/map.gd`, os sete com `-- map=<pasta absoluta>`. O `res://tests/queue.gd` usa só o mapa inventado do CI (`cargo run -p dc-world --example toy_map`). A cena é `res://world/paulista.tscn`.
 
-Na primeira importação, confira se `godot/.godot/extension_list.cfg` contém `res://dc.gdextension`. Se o editor sair com erro, examine o log e repita a importação. Os quatorze scripts devem imprimir `OK:` e sair com código zero, como no [CI](.github/workflows/ci.yml). O primeiro verifica a ponte com o cubo e provoca uma única rejeição de intervalo negativo (`-1 s`) de propósito. Os outros testam o hatch na pista plana, uma volta no circuito, a câmera, o HUD com o menu de ajustes, a carroceria, o interior, os efeitos dos pneus, a garagem, as fotos dos cartões, a tela inicial, a corrida em tela dividida, as batidas e a trilha. Os testes usam arquivos próprios e não tocam na garagem, na carreira nem nos pontos do jogador (`user://garage.toml`, `user://career.toml` e `user://points.json`). As malhas dos carros, por fora, por dentro e nas peças da oficina, são geradas na raiz com `node art/cars/coachwork/build.cjs`. Depois de mexer em peça da oficina, `node art/cars/coachwork/encaixe.cjs` confere se alguma ficou solta. O laboratório usa também `node art/cars/hatch-v3/road.cjs`. Sem elas, o carro abre com caixas provisórias e sem a câmera de dentro. Para jogar, abra `game/godot/` no editor e rode a [cena principal](game/godot/menu/title.tscn), que é a tela inicial.
+Na primeira importação, confira se `godot/.godot/extension_list.cfg` contém `res://dc.gdextension`. Se o editor sair com erro, examine o log e repita a importação. Os quinze scripts devem imprimir `OK:` e sair com código zero, como no [CI](.github/workflows/ci.yml). O primeiro verifica a ponte com o cubo e provoca uma única rejeição de intervalo negativo (`-1 s`) de propósito. Os outros testam o hatch na pista plana, uma volta no circuito, a câmera, o HUD com o menu de ajustes, a carroceria, o interior, os efeitos dos pneus, a garagem, as fotos dos cartões, a tela inicial, a corrida em tela dividida, as batidas, a trilha e o filme do carregamento. Os testes usam arquivos próprios e não tocam na garagem, na carreira nem nos pontos do jogador (`user://garage.toml`, `user://career.toml` e `user://points.json`). As malhas dos carros, por fora, por dentro e nas peças da oficina, são geradas na raiz com `node art/cars/coachwork/build.cjs`. Depois de mexer em peça da oficina, `node art/cars/coachwork/encaixe.cjs` confere se alguma ficou solta. O laboratório usa também `node art/cars/hatch-v3/road.cjs`. Sem elas, o carro abre com caixas provisórias e sem a câmera de dentro. Para jogar, abra `game/godot/` no editor e rode a [cena principal](game/godot/menu/title.tscn), que é a tela inicial.
 
 Para dirigir na avenida do laboratório, na raiz, rode `python tools/avenue-drive/run.py`. Com `--smoke`, a prova roda sem janela. [Controles e opções](tools/avenue-drive/README.md).
 
 ### Trilha sonora
 
 As músicas são gravações do dono e ficam fora do Git (D-094). `python tools/music/prepare.py <pasta dos originais>` corta, fecha o loop, iguala o volume e grava em `generated/music/`. O momento de cada uma está em `game/data/music/songs.toml`. Sem os arquivos, o jogo roda sem música. [Detalhes e direitos](tools/music/README.md).
+
+### Filme do carregamento
+
+`python tools/loading/make.py` grava em `generated/loading/` os carros tunados que cobrem o carregamento, com a música deles (D-139). Precisa de placa de vídeo e das malhas prontas. Sem os arquivos, a cortina fica simples. Confira imagem e som com `python tools/loading/test_loading.py`. [Como mudar](tools/loading/README.md).
 
 ### Arte e laboratório
 
