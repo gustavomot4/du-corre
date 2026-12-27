@@ -20,6 +20,14 @@
 
 ## Última sessão
 
+- **Claude · Nitro com fogo e neon sem o quadrado, 27/12.** Pedido do dono (D-134), que aprovou a prévia do nitro. Feito na nuvem e publicado na `main`.
+  - **Neon:** a neblina somava a cor dela no plano inteiro da luz, e ele aparecia como um retângulo claro, à noite, em todos os carros. O [neon.gdshader](../game/godot/cars/finish/neon.gdshader) agora ignora a neblina, e a luz acaba redonda antes da borda (`REACH`).
+  - **Nitro:** jato de fogo em cada ponteira, estouro laranja ao abrir a garrafa e luz no asfalto. A câmera recua, abre, baixa e treme. A força do motor não mudou. Os rivais usam a mesma chama. **Não precisa recompilar a ponte nem gerar malhas ou mapa.**
+  - **Para ajustar:** as constantes do começo de [exhaust_fire.gd](../game/godot/cars/exhaust_fire.gd) (chama) e o grupo Nitro de [chase_camera.gd](../game/godot/camera/chase_camera.gd). `nitro_pull = 0` deixa a câmera parada, e `shake_scale = 0` tira o tremor. A chama e a câmera são de cada carro e de cada câmera, sem nada global, o que serve para a tela dividida.
+  - **Referências (D-042):** o catálogo não tem fogo de escape em Godot. Código próprio, em cima do `ExhaustFire` e do `chase_camera` da casa. Nada copiado.
+  - **Testes:** `gdformat`, `gdlint` e os vinte e um do Godot em Linux. O `camera.gd` confere o puxão e o desligamento dele. O `garage.gd` confere que a luz do neon cabe no plano em todos os carros. Fotos dos onze carros à noite, no seco, no úmido e na chuva, e das quatro qualidades.
+  - **Limites:** fotos de placa de vídeo simulada, no mapa inventado. Som do nitro, quadros por segundo e a sensação da câmera não foram conferidos. O nitro não ganhou som novo.
+  - **Próximo passo:** o dono usar o nitro no PC e dizer se a câmera puxa demais.
 - **Claude · Corridas em tela dividida, plano e começo da obra, 27/12.** Pedido do dono (D-132). O modo é feito agora em circuitos de teste. Os circuitos definitivos vêm depois do mapa, e o mapa não reserva nada para eles.
   - **Onde está:** [circuitos.md](../docs/circuitos.md), com os traçados de teste, o que o código precisa ganhar e o peso medido.
   - **Prova:** protótipo descartável, fora do repositório, com quatro carros e até quatro telas no circuito e na Paulista. Controles simulados: hoje só o primeiro dirige.

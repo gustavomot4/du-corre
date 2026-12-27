@@ -97,6 +97,7 @@ O que aprendemos ao montar os níveis:
 - **Cada tipo de luz pede outra versão de cada shader.** O primeiro farol com desenho ou a primeira vitrine que ilumina deixava a rua preta por até 6 s. O [ensaio das luzes](../game/godot/world/light_rehearsal.gd) prepara todas atrás da cortina.
 - **Relevo tirado da diferença entre pontos vizinhos vira pontinhos no asfalto molhado** quando a inclinação é pequena. O `leaning` de [grain.gdshaderinc](../game/godot/world/grain.gdshaderinc) ignora as menores.
 - **O reflexo em espaço de tela não vê o que fica embaixo do carro.** O raio que entrava sob a soleira se perdia e trazia o céu, e uma faixa clara aparecia no asfalto molhado entre o pneu e o reflexo dele. Agora `ssr_depth_tolerance` tem a largura de um carro (`MIRROR_DEPTH_M`, em [graphics.gd](../game/godot/shared/graphics/graphics.gd)).
+- **Brilho que só soma luz precisa ignorar a neblina.** Num material `blend_add`, o Godot soma a cor da neblina em todo ponto do plano, mesmo onde a luz é zero, e o plano aparece como um retângulo claro. Foi o quadrado em volta do neon. Use `fog_disabled` e faça a luz acabar antes da borda. A gota de chuva (`raindrop.gdshader`) ainda não usa.
 
 ## Requisito mínimo
 
