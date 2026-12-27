@@ -1,6 +1,7 @@
 // Medidas do Rolê Seta para as peças da oficina (ver HATCH em hatch-v3/kit.cjs).
 const { lerp } = require("../hatch-v3/shapes.cjs")
 const { car } = require("./seta.cjs")
+const { boot } = require("./proprias.cjs")
 
 const { front, rear } = car.wheels
 module.exports = {
@@ -14,4 +15,7 @@ module.exports = {
   lid: { half: .47 },
   hood: [[0, -1.900], [.30, -1.885], [.42, -1.80], [.50, -1.60], [.57, -1.30], [.615, -1.02], [.630, -.872], [.45, -.885], [0, -.915]],
   tall: { dz: -.33, dy: -.01, wide: .90 }, roof: { dz: -.17, dy: 0, wide: .94 },
+  own: {
+    trunk_boot: (out, tools) => boot(out, tools),
+  },
 }

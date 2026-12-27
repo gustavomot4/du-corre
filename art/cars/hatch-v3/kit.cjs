@@ -13,6 +13,7 @@ const {
 const MATERIALS = {
   pintura: "#a3141c", preto: "#141517", carbono: "#1b1c1f", tela: "#08090a", cromado: "#d9dcdf", friso: "#d9dcdf",
   aluminio: "#aeb4ba", lampada: "#f4f6f8", refletor: "#8d1118", cone: "#2f3138", led: "#5b8cff", lona: "#17181b",
+  vinil: "#141416",
 }
 // Rodas em ±1,245 m, com a borda da caixa a este raio. No alto, a pista levanta
 // a chapa em até 32 mm (bodyPoint em road.cjs).
@@ -54,6 +55,21 @@ const both = soup => soup.join(mirror(soup))
 
 /* ---------- medir a chapa ---------- */
 // Caixas dentro de caixas, para cada raio testar poucos triângulos.
+function grouped(triangles) {
+  const boxes = triangles.map(t => ({
+    t, lo: [0, 1, 2].map(k => Math.min(t[0][k], t[1][k], t[2][k])), hi: [0, 1, 2].map(k => Math.max(t[0][k], t[1][k], t[2][k])),
+  }))
+  const split = list => {
+    const lo = [0, 1, 2].map(k => list.reduce((m, b) => Math.min(m, b.lo[k]), 9))
+    const hi = [0, 1, 2].map(k => list.reduce((m, b) => Math.max(m, b.hi[k]), -9))
+    if (list.length <= 8) return { lo, hi, list: list.map(b => b.t) }
+    const size = hi.map((v, k) => v - lo[k]), axis = size.indexOf(Math.max(...size))
+    list.sort((a, b) => a.lo[axis] + a.hi[axis] - b.lo[axis] - b.hi[axis])
+    const half = list.length >> 1
+    return { lo, hi, parts: [split(list.slice(0, half)), split(list.slice(half))] }
+  }
+  return split(boxes)
+}
 class Sheet {
   constructor(parts, materials) {
     this.triangles = []
@@ -63,19 +79,7 @@ class Sheet {
         this.triangles.push([0, 1, 2].map(k => Array.from(P.subarray(indices[i + k] * 3, indices[i + k] * 3 + 3))))
       }
     }
-    const boxes = this.triangles.map(t => ({
-      t, lo: [0, 1, 2].map(k => Math.min(t[0][k], t[1][k], t[2][k])), hi: [0, 1, 2].map(k => Math.max(t[0][k], t[1][k], t[2][k])),
-    }))
-    const split = list => {
-      const lo = [0, 1, 2].map(k => list.reduce((m, b) => Math.min(m, b.lo[k]), 9))
-      const hi = [0, 1, 2].map(k => list.reduce((m, b) => Math.max(m, b.hi[k]), -9))
-      if (list.length <= 8) return { lo, hi, list: list.map(b => b.t) }
-      const size = hi.map((v, k) => v - lo[k]), axis = size.indexOf(Math.max(...size))
-      list.sort((a, b) => a.lo[axis] + a.hi[axis] - b.lo[axis] - b.hi[axis])
-      const half = list.length >> 1
-      return { lo, hi, parts: [split(list.slice(0, half)), split(list.slice(half))] }
-    }
-    this.root = split(boxes)
+    this.root = grouped(this.triangles)
   }
   // Primeiro ponto que o raio encontra, ou null.
   hit(from, way) {
@@ -950,6 +954,52 @@ function bonnetOf(parts, fit, cover) {
   return by => { const soup = new Soup(); for (const t of panel) soup.tri(...t.map(p => add(p, scale(unit(normals.get(key(p))), by)))); return soup }
 }
 
+// Vidro de trás: anda de `t` = 0, embaixo, a 1, em cima. `at(x, t, by)` é um ponto
+// `by` metros para fora dele e `half(t)`, a metade da largura que ele tem ali.
+function paneOf(parts) {
+  const glass = new Sheet(parts, [...new Set(parts.map(p => p.material))].filter(m => /^vidro/.test(m)))
+  glass.triangles = glass.triangles.filter(t => t.every(p => p[2] > .3) && Math.abs(unit(cross(sub(t[1], t[0]), sub(t[2], t[0])))[0]) < .5)
+  if (!glass.triangles.length) return null
+  const points = glass.triangles.flat().filter(p => Math.abs(p[0]) < .06)
+  const foot = points.reduce((a, b) => a[1] < b[1] ? a : b), head = points.reduce((a, b) => a[1] > b[1] ? a : b)
+  const up = unit([0, head[1] - foot[1], head[2] - foot[2]]), out = [0, -up[2], up[1]], long = Math.hypot(head[1] - foot[1], head[2] - foot[2])
+  const own = new Sheet([], [])
+  own.root = grouped(glass.triangles)
+  const line = (x, t) => add([x, foot[1], foot[2]], scale(up, t * long)), hit = (x, t) => own.hit(add(line(x, t), scale(out, .5)), scale(out, -1))
+  const reach = span(40, 0, 1).map(t => { const k = clamp(t, .012, .988); return span(160, .8, 0).find(x => hit(x, k)) ?? 0 })
+  const half = t => { const k = clamp(t) * 40, i = Math.min(Math.floor(k), 39); return lerp(reach[i], reach[i + 1], k - i) }
+  const at = (x, t, by = 0) => {
+    // Na beira do vidro vale a altura de um pouco para dentro.
+    const k = clamp(t, .012, .988), limit = Math.max(half(k) - .012, 0), p = hit(clamp(x, -limit, limit), k)
+    return add(line(x, t), scale(out, (p ? dot(sub(p, line(x, k)), out) : 0) + by))
+  }
+  return { at, half, up, out, long }
+}
+// A pintura do teto e das colunas acima de `low(z)`, inchada em `by` metros.
+function canopyOf(parts) {
+  const key = p => p.map(v => Math.round(v * 5e3)).join()
+  const faces = parts.filter(p => p.material === "pintura" && !/_|Wheel/.test(p.name)).flatMap(({ positions: P, indices: I }) =>
+    range(I.length / 3, i => [0, 1, 2].map(k => Array.from(P.subarray(I[i * 3 + k] * 3, I[i * 3 + k] * 3 + 3)))))
+  return (low, by) => {
+    const normals = new Map(), soup = new Soup()
+    const near = faces.filter(t => t.some(p => p[1] > low(p[2]) - .1))
+    for (const t of near) {
+      const n = cross(sub(t[1], t[0]), sub(t[2], t[0]))
+      for (const p of t) normals.set(key(p), add(normals.get(key(p)) ?? [0, 0, 0], n))
+    }
+    for (const t of near) {
+      // Corta cada triângulo na linha de baixo.
+      const over = t.map(p => p[1] - low(p[2])), ring = t.flatMap((p, i) => {
+        const j = (i + 1) % 3, q = t[j], grown = (a, b, k) => add(mix(a, b, k), scale(unit(mix(unit(normals.get(key(a))), unit(normals.get(key(b))), k)), by))
+        const keep = over[i] >= 0 ? [grown(p, p, 0)] : []
+        return over[i] >= 0 !== over[j] >= 0 ? [...keep, grown(p, q, over[i] / (over[i] - over[j]))] : keep
+      })
+      for (let i = 1; i + 1 < ring.length; i++) soup.tri(ring[0], ring[i], ring[i + 1])
+    }
+    return soup
+  }
+}
+
 // `fit` são as medidas do carro. Sem ele, valem as do Hatch 03.
 function build(parts, fit = HATCH) {
   // O que sai do lugar quando a peça entra não conta como chapa.
@@ -970,6 +1020,8 @@ function build(parts, fit = HATCH) {
     front, rear, valance, side, flank, fit, under, nose, top: above, sill: rocker(flank, fit), rim: roofRim(cover, fit.deck ?? fit.rim), lid: hatchLid(cover, fit.lid),
     bonnet: bonnetOf(fixed, fit, cover) ?? flat,
   }
+  tools.pane = paneOf(fixed)
+  tools.canopy = canopyOf(fixed)
   const list = [], groups = []
   const common = Object.entries(SLOTS).flatMap(([slot, styles]) => Object.entries(styles).map(([style, fill]) => [slot, style, fill]))
   // As que só este carro tem, já com o nome `<vaga>_<estilo>`.
@@ -996,7 +1048,7 @@ function build(parts, fit = HATCH) {
 }
 
 /* ---------- por onde o escape pode sair ---------- */
-// A ponteira é desenhada no jogo (game/godot/cars/part_meshes.gd), que não enxerga
+// A ponteira é desenhada no jogo (game/godot/cars/exhaust_meshes.gd), que não enxerga
 // a lataria. Para cada para-choque de trás vai a altura mais baixa dele e até onde
 // ele chega, de 2 em 2 cm a partir de `from`; para cada saia, o quanto ela sai em
 // cada altura, de 1 em 1 cm, na frente da roda de trás.
@@ -1028,4 +1080,4 @@ function room(fixed, list) {
   return { from: ROOM.from, step: ROOM.step, low: ROOM.low, rise: ROOM.rise, rear, skirts }
 }
 
-module.exports = { build, HATCH }
+module.exports = { build, HATCH, solid, patch, shell, backing, behind, blade, blob, curve, lamp, overHood, reach }

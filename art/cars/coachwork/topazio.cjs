@@ -183,7 +183,7 @@ car.pair("pintura", mesh => skin.panel(mesh, { ...PAINT, from: "side", sink: -.0
 /* ---------- faixas ---------- */
 // Adesivo preto rente à tinta, cortado em cada fresta para não fazer ponte.
 const FILM = { gap: 0, bevel: 0, wall: false, sink: -.0013 }
-const film = (from, outline, holes = [], step = .045) => car.pair("serigrafia_Decal", mesh => skin.panel(mesh, { ...FILM, from, outline, holes, step }))
+const film = (from, outline, holes = [], step = .045) => car.pair("faixa_Decal", mesh => skin.panel(mesh, { ...FILM, from, outline, holes, step }))
 {
   const [near, wide] = [[.018, .400], [.018, .440]], first = EYE.high + .008
   const start = onNose([[near[0], first], [near[1], first]]), end = above(span(20, wide[1], wide[0]).map(x => [x, hoodRear.reduce((a, p) => Math.abs(p[0] - x) < Math.abs(a[0] - x) ? p : a)[2] - .008]), .03)
@@ -191,7 +191,7 @@ const film = (from, outline, holes = [], step = .045) => car.pair("serigrafia_De
   film("hoodFront", [...start, ...edge(near[1], wide[1]).slice(0, -1), ...end, ...rev(edge(near[0], wide[0])).slice(1)])
 }
 const BAND = { low: .398, high: .492 }
-const band = (from, to, over = .0013) => car.pair("serigrafia_Decal", mesh => skin.panel(mesh, { ...FILM, sink: -over, from: "side", outline: [...side(from), ...side(to)], step: .03 }))
+const band = (from, to, over = .0013) => car.pair("faixa_Decal", mesh => skin.panel(mesh, { ...FILM, sink: -over, from: "side", outline: [...side(from), ...side(to)], step: .03 }))
 const lean = (path, by) => path.map(([z, y]) => [z + by, y])
 const shutAt = y => shut.reduce((a, p) => Math.abs(p[1] - y) < Math.abs(a[1] - y) ? p : a)[2], postAt = y => post.reduce((a, p) => Math.abs(p[1] - y) < Math.abs(a[1] - y) ? p : a)[2]
 const edgeOf = (at, by, high = BAND.high) => [BAND.low, lerp(BAND.low, high, .5), high].map(y => [at(y) + by, y])
@@ -219,7 +219,7 @@ for (const w of AXLES) {
     for (const key of words) {
       const outline = side(dense(corners(glyphs[key], .005, 3).map(([u, v]) => [right ? middle + long / 2 - x - u : middle - long / 2 + x + u, BAND.low + v]), .012, true), 1)
       const mesh = skin.panel(new Mesh(), { ...FILM, from: "side", outline })
-      car.put("serigrafia_Decal", right ? mesh : mesh.mirrored())
+      car.put("faixa_Decal", right ? mesh : mesh.mirrored())
       x += Math.max(...glyphs[key].map(p => p[0])) + .013
     }
   }

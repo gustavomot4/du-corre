@@ -1,6 +1,7 @@
 // Medidas do Rolê Charrete para as peças da oficina (ver HATCH em hatch-v3/kit.cjs).
 const { lerp } = require("../hatch-v3/shapes.cjs")
 const { car } = require("./charrete.cjs")
+const { chrome, louver } = require("./proprias.cjs")
 
 const { front, rear } = car.wheels
 const metal = ["pintura", "preto"]
@@ -15,4 +16,9 @@ module.exports = {
   hood: [[0, -1.868], [.44, -1.850], [.575, -1.79], [.600, -1.50], [.615, -.92], [.55, -.850], [.25, -.868], [0, -.872]],
   // Sedã: aerofólio vai na tampa do porta-malas.
   deck: { from: 1.55, least: .7, half: .53 }, tall: { dz: .46, dy: -.43, wide: .88 }, roof: { dz: -.15, dy: 0, wide: .90 },
+  own: {
+    front_chrome: (out, tools) => chrome(out, tools.front, { low: .420, high: .552, claws: .33 }),
+    rear_chrome: (out, tools) => chrome(out, tools.rear, { low: .420, high: .552, claws: .36 }),
+    louver_slats: (out, tools) => louver(out, tools),
+  },
 }

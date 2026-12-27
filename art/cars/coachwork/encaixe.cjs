@@ -25,7 +25,12 @@ const GLASS = /^(vidro|lens)/, INNER = /^(preto|caixaRoda|cacamba|vidro|lens|far
 // O que sai do carro quando a peça entra (car_model.gd).
 const GONE = { wing: /_Wing/, front: /_(Guard|Fog|Plate)/ }
 // Peças em pé, presas só pelos pés: para elas vale `solto`.
-const STANDING = /^(front_bullbar|skirts_step|trunk_|wing_(hatch|gt|clothesline)|roof_|hood_blower)/
+const STANDING = /^(front_bullbar|skirts_step|trunk_|louver_|wing_(hatch|gt|clothesline)|roof_|hood_blower)/
+// Peças de um lado só: a turbina, a fila de carburadores e os pregadores do varal,
+// que ficaram onde o último dono deixou.
+const ONE_SIDED = /^(front_drag|hood_stacks|wing_clothesline)$/
+// O painel de som entra no lugar do vidro de trás.
+const NO_GLASS = /^trunk_boot$/
 
 /* ---------- arquivos ---------- */
 function read(file) {
@@ -283,18 +288,17 @@ function measure(car, folder) {
     const { all, shell } = cache[key], triangles = flat(own), parts = pieces(triangles)
     const points = parts.flatMap(p => [...p.points, ...p.edges.map(middle)]), tree = new Tree(triangles)
     const twins = some(points, 1200), mirrored = twins.map(([x, y, z]) => tree.near([-x, y, z], .3)), uneven = Math.max(...mirrored)
-    if (uneven * 1000 > LIMITS.simetria && name !== "wing_clothesline") tell("simetria", twins[mirrored.indexOf(uneven)])
+    if (uneven * 1000 > LIMITS.simetria && !ONE_SIDED.test(name)) tell("simetria", twins[mirrored.indexOf(uneven)])
     const row = {
       carro: car, peça: name, pedaços: parts.length,
       solto: floating(parts, all) * 1000,
       vão: STANDING.test(name) || ["hood", "wing"].includes(slot) ? null : gap(slot, parts, shell, axles, hub) * 1000,
       aberto: opened(slot, parts, all, tree) * 1000,
       roda: wheelwell(points, wheels) * 1000,
-      vidro: parts.reduce((n, p) => n + some(p.edges, 6000).filter(([a, b]) => glass.hits(a, sub(b, a), 0, 1)).length, 0),
+      vidro: NO_GLASS.test(name) ? null : parts.reduce((n, p) => n + some(p.edges, 6000).filter(([a, b]) => glass.hits(a, sub(b, a), 0, 1)).length, 0),
       porta: slot === "skirts" ? Math.max(0, Math.max(...points.filter(p => shell.near(p, .03) < .029).map(p => p[1])) - foot) * 1000 : null,
       chão: ["front", "rear", "skirts"].includes(slot) ? (points.reduce((m, p) => Math.min(m, p[1]), 9) - LOWEST) * 1000 : null,
-      // Os pregadores do varal ficaram onde o último dono deixou.
-      simetria: name === "wing_clothesline" ? null : uneven * 1000,
+      simetria: ONE_SIDED.test(name) ? null : uneven * 1000,
     }
     row.falhas = Object.entries(LIMITS).filter(([k, limit]) => row[k] !== null && (k === "chão" ? row[k] < limit : row[k] > limit + .05)).map(([k]) => k)
     row.onde = spots?.splice(0).join(", ")

@@ -11,7 +11,7 @@ extends SceneTree
 const PG := preload("res://shared/garage/player_garage.gd")
 const PC := preload("res://shared/career/player_career.gd")
 const GS := preload("res://shared/settings/game_settings.gd")
-const PartMeshes := preload("res://cars/part_meshes.gd")
+const WheelMeshes := preload("res://cars/wheel_meshes.gd")
 
 var opt := {"cor": "farol", "carro": "gole", "pecas": "", "rua": "Rua Augusta", "hora": "21.5"}
 var garage: RefCounted
@@ -216,20 +216,20 @@ func wheels() -> void:
 	rubber.albedo_color = Color("17191d")
 	rubber.roughness = 0.82
 	view.add_child(tyre)
-	for style: String in PartMeshes.WHEELS:
-		var rim: float = PartMeshes.BIG_RIM if style in PartMeshes.BIG else PartMeshes.RIM
+	for style: String in WheelMeshes.WHEELS:
+		var rim: float = WheelMeshes.BIG_RIM if style in WheelMeshes.BIG else WheelMeshes.RIM
 		var ring := TorusMesh.new()
 		ring.inner_radius = rim - 0.004
-		ring.outer_radius = PartMeshes.TYRE
+		ring.outer_radius = WheelMeshes.TYRE
 		ring.rings = 96
 		ring.ring_segments = 32
 		ring.material = rubber
 		tyre.mesh = ring
 		# O toro é um círculo na seção; o pneu é mais largo que alto.
-		var wide := PartMeshes.TYRE_HALF * 2.0 / (PartMeshes.TYRE - rim)
+		var wide := WheelMeshes.TYRE_HALF * 2.0 / (WheelMeshes.TYRE - rim)
 		tyre.basis = Basis(Vector3.BACK, PI * 0.5) * Basis.from_scale(Vector3(1, wide, 1))
 		var wheel := MeshInstance3D.new()
-		wheel.mesh = PartMeshes.wheel(style)
+		wheel.mesh = WheelMeshes.wheel(style)
 		view.add_child(wheel)
 		await wait(6)
 		await RenderingServer.frame_post_draw

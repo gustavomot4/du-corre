@@ -12,6 +12,8 @@ const { toGLB, build } = require("../hatch-v3/hatch.js")
 const PALETTE = {
   ...build("basico").materials,
   serigrafia: { color: "#050607", metalness: 0, roughness: .07 },
+  // Adesivo de fábrica. Tem nome próprio porque a oficina troca a cor dele.
+  faixa: { color: "#050607", metalness: 0, roughness: .07 },
   // Cromado de enfeite. O `cromado` da frente é o fundo do farol, e acende com ele.
   friso: { color: "#d9dcdf", metalness: 1, roughness: .16 },
   saia: { color: "#8d9095", metalness: .6, roughness: .38 },
