@@ -36,6 +36,7 @@
   - **Para ver:** recompile a ponte (`cargo build -p dc-bridge`) e **gere o mapa de novo** (`tools/osm-import`). O jogo novo abre o mapa antigo, mas um jogo antigo não abre o mapa novo.
   - **O que mudou:** pistas de 11,8 m, ciclovia de 4 m com as pinturas, gradil que cai, mastros, colunas com semáforo e nome da rua, faixa de ônibus e luz. A tabela do que é real e do que é aproximado está em [mapa.md](../docs/mapa.md#a-rua-da-paulista-medida).
   - **Trânsito:** o corredor da D-131 foi refeito para as faixas mais estreitas. Quem dirige no `weave.rs` agora enxerga ônibus de mais longe, porque a faixa vazia convida a entrar atrás de um parado.
+  - **Mapa sem pendências:** o `verify` agora passa inteiro. Quatro defeitos antigos (parede e guia atravessando rua, poste na parede, árvore na guia) faziam o atalho do Windows recusar qualquer mapa novo. Ver `tidy.rs`.
   - **Defeito antigo consertado:** ao fechar o jogo logo depois de uma batida, a thread que amassa a lataria ainda rodava e derrubava o programa. A ponte espera por ela.
   - **Referências (D-042):** código próprio. OpenStreetMap (ODbL) para as faixas, Prefeitura e CET para as medidas, Wikimedia Commons só para olhar.
   - **Limites:** a nuvem não tem placa de vídeo, então o custo por quadro não foi medido. O teto é 1,5 ms no nível alto. O `police.gd` falha às vezes com "no patrol met" (umas 2 em 60 vezes), também antes desta mudança.
