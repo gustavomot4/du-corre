@@ -15,6 +15,8 @@ use crate::streets::{Edge, Network};
 
 /// Ground that belongs to no street: the shader falls back to the map's axes.
 pub const PLAIN: [u8; 4] = [0; 4];
+/// Added to the lanes of an expressway, which ground.gdshader keeps smooth.
+const EXPRESS: u8 = 16;
 /// In `g` of the grass surface: leaves on bare soil instead of a lawn.
 pub const LITTER: [u8; 4] = [0, 1, 0, 0];
 /// Streets further than this say nothing about the ground.
@@ -143,14 +145,16 @@ impl<'a> Paving<'a> {
     }
 
     /// A triangle of the carriageway: metres along and across the street;
-    /// seed, lanes (and 128 on one-way streets), distance to the corner in
+    /// seed, lanes (and 128 on one-way streets, [`EXPRESS`] on expressways), distance to the corner in
     /// tenths and half of the width in eighths of a metre.
     pub fn road(&self, t: [P2; 3], bridge: bool) -> [Laid; 3] {
         let Some(i) = self.owner(middle(t), bridge) else {
             return t.map(|p| (p, PLAIN));
         };
         let e = &self.net.edges[i];
-        let lanes = e.lanes.clamp(1, 15) as u8 | if e.one_way { 128 } else { 0 };
+        let lanes = e.lanes.clamp(1, 15) as u8
+            | if e.one_way { 128 } else { 0 }
+            | if e.express { EXPRESS } else { 0 };
         t.map(|p| {
             let (s, across) = frame(e, p);
             let data = [

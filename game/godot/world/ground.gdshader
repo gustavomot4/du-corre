@@ -180,10 +180,12 @@ struct Road {
 Road worn_road(vec2 st, vec4 data, vec2 world, vec2 stones, float pixel, float range) {
 	float seed = floor(data.r * 255.0 + 0.5);
 	float code = floor(data.g * 255.0 + 0.5);
-	float lanes = max(mod(code, 128.0), 1.0);
+	// 16 is an expressway: no pipes below it, and repaved from edge to edge.
+	float express = mod(floor(code / 16.0), 2.0);
+	float lanes = max(mod(code, 16.0), 1.0);
 	float half_width = data.a * 255.0 / 8.0;
 	float open = smoothstep(0.0, 4.0, data.b * 25.5);
-	float old = hash(vec2(seed, 3.1));
+	float old = hash(vec2(seed, 3.1)) * (1.0 - 0.65 * express);
 	float near = 1.0 - smoothstep(30.0, 90.0, range);
 	float lane = 2.0 * half_width / lanes;
 	float across = (st.y + half_width) / lane;
@@ -203,7 +205,7 @@ Road worn_road(vec2 st, vec4 data, vec2 world, vec2 stones, float pixel, float r
 	// The utilities dug a trench along the street, and one to each house.
 	float line = floor(st.x / 46.0);
 	float luck = hash(vec2(line, seed + 21.0));
-	if (luck < 0.45) {
+	if (luck < 0.45 && express < 0.5) {
 		float middle = (hash(vec2(line, seed + 22.0)) - 0.5) * 1.5 * half_width;
 		float ends = abs(fract(st.x / 46.0) - 0.5) * 46.0;
 		float length_m = 8.0 + 14.0 * hash(vec2(line, seed + 23.0));
@@ -218,7 +220,7 @@ Road worn_road(vec2 st, vec4 data, vec2 world, vec2 stones, float pixel, float r
 	}
 	float house = floor(st.x / 13.0);
 	float cut = hash(vec2(house, seed + 31.0));
-	if (cut < 0.38) {
+	if (cut < 0.38 && express < 0.5) {
 		float place = (0.2 + 0.6 * hash(vec2(house, seed + 32.0))) * 13.0;
 		float side = cut < 0.19 ? 1.0 : -1.0;
 		float reach = half_width * (0.25 + 0.9 * hash(vec2(house, seed + 33.0)));
@@ -232,7 +234,7 @@ Road worn_road(vec2 st, vec4 data, vec2 world, vec2 stones, float pixel, float r
 	// Holes filled one by one, square to the traffic.
 	vec2 slot = vec2(floor(st.x / 7.0), floor(across));
 	float patched = hash(slot + seed * 1.3);
-	if (patched < mix(0.10, 0.34, old)) {
+	if (patched < mix(0.10, 0.34, old) - 0.12 * express) {
 		vec2 size = vec2(0.5 + 1.3 * hash(slot + seed + 41.0), 0.3 + 0.75 * hash(slot + seed + 42.0));
 		vec2 q = vec2((fract(st.x / 7.0) - 0.5) * 7.0 + (hash(slot + seed + 43.0) - 0.5) * 2.5, x + (hash(slot + seed + 44.0) - 0.5) * 0.9);
 		q += (vec2(noise(world * 3.0), noise(world * 3.0 + 9.0)) - 0.5) * 0.14 + (vec2(noise(world * 17.0), noise(world * 17.0 + 9.0)) - 0.5) * 0.03;
@@ -245,13 +247,13 @@ Road worn_road(vec2 st, vec4 data, vec2 world, vec2 stones, float pixel, float r
 		road.height += inside * (0.010 + 0.012 * (noise(world * 2.6 + seed) - 0.5));
 	}
 	// Where water got in, the wheels broke the road into small pieces.
-	float tired = smoothstep(0.66, 0.80, noise(st * vec2(0.16, 0.6) + seed) * 0.86 + 0.14 * noise(st * 2.3 + 40.0) + 0.06 * track);
+	float tired = smoothstep(0.66 + 0.10 * express, 0.80 + 0.10 * express, noise(st * vec2(0.16, 0.6) + seed) * 0.86 + 0.14 * noise(st * 2.3 + 40.0) + 0.06 * track);
 	road.broken = tired * smoothstep(0.2, 0.7, old) * (1.0 - road.fresh);
 	road.height -= 0.010 * road.broken;
 	if (near > 0.0) {
 		// Old roads split into slabs of a few metres, and only in places. Some of
 		// the cracks were filled with tar, in snakes.
-		float there = smoothstep(0.50, 0.62, noise(world * 0.13 + seed) + 0.10 * (old - 0.5)) * (1.0 - road.fresh);
+		float there = smoothstep(0.50 + 0.12 * express, 0.62 + 0.12 * express, noise(world * 0.13 + seed) + 0.10 * (old - 0.5)) * (1.0 - road.fresh);
 		if (there > 0.0 && pixel < 0.09) {
 			// The stones turn them aside.
 			vec2 way = (world + stones * 0.02) / GRAIN_SIZE[GRAIN_SPLITS] + seed;
@@ -280,7 +282,7 @@ Road worn_road(vec2 st, vec4 data, vec2 world, vec2 stones, float pixel, float r
 		// Iron lids over the sewers and the telephone lines, on a pad of concrete.
 		float stretch = floor(st.x / 27.0);
 		float lid = hash(vec2(stretch, seed + 61.0));
-		if (lid < 0.62) {
+		if (lid < 0.62 && express < 0.5) {
 			float row = floor(hash(vec2(stretch, seed + 62.0)) * lanes);
 			vec2 centre = vec2((0.2 + 0.6 * hash(vec2(stretch, seed + 63.0))) * 27.0, (row + 0.5) * lane - half_width + (lid - 0.3) * 1.2);
 			vec2 q = vec2(fract(st.x / 27.0) * 27.0, st.y) - centre;
