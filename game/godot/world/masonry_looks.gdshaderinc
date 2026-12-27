@@ -9,24 +9,35 @@ const int MARBLE = 3;
 const int OLD_COURSES = 4;
 const int OLD_PLASTER = 5;
 const int OLD_MOULDING = 6;
-const int WHITE_PLASTER = 7;
-const int WHITE_MOULDING = 8;
+const int SCHOOL_COURSES = 7;
+const int SCHOOL_PLASTER = 8;
 const int LEAD = 9;
-const int DEEP_SHADE = 10;
+const int SCHOOL_MOULDING = 10;
+const int OCHRE_PLASTER = 11;
+const int WHITE_MOULDING = 12;
+const int CHURCH_COURSES = 13;
+const int CHURCH_MOULDING = 14;
+const int GILDED = 15;
 
 const int LEAF_LOUVRES = 0;
 const int LEAF_CASEMENT = 1;
 const int LEAF_IRON = 2;
 const int LEAF_OPEN = 3;
 const int LEAF_WOOD = 4;
+const int LEAF_BARRED = 5;
+const int LEAF_STAINED = 6;
 
 const int CARVED_RINGS = 0;
 const int CARVED_LOZENGE = 1;
 const int CARVED_SHELL = 2;
 const int CARVED_GARLAND = 3;
+const int CARVED_SUN = 4;
 
-/// Of `Landmark`: this one has nobody in it, and paint that falls.
+/// Of `Landmark`: the first has nobody in it, and paint that falls.
 const int HOUSE_OF_1905 = 8;
+const int ROSY_CHURCH = 11;
+const int YELLOW_SCHOOL = 44;
+const int THE_PASTEUR = 45;
 
 struct Joinery {
 	vec3 tone;
@@ -36,8 +47,19 @@ struct Joinery {
 };
 
 vec3 masonry_tone(int look) {
-	const vec3 TONES[11] = {vec3(0.400, 0.340, 0.255), vec3(0.480, 0.425, 0.335), vec3(0.235, 0.215, 0.185), vec3(0.560, 0.545, 0.510), vec3(0.430, 0.375, 0.280), vec3(0.450, 0.395, 0.300), vec3(0.520, 0.475, 0.390), vec3(0.600, 0.590, 0.560), vec3(0.660, 0.650, 0.625), vec3(0.105, 0.108, 0.112), vec3(0.020, 0.018, 0.016)};
-	return TONES[clamp(look, 0, 10)];
+	const vec3 TONES[16] = {vec3(0.400, 0.340, 0.255), vec3(0.480, 0.425, 0.335), vec3(0.235, 0.215, 0.185), vec3(0.560, 0.545, 0.510), vec3(0.430, 0.375, 0.280), vec3(0.450, 0.395, 0.300), vec3(0.520, 0.475, 0.390), vec3(0.610, 0.410, 0.135), vec3(0.560, 0.385, 0.165), vec3(0.105, 0.108, 0.112), vec3(0.660, 0.470, 0.180), vec3(0.500, 0.325, 0.130), vec3(0.620, 0.610, 0.580), vec3(0.370, 0.262, 0.190), vec3(0.420, 0.305, 0.225), vec3(0.330, 0.215, 0.060)};
+	return TONES[clamp(look, 0, 15)];
+}
+
+// What the carvings of a house are cut in.
+int carved_stone(int house) {
+	if (house == HOUSE_OF_1905) {
+		return OLD_MOULDING;
+	}
+	if (house == ROSY_CHURCH) {
+		return CHURCH_MOULDING;
+	}
+	return house == YELLOW_SCHOOL ? SCHOOL_MOULDING : (house == THE_PASTEUR ? WHITE_MOULDING : ROSE_MOULDING);
 }
 
 Coat masonry_coat(int look) {
@@ -53,9 +75,10 @@ Coat masonry_coat(int look) {
 float masonry_courses(int look, vec2 m, float stain, float pixel, out float height) {
 	height = 0.0;
 	float shade = mix(stain, 1.0, look == ROSE_MOULDING || look == WHITE_MOULDING ? 0.45 : 0.15);
-	bool cut = look == ROSE_COURSES || look == OLD_COURSES || look == PLINTH;
+	bool blocks = look == ROSE_COURSES || look == PLINTH || look == CHURCH_COURSES;
+	bool cut = blocks || look == OLD_COURSES || look == SCHOOL_COURSES;
 	if (cut) {
-		vec2 stone = look == ROSE_COURSES ? vec2(0.98, 0.42) : (look == PLINTH ? vec2(1.10, 0.48) : vec2(40.0, 0.36));
+		vec2 stone = look == ROSE_COURSES ? vec2(0.98, 0.42) : (look == CHURCH_COURSES ? vec2(1.70, 0.62) : (blocks ? vec2(1.10, 0.48) : vec2(40.0, look == SCHOOL_COURSES ? 0.46 : 0.36)));
 		vec2 q = m / stone;
 		q.x += 0.5 * mod(floor(q.y), 2.0);
 		vec2 edge = (0.5 - abs(fract(q) - 0.5)) * stone;
@@ -91,6 +114,12 @@ Joinery joinery(int look, vec2 q, float half_w, int house, float pixel) {
 		j.height = -0.010 * (1.0 - frame);
 		return j;
 	}
+	if (look == LEAF_WOOD && house == THE_PASTEUR) {
+		// It stands open all day on a pale hall.
+		j.tone = mix(vec3(0.060, 0.054, 0.045), vec3(0.020), smoothstep(0.2, 0.9, side / half_w));
+		j.glow = vec3(1.0, 0.85, 0.62) * 0.35;
+		return j;
+	}
 	if (look == LEAF_WOOD) {
 		vec2 panel = abs(vec2(mod(side, half_w) - half_w * 0.5, mod(q.y, 0.95) - 0.475)) - vec2(half_w * 0.36, 0.36);
 		float board = max(panel.x, panel.y);
@@ -99,6 +128,31 @@ Joinery joinery(int look, vec2 q, float half_w, int house, float pixel) {
 		return j;
 	}
 	vec3 glass = vec3(0.022, 0.026, 0.030);
+	if (look == LEAF_BARRED) {
+		// Two sashes with small panes, and an iron grille in front with a band of rings.
+		float x = mod(side, half_w);
+		float sash = max(within(min(x, half_w - x), 0.035, pixel), lines(q.y, 0.58, 0.018, pixel));
+		vec3 iron = house == THE_PASTEUR ? vec3(0.56, 0.55, 0.52) : vec3(0.055, 0.060, 0.065);
+		float bar = max(lines(q.x, 0.125, 0.009, pixel), lines(q.y - 0.10, 0.86, 0.014, pixel));
+		vec2 c = vec2(abs(fract(q.x / 0.125) - 0.5) * 0.125, mod(q.y, 0.86) - 0.18);
+		bar = max(bar, within(abs(length(c) - 0.05), 0.007, pixel) * seen);
+		j.tone = mix(mix(glass, vec3(0.42, 0.40, 0.35), sash), iron, bar);
+		j.shine = mix(mix(0.09, 0.6, sash), 0.5, bar);
+		j.glow = vec3(1.0, 0.86, 0.64) * (1.0 - sash) * (1.0 - bar) * 0.30;
+		j.height = 0.010 * bar;
+		return j;
+	}
+	if (look == LEAF_STAINED) {
+		vec2 pane = floor(q / vec2(0.24, 0.30));
+		const vec3 COLOURS[5] = {vec3(0.05, 0.12, 0.42), vec3(0.40, 0.05, 0.05), vec3(0.58, 0.36, 0.07), vec3(0.06, 0.26, 0.15), vec3(0.42, 0.42, 0.40)};
+		vec3 colour = COLOURS[int(hash(pane + 3.0) * 4.99)];
+		float lead = max(lines(q.x, 0.24, 0.010, pixel), lines(q.y, 0.30, 0.010, pixel));
+		lead = max(lead, within(abs(side - half_w * 0.5), 0.03, pixel));
+		j.tone = mix(mix(glass, colour, 0.16), vec3(0.10, 0.09, 0.08), lead);
+		j.shine = mix(0.18, 0.7, lead);
+		j.glow = colour * (1.0 - lead) * 0.8;
+		return j;
+	}
 	float lit = empty ? 0.0 : 1.0;
 	if (look == LEAF_OPEN) {
 		j.tone = vec3(0.012);
@@ -171,6 +225,16 @@ float carving(int look, vec2 q, float half_w) {
 		gap = min(gap, ring_edge(leaf, half_w * 0.15, 0.035));
 		gap = min(gap, ring_edge(leaf - vec2(half_w * 0.13, 0.16), half_w * 0.09, 0.03));
 		return min(gap, length(leaf - vec2(-half_w * 0.02, 0.02)) - 0.045);
+	}
+	if (look == CARVED_SUN) {
+		// Rays of two lengths round a face.
+		vec2 p = q - vec2(0.0, 0.98);
+		float r = length(p);
+		float a = atan(p.x, p.y) / 6.28319 * 16.0;
+		float ray = abs(fract(a) - 0.5) * 2.0;
+		float reach = mix(0.56, 0.92, step(0.5, fract(a * 0.5)));
+		float gap = max(ray * 0.20 * r - 0.10 * (reach - r), 0.30 - r);
+		return min(gap, max(r - 0.27, 0.028 - abs(r - 0.21)));
 	}
 	// A knot, and two garlands that hang from it.
 	vec2 p = vec2(abs(q.x), q.y - 0.52);

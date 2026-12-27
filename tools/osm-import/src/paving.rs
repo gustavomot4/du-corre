@@ -6,8 +6,8 @@
 use dc_world::StreetClass;
 
 use crate::avenue;
-use crate::geo::{P2, add, dist, dot, hash, mul, right, sub};
-use crate::ground::sidewalk_width;
+use crate::geo::{P2, add, dist, dot, hash, inside, mul, right, sub};
+use crate::ground::{ROSE_GARDEN, sidewalk_width};
 use crate::osm::Osm;
 use crate::poly::{self, Shapes};
 use crate::streets::{Edge, Network};
@@ -40,6 +40,8 @@ pub type Laid = ([f64; 2], [u8; 4]);
 
 pub struct Paving<'a> {
     net: &'a Network,
+    /// Ground laid with large slabs, like the avenue, whatever street is near.
+    slabs: Vec<Vec<P2>>,
     /// Length at each end of each street that belongs to the corner.
     corner: Vec<[f64; 2]>,
 }
@@ -73,7 +75,9 @@ fn frame(e: &Edge, p: P2) -> (f64, f64) {
 }
 
 impl<'a> Paving<'a> {
-    pub fn new(net: &'a Network) -> Self {
+    pub fn new(net: &'a Network, osm: &Osm) -> Self {
+        let gardens = osm.areas.iter().filter(|a| a.id == ROSE_GARDEN);
+        let slabs = gardens.flat_map(|a| a.rings.clone()).collect();
         let corner = net
             .edges
             .iter()
@@ -100,7 +104,7 @@ impl<'a> Paving<'a> {
                 })
             })
             .collect();
-        Self { net, corner }
+        Self { net, slabs, corner }
     }
 
     /// The street a point of the ground belongs to.
@@ -167,7 +171,11 @@ impl<'a> Paving<'a> {
         };
         let e = &self.net.edges[i];
         let side = frame(e, middle(t)).1 > 0.0;
-        let kind = pavement.unwrap_or_else(|| pavement_of(e));
+        let kind = if inside(middle(t), &self.slabs) {
+            Pavement::Avenue
+        } else {
+            pavement.unwrap_or_else(|| pavement_of(e))
+        };
         t.map(|p| {
             let (s, across) = frame(e, p);
             let data = [

@@ -374,7 +374,7 @@ pub fn is_green(a: &Area) -> bool {
 
 /// Squares of stone that the map calls parks: Praça da Sé, Pátio do Colégio, Largo
 /// São Bento, Praça da Liberdade and Praça Roosevelt, this one in two pieces. And the
-/// rose garden of the Paulista, paved between its beds.
+/// garden of roses.
 const PAVED_SQUARES: [i64; 7] = [
     75_488_634,
     205_784_139,
@@ -382,8 +382,11 @@ const PAVED_SQUARES: [i64; 7] = [
     237_212_801,
     161_217_162,
     1_445_720_975,
-    405_578_978,
+    ROSE_GARDEN,
 ];
+
+/// Round the Casa das Rosas: slabs between the beds, behind the fence of the house.
+pub const ROSE_GARDEN: i64 = 405_578_978;
 
 /// A square to walk across, with trees here and there.
 pub fn is_paved_square(a: &Area) -> bool {

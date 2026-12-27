@@ -13,7 +13,7 @@ use crate::dressing::{self, Trim};
 use crate::geo::{
     Buckets, P2, Rect, Region, add, dist, draw, hash, inside, lerp, mul, project, right, sub, unit,
 };
-use crate::ground::{KERB_M, Partition, is_paved_square};
+use crate::ground::{KERB_M, Partition, ROSE_GARDEN, is_paved_square};
 use crate::mesh::{BlockBuilder, Vertex, Wall, quad};
 use crate::osm::Osm;
 use crate::poly::{self, Shapes};
@@ -132,6 +132,8 @@ struct Place<'a> {
     parks: Vec<(Rect, &'a Vec<Vec<P2>>)>,
     /// Squares to walk across.
     squares: Vec<(Rect, &'a Vec<Vec<P2>>)>,
+    /// The garden whose fence comes with its house.
+    fenced: Vec<Vec<P2>>,
 }
 
 /// Bare ground this close to a paved square belongs to it.
@@ -177,6 +179,9 @@ impl Place<'_> {
 
     /// Lawns have nothing around them; parks do.
     fn judge_green(&self, middle: P2, outward: P2) -> Edge {
+        if inside(add(middle, mul(outward, -0.6)), &self.fenced) {
+            return Edge::Closed;
+        }
         let deep = add(middle, mul(outward, -3.0));
         let park = self
             .parks
@@ -193,7 +198,8 @@ impl Place<'_> {
 
     fn judge(&self, middle: P2, outward: P2) -> Edge {
         let inward = mul(outward, -1.0);
-        if self.decks.covers(middle, 2.0) {
+        let inside_garden = |by: f64| inside(add(middle, mul(outward, by)), &self.fenced);
+        if self.decks.covers(middle, 2.0) || inside_garden(0.6) || inside_garden(-0.6) {
             return Edge::Closed;
         }
         let Some((street, avenue, class)) = self.street(middle, outward) else {
@@ -452,6 +458,12 @@ impl Yards {
                 .iter()
                 .filter(|a| is_paved_square(a))
                 .map(|a| (Rect::around(a.rings.iter().flatten()), &a.rings))
+                .collect(),
+            fenced: osm
+                .areas
+                .iter()
+                .filter(|a| a.id == ROSE_GARDEN)
+                .flat_map(|a| a.rings.clone())
                 .collect(),
         };
         let blocks: Vec<((i32, i32), &Partition)> =

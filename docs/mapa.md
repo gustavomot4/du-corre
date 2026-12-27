@@ -193,6 +193,30 @@ Cada prédio é refeito a partir de medidas e de fotos só consultadas (D-137). 
 
 **Peso:** o bloco dele tem 138 mil triângulos, o mais pesado do mapa agora (o limite é 150 mil). De longe, usa menos de 5.600 (o limite é 6 mil).
 
+## Prédios históricos da Paulista
+
+Mesmo método do Centro (D-137): medida do OpenStreetMap, fotos só consultadas, nada copiado. Desde 27/12/2026, a pedido do dono, cada um vem com o quarteirão em volta.
+
+**Museu suspenso e a torre preta.** Código em [museum.rs](../tools/osm-import/src/landmarks/museum.rs).
+
+| Parte | No jogo | De onde vem |
+|---|---|---|
+| Caixa | 71 x 30 m, suspensa entre 8,4 e 22 m. Vidro inteiriço com montantes a cada 1,48 m e uma travessa | OpenStreetMap e fotos |
+| Vigas e pilares | Quatro pilares fora das pontas e duas vigas vermelhas por cima da laje, com as lâminas de concreto entre elas | Fotos |
+| Vão | Escada de dois lances, elevador de vidro e os dois espelhos d'água | Fotos |
+| Torre | 70 m, chapa preta plissada em 11 faixas, fenda de vidro na quina, lado liso com janelas pequenas e térreo de vidro recuado | OpenStreetMap (`70;3.006`) e fotos |
+
+**Casa das Rosas e casarão Franco de Melo.** Código em [houses.rs](../tools/osm-import/src/landmarks/houses.rs), sobre as peças de [masonry.rs](../tools/osm-import/src/landmarks/masonry.rs), e [masonry_looks.gdshaderinc](../game/godot/world/masonry_looks.gdshaderinc).
+
+| Casa | No jogo | De onde vem |
+|---|---|---|
+| Casa das Rosas (1935) | Torre com telhado de ardósia e coroa de ferro, varanda de canto com terraço, frontão curvo na entrada, parapeito de anéis e losangos, mansarda com janelas redondas e venezianas vermelhas | Planta do OpenStreetMap, alturas e ornamentos medidos em fotos |
+| Jardim dela | Os canteiros de rosas um por um, com cerca viva baixa, chão de pedra entre eles, mureta, lanças de ferro e portões de pedra | Os jardins desenhados no OpenStreetMap ([beds.rs](../tools/osm-import/src/beds.rs)) |
+| Franco de Melo (1905) | Pavilhão com frontão redondo, varanda de três arcos, torreão com cúpula de escamas e agulha, porão com respiros e reboco caindo | Planta do OpenStreetMap e fotos |
+| Terreno dele | Grade com pilares na frente do parque e muro do lado do prédio vizinho | As cercas do OpenStreetMap |
+
+**Simplificado ou estimado:** as alturas saíram de fotos, com erro de até meio metro. O brasão da Casa das Rosas virou uma concha, os relevos são desenho no shader e as pichações do casarão ficaram de fora. O lugar dos portões é estimado. Não há interior.
+
 ## Paulista e Augusta mais perto do real
 
 Plano aceito pelo dono em 27/12/2026 (D-127). Cada etapa termina com fotos, testes e publicação na `main`.
@@ -212,8 +236,7 @@ Plano aceito pelo dono em 27/12/2026 (D-127). Cada etapa termina com fotos, test
 
 **O que está errado hoje**, visto em fotos do jogo:
 
-- A torre do museu sai de concreto cinza, com mural colorido. A altura dela no OpenStreetMap é `70;3.006`, e o gerador não lê esse formato.
-- O Shopping Cidade São Paulo (way 186629596) não tem altura no mapa e sai como sobrado de dois andares. Vale procurar outros prédios grandes sem altura.
+- O Shopping Cidade São Paulo (way 186629596) não tem altura no OpenStreetMap. Desde 27/12 sai com 30 m, valor estimado, e a fachada continua genérica. Vale procurar outros prédios grandes sem altura.
 - `NIGHT_STREETS` cobre a Augusta inteira, então o lado dos Jardins também tem balada e mesa de bar.
 
 **Custo:** o mapa vai de 13 para uns 16 km², com uns 170 MB a mais em disco, pela média de 65 MB por km². As três primeiras etapas têm teto de 1,5 ms por quadro no nível alto. São estimativas, a medir no computador do dono (D-041).

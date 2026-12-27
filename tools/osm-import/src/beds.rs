@@ -136,7 +136,7 @@ impl Beds {
                 if bounds.contains(p) && clear && inside(p, std::slice::from_ref(&ring.to_vec())) {
                     let bush = Bush {
                         at: p,
-                        size: 0.8 + 0.45 * draw(one, 2),
+                        size: 0.72 + 0.38 * draw(one, 2),
                         colour,
                     };
                     self.blocks

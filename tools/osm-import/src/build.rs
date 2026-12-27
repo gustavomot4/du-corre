@@ -266,7 +266,7 @@ fn assemble(
     let lanes = CycleLanes::new(osm);
     let mouths = decks.mouths(&net, &terrain);
     let partition = ground::partition(&net, osm, &lanes, &map, &mouths);
-    let paving = Paving::new(&net);
+    let paving = Paving::new(&net, osm);
     let above = decks.footprint();
     let all_parts = partition.by_block(wide);
     clock.lap("divide the ground");

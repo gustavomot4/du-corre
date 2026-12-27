@@ -27,8 +27,19 @@ pub enum Stone {
     OldCourses = 4,
     OldPlaster = 5,
     OldMoulding = 6,
+    /// The school of the avenue, yellow in courses.
+    SchoolCourses = 7,
+    SchoolPlaster = 8,
     /// Leads and gutters.
     Lead = 9,
+    SchoolMoulding = 10,
+    /// The Instituto Pasteur.
+    OchrePlaster = 11,
+    WhiteMoulding = 12,
+    /// The church of São Luís: rosy blocks, and the capitals.
+    ChurchCourses = 13,
+    ChurchMoulding = 14,
+    Gilded = 15,
 }
 
 /// `detail` of `Trim::Joinery`: what closes an opening. UV is metres from the middle
@@ -45,6 +56,12 @@ pub enum Leaf {
     Iron = 2,
     /// Nothing: a dark room.
     Open = 3,
+    /// Panelled doors with a light over them.
+    Wood = 4,
+    /// Small panes behind an iron grille.
+    Barred = 5,
+    /// The coloured glass of a church.
+    Stained = 6,
 }
 
 /// `detail` of `Trim::Ornament`, carved in a panel. UV and width as in `Leaf`.
@@ -59,6 +76,17 @@ pub enum Carving {
     Shell = 2,
     /// Garlands that hang from a knot.
     Garland = 3,
+    /// Rays round a disc.
+    Sun = 4,
+}
+
+/// What stands between the spears of a garden fence.
+#[derive(Clone, Copy)]
+pub enum Iron {
+    /// Piers of stone, with a ball on those of a gate.
+    Piers,
+    /// Posts of cast iron, and how high it all is.
+    Posts(f64),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -604,13 +632,21 @@ impl Model<'_> {
         }
     }
 
-    /// Iron spears on a low wall between piers of stone, in front of a garden. A gate
-    /// is its middle along the wall, half of its width and whether it stands open.
-    pub(super) fn garden_fence(&mut self, w: Wall, gates: &[(f64, f64, bool)], looks: [Stone; 2]) {
-        const WALL: P2 = [-1.2, 0.62];
-        const TALL: f64 = 2.25;
+    /// Iron spears on a low wall in front of a garden, between the posts of `iron`. A
+    /// gate is its middle along the wall, half of its width and whether it stands open.
+    pub(super) fn garden_fence(
+        &mut self,
+        w: Wall,
+        gates: &[(f64, f64, bool)],
+        looks: [Stone; 2],
+        iron: Iron,
+    ) {
         const PIER_M: f64 = 6.2;
         let [plinth, light] = looks.map(|s| self.dressed(s));
+        let (wall, tall) = match iron {
+            Iron::Piers => ([-1.2, 0.62], 2.25),
+            Iron::Posts(tall) => ([-1.2, 0.34], tall),
+        };
         let mut from = 0.0;
         let ends = gates
             .iter()
@@ -618,55 +654,86 @@ impl Model<'_> {
             .chain([[w.long, w.long]]);
         for [to, next] in ends {
             let thick = [-0.32, 0.0];
-            self.lump(w, [from, to], WALL, thick, plinth);
-            self.back(w, [from, to], WALL, thick[0], plinth);
-            let cap = [WALL[1], WALL[1] + 0.09];
+            self.lump(w, [from, to], wall, thick, plinth);
+            self.back(w, [from, to], wall, thick[0], plinth);
+            let cap = [wall[1], wall[1] + 0.09];
             self.lump(w, [from, to], cap, [-0.37, 0.05], light);
             self.back(w, [from, to], cap, -0.37, light);
-            self.spears(w, [from, to], [cap[1], TALL], -0.16);
+            self.spears(w, [from, to], [cap[1], tall], -0.16);
+            let start = w.at(from, 0.0, 0.0);
             let stretch = Wall {
-                from: [w.at(from, 0.0, 0.0)[0], w.at(from, 0.0, 0.0)[2]],
+                from: [start[0], start[2]],
                 long: to - from,
                 ..w
             };
-            self.stop(stretch, [-0.5, TALL]);
+            self.stop(stretch, [-0.5, tall]);
             let count = ((to - from) / PIER_M).round().max(1.0) as usize;
             for k in 1..count {
                 let u = from + (to - from) * k as f64 / count as f64;
-                self.gate_post(w, u, 0.24, TALL + 0.05, light);
+                self.fence_post(w, u, false, tall, iron, light);
             }
             from = next;
         }
         for (u, half, open) in gates {
             for way in [-1.0, 1.0] {
-                let post = u + way * (half + 0.35);
-                self.gate_post(w, post, 0.36, 2.75, light);
-                let c = w.at(post, 0.0, -0.16);
-                let ball = [
-                    [0.12, 2.87],
-                    [0.10, 2.97],
-                    [0.24, 3.12],
-                    [0.24, 3.28],
-                    [0.0, 3.46],
-                ];
-                self.lathe([c[0], c[2]], &ball, 10, light);
+                self.fence_post(w, u + way * (half + 0.35), true, tall, iron, light);
                 if *open {
                     // The leaf stands along the way in.
                     let hinge = u + way * half;
-                    let leaf = [w.at(hinge, 0.0, -0.3), w.at(hinge, 0.0, -0.3 - half)];
+                    let leaf = [-0.3, -0.3 - half].map(|out| w.at(hinge, 0.0, out));
                     let leaf = Wall::new([leaf[0][0], leaf[0][2]], [leaf[1][0], leaf[1][2]]);
-                    self.spears(leaf, [0.0, leaf.long], [0.08, 2.35], 0.0);
+                    self.spears(leaf, [0.0, leaf.long], [0.08, tall + 0.1], 0.0);
                 }
             }
             if !*open {
-                self.spears(w, [u - half, u + half], [0.08, 2.35], -0.16);
+                self.spears(w, [u - half, u + half], [0.08, tall + 0.1], -0.16);
                 let c = w.at(u - half, 0.0, 0.0);
                 let shut = Wall {
                     from: [c[0], c[2]],
                     long: 2.0 * half,
                     ..w
                 };
-                self.stop(shut, [-0.5, TALL]);
+                self.stop(shut, [-0.5, tall]);
+            }
+        }
+    }
+
+    /// What holds a fence, taller beside a gate.
+    fn fence_post(&mut self, w: Wall, u: f64, gate: bool, tall: f64, iron: Iron, light: [u8; 4]) {
+        let c = w.at(u, 0.0, -0.16);
+        let c = [c[0], c[2]];
+        match iron {
+            Iron::Piers if gate => {
+                self.gate_post(w, u, 0.36, 2.75, light);
+                let ball = [
+                    [0.12, 2.87],
+                    [0.10, 2.97],
+                    [0.21, 3.05],
+                    [0.26, 3.20],
+                    [0.21, 3.35],
+                    [0.0, 3.46],
+                ];
+                self.lathe(c, &ball, 14, light);
+            }
+            Iron::Piers => self.gate_post(w, u, 0.24, tall + 0.05, light),
+            Iron::Posts(_) => {
+                let black = self.trim(Trim::Metal, 0);
+                let (r, high) = if gate {
+                    (0.09, tall + 0.35)
+                } else {
+                    (0.05, tall + 0.1)
+                };
+                let post = [
+                    [r * 1.5, 0.0],
+                    [r * 1.5, 0.3],
+                    [r, 0.36],
+                    [r, high],
+                    [r * 1.5, high + 0.05],
+                    [r * 0.6, high + 0.12],
+                    [r * 1.3, high + 0.2],
+                    [0.0, high + 0.42],
+                ];
+                self.lathe(c, &post, 8, black);
             }
         }
     }
@@ -693,7 +760,7 @@ impl Model<'_> {
         self.back(w, [u - wide, u + wide], cap, around[0], color);
     }
 
-    fn spears(&mut self, w: Wall, u: P2, y: P2, out: f64) {
+    pub(super) fn spears(&mut self, w: Wall, u: P2, y: P2, out: f64) {
         const POINTED_BARS: u8 = 1;
         let color = self.trim(Trim::Metal, POINTED_BARS);
         let n = w.normal();

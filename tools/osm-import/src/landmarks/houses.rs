@@ -4,7 +4,7 @@
 //! photos (docs/mapa.md).
 
 use super::Model;
-use super::masonry::{Carving, Finish, Hole, Leaf, Stone, Wall};
+use super::masonry::{Carving, Finish, Hole, Iron, Leaf, Stone, Wall};
 use crate::dressing::Trim;
 use crate::geo::P2;
 
@@ -103,7 +103,12 @@ impl Model<'_> {
         // The garden of the map, from the neighbour to the culture centre.
         let fence = Wall::new([-4.9, -8.9], [45.6, -8.2]);
         let gates = [(15.2, 1.5, false), (30.6, 2.0, true)];
-        self.garden_fence(fence, &gates, [Stone::Plinth, Stone::RoseMoulding]);
+        self.garden_fence(
+            fence,
+            &gates,
+            [Stone::Plinth, Stone::RoseMoulding],
+            Iron::Piers,
+        );
     }
 
     /// The wall below the floor, with nothing in it.
@@ -382,8 +387,13 @@ impl Model<'_> {
         self.old_turret();
         // Along the park that keeps the trees of the old garden, as on the map.
         let fence = Wall::new([-18.6, -3.9], [18.9, -3.3]);
-        let gates = [(22.9, 1.3, false), (34.6, 1.6, false)];
-        self.garden_fence(fence, &gates, [Stone::OldPlaster, Stone::OldMoulding]);
+        let gates = [(29.1, 1.2, false), (35.4, 1.6, false)];
+        self.garden_fence(
+            fence,
+            &gates,
+            [Stone::OldPlaster, Stone::OldMoulding],
+            Iron::Piers,
+        );
         let side = Wall::new([19.1, -3.3], [19.1, 35.0]);
         let old = self.dressed(Stone::OldPlaster);
         self.lump(side, [0.0, side.long], [-1.2, 2.6], [-0.2, 0.0], old);

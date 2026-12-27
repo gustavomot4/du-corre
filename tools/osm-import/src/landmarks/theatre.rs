@@ -1873,7 +1873,7 @@ impl Model<'_> {
 }
 
 /// Width and strokes of a Roman capital one unit tall.
-fn glyph(c: char) -> (f64, Vec<[P2; 2]>) {
+pub(super) fn glyph(c: char) -> (f64, Vec<[P2; 2]>) {
     let line = |points: &[P2]| points.windows(2).map(|w| [w[0], w[1]]).collect::<Vec<_>>();
     let join = |parts: &[&[P2]]| parts.iter().flat_map(|p| line(p)).collect::<Vec<_>>();
     match c {

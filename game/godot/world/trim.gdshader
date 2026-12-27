@@ -185,7 +185,7 @@ Coat part_coat(int part, int kind, int seed, int detail) {
 		return masonry_coat(detail);
 	}
 	if (part == ORNAMENT) {
-		return rendered(masonry_tone(seed == HOUSE_OF_1905 ? OLD_MOULDING : ROSE_MOULDING), false, 0.0);
+		return rendered(masonry_tone(carved_stone(seed)), false, 0.0);
 	}
 	if (part == MOSAIC) {
 		const vec3 TESSERAE[4] = {vec3(0.500, 0.485, 0.440), vec3(0.255, 0.245, 0.220), vec3(0.092, 0.090, 0.086), vec3(0.385, 0.362, 0.312)};
@@ -296,7 +296,7 @@ void fragment() {
 		float joint;
 		tone = skin.rgb * masonry_courses(detail, m, stain, pixel, joint);
 		relief.height += joint;
-		shine = detail == LEAD ? 0.45 : (detail == MARBLE ? 0.4 : skin.a);
+		shine = detail == LEAD || detail == GILDED ? 0.42 : (detail == MARBLE ? 0.4 : skin.a);
 		if (seed != HOUSE_OF_1905) {
 			// Lamps hidden at the foot of the walls.
 			glow = tone * vec3(1.0, 0.76, 0.48) * night * 0.55 * exp(-max(m.y - 0.6, 0.0) * 0.20) * step(abs(up), 0.6);
@@ -360,13 +360,14 @@ void fragment() {
 		if (detail >= 2) {
 			// Roses among the leaves, a hand apart, darker in their heart.
 			const vec3 PETALS[4] = {vec3(0.430, 0.012, 0.022), vec3(0.560, 0.120, 0.190), vec3(0.600, 0.560, 0.470), vec3(0.560, 0.300, 0.035)};
-			vec2 cell = vec2(m.x, m.y) / vec2(0.19, 0.15);
+			vec2 cell = vec2(m.x, m.y) / vec2(0.115, 0.095);
 			vec2 id = floor(cell);
-			vec2 c = fract(cell) - 0.5 - 0.3 * (vec2(hash(id + 2.0), hash(id + 7.0)) - 0.5);
-			float open = step(hash(id + floor(at.xz * 1.1)), 0.5) * smoothstep(0.15, 0.30, m.y);
+			vec2 c = fract(cell) - 0.5 - 0.35 * (vec2(hash(id + 2.0), hash(id + 7.0)) - 0.5);
+			c += 0.10 * (vec2(noise(cell * 5.0), noise(cell * 5.0 + 9.0)) - 0.5);
+			float open = step(hash(id + floor(at.xz * 1.1)), 0.34) * smoothstep(0.12, 0.30, m.y);
 			float r = length(c);
-			vec3 petal = PETALS[(detail - 2) % 4] * (0.55 + 0.6 * smoothstep(0.0, 0.25, r));
-			tone = mix(tone, petal, open * mix(0.35, 1.0 - smoothstep(0.26, 0.34, r), near));
+			vec3 petal = PETALS[(detail - 2) % 4] * (0.45 + 0.7 * smoothstep(0.0, 0.25, r)) * (0.7 + 0.5 * hash(id + 5.0));
+			tone = mix(tone, petal, open * mix(0.30, 1.0 - smoothstep(0.24, 0.32, r), near));
 		}
 		if (up < 0.5 && detail == 0) {
 			NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(vec3(leaf - 0.5, noise(q.zy) - 0.3, noise(q.yx) - 0.5) * near, 0.0)).xyz);

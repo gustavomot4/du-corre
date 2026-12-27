@@ -7,6 +7,7 @@
 
 mod cathedral;
 mod centre;
+mod civic;
 mod copan;
 mod houses;
 mod masonry;
@@ -68,9 +69,12 @@ pub enum Landmark {
     /// and its black tower. The two numbers that follow are walls of the tower.
     Museum = 40,
     Annex = 41,
+    /// In `civic.rs`, with the church.
+    School = 44,
+    Pasteur = 45,
 }
 
-const PLACES: [(i64, Landmark); 21] = [
+const PLACES: [(i64, Landmark); 23] = [
     (258_418_502, Landmark::Podium),
     (1_218_038_200, Landmark::Slab),
     (300_541_049, Landmark::Bank),
@@ -91,7 +95,10 @@ const PLACES: [(i64, Landmark); 21] = [
     (8_100_248, Landmark::Wave),
     (251_211_619, Landmark::FinnedTower),
     (8_105_832, Landmark::Station),
-    (18_874_084, Landmark::Annex),
+    // A relation: its number goes with a minus.
+    (-18_874_084, Landmark::Annex),
+    (265_727_475, Landmark::School),
+    (304_688_167, Landmark::Pasteur),
 ];
 
 /// Outlines drawn twice, and pieces of what is modelled here.
@@ -154,7 +161,9 @@ impl Landmark {
             Self::OldMansion => Some(6.6),
             Self::RoseHouse => Some(9.0),
             Self::Diner => Some(8.7),
-            Self::Church => Some(11.5),
+            Self::Church => Some(13.9),
+            Self::School => Some(11.3),
+            Self::Pasteur => Some(8.55),
             Self::PyramidFoot => Some(6.4),
             Self::Newsstand => Some(STAND_ROOF_M),
             Self::MetroStairs => Some(1.05),
@@ -206,6 +215,9 @@ impl Landmark {
                 | Self::Cathedral
                 | Self::Opera
                 | Self::Annex
+                | Self::Church
+                | Self::School
+                | Self::Pasteur
                 | Self::OldMansion
                 | Self::RoseHouse
         ) && !self.is_kiosk()
@@ -294,19 +306,6 @@ impl Frame {
 
     fn plan(&self, x: f64, z: f64) -> P2 {
         add(self.corner, add(mul(self.x, x), mul(self.z, z)))
-    }
-
-    /// From left to right, what the outline has right behind its front.
-    fn face(&self, body: &Body) -> P2 {
-        let steps = (self.size[0] / 0.25) as usize;
-        let mut hits = (0..steps)
-            .map(|k| (k as f64 + 0.5) * 0.25)
-            .filter(|x| inside(self.plan(*x, 1.5), &body.rings));
-        let first = hits.next().unwrap_or(0.0);
-        [
-            first - 0.12,
-            hits.next_back().unwrap_or(self.size[0]) + 0.12,
-        ]
     }
 
     /// The largest upright rectangle that fits in the outline.
@@ -786,17 +785,6 @@ impl Model<'_> {
         }
     }
 
-    /// Steps the whole width, down towards the avenue from `z`.
-    fn steps(&mut self, x: P2, z: f64, top: f64, count: usize) {
-        let color = self.trim(Trim::Concrete, 0);
-        for k in 0..count {
-            let n = count as f64;
-            let h = top * (n - k as f64) / (n + 1.0);
-            let out = 0.36 * (k as f64 + 1.0);
-            self.cuboid(x, [-0.6, h], [z - out, z - out + 0.36], color);
-        }
-    }
-
     /// Four legs of lattice that lean together, with lamps for the aeroplanes.
     fn mast(&mut self, [cx, cz]: P2, foot: f64, height: f64, half: [f64; 2]) {
         let color = dressing::paint(self.landmark as u8, Trim::Metal, LATTICE, Kind::Landmark);
@@ -901,44 +889,6 @@ impl Model<'_> {
         ] {
             self.advert(ends, y, BRAND_DINER, false);
         }
-    }
-
-    fn church(&mut self, body: &Body) {
-        let light = self.trim(Trim::Moulding, 0);
-        let (x, front) = (self.f.face(body), -3.4);
-        let deep = self.f.size[1];
-        for k in 0..6 {
-            let x = x[0] + 0.8 + (x[1] - x[0] - 1.6) * f64::from(k) / 5.0;
-            self.column([x, front + 0.7], 0.5, [1.0, 9.6], light);
-        }
-        self.cuboid(x, [9.6, 11.2], [front, 0.3], light);
-        let middle = (x[0] + x[1]) / 2.0;
-        let (y, peak) = (11.2, 14.4);
-        self.face(
-            Surface::Trim,
-            &[[x[0], y, front], [x[1], y, front], [middle, peak, front]],
-            [0.0, 0.0, -1.0],
-            light,
-        );
-        let clay = self.trim(Trim::Clay, 0);
-        for (side, out) in [
-            (x[0] - 0.3, [-1.0, 1.0, 0.0]),
-            (x[1] + 0.3, [1.0, 1.0, 0.0]),
-        ] {
-            let (a, b) = (front - 0.3, deep);
-            self.face(
-                Surface::Trim,
-                &[
-                    [side, y, a],
-                    [side, y, b],
-                    [middle, peak + 0.2, b],
-                    [middle, peak + 0.2, a],
-                ],
-                out,
-                clay,
-            );
-        }
-        self.steps(x, front, 1.0, 6);
     }
 
     fn podium(&mut self) {
@@ -1405,7 +1355,9 @@ pub fn dress(
         Landmark::OldMansion => m.old_mansion(),
         Landmark::RoseHouse => m.rose_house(),
         Landmark::Diner => m.diner(body),
-        Landmark::Church => m.church(body),
+        Landmark::Church => m.church(),
+        Landmark::School => m.school(),
+        Landmark::Pasteur => m.pasteur(),
         Landmark::Newsstand => m.newsstand(body, net),
         Landmark::MetroStairs => m.metro_stairs(),
         Landmark::MetroTotem => m.metro_totem(),
@@ -1430,7 +1382,6 @@ pub fn dress(
         Landmark::Podium => &[(-1.1, 0.0, 0.5)],
         Landmark::Slab => &[(-0.6, 0.0, 0.25)],
         Landmark::Diner => &[(-0.45, 0.0, 0.45), (-0.75, -0.45, 0.2)],
-        Landmark::Church => &[(-0.5, 0.0, 0.4)],
         Landmark::PinkTower => &[(-0.6, 0.2, 0.5)],
         Landmark::Station => &[(-0.5, 0.0, 0.6), (-0.95, -0.5, 0.25)],
         Landmark::WhiteTower | Landmark::FinnedTower => &[(-0.8, 0.3, 0.3)],
@@ -1478,9 +1429,6 @@ pub fn annexes(body: &Body, net: &Network) -> Vec<Body> {
     let f = Frame::new(landmark, body, net);
 
     let boxes: Vec<([f64; 2], [f64; 2], f64)> = match landmark {
-        Landmark::Church => {
-            vec![(f.face(body), [-3.4, 0.5], 1.0)]
-        }
         Landmark::Museum => museum::solids(f.size),
         _ => Vec::new(),
     };
