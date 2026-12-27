@@ -742,7 +742,7 @@ impl Model<'_> {
                 }
             }
         }
-        let sun = Hole::new(middle, 1.05, [foot + 0.25, foot + 2.2]);
+        let sun = Hole::new(middle, 1.05, [foot + 0.55, foot + 2.5]);
         self.carving(w, sun, 0.12, Carving::Sun);
         // The attic behind it, with a step at each side.
         self.lump(

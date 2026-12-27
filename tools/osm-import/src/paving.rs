@@ -40,7 +40,7 @@ pub type Laid = ([f64; 2], [u8; 4]);
 
 pub struct Paving<'a> {
     net: &'a Network,
-    /// Ground laid with large slabs, like the avenue, whatever street is near.
+    /// Ground laid with large slabs, whatever street is near.
     slabs: Vec<Vec<P2>>,
     /// Length at each end of each street that belongs to the corner.
     corner: Vec<[f64; 2]>,
@@ -172,7 +172,7 @@ impl<'a> Paving<'a> {
         let e = &self.net.edges[i];
         let side = frame(e, middle(t)).1 > 0.0;
         let kind = if inside(middle(t), &self.slabs) {
-            Pavement::Avenue
+            Pavement::Island
         } else {
             pavement.unwrap_or_else(|| pavement_of(e))
         };
