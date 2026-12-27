@@ -328,6 +328,15 @@ jobs:
           grep -q '^OK: ' music.log || { echo "music test did not print OK"; exit 1; }
           exit "$status"
 
+      # The film over a loading: its shots, its cars, the beat it leaves on and the skip.
+      - name: Loading film test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/loading.log" --script res://tests/loading.gd || status=$?
+          cat loading.log
+          grep -q '^OK: ' loading.log || { echo "loading film test did not print OK"; exit 1; }
+          exit "$status"
+
       # Car body: generated mesh or placeholder, wheel arches, calipers, lamps.
       - name: Car model test
         run: |

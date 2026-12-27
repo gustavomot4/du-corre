@@ -8,6 +8,7 @@ const PropMeshes := preload("res://world/prop_meshes.gd")
 const BrandSigns := preload("res://world/brand_signs.gd")
 const ShopSigns := preload("res://world/shop_signs.gd")
 const OpeningCurtain := preload("res://world/opening_curtain.gd")
+const LoadingFilm := preload("res://loading/loading_film.gd")
 const LightRehearsal := preload("res://world/light_rehearsal.gd")
 const TrafficCars := preload("res://world/traffic_cars.gd")
 const PeopleMesh := preload("res://world/people_mesh.gd")
@@ -101,7 +102,7 @@ func _ready() -> void:
 		return
 	Soundtrack.of(get_tree()).call("arrive", "street")
 	_read_arguments()
-	cover(curtain_title if not curtain_title.is_empty() else start_name)
+	cover(curtain_title if not curtain_title.is_empty() else start_name, true)
 	props = PropMeshes.new()
 	for key in STREET_MATERIALS:
 		materials.adopt(props.get(key))
@@ -178,7 +179,7 @@ func start_names() -> PackedStringArray:
 func start_at(place: String) -> void:
 	start_name = place
 	_start = _spawn(place)
-	cover(place)
+	cover(place, true)
 	restart()
 
 
@@ -190,10 +191,13 @@ func restart() -> void:
 
 
 ## Hides the streets for a moment, while something big changes. The curtain
-## leaves the tree by itself.
-func cover(title: String) -> Node:
+## leaves the tree by itself. With `film`, for whoever is on the way to somewhere, the
+## tuned cars play over it, if their film was made.
+func cover(title: String, film := false) -> Node:
 	var curtain := OpeningCurtain.new()
 	curtain.title = title
+	if film and LoadingFilm.is_here():
+		curtain.film = LoadingFilm.new()
 	curtain.credits = world.call("attribution")
 	var rehearsal := LightRehearsal.new()
 	rehearsal.others = [_lights, _beams]

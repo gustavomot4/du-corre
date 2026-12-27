@@ -397,7 +397,7 @@ func _line_up() -> void:
 	_way = race["way"]
 	_draw_way(Vao.DANGER)
 	_point_at(race["target"], Vao.DANGER, false)
-	var curtain: Node = _city.call("cover", race["name"])
+	var curtain: Node = _city.call("cover", race["name"], true)
 	# Behind the curtain the sky catches up: a race runs under one light.
 	_city.call("apply_look")
 	set_physics_process(false)

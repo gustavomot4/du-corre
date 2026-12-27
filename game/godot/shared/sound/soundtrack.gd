@@ -45,6 +45,8 @@ const FADES := {
 ## Moments that come without a warning, and always have a song waiting.
 const AHEAD := ["menu", "night", "day", "race", "chase", "defeat", "story", "garage"]
 const SKIP_S := 0.35
+## Somebody else has the floor: how fast the song leaves and comes back, s.
+const HUSH_S := 0.25
 ## The game is paused: the song steps back.
 const PAUSED_GAIN := 0.45
 ## A song left halfway goes on from there if the moment comes back.
@@ -73,6 +75,7 @@ var _front := 0
 var _fade_s := 1.0
 ## Somebody else plays close by: 1 leaves this song silent.
 var _aside := 0.0
+var _hushed := false
 var _card: SongCard
 var _settings: RefCounted
 
@@ -158,6 +161,15 @@ func step_back(share: float) -> void:
 	_aside = share
 
 
+## The film of a loading brings its own song: this one stops where it is, and nothing new
+## comes in until the film is over.
+func hush(on: bool) -> void:
+	_hushed = on
+	for player in _players:
+		if not on:
+			player.stream_paused = false
+
+
 ## The moment being played.
 func mood() -> String:
 	return _mood
@@ -190,6 +202,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if _hushed:
+		_load_ahead()
+		for player in _players:
+			player.volume_linear = move_toward(player.volume_linear, 0.0, delta / HUSH_S)
+			player.stream_paused = player.volume_linear <= 0.0
+		return
 	# Scenes may change their mind while they open; only the last word counts.
 	_follow()
 	_load_ahead()
