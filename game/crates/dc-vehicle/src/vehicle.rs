@@ -408,8 +408,10 @@ impl Vehicle {
         self.update_slide(&controls, raw_pedals.throttle, body_velocity, dt_s);
 
         let pulling = self.gearbox.gear != 0 && !self.gearbox.is_shifting();
+        let nitro = self.spec.nitro.as_ref();
+        let nitro = nitro.map(|nitro| (nitro, nitro.torque_in(&self.spec.engine)));
         let push = self.booster.step(
-            (self.spec.turbo.as_ref(), self.spec.nitro.as_ref()),
+            (self.spec.turbo.as_ref(), nitro),
             (pedals.throttle, self.telemetry.rpm, pulling),
             controls.nitro && self.gearbox.gear > 0,
             dt_s,
@@ -1278,6 +1280,7 @@ mod tests {
         let bottled = || {
             changed(|spec| {
                 spec.nitro = Some(NitroSpec {
+                    engine_share: 0.1,
                     torque_nm: 50.0,
                     seconds: 5.0,
                     refill_s: 40.0,
@@ -1287,6 +1290,26 @@ mod tests {
         assert_eq!(stock, time_to_kmh(bottled(), 140.0, &full_throttle()));
         let shot = time_to_kmh(bottled(), 140.0, &button);
         assert!(shot < stock * 0.95, "{shot} vs {stock}");
+    }
+
+    #[test]
+    fn a_bottle_gives_a_big_engine_more_and_a_small_one_enough() {
+        let nitro = NitroSpec {
+            engine_share: 0.5,
+            torque_nm: 60.0,
+            seconds: 4.0,
+            refill_s: 40.0,
+        };
+        let engine = |scale: f32| {
+            let mut engine = hatch().spec().engine.clone();
+            for at in &mut engine.torque_curve {
+                at[1] *= scale;
+            }
+            engine
+        };
+        let peak = engine(1.0).peak_nm();
+        assert_eq!(nitro.torque_in(&engine(0.5)), 60.0);
+        assert!((nitro.torque_in(&engine(2.0)) - peak).abs() < 0.1);
     }
 
     /// Wheel speeds, rad/s, after pulling away with the left front on ice.

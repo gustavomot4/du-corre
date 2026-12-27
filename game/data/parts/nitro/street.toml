@@ -7,6 +7,7 @@ mass_kg = 9.0
 mass_at = [0.0, 0.55, 1.45]
 
 [nitro]
-torque_nm = 55.0
+engine_share = 0.65
+torque_nm = 75.0
 seconds = 4.0
 refill_s = 45.0

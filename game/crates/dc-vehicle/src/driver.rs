@@ -386,6 +386,7 @@ mod tests {
     fn burns_nitrous_only_on_a_clear_stretch() {
         let mut fed = spec();
         fed.nitro = Some(crate::boost::NitroSpec {
+            engine_share: 0.1,
             torque_nm: 40.0,
             seconds: 4.0,
             refill_s: 40.0,

@@ -110,7 +110,7 @@ impl Figures {
         out.corner_wet_g = corner(spec, SOAKED * spec.tire.wet_grip, 0.0);
         out.corner_fast_g = corner(spec, 1.0, FAST_MPS);
         out.nitro_cv = spec.nitro.map_or(0.0, |nitro| {
-            nitro.torque_nm * out.power_rpm / RPM_PER_RAD_S / WATTS_PER_CV
+            nitro.torque_in(&spec.engine) * out.power_rpm / RPM_PER_RAD_S / WATTS_PER_CV
         });
         out
     }

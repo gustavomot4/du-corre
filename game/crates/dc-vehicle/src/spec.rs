@@ -104,6 +104,15 @@ pub struct EngineSpec {
     pub backfire: f32,
 }
 
+impl EngineSpec {
+    /// The most it gives by itself, at full throttle and at its best speed, N·m.
+    pub fn peak_nm(&self) -> f32 {
+        self.torque_curve
+            .iter()
+            .fold(0.0, |most, at| at[1].max(most))
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GearboxSpec {
@@ -391,6 +400,7 @@ impl VehicleSpec {
             }
         }
         if let Some(nitro) = &self.nitro {
+            positive("nitro.engine_share", nitro.engine_share)?;
             positive("nitro.torque_nm", nitro.torque_nm)?;
             positive("nitro.seconds", nitro.seconds)?;
             positive("nitro.refill_s", nitro.refill_s)?;

@@ -3,6 +3,8 @@
 
 use serde::Deserialize;
 
+use crate::spec::EngineSpec;
+
 /// Without a foot on the throttle this share of the pressure is let go in the
 /// time the turbo takes to build it.
 const DUMP_RATE: f32 = 6.0;
@@ -12,7 +14,13 @@ const WORKING_THROTTLE: f32 = 0.35;
 /// Pressure let go at once that is worth a hiss, as a share of the full one.
 const HISS_FROM: f32 = 0.45;
 /// The gas reaches the cylinders and leaves them in about this long, s.
-const NITRO_RAMP_S: f32 = 0.12;
+const NITRO_RAMP_S: f32 = 0.08;
+/// A bottle that was closed opens with this much more than it goes on with, so the
+/// car jumps, and the extra dies away at this pace, s.
+const NITRO_KICK: f32 = 0.9;
+const NITRO_KICK_S: f32 = 0.7;
+/// Closed for this long, s, it has the whole jump back: tapping the button gives none.
+const NITRO_KICK_BACK_S: f32 = 3.0;
 /// The bottle opens again only with this much in it, so that holding the
 /// button on an empty one does not stutter.
 const NITRO_REOPEN: f32 = 0.12;
@@ -35,12 +43,22 @@ pub struct TurboSpec {
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NitroSpec {
-    /// Torque it adds at the engine, N·m.
+    /// Torque it adds at the engine, as a share of the most the engine gives by itself.
+    /// With the same torque for all, a big engine would hardly feel it.
+    pub engine_share: f32,
+    /// And at least this much, N·m, so that a small one feels it too.
     pub torque_nm: f32,
     /// How long a full bottle lasts, s.
     pub seconds: f32,
     /// How long an empty one takes to fill while the car is driven, s.
     pub refill_s: f32,
+}
+
+impl NitroSpec {
+    /// Torque it adds to this engine once the jump is over, N·m.
+    pub fn torque_in(&self, engine: &EngineSpec) -> f32 {
+        self.torque_nm.max(self.engine_share * engine.peak_nm())
+    }
 }
 
 /// What both add to the engine in one step.
@@ -73,6 +91,8 @@ pub struct Booster {
     pub hiss: f32,
     spent: bool,
     lifted: bool,
+    /// What is left of the jump the bottle opens with, 0..=1.
+    kick: f32,
 }
 
 impl Default for Booster {
@@ -84,6 +104,7 @@ impl Default for Booster {
             hiss: 0.0,
             spent: false,
             lifted: true,
+            kick: 1.0,
         }
     }
 }
@@ -97,10 +118,11 @@ impl Booster {
         }
     }
 
+    /// `nitro` comes with the torque it adds to this engine, `NitroSpec::torque_in`.
     /// `pulling` is false while the clutch is open or the car is in neutral.
     pub fn step(
         &mut self,
-        (turbo, nitro): (Option<&TurboSpec>, Option<&NitroSpec>),
+        (turbo, nitro): (Option<&TurboSpec>, Option<(&NitroSpec, f32)>),
         (throttle, rpm, pulling): (f32, f32, bool),
         button: bool,
         dt_s: f32,
@@ -123,7 +145,7 @@ impl Booster {
         } else {
             self.pressure = 0.0;
         }
-        if let Some(nitro) = nitro {
+        if let Some((nitro, torque_nm)) = nitro {
             self.spent = self.bottle <= 0.0 || (self.spent && self.bottle < NITRO_REOPEN);
             let open = button && !self.spent && foot > WORKING_THROTTLE;
             self.bottle = if open {
@@ -134,7 +156,12 @@ impl Booster {
             .clamp(0.0, 1.0);
             let wanted = if open { 1.0 } else { 0.0 };
             self.flow += (wanted - self.flow) * (1.0 - (-dt_s / NITRO_RAMP_S).exp());
-            push.extra_nm = nitro.torque_nm * self.flow;
+            push.extra_nm = torque_nm * self.flow * (1.0 + NITRO_KICK * self.kick);
+            self.kick = if open {
+                self.kick * (-dt_s / NITRO_KICK_S).exp()
+            } else {
+                (self.kick + dt_s / NITRO_KICK_BACK_S).min(1.0)
+            };
         } else {
             self.flow = 0.0;
         }
@@ -228,6 +255,7 @@ mod tests {
         peak_bar: 0.9,
     };
     const NITRO: NitroSpec = NitroSpec {
+        engine_share: 0.3,
         torque_nm: 50.0,
         seconds: 4.0,
         refill_s: 30.0,
@@ -236,7 +264,12 @@ mod tests {
     fn hold(booster: &mut Booster, pedal: f32, rpm: f32, button: bool, seconds: f32) -> Push {
         let mut push = Push::NONE;
         for _ in 0..(seconds / DT) as u32 {
-            push = booster.step((Some(&TURBO), Some(&NITRO)), (pedal, rpm, true), button, DT);
+            push = booster.step(
+                (Some(&TURBO), Some((&NITRO, NITRO.torque_nm))),
+                (pedal, rpm, true),
+                button,
+                DT,
+            );
         }
         push
     }
@@ -275,6 +308,18 @@ mod tests {
         assert!(booster.bottle > 0.99);
         // No throttle, no gas.
         assert!(hold(&mut booster, 0.0, 4000.0, true, 1.0).extra_nm < 1.0);
+    }
+
+    #[test]
+    fn a_rested_bottle_opens_with_a_jump_and_tapping_does_not() {
+        let mut held = Booster::default();
+        let first = hold(&mut held, 1.0, 4000.0, true, 0.25).extra_nm;
+        let later = hold(&mut held, 1.0, 4000.0, true, 2.0).extra_nm;
+        assert!(first > 1.4 * NITRO.torque_nm, "no jump: {first}");
+        assert!((later / NITRO.torque_nm - 1.0).abs() < 0.1, "{later}");
+        hold(&mut held, 1.0, 4000.0, false, 0.2);
+        let tapped = hold(&mut held, 1.0, 4000.0, true, 0.25).extra_nm;
+        assert!(tapped < 1.15 * NITRO.torque_nm, "tapping pays: {tapped}");
     }
 
     #[test]
