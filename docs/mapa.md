@@ -155,6 +155,11 @@ Plano aceito pelo dono em 27/12/2026 (D-127). Cada etapa termina com fotos, test
 | 3. A Augusta | No lado do Centro, sobrado, toldo, palmeira, grafite e neon. No lado dos Jardins, galeria e vitrine no lugar da balada |
 | 4. O Ibirapuera | Lago, marquise, obelisco e as avenidas em volta |
 
+**Prédios históricos e monumentos com fidelidade máxima.** Pedido do dono em 27/12/2026: são os pontos onde o jogador vai parar para fotografar, quando houver modo foto. Para duas tarefas não desenharem o mesmo prédio, a divisão é esta:
+
+- **Desta frente, nas etapas 2 a 4:** todos os da beira da Paulista (o museu suspenso e a torre nova, Conjunto Nacional, Casa das Rosas, prédio da Gazeta, pirâmide da indústria, casarões da lanchonete e Franco de Melo, prédio do banco na esquina da Augusta, os dois museus e o centro cultural de vidro, banco central, igreja de colunas e shopping), os que houver na Augusta e os do Ibirapuera (Obelisco, Monumento às Bandeiras, marquise e os pavilhões do parque).
+- **De outra tarefa:** os do Centro e da Liberdade, a começar pelo Copan.
+
 **O que está errado hoje**, visto em fotos do jogo:
 
 - A torre do museu sai de concreto cinza, com mural colorido. A altura dela no OpenStreetMap é `70;3.006`, e o gerador não lê esse formato.
