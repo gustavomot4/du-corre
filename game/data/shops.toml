@@ -1272,3 +1272,29 @@ papelaria = 6
 vitrine = 18
 arte = 1
 vago = 1
+
+[[market]]
+id = "galerias"
+about = "Rua Augusta do lado dos Jardins: galerias, moda e café"
+brands = 9
+[market.trades]
+servico = 6
+lanchonete = 5
+padaria = 8
+quilo = 3
+pizzaria = 2
+farmacia = 4
+barbearia = 3
+salao = 9
+manicure = 4
+celular = 3
+pet = 1
+oriental = 3
+roupas = 27
+academia = 2
+bar = 2
+papelaria = 3
+vitrine = 14
+arte = 9
+lavanderia = 1
+vago = 3

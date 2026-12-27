@@ -4,6 +4,8 @@
 
 use dc_world::{Shops, StreetClass};
 
+use crate::avenue;
+use crate::buildings::AUGUSTA;
 use crate::error::{ImportError, Result};
 use crate::geo::{Buckets, P2, Rect, dist, draw};
 use crate::osm::Tags;
@@ -142,7 +144,15 @@ impl Markets {
             };
             districts.push((market(shops, id)?, bounds));
         }
+        let galleries = market(shops, "galerias")?;
         let zone = |name: &str, class: usize, middle: P2| {
+            // The same street is another one on the other side of the avenue.
+            if name == AUGUSTA && avenue::beyond(net, middle) {
+                return Zone {
+                    themed: true,
+                    ..Zone::plain(galleries)
+                };
+            }
             let known = |m: &dc_world::Market| m.streets.iter().any(|s| s == name);
             if let Some(themed) = shops.markets.iter().position(known) {
                 return Zone {

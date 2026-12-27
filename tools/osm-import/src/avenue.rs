@@ -16,6 +16,21 @@ use crate::poly::{self, Shape};
 use crate::streets::{Edge, Network};
 
 pub const NAME: &str = "Avenida Paulista";
+/// From the avenue down to the Jardins; the centre is the other way.
+const TO_THE_JARDINS: P2 = [-0.692, 0.722];
+
+/// Whether a place is on the side of the Jardins, where the Rua Augusta lives by day.
+pub fn beyond(net: &Network, p: P2) -> bool {
+    net.edges
+        .iter()
+        .filter(|e| e.name == NAME)
+        .map(|e| {
+            let (s, d) = e.nearest(p);
+            (d, e.at(s).0)
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .is_some_and(|(_, at)| dot(sub(p, at), TO_THE_JARDINS) > 0.0)
+}
 /// From kerb to kerb of each carriageway, four lanes, m.
 pub const CARRIAGEWAY_M: f64 = 11.8;
 /// The median, all of it cycle track.

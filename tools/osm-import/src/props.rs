@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 use dc_world::{BLANK, GATE_HALF_M, NO_LABEL, NameTable, Prop, PropKind, StreetClass};
 
 use crate::avenue::{self, Median};
-use crate::buildings::{Buildings, NIGHT_STREETS};
+use crate::buildings::{Buildings, is_nightlife};
 use crate::decks::Decks;
 use crate::geo::{P2, Rect, Region, add, dist, draw, inside, mul, right, sub, unit, yaw_of};
 use crate::ground::{KERB_M, Partition, ROSE_GARDEN, is_green, is_paved_square, sidewalk_width};
@@ -363,7 +363,7 @@ pub fn place(scene: &Scene, station: Option<&Station>) -> Set {
     }
     let signs = signs::place(scene, &site, &ground, &mut placed);
     for (i, e) in net.edges.iter().enumerate().filter(|(_, e)| !e.bridge) {
-        clutter(i, e, plan, &site, &ground, &mut placed);
+        clutter(net, i, e, plan, &site, &ground, &mut placed);
     }
     let station = station.map_or_else(Vec::new, Station::lamps);
     for (p, y) in houses.ceiling_lights().into_iter().chain(station) {
@@ -897,6 +897,7 @@ const HABITS: [Habit; 5] = [
 
 /// Telephones, bins, rubbish and the cones that keep a parking place.
 fn clutter(
+    net: &Network,
     i: usize,
     e: &Edge,
     plan: &Plan,
@@ -908,7 +909,7 @@ fn clutter(
         return;
     }
     let quiet = e.class == StreetClass::Residential;
-    let night = NIGHT_STREETS[0].0 == e.name;
+    let night = is_nightlife(net, e);
     // From one, as there was a kind before them: the draws stay as they were.
     for (h, habit) in (1u64..).zip(&HABITS) {
         let share = match (night, quiet) {

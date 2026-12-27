@@ -553,6 +553,28 @@ pub fn partition(
     }
 }
 
+/// How far from the sidewalk of the avenue the ground is paved, m: nobody there has
+/// bare earth at the door.
+const FRONTS_M: f64 = 24.0;
+/// The mansion of 1905, abandoned in the middle of its lot, does.
+const BARE_LOT: (i64, f64) = (406_888_708, 24.0);
+
+/// Lays slabs on what is left of the lots along the avenue.
+pub fn pave_fronts(net: &Network, osm: &Osm, parts: &mut [Partition]) {
+    let along = bands(net, |e| {
+        (e.name == crate::avenue::NAME).then(|| sidewalk_width(e) + FRONTS_M)
+    });
+    let bare = poly::offset(&matching(osm, |a| a.id == BARE_LOT.0), BARE_LOT.1);
+    let along = poly::subtract(&along, &bare);
+    parts.par_iter_mut().for_each(|part| {
+        let front = poly::intersect(&part.lot, &along);
+        if !front.is_empty() {
+            part.lot = poly::subtract(&part.lot, &front);
+            part.island = poly::join(&part.island, &front);
+        }
+    });
+}
+
 /// The lines of the terrain grid that cut a rectangle, borders left out.
 pub fn grid_lines(r: &Rect, cell: f64) -> Vec<[Pt; 2]> {
     let mut lines = Vec::new();

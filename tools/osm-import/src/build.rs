@@ -425,6 +425,7 @@ fn assemble(
     );
     yards.plant(&mut parts);
     woods.lay(&mut parts, region);
+    ground::pave_fronts(&net, osm, &mut parts);
     let beds = Beds::find(osm, region);
     clock.lap("yards and parks");
 

@@ -6,6 +6,7 @@ use dc_world::{BlockId, Shops, StreetClass, Surface};
 use rayon::prelude::*;
 
 use crate::adverts::Advert;
+use crate::avenue;
 use crate::dressing::{self, Shelf, Trim};
 use crate::geo::{
     Buckets, P2, Rect, Region, add, cross, dist, dot, draw, hash, inside, lerp, mul, project,
@@ -16,7 +17,7 @@ use crate::landmarks::{self, Landmark};
 use crate::mesh::{BlockBuilder, Vertex, Wall, quad};
 use crate::osm::{Area, Osm};
 use crate::poly::{self, Shapes};
-use crate::streets::Network;
+use crate::streets::{Edge, Network};
 use crate::style::Style;
 use crate::terrain::Terrain;
 use crate::trades::{self, Hint, Markets, Sells, Stock, Vacancy, Zone};
@@ -84,10 +85,8 @@ const CEILING_LIGHTS_EVERY_M: f64 = 13.0;
 /// Walls keep this far from the kerb.
 const CLEAR_M: f64 = 0.7;
 
-/// Heights that the survey lacks, by the place in the map, m. Shopping Cidade São
-/// Paulo: six floors of shops, counted on photos.
-const HEIGHTS: [(i64, f64); 3] = [
-    (186_629_596, 30.0),
+/// Heights that the survey lacks, by the place in the map, m.
+const HEIGHTS: [(i64, f64); 2] = [
     // Centro Empresarial Nações Unidas: Torre Oeste and Torre Leste.
     (202_502_646, 120.0),
     (202_502_647, 120.0),
@@ -1218,12 +1217,19 @@ impl Buildings {
 }
 
 /// Streets that fill up when it gets dark, and the share of their shops that
-/// open then.
-pub const NIGHT_STREETS: [(&str, f64); 3] = [
-    ("Rua Augusta", 0.75),
+/// open then. Only on the way down to the centre: past the avenue they close at
+/// seven, as everybody else.
+const NIGHT_STREETS: [(&str, f64); 3] = [
+    (AUGUSTA, 0.75),
     ("Rua Frei Caneca", 0.3),
     ("Rua Bela Cintra", 0.15),
 ];
+pub const AUGUSTA: &str = "Rua Augusta";
+
+/// Whether people drink on this sidewalk till dawn.
+pub fn is_nightlife(net: &Network, e: &Edge) -> bool {
+    e.name == AUGUSTA && !avenue::beyond(net, e.at(e.length() / 2.0).0)
+}
 
 fn night_share(net: &Network, middle: P2, outward: P2) -> f64 {
     let ahead = add(middle, mul(outward, 2.0));
@@ -1234,7 +1240,9 @@ fn night_share(net: &Network, middle: P2, outward: P2) -> f64 {
         .min_by(|a, b| a.nearest(ahead).1.total_cmp(&b.nearest(ahead).1));
     nearest.map_or(0.0, |e| {
         let street = NIGHT_STREETS.iter().find(|(name, _)| *name == e.name);
-        street.map_or(0.0, |(_, share)| *share)
+        street
+            .filter(|_| !avenue::beyond(net, ahead))
+            .map_or(0.0, |(_, share)| *share)
     })
 }
 

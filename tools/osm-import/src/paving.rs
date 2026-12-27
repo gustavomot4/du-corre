@@ -175,7 +175,9 @@ impl<'a> Paving<'a> {
             return t.map(|p| (p, [0, code, 0, 0]));
         }
         let Some(i) = self.owner(middle(t), bridge) else {
-            return t.map(|p| (p, PLAIN));
+            // Far from any street: along the axes of the map.
+            let kind = pavement.map_or(0, |k| k as u8);
+            return t.map(|p| (p, [0, kind, 0, 0]));
         };
         let e = &self.net.edges[i];
         let side = frame(e, middle(t)).1 > 0.0;

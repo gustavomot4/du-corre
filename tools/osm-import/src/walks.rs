@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 use dc_world::{Crossing, LifeMap, Prop, PropKind, Walk, WalkMap};
 use rayon::prelude::*;
 
-use crate::buildings::NIGHT_STREETS;
+use crate::buildings::is_nightlife;
 use crate::geo::{P2, add, dist, lerp, mul, project, right};
 use crate::ground::KERB_M;
 use crate::poly::{self, Shapes};
@@ -236,7 +236,7 @@ fn stand(p: P2, terrain: &Terrain) -> [f32; 3] {
 fn lively(scene: &Scene) -> Vec<[f32; 2]> {
     let edges = scene.net.edges.iter().filter(|e| !e.bridge);
     edges
-        .filter(|e| e.name == NIGHT_STREETS[0].0)
+        .filter(|e| is_nightlife(scene.net, e))
         .flat_map(|e| {
             let n = (e.length() / LIVELY_EVERY_M).ceil().max(1.0);
             (0..n as usize).map(move |k| e.at((k as f64 + 0.5) * e.length() / n).0)
