@@ -12,6 +12,7 @@ Carros novos do jogo, um arquivo por carro, desenhados com a mesma biblioteca. A
 | `corca` | Rolê Corça Maxi 1.4, que no código e nos jogos salvos se chama `hatch` (D-110) | Corsa Hatch Maxx 1.4, com a frente de 2008 a 2012 |
 | `unico` | Xodó Único Mil | Uno Mille de duas portas, 1990 a 1994 |
 | `fuzue` | Folga Fuzuê 1600 | Fusca 1600 de duas portas, 1975 |
+| `bolota` | Folga Gole Bolota 1.6 | Gol de segunda geração, duas portas, 1997 |
 | `giro` | Rolê Giro 1.8, a viatura comum. Não está à venda e só existe por fora | Spin LT 1.8, 2013 |
 
 ## Gerar
@@ -157,6 +158,22 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 - Vistas: "1972 Volkswagen Beetle 1300", em getoutlines.com, com licença CC BY 4.0, usada só para medir.
 - Fotos: um Fusca 1300 1976 em carrosp.com.br. Painel e bancos: descrição do Autoo.
 
+### Folga Gole Bolota 1.6
+
+| | Medida | De onde |
+|---|---|---|
+| Comprimento, largura e altura | 3,807 × 1,647 × 1,411 m | ficha |
+| Entre-eixos | 2,470 m | ficha |
+| Bitolas | 1,406 m na frente e atrás | estimado pelas rodas no desenho em vistas |
+| Motor e peso | 1.6 de 88 cv e 935 kg. A ficha achada é a do 1.0, com 895 kg | estimado |
+| Marchas | cinco, com relações estimadas | conta pela velocidade final e pelo 0 a 100 |
+| Pneu 175/70 R13 | raio de 0,286 m | conta |
+| Curvas da chapa, faróis, vidros e interior | | medidos no desenho em vistas e nas fotos |
+
+- Ficha: [Ficha Completa, 1.0 1997](https://www.fichacompleta.com.br/carros/volkswagen/gol-1-0-1997-gasolina).
+- Vistas: [1996 Volkswagen Gol G2 GTI 2-door](https://getoutlines.com/blueprints/6885), em getoutlines.com, com licença CC BY 4.0, usada só para medir. O GTI tem para-choques e rodas próprios. Os do jogo seguem as fotos do carro comum.
+- Fotos: reportagens da Oficina Brasil, sobre o GTI 16V, e do NSC Total, sobre o Gol bolinha.
+
 ### Rolê Giro
 
 | | Medida | De onde |
@@ -195,6 +212,7 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 - **Lataria redonda:** `lane` faz o perfil que sobe, vira e desce, e `dome` olha a chapa de um ponto de dentro, em leque. Com os dois, o para-lama e a cabine do Fuzuê são uma folha só, sem emenda.
 - **`glide`** é a curva para poucos pontos mal espaçados, como o contorno de um vidro oval.
 - **`slim`** no plano do interior estreita forros e assoalho. O Fuzuê é uns 8 cm mais estreito de cada lado que os quadrados.
+- **Cobrir a fresta do teto:** no interior, o forro do lado pode passar um dedo da linha da tampa, como o `brim` do Bolota. Sem isso, o canto de trás mostra o céu.
 - **`pins`** no kit aproxima os pinos do capô, para o que afina na frente.
 - **`plasticoEscuro`** é o para-choque sem pintura. O material `preto` é o forro, e a régua não aceita peça presa nele.
 - **`cloth: "ribbed"`** troca o tecido de fábrica por vinil em gomos.
@@ -209,4 +227,4 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 
 ## Conferir
 
-O gerador para com erro se uma linha de painel cruzar com ela mesma ou com um recorte. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta, 165 mil no Gole, 167 mil no Único, 177 mil no Charrete, 178 mil no Corça, 179 mil na Saideira, 188 mil no Giro, 189 mil no Topázio e 191 mil no Fuzuê. Para as peças da oficina, rode `node art/cars/coachwork/encaixe.cjs`. O jogo troca por versões mais simples quando o carro está longe.
+O gerador para com erro se uma linha de painel cruzar com ela mesma ou com um recorte. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta, 155 mil no Bolota, 165 mil no Gole, 167 mil no Único, 177 mil no Charrete, 178 mil no Corça, 179 mil na Saideira, 188 mil no Giro, 189 mil no Topázio e 191 mil no Fuzuê. Para as peças da oficina, rode `node art/cars/coachwork/encaixe.cjs`. O jogo troca por versões mais simples quando o carro está longe.
