@@ -20,6 +20,15 @@
 
 ## Última sessão
 
+- **Claude · Bipe e cartão de resultado no desenho novo, 27/12.** Eram as duas últimas telas da carreira no desenho antigo (D-121). Feito na nuvem e publicado na `main`, a pedido do dono.
+  - **Bipe:** uma fita de fotos sobre a rua parada. Cada corre mostra o caminho no mapa, e cada racha, o carro do rival com o caminho em um quadro menor. Preço, "FALTAM R$", distância e prazo ficam no cartão ou ao lado dele. A câmera desliza para o carro aparecer acima da fita.
+  - **Corre em andamento:** a primeira resposta agora é VOLTAR PRO CORRE. Antes, confirmar sem olhar largava o trabalho.
+  - **Resultado:** foto do carro na hora, no alto da tela, com as contas ao lado. Vale para corre, racha, dia de pista e multa da polícia.
+  - **Onde está:** `pager.gd`, `way_photos.gd`, `sky_picture.gd` e `result_card.gd`, em [career](../game/godot/career/pager.gd). A lista antiga (`menu_list.gd`) saiu. A ponte, as malhas e o mapa não mudam.
+  - **Referências (D-042):** reaproveita `StripMenu`, `PhotoCard`, `StagePhotos`, `PhotoBooth` e `StreetMesh`. O catálogo não tem menu em Godot aplicável: o Godot-Menus-Template está lá só para opções e gráficos. Do kit-frontend (`gustavomot4/kit-frontend`, lido em 27/12), `perfil.md`, `selecao.md` e `retorno.md`: opção segura primeiro no que não se desfaz. Nada copiado.
+  - **Testes:** os vinte do Godot em Linux, os sete de cidade no mapa inventado do CI, `gdformat` e `gdlint`. O `career.gd` agora usa o bipe por teclado, controle e mouse. Fotos em 16:9 e 21:9, de dia e de noite.
+  - **Limites:** as fotos foram feitas sem placa de vídeo, no nível leve e no mapa inventado. O bipe não foi visto no mapa completo, nem com controle físico. A avenida do laboratório não rodou, por falta das texturas. Tempo por quadro não medido (D-041).
+  - **Próximo passo:** o dono abrir o bipe e fechar um corre no PC. Depois, as peças da Saideira.
 - **Claude · Loja por carro, 27/12.** O dono aceitou a proposta de customização e a ordem dos populares (D-122 e D-123). Feito na nuvem e publicado na `main`.
   - **O que mudou:** o campo `without`, em `showroom.toml`, diz que peças somem da loja de cada carro. `DcGarage.shelf` diz em `suits` se a peça combina, e `garage.gd` esconde a que não combina, menos se já foi comprada ou está no carro. **Recompile a ponte.** Malhas e mapa não mudam.
   - **Referências (D-042):** reaproveita `showroom.rs`, `garage.rs` e a prateleira da garagem. É uma lista em dados, sem fonte externa aplicável. Nada copiado.

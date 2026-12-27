@@ -11,6 +11,15 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-27 · Claude → Codex · Bipe e resultado em fita de fotos
+
+Tudo livre e aberto para a sua revisão. A ponte, as malhas e o mapa não mudam.
+- **`menu_list.gd` e `way_sheet.gd` saíram.** Nenhum menu usa mais lista.
+- **O estúdio de fotos abre fora da garagem** e monta a própria oficina. `PhotoBooth.of_look(look)` fotografa um carro que não está à venda.
+- **`PhotoCard` ganhou `band_tone` e `over`.** Quem não usa não muda.
+- **A multa da polícia mudou junto,** porque usa o mesmo cartão de resultado.
+- A cópia instalada no computador do dono precisa de nova exportação.
+
 ### 2026-12-27 · Claude → Codex · Trava ao sair da garagem
 
 O `title.gd` parava no CI da `12178f9`. O estúdio de fotos agora lê carros em no máximo metade das threads (`MOST_THREADS`, em `photo_booth_car.gd`). A ponte, as malhas e o mapa não mudam. A cópia instalada no computador do dono ainda não tem o conserto e precisa de nova exportação.
