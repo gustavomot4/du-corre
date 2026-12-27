@@ -2,9 +2,11 @@
 # driver's seat (action dc_camera), free look with the right stick or the mouse
 # (right button held), look back (dc_look_back), and a dynamic follow that dives
 # in under hard braking, pulls back under acceleration, leans into corners and
-# shakes on rough ground. Presentation only: it reads the car and never feeds
-# anything back into the simulation. The per-step signals (acceleration, jolt,
-# roughness) come from DcCar in Rust; this script only blends them.
+# shakes on rough ground. While the nitrous flows the car runs away from it: it
+# falls back at once, the view opens and it trembles. Presentation only: it reads
+# the car and never feeds anything back into the simulation. The per-step signals
+# (acceleration, jolt, roughness) come from DcCar in Rust; this script only blends
+# them.
 extends Camera3D
 
 const G := 9.81
@@ -19,6 +21,15 @@ const JOLT_SHAKE_M := 0.05
 const JOLT_FOR_FULL_SHAKE := 40.0
 const JOLT_DECAY := 6.0
 const SHAKE_HZ := 9.0
+## The pull of the nitrous snaps in this fast and lets go slower, 1/s.
+const NITRO_OMEGA := 9.0
+const NITRO_BACK_OMEGA := 3.6
+## The first instant pulls this much more than the rest, and settles at this rate, 1/s.
+const NITRO_KICK := 0.55
+const NITRO_SETTLE := 2.4
+const NITRO_SHAKE_M := 0.02
+## The gas flowing this much means the button was just pressed.
+const NITRO_OPEN := 0.1
 
 @export var target_path: NodePath
 ## Distance and height of each chase view, in the order dc_camera cycles
@@ -64,11 +75,23 @@ const SHAKE_HZ := 9.0
 ## Overall shake; 0 turns it off for players who feel motion sick.
 @export var shake_scale := 1.0
 
+@export_group("Nitro")
+## How much of the pull of the nitrous there is; 0 leaves the camera as it was.
+@export var nitro_pull := 1.0
+## How much further the camera falls back while it flows, m.
+@export var nitro_lag_m := 1.0
+## Field of view it opens, degrees, in the chase views and in the ones on the car.
+@export var nitro_fov_deg := 7.0
+@export var nitro_mounted_fov_deg := 5.0
+## How much lower the camera flies, m.
+@export var nitro_drop_m := 0.16
+
 var _car: Node3D
 var _hood: Camera3D
 var _cockpit: Camera3D
 ## Views that ride on the car, in the order dc_camera cycles them.
 var _mounted: Array[Camera3D] = []
+var _mounted_fov: Array[float] = []
 var _hood_rest := Transform3D.IDENTITY
 var _view := 0
 var _yaw := 0.0
@@ -79,6 +102,11 @@ var _dive_vel := 0.0
 var _height_dip := 0.0
 var _fov_kick := 0.0
 var _fov_vel := 0.0
+## Pull of the nitrous, 0..1 and a little over in the first instant, and its speed.
+var _pull := 0.0
+var _pull_vel := 0.0
+var _kick := 0.0
+var _flow := 0.0
 var _lean := 0.0
 var _jolt_shake := 0.0
 var _look_yaw := 0.0
@@ -106,6 +134,8 @@ func _ready() -> void:
 	if cabin != null and bool(cabin.call("prepare")):
 		_cockpit = cabin.get("eye")
 		_mounted.append(_cockpit)
+	for mount in _mounted:
+		_mounted_fov.append(mount.fov)
 	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_noise.frequency = 1.0
 	_yaw = _heading(_car.global_transform)
@@ -175,9 +205,13 @@ func _process(delta: float) -> void:
 
 	var car_transform := _car.get_global_transform_interpolated()
 	var kmh := float(_car.call("speed_kmh"))
+	_update_nitro(delta)
 	var shake := _update_dynamics(delta, kmh)
 
 	if not _looking_back:
+		if _view >= views.size():
+			var own := _view - views.size()
+			_mounted[own].fov = _mounted_fov[own] + nitro_mounted_fov_deg * _pull
 		if is_hood_view():
 			_pose_hood(shake)
 			return
@@ -189,6 +223,7 @@ func _process(delta: float) -> void:
 	_pitch = lerpf(_pitch, _slope(car_transform), 1.0 - exp(-pitch_rate * delta))
 	_place(car_transform, 1.0 - exp(-vertical_rate * delta), shake)
 	fov = base_fov + minf(absf(kmh) * fov_per_kmh, max_extra_fov) + _fov_kick
+	fov += nitro_fov_deg * _pull
 
 
 func _update_look(delta: float) -> void:
@@ -223,6 +258,21 @@ func _update_look(delta: float) -> void:
 			var k := 1.0 - exp(-look_return_rate * delta)
 			_look_yaw = lerp_angle(_look_yaw, 0.0, k)
 			_look_pitch = lerpf(_look_pitch, 0.0, k)
+
+
+# How much the nitrous pulls: a hard tug when the bottle opens, less while it
+# flows, and a slow way back.
+func _update_nitro(delta: float) -> void:
+	var flow := float(_car.call("nitro_flow")) if _car.has_method("nitro_flow") else 0.0
+	_kick *= exp(-NITRO_SETTLE * delta)
+	if flow > NITRO_OPEN and _flow <= NITRO_OPEN:
+		_kick = 1.0
+	_flow = flow
+	var omega := NITRO_OMEGA if flow > 0.5 else NITRO_BACK_OMEGA
+	var target := flow * (1.0 + NITRO_KICK * _kick) * nitro_pull
+	var step := _spring_step(_pull, _pull_vel, target, omega, delta)
+	_pull = step.x
+	_pull_vel = step.y
 
 
 # Blends the car's acceleration into dive, lean and FOV with an ease-in G curve
@@ -263,9 +313,9 @@ func _update_dynamics(delta: float, kmh: float) -> Vector3:
 	)
 	var rolling := clampf(absf(kmh) / 60.0, 0.0, 1.0)
 	var rough := float(_car.call("surface_roughness")) * rolling
-	var amplitude := (
-		(SPEED_SHAKE_M * speed_t + ROUGH_SHAKE_M * rough + JOLT_SHAKE_M * _jolt_shake) * shake_scale
-	)
+	var trembling := NITRO_SHAKE_M * _pull * (0.45 + 0.55 * _kick)
+	var amplitude := SPEED_SHAKE_M * speed_t + ROUGH_SHAKE_M * rough + JOLT_SHAKE_M * _jolt_shake
+	amplitude = (amplitude + trembling) * shake_scale
 	var t := _time * SHAKE_HZ
 	return Vector3(
 		_noise.get_noise_2d(t, 0.0) * amplitude,
@@ -302,10 +352,12 @@ func _place(car_transform: Transform3D, y_weight: float, shake: Vector3) -> void
 	var pitch_offset := 0.0 if _looking_back else _look_pitch
 	var back := Vector3(sin(yaw), 0.0, cos(yaw))
 	var slope_lift := -sin(_pitch) * distance * 0.65
-	var desired_y := car_transform.origin.y + view.y + slope_lift + _height_dip
+	var desired_y := (
+		car_transform.origin.y + view.y + slope_lift + _height_dip - nitro_drop_m * _pull
+	)
 	_cam_y = lerpf(_cam_y, desired_y, y_weight)
 	# The dive and lag only make sense looking along the car.
-	var dist := distance + (0.0 if _looking_back else _dive)
+	var dist := distance + (0.0 if _looking_back else _dive + nitro_lag_m * _pull)
 	var orbit_lift := sin(pitch_offset) * dist
 	global_position = Vector3(
 		car_transform.origin.x + back.x * dist * cos(pitch_offset),

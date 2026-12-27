@@ -1,11 +1,16 @@
 # Headless camera test on the flat track: the chase camera dives in under
 # hard braking and falls back under acceleration, looks back on dc_look_back,
-# orbits with the right stick and returns, and cycles its views.
+# orbits with the right stick and returns, lets the car run away while the nitrous
+# flows, and cycles its views.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/camera.gd
 extends SceneTree
 
+const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const TRACK := "res://tracks/test_track.tscn"
 const TICK := 1.0 / 120.0
+## How much further away and how much wider the view has to be with the nitrous on.
+const PULL_M := 0.6
+const PULL_DEG := 4.0
 
 var _car: RigidBody3D
 var _camera: Camera3D
@@ -13,6 +18,8 @@ var _phase := "settle"
 var _t := 0.0
 var _accel_gap := 0.0
 var _brake_gap := INF
+var _plain := Vector2.ZERO
+var _pulled := Vector2.ZERO
 var _report: Array[String] = []
 
 
@@ -41,6 +48,10 @@ func _physics_process(_delta: float) -> bool:
 		"settle":
 			_car.call("set_controls", 0.0, 0.0, 0.0, 1.0)
 			if _t > 2.0:
+				# Only on a car that is already on the road.
+				var garage: RefCounted = PlayerGarage.new("").get("garage")
+				garage.call("install", "nitro", "nitro/street")
+				_car.call("wear", garage)
 				_next("accelerate")
 		"accelerate":
 			_car.call("set_controls", 1.0, 0.0, 0.0, 0.0)
@@ -87,10 +98,44 @@ func _physics_process(_delta: float) -> bool:
 			if _t > 1.5:
 				if _angle_from_behind() > 20.0:
 					_fail("the camera should swing back behind the car")
-				_next("views")
+				_next("plain")
+		"plain", "nitro", "still":
+			_check_pull()
 		"views":
 			_check_views()
 	return _phase == "done"
+
+
+# The same second of full throttle three times: plain, with the nitrous, and with it
+# but for a player who wants the camera to stay calm.
+func _check_pull() -> void:
+	if _t <= TICK:
+		_camera.set("nitro_pull", 0.0 if _phase == "still" else 1.0)
+	_car.call("set_controls", 1.0, 0.0, 0.0, 0.0)
+	_car.call("squeeze", _phase != "plain" and _t > 1.0)
+	if _t < 1.8:
+		return
+	var seen := Vector2(_gap(), _camera.fov)
+	match _phase:
+		"plain":
+			_plain = seen
+			_next("nitro")
+		"nitro":
+			_pulled = seen
+			_report.append(
+				(
+					"  nitro: câmera %.2f m mais longe e %.1f graus mais aberta"
+					% [_pulled.x - _plain.x, _pulled.y - _plain.y]
+				)
+			)
+			if _pulled.x < _plain.x + PULL_M or _pulled.y < _plain.y + PULL_DEG:
+				_fail("the car should run away from the camera on nitrous")
+			_next("still")
+		"still":
+			_car.call("squeeze", false)
+			if seen.x > _pulled.x - PULL_M * 0.5 or seen.y > _pulled.y - PULL_DEG * 0.5:
+				_fail("without nitro_pull the nitrous should leave the camera alone")
+			_next("views")
 
 
 func _check_views() -> bool:
@@ -144,7 +189,9 @@ func _fail(message: String) -> bool:
 
 func _finish(failure: String) -> void:
 	if failure.is_empty():
-		print("OK: the chase camera dives, looks back, orbits and cycles its views")
+		print(
+			"OK: the chase camera dives, looks back, orbits, feels the nitro and cycles its views"
+		)
 		quit(0)
 	else:
 		for line in _report:
