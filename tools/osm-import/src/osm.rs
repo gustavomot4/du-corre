@@ -49,7 +49,8 @@ impl Tags {
 }
 
 fn parse_metres(text: &str) -> Option<f64> {
-    let text = text.trim().replace(',', ".");
+    // Of several, the first is the building's: "70;3.006".
+    let text = text.split(';').next()?.trim().replace(',', ".");
     let split = text
         .find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-' || c == '+'))
         .unwrap_or(text.len());

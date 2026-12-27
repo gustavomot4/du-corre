@@ -197,7 +197,11 @@ impl Mall {
 /// Every way for people with a name of its own. Squares count by their outline,
 /// which runs along the buildings around them.
 fn malls_of(osm: &Osm) -> Vec<Mall> {
-    let is_mall = |t: &Tags| t.is("highway", "pedestrian") && !t.yes("tunnel") && t.layer() == 0;
+    // A street that lost its cars keeps its lanes in the survey, like the one between
+    // the two buildings of the museum.
+    let walked =
+        |t: &Tags| t.is("highway", "pedestrian") || t.is("highway", "footway") && t.has("lanes");
+    let is_mall = |t: &Tags| walked(t) && !t.yes("tunnel") && t.layer() == 0;
     osm.ways
         .iter()
         .filter(|w| is_mall(&w.tags))
