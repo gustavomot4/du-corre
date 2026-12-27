@@ -65,6 +65,7 @@ var _fill := SpotLight3D.new()
 
 @onready var _car: RigidBody3D = $Car
 @onready var _camera: Camera3D = $Camera
+@onready var _floor: SubViewport = $FloorMirror
 
 
 func _ready() -> void:
@@ -90,6 +91,9 @@ func _ready() -> void:
 	add_child(_fill)
 	add_child(_booth)
 	_booth.setup(_garage)
+	_floor.call("dress", ($WorldEnvironment as WorldEnvironment).environment)
+	$Graphics.connect("applied", _on_graphics)
+	_on_graphics($Graphics.get("look"))
 	_build_screen()
 	_camera.call("set_covered", COVERED)
 	# A battered car goes straight to the workshop.
@@ -97,6 +101,12 @@ func _ready() -> void:
 		_group = Guide.REPAIR
 	open_page(Guide.CARS if _is_choosing() else "")
 	_camera.call("jump")
+
+
+func _on_graphics(look: Dictionary) -> void:
+	var share: float = look["floor_mirror"]
+	_floor.set("share", share)
+	($Workshop as Node).call("polish", _floor.get_texture() if share > 0.0 else null)
 
 
 func _build_screen() -> void:

@@ -73,6 +73,8 @@ A linha GRÁFICOS de AJUSTES escolhe um dos quatro. A tabela que manda é `LEVEL
 | Vitrines que iluminam a calçada | 0 | 0 | 6 | 14 |
 | Sombra do trânsito e das pessoas | não | não | sim | sim |
 | Fumaça com volume | não | não | sim | sim, mais fina |
+| Desfoque de movimento (D-140) | não | 8 amostras | 14 | 20 |
+| Reflexo no piso da garagem (D-140) | não | metade dos pontos | metade | três quartos |
 | Pontos desenhados por lado da tela | 1 | 1 | 1 | 1,4 |
 | **Placa por quadro, noite com chuva** | 5,0 ms | 7,2 ms | 9,6 ms | 24,3 ms |
 | **Placa por quadro, tarde de sol** | não medido | 5,2 ms | 6,4 ms | 13,8 ms |
@@ -98,6 +100,11 @@ O que aprendemos ao montar os níveis:
 - **Relevo tirado da diferença entre pontos vizinhos vira pontinhos no asfalto molhado** quando a inclinação é pequena. O `leaning` de [grain.gdshaderinc](../game/godot/world/grain.gdshaderinc) ignora as menores.
 - **O reflexo em espaço de tela não vê o que fica embaixo do carro.** O raio que entrava sob a soleira se perdia e trazia o céu, e uma faixa clara aparecia no asfalto molhado entre o pneu e o reflexo dele. Agora `ssr_depth_tolerance` tem a largura de um carro (`MIRROR_DEPTH_M`, em [graphics.gd](../game/godot/shared/graphics/graphics.gd)).
 - **Brilho que só soma luz precisa ignorar a neblina.** Num material `blend_add`, o Godot soma a cor da neblina em todo ponto do plano, mesmo onde a luz é zero, e o plano aparece como um retângulo claro. Foi o quadrado em volta do neon. Use `fog_disabled` e faça a luz acabar antes da borda. A gota de chuva (`raindrop.gdshader`) ainda não usa.
+
+**Desfoque de movimento, medido em 27/12 numa placa simulada na nuvem:** soma cerca de 4 % ao quadro no alto, na noite com chuva em 720p. Falta medir na RX 6600.
+
+- **O obturador fica aberto 0,01 s** (`SHUTTER_S`), 0,6 de um quadro a 60 por segundo. Com mais quadros por segundo, cada um borra menos, e a sensação não muda.
+- **A projeção que o Godot entrega ao efeito já vem com a profundidade invertida.** `Projection.get_z_near()` devolve lixo nela. A distância sai de `w.z / (profundidade + z.z)`.
 
 ## Requisito mínimo
 

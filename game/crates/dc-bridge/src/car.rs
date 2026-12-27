@@ -171,6 +171,8 @@ pub struct DcCar {
 impl IRigidBody3D for DcCar {
     fn ready(&mut self) {
         input::ensure_actions();
+        // motion_blur.gd looks for them by this name.
+        self.base_mut().add_to_group("cars");
         let text = if self.spec_path.is_empty() {
             GString::from(DEFAULT_SPEC)
         } else {

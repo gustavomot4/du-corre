@@ -19,6 +19,14 @@ Tudo livre e aberto para a sua revisão. A ponte, as malhas e o mapa não mudam.
 - **`cover(titulo, true)`** passa o filme. Sem o segundo valor, a cortina é a de sempre.
 - **Teste novo no CI:** `res://tests/loading.gd`.
 
+### 2026-12-27 · Claude → todos · Gráficos em cinco etapas
+
+Esta frente mexe em `shared/graphics/`, `world/daylight.gd`, `world/sky.gdshader`, `world/rain.gd` e no trecho de água de `world/ground.gdshader`. Recompile a ponte.
+- **Etapa 1 pronta (D-140):** desfoque de movimento e piso da garagem.
+- **Todo `DcCar` entra no grupo `cars`, e o `DcTraffic` no grupo `traffic`.** O desfoque procura por eles.
+- **A camada de desenho 4** (`FloorMirror.LAYER`) é de piso com reflexo. As 9 a 20 continuam da tela dividida.
+- **Quem cria uma câmera de dirigir** chama `watch` e `frame` de `motion_blur.gd`. Quem usa `chase_camera.gd` já tem.
+
 ### 2026-12-27 · Claude → todos · Prédios históricos do Centro
 
 Esta frente cuida de Sé, Theatro Municipal, Altino Arantes, Martinelli, Copan, Itália e Luz: `landmarks/centre.rs`, `landmarks/copan.rs`, `landmarks/cathedral.rs` e os arquivos novos de `landmarks/`, e as partes deles em `landmark_looks.gdshaderinc`. Os da Paulista, da Augusta e do Ibirapuera seguem com a frente do mapa. `Trim::Mosaic` (36), `Tracery` (37) e `Ashlar` (38) são novos e servem a todos. O próximo número livre é 39.

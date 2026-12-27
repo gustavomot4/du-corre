@@ -56,6 +56,8 @@ const STIFF_AS_KG: f32 = 1500.0;
 /// is news again, s.
 const LOUD_MPS: f32 = 1.0;
 const NEWS_S: f32 = 0.8;
+/// Slower than this a car is as good as standing for the motion blur, m/s.
+const BLUR_FROM_MPS: f32 = 1.0;
 /// Leaning on the horn counts as another one this often, s.
 const INSIST_S: f32 = 1.6;
 /// Part of the parked cars with an alarm, and how long it goes on, s.
@@ -223,6 +225,8 @@ impl INode3D for DcTraffic {
     fn ready(&mut self) {
         self.base_mut()
             .set_physics_interpolation_mode(PhysicsInterpolationMode::OFF);
+        // motion_blur.gd looks for it by this name.
+        self.base_mut().add_to_group("traffic");
     }
 
     fn process(&mut self, delta: f64) {
@@ -467,6 +471,48 @@ impl DcTraffic {
                         .get(&Key::Moving(car.id))
                         .map_or(0.0, |h| h.wreck.worst()),
                 }
+            })
+            .collect()
+    }
+
+    /// What moves around `eye`, for the motion blur: the nearest `count` cars within
+    /// `reach`, five vectors each. The middle of the box around the car, its half axes
+    /// to the right, up and back, and the velocity.
+    #[func]
+    fn moving_boxes(&self, eye: Vector3, reach: f32, count: i32) -> PackedVector3Array {
+        let Some(streets) = &self.streets else {
+            return PackedVector3Array::new();
+        };
+        let mut near: Vec<(f32, CarView)> = streets
+            .traffic
+            .cars()
+            .filter(|c| c.speed.abs() > BLUR_FROM_MPS || c.doing == Doing::Loose)
+            .map(|c| (vector(c.pose.middle()).distance_to(eye), c))
+            .filter(|(far, _)| *far < reach)
+            .collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        near.iter()
+            .take(count.max(0) as usize)
+            .flat_map(|(_, car)| {
+                let key = Key::Moving(car.id);
+                let thrown = self
+                    .solids
+                    .iter()
+                    .find(|s| s.loose && s.held.is_some_and(|(k, _)| k == key));
+                let (at, velocity) = match thrown {
+                    Some(solid) => {
+                        let mut body = solid.body.clone();
+                        (
+                            body.get_global_transform_interpolated(),
+                            body.get_linear_velocity(),
+                        )
+                    }
+                    None => {
+                        let at = stand(&car.pose, self.level.get(&key));
+                        (at, -at.basis.col_c() * car.speed)
+                    }
+                };
+                box_of(&at, car.kind, velocity)
             })
             .collect()
     }
@@ -1421,6 +1467,27 @@ fn stand(pose: &Pose, level: Option<&[f32; 2]>) -> Transform3D {
     let right = ahead.cross(Vector3::UP).normalized_or_zero();
     let basis = Basis::from_cols(right, right.cross(ahead), -ahead);
     Transform3D::new(basis, (front + rear) * 0.5)
+}
+
+// The row of `moving_boxes` of a car that stands at `at`.
+fn box_of(at: &Transform3D, kind: usize, velocity: Vector3) -> [Vector3; 5] {
+    let k = &KINDS[kind];
+    let ahead = k.axles_m * 0.5 + k.nose_m;
+    let behind = k.tail_m - k.axles_m * 0.5;
+    let half = Vector3::new(
+        k.half_width_m + 0.12,
+        k.height_m * 0.5,
+        (ahead + behind) * 0.5,
+    );
+    // Off the ground a little, so that the road under the car goes on streaming.
+    let middle = Vector3::new(0.0, half.y + 0.06, (behind - ahead) * 0.5);
+    [
+        *at * middle,
+        at.basis.col_a() * half.x,
+        at.basis.col_b() * half.y,
+        at.basis.col_c() * half.z,
+        velocity,
+    ]
 }
 
 fn write(buffer: &mut Vec<f32>, car: &Drawn, at: Transform3D) {

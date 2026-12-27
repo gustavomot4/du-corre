@@ -6,6 +6,7 @@
 extends SceneTree
 
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
+const MotionBlur := preload("res://shared/graphics/motion_blur.gd")
 const TRACK := "res://tracks/test_track.tscn"
 const TICK := 1.0 / 120.0
 ## How much further away the camera is with the nitrous on, at least and at most, m, how
@@ -169,6 +170,10 @@ func _check_views() -> bool:
 	var hood_current := _car.get_node("HoodCamera") as Camera3D
 	if not (_camera.call("is_hood_view") and hood_current.current):
 		_fail("the hood should come after the three chase views")
+	for lens: Camera3D in [_camera, hood_current]:
+		var effects := lens.compositor.compositor_effects if lens.compositor != null else []
+		if effects.size() != 1 or not effects[0] is MotionBlur:
+			_fail("%s has no motion blur" % lens.name)
 	_camera.call("set_view", count)
 	if int(_camera.call("current_view")) != 0 or not _camera.current:
 		_fail("dc_camera should wrap back to the first chase view")

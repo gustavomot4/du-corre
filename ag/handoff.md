@@ -23,6 +23,14 @@
 
 ## Última sessão
 
+- **Claude · Desfoque de movimento e piso encerado da garagem, 27/12.** Primeira de cinco etapas de gráficos que o dono escolheu ("Tudo"), D-140. Feito na nuvem e publicado na `main`. **Recompile a ponte** (`cargo build -p dc-bridge`). As malhas e o mapa não mudam.
+  - **Desfoque:** nas câmeras de perseguição, do capô e do motorista, e em cada tela da corrida dividida. O carro de quem joga fica nítido. Rival e trânsito borram só pela diferença de velocidade, com a caixa de cada um (`DcTraffic.moving_boxes`, até 12 carros a 60 m).
+  - **Garagem:** a cena é desenhada outra vez por uma câmera espelhada no chão. O estúdio de fotos dos cartões continua com o piso antigo.
+  - **Onde está:** [motion_blur.gd](../game/godot/shared/graphics/motion_blur.gd), [floor_mirror.gd](../game/godot/shared/graphics/floor_mirror.gd), [workshop.gd](../game/godot/garage/workshop.gd) (`polish`) e `blur` e `floor_mirror` em `LEVELS`.
+  - **Referências (D-042):** [CompositorEffect](https://docs.godotengine.org/en/stable/tutorials/rendering/compositor.html) da documentação do Godot, só o jeito de ligar. Código próprio, sem repositório copiado.
+  - **Testes:** `gdformat`, `gdlint`, `clippy` e os vinte e quatro do Godot em Linux. `camera.gd`, `garage.gd`, `traffic.gd` e `city.gd` conferem as peças novas.
+  - **Limites:** fotos e tempos com placa de vídeo simulada. Falta o dono dizer se o borrão está no ponto e medir na RX 6600.
+  - **Próximo passo:** cor e gotas no chão, luz da tarde, sombra macia do sol, e o reflexo da rua como opção em AJUSTES, desligado.
 - **Claude · Catedral da Sé refeita, 27/12.** Segundo dos prédios históricos do Centro (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
   - **O que mudou:** torres, portal, rosácea, arcobotantes, cruzeiro, fundo e cúpula, com luz dourada à noite. A escadaria virou rampa para o carro. Medidas e o que ficou de fora estão em [mapa.md](../docs/mapa.md#prédios-históricos-do-centro).
   - **Limites:** a versão de longe está a 128 triângulos do teto do `verify`. Quem puser algo perto da praça precisa conferir. O verificador segue com os quatro avisos de antes.

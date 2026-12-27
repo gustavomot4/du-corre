@@ -24,6 +24,7 @@ const Wraps := preload("res://cars/finish/wraps.gd")
 const Neon := preload("res://cars/neon.gd")
 const Trims := preload("res://cars/cabin/trims.gd")
 const Guide := preload("res://garage/garage_guide.gd")
+const FloorMirror := preload("res://shared/graphics/floor_mirror.gd")
 const Buses := preload("res://shared/sound/buses.gd")
 const OrbitCamera := preload("res://garage/orbit_camera.gd")
 const CAR := preload("res://cars/test_hatch.tscn")
@@ -340,6 +341,7 @@ func _check_screen() -> void:
 	# All but the workshop, which waits for a battered car.
 	var groups := strip.get_child_count()
 	_expect(groups == Guide.GROUPS.size() - 1, "%d cards on the first page" % groups)
+	_check_floor(screen)
 	await _check_pages(screen, strip)
 	await _frames(2)
 	_expect(car.call("gear") == 0, "the car should be in neutral")
@@ -504,6 +506,23 @@ func _check_bottles(screen: Node, model: Node) -> void:
 
 # From where the camera of the garage stands, nothing is in front of what is being
 # picked: every car has its seats, its lever and its dashboard in other places.
+# A point and its reflection on the floor fall on the same place of the screen, turned
+# over sideways, and the mirror does not see the floor.
+func _check_floor(screen: Node) -> void:
+	var from := Transform3D(Basis.from_euler(Vector3(-0.3, 0.7, 0.1)), Vector3(3.0, 1.6, 4.0))
+	var below := FloorMirror.reflect(from, Plane(Vector3.UP, 0.0))
+	var straight := from.affine_inverse() * Vector3(-0.4, -0.8, 0.6)
+	var mirrored := below.affine_inverse() * Vector3(-0.4, 0.8, 0.6)
+	_expect(
+		straight.is_equal_approx(mirrored * Vector3(-1.0, 1.0, 1.0)),
+		"the mirror of the floor sees %s at %s" % [straight, mirrored]
+	)
+	var mirror := screen.get_node("FloorMirror")
+	_expect(float(mirror.get("share")) > 0.0, "the floor of the garage has no reflection")
+	var eye := mirror.get_child(0) as Camera3D
+	_expect(eye.cull_mask & FloorMirror.LAYER == 0, "the mirror of the floor sees the floor")
+
+
 func _check_views() -> void:
 	var other: RefCounted = PlayerGarage.new("").get("garage")
 	var camera := OrbitCamera.new()

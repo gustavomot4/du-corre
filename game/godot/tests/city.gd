@@ -12,6 +12,7 @@ extends SceneTree
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
 const Graphics := preload("res://shared/graphics/graphics.gd")
+const MotionBlur := preload("res://shared/graphics/motion_blur.gd")
 const SETTINGS := "user://city_test_settings.cfg"
 const CITY := "res://world/paulista.tscn"
 const TICK := 1.0 / 120.0
@@ -202,6 +203,7 @@ func _check_graphics() -> void:
 			"lamp_shadows_m": lights.get("shadows_m"),
 			"shop_lights": lights.get("shops"),
 			"mirror": _car.get_node("Mirror").get("pace"),
+			"blur": MotionBlur.samples,
 		}
 		for part: String in there:
 			if there[part] != look[part]:

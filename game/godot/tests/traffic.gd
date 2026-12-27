@@ -86,6 +86,7 @@ func _watch_flow() -> void:
 		if at.distance_to(_car.global_position) < 80.0:
 			_worst_lift = maxf(_worst_lift, absf(_height_above_road(at)))
 	_watch_people()
+	_watch_boxes()
 	if _time > FLOW_S:
 		if _most_people < 5:
 			_failures.append("the sidewalks are empty")
@@ -96,6 +97,22 @@ func _watch_flow() -> void:
 		if _worst_lift > 0.35:
 			_failures.append("a car stood %.2f m off the road" % _worst_lift)
 		_go("aim")
+
+
+# What the motion blur hears: five vectors for each moving car, the box around it first.
+func _watch_boxes() -> void:
+	var eye := _car.global_position
+	var rows: PackedVector3Array = _traffic.call("moving_boxes", eye, 60.0, 6)
+	if rows.size() % 5 != 0 or rows.size() > 30:
+		_failures.append("moving_boxes gave %d vectors" % rows.size())
+		return
+	for i in range(0, rows.size(), 5):
+		var ahead := -rows[i + 3].normalized()
+		var pace := rows[i + 4]
+		if rows[i].distance_to(eye) > 70.0 or rows[i + 3].length() < 1.0:
+			_failures.append("moving_boxes gave a box that is not a car near the player")
+		elif pace.length() > 1.5 and absf(pace.normalized().dot(ahead)) < 0.9:
+			_failures.append("moving_boxes gave a car that slides sideways")
 
 
 func _watch_people() -> void:

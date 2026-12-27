@@ -9,6 +9,7 @@
 # them.
 extends Camera3D
 
+const MotionBlur := preload("res://shared/graphics/motion_blur.gd")
 const G := 9.81
 const DYNAMICS_RATE := 5.0
 const DIVE_OMEGA := 6.2
@@ -131,6 +132,7 @@ var _mouse_idle := 0.0
 var _looking_back := false
 var _time := 0.0
 var _noise := FastNoiseLite.new()
+var _blur := MotionBlur.new()
 
 
 func _ready() -> void:
@@ -149,8 +151,10 @@ func _ready() -> void:
 	if cabin != null and not own_screen and bool(cabin.call("prepare")):
 		_cockpit = cabin.get("eye")
 		_mounted.append(_cockpit)
+	_blur.watch(self)
 	for mount in _mounted:
 		_mounted_fov.append(mount.fov)
+		_blur.watch(mount)
 	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_noise.frequency = 1.0
 	_yaw = _heading(_car.global_transform)
@@ -173,6 +177,7 @@ func current_view() -> int:
 
 func set_view(index: int) -> void:
 	_view = posmod(index, view_count())
+	_blur.cut()
 	var mount := _mount()
 	if mount != null and not own_screen:
 		mount.make_current()
@@ -222,6 +227,7 @@ func _process(delta: float) -> void:
 
 	var car_transform := _car.get_global_transform_interpolated()
 	var kmh := float(_car.call("speed_kmh"))
+	_blur.frame(delta, _car, car_transform.origin)
 	_update_nitro(delta)
 	var shake := _update_dynamics(delta, kmh)
 
@@ -251,6 +257,7 @@ func _update_look(delta: float) -> void:
 	var back := _held(_of_seat("dc_look_back"))
 	if back != _looking_back:
 		_looking_back = back
+		_blur.cut()
 		# Looking back from the car borrows the chase camera.
 		var mount := _mount()
 		if mount != null and not own_screen:

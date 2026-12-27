@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" path="res://cars/test_hatch.tscn" id="3_car"]
 [ext_resource type="Script" path="res://garage/orbit_camera.gd" id="4_camera"]
 [ext_resource type="Script" path="res://shared/graphics/graphics.gd" id="5_graphics"]
+[ext_resource type="Script" path="res://shared/graphics/floor_mirror.gd" id="6_mirror"]
 
 [sub_resource type="Environment" id="Env_garage"]
 background_mode = 1
@@ -53,5 +54,8 @@ fov = 42.0
 near = 0.08
 far = 60.0
 script = ExtResource("4_camera")
+
+[node name="FloorMirror" type="SubViewport" parent="."]
+script = ExtResource("6_mirror")
 
 [node name="Screen" type="CanvasLayer" parent="."]

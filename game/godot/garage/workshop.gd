@@ -4,6 +4,7 @@
 extends Node3D
 
 const Vao := preload("res://shared/ui/vao.gd")
+const FloorMirror := preload("res://shared/graphics/floor_mirror.gd")
 const SurfaceTextures := preload("res://world/surface_textures.gd")
 const CONCRETE := preload("res://garage/concrete.gdshader")
 const RIBBED := preload("res://garage/ribbed.gdshader")
@@ -23,10 +24,13 @@ const NEON_AT := Vector3(0.05, 1.95, ROOM.z - 0.06)
 
 ## How long the room is captured for its own reflections before it is kept.
 const PROBE_FRAMES := 12
+const ALL_LAYERS := 0xFFFFF
 
 ## The lights of the room and how strong each one is with everything on.
 var _lights := {}
 var _probe: ReflectionProbe
+var _floor := _concrete(true)
+var _slab: MeshInstance3D
 var _tubes := _glow(TUBE_COLOR, TUBE_GLOW)
 var _dimming: Tween
 var _level := 1.0
@@ -61,6 +65,16 @@ func dim(share: float) -> void:
 	_dimming.tween_method(_set_level, _level, share, 0.45).set_trans(Tween.TRANS_SINE)
 
 
+## Waxes the floor and gives it the reflection of the room, or takes both away with null.
+func polish(picture: Texture2D) -> void:
+	_floor.set_shader_parameter("mirror_map", picture)
+	_slab.set_instance_shader_parameter("mirror", 0.0 if picture == null else 1.0)
+	# Without the coarse picture of the probe, or every lamp shows twice.
+	_probe.reflection_mask = ALL_LAYERS & ~(0 if picture == null else FloorMirror.LAYER)
+	if _probe.update_mode == ReflectionProbe.UPDATE_ONCE:
+		_settle()
+
+
 func _set_level(share: float) -> void:
 	_level = share
 	for light: Light3D in _lights:
@@ -71,8 +85,8 @@ func _set_level(share: float) -> void:
 
 func _build_shell() -> void:
 	var walls := _concrete(false)
-	var floor_material := _concrete(true)
-	_box(self, Vector3(ROOM.x * 2, 0.2, ROOM.z * 2), Vector3(0, -0.1, 0), floor_material)
+	_slab = _box(self, Vector3(ROOM.x * 2, 0.2, ROOM.z * 2), Vector3(0, -0.1, 0), _floor)
+	_slab.layers = FloorMirror.LAYER
 	for side: float in [-1.0, 1.0]:
 		var at := Vector3(side * (ROOM.x + 0.1), ROOM.y * 0.5, 0)
 		_box(self, Vector3(0.2, ROOM.y, ROOM.z * 2 + 0.4), at, walls)
@@ -334,7 +348,7 @@ func _light() -> void:
 	probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 	probe.update_mode = ReflectionProbe.UPDATE_ALWAYS
 	# The car is what reflects, not what is reflected.
-	probe.cull_mask = 1
+	probe.cull_mask = 1 | FloorMirror.LAYER
 	probe.max_distance = 30.0
 	add_child(probe)
 	_probe = probe
@@ -379,10 +393,10 @@ static func _glow(color: Color, energy: float) -> StandardMaterial3D:
 	return out
 
 
-func _box(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> void:
+func _box(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
 	mesh.size = size
-	_place(parent, mesh, Transform3D(Basis.IDENTITY, at), material)
+	return _place(parent, mesh, Transform3D(Basis.IDENTITY, at), material)
 
 
 func _rod(
@@ -413,9 +427,10 @@ func _tyre(parent: Node3D, at: Vector3, axle: Vector3) -> void:
 	_place(parent, mesh, Transform3D(basis, at), _rubber)
 
 
-func _place(parent: Node3D, mesh: Mesh, at: Transform3D, material: Material) -> void:
+func _place(parent: Node3D, mesh: Mesh, at: Transform3D, material: Material) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	node.material_override = material
 	node.transform = at
 	parent.add_child(node)
+	return node

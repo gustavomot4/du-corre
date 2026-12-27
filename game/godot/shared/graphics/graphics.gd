@@ -8,6 +8,7 @@ signal applied(look: Dictionary)
 
 const GameSettings := preload("res://shared/settings/game_settings.gd")
 const CarMirror := preload("res://cars/finish/car_mirror.gd")
+const MotionBlur := preload("res://shared/graphics/motion_blur.gd")
 const Puffs := preload("res://feedback/puffs.gd")
 
 ## msaa: samples per pixel. The buffers of bounced light and of reflections come out
@@ -18,6 +19,9 @@ const Puffs := preload("res://feedback/puffs.gd")
 ## the street lamps throw shadows. sun_m and sun_px: reach and size of the sun's.
 ## shop_lights: how many shop windows light the street in front of them.
 ## smoke_stops: how finely each puff of smoke is worked out; 0 draws it flat.
+## blur: samples of the streaks of speed; 0 goes without them.
+## floor_mirror: points per side of the reflection of a waxed floor, for each one of the
+## screen; 0 leaves the floor dull.
 ## crowd_shadows: whether the traffic and the people have one of their own.
 const LEVELS := {
 	"light":
@@ -37,6 +41,8 @@ const LEVELS := {
 		"smoke_stops": 0,
 		"crowd_shadows": false,
 		"shop_lights": 0,
+		"blur": 0,
+		"floor_mirror": 0.0,
 		"mesh_px": 2.0,
 	},
 	"normal":
@@ -56,6 +62,8 @@ const LEVELS := {
 		"smoke_stops": 0,
 		"crowd_shadows": false,
 		"shop_lights": 0,
+		"blur": 8,
+		"floor_mirror": 0.5,
 		"mesh_px": 1.0,
 	},
 	"high":
@@ -75,6 +83,8 @@ const LEVELS := {
 		"smoke_stops": 4,
 		"crowd_shadows": true,
 		"shop_lights": 6,
+		"blur": 14,
+		"floor_mirror": 0.5,
 		"mesh_px": 1.0,
 	},
 	"top":
@@ -94,6 +104,8 @@ const LEVELS := {
 		"smoke_stops": 7,
 		"crowd_shadows": true,
 		"shop_lights": 14,
+		"blur": 20,
+		"floor_mirror": 0.75,
 		"mesh_px": 0.5,
 	},
 }
@@ -164,6 +176,7 @@ func apply() -> void:
 	RenderingServer.positional_soft_shadow_filter_set_quality(look["soft"])
 	RenderingServer.environment_set_ssr_half_size(not look["ssr_whole"])
 	Puffs.refine(look["smoke_stops"])
+	MotionBlur.samples = look["blur"]
 	var air := get_node_or_null(environment_path) as WorldEnvironment
 	if air != null:
 		_light_air(air.environment)
