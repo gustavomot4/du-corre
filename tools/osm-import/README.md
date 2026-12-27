@@ -78,7 +78,7 @@ Eixos do Godot: X para leste, Y para cima, Z para sul, em metros. As posições 
 
 Os sinais de `g` na fachada: 32 dá para a rua, 64 é frente de loja, 128 é loja que vive à noite. O shader decide o estilo do prédio pelo mesmo byte que o gerador. `style.rs` e [building_style.gdshaderinc](../../game/godot/world/building_style.gdshaderinc) mudam juntos.
 
-Tipos de prédio (`g`): 0 casa, 1 comércio, 2 apartamentos, 3 escritório, 4 público, 5 galpão, 6 concreto pintado (a cor do mapa fica em `r`), 7 museu suspenso (`b` e `a` guardam a altura do pé e a do volume, em oitavos de metro), 8 prédio famoso (`r` é o número dele em `landmarks.rs`, `b` a altura em meios metros).
+Tipos de prédio (`g`): 0 casa, 1 comércio, 2 apartamentos, 3 escritório, 4 público, 5 galpão, 6 concreto pintado (a cor do mapa fica em `r`), 7 museu suspenso (`b` e `a` guardam a altura do pé e a do volume, em oitavos de metro), 8 prédio famoso (`r` é o número dele em `landmarks.rs`, `b` a altura em meios metros), 9 a 11 um dos 24 tipos de `typology.rs`: o tipo é `(g − 9) · 8` mais os três primeiros bits de `r`, e os outros cinco são a variação.
 
 **Lojas.** Cada frente é um quadro próprio, com 4 m de altura (menos se o prédio for mais baixo). A largura-alvo, sorteada por prédio, vai de 4,2 a 7,5 m. A parede é dividida em partes iguais, então a largura real varia mais, até uns 11 m. K conta as frentes do prédio, então `floor(u / 200)` serve de semente e `u − 200·K` é a posição dentro da frente. O quadro desce até a fundação: abaixo de `v = 0` ele está enterrado. Onde a ladeira cobriria mais de 1,5 m da frente, a parede fica comum.
 

@@ -4,6 +4,9 @@
 
 ## Estado atual (2026-12-27)
 
+- **Claude · Prédios comuns, 27/12.** Vinte e quatro tipos de prédio com mistura por bairro (D-147). Quem abre área escolhe a sua em `area.toml` ([guia](../docs/mapa.md#prédios-comuns-escolher-a-mistura)). Os números de `Trim` desta frente vão de 70 em diante, e os de `Kind`, de 9 a 11.
+  - **Falta:** as lojas (placas que saltam da parede, toldos e mercadoria na porta). O tempo por quadro só foi comparado sem placa de vídeo.
+
 - **Claude · Prédios históricos da Paulista, 27/12.** Museu suspenso, torre preta, Casa das Rosas com o jardim, casarão Franco de Melo, escola Rodrigues Alves, Instituto Pasteur e igreja São Luís foram modelados peça por peça (D-137). As medidas, as fontes e o que ficou estimado estão em [mapa.md](../docs/mapa.md#prédios-históricos-da-paulista). Os números de `Landmark` desta frente vão de 40 em diante, e os de `Trim`, de 60 em diante. Relação do OpenStreetMap entra em `PLACES` com o número negativo.
   - **Testes:** `verify` em 0, 106 testes do gerador e 28 dos 29 testes do Godot. O `garage.gd` falha em `brakes/hydraulic-handbrake` no Topázio, igual na `main` sem estas mudanças (nada da garagem foi tocado).
   - **Falta:** Gazeta, Conjunto Nacional, Japan House, shopping e os museus de vidro. O tempo por quadro não foi medido, porque a nuvem não tem placa de vídeo.

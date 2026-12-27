@@ -349,6 +349,45 @@ O autódromo tem as suas em [interlagos.md](interlagos.md).
 
 A Marginal Pinheiros, a Faria Lima e a Berrini têm notas próprias, com as divisas, as medidas e as fontes: [marginal-pinheiros.md](marginal-pinheiros.md).
 
+## Prédios comuns: escolher a mistura
+
+O que não é monumento sai de 24 tipos de prédio (D-147), e cada bairro tem a sua proporção deles. O gerador olha para o que serve o prédio, quantos andares tem e a planta, sorteia um tipo que caiba e evita repetir o do vizinho. Quem abre uma área só escolhe a mistura.
+
+**No `area.toml` da área:**
+
+```toml
+mix = "moema"            # vale para a área inteira; sem a linha, vale "bairro"
+
+[[quarter]]              # um pedaço com outra mistura; o primeiro que contém o ponto vale
+mix = "berrini"
+x = [-3200.0, -2400.0]   # metros da cidade real, os mesmos das `rows` vezes 256
+z = [5200.0, 7000.0]
+```
+
+| Mistura | Onde serve | O que mais aparece |
+|---|---|---|
+| `bairro` | qualquer bairro que não escolheu | um pouco de tudo |
+| `paulista` | avenida de escritórios | anos 50, brise, vidro |
+| `augusta` | rua de bar e de estúdio | art déco, estúdios |
+| `jardins` | bairro rico e baixo | casa moderna, loja de aço e vidro |
+| `bixiga` | bairro de imigrante | palacete, geminada, loja antiga |
+| `centro` | Centro velho e novo | torre dos anos 30, sobrado de loja, garagem de andares |
+| `atacado` | 25 de Março, Santa Ifigênia, Brás | loja atrás de fachada de metal |
+| `liberdade` | comércio dos anos 60 | predinho, fachada refeita |
+| `vila` | Vila Madalena, Vila Mariana | sobrado de empena, geminada, ateliê |
+| `moema` | bairro de torre com varanda | neoclássico, varanda larga |
+| `berrini` | Berrini, Faria Lima, Marginal Pinheiros | espelho e aletas |
+| `fabrica` | Brás, Mooca, Belém | fábrica de tijolo, vila operária |
+| `leste` | Tatuapé e sobrados da zona leste | sobrado dos anos 70, neoclássico |
+| `quebrada` | autoconstrução e conjunto habitacional | laje à espera do andar, conjunto |
+| `oficinas` | Interlagos, beira de avenida | galpão, oficina, casa simples |
+
+As proporções estão em [mixes.toml](../tools/osm-import/areas/mixes.toml). Mistura nova entra lá, com os nomes de tipo do começo do arquivo. O resumo do `build` diz quantos prédios de cada tipo saíram (`typologies:`), e `TYPOLOGIES=pasta cargo test one_of_each` faz um mapa com um de cada, lado a lado, para fotografar.
+
+- Monumento, prédio com partes desenhadas no OpenStreetMap, igreja, escola e hospital não entram no sorteio.
+- Rua conhecida pelo que vende (listas `atacado`, `eletronicos`, `autopecas`, `centro`, `liberdade` e `cantinas` do `shops.toml`) abre loja mesmo quando o mapa a marca como rua de moradia.
+- Tipo novo entra no fim de `Typology`, em [typology.rs](../tools/osm-import/src/typology.rs), com o volume em `typology_dress.rs` e a parede em `typology_looks.gdshaderinc`. Um teste confere que o gerador e o shader têm a mesma lista.
+
 ## Nomes
 
 Rua, bairro, praça, parque e estação usam o nome real. **Lanchonete, banco, clube de futebol e emissora são inventados**, com a mesma arquitetura e outro letreiro, como já é com as lojas.
