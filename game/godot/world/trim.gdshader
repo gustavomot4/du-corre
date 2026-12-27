@@ -55,6 +55,10 @@ const int ORNAMENT = 63;
 const int PARK = 39;
 /// `detail` of an emblem that is the cross of a pharmacy.
 const int CROSS = 255;
+/// Of ordinary buildings: tools/osm-import/src/typology_dress.rs.
+const int HELIPAD = 70;
+const int FASCIA = 71;
+const int CLADDING = 72;
 const int RACK = 27;
 const int FRIDGE = 28;
 const int SHUTTER = 29;
@@ -67,6 +71,9 @@ uniform float window_power = 1.0;
 uniform float hour = 21.0;
 /// Drawn by shop_signs.gd: r = letters, g = trim.
 uniform sampler2D sign_map : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_black;
+
+/// DcShops.table(): the colours of every name.
+uniform sampler2D shop_table : filter_nearest, repeat_disable, hint_default_black;
 
 varying vec3 at;
 varying vec3 out_dir;
@@ -378,6 +385,13 @@ void fragment() {
 		float post = max(lines(m.x, 0.95, 0.025, pixel), within(abs(m.y - 1.08), 0.03, pixel));
 		tone = mix(vec3(0.020, 0.024, 0.027), vec3(0.22, 0.225, 0.23), post);
 		glow = vec3(1.0, 0.86, 0.62) * night * 0.35 * (1.0 - post);
+		if (detail > 0) {
+			// A balcony that someone closed with glass: two in five have the lamp on.
+			float luck = float(detail) / 255.0;
+			vec3 lamp = mix(vec3(1.0, 0.66, 0.36), vec3(1.0, 0.90, 0.74), fract(luck * 13.0));
+			glow = lamp * night * (1.0 - post) * (luck < 0.4 ? 0.22 + 0.2 * fract(luck * 29.0) : 0.012);
+			tone = mix(tone, vec3(0.12, 0.115, 0.105), step(0.7, fract(luck * 7.0)) * (1.0 - post) * 0.6);
+		}
 		shine = mix(0.08, 0.5, post);
 	} else if (part == SLATE) {
 		vec2 q = m / vec2(0.26, 0.19);
@@ -484,6 +498,65 @@ void fragment() {
 		tone = mix(board, LETTERS[colors] * 0.6, marks);
 		glow = (board * 0.9 + LETTERS[colors] * marks * (colors > 3 && colors < 8 ? 2.6 : 1.7)) * mix(0.12, 1.0, night);
 		shine = 0.4;
+	} else if (part == HELIPAD) {
+		// A ring with a letter in it, lamps along the edge.
+		float r = length(m);
+		float soft = pixel;
+		float ring = within(abs(r - 0.74), 0.045, soft);
+		vec2 q = abs(m);
+		float letter = max(within(abs(q.x - 0.24), 0.055, soft) * step(q.y, 0.40), within(q.y, 0.05, soft) * step(q.x, 0.24));
+		float rim = step(0.93, max(q.x, q.y));
+		tone = mix(vec3(0.105, 0.125, 0.115), vec3(0.560, 0.545, 0.500), max(ring, letter)) * stain;
+		tone = mix(tone, vec3(0.520, 0.300, 0.020), rim);
+		vec2 lamp = abs(fract(m * 2.0) - 0.5);
+		glow = vec3(0.15, 1.0, 0.35) * night * rim * step(min(lamp.x, lamp.y), 0.05) * 2.0;
+	} else if (part == FASCIA) {
+		vec4 one = texelFetch(shop_table, ivec2(detail, 0), 0);
+		vec4 two = texelFetch(shop_table, ivec2(detail, 1), 0);
+		vec2 ink = texture(sign_map, sign_place(detail, vec2(clamp(m.x, 0.004, 0.996), 1.0 - clamp(m.y, 0.02, 0.98)))).rg;
+		float marks = max(ink.r, ink.g * 0.8);
+		// Six in ten leave it on for the street until one in the morning.
+		float on = night * (hour > 1.0 && hour < 12.0 ? 0.0 : 1.0);
+		if (kind == 1) {
+			if (marks < 0.35) {
+				discard;
+			}
+			vec3 letter = dot(two.rgb, vec3(1.0)) > dot(one.rgb, vec3(1.0)) ? two.rgb : one.rgb;
+			letter = max(letter, vec3(0.45));
+			tone = letter * 0.75;
+			glow = letter * 1.9 * on;
+		} else {
+			tone = mix(one.rgb, two.rgb, marks) * 0.6;
+			glow = mix(one.rgb * 0.85, two.rgb * 1.05, marks) * on;
+		}
+		shine = 0.45;
+	} else if (part == CLADDING) {
+		// Sheets of metal over an old front: `detail` is a colour and one of four ways.
+		const vec3 SHEETS[8] = {vec3(0.360, 0.028, 0.024), vec3(0.030, 0.085, 0.260), vec3(0.440, 0.290, 0.020), vec3(0.420, 0.420, 0.410), vec3(0.055, 0.056, 0.060), vec3(0.030, 0.170, 0.075), vec3(0.440, 0.135, 0.020), vec3(0.260, 0.268, 0.275)};
+		vec3 sheet = SHEETS[(detail >> 2) % 8];
+		int way = detail % 4;
+		float seen = 1.0 - smoothstep(0.02, 0.09, pixel);
+		if (way == 0) {
+			float rib = fract(m.x / 0.20);
+			relief.lean.x = (step(0.5, rib) * step(rib, 0.62) - step(0.88, rib)) * 0.7 * seen;
+			tone = sheet * mix(0.92, 0.74 + 0.30 * smoothstep(0.5, 0.62, rib), seen);
+		} else if (way == 1) {
+			float joint = max(lines(m.x, 1.45, 0.008, pixel), lines(m.y, 1.10, 0.008, pixel));
+			relief.height -= 0.012 * joint;
+			tone = sheet * (0.94 + 0.12 * hash(floor(m / vec2(1.45, 1.10)) + s)) * (1.0 - 0.6 * joint);
+			tone = mix(tone, vec3(0.40), step(m.y, 0.16));
+		} else if (way == 2) {
+			float slat = fract(m.y / 0.16);
+			relief.lean.y = (slat - 0.5) * 0.9 * seen;
+			tone = sheet * mix(0.85, 0.55 + 0.55 * slat, seen);
+		} else {
+			vec2 q = fract(m / 0.10 + vec2(0.5 * mod(floor(m.y / 0.10), 2.0), 0.0)) - 0.5;
+			float dot_open = within(length(q) * 0.10, 0.028, pixel);
+			tone = sheet * (1.0 - mix(0.20, 0.75 * dot_open, seen)) * (1.0 - 0.4 * lines(m.x, 2.4, 0.012, pixel));
+		}
+		tone *= 0.72 + 0.32 * stain;
+		shine = 0.38;
+		glow = tone * night * 0.05;
 	} else if (part == ROSE) {
 		float r = length(m);
 		if (detail == 2) {

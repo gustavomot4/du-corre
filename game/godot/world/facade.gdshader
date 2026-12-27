@@ -37,6 +37,9 @@ const int GARAGE = 6;
 const int DOOR = 7;
 const int SMALL_PANES = 8;
 const int BREEZE_BLOCKS = 9;
+/// The arch of a porch, and a floor of parked cars.
+const int PORCH = 10;
+const int PARKED = 11;
 
 /// 0 by day, 1 at night: how many lights are on inside.
 uniform float night = 1.0;
@@ -186,7 +189,22 @@ struct Opening {
 	/// From the face of the wall to the glass.
 	float depth;
 	int type;
+	/// How much of its height is a round top, m.
+	float arch;
 };
+
+// 1 inside an opening, smooth over a pixel, given how much smaller than it is.
+float hole(vec2 q, Opening o, float inset, vec2 aa) {
+	float open = box(q, o.low + inset, o.high - inset, aa);
+	if (o.arch < 0.02) {
+		return open;
+	}
+	float wide = max((o.high.x - o.low.x) * 0.5 - inset, 0.01);
+	float up = max((q.y - o.high.y + o.arch) / max(o.arch - inset, 0.01), 0.0);
+	float d = length(vec2((q.x - (o.low.x + o.high.x) * 0.5) / wide, up)) - 1.0;
+	float soft = max(aa.x, aa.y) / min(wide, o.arch);
+	return open * mix(1.0, 1.0 - smoothstep(-soft, soft, d), step(0.0001, up));
+}
 
 // The opening of one bay on one floor. `level` is -1 on a street floor without
 // shops.
@@ -196,6 +214,7 @@ Opening opening_at(int kind, int seed, int column, int level, float bay, float s
 	Opening o;
 	o.depth = 0.16;
 	o.type = SLIDING;
+	o.arch = 0.0;
 	float side = min(0.22 * bay, 0.8);
 	o.low = vec2(side, 0.95);
 	o.high = vec2(bay - side, 2.30);
@@ -452,6 +471,8 @@ Coat wall_look(int kind, int seed, vec2 m, vec2 p, float bay, float storey, int 
 	return rendered(tone, family == 3, 0.24);
 }
 
+#include "res://world/typology_looks.gdshaderinc"
+
 // A mural: broad shapes in a few strong colours that fill a blind wall.
 vec3 mural(vec2 m, float seed) {
 	vec2 q = m / 9.0 + vec2(hash(vec2(seed, 1.0)), hash(vec2(seed, 2.0))) * 7.0;
@@ -690,7 +711,13 @@ Front shop_front(vec2 uv, float width, int code, int cell, float s, vec4 skin, f
 void fragment() {
 	int seed = int(data.r * 255.0 + 0.5);
 	int code = int(data.g * 255.0 + 0.5);
-	int kind = code & 15;
+	// The way it is built, and what it is for.
+	int style = code & 15;
+	int typology = typology_of(style, seed);
+	int variant = variant_of(seed);
+	bool typed = typology >= 0;
+	int kind = typed ? use_of(typology) : style;
+	int family = typed ? -1 : family_of(seed);
 	bool front = (code & FACES_STREET) != 0;
 	float floors = max(data.b * 255.0, 1.0);
 	int look = int(data.b * 255.0 + 0.5);
@@ -706,7 +733,7 @@ void fragment() {
 	float pixel = max(aa.x, aa.y);
 	float stain = grime(m, s);
 
-	vec3 wall = wall_tone(kind, seed);
+	vec3 wall = wall_tone(style, seed);
 	vec3 spray = hash(vec2(s, 9.1)) > 0.3 ? vec3(0.012) : vec3(0.30, 0.30, 0.32);
 	float shine = 0.88;
 	float metal = 0.0;
@@ -731,7 +758,8 @@ void fragment() {
 	// Seen from the street the bays count from right to left.
 	int column = int(floor(-UV.x));
 	vec2 p = vec2(fract(UV.x) * bay, level < 0 ? m.y : m.y - base - float(level) * storey);
-	Opening o = Opening(vec2(0.0), vec2(0.0), 0.0, 0);
+	int last = int(floors) - (base > 0.0 ? 2 : 1);
+	Opening o = Opening(vec2(0.0), vec2(0.0), 0.0, 0, 0.0);
 	if (shop) {
 		coat = shop_coat(UV, code, shop_cell, s, wall);
 		on_wall = on_front(UV, shop_width, -floor(UV.x / 200.0));
@@ -750,6 +778,9 @@ void fragment() {
 		} else {
 			coat = rendered(wall * 0.92, bare > 0.75, 0.02 + 0.22 * hash(vec2(s, 62.0)));
 		}
+	} else if (typed) {
+		o = level < 0 ? opening_at(kind, seed, column, level, bay, storey, front) : typed_opening(typology, variant, column, level, last, bay, storey, front);
+		coat = typed_coat(typology, variant, m, p, bay, storey, column, level, o, pixel, relief);
 	} else {
 		o = opening_at(kind, seed, column, level, bay, storey, front);
 		coat = wall_look(kind, seed, m, p, bay, storey, column, level, o, pixel, relief);
@@ -853,11 +884,11 @@ void fragment() {
 		float blur = smoothstep(0.25, 0.9, max(aa.x / bay, aa.y / storey) * 2.0);
 		vec2 size = max(o.high - o.low, vec2(0.0));
 		float cover = size.x * size.y / (bay * (level < 0 ? GROUND_FLOOR : storey)) * usable;
-		float window = box(p, o.low, o.high, aa) * usable * step(0.05, size.y);
+		float window = hole(p, o, 0.0, aa) * usable * step(0.05, size.y);
 		solid = 1.0 - window;
 		vec3 r = vec3(dot(ray, along), ray.y, max(dot(ray, -outside), 0.08));
 		vec2 q = p + r.xy / r.z * o.depth;
-		float pane = window * box(q, o.low, o.high, aa);
+		float pane = window * hole(q, o, 0.0, aa);
 		// The sides of the hole: dark above, lit by the sky below.
 		vec3 cheek = wall * (q.y > o.high.y ? 0.38 : (q.y < o.low.y ? 1.02 : 0.62));
 		vec3 color = mix(wall, cheek, window * (1.0 - blur));
@@ -868,6 +899,7 @@ void fragment() {
 		int type = o.type;
 		// Aluminium, bronze or white paint, the same in the whole building.
 		vec3 frames = pick(seed, 4) == 0 ? vec3(0.028, 0.028, 0.030) : (pick(seed, 4) == 1 ? vec3(0.095, 0.062, 0.035) : (pick(seed, 4) == 2 ? vec3(0.42, 0.42, 0.40) : vec3(0.24, 0.245, 0.25)));
+		frames = typed ? typed_frames(typology, variant) : frames;
 		if (type == GARAGE || type == DOOR || type == BREEZE_BLOCKS) {
 			vec3 leaf;
 			if (type == GARAGE) {
@@ -886,9 +918,24 @@ void fragment() {
 			cover = 0.0;
 			window = 0.0;
 			wall = color;
+		} else if (type == PORCH || type == PARKED) {
+			vec4 seen = parked_floor(q, bay, storey, room, r, pixel);
+			vec3 lamp = vec3(0.80, 0.92, 1.0);
+			if (type == PORCH) {
+				// The wall behind, with the door and the lamp of who is in.
+				float door = box(q, vec2(bay * 0.5 - 0.45, 0.0), vec2(bay * 0.5 + 0.45, 2.1), aa) * float(column % 2 == 0);
+				float glass = box(q, vec2(bay * 0.5 - 0.6, 1.0), vec2(bay * 0.5 + 0.6, 2.0), aa) * float(column % 2);
+				seen.rgb = mix(mix(skin.rgb * 0.30, vec3(0.060, 0.032, 0.018), door), vec3(0.020, 0.022, 0.025), glass);
+				seen.a = (0.35 + 1.4 * exp(-length(q - vec2(bay * 0.5 + 0.7, 2.0)) * 2.2) + 0.9 * glass) * step(luck, 0.6);
+				lamp = vec3(1.0, 0.72, 0.42);
+			}
+			wall = mix(color, seen.rgb, pane);
+			glow += lamp * mix(seen.rgb + 0.05, vec3(0.4), 0.3) * seen.a * pane * night * 1.3;
+			shine = mix(shine, 0.8, pane);
+			window = 0.0;
 		} else {
 			float middle = (o.low.x + o.high.x) * 0.5;
-			float frame = pane * (1.0 - box(q, o.low + 0.045, o.high - 0.045, aa));
+			float frame = pane * (1.0 - hole(q, o, 0.045, aa));
 			float bar;
 			if (type == CURTAIN_WALL) {
 				// A sheet of glass, with an opaque strip in front of every slab.
@@ -896,7 +943,7 @@ void fragment() {
 			} else if (type == RIBBON) {
 				bar = lines(q.x - 0.1, max(bay * 0.5, 0.9), 0.022, pixel);
 			} else if (type == SMALL_PANES) {
-				bar = max(lines(q.x, 0.42, 0.014, pixel), lines(q.y, 0.32, 0.014, pixel));
+				bar = max(lines(q.x - o.low.x, typology == T_STEEL ? 0.85 : 0.42, 0.014, pixel), lines(q.y - o.low.y, typology == T_STEEL ? 0.72 : 0.32, 0.014, pixel));
 			} else if (type == LOBBY) {
 				bar = max(lines(q.x - o.low.x, size.x / max(2.0, floor(size.x / 1.1)), 0.02, pixel), within(abs(q.y - 2.3), 0.025, pixel));
 			} else {
@@ -953,9 +1000,14 @@ void fragment() {
 			if (type == CURTAIN_WALL && kind == OFFICE) {
 				const vec3 COATS[4] = {vec3(0.20, 0.27, 0.34), vec3(0.18, 0.255, 0.235), vec3(0.27, 0.195, 0.125), vec3(0.15, 0.155, 0.165)};
 				tint = COATS[pick(seed, 4)];
-				coat = family_of(seed) == 0 ? 0.85 : 0.55;
+				coat = family == 0 ? 0.85 : 0.55;
+				if (typed) {
+					vec4 film = typed_glass(typology, variant);
+					tint = film.rgb;
+					coat = film.a;
+				}
 				behind = mix(behind, tint * 0.10, 0.7);
-				if (q.y < 0.75 && family_of(seed) == 0) {
+				if (q.y < 0.75 && (family == 0 || typology == T_MIRROR)) {
 					behind = tint * 0.16;
 					lit = 0.0;
 				}
@@ -975,6 +1027,7 @@ void fragment() {
 				// Wooden leaves folded back on both sides, or closed.
 				float leaves = step(0.55, drawn) * window;
 				vec3 paint_tone = pick(seed, 2) == 0 ? vec3(0.055, 0.105, 0.075) : vec3(0.125, 0.068, 0.038);
+				paint_tone = typed ? typed_shutters(variant) : paint_tone;
 				vec3 slat = paint_tone * mix(0.6 + 0.6 * step(0.35, fract(p.y / 0.07)), 0.95, smoothstep(0.012, 0.05, pixel));
 				framed = mix(framed, slat, leaves);
 				glass *= 1.0 - leaves;
@@ -996,7 +1049,9 @@ void fragment() {
 				NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(along * tilt.x + vec3(0.0, tilt.y, 0.0), 0.0)).xyz * glass);
 			}
 		}
-		if (kind == OFFICE && family_of(seed) == 4 && level >= 0) {
+		if (typed && level >= 0) {
+			typed_finish(typology, variant, m, p, r, bay, storey, column, level, last, pixel, front, wall, glow, shine, metal);
+		} else if (kind == OFFICE && family == 4 && level >= 0) {
 			// Slabs of concrete that keep the sun off the glass.
 			float slat = step(0.62, fract((p.y + r.y / r.z * 0.1) / 0.45)) * window;
 			wall = mix(wall, wall_tone(kind, seed) * 0.9 * stain, slat * (1.0 - blur));

@@ -76,10 +76,15 @@ vec3 plaster_tone(int index) {
 	return TONES[index % 16];
 }
 
+#include "res://world/typology_style.gdshaderinc"
+
 // The main tone of a building.
 vec3 wall_tone(int kind, int seed) {
 	if (kind == LANDMARK && seed >= FIRST_NEIGHBOUR) {
 		return neighbour_tone(seed);
+	}
+	if (kind >= FIRST_TYPE_CODE) {
+		return typed_wall(typology_of(kind, seed), variant_of(seed));
 	}
 	if (kind == LANDMARK) {
 		// In the order of tools/osm-import/src/landmarks.rs, the second list from 40 on.
@@ -145,6 +150,9 @@ vec3 wall_tone(int kind, int seed) {
 
 // The second tone, of mouldings and bands.
 vec3 trim_tone(int kind, int seed) {
+	if (kind >= FIRST_TYPE_CODE) {
+		return typed_trim(typology_of(kind, seed), variant_of(seed));
+	}
 	vec3 wall = wall_tone(kind, seed);
 	if (kind == LANDMARK) {
 		if (seed >= FIRST_NEIGHBOUR) {

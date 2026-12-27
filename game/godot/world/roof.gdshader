@@ -33,8 +33,10 @@ vec3 clay(vec2 p, vec3 tone, float pixel) {
 
 void fragment() {
 	int code = int(data.g * 255.0 + 0.5);
-	int kind = code & 15;
+	int style = code & 15;
 	int seed = int(data.r * 255.0 + 0.5);
+	int typology = typology_of(style, seed);
+	int kind = typology < 0 ? style : use_of(typology);
 	float s = float(seed);
 	float turn = data.b * PI;
 	vec2 p = vec2(at.x * cos(turn) + at.z * sin(turn), at.z * cos(turn) - at.x * sin(turn));
@@ -49,7 +51,7 @@ void fragment() {
 	vec2 dx = dFdx(p);
 	vec2 dy = dFdy(p);
 	bool raw = kind == GALLERY;
-	Coat coat = raw ? coat_of(GRAIN_BOARDS, vec3(0.33, 0.32, 0.30)) : coat_of(down > 0.5 ? GRAIN_PAINT : GRAIN_NONE, trim_tone(kind, seed) * 0.9);
+	Coat coat = raw ? coat_of(GRAIN_BOARDS, vec3(0.33, 0.32, 0.30)) : coat_of(down > 0.5 ? GRAIN_PAINT : GRAIN_NONE, trim_tone(style, seed) * 0.9);
 	vec4 skin = laid(coat, p, s, dx, dy, relief);
 	if (kind == PAINTED) {
 		color = paint(data.r);
@@ -60,12 +62,18 @@ void fragment() {
 		EMISSION = color * down * night * vec3(0.20, 0.19, 0.17);
 	} else if (down > 0.5) {
 		color = skin.rgb;
+	} else if (sloped && kind == INDUSTRIAL) {
+		// Sheets of metal over a vault or between the glass of a saw.
+		float rib = lines(UV.x, 0.34, 0.03, pixel);
+		color = mix(vec3(0.300, 0.310, 0.315), vec3(0.215, 0.205, 0.190), float(typology == T_BRICKWORKS || luck > 0.6));
+		color *= (1.0 - 0.28 * rib) * (0.62 + 0.55 * blotch);
+		shine = 0.5;
 	} else if (sloped) {
 		vec3 tone = mix(vec3(0.205, 0.082, 0.045), vec3(0.290, 0.128, 0.070), luck);
 		color = clay(UV, tone, pixel);
 		// Lichen and soot of many summers.
 		color = mix(color, vec3(0.075, 0.068, 0.055), 0.62 * smoothstep(0.42, 0.85, blotch) * (0.35 + 0.65 * hash(vec2(s, 6.0))));
-	} else if (kind == INDUSTRIAL || (kind != OFFICE && kind != APARTMENTS && luck < 0.55)) {
+	} else if (kind == INDUSTRIAL || (kind != OFFICE && kind != APARTMENTS && luck < 0.55 && typology != T_MODERN && typology != T_PALACETE)) {
 		// Corrugated fibre cement or zinc, sheets two metres long.
 		float wave = 0.5 + 0.5 * sin(p.x * 6.283 / 0.177);
 		float seen = 1.0 - smoothstep(0.03, 0.10, pixel);
