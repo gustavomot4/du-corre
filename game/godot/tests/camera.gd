@@ -8,9 +8,13 @@ extends SceneTree
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const TRACK := "res://tracks/test_track.tscn"
 const TICK := 1.0 / 120.0
-## How much further away and how much wider the view has to be with the nitrous on.
-const PULL_M := 0.6
-const PULL_DEG := 4.0
+## How much further away the camera is with the nitrous on, at least and at most, m, how
+## much wider the view gets, degrees, and how fast it may move because of it, m/s: the
+## first version went 1.3 m away at 3.6 m/s, and felt far and rough.
+const PULL_M := Vector2(0.15, 0.7)
+const PULL_DEG := Vector2(1.5, 6.0)
+const PULL_MPS := 1.2
+const PULL_FROM_MPS := 22.0
 
 var _car: RigidBody3D
 var _camera: Camera3D
@@ -18,8 +22,8 @@ var _phase := "settle"
 var _t := 0.0
 var _accel_gap := 0.0
 var _brake_gap := INF
-var _plain := Vector2.ZERO
-var _pulled := Vector2.ZERO
+## Distance and field of view in each step of the three runs of _check_pull.
+var _seen := {"plain": [], "nitro": [], "still": []}
 var _report: Array[String] = []
 
 
@@ -106,36 +110,56 @@ func _physics_process(_delta: float) -> bool:
 	return _phase == "done"
 
 
-# The same second of full throttle three times: plain, with the nitrous, and with it
-# but for a player who wants the camera to stay calm.
+# The same seconds of full throttle three times, from the same speed: plain, with the
+# nitrous, held and let go, and with it but for a player who wants the camera calm.
 func _check_pull() -> void:
 	if _t <= TICK:
 		_camera.set("nitro_pull", 0.0 if _phase == "still" else 1.0)
+		_car.linear_velocity = -_car.global_basis.z * PULL_FROM_MPS
 	_car.call("set_controls", 1.0, 0.0, 0.0, 0.0)
-	_car.call("squeeze", _phase != "plain" and _t > 1.0)
-	if _t < 1.8:
+	_car.call("squeeze", _phase != "plain" and _t > 2.0 and _t < 4.0)
+	if _t > 2.0:
+		_seen[_phase].append(Vector2(_gap(), _camera.fov))
+	if _t < 5.5:
 		return
-	var seen := Vector2(_gap(), _camera.fov)
 	match _phase:
 		"plain":
-			_plain = seen
 			_next("nitro")
 		"nitro":
-			_pulled = seen
-			_report.append(
-				(
-					"  nitro: câmera %.2f m mais longe e %.1f graus mais aberta"
-					% [_pulled.x - _plain.x, _pulled.y - _plain.y]
-				)
-			)
-			if _pulled.x < _plain.x + PULL_M or _pulled.y < _plain.y + PULL_DEG:
-				_fail("the car should run away from the camera on nitrous")
+			_check_pulled()
 			_next("still")
 		"still":
-			_car.call("squeeze", false)
-			if seen.x > _pulled.x - PULL_M * 0.5 or seen.y > _pulled.y - PULL_DEG * 0.5:
+			if _most("still").x > _most("nitro").x * 0.6:
 				_fail("without nitro_pull the nitrous should leave the camera alone")
 			_next("views")
+
+
+func _check_pulled() -> void:
+	var most := _most("nitro")
+	_report.append(
+		(
+			"  nitro: câmera %.2f m mais longe, %.1f graus mais aberta, a %.2f m/s"
+			% [most.x, most.y, most.z]
+		)
+	)
+	if most.x < PULL_M.x or most.y < PULL_DEG.x:
+		_fail("the car should run away from the camera on nitrous")
+	elif most.x > PULL_M.y or most.y > PULL_DEG.y:
+		_fail("the nitrous takes the camera too far from the car")
+	elif most.z > PULL_MPS:
+		_fail("the nitrous jerks the camera")
+
+
+# How much further, wider and faster than the plain camera this one got, at most.
+func _most(phase: String) -> Vector3:
+	var most := Vector3.ZERO
+	var before := 0.0
+	for i in mini(_seen["plain"].size(), _seen[phase].size()):
+		var more: Vector2 = _seen[phase][i] - _seen["plain"][i]
+		var pace := absf(more.x - before) / TICK if i > 0 else 0.0
+		most = most.max(Vector3(more.x, more.y, pace))
+		before = more.x
+	return most
 
 
 func _check_views() -> bool:

@@ -2,8 +2,8 @@
 # driver's seat (action dc_camera), free look with the right stick or the mouse
 # (right button held), look back (dc_look_back), and a dynamic follow that dives
 # in under hard braking, pulls back under acceleration, leans into corners and
-# shakes on rough ground. While the nitrous flows the car runs away from it: it
-# falls back at once, the view opens and it trembles. Presentation only: it reads
+# shakes on rough ground. While the nitrous flows the car runs a little away from
+# it: it eases back, the view opens a bit and it trembles. Presentation only: it reads
 # the car and never feeds anything back into the simulation. The per-step signals
 # (acceleration, jolt, roughness) come from DcCar in Rust; this script only blends
 # them.
@@ -21,15 +21,12 @@ const JOLT_SHAKE_M := 0.05
 const JOLT_FOR_FULL_SHAKE := 40.0
 const JOLT_DECAY := 6.0
 const SHAKE_HZ := 9.0
-## The pull of the nitrous snaps in this fast and lets go slower, 1/s.
-const NITRO_OMEGA := 9.0
-const NITRO_BACK_OMEGA := 3.6
-## The first instant pulls this much more than the rest, and settles at this rate, 1/s.
-const NITRO_KICK := 0.55
-const NITRO_SETTLE := 2.4
-const NITRO_SHAKE_M := 0.02
-## The gas flowing this much means the button was just pressed.
-const NITRO_OPEN := 0.1
+## The pull of the nitrous follows the gas through two filters in a row, 1/s: it leaves
+## and arrives without a jerk, a tap hardly moves it, and pressing again before it is
+## back goes on from where it is. The same pace both ways.
+const NITRO_EASE := 5.0
+const NITRO_OMEGA := 3.4
+const NITRO_SHAKE_M := 0.006
 const HALF_CAR_M := 2.4
 const OUT_SLACK_M := 0.35
 
@@ -81,12 +78,12 @@ const OUT_SLACK_M := 0.35
 ## How much of the pull of the nitrous there is; 0 leaves the camera as it was.
 @export var nitro_pull := 1.0
 ## How much further the camera falls back while it flows, m.
-@export var nitro_lag_m := 1.0
+@export var nitro_lag_m := 0.3
 ## Field of view it opens, degrees, in the chase views and in the ones on the car.
-@export var nitro_fov_deg := 7.0
-@export var nitro_mounted_fov_deg := 5.0
+@export var nitro_fov_deg := 2.5
+@export var nitro_mounted_fov_deg := 2.0
 ## How much lower the camera flies, m.
-@export var nitro_drop_m := 0.16
+@export var nitro_drop_m := 0.06
 
 @export_group("Several people")
 ## Who looks through it, as in `DcCar.sit`; empty for whoever plays alone.
@@ -118,11 +115,10 @@ var _dive_vel := 0.0
 var _height_dip := 0.0
 var _fov_kick := 0.0
 var _fov_vel := 0.0
-## Pull of the nitrous, 0..1 and a little over in the first instant, and its speed.
+## Pull of the nitrous, 0..1, its speed, and where it is going.
 var _pull := 0.0
 var _pull_vel := 0.0
-var _kick := 0.0
-var _flow := 0.0
+var _pull_to := 0.0
 var _lean := 0.0
 var _jolt_shake := 0.0
 var _look_yaw := 0.0
@@ -283,17 +279,10 @@ func _update_look(delta: float) -> void:
 			_look_pitch = lerpf(_look_pitch, 0.0, k)
 
 
-# How much the nitrous pulls: a hard tug when the bottle opens, less while it
-# flows, and a slow way back.
 func _update_nitro(delta: float) -> void:
 	var flow := float(_car.call("nitro_flow")) if _car.has_method("nitro_flow") else 0.0
-	_kick *= exp(-NITRO_SETTLE * delta)
-	if flow > NITRO_OPEN and _flow <= NITRO_OPEN:
-		_kick = 1.0
-	_flow = flow
-	var omega := NITRO_OMEGA if flow > 0.5 else NITRO_BACK_OMEGA
-	var target := flow * (1.0 + NITRO_KICK * _kick) * nitro_pull
-	var step := _spring_step(_pull, _pull_vel, target, omega, delta)
+	_pull_to = lerpf(_pull_to, flow * nitro_pull, 1.0 - exp(-NITRO_EASE * delta))
+	var step := _spring_step(_pull, _pull_vel, _pull_to, NITRO_OMEGA, delta)
 	_pull = step.x
 	_pull_vel = step.y
 
@@ -336,7 +325,7 @@ func _update_dynamics(delta: float, kmh: float) -> Vector3:
 	)
 	var rolling := clampf(absf(kmh) / 60.0, 0.0, 1.0)
 	var rough := float(_car.call("surface_roughness")) * rolling
-	var trembling := NITRO_SHAKE_M * _pull * (0.45 + 0.55 * _kick)
+	var trembling := NITRO_SHAKE_M * _pull
 	var amplitude := SPEED_SHAKE_M * speed_t + ROUGH_SHAKE_M * rough + JOLT_SHAKE_M * _jolt_shake
 	amplitude = (amplitude + trembling) * shake_scale
 	var t := _time * SHAKE_HZ
