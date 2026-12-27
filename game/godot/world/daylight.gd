@@ -41,7 +41,7 @@ const AMBIENT := [
 	Color("dce7f2")
 ]
 const AMBIENT_ENERGY := [0.58, 0.62, 0.62, 0.52, 0.5, 0.46]
-const EXPOSURE := [1.08, 1.1, 1.08, 1.02, 0.94, 0.88]
+const EXPOSURE := [1.08, 1.1, 1.08, 1.02, 0.95, 0.79]
 const GLOW := [0.51, 0.51, 0.52, 0.5, 0.46, 0.44]
 const CONTRAST := [1.045, 1.045, 1.04, 1.05, 1.04, 1.03]
 const SATURATION := [1.09, 1.09, 1.1, 1.1, 1.07, 1.05]
@@ -53,8 +53,9 @@ const FOG := [
 	Color("b8bfc4"),
 	Color("aabccc")
 ]
-## Air that shows the beams, dry and in the rain.
-const BEAMS_DRY := [0.002, 0.002, 0.0022, 0.0026, 0.0018, 0.0014]
+## Air that shows the beams, dry and in the rain. A low sun draws them between the
+## buildings.
+const BEAMS_DRY := [0.002, 0.002, 0.003, 0.0065, 0.007, 0.0035]
 const BEAMS_WET := [0.0105, 0.0095, 0.006, 0.0035, 0.002, 0.0014]
 const BEAMS_COLOR := [
 	Color("91a7c4"),
@@ -64,6 +65,16 @@ const BEAMS_COLOR := [
 	Color("9da2ae"),
 	Color("8595ac")
 ]
+## How much of the light goes on in the way it came, and how far the beams are drawn, m:
+## the lamps of the night shine from close by, and the sun down the whole avenue.
+const BEAMS_LEAN := [0.2, 0.2, 0.5, 0.75, 0.75, 0.7]
+const BEAMS_FAR_M := [90.0, 90.0, 120.0, 160.0, 160.0, 160.0]
+## What the sun adds to them, for a clear sky.
+const SUN_BEAMS := [1.0, 1.0, 1.2, 1.9, 1.9, 1.5]
+## Air far away takes the colour of the sky behind it, and glows towards the sun.
+const AIR_SKY := [0.0, 0.0, 0.25, 0.45, 0.45, 0.45]
+const AIR_SUN := [0.0, 0.0, 0.1, 0.2, 0.2, 0.2]
+const AIR_DRY := [0.0008, 0.0008, 0.0009, 0.0011, 0.0011, 0.0011]
 ## Linear colours of the sky shader.
 const ZENITH := [
 	Vector3(0.0035, 0.0065, 0.016),
@@ -146,10 +157,17 @@ static func paint(
 	air.adjustment_saturation = _look(SATURATION, height)
 	air.adjustment_color_correction = Film.table(darkness(hour, clouds))
 	air.fog_light_color = _dull(_look(FOG, height), grey)
-	air.fog_density = lerpf(0.0008, 0.0024, wet)
+	air.fog_density = lerpf(_look(AIR_DRY, height), 0.0024, wet)
+	# A closed sky has no side for the light to come from.
+	var clear := 1.0 - smoothstep(0.5, 1.0, clouds)
+	air.fog_aerial_perspective = _look(AIR_SKY, height) * clear
+	air.fog_sun_scatter = _look(AIR_SUN, height) * clear
 	air.volumetric_fog_density = lerpf(_look(BEAMS_DRY, height), _look(BEAMS_WET, height), wet)
 	air.volumetric_fog_albedo = _dull(_look(BEAMS_COLOR, height), grey)
+	air.volumetric_fog_anisotropy = _look(BEAMS_LEAN, height)
+	air.volumetric_fog_length = _look(BEAMS_FAR_M, height)
 	air.volumetric_fog_ambient_inject = 0.095
+	sun.light_volumetric_fog_energy = lerpf(1.0, _look(SUN_BEAMS, height), clear)
 	var sky := air.sky.sky_material as ShaderMaterial
 	sky.set_shader_parameter("sun_way", sun_way(hour))
 	sky.set_shader_parameter("overcast", clouds)

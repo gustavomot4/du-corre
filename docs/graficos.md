@@ -20,7 +20,7 @@ Todos vêm no Godot 4, de graça, no renderizador Forward+ (Vulkan no Windows e 
 | Luz dinâmica, dia e noite | Sol e céu pela hora, com luz rebatida em espaço de tela (SSIL) nos níveis altos. A iluminação global (SDFGI) ficou de fora (D-099). Lightmap pré-calculado não serve: não acompanha o horário |
 | Asfalto molhado | Reflexo em espaço de tela (SSR) e um shader de piso com poças e umidade controlada pelo clima |
 | Farol, neon, letreiro | Brilho (glow) e luzes pontuais e de foco |
-| Garoa, chuva, neblina | Partículas na GPU e névoa volumétrica |
+| Garoa, chuva, neblina | Partículas na GPU e névoa volumétrica, que também mostra os raios do sol baixo (D-143) |
 | Céu | Céu físico com sol e horário; nuvens por shader |
 | Placas fracas | FSR: desenha em resolução menor e amplia com boa qualidade |
 
@@ -74,6 +74,7 @@ A linha GRÁFICOS de AJUSTES escolhe um dos quatro. A tabela que manda é `LEVEL
 | Sombra do trânsito e das pessoas | não | não | sim | sim |
 | Fumaça com volume | não | não | sim | sim, mais fina |
 | Desfoque de movimento (D-140) | não | 8 amostras | 14 | 20 |
+| Pontos da névoa por lado (D-143) | sem névoa | 64 | 96 | 128 |
 | Reflexo no piso da garagem (D-140) | não | metade dos pontos | metade | três quartos |
 | Pontos desenhados por lado da tela | 1 | 1 | 1 | 1,4 |
 | **Placa por quadro, noite com chuva** | 5,0 ms | 7,2 ms | 9,6 ms | 24,3 ms |
@@ -100,6 +101,8 @@ O que aprendemos ao montar os níveis:
 - **Relevo tirado da diferença entre pontos vizinhos vira pontinhos no asfalto molhado** quando a inclinação é pequena. O `leaning` de [grain.gdshaderinc](../game/godot/world/grain.gdshaderinc) ignora as menores.
 - **O reflexo em espaço de tela não vê o que fica embaixo do carro.** O raio que entrava sob a soleira se perdia e trazia o céu, e uma faixa clara aparecia no asfalto molhado entre o pneu e o reflexo dele. Agora `ssr_depth_tolerance` tem a largura de um carro (`MIRROR_DEPTH_M`, em [graphics.gd](../game/godot/shared/graphics/graphics.gd)).
 - **Brilho que só soma luz precisa ignorar a neblina.** Num material `blend_add`, o Godot soma a cor da neblina em todo ponto do plano, mesmo onde a luz é zero, e o plano aparece como um retângulo claro. Foi o quadrado em volta do neon. Use `fog_disabled` e faça a luz acabar antes da borda. A gota de chuva (`raindrop.gdshader`) ainda não usa.
+
+**Raios de sol e névoa da tarde (D-143), medidos em 27/12 numa placa simulada na nuvem:** somam cerca de 11 % ao quadro no alto, em 720p. Falta medir na RX 6600.
 
 **Desfoque de movimento, medido em 27/12 numa placa simulada na nuvem:** soma cerca de 4 % ao quadro no alto, na noite com chuva em 720p. Falta medir na RX 6600.
 

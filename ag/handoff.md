@@ -23,6 +23,12 @@
 
 ## Última sessão
 
+- **Claude · Luz da tarde, 27/12.** Terceira etapa dos gráficos (D-143). Publicado na `main`. Só arquivos do Godot: não precisa recompilar nem gerar o mapa por causa dela.
+  - **O que mudou:** tabelas novas por altura do sol em [daylight.gd](../game/godot/world/daylight.gd) (densidade, alcance e direção da névoa, cor do ar de longe), nuvens em [sky.gdshader](../game/godot/world/sky.gdshader) e `mist_cells` por nível em [graphics.gd](../game/godot/shared/graphics/graphics.gd).
+  - **Referências (D-042):** código próprio. Nada copiado.
+  - **Testes:** céu fotografado em dez horas do dia, rua às 9h, 15h e 17h, e os testes do Godot em Linux.
+  - **Limites:** placa simulada. Só o nível alto foi medido, e falta a RX 6600. No nível leve não há névoa com volume, então não há raios.
+  - **Próximo passo:** sombra macia do sol e reflexo da rua.
 - **Claude · Cidade em áreas, 27/12.** Base para várias frentes de mapa ao mesmo tempo (D-142). Publicado na `main`. **O formato do mapa mudou: recompile a ponte e gere o mapa de novo** (`cargo build -p dc-bridge`, em `game`, e `osm-import build`, na raiz). O atalho do Windows faz os dois sozinho.
   - **O que existe:** áreas em `tools/osm-import/areas/`, divisa com altura combinada ([seam.rs](../tools/osm-import/src/seam.rs)), blocos comprimidos e `City::open`. O [guia](../docs/mapa.md#para-quem-abre-uma-área-nova) diz como abrir uma área e de quem é cada arquivo.
   - **Ibirapuera:** ruas, avenidas, árvores e água dos dados crus, em 89 blocos. Faltam a obra das avenidas, o lago caprichado, a marquise e os monumentos.

@@ -15,6 +15,7 @@ const Puffs := preload("res://feedback/puffs.gd")
 ## striped with it, so the two higher levels do without, and the top one draws more
 ## pixels than the screen has (`pixels`, per side) instead. Smoothing over time leaves
 ## trails of the traffic, whose instances change places.
+## mist: air with volume, that shows the beams of light, and in how many cells a side.
 ## mirror: how the car's paint sees the street. lamp_shadows_m: how far from the camera
 ## the street lamps throw shadows. sun_m and sun_px: reach and size of the sun's.
 ## shop_lights: how many shop windows light the street in front of them.
@@ -33,6 +34,7 @@ const LEVELS := {
 		"ssr": false,
 		"ssr_whole": false,
 		"mist": false,
+		"mist_cells": 64,
 		"mirror": CarMirror.Pace.STILL,
 		"lamp_shadows_m": 0.0,
 		"sun_m": 110.0,
@@ -54,6 +56,7 @@ const LEVELS := {
 		"ssr": false,
 		"ssr_whole": false,
 		"mist": true,
+		"mist_cells": 64,
 		"mirror": CarMirror.Pace.SLOW,
 		"lamp_shadows_m": 0.0,
 		"sun_m": 180.0,
@@ -75,6 +78,7 @@ const LEVELS := {
 		"ssr": true,
 		"ssr_whole": false,
 		"mist": true,
+		"mist_cells": 96,
 		"mirror": CarMirror.Pace.SLOW,
 		"lamp_shadows_m": 24.0,
 		"sun_m": 180.0,
@@ -96,6 +100,7 @@ const LEVELS := {
 		"ssr": true,
 		"ssr_whole": true,
 		"mist": true,
+		"mist_cells": 128,
 		"mirror": CarMirror.Pace.LIVE,
 		"lamp_shadows_m": 48.0,
 		"sun_m": 240.0,
@@ -174,6 +179,8 @@ func apply() -> void:
 	RenderingServer.directional_shadow_atlas_set_size(look["sun_px"], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(look["soft"])
 	RenderingServer.positional_soft_shadow_filter_set_quality(look["soft"])
+	var cells: int = look["mist_cells"]
+	RenderingServer.environment_set_volumetric_fog_volume_size(cells, cells)
 	RenderingServer.environment_set_ssr_half_size(not look["ssr_whole"])
 	Puffs.refine(look["smoke_stops"])
 	MotionBlur.samples = look["blur"]
