@@ -40,6 +40,7 @@ mod style;
 mod terrain;
 #[cfg(test)]
 mod tests;
+mod tidy;
 mod trades;
 mod trench;
 mod verify;

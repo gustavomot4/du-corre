@@ -35,8 +35,15 @@ fn is_floor(s: Surface) -> bool {
     !matches!(s, Surface::Facade | Surface::Concrete | Surface::Roof)
 }
 
-/// Whether the line from `a` to `b`, a cell long at most, goes through a triangle.
-fn hits(triangles: &HashMap<(i32, i32), Vec<[[f64; 3]; 3]>>, a: [f64; 3], b: [f64; 3]) -> bool {
+/// Three corners on the map.
+pub type Solid = [[f64; 3]; 3];
+
+/// The triangles that the line from `a` to `b`, a cell long at most, goes through.
+fn hits(
+    triangles: &HashMap<(i32, i32), Vec<Solid>>,
+    a: [f64; 3],
+    b: [f64; 3],
+) -> impl Iterator<Item = Solid> {
     let cell = |p: [f64; 3]| {
         (
             (p[0] / CELL_M).floor() as i32,
@@ -56,10 +63,11 @@ fn hits(triangles: &HashMap<(i32, i32), Vec<[[f64; 3]; 3]>>, a: [f64; 3], b: [f6
     let i = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let d = less(b, a);
     cells
-        .iter()
-        .filter_map(|c| triangles.get(c))
+        .into_iter()
+        .filter_map(|c| triangles.get(&c))
         .flatten()
-        .any(|t| {
+        .copied()
+        .filter(move |t| {
             // Moller-Trumbore.
             let (e1, e2) = (less(t[1], t[0]), less(t[2], t[0]));
             let h = x(d, e2);
@@ -155,7 +163,7 @@ impl Probe {
     }
 
     /// The floor nearest to an expected height.
-    fn floor(&self, p: P2, expected: f64) -> Option<(f64, Surface)> {
+    pub fn floor(&self, p: P2, expected: f64) -> Option<(f64, Surface)> {
         self.floors(p)
             .into_iter()
             .min_by(|a, b| (a.0 - expected).abs().total_cmp(&(b.0 - expected).abs()))
@@ -165,14 +173,59 @@ impl Probe {
     pub fn wall_between(&self, a: P2, b: P2, y: f64) -> bool {
         [0.3, 0.9, 1.5]
             .iter()
-            .any(|up| hits(&self.walls, [a[0], y + up, a[1]], [b[0], y + up, b[1]]))
+            .any(|up| self.wall_at(a, b, y + up).next().is_some())
+    }
+
+    fn wall_at(&self, a: P2, b: P2, y: f64) -> impl Iterator<Item = Solid> {
+        hits(&self.walls, [a[0], y, a[1]], [b[0], y, b[1]])
+    }
+
+    /// Everything a car would hit between two points of the road.
+    pub fn solids(&self, ends: [(P2, f64); 2]) -> Vec<Solid> {
+        let [(a, _), (b, y)] = ends;
+        let steps = (1..=6).map(|k| y + 0.3 * f64::from(k) - 0.15);
+        let mut out: Vec<Solid> = steps.flat_map(|y| self.wall_at(a, b, y)).collect();
+        out.extend(
+            [0.3, 0.9, 1.5]
+                .iter()
+                .flat_map(|up| self.wall_at(a, b, y + up)),
+        );
+        out.extend(self.kerbs_at(ends[0], ends[1]));
+        out
+    }
+
+    /// Whether something solid is a hand away.
+    pub fn against_wall(&self, p: P2, y: f64) -> bool {
+        ring(p, 0.2).any(|q| self.wall_between(p, q, y))
+    }
+
+    pub fn on_road(&self, p: P2, y: f64) -> bool {
+        self.floor(p, y).is_some_and(|f| {
+            (f.0 - y).abs() < 1.5 && matches!(f.1, Surface::Asphalt | Surface::Cobble)
+        })
+    }
+
+    /// Whether a tree here would lean over the kerb.
+    pub fn by_the_road(&self, p: P2, y: f64) -> bool {
+        ring(p, 1.15).any(|q| self.on_road(q, y))
     }
 
     /// Whether a kerb lies across the way between two points of the road.
     pub fn kerb_between(&self, a: (P2, f64), b: (P2, f64)) -> bool {
+        self.kerbs_at(a, b).next().is_some()
+    }
+
+    fn kerbs_at(&self, a: (P2, f64), b: (P2, f64)) -> impl Iterator<Item = Solid> {
         let over = |(p, y): (P2, f64)| [p[0], y + KERB_M * 0.5, p[1]];
         hits(&self.kerbs, over(a), over(b))
     }
+}
+
+fn ring(p: P2, r: f64) -> impl Iterator<Item = P2> {
+    (0..12).map(move |k| {
+        let (s, c) = (f64::from(k) * std::f64::consts::TAU / 12.0).sin_cos();
+        [p[0] + r * c, p[1] + r * s]
+    })
 }
 
 /// Highest floor under a point, for placing a preview camera.
@@ -266,7 +319,8 @@ struct Ride {
 }
 
 /// A point every metre along the legs, `side` metres to the right.
-fn ride(probe: &Probe, legs: &[Vec<[f32; 3]>], side: f64) -> Ride {
+/// A point for each metre of the way, beside its line by `side`.
+pub fn samples(probe: &Probe, legs: &[Vec<[f32; 3]>], side: f64) -> Vec<(P2, f64)> {
     let mut line: Vec<[f32; 3]> = Vec::new();
     for p in legs.iter().flatten() {
         if line.last() != Some(p) {
@@ -291,6 +345,11 @@ fn ride(probe: &Probe, legs: &[Vec<[f32; 3]>], side: f64) -> Ride {
     }
     // The last metres before the end of the map are behind a hoarding.
     points.retain(|(p, _)| probe.within(*p, EDGE_M));
+    points
+}
+
+fn ride(probe: &Probe, legs: &[Vec<[f32; 3]>], side: f64) -> Ride {
+    let points = samples(probe, legs, side);
     let mut r = Ride {
         metres: points.len(),
         low: f64::MAX,
@@ -423,11 +482,7 @@ fn props(blocks: &[Block], probe: &Probe, report: &mut Report) {
         turned: usize,
         in_wall: usize,
     }
-    let road = |p: P2, y: f64| {
-        probe.floor(p, y).is_some_and(|f| {
-            (f.0 - y).abs() < 1.5 && matches!(f.1, Surface::Asphalt | Surface::Cobble)
-        })
-    };
+    let road = |p: P2, y: f64| probe.on_road(p, y);
     let mut counts: BTreeMap<u8, Count> = BTreeMap::new();
     for b in blocks {
         let (ox, oz) = b.id.origin();
@@ -438,12 +493,6 @@ fn props(blocks: &[Block], probe: &Probe, report: &mut Report) {
                 f64::from(prop.position[0] + ox),
                 f64::from(prop.position[2] + oz),
             ];
-            let ring = |r: f64| {
-                (0..12).map(move |k| {
-                    let (s, c) = (f64::from(k) * std::f64::consts::TAU / 12.0).sin_cos();
-                    [p[0] + r * c, p[1] + r * s]
-                })
-            };
             c.all += 1;
             // Cones close the streets where the map ends.
             let closes = prop.kind == PropKind::Cone && !probe.within(p, 2.0 * EDGE_M);
@@ -473,7 +522,7 @@ fn props(blocks: &[Block], probe: &Probe, report: &mut Report) {
             let ahead = crate::geo::add(p, crate::geo::mul(crate::props::facing(prop.yaw), 1.5));
             match prop.kind {
                 PropKind::Tree | PropKind::Grove => {
-                    c.near_kerb += usize::from(ring(1.15).any(|q| road(q, y)))
+                    c.near_kerb += usize::from(probe.by_the_road(p, y))
                 }
                 PropKind::StreetLight
                 | PropKind::Lantern
@@ -481,7 +530,7 @@ fn props(blocks: &[Block], probe: &Probe, report: &mut Report) {
                 | PropKind::Pole => c.turned += usize::from(!road(ahead, y)),
                 _ => {}
             }
-            if ring(0.2).any(|q| probe.wall_between(p, q, y)) {
+            if probe.against_wall(p, y) {
                 c.in_wall += 1;
                 println!(
                     "     {:?} against a wall at ({:.1}, {:.1})",

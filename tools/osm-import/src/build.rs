@@ -28,6 +28,7 @@ use crate::shrink::{self, Plan};
 use crate::station::Station;
 use crate::streets::Network;
 use crate::terrain::Terrain;
+use crate::tidy::{Tidied, tidy};
 use crate::trades::{Markets, Stock};
 use crate::woods::Woods;
 use crate::yards::{self, Yards};
@@ -84,6 +85,7 @@ pub struct Notes {
     pub painted: [usize; 2],
     /// Stretches between two poles with cables.
     pub spans: usize,
+    pub tidied: Tidied,
     /// Who rents the shops, as a table, and streets of shops.toml that the map
     /// does not have.
     pub table: String,
@@ -376,7 +378,8 @@ fn assemble(
             (full.finish(), distant.finish())
         })
         .collect();
-    let (full, far) = made.into_iter().unzip();
+    let (mut full, mut far): (Vec<_>, Vec<_>) = made.into_iter().unzip();
+    let tidied = tidy(&streets, &mut full, &mut far);
     let beyond: Vec<Block> = outer
         .par_iter()
         .map(|(id, part)| {
@@ -449,6 +452,7 @@ fn assemble(
             signs: set.signs,
             painted: [plan.words, plan.arrows],
             spans: wires.spans,
+            tidied,
             table: stock.tally.table(&shops),
             missing: markets.missing,
             stands,
@@ -708,9 +712,11 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
     );
     let _ = writeln!(
         s,
-        "yards: {:.1} km of walls and railings; {} spans of cables",
+        "yards: {:.1} km of walls and railings; {} spans of cables; {} pieces of wall opened over the streets and {} misplaced things removed",
         km(n.fences_m),
-        n.spans
+        n.spans,
+        n.tidied.triangles,
+        n.tidied.props
     );
     let _ = writeln!(
         s,
