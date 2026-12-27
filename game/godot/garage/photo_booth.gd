@@ -72,7 +72,14 @@ func setup(garage: RefCounted) -> void:
 
 ## False for the slots with nothing to see.
 func has_picture(slot: String) -> bool:
-	return slot not in Shots.UNSEEN and (slot in Shots.CABIN or Shots.OUTSIDE.has(slot))
+	var known := slot in Shots.CABIN or Shots.OUTSIDE.has(slot) or Shots.LAID.has(slot)
+	return slot not in Shots.UNSEEN and known
+
+
+## Whether the picture of a part is only the part, with nothing behind it.
+func is_cut_out(slot: String, id: String) -> bool:
+	var look: Dictionary = _garage.call("look_if", slot, id)
+	return Shots.kind_of(Shots.of_part(slot, look)) == Shots.Kind.WHEEL
 
 
 ## The player's car with this part; an empty `id` is the one it left the factory with.
@@ -246,9 +253,10 @@ func _lay_wheel(poser: Poser, order: Order) -> void:
 	if _wheel != null:
 		_wheel.queue_free()
 		_wheel.hide()
-	_wheel = poser.bare_wheel()
+	_wheel = poser.bare_brake() if order.shot == "brake" else poser.bare_wheel()
 	_table.add_child(_wheel)
-	_table.aim(Shots.WHEEL_EYE, Vector3.ZERO, Shots.WHEEL_FOV, 0.0, false)
+	var eye: Array = Shots.TABLE[order.shot]
+	_table.aim(eye[0], Vector3.ZERO, eye[1], 0.0, false)
 
 
 func _aim(poser: Poser, order: Order) -> void:

@@ -12,6 +12,10 @@ const SaveFile := preload("res://shared/save_file.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const ExhaustMeshes := preload("res://cars/exhaust_meshes.gd")
 const WheelMeshes := preload("res://cars/wheel_meshes.gd")
+const TyreMeshes := preload("res://cars/tyre_meshes.gd")
+const BrakeMeshes := preload("res://cars/brake_meshes.gd")
+const Pictures := preload("res://garage/garage_pictures.gd")
+const Poser := preload("res://garage/photo_booth_car.gd")
 const CarModel := preload("res://cars/car_model.gd")
 const Models := preload("res://cars/models.gd")
 const KitMeshes := preload("res://cars/kit_meshes.gd")
@@ -32,6 +36,7 @@ const IN_SIGHT := {
 	"seats": ["Seats", 0.0, 0.85],
 	"nitro": ["Bottle", 0.0, 0.7],
 	"gauges": ["", 0.0, 0.65],
+	"brakes:hydraulic-handbrake": ["Handbrake", 0.03, 0.8],
 }
 ## Points looked at on each mesh or dial.
 const SAMPLES := 24
@@ -77,6 +82,8 @@ func _run() -> void:
 	_check_looks()
 	_check_exhausts()
 	_check_neon()
+	_check_figures()
+	await _check_wheels()
 	await _check_screen()
 	await _check_views()
 	_check_file()
@@ -132,6 +139,8 @@ func _is_drawn(slot: String, style: String) -> bool:
 	if slot == "wrap":
 		return Wraps.sheet(style) != null
 	var known := {
+		"tires": TyreMeshes.NAMES,
+		"brakes": BrakeMeshes.DISCS.keys() + ["hydraulic-handbrake"],
 		"finish": Finish.COATS,
 		"film": Finish.FILMS,
 		"headlights": Finish.HEADLIGHTS,
@@ -141,6 +150,92 @@ func _is_drawn(slot: String, style: String) -> bool:
 		"seats": Trims.SEATS,
 	}
 	return not known.has(slot) or not style.is_empty() and style in known[slot]
+
+
+# No two cards of these pages say the same: their parts change no picture.
+func _check_figures() -> void:
+	var shop: RefCounted = PlayerGarage.new("").get("garage")
+	for car: Dictionary in shop.call("cars"):
+		shop.call("drive", car["id"])
+		var stock: Dictionary = shop.call("figures")
+		for slot: String in ["differential", "suspension"]:
+			var told := {}
+			for part: Dictionary in [{"id": ""}] + Array(shop.call("shelf", slot)):
+				var now: Dictionary = shop.call("figures_if", slot, part["id"])
+				var sunk: Vector2 = (now["lowering_m"] * 1000.0).round()
+				var firm := roundi(Pictures.stiffer(now, stock))
+				var says := str([sunk, firm] if slot == "suspension" else now["diff_lock"])
+				var other: String = told.get(says, "")
+				_expect(not told.has(says), "%s: %s says what '%s' does" % [car["id"], part, other])
+				told[says] = part["id"]
+		for part: Dictionary in shop.call("shelf", "nitro"):
+			var words := Pictures.change(stock, shop.call("figures_if", "nitro", part["id"]))
+			var is_told := words.contains("COM NITRO") and not words.contains("A MAIS")
+			_expect(is_told, "%s: %s only says '%s'" % [car["id"], part["id"], words])
+
+
+# Every tyre and every brake looks like itself on every car, and fits the wheel.
+func _check_wheels() -> void:
+	await process_frame
+	var shop: RefCounted = PlayerGarage.new("").get("garage")
+	for car: Dictionary in shop.call("cars"):
+		var id: String = car["id"]
+		if not KitMeshes.is_there(id):
+			continue
+		shop.call("drive", id)
+		var file := Models.bring(Models.paths(id, "road"))
+		var size: Vector3 = Models.vector(Models.measures(file.get_node("Body"))["wheel"])
+		file.free()
+		var poser := Poser.new(id)
+		root.add_child(poser)
+		for slot: String in ["tires", "brakes"]:
+			var seen := {}
+			for part: Dictionary in [{"id": ""}] + Array(shop.call("shelf", slot)):
+				poser.wear(shop.call("look_if", slot, part["id"]), false, 0.0)
+				var found := _behind(poser) if slot == "brakes" else _rubber(poser)
+				var what := "%s with '%s'" % [id, part["id"]]
+				_expect(not seen.has(str(found)), "%s looks like another one" % what)
+				seen[str(found)] = true
+				_check_fit(what, slot, found, size)
+		poser.queue_free()
+		await process_frame
+
+
+# By where they are, the visible tyres.
+func _rubber(poser: Node) -> Dictionary:
+	var found := {}
+	for wheel: String in CarModel.WHEELS:
+		for part: Node in poser.get_node(wheel).get_children():
+			var is_tyre := part.name.begins_with("pneu_") or part.name == "PlayerTyre"
+			if is_tyre and (part as MeshInstance3D).mesh != null and (part as Node3D).visible:
+				found[part.get_path()] = (part as MeshInstance3D).mesh
+	return found
+
+
+# The discs and the calipers.
+func _behind(poser: Node) -> Dictionary:
+	var found := {}
+	for wheel: String in CarModel.WHEELS:
+		for part: Node in poser.get_node(wheel).get_children():
+			var is_disc := part.name.begins_with("freio_") or part.name == "PlayerDisc"
+			if is_disc and (part as MeshInstance3D).mesh != null and (part as Node3D).visible:
+				found[part.get_path()] = (part as MeshInstance3D).mesh
+		var caliper := poser.get_node("Body/" + wheel.replace("Wheel", "Caliper"))
+		found[caliper.get_path()] = (caliper as MeshInstance3D).mesh
+	return found
+
+
+func _check_fit(what: String, slot: String, found: Dictionary, size: Vector3) -> void:
+	_expect(found.size() == (8 if slot == "brakes" else 4), "%s: %s" % [what, found.keys()])
+	for path: NodePath in found:
+		var reach := 0.0
+		for i in (found[path] as Mesh).get_surface_count():
+			for point: Vector3 in found[path].surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				reach = maxf(reach, Vector2(point.y, point.z).length())
+		if slot == "tires":
+			_expect(absf(reach - size.x) < 0.004, "%s: tyre of %.3f m" % [what, reach])
+		else:
+			_expect(reach < size.y - 0.008, "%s: a brake of %.3f m" % [what, reach])
 
 
 # The light of the tubes has to die before the edge of the quad it is drawn on, on every
@@ -445,12 +540,15 @@ func _check_view(garage: RefCounted, car: Node, page: String, camera: Camera3D) 
 	var eye := camera.get_camera_transform().origin
 	var seats: String = garage.call("installed", "seats")
 	var parts: Array = [seats]
-	if page != "seats":
+	var slot := page.get_slice(":", 0)
+	if slot != page:
+		parts = [page.replace(":", "/")]
+	elif page != "seats":
 		parts = Array(garage.call("shelf", page)).map(
 			func(part: Dictionary) -> String: return part["id"]
 		)
 	for part: String in parts:
-		car.get_node("Body").call("dress", garage.call("look_if", page, part))
+		car.get_node("Body").call("dress", garage.call("look_if", slot, part))
 		var shown := _dials(cabin) if page == "gauges" else PackedVector3Array()
 		var covers := []
 		for node: Node3D in (cabin.get("_model") as Node).get_children():

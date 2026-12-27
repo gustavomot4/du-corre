@@ -26,6 +26,9 @@ const FURTHER := 1.14
 const FAR := 5.6
 const FADE_S := 0.28
 const BATTERED := 0.4
+## Where the lamp of Guide.FILL stands: this far from what is in sight and above it, m.
+const FILL_AWAY := 1.5
+const FILL_UP := 0.25
 ## The engine answers the pedal like one with a flywheel, not at once.
 const REV_UP := 3.4
 const REV_DOWN := 2.2
@@ -58,6 +61,7 @@ var _looking_at := ""
 var _menu := StripMenu.new()
 var _booth := PhotoBooth.new()
 var _shade: ColorRect
+var _fill := SpotLight3D.new()
 
 @onready var _car: RigidBody3D = $Car
 @onready var _camera: Camera3D = $Camera
@@ -79,6 +83,11 @@ func _ready() -> void:
 		(part as GeometryInstance3D).layers = 2
 	for model: Dictionary in _garage.call("cars"):
 		Models.warm(model["id"])
+	_fill.light_color = Color(0.92, 0.95, 1.0)
+	_fill.spot_range = 4.0
+	_fill.spot_angle = 24.0
+	_fill.light_specular = 0.0
+	add_child(_fill)
 	add_child(_booth)
 	_booth.setup(_garage)
 	_build_screen()
@@ -108,7 +117,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_physical_key_pressed(KEY_W):
 		pedal = 1.0
 	_rev = move_toward(_rev, pedal, (REV_UP if pedal > _rev else REV_DOWN) * delta)
-	_car.call("set_controls", _rev, 0.0, 0.0, 1.0)
+	_car.call("set_controls", _rev, 0.0, Guide.TURNED.get(_page, 0.0), 1.0)
 
 
 func _input(event: InputEvent) -> void:
@@ -348,7 +357,7 @@ func _is_offered(part: Dictionary) -> bool:
 func _picture_part(card: Card, slot: String, id: String) -> void:
 	if _booth.has_picture(slot):
 		card.picture = _booth.of_part(slot, id)
-		card.cutout = slot == "wheels"
+		card.cutout = _booth.is_cut_out(slot, id)
 		return
 	card.glows = true
 	var chart: String = Guide.CHARTS.get(slot, "")
@@ -398,7 +407,9 @@ func _pays(missing: int) -> bool:
 func _try(slot: String, part: Dictionary) -> void:
 	var id: String = part["id"]
 	_tried = true
-	_aim(slot)
+	var styles: Dictionary = _garage.call("look_if", slot, id)["styles"]
+	var own := "%s:%s" % [slot, styles.get(slot, "")]
+	_aim(own if Guide.INSIDE.has(own) else slot)
 	_then = _garage.call("figures_if", slot, id)
 	_car.call("try_on", _garage, slot, id)
 	_car.call("park")
@@ -667,6 +678,7 @@ func _dress(look: Dictionary) -> void:
 # suit it.
 func _aim(page: String) -> void:
 	_shot = page
+	_car.get_node("Body").call("take_off", Guide.WHEEL_OFF.get(page, ""))
 	($Workshop as Node).call("dim", Guide.LIT.get(page, 1.0))
 	_car.get_node("Body").set("running_lights", Guide.LIT.has(page))
 	if Guide.INSIDE.has(page) == bool(_camera.call("is_inside")) and not _is_another():
@@ -693,6 +705,8 @@ func _cut() -> void:
 
 func _point() -> void:
 	var inside := Guide.INSIDE.has(_shot)
+	_fill.light_energy = Guide.FILL.get(_shot, 0.0)
+	_fill.visible = _fill.light_energy > 0.0
 	var cabin := _car.get_node_or_null("Cabin")
 	if cabin != null and cabin.has_method("visit") and inside != bool(_camera.call("is_inside")):
 		cabin.call("visit", inside)
@@ -703,10 +717,17 @@ func _point() -> void:
 		if cabin != null and cabin.has_method("view_origin"):
 			car = car.translated_local(cabin.call("view_origin", _shot))
 		_camera.call("look_inside", car * (seat[0] as Vector3), car * (seat[1] as Vector3))
+		if _fill.visible:
+			var eye := car * (seat[0] as Vector3) + Vector3.UP * FILL_UP
+			_fill.look_at_from_position(eye, car * (seat[1] as Vector3))
 		return
 	var shot: Array = Guide.SHOTS.get(_shot, Guide.SHOTS[""])
 	var away := clampf(shot[3], minf(shot[3] * FURTHER, FAR), FAR)
 	_camera.call("look", shot[0], shot[1], shot[2], away)
+	if _fill.visible:
+		var yaw := deg_to_rad(shot[1])
+		var beside := Vector3(sin(yaw), 0.0, cos(yaw)) * FILL_AWAY + Vector3.UP * FILL_UP
+		_fill.look_at_from_position(shot[0] + beside, shot[0])
 
 
 # --- Words

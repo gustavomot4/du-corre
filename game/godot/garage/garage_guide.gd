@@ -256,7 +256,7 @@ const SHOTS := {
 	"gearbox": [Vector3(0, 0.60, 0.0), 292.0, 6.0, 5.5],
 	"differential": [Vector3(0, 0.45, -0.9), 214.0, 3.0, 4.6],
 	"suspension": [Vector3(0, 0.55, 0.0), 252.0, 3.0, 5.6],
-	"brakes": [Vector3(-0.7, 0.34, -1.24), 246.0, 5.0, 2.1],
+	"brakes": [Vector3(-0.7, 0.34, -1.2), 244.0, 6.0, 1.9],
 	"tires": [Vector3(-0.7, 0.34, -1.24), 226.0, 6.0, 2.3],
 	"diet": [Vector3(0, 0.65, 0.2), 318.0, 11.0, 5.6],
 	"front": [Vector3(0, 0.46, -1.5), 204.0, 6.0, 3.7],
@@ -291,11 +291,18 @@ const INSIDE := {
 	"nitro": [Vector3(0.05, 1.22, 0.0), Vector3(0.36, 0.44, -0.42)],
 	"steering": [Vector3(-0.3, 1.2, 0.21), Vector3(-0.35, 0.93, -0.4)],
 	"shifter": [Vector3(-0.171, 0.665, 0.25), Vector3(0.0, 0.21, 0.02)],
+	"brakes:hydraulic-handbrake": [Vector3(0.09, 0.60, -0.50), Vector3(0.0, 0.24, 0.0)],
 	"seats": [Vector3(0.38, 1.3, -0.42), Vector3(-0.08, 0.95, 0.45)],
 	"trim": [Vector3(0.22, 1.22, 0.32), Vector3(-0.01, 0.84, -0.5)],
 	"gauges": [Vector3(-0.32, 1.28, 0.14), Vector3(-0.24, 1.02, -0.55)],
 	"tint:dash": [Vector3(-0.33, 1.16, 0.14), Vector3(-0.3, 1.0, -0.5)],
 }
+## Pages that take a wheel off, by the name of its place, or turn the front ones to show
+## the tread, from -1 to 1 as the steering.
+const WHEEL_OFF := {"brakes": "WheelFL", "tint:calipers": "WheelFL"}
+const TURNED := {"tires": 0.6}
+## A lamp beside the camera, for what is black and under the car, and how strong it is.
+const FILL := {"tires": 1.4, "brakes": 1.1, "tint:calipers": 1.1, "brakes:hydraulic-handbrake": 0.7}
 ## What is shown with the lamps on, and with how much of the room's light.
 const LIT := {
 	"headlights": 0.3,

@@ -59,7 +59,7 @@ func _check_slots() -> void:
 		_expect((stock != null) == has, "%s says %s and gives %s" % [slot, has, stock])
 		if not has:
 			continue
-		var size := PhotoBooth.WHEEL if slot == "wheels" else PhotoBooth.CARD
+		var size := PhotoBooth.WHEEL if _booth.is_cut_out(slot, "") else PhotoBooth.CARD
 		_expect(Vector2i(stock.get_size()) == size, "%s is %s" % [slot, stock.get_size()])
 		asked.append(stock)
 		for part: Dictionary in _garage.call("shelf", slot):

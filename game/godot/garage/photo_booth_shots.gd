@@ -7,19 +7,13 @@ enum Kind { OUTSIDE, INSIDE, WHEEL }
 
 ## Slots that change nothing anyone can see.
 const UNSEEN: PackedStringArray = [
-	"engine",
-	"turbo",
-	"ecu",
-	"intake",
-	"gearbox",
-	"differential",
-	"suspension",
-	"brakes",
-	"tires",
-	"diet"
+	"engine", "turbo", "ecu", "intake", "gearbox", "differential", "suspension", "diet"
 ]
 ## Slots seen from inside only.
 const CABIN: PackedStringArray = ["nitro", "steering", "shifter", "seats", "trim", "gauges"]
+
+## Slots whose part stands by itself on the table: which picture of TABLE.
+const LAID: Dictionary = {"wheels": "wheel", "tires": "tire", "brakes": "brake"}
 
 ## What the card of each group shows.
 const GROUPS := {
@@ -73,6 +67,7 @@ const INSIDE := {
 	"steering": [Vector3(-0.1, 1.2, 0.12), Vector3(-0.36, 0.94, -0.4), 46.0],
 	"nitro": [Vector3(0.05, 1.12, 0.1), Vector3(0.36, 0.42, -0.42), 38.0],
 	"shifter": [Vector3(-0.144, 0.707, 0.174), Vector3(0.0, 0.21, 0.02), 36.0],
+	"brakes:hydraulic-handbrake": [Vector3(0.09, 0.60, -0.50), Vector3(0.0, 0.21, 0.0), 40.0],
 	"seats": [Vector3(0.38, 1.3, -0.42), Vector3(-0.1, 0.8, 0.5), 56.0],
 	"trim": [Vector3(0.22, 1.22, 0.32), Vector3(-0.05, 0.92, -0.5), 58.0],
 	"gauges": [Vector3(-0.33, 1.2, 0.05), Vector3(-0.35, 1.02, -0.6), 40.0],
@@ -84,9 +79,13 @@ const DIALS := {
 	"gauges:boost": [Vector3(0.16, 0.1, 0.52), Vector3(0.07, -0.03, -0.02), 38.0],
 	"gauges:trio": [Vector3(-0.15, 0.14, 0.56), Vector3(-0.07, -0.01, 0.0), 38.0],
 }
-## The wheel stands by itself on the table, turned to show how deep it is.
-const WHEEL_EYE := Vector3(2.35, 0.3, 0.95)
-const WHEEL_FOV := 14.8
+## On the table, turned to show how deep a wheel is, the tread of a tyre or the caliper on
+## its disc: the eye and the lens.
+const TABLE := {
+	"wheel": [Vector3(2.35, 0.3, 0.95), 14.8],
+	"tire": [Vector3(1.62, 0.42, 1.95), 14.4],
+	"brake": [Vector3(2.35, 0.35, -0.85), 9.2],
+}
 ## What shows the lamps on, and with how much of the room's light.
 const LIT := {
 	"lights": 0.3,
@@ -105,6 +104,7 @@ const FILL := {
 	"body": 0.5,
 	"taillights": 0.3,
 	"wheels": 0.3,
+	"brakes:hydraulic-handbrake": 1.4,
 }
 ## The front wheels turn to the camera where the whole of them is in sight, degrees.
 const STEER := {"cars": 16.0, "wrap": 12.0, "neon": 14.0}
@@ -114,10 +114,10 @@ const REVS := {"engine": 4600.0, "gauges": 3200.0}
 
 ## The picture of a part: a style that sits elsewhere on the car has a picture of its own.
 static func of_part(slot: String, look: Dictionary) -> String:
-	if slot == "wheels":
-		return "wheel"
 	var own := "%s:%s" % [slot, (look.get("styles", {}) as Dictionary).get(slot, "")]
-	return own if OUTSIDE.has(own) or DIALS.has(own) else slot
+	if OUTSIDE.has(own) or DIALS.has(own) or INSIDE.has(own):
+		return own
+	return LAID.get(slot, slot)
 
 
 ## What a table says about a shot, or about the slot it is a picture of.
@@ -126,7 +126,7 @@ static func setting(table: Dictionary, shot: String, otherwise: float) -> float:
 
 
 static func kind_of(shot: String) -> Kind:
-	if shot == "wheel":
+	if TABLE.has(shot):
 		return Kind.WHEEL
 	return Kind.INSIDE if INSIDE.has(shot) or DIALS.has(shot) else Kind.OUTSIDE
 
@@ -139,7 +139,9 @@ static func seen(shot: String, look: Dictionary) -> String:
 	var tints: Dictionary = look.get("tints", {})
 	var words: Array = [shot, look.get("car", "")]
 	if kind == Kind.WHEEL:
-		return str(words + [styles.get("wheels", ""), tints.get("wheels")])
+		for slot: String in ["brakes"] if shot == "brake" else ["wheels", "tires", "fitment"]:
+			words.append(styles.get(slot, ""))
+		return str(words + [tints.get("calipers" if shot == "brake" else "wheels")])
 	for slot: String in _sorted(styles):
 		# The bonnet and the film of the windows are in sight from inside too.
 		if slot not in UNSEEN and (kind == Kind.INSIDE or slot not in CABIN):

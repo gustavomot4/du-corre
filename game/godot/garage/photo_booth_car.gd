@@ -6,6 +6,7 @@ extends Node3D
 
 const CAR := preload("res://cars/test_hatch.tscn")
 const CarModel := preload("res://cars/car_model.gd")
+const CarWheels := preload("res://cars/car_wheels.gd")
 const Models := preload("res://cars/models.gd")
 const Wraps := preload("res://cars/finish/wraps.gd")
 const LEFT_OUT: PackedStringArray = ["Collision", "CollisionCabin", "HoodCamera"]
@@ -31,6 +32,8 @@ const NAP_US := 500
 ## street does while it opens, would never come back.
 const MOST_THREADS := 0.5
 const REDLINE_RPM := 6800.0
+## What is behind a wheel, by how its nodes start.
+const BRAKE: Array[String] = ["freio_", "cubo_", "PlayerDisc", "PlayerHub"]
 
 ## What is being read, by file or design: static, because a garage that closes halfway
 ## leaves the rest for the next one.
@@ -321,19 +324,40 @@ func open(inside: bool) -> bool:
 ## The meshes of the front right wheel and its tyre, without the brake and the hub behind them.
 func bare_wheel() -> Node3D:
 	var out := Node3D.new()
-	for part: Node in get_node("WheelFR").get_children():
-		var shape := part as MeshInstance3D
-		if shape == null or shape.mesh == null or not shape.visible:
-			continue
-		if shape.name.begins_with("freio_") or shape.name.begins_with("cubo_"):
-			continue
-		var copy := MeshInstance3D.new()
-		copy.mesh = shape.mesh
-		copy.transform = shape.transform
-		for i in shape.mesh.get_surface_count():
-			copy.set_surface_override_material(i, shape.get_surface_override_material(i))
-		out.add_child(copy)
+	for part: Node3D in get_node("WheelFR").get_children():
+		if not _is_brake(part) and part.visible:
+			_copy(part, Transform3D.IDENTITY, out)
 	return out
+
+
+## What was left out of bare_wheel(), and the caliper that goes with it.
+func bare_brake() -> Node3D:
+	var out := Node3D.new()
+	for part: Node3D in get_node("WheelFR").get_children():
+		if part.name == "PlayerHub" or _is_brake(part) and part.visible:
+			_copy(part, Transform3D.IDENTITY, out)
+	var caliper := get_node("Body").get_node_or_null("CaliperFR") as Node3D
+	if caliper != null:
+		_copy(caliper, caliper.transform.affine_inverse(), out)
+	return out
+
+
+static func _is_brake(part: Node3D) -> bool:
+	if CarWheels.is_cover(part.get_parent(), part):
+		return false
+	return BRAKE.any(func(start: String) -> bool: return part.name.begins_with(start))
+
+
+static func _copy(part: Node, into: Transform3D, table: Node3D) -> void:
+	var shape := part as MeshInstance3D
+	if shape == null or shape.mesh == null:
+		return
+	var copy := MeshInstance3D.new()
+	copy.mesh = shape.mesh
+	copy.transform = into * shape.transform
+	for i in shape.mesh.get_surface_count():
+		copy.set_surface_override_material(i, shape.get_surface_override_material(i))
+	table.add_child(copy)
 
 
 func speed_kmh() -> float:
