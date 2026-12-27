@@ -477,8 +477,10 @@ fn carry(area: &mut Area, by: P2) {
 }
 
 /// Of what lies between the places, only the streets of the plan. Other ways
-/// keep the stretches inside a place.
-fn thin_out(osm: &mut Osm, plan: &Plan) {
+/// keep the stretches inside a place. A neighbouring area may bring more of a
+/// long avenue along than is wanted here: with `own`, the streets between the
+/// places are only those.
+fn thin_out(osm: &mut Osm, plan: &Plan, own: Option<&HashSet<i64>>) {
     let known: HashSet<&str> = plan.streets.iter().copied().collect();
     let mut left = Vec::new();
     for way in std::mem::take(&mut osm.ways) {
@@ -488,7 +490,8 @@ fn thin_out(osm: &mut Osm, plan: &Plan) {
         let street = streets::usual_width(&way.tags).is_some();
         let named = way.tags.get("name").is_some_and(|n| known.contains(n));
         let ramp = way.tags.is_any("highway", &["trunk_link", "primary_link"]);
-        if street && (named || ramp) {
+        let ours = own.is_none_or(|ids| ids.contains(&way.id));
+        if street && ours && (named || ramp) {
             left.push(way);
             continue;
         }
@@ -507,12 +510,12 @@ fn thin_out(osm: &mut Osm, plan: &Plan) {
     osm.ways = left;
 }
 
-pub fn apply(osm: &mut Osm, plan: &Plan, map: &Rect) -> Shrunk {
+pub fn apply(osm: &mut Osm, plan: &Plan, map: &Rect, own: Option<&HashSet<i64>>) -> Shrunk {
     if plan.places.iter().all(|p| p.by == [0.0; 2]) {
         osm.ways.retain(|way| !plan.gone.contains(&way.id));
         return Shrunk::default();
     }
-    thin_out(osm, plan);
+    thin_out(osm, plan, own);
     let mut skeleton = Skeleton::new(osm, plan);
     skeleton.solve();
     let source = plan.source(map).grown(400.0);
@@ -796,7 +799,7 @@ mod tests {
     #[test]
     fn what_lies_between_two_places_gets_shorter_and_the_places_do_not() {
         let mut osm = city();
-        let shrunk = apply(&mut osm, &PLAN, &MAP);
+        let shrunk = apply(&mut osm, &PLAN, &MAP, None);
         let long = line(&osm, "Long");
         assert_eq!(long.len(), 13);
         // Inside the places: the same streets, only elsewhere.
@@ -823,7 +826,7 @@ mod tests {
     #[test]
     fn only_known_streets_cross_the_space_between() {
         let mut osm = city();
-        apply(&mut osm, &PLAN, &MAP);
+        apply(&mut osm, &PLAN, &MAP, None);
         assert!(osm.ways.iter().all(|w| w.id != 9));
         // The lane is left in pieces, each inside one of the places.
         for way in osm.ways.iter().filter(|w| w.tags.is("name", "Lane")) {
@@ -835,7 +838,7 @@ mod tests {
     #[test]
     fn a_building_keeps_its_size_and_stands_alone() {
         let mut osm = city();
-        apply(&mut osm, &PLAN, &MAP);
+        apply(&mut osm, &PLAN, &MAP, None);
         let mut left: Vec<Rect> = Vec::new();
         for area in osm.areas.iter().filter(|a| a.tags.yes("building")) {
             let r = Rect::around(&area.rings[0]);
@@ -851,7 +854,7 @@ mod tests {
     #[test]
     fn a_point_of_the_game_knows_where_it_is_in_the_city() {
         let mut osm = city();
-        let shrunk = apply(&mut osm, &PLAN, &MAP);
+        let shrunk = apply(&mut osm, &PLAN, &MAP, None);
         assert!(dist(shrunk.back([-50.0, 10.0]), [-50.0, 10.0]) < 0.5);
         assert!(dist(shrunk.back([700.0, 10.0]), [1100.0, 10.0]) < 0.5);
         let middle = shrunk.back([300.0, 0.0]);
@@ -868,7 +871,7 @@ mod tests {
         };
         let mut osm = city();
         let before = (osm.ways.len(), line(&osm, "Lane"));
-        let shrunk = apply(&mut osm, &STILL, &MAP);
+        let shrunk = apply(&mut osm, &STILL, &MAP, None);
         assert_eq!(before, (osm.ways.len(), line(&osm, "Lane")));
         assert_eq!(shrunk.back([12.0, 34.0]), [12.0, 34.0]);
     }

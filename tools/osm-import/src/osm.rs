@@ -116,6 +116,13 @@ impl Osm {
             .collect();
     }
 
+    /// The numbers of the ways in a file, without reading the rest of it.
+    pub fn ways_in(xml: &str) -> impl Iterator<Item = i64> + '_ {
+        xml.split("<way id=\"")
+            .skip(1)
+            .filter_map(|rest| rest.split('"').next()?.parse().ok())
+    }
+
     #[cfg(test)]
     pub fn parse(xml: &str, projection: Projection) -> Result<Self> {
         Self::join(&[xml.to_owned()], projection)

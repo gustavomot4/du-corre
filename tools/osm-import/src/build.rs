@@ -1,6 +1,6 @@
 //! The whole import: from the two raw files to the folder the game reads.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -53,6 +53,8 @@ pub struct Options<'a> {
     /// Pieces of OpenStreetMap; what is in more than one counts once, as it is
     /// in the first.
     pub osm: Vec<String>,
+    /// The ways of the area itself, where its neighbours brought more.
+    pub own: Option<HashSet<i64>>,
     pub dem: PathBuf,
     /// The heights along the borders with the neighbours.
     pub seams: Vec<Seam>,
@@ -65,6 +67,7 @@ struct Ask<'a> {
     plan: &'a Plan,
     spawns: &'a [Wish],
     seams: &'a [Seam],
+    own: Option<&'a HashSet<i64>>,
     /// Altitude of y = 0, or what the ground at the origin says.
     altitude: Option<f64>,
     /// Which ordinary buildings stand where.
@@ -173,6 +176,7 @@ fn make(options: Options, only_ground: bool) -> Result<Made> {
         plan: &area.plan,
         spawns: &area.spawns,
         seams: &options.seams,
+        own: options.own.as_ref(),
         altitude: Some(ALTITUDE_M),
         quarters: &area.quarters,
     };
@@ -198,6 +202,7 @@ pub fn assemble_for_tests(
         plan,
         spawns: &graph::first_spawns(),
         seams: &[],
+        own: None,
         altitude: None,
         quarters,
     };
@@ -236,7 +241,7 @@ fn assemble(
     let origin = || recovery.ground.at([0.0, 0.0]).round();
     let base = ask.altitude.unwrap_or_else(origin);
     clock.lap("find the ground");
-    let shrunk = shrink::apply(&mut osm, ask.plan, &map);
+    let shrunk = shrink::apply(&mut osm, ask.plan, &map, ask.own);
     avenue::straighten(&mut osm);
     let osm = &osm;
     let tagged = buildings::tagged(osm);

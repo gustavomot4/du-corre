@@ -22,7 +22,7 @@ pub const YELLOW_PAINT: [u8; 4] = [230, 170, 40, 255];
 /// Where a cycle lane shares the asphalt.
 const RED_PAINT: [u8; 4] = [122, 34, 24, 255];
 /// Lights closer than this never let two streets go at once, m.
-const ONE_PLAN_M: f64 = 25.0;
+const ONE_PLAN_M: f64 = 40.0;
 /// Above the road: enough against z-fighting, too little to be seen as a step.
 const RAISE_M: f64 = 0.02;
 const LINE_M: f64 = 0.12;

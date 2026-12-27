@@ -13,8 +13,6 @@ rows = [
     [-3, 9, 21],
     [-2, 10, 12],
 ]
-# A way into a car park that ends on the border.
-gone = [1351827731]
 # North of here the centre is shrunk: Rua Vinte e Cinco de Março is not at the
 # same place on the two sides. x0, z0, x1, z1.
 shut = [[2550.0, -2048.0, 2570.0, -1302.0]]

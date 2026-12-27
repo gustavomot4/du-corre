@@ -1408,7 +1408,12 @@ mod tests {
             .collect();
         assert!(heights.len() > 150);
         for (s, w) in heights.windows(2).enumerate() {
-            assert!((w[1] - w[0]).abs() < 0.12, "{} to {} at {s} of {heights:?}", w[0], w[1]);
+            assert!(
+                (w[1] - w[0]).abs() < 0.12,
+                "{} to {} at {s} of {heights:?}",
+                w[0],
+                w[1]
+            );
         }
         // It lands, and the viaduct did not come down with it.
         let there = ramp.at(170.0).0;

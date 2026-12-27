@@ -59,13 +59,14 @@ mod wires;
 mod woods;
 mod yards;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use area::{Area, Atlas};
 use dc_world::{Areas, Block, BlockId, CITY_FILE, Manifest};
 use error::{ImportError, Result};
+use osm::Osm;
 use rayon::prelude::*;
 use seam::Seam;
 
@@ -164,14 +165,19 @@ fn sources<'a>(
     beside: &[&Area],
 ) -> Result<build::Options<'a>> {
     let mut osm = atlas.maps(area, beside)?;
+    let mut own = None;
     if area.id == area::FIRST {
         let pieces = a.0.get("osm").map_or_else(
             || PIECES.map(PathBuf::from).to_vec(),
             |list| list.split(',').map(PathBuf::from).collect(),
         );
+        let mut ids = HashSet::new();
         for path in pieces {
-            osm.push(area::unpacked(&path)?);
+            let text = area::unpacked(&path)?;
+            ids.extend(Osm::ways_in(&text));
+            osm.push(text);
         }
+        own = Some(ids);
     }
     let shut = beside.iter().copied().chain([area]);
     Ok(build::Options {
@@ -181,6 +187,7 @@ fn sources<'a>(
             .open_to(beside.iter().map(|b| b.region).collect())
             .shut_in(shut.flat_map(|a| a.shut.iter().copied()).collect()),
         osm,
+        own,
         dem: a.path("dem", DEM),
         seams: Vec::new(),
     })

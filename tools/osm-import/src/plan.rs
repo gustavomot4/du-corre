@@ -100,8 +100,8 @@ pub const CITY: Plan = Plan {
         936_855_636,
         38_583_165,
         426_253_598,
-        // A way into a car park that ends on the border with the Radial Leste.
-        1_351_827_731,
+        // A ramp of the Avenida do Estado, alone among the houses behind the Sé.
+        128_521_816,
         // A ramp over 23 de Maio that lands on the very kerb of the avenue.
         96_124_534,
         153_878_962,

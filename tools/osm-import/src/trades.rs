@@ -833,7 +833,7 @@ mod tests {
             Markets::new(&SHOPS, &net, |p| p).unwrap().missing
         };
         assert_eq!(missing(&osm), Vec::<String>::new(), "misspelt");
-        crate::shrink::apply(&mut osm, &CITY, &crate::plan::REGION.rect());
+        crate::shrink::apply(&mut osm, &CITY, &crate::plan::REGION.rect(), None);
         let lost = missing(&osm);
         let kept = |s: &String| CITY.streets.contains(&s.as_str());
         assert!(!lost.iter().any(kept), "{lost:?}");
