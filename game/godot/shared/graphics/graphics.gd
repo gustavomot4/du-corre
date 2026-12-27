@@ -109,6 +109,11 @@ const MIRROR_DEPTH_M := 1.8
 @export var sun_path: NodePath
 @export var car_path: NodePath
 
+## Screens beside the main one, and cars beside the player's, that get the same. Call
+## `apply` after filling them.
+var views: Array[Viewport] = []
+var cars: Array[Node3D] = []
+
 ## What is in force, one of LEVELS.
 var look: Dictionary = LEVELS["normal"]
 
@@ -150,10 +155,10 @@ func _process(delta: float) -> void:
 
 func apply() -> void:
 	look = chosen()
-	var view := get_viewport()
-	view.msaa_3d = look["msaa"]
-	view.scaling_3d_scale = look["pixels"]
-	view.mesh_lod_threshold = look["mesh_px"]
+	for view: Viewport in [get_viewport()] + views:
+		view.msaa_3d = look["msaa"]
+		view.scaling_3d_scale = look["pixels"]
+		view.mesh_lod_threshold = look["mesh_px"]
 	RenderingServer.directional_shadow_atlas_set_size(look["sun_px"], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(look["soft"])
 	RenderingServer.positional_soft_shadow_filter_set_quality(look["soft"])
@@ -163,7 +168,10 @@ func apply() -> void:
 	if air != null:
 		_light_air(air.environment)
 	_light_sun(get_node_or_null(sun_path) as DirectionalLight3D)
-	_polish(get_node_or_null(car_path) as Node3D)
+	_polish(get_node_or_null(car_path) as Node3D, look["mirror"])
+	# Several live mirrors would draw the street two dozen times in each frame.
+	for car in cars:
+		_polish(car, mini(look["mirror"], CarMirror.Pace.SLOW))
 	applied.emit(look)
 
 
@@ -186,7 +194,7 @@ func _light_sun(sun: DirectionalLight3D) -> void:
 		sun.directional_shadow_max_distance = look["sun_m"]
 
 
-func _polish(car: Node3D) -> void:
+func _polish(car: Node3D, pace: int) -> void:
 	if car == null:
 		return
 	var mirror := car.get_node_or_null("Mirror") as CarMirror
@@ -194,4 +202,4 @@ func _polish(car: Node3D) -> void:
 		mirror = CarMirror.new()
 		mirror.name = "Mirror"
 		car.add_child(mirror)
-	mirror.pace = look["mirror"]
+	mirror.pace = pace as CarMirror.Pace

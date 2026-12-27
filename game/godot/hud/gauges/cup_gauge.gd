@@ -21,6 +21,9 @@ const SWEEP := PI * 1.5
 const LAMP := CENTER + Vector2(-0.7071, -0.7071) * (RADIUS + 10.0)
 const BEAM := CENTER + Vector2(0.7071, -0.7071) * (RADIUS + 10.0)
 
+## On a quarter of the window: without the smallest words, and with the others bigger.
+var compact := false
+
 var _state: DriveState
 var _needle: ShaderMaterial
 var _gear: Control
@@ -113,7 +116,7 @@ func _paint_turbo(on: Control, at: Vector2) -> void:
 	var center := HORIZONTAL_ALIGNMENT_CENTER
 	var value := ("%.1f" % maxf(_state.boost_bar, 0.0)).replace(".", ",")
 	Vao.text(on, value, at + Vector2(0, 17), 54, Vao.INK, center)
-	Vao.text(on, "BAR", at + Vector2(0, 52), 33, Vao.MUTED, center)
+	Vao.text(on, "BAR", at + Vector2(0, 52), 38 if compact else 33, Vao.MUTED, center)
 
 
 func _paint_bottle(on: Control, at: Vector2) -> void:
@@ -125,7 +128,7 @@ func _paint_bottle(on: Control, at: Vector2) -> void:
 	var center := HORIZONTAL_ALIGNMENT_CENTER
 	var value := str(roundi(_state.nitro_left * 100.0))
 	Vao.text(on, value, at + Vector2(0, 17), 54, Vao.INK, center)
-	Vao.text(on, "NITRO", at + Vector2(0, 52), 33, Vao.MUTED, center)
+	Vao.text(on, "NITRO", at + Vector2(0, 52), 38 if compact else 33, Vao.MUTED, center)
 
 
 func _paint_ring(on: Control, at: Vector2, share: float, tone: Color) -> void:
@@ -146,7 +149,7 @@ func _paint_gear(on: Control) -> void:
 	var size := 124 if _state.automatic else 96
 	Vao.text(on, _state.gear, at, size, tone, center, 0.35 + 0.5 * flash, Vao.PRIMARY)
 	if not _state.automatic:
-		Vao.text(on, "MANUAL", GEAR_CENTER + Vector2(0, 56), 33, Vao.INK, center)
+		Vao.text(on, "MANUAL", GEAR_CENTER + Vector2(0, 56), 38 if compact else 33, Vao.INK, center)
 
 
 func _paint_ticks(on: Control) -> void:
@@ -173,7 +176,8 @@ func _paint_ticks(on: Control) -> void:
 			var tone := Vao.DANGER if rpm >= _state.redline - 400.0 else Vao.INK
 			var at := CENTER + ray * (FACE - 53.0) + Vector2(0, 15)
 			Vao.text(on, str(step / 4), at, 43, tone, center)
-	Vao.text(on, "RPM X1000", CENTER + Vector2(0, -54), 33, Vao.MUTED, center)
+	if not compact:
+		Vao.text(on, "RPM X1000", CENTER + Vector2(0, -54), 33, Vao.MUTED, center)
 
 
 func _paint_speed(on: Control) -> void:
@@ -181,8 +185,9 @@ func _paint_speed(on: Control) -> void:
 		return
 	var center := HORIZONTAL_ALIGNMENT_CENTER
 	var at := CENTER + Vector2(0, 143)
-	Vao.text(on, str(_state.kmh), at, 122, Color("f2f5fa"), center, 0.3, Vao.PRIMARY)
-	Vao.text(on, "KM/H", CENTER + Vector2(0, 178), 33, Vao.MUTED, center)
+	var size := 104 if compact and _state.kmh > 99 else 122
+	Vao.text(on, str(_state.kmh), at, size, Color("f2f5fa"), center, 0.3, Vao.PRIMARY)
+	Vao.text(on, "KM/H", CENTER + Vector2(0, 180), 42 if compact else 33, Vao.MUTED, center)
 
 
 func _paint_hub(on: Control) -> void:

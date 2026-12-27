@@ -21,6 +21,9 @@ const CHANGE := 0.04
 
 @export var car_path: NodePath
 @export var enabled := true
+## Who feels it, as in `DcCar.sit`: only that controller shakes, and none for the
+## keyboard. Empty shakes them all, for whoever plays alone.
+@export var seat := ""
 ## Overall strength, 0..1.
 @export_range(0.0, 1.0) var strength := 1.0
 
@@ -47,7 +50,7 @@ func _process(delta: float) -> void:
 	_weak = levels.x
 	_strong = levels.y
 	_since = 0.0
-	for device in Input.get_connected_joypads():
+	for device in _devices():
 		if levels == Vector2.ZERO:
 			Input.stop_joy_vibration(device)
 		else:
@@ -55,8 +58,18 @@ func _process(delta: float) -> void:
 
 
 func _exit_tree() -> void:
-	for device in Input.get_connected_joypads():
+	for device in _devices():
 		Input.stop_joy_vibration(device)
+
+
+func _devices() -> Array[int]:
+	var there := Input.get_connected_joypads()
+	if seat.is_empty():
+		return there
+	var own: Array[int] = []
+	if seat.begins_with("pad") and seat.trim_prefix("pad").to_int() in there:
+		own.append(seat.trim_prefix("pad").to_int())
+	return own
 
 
 func _active() -> bool:

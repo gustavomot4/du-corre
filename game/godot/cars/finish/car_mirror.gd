@@ -10,6 +10,10 @@ enum Pace { STILL, SLOW, LIVE }
 const CAR_LAYER := 1 << 1
 ## Who else may use the picture, on top of the layer it already is on.
 const SHINY_LAYER := 1 << 2
+## With several people at one computer each car has a layer of its own from here on, so
+## that a screen can leave one out; no mirror sees any of them.
+const FIRST_SEAT_LAYER := 1 << 8
+const SEAT_LAYERS := 0xFFF00
 const HEIGHT_M := 0.95
 const REACH_M := 130.0
 ## Cars this far around use it too, m.
@@ -34,8 +38,8 @@ func _ready() -> void:
 	blend_distance = 4.0
 	max_distance = REACH_M
 	mesh_lod_threshold = 6.0
-	cull_mask = 0xFFFFF & ~CAR_LAYER
-	reflection_mask = CAR_LAYER | SHINY_LAYER
+	cull_mask = 0xFFFFF & ~(CAR_LAYER | SEAT_LAYERS)
+	reflection_mask = CAR_LAYER | SHINY_LAYER | SEAT_LAYERS
 	# The streets have their own light: this is only for what shines.
 	ambient_mode = AMBIENT_DISABLED
 	_claim(get_parent())

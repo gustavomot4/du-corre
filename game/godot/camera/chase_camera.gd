@@ -30,6 +30,8 @@ const NITRO_SETTLE := 2.4
 const NITRO_SHAKE_M := 0.02
 ## The gas flowing this much means the button was just pressed.
 const NITRO_OPEN := 0.1
+const HALF_CAR_M := 2.4
+const OUT_SLACK_M := 0.35
 
 @export var target_path: NodePath
 ## Distance and height of each chase view, in the order dc_camera cycles
@@ -86,6 +88,20 @@ const NITRO_OPEN := 0.1
 ## How much lower the camera flies, m.
 @export var nitro_drop_m := 0.16
 
+@export_group("Several people")
+## Who looks through it, as in `DcCar.sit`; empty for whoever plays alone.
+@export var seat := ""
+## On a screen of its own the camera copies the view of the bonnet instead of handing
+## over to it, and leaves out the driver's seat, which hides the body for everybody.
+@export var own_screen := false
+## Another car counts as between the camera and its own up to this far to the side, and
+## from this far short of its own, centre to centre, m.
+@export var in_the_way_m := Vector2(1.9, 2.2)
+
+## Cars that may stand between the camera and its own: the layer each one is alone on. This
+## camera leaves out whoever is in the way, and the other screens go on seeing them.
+var others: Dictionary[Node3D, int] = {}
+
 var _car: Node3D
 var _hood: Camera3D
 var _cockpit: Camera3D
@@ -131,7 +147,7 @@ func _ready() -> void:
 		_hood_rest = _hood.transform
 		_mounted.append(_hood)
 	var cabin := _car.get_node_or_null("Cabin")
-	if cabin != null and bool(cabin.call("prepare")):
+	if cabin != null and not own_screen and bool(cabin.call("prepare")):
 		_cockpit = cabin.get("eye")
 		_mounted.append(_cockpit)
 	for mount in _mounted:
@@ -159,7 +175,7 @@ func current_view() -> int:
 func set_view(index: int) -> void:
 	_view = posmod(index, view_count())
 	var mount := _mount()
-	if mount != null:
+	if mount != null and not own_screen:
 		mount.make_current()
 	else:
 		make_current()
@@ -179,6 +195,8 @@ func _mount() -> Camera3D:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if seat.begins_with("pad"):
+		return
 	var button := event as InputEventMouseButton
 	if button != null and button.button_index == MOUSE_BUTTON_RIGHT:
 		_mouse_look = button.pressed
@@ -199,7 +217,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if _pressed("dc_camera"):
+	if _pressed(_of_seat("dc_camera")):
 		set_view(_view + 1)
 	_update_look(delta)
 
@@ -214,6 +232,9 @@ func _process(delta: float) -> void:
 			_mounted[own].fov = _mounted_fov[own] + nitro_mounted_fov_deg * _pull
 		if is_hood_view():
 			_pose_hood(shake)
+			if own_screen:
+				global_transform = car_transform * _hood.transform
+				fov = _hood.fov
 			return
 		if is_cockpit_view():
 			_cockpit.call("pose", _car, Vector2(_look_yaw, _look_pitch), shake, delta)
@@ -224,21 +245,23 @@ func _process(delta: float) -> void:
 	_place(car_transform, 1.0 - exp(-vertical_rate * delta), shake)
 	fov = base_fov + minf(absf(kmh) * fov_per_kmh, max_extra_fov) + _fov_kick
 	fov += nitro_fov_deg * _pull
+	_leave_out(car_transform.origin)
 
 
 func _update_look(delta: float) -> void:
-	var back := _held("dc_look_back")
+	var back := _held(_of_seat("dc_look_back"))
 	if back != _looking_back:
 		_looking_back = back
 		# Looking back from the car borrows the chase camera.
 		var mount := _mount()
-		if mount != null:
+		if mount != null and not own_screen:
 			if back:
 				make_current()
 			else:
 				mount.make_current()
 	var stick := Vector2(
-		_axis("dc_look_left", "dc_look_right"), _axis("dc_look_up", "dc_look_down")
+		_axis(_of_seat("dc_look_left"), _of_seat("dc_look_right")),
+		_axis(_of_seat("dc_look_up"), _of_seat("dc_look_down"))
 	)
 	if stick.length() > 0.05:
 		var pitch_limit := look_pitch_max_deg if stick.y > 0.0 else -look_pitch_min_deg
@@ -373,6 +396,24 @@ func _place(car_transform: Transform3D, y_weight: float, shake: Vector3) -> void
 	global_position += global_basis.x * shake.x + global_basis.y * shake.y
 
 
+# Stops drawing the cars that sit between the lens and this one.
+func _leave_out(own: Vector3) -> void:
+	var sight := Vector2(own.x - global_position.x, own.z - global_position.z)
+	var reach := sight.length()
+	for other in others:
+		var gap := other.global_position - global_position
+		var along := Vector2(gap.x, gap.z).dot(sight / maxf(reach, 0.01))
+		var aside := absf(Vector2(gap.x, gap.z).cross(sight / maxf(reach, 0.01)))
+		# Whoever is out comes back a little later than they left, so as not to flicker.
+		var out := cull_mask & others[other] == 0
+		var slack := OUT_SLACK_M if out else 0.0
+		var hides := aside < in_the_way_m.x + slack and along < reach - in_the_way_m.y + slack
+		if hides and along > -HALF_CAR_M - slack:
+			cull_mask &= ~others[other]
+		else:
+			cull_mask |= others[other]
+
+
 # Heading of the car's forward (-Z) around +Y, in radians.
 func _heading(car_transform: Transform3D) -> float:
 	var forward := -car_transform.basis.z
@@ -389,6 +430,11 @@ func _spring_step(current: float, vel: float, target: float, omega: float, dt: f
 	var err := current - target
 	var temp := (vel + omega * err) * dt
 	return Vector2(target + (err + temp) * decay, (vel - omega * temp) * decay)
+
+
+# Each seat has its own copy of every action: `dc_camera@pad1`.
+func _of_seat(action: String) -> String:
+	return action if seat.is_empty() else "%s@%s" % [action, seat]
 
 
 func _pressed(action: String) -> bool:
