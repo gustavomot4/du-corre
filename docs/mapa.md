@@ -168,7 +168,7 @@ Plano aceito pelo dono em 27/12/2026 (D-127). Cada etapa termina com fotos, test
 
 | Etapa | O que entra |
 |---|---|
-| 1. A rua da Paulista | Gradil preto dos dois lados da ciclovia, que quebra na batida. Linha amarela tracejada e travessia de bicicleta pintada. Coluna preta com farol no canteiro. Poste de aço de 7,5 m com luz mais forte. Faixa de ônibus à direita e ônibus laranja e branco. Calçada de 10 m, com 22 m no Trianon e 6 m entre a Bela Cintra e a Consolação |
+| 1. A rua da Paulista | **Pronta em 27/12/2026 (D-138).** As medidas estão [abaixo](#a-rua-da-paulista-medida) |
 | 2. Os prédios da Paulista | A torre nova do museu, preta, de alumínio perfurado. O shopping no tamanho certo. Uns dez prédios marcantes. A Professor Otávio Mendes sem carros |
 | 3. A Augusta | No lado do Centro, sobrado, toldo, palmeira, grafite e neon. No lado dos Jardins, galeria e vitrine no lugar da balada |
 | 4. O Ibirapuera | Lago, marquise, obelisco e as avenidas em volta |
@@ -183,11 +183,28 @@ Plano aceito pelo dono em 27/12/2026 (D-127). Cada etapa termina com fotos, test
 - A torre do museu sai de concreto cinza, com mural colorido. A altura dela no OpenStreetMap é `70;3.006`, e o gerador não lê esse formato.
 - O Shopping Cidade São Paulo (way 186629596) não tem altura no mapa e sai como sobrado de dois andares. Vale procurar outros prédios grandes sem altura.
 - `NIGHT_STREETS` cobre a Augusta inteira, então o lado dos Jardins também tem balada e mesa de bar.
-- O OpenStreetMap marca a faixa de ônibus da Paulista (`lanes:bus`), e o gerador não usa.
 
 **Custo:** o mapa vai de 13 para uns 16 km², com uns 170 MB a mais em disco, pela média de 65 MB por km². As três primeiras etapas têm teto de 1,5 ms por quadro no nível alto. São estimativas, a medir no computador do dono (D-041).
 
 **Fontes consultadas em 27/12:** Boletim Técnico 48 da CET (larguras, de antes da ciclovia), páginas da Prefeitura de São Paulo (postes, luz e calçada), Dezeen (torre do museu), Gestão Urbana (rua ao lado do museu) e fotos da Wikimedia Commons, só para olhar. Nada copiado. Ruas e prédios vêm do OpenStreetMap (ODbL).
+
+### A rua da Paulista, medida
+
+Cada peça foi conferida em fotos de 2015 a 2025 da Wikimedia Commons, só para olhar, e nas medidas publicadas. Tudo fica em [avenue.rs](../tools/osm-import/src/avenue.rs) e [avenue_meshes.gd](../game/godot/world/avenue_meshes.gd).
+
+| Peça | Como é de verdade | No jogo |
+|---|---|---|
+| Pistas | Duas, de quatro faixas cada (OpenStreetMap). 27,6 m de guia a guia (CET, BT 48) | Duas de 11,8 m. Antes eram 13,4 m |
+| Canteiro | 4 m, todo de ciclovia, 18 cm acima da pista (Prefeitura, 30/06/2015) | 4 m, com 15 cm de altura, a de todas as guias do jogo |
+| Pintura da ciclovia | Branco nas bordas, amarelo tracejado no meio, bicicleta e seta, losango zebrado em volta dos mastros | Igual |
+| Gradil | Preto, só perto das travessias e dos mastros. **O plano dizia contínuo, e as fotos mostram que não é** | Trechos de até 14 m na travessia e de 10 m no mastro. Cai na batida acima de 25 km/h |
+| Mastros | Uns 52, no meio da ciclovia, com oito luminárias no alto e duas baixas | 47, de 15,6 m. A altura é estimada nas fotos |
+| Colunas pretas | Semáforo e nome da próxima rua, na vertical | Iguais, de 7,6 m, na guia e no canteiro. A altura é estimada |
+| Postes da calçada | Aço, 7,5 m, LED (Prefeitura, 23/01/2024) | Iguais |
+| Faixa de ônibus | À direita, linha grossa, tracejada perto da esquina. Vale das 6h às 22h | Igual. Nesse horário só ônibus andam nela, e carro só entra para desviar de batida |
+| Calçada | 10 m de concreto escuro | 10 m |
+
+**Onde o jogo ainda se afasta do real:** há cinco mastros a menos, porque nenhum fica a menos de 7 m de uma travessia. O ônibus é um só, de 12 m, sem o articulado. A CET dá 22 m de calçada no Trianon e 6 m entre a Bela Cintra e a Consolação. A foto aérea mostra uns 10 m no Trianon, então ficou 10 m em tudo. A faixa de ônibus não rende multa.
 
 ## Nomes
 

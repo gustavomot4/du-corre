@@ -23,6 +23,14 @@
 
 ## Última sessão
 
+- **Claude · A rua da Paulista com as medidas reais, 27/12.** Etapa 1 do [plano](../docs/mapa.md#paulista-e-augusta-mais-perto-do-real) (D-138). Feito na nuvem e publicado na `main`.
+  - **Para ver:** recompile a ponte (`cargo build -p dc-bridge`) e **gere o mapa de novo** (`tools/osm-import`). O jogo novo abre o mapa antigo, mas um jogo antigo não abre o mapa novo.
+  - **O que mudou:** pistas de 11,8 m, ciclovia de 4 m com as pinturas, gradil que cai, mastros, colunas com semáforo e nome da rua, faixa de ônibus e luz. A tabela do que é real e do que é aproximado está em [mapa.md](../docs/mapa.md#a-rua-da-paulista-medida).
+  - **Trânsito:** o corredor da D-131 foi refeito para as faixas mais estreitas. Quem dirige no `weave.rs` agora enxerga ônibus de mais longe, porque a faixa vazia convida a entrar atrás de um parado.
+  - **Defeito antigo consertado:** ao fechar o jogo logo depois de uma batida, a thread que amassa a lataria ainda rodava e derrubava o programa. A ponte espera por ela.
+  - **Referências (D-042):** código próprio. OpenStreetMap (ODbL) para as faixas, Prefeitura e CET para as medidas, Wikimedia Commons só para olhar.
+  - **Limites:** a nuvem não tem placa de vídeo, então o custo por quadro não foi medido. O teto é 1,5 ms no nível alto. O `police.gd` falha às vezes com "no patrol met" (umas 2 em 60 vezes), também antes desta mudança.
+  - **Próximo passo:** etapa 2, os prédios da Paulista, com os históricos em fidelidade máxima.
 - **Claude · Copan refeito, 27/12.** Primeiro dos prédios históricos do Centro (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho. A ponte e as malhas dos carros não mudam.
   - **O que mudou:** brises, vidro com cortinas, fundos com as três escadas em caracol, torre dos elevadores, base com terraço e lojas e cobertura. As medidas e o que ficou de fora estão em [mapa.md](../docs/mapa.md#prédios-históricos-do-centro).
   - **Como funciona:** até 50 m os brises são geometria. Dali a 88 m a parede avança até a ponta deles e o shader desenha o resto, para a linha fina não piscar. Os números de [copan.rs](../tools/osm-import/src/landmarks/copan.rs) e [copan_sizes.gdshaderinc](../game/godot/world/copan_sizes.gdshaderinc) mudam juntos.
