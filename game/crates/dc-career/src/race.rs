@@ -10,7 +10,7 @@ use crate::dispatch::Course;
 const SHEET: &str = include_str!("../../../data/career/rivals.toml");
 
 /// From "ready" to "go", s.
-const COUNTDOWN_S: f32 = 3.0;
+pub(crate) const COUNTDOWN_S: f32 = 3.0;
 /// The finish counts from this far before the end of the way, m.
 const LINE_M: f32 = 6.0;
 /// Further from the way than this, m, is another street.

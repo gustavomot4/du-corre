@@ -6,6 +6,7 @@
 
 mod career;
 mod chance;
+mod circuit_race;
 mod delivery;
 mod dispatch;
 mod law;
@@ -14,6 +15,7 @@ mod race;
 mod track_day;
 
 pub use career::{Career, CareerError, Period, Purchase, Repair, Weather};
+pub use circuit_race::{CircuitEvent, CircuitRace, Spot, Standing};
 pub use delivery::{
     CarState, Cargo, CargoKind, DeliveryEvent, DeliveryOffer, DeliveryRun, Receipt, Trip,
 };
