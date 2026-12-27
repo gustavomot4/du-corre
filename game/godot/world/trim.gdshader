@@ -345,6 +345,21 @@ void fragment() {
 		float seam = lines(m.x, detail == 0 ? 0.5 : 1.4, 0.02, pixel);
 		tone = skin * (0.82 + 0.25 * stain) * (1.0 - 0.3 * seam);
 		shine = 0.45;
+	} else if (part == ASHLAR && seed == THEATRE) {
+		float sunk;
+		tone = theatre_skin(detail, m, at, up, stain, pixel, shine, sunk) * mix(1.0, skin.r, detail == FINISH_BRONZE || detail >= FINISH_CUT ? 0.0 : 0.5);
+		tone *= up < -0.5 ? 0.6 : 1.0;
+		if (detail == FINISH_FIGURE || detail == FINISH_BRONZE) {
+			// Smooth, and with no metres to lay a grain on.
+			relief = Relief(vec2(0.0), 0.0);
+		}
+		relief.height -= sunk;
+		glow = tone * theatre_lamps(detail, m.y, up) * night;
+	} else if (part == TRACERY && detail >= LACE_SALON) {
+		vec4 solid;
+		tone = theatre_lace(detail, m, pixel, night, solid, glow);
+		glow += tone * solid.a * theatre_lamps(0, 11.0, 0.0) * night;
+		shine = mix(0.25, 0.8, solid.a);
 	} else if (part == ASHLAR) {
 		float joint;
 		tone = church_stone(m, m.y, stain, pixel, joint) * mix(1.0, skin.r, 0.6);

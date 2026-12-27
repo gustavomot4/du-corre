@@ -31,6 +31,12 @@
   - **Testes:** `gdformat`, `gdlint`, `clippy` e os vinte e quatro do Godot em Linux. `camera.gd`, `garage.gd`, `traffic.gd` e `city.gd` conferem as peças novas.
   - **Limites:** fotos e tempos com placa de vídeo simulada. Falta o dono dizer se o borrão está no ponto e medir na RX 6600.
   - **Próximo passo:** cor e gotas no chão, luz da tarde, sombra macia do sol, e o reflexo da rua como opção em AJUSTES, desligado.
+- **Claude · Theatro Municipal refeito, 27/12.** Terceiro dos prédios históricos do Centro (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
+  - **O que mudou:** o prédio inteiro, da escadaria aos bronzes do telhado, com luz e vitrais à noite. Medidas e o que ficou de fora estão em [mapa.md](../docs/mapa.md#prédios-históricos-do-centro).
+  - **Onde está:** [theatre.rs](../tools/osm-import/src/landmarks/theatre.rs). As peças de parede, janela e moldura que a Sé já usava foram para [walls.rs](../tools/osm-import/src/landmarks/walls.rs).
+  - **Limites:** o bloco dele tem 138 mil dos 150 mil triângulos, e a versão de longe está a 410 do teto.
+  - **Próximo passo:** o quarteirão dele, depois a Praça da Sé inteira com o Marco Zero.
+  - **Referências (D-042):** o catálogo não tem fachada clássica. Código próprio, sobre o `Model` de `landmarks.rs`. Fotos só consultadas, nada copiado.
 - **Claude · Catedral da Sé refeita, 27/12.** Segundo dos prédios históricos do Centro (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
   - **O que mudou:** torres, portal, rosácea, arcobotantes, cruzeiro, fundo e cúpula, com luz dourada à noite. A escadaria virou rampa para o carro. Medidas e o que ficou de fora estão em [mapa.md](../docs/mapa.md#prédios-históricos-do-centro).
   - **Limites:** a versão de longe está a 128 triângulos do teto do `verify`. Quem puser algo perto da praça precisa conferir. O verificador segue com os quatro avisos de antes.

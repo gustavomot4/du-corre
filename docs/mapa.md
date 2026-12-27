@@ -175,7 +175,23 @@ Cada prédio é refeito a partir de medidas e de fotos só consultadas (D-137). 
 
 **Simplificado ou estimado:** as estátuas são todas iguais, o relevo sobre as portas virou uma cruz e os vitrais são manchas de cor, não cenas. Ficaram de fora os ornamentos miúdos dos beirais, o interior, a cripta e as palmeiras da praça. As alturas dos andares da frente têm erro de até um metro.
 
-**Peso:** o bloco dela tem 131 mil triângulos, o mais pesado do mapa agora. De longe, o bloco inteiro usa 5.872 (o limite é 6 mil).
+**Peso:** o bloco dela tem 131 mil triângulos. De longe, o bloco inteiro usa 5.872 (o limite é 6 mil).
+
+**Theatro Municipal, pronto em 27/12/2026.** Código em [theatre.rs](../tools/osm-import/src/landmarks/theatre.rs), sobre as peças de [walls.rs](../tools/osm-import/src/landmarks/walls.rs).
+
+| Parte | No jogo | De onde vem |
+|---|---|---|
+| Planta | Frente, varandas das carruagens, lados, sala redonda e caixa do palco | As partes do OpenStreetMap |
+| Alturas | Varanda a 9,4 m, beiral a 20,4 m, anel da sala a 27,2 m e palco a 38 m | Proporções medidas em fotos, com a largura do mapa como régua |
+| Frente | Pórtico com gigantes de pedra, sacada, cinco janelas de vitral, colunas de granito vermelho e os letreiros THEATRO MVNICIPAL, MVSICA e DRAMA | Fotos |
+| Telhado | Grupos de bronze com a tocha e a lira, atlantes sentados, claraboia e anel da sala | Fotos |
+| Lados | Galeria de cinco arcos com escada até a rua, três filas de janelas e urnas no beiral | Fotos |
+| Escadaria | Desce até a calçada de verdade, que cai dois metros de um lado para o outro | OpenStreetMap e o relevo |
+| Noite | Fachada iluminada de baixo para cima, vitrais e candelabros acesos | Fotos |
+
+**Simplificado ou estimado:** as estátuas têm a pose certa e pouco rosto. As guirlandas são um relevo repetido, e os vitrais são desenho de cor, não as cenas. O interior ficou de fora. Os fundos têm menos detalhe que a frente.
+
+**Peso:** o bloco dele tem 138 mil triângulos, o mais pesado do mapa agora (o limite é 150 mil). De longe, usa menos de 5.600 (o limite é 6 mil).
 
 ## Paulista e Augusta mais perto do real
 

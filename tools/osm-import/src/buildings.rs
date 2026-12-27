@@ -987,7 +987,14 @@ impl Buildings {
                 }
             }
         }
-        landmarks::dress(landmark, b, &sides, net, (&self.shops, near), block);
+        landmarks::dress(
+            landmark,
+            b,
+            &sides,
+            (net, terrain),
+            (&self.shops, near),
+            block,
+        );
         if near
             && matches!(
                 landmark,

@@ -8,6 +8,8 @@
 mod cathedral;
 mod centre;
 mod copan;
+mod theatre;
+mod walls;
 
 use dc_world::{Shops, Surface};
 
@@ -189,7 +191,7 @@ impl Landmark {
 
     /// Whether the outline of the map stands as walls.
     pub fn is_walled(self) -> bool {
-        !matches!(self, Self::Pyramid | Self::Cathedral) && !self.is_kiosk()
+        !matches!(self, Self::Pyramid | Self::Cathedral | Self::Opera) && !self.is_kiosk()
     }
 
     /// Small, and on the sidewalk.
@@ -501,6 +503,8 @@ struct Model<'a> {
     shops: &'a Shops,
     /// Close to the camera; otherwise only what shapes the skyline.
     near: bool,
+    /// What the pieces of `walls.rs` are made of: a `detail` of `Trim::Ashlar`.
+    finish: u8,
     block: &'a mut BlockBuilder,
 }
 
@@ -1517,7 +1521,7 @@ pub fn dress(
     landmark: Landmark,
     body: &Body,
     sides: &[Side],
-    net: &Network,
+    (net, terrain): (&Network, &Terrain),
     (shops, near): (&Shops, bool),
     block: &mut BlockBuilder,
 ) {
@@ -1526,6 +1530,7 @@ pub fn dress(
         landmark,
         shops,
         near,
+        finish: 0,
         block,
     };
     match landmark {
@@ -1542,7 +1547,7 @@ pub fn dress(
         Landmark::MetroStairs => m.metro_stairs(),
         Landmark::MetroTotem => m.metro_totem(),
         Landmark::Cathedral => m.cathedral(),
-        Landmark::Opera => m.opera(),
+        Landmark::Opera => m.theatre(terrain),
         Landmark::WhiteTower => m.white_tower(),
         Landmark::PinkTower => m.pink_tower(body.top - body.street),
         Landmark::Station => m.station(body.top - body.street),
@@ -1562,7 +1567,7 @@ pub fn dress(
         l if l.is_mansion() => &[(-0.45, 0.0, 0.45), (-0.75, -0.45, 0.2)],
         Landmark::Church => &[(-0.5, 0.0, 0.4)],
         Landmark::PinkTower => &[(-0.6, 0.2, 0.5)],
-        Landmark::Opera | Landmark::Station => &[(-0.5, 0.0, 0.6), (-0.95, -0.5, 0.25)],
+        Landmark::Station => &[(-0.5, 0.0, 0.6), (-0.95, -0.5, 0.25)],
         Landmark::WhiteTower | Landmark::FinnedTower => &[(-0.8, 0.3, 0.3)],
         _ => &[],
     };

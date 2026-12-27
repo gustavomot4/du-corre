@@ -1,9 +1,11 @@
-// The stone, the windows and the light of the Catedral da Sé, for trim.gdshader. The
-// numbers are those of `Lace` in tools/osm-import/src/landmarks/cathedral.rs. After
+// The stone, the windows and the light of the old buildings built whole, the Catedral
+// da Sé and the Theatro Municipal, for trim.gdshader. The numbers are those of `Lace`
+// in tools/osm-import/src/landmarks/walls.rs and of the finishes in theatre.rs. After
 // building_style.gdshaderinc.
 
 /// Seed of the cathedral: its number in `Landmark`.
 const int CATHEDRAL = 16;
+const int THEATRE = 17;
 
 const int LACE_PAIR = 0;
 const int LACE_FOUR = 1;
@@ -15,6 +17,23 @@ const int LACE_DOORS = 6;
 const int LACE_LANCET = 7;
 const int LACE_PARAPET = 8;
 const int LACE_ARCADE = 9;
+const int LACE_SALON = 10;
+const int LACE_GATE = 11;
+const int LACE_PORCH = 12;
+const int LACE_SASH = 13;
+const int LACE_EYE = 14;
+const int LACE_CREST = 15;
+
+/// What `Trim::Ashlar` is made of, above the shades of plain stone.
+const int FINISH_RENDER = 4;
+const int FINISH_RUSTIC = 5;
+const int FINISH_GRANITE = 6;
+const int FINISH_BRONZE = 7;
+const int FINISH_CARVED = 8;
+const int FINISH_CUT = 9;
+const int FINISH_SKYLIGHT = 10;
+const int FINISH_LEAD = 11;
+const int FINISH_FIGURE = 12;
 
 /// Where the towers become eight-sided and the lamps of the terraces stand, m.
 const float CHURCH_LEDGE_M = 31.9;
@@ -157,4 +176,186 @@ vec3 church_lamps(float height, float up) {
 	float terrace = height > CHURCH_LEDGE_M ? 0.95 * exp(-(height - CHURCH_LEDGE_M) / 21.0) : 0.0;
 	float walk = height > CHURCH_WALK_M ? 0.25 * exp(-(height - CHURCH_WALK_M) / 12.0) : 0.0;
 	return vec3(1.0, 0.60, 0.24) * 1.15 * (ground + terrace + walk + 0.10) * clamp(0.85 - up * 1.3, 0.04, 1.4);
+}
+
+// The sandstone, the render and the metals of the theatre. `lean` is the relief of a
+// joint or of an ornament.
+vec3 theatre_skin(int finish, vec2 m, vec3 at, float up, float stain, float pixel, out float shine, out float sunk) {
+	shine = 0.86;
+	sunk = 0.0;
+	float near = 1.0 - smoothstep(0.04, 0.22, pixel);
+	vec3 sand = mix(vec3(0.330, 0.238, 0.150), vec3(0.400, 0.300, 0.195), noise(m * vec2(0.35, 1.9)));
+	if (finish == FINISH_RENDER) {
+		vec3 cream = vec3(0.555, 0.455, 0.305) * (0.94 + 0.10 * noise(m * 0.8));
+		return cream * mix(stain, 1.0, 0.35);
+	}
+	if (finish == FINISH_RUSTIC || finish <= 3) {
+		// Courses with a groove between: deep ones on the ground floor.
+		bool deep = finish == FINISH_RUSTIC;
+		vec2 size = deep ? vec2(1.35, 0.58) : vec2(1.1, 0.46);
+		vec2 q = m / size;
+		q.x += 0.5 * mod(floor(q.y), 2.0);
+		vec2 edge = (0.5 - abs(fract(q) - 0.5)) * size;
+		float joint = within(edge.y, deep ? 0.045 : 0.008, pixel) * clamp((deep ? 0.12 : 0.03) / pixel, 0.0, 1.0);
+		joint = max(joint, within(edge.x, deep ? 0.012 : 0.008, pixel) * near);
+		sunk = joint * (deep ? 0.05 : 0.012);
+		// Render above the balcony, where the courses are only drawn.
+		vec3 base = deep && m.y > 9.0 ? vec3(0.500, 0.420, 0.295) : sand;
+		base *= 1.0 + 0.16 * near * (hash(floor(q)) - 0.5);
+		const float DARK[4] = {1.0, 0.80, 0.62, 0.42};
+		return base * mix(stain, 1.0, 0.25) * (1.0 - (deep ? 0.52 : 0.35) * joint) * (finish <= 3 ? DARK[finish] : 1.0);
+	}
+	if (finish == FINISH_GRANITE) {
+		shine = 0.30;
+		float speck = mix(0.5, hash(floor(m * 90.0)), 1.0 - smoothstep(0.004, 0.02, pixel));
+		return vec3(0.185, 0.106, 0.078) * (0.72 + 0.56 * speck) * (0.85 + 0.3 * noise(m * vec2(1.3, 0.7)));
+	}
+	if (finish == FINISH_BRONZE) {
+		shine = 0.46;
+		return mix(vec3(0.040, 0.042, 0.036), vec3(0.085, 0.125, 0.100), smoothstep(0.35, 0.9, noise(at.xz * 4.0 + at.y * 1.7)) * 0.7);
+	}
+	if (finish == FINISH_CARVED) {
+		// Leaves and scrolls: no one reads them, but they catch the light.
+		vec2 q = m * 3.4;
+		float leaf = noise(q + noise(q * 1.7) * 1.6);
+		float vein = abs(leaf - 0.5) * 2.0;
+		sunk = (1.0 - vein) * 0.05 * near;
+		return sand * 1.05 * mix(0.80, 0.55 + 0.62 * vein, near) * mix(stain, 1.0, 0.4);
+	}
+	if (finish == FINISH_FIGURE) {
+		return sand * (0.86 + 0.24 * noise(at.xz * 2.3 + at.y * 1.9)) * mix(stain, 1.0, 0.3);
+	}
+	if (finish == FINISH_CUT) {
+		return vec3(0.085, 0.058, 0.036);
+	}
+	if (finish == FINISH_SKYLIGHT) {
+		shine = 0.25;
+		return mix(vec3(0.215, 0.275, 0.235), vec3(0.10, 0.12, 0.11), max(lines(m.x, 0.8, 0.05, pixel), lines(m.y, 0.75, 0.04, pixel)));
+	}
+	shine = 0.55;
+	float rib = lines(m.x, 1.0, 0.06, pixel);
+	return vec3(0.120, 0.118, 0.110) * (0.8 + 0.35 * noise(vec2(m.x * 0.9, m.y * 0.4))) * (1.0 + 0.55 * rib) * (0.85 + 0.2 * stain);
+}
+
+// The golden lamps at the foot of every storey, and the light that comes through the
+// glass round the hall.
+vec3 theatre_lamps(int finish, float height, float up) {
+	const vec4 STOREYS = vec4(1.0, 9.4, 20.4, 28.0);
+	float lit = 0.10;
+	for (int k = 0; k < 4; k++) {
+		float over = height - STOREYS[k];
+		lit += over > 0.0 ? (k == 1 ? 1.0 : 0.75) * exp(-over / 4.5) : 0.0;
+	}
+	if (finish == FINISH_SKYLIGHT) {
+		return vec3(1.0, 0.93, 0.62) * 3.0;
+	}
+	return vec3(1.0, 0.66, 0.31) * lit * clamp(0.9 - up * 1.2, 0.05, 1.7);
+}
+
+// Windows, gates and shields of the theatre. `q` as `Lace` tells. The frame comes
+// back in `solid`, with 1 for stone in `a`.
+vec3 theatre_lace(int what, vec2 q, float soft, float night, out vec4 solid, out vec3 glow) {
+	float open = 0.0;
+	vec3 frame = vec3(0.095, 0.042, 0.022);
+	vec3 glass = vec3(0.060, 0.050, 0.040);
+	vec3 light = vec3(1.0, 0.56, 0.18);
+	float strong = 0.9;
+	solid.a = 0.0;
+	float seen = 1.0 - smoothstep(0.02, 0.10, soft);
+	if (what == LACE_SALON) {
+		// A fan over a transom, then three leaves whose heads curve.
+		float r = length(q);
+		if (q.y > 0.03) {
+			float bar = min(min(abs(r - 0.93), abs(r - 0.60)), abs(r - 0.24)) - 0.030;
+			float spoke = abs(fract(atan(q.y, q.x) / 0.5236 + 0.5) - 0.5) * 0.5236 * r - 0.014;
+			open = min(bar, r > 0.60 ? spoke : 1.0);
+			// Coloured flowers between the bars.
+			float petal = noise(vec2(atan(q.y, q.x) * 9.0, r * 13.0));
+			glass = mix(glass, vec3(0.155, 0.062, 0.030), smoothstep(0.35, 0.65, petal) * seen);
+			light = mix(light, vec3(0.75, 0.22, 0.08), smoothstep(0.35, 0.65, petal));
+			strong = 0.55;
+		} else {
+			float curve = 0.10 * cos(q.x * 4.2);
+			float bar = min(abs(abs(q.x) - 0.96), abs(abs(q.x) - 0.52)) - 0.034;
+			bar = min(bar, min(abs(q.x) - 0.018, abs(q.y + 0.02) - 0.055));
+			bar = min(bar, abs(q.y + 0.78 - curve) - 0.045);
+			open = bar;
+			if (q.y > -0.78 + curve) {
+				float petal = noise(q * vec2(7.0, 11.0));
+				glass = mix(glass, vec3(0.145, 0.070, 0.035), smoothstep(0.4, 0.65, petal) * seen);
+				light = mix(light, vec3(0.85, 0.30, 0.10), smoothstep(0.4, 0.65, petal));
+				strong = 0.55;
+			} else {
+				float lead = max(lines(q.x, 0.13, 0.006, soft), lines(q.y, 0.22, 0.006, soft));
+				glass *= 1.0 - 0.6 * lead;
+				light *= 1.0 - 0.6 * lead;
+			}
+		}
+	} else if (what == LACE_GATE) {
+		// Iron: a rim, uprights, two ovals with scrolls and a plate below.
+		frame = vec3(0.022, 0.024, 0.024);
+		float r = length(q);
+		float edge = q.y > 0.0 ? abs(r - 0.95) : abs(abs(q.x) - 0.95);
+		float bar = min(edge - 0.05, abs(q.y) - 0.045);
+		bar = min(bar, abs(q.x) - (q.y < 0.0 ? 0.035 : 0.012));
+		vec2 leaf = vec2(abs(q.x) - 0.48, q.y + 1.45);
+		bar = min(bar, abs(length(leaf * vec2(1.0, 0.62)) - 0.24) - 0.022);
+		bar = min(bar, abs(length(leaf * vec2(1.0, 0.62)) - 0.10) - 0.018);
+		if (q.y < 0.0) {
+			bar = min(bar, abs(abs(leaf.x) - 0.24) - 0.012);
+			bar = min(bar, abs(leaf.x) - 0.012);
+			bar = q.y < -2.75 ? 0.0 - 0.1 : bar;
+		} else {
+			vec2 curl = vec2(abs(q.x) - 0.36, q.y - 0.36);
+			bar = min(bar, abs(length(curl) - 0.20) - 0.022);
+		}
+		open = bar;
+		glass = vec3(0.035, 0.026, 0.018);
+		strong = 0.7;
+	} else if (what == LACE_PORCH) {
+		// Leaded glass in the arch; below it one looks into the dark.
+		frame = vec3(0.050, 0.044, 0.040);
+		float r = length(q);
+		if (q.y > -0.55) {
+			float bar = min(abs(q.y + 0.50 - 0.16 * (1.0 - q.x * q.x)) - 0.05, (q.y > 0.0 ? abs(r - 0.96) : abs(abs(q.x) - 0.96)) - 0.04);
+			bar = min(bar, abs(length(q - vec2(0.0, 0.1)) - 0.55) - 0.025);
+			bar = min(bar, abs(fract(q.x * 3.0 + 0.5) - 0.5) / 3.0 - 0.010);
+			open = bar;
+			glass = mix(vec3(0.070, 0.055, 0.040), vec3(0.055, 0.085, 0.080), step(0.5, noise(q * 5.0)));
+			strong = 0.5;
+		} else {
+			open = 1.0;
+			glass = vec3(0.022, 0.017, 0.012);
+			strong = 0.16 + 0.16 * smoothstep(-0.5, -3.5, q.y);
+		}
+	} else if (what == LACE_SASH) {
+		frame = vec3(0.115, 0.060, 0.034);
+		float bar = min(abs(abs(q.x) - 0.95), abs(q.x)) - 0.045;
+		bar = min(bar, min(abs(q.y + 0.04), abs(q.y + 1.15)) - 0.05);
+		bar = min(bar, q.y < -1.15 ? abs(fract((q.y + 1.15) / 1.05) - 0.5) * 1.05 - 0.5 + 0.025 : 1.0);
+		open = bar;
+		glass = vec3(0.026, 0.028, 0.030);
+		light = vec3(1.0, 0.72, 0.38);
+		strong = 0.28;
+	} else if (what == LACE_EYE) {
+		open = min(min(abs(q.x), abs(q.y)) - 0.03, abs(length(q) - 0.95) - 0.05);
+		glass = vec3(0.035, 0.036, 0.034);
+		strong = 0.35;
+	} else {
+		// A shield with a lyre, all in bronze-brown on carved stone.
+		float r = length(q);
+		float lyre = min(abs(length((q - vec2(0.0, -0.05)) * vec2(1.25, 1.0)) - 0.34) - 0.045, max(abs(q.y - 0.32) - 0.03, abs(q.x) - 0.32));
+		lyre = min(lyre, max(abs(abs(q.x) - 0.09) - 0.015, abs(q.y - 0.05) - 0.28));
+		float leaf = noise(vec2(atan(q.y, q.x) * 7.0, r * 9.0));
+		vec3 stone = vec3(0.330, 0.245, 0.155) * (0.6 + 0.6 * leaf);
+		solid = vec4(mix(stone, vec3(0.070, 0.060, 0.045), smoothstep(soft, -soft, r - 0.70)), 1.0);
+		solid.rgb = mix(solid.rgb, vec3(0.260, 0.200, 0.120), smoothstep(soft, -soft, lyre));
+		glow = vec3(0.0);
+		return solid.rgb;
+	}
+	float bars = smoothstep(soft, -soft, open);
+	bars = mix(bars, 0.30, smoothstep(0.10, 0.35, soft));
+	solid.rgb = frame;
+	glow = light * strong * (1.0 - bars) * night;
+	return mix(glass, frame, bars);
 }

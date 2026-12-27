@@ -1018,6 +1018,7 @@ pub(super) fn emit(
         landmark: Landmark::Wave,
         shops,
         near,
+        finish: 0,
         block,
     };
     let Blade { front, rear } = &blade;

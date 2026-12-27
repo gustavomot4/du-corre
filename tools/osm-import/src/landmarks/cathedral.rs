@@ -12,16 +12,15 @@ use std::f64::consts::{PI, TAU};
 
 use dc_world::Surface;
 
-use super::{Model, P3, cross3, dot3, minus, unit3};
+use super::walls::{Lace, Place, Window};
+use super::{Model, P3, minus};
 use crate::dressing::Trim;
-use crate::geo::{P2, add, dist, lerp, mul, right, sub, unit};
+use crate::geo::{P2, add, lerp, mul, right, sub, unit};
 use crate::mesh::quad;
 
 /// Middle of the church across, and the floor inside.
 const AXIS: f64 = 23.05;
 const FLOOR: f64 = 3.0;
-/// How much narrower a window is at each step in.
-const JAMB: f64 = 0.27;
 /// The towers: how far from the axis they start and end, and how deep they are.
 const TOWER: P2 = [5.1, 17.85];
 const TOWER_DEEP: f64 = 12.75;
@@ -45,386 +44,7 @@ const CROSSING: f64 = 53.85;
 const DRUM: f64 = 14.0;
 const DOME: P2 = [48.1, 64.4];
 
-/// `detail` of `Trim::Tracery`: what is drawn between the stones of a window. UV
-/// counts halves of its width, from the middle of where its arch springs.
-#[derive(Clone, Copy)]
-#[repr(u8)]
-enum Lace {
-    /// Two lancets under a wheel.
-    Pair = 0,
-    /// Four of them, for the tall ones of the towers.
-    Four = 1,
-    /// Leaded panes and a wheel, in the belfries.
-    Leaded = 2,
-    /// The rose of the front, from -1 to 1.
-    Rose = 3,
-    /// A rose over lancets, at the ends of the arms.
-    Great = 4,
-    /// Circles of glass round the relief over the doors.
-    Tympanum = 5,
-    Doors = 6,
-    /// One pointed pane.
-    Lancet = 7,
-    /// Round openings one after the other, seen through.
-    Parapet = 8,
-    /// Slender arches side by side on a wall.
-    Arcade = 9,
-}
-
-/// A wall seen from outside: where `u` = 0 is, the way `u` grows and the way out.
-#[derive(Clone, Copy)]
-struct Place {
-    o: P2,
-    u: P2,
-    n: P2,
-}
-
-impl Place {
-    /// Through two points, from left to right for who looks at it.
-    fn between(a: P2, b: P2) -> (Self, f64) {
-        let u = unit(sub(b, a));
-        // In the frame z goes away from who looks at the front.
-        let place = Self {
-            o: a,
-            u,
-            n: [u[1], -u[0]],
-        };
-        (place, dist(a, b))
-    }
-
-    fn at(&self, u: f64, y: f64, out: f64) -> P3 {
-        let p = add(self.o, add(mul(self.u, u), mul(self.n, out)));
-        [p[0], y, p[1]]
-    }
-
-    fn moved(self, u: f64, out: f64) -> Self {
-        let p = self.at(u, 0.0, out);
-        Self {
-            o: [p[0], p[2]],
-            ..self
-        }
-    }
-
-    fn out(&self) -> P3 {
-        [self.n[0], 0.0, self.n[1]]
-    }
-}
-
-/// A window with a pointed head: its middle, half of its width, its foot and where
-/// the arch springs.
-#[derive(Clone, Copy)]
-struct Window {
-    u: f64,
-    half: f64,
-    y: P2,
-    deep: f64,
-    lace: Lace,
-}
-
-impl Window {
-    /// The head, from the left spring to the right one: an arch of two arcs, each
-    /// round the foot of the other.
-    fn head(&self, grown: f64, steps: usize) -> Vec<P2> {
-        let r = 2.0 * self.half + grown;
-        let turn = (self.half / r).acos();
-        let left = (0..=steps).map(|k| {
-            let a = turn * k as f64 / steps as f64;
-            [self.u + self.half - r * a.cos(), self.y[1] + r * a.sin()]
-        });
-        let left: Vec<P2> = left.collect();
-        let mut all = left.clone();
-        all.extend(
-            left.iter()
-                .rev()
-                .skip(1)
-                .map(|p| [2.0 * self.u - p[0], p[1]]),
-        );
-        all
-    }
-}
-
 impl Model<'_> {
-    fn stone(&self) -> [u8; 4] {
-        self.trim(Trim::Ashlar, 0)
-    }
-
-    /// Stone in the shade of a hole, 1 a little and 2 deep in it.
-    fn shade(&self, deep: u8) -> [u8; 4] {
-        self.trim(Trim::Ashlar, if deep == 0 { 0 } else { deep + 1 })
-    }
-
-    /// `face` whose UV keeps the height above the pavement when it leans, for the lamps
-    /// of the night.
-    fn shell(&mut self, points: &[P3], toward: P3, color: [u8; 4]) {
-        let n = unit3(cross3(
-            minus(points[1], points[0]),
-            minus(points[2], points[0]),
-        ));
-        let n = if dot3(n, toward) < 0.0 {
-            n.map(|v| -v)
-        } else {
-            n
-        };
-        let along = unit3([n[2], 0.0, -n[0]]);
-        let v: Vec<_> = points
-            .iter()
-            .map(|p| self.vertex(*p, n, [dot3(*p, along), p[1]], color))
-            .collect();
-        for k in 1..v.len() - 1 {
-            self.block.draw(Surface::Trim, [v[0], v[k], v[k + 1]]);
-        }
-    }
-
-    fn arc_steps(&self) -> usize {
-        if self.near { 7 } else { 2 }
-    }
-
-    /// A piece of flat wall by its corners.
-    fn slabs(&mut self, p: Place, corners: &[P2], out: f64) {
-        let v: Vec<P3> = corners.iter().map(|c| p.at(c[0], c[1], out)).collect();
-        let color = self.stone();
-        self.face(Surface::Trim, &v, p.out(), color);
-    }
-
-    fn sheet(&mut self, p: Place, u: P2, y: P2, out: f64) {
-        self.slabs(
-            p,
-            &[[u[0], y[0]], [u[1], y[0]], [u[1], y[1]], [u[0], y[1]]],
-            out,
-        );
-    }
-
-    /// The glass of a window, or what is carved in its place.
-    fn lace(&mut self, p: Place, w: Window, out: f64) {
-        let color = self.trim(Trim::Tracery, w.lace as u8);
-        let uv = |c: P2| [(c[0] - w.u) / w.half, (c[1] - w.y[1]) / w.half];
-        let mut rim = vec![[w.u + w.half, w.y[0]], [w.u - w.half, w.y[0]]];
-        rim.extend(w.head(0.0, self.arc_steps()));
-        let v: Vec<_> = rim
-            .iter()
-            .map(|c| self.vertex(p.at(c[0], c[1], out), p.out(), uv(*c), color))
-            .collect();
-        for k in 1..v.len() - 1 {
-            self.block.draw(Surface::Trim, [v[0], v[k], v[k + 1]]);
-        }
-    }
-
-    /// A round picture on a wall: UV from -1 to 1.
-    fn disc(&mut self, p: Place, c: P2, r: f64, out: f64, lace: Lace) {
-        let color = self.trim(Trim::Tracery, lace as u8);
-        let sides = if self.near { 28 } else { 8 };
-        let at = |k: usize| {
-            let (s, c) = (TAU * k as f64 / sides as f64).sin_cos();
-            [c, s]
-        };
-        let corner = |m: &Self, d: P2| {
-            let v = p.at(c[0] + r * d[0], c[1] + r * d[1], out);
-            m.vertex(v, p.out(), d, color)
-        };
-        for k in 0..sides {
-            let t = [
-                corner(self, [0.0; 2]),
-                corner(self, at(k)),
-                corner(self, at(k + 1)),
-            ];
-            self.block.draw(Surface::Trim, t);
-        }
-    }
-
-    /// A ring of stone round a circle, `wide` across and `out` thick.
-    fn ring(&mut self, p: Place, c: P2, r: P2, out: P2) {
-        if !self.near {
-            return;
-        }
-        let sides = 28;
-        let color = self.stone();
-        let at = |k: usize, r: f64, o: f64| {
-            let (s, cs) = (TAU * k as f64 / sides as f64).sin_cos();
-            (p.at(c[0] + r * cs, c[1] + r * s, o), [cs, s])
-        };
-        for k in 0..sides {
-            let face = [(k, r[0]), (k + 1, r[0]), (k + 1, r[1]), (k, r[1])]
-                .map(|(k, r)| at(k, r, out[1]).0);
-            self.face(Surface::Trim, &face, p.out(), color);
-            for (r, way) in [(r[0], -1.0), (r[1], 1.0)] {
-                let (_, d) = at(k, r, 0.0);
-                let toward = p.at(d[0] * way, d[1] * way, 0.0);
-                let toward = [toward[0] - p.o[0], toward[1], toward[2] - p.o[1]];
-                let edge = [(k, out[0]), (k + 1, out[0]), (k + 1, out[1]), (k, out[1])]
-                    .map(|(k, o)| at(k, r, o).0);
-                self.face(Surface::Trim, &edge, toward, color);
-            }
-        }
-    }
-
-    /// A wall with one window in it, as deep as the wall is thick. From afar only
-    /// the picture of the window, a hand in front of the wall.
-    fn pierced(&mut self, p: Place, u: P2, y: P2, w: Window) {
-        if !self.near {
-            self.sheet(p, u, y, 0.0);
-            self.lace(p, w, 0.06);
-            return;
-        }
-        // The hole is wider outside: it narrows in steps down to the glass.
-        let steps = if w.deep > 0.6 { 3 } else { 2 };
-        let cut = |k: usize| Window {
-            half: w.half + JAMB * (steps - k) as f64,
-            y: [w.y[0] - JAMB * 0.5 * (steps - k) as f64, w.y[1]],
-            ..w
-        };
-        let mouth = cut(0);
-        let (l, r) = (w.u - mouth.half, w.u + mouth.half);
-        if l > u[0] {
-            self.sheet(p, [u[0], l], y, 0.0);
-        }
-        if r < u[1] {
-            self.sheet(p, [r, u[1]], y, 0.0);
-        }
-        if mouth.y[0] > y[0] {
-            self.sheet(p, [l, r], [y[0], mouth.y[0]], 0.0);
-        }
-        for e in mouth.head(0.0, self.arc_steps()).windows(2) {
-            self.slabs(p, &[e[0], e[1], [e[1][0], y[1]], [e[0][0], y[1]]], 0.0);
-        }
-        self.lace(p, w, -w.deep);
-        let rim = |w: &Window, steps: usize| {
-            let mut v = vec![[w.u - w.half, w.y[0]]];
-            v.extend(w.head(0.0, steps));
-            v.extend([[w.u + w.half, w.y[0]], [w.u - w.half, w.y[0]]]);
-            v
-        };
-        let middle = [w.u, f64::midpoint(w.y[0], w.y[1])];
-        for k in 0..steps {
-            let (a, b) = (
-                rim(&cut(k), self.arc_steps()),
-                rim(&cut(k + 1), self.arc_steps()),
-            );
-            let at = |k: usize| -w.deep * k as f64 / steps as f64;
-            let color = self.shade(if k == 0 { 1 } else { 2 });
-            for (e, f) in a.windows(2).zip(b.windows(2)) {
-                let toward = sub(middle, lerp(e[0], e[1], 0.5));
-                let toward = [p.u[0] * toward[0], toward[1], p.u[1] * toward[0]];
-                let side = [
-                    (e[0], at(k)),
-                    (e[1], at(k)),
-                    (e[1], at(k + 1)),
-                    (e[0], at(k + 1)),
-                ]
-                .map(|(c, out)| p.at(c[0], c[1], out));
-                self.face(Surface::Trim, &side, toward, color);
-                let ring = [e[0], e[1], f[1], f[0]].map(|c| p.at(c[0], c[1], at(k + 1)));
-                self.face(Surface::Trim, &ring, p.out(), color);
-            }
-        }
-        self.hood(p, mouth, [0.0, 0.24], 0.16);
-    }
-
-    /// A moulding that follows the head of a window, from and to these many metres
-    /// off its edge.
-    fn hood(&mut self, p: Place, w: Window, off: P2, out: f64) {
-        let steps = self.arc_steps();
-        let (inner, outer) = (w.head(off[0], steps), w.head(off[1], steps));
-        let color = self.stone();
-        for (a, b) in inner.windows(2).zip(outer.windows(2)) {
-            self.slabs(p, &[a[0], a[1], b[1], b[0]], out);
-            let up = sub(lerp(b[0], b[1], 0.5), [w.u, w.y[1]]);
-            for (e, way) in [(b, 1.0), (a, -1.0)] {
-                let edge = [
-                    p.at(e[0][0], e[0][1], 0.0),
-                    p.at(e[1][0], e[1][1], 0.0),
-                    p.at(e[1][0], e[1][1], out),
-                    p.at(e[0][0], e[0][1], out),
-                ];
-                let toward = [p.u[0] * up[0] * way, up[1] * way, p.u[1] * up[0] * way];
-                self.face(Surface::Trim, &edge, toward, color);
-            }
-        }
-    }
-
-    /// A box on a wall: along it, up, and out of it.
-    fn block_on(&mut self, p: Place, u: P2, y: P2, out: P2) {
-        let color = self.stone();
-        let c = |u: f64, y: f64, o: f64| p.at(u, y, o);
-        let side = [p.u[0], 0.0, p.u[1]];
-        let faces = [
-            (
-                [
-                    c(u[0], y[0], out[1]),
-                    c(u[1], y[0], out[1]),
-                    c(u[1], y[1], out[1]),
-                    c(u[0], y[1], out[1]),
-                ],
-                p.out(),
-            ),
-            (
-                [
-                    c(u[0], y[0], out[0]),
-                    c(u[0], y[0], out[1]),
-                    c(u[0], y[1], out[1]),
-                    c(u[0], y[1], out[0]),
-                ],
-                side.map(|v| -v),
-            ),
-            (
-                [
-                    c(u[1], y[0], out[0]),
-                    c(u[1], y[0], out[1]),
-                    c(u[1], y[1], out[1]),
-                    c(u[1], y[1], out[0]),
-                ],
-                side,
-            ),
-            (
-                [
-                    c(u[0], y[1], out[0]),
-                    c(u[1], y[1], out[0]),
-                    c(u[1], y[1], out[1]),
-                    c(u[0], y[1], out[1]),
-                ],
-                [0.0, 1.0, 0.0],
-            ),
-            (
-                [
-                    c(u[0], y[0], out[0]),
-                    c(u[1], y[0], out[0]),
-                    c(u[1], y[0], out[1]),
-                    c(u[0], y[0], out[1]),
-                ],
-                [0.0, -1.0, 0.0],
-            ),
-        ];
-        for (k, (face, toward)) in faces.into_iter().enumerate() {
-            if k < 4 || y[0] > 2.0 {
-                self.face(Surface::Trim, &face, toward, color);
-            }
-        }
-    }
-
-    /// A triangle that stands on a wall, with its own thickness.
-    fn gable(&mut self, p: Place, u: P2, y: P2, out: P2) {
-        let color = self.stone();
-        let m = f64::midpoint(u[0], u[1]);
-        let c = [[u[0], y[0]], [u[1], y[0]], [m, y[1]]];
-        self.slabs(p, &c, out[1]);
-        if !self.near {
-            return;
-        }
-        for (a, b, way) in [(c[0], c[2], -1.0), (c[1], c[2], 1.0)] {
-            let slope = [
-                p.at(a[0], a[1], out[0]),
-                p.at(b[0], b[1], out[0]),
-                p.at(b[0], b[1], out[1]),
-                p.at(a[0], a[1], out[1]),
-            ];
-            self.face(
-                Surface::Trim,
-                &slope,
-                [p.u[0] * way, 1.0, p.u[1] * way],
-                color,
-            );
-        }
-    }
-
     /// The stone flower on top of things.
     fn finial(&mut self, c: P2, y: f64, tall: f64) {
         if !self.near {
@@ -506,65 +126,6 @@ impl Model<'_> {
         self.finial(c, level(0.93), tall * 0.07);
     }
 
-    /// Someone in a long robe, arms folded, who looks along `n`.
-    fn figure(&mut self, c: P2, y: f64, tall: f64, n: P2) {
-        let stone = self.shade(1);
-        let u = right(n);
-        let part = |m: &mut Self, side: f64, out: f64, shape: &[P2], sides: usize| {
-            let at = add(c, add(mul(u, side * tall), mul(n, out * tall)));
-            let shape: Vec<P2> = shape
-                .iter()
-                .map(|[r, h]| [r * tall, y + h * tall])
-                .collect();
-            m.lathe(at, &shape, sides, stone);
-        };
-        part(
-            self,
-            0.0,
-            0.0,
-            &[
-                [0.14, 0.0],
-                [0.15, 0.05],
-                [0.105, 0.4],
-                [0.11, 0.62],
-                [0.1, 0.78],
-                [0.04, 0.84],
-            ],
-            8,
-        );
-        for way in [-1.0, 1.0] {
-            // The cloak that falls from each shoulder, and the forearm.
-            part(
-                self,
-                way * 0.1,
-                -0.01,
-                &[
-                    [0.03, 0.12],
-                    [0.07, 0.3],
-                    [0.075, 0.7],
-                    [0.06, 0.79],
-                    [0.01, 0.83],
-                ],
-                6,
-            );
-            part(
-                self,
-                way * 0.05,
-                0.1,
-                &[[0.01, 0.52], [0.045, 0.55], [0.045, 0.62], [0.01, 0.65]],
-                5,
-            );
-        }
-        let head = [
-            [0.035, 0.83],
-            [0.058, 0.88],
-            [0.062, 0.92],
-            [0.05, 0.965],
-            [0.01, 0.99],
-        ];
-        part(self, 0.0, 0.015, &head, 7);
-    }
-
     /// Someone on a bracket, in a pointed niche on a wall.
     fn niche(&mut self, p: Place, u: f64, y: P2) {
         let tall = y[1] - y[0];
@@ -607,18 +168,6 @@ impl Model<'_> {
         ];
         self.lathe(foot, &bracket, 8, stone);
         self.figure(foot, w.y[0], tall * 0.6, p.n);
-    }
-
-    /// Mouldings round a flat outline, given from left to right as seen from
-    /// outside. Each row sticks out this much between two heights.
-    fn courses(&mut self, rim: &[P2], closed: bool, rows: &[(f64, P2)]) {
-        let n = rim.len();
-        for (out, y) in rows {
-            for k in 0..if closed { n } else { n - 1 } {
-                let (p, wide) = Place::between(rim[k], rim[(k + 1) % n]);
-                self.block_on(p, [-*out, wide + *out], *y, [-0.3, *out]);
-            }
-        }
     }
 
     /// One tower. `way` is the side of the axis it stands on.
@@ -811,27 +360,6 @@ impl Model<'_> {
                         copper,
                     );
                 }
-            }
-        }
-    }
-
-    /// `lathe` with flat sides that look straight ahead, and one shade for each.
-    fn spire(&mut self, c: P2, profile: &[P2], sides: usize, color: [u8; 4]) {
-        let at = |k: usize, r: f64| {
-            let a = (k as f64 - 0.5) * TAU / sides as f64 - PI / 2.0;
-            let r = r / (PI / sides as f64).cos();
-            [c[0] + r * a.cos(), c[1] + r * a.sin()]
-        };
-        for w in profile.windows(2) {
-            for k in 0..sides {
-                let corners =
-                    [(k, w[0]), (k + 1, w[0]), (k + 1, w[1]), (k, w[1])].map(|(k, [r, y])| {
-                        let p = at(k, r);
-                        [p[0], y, p[1]]
-                    });
-                let m = lerp(at(k, 1.0), at(k + 1, 1.0), 0.5);
-                let toward = [m[0] - c[0], 0.2, m[1] - c[1]];
-                self.shell(&corners, toward, color);
             }
         }
     }
@@ -1051,33 +579,6 @@ impl Model<'_> {
         self.finial([top[0], top[2]], 43.4, 2.6);
     }
 
-    /// The stones that cover the slope of a gable, from its foot to its top.
-    fn coping(&mut self, p: Place, a: P2, b: P2, out: f64) {
-        const TALL: f64 = 0.75;
-        let stone = self.stone();
-        let way = (a[0] - b[0]).signum();
-        let lift = |c: P2, y: f64, out: f64| p.at(c[0], c[1] + y, out);
-        let front = [
-            lift(a, 0.0, out),
-            lift(a, TALL, out),
-            lift(b, TALL, out),
-            lift(b, 0.0, out),
-        ];
-        self.face(Surface::Trim, &front, p.out(), stone);
-        for (y, up) in [(TALL, 1.0), (0.0, -1.0)] {
-            if self.near || up > 0.0 {
-                let side = [
-                    lift(a, y, out),
-                    lift(b, y, out),
-                    lift(b, y, -0.6),
-                    lift(a, y, -0.6),
-                ];
-                let toward = [p.u[0] * way * up, up, p.u[1] * way * up];
-                self.face(Surface::Trim, &side, toward, stone);
-            }
-        }
-    }
-
     /// The balcony over the portal.
     fn gallery(&mut self, p: Place, wide: f64) {
         self.block_on(p, [0.0, wide], [MIDDLE - 0.3, MIDDLE + 0.2], [-0.4, 0.55]);
@@ -1086,28 +587,6 @@ impl Model<'_> {
             [0.0, wide],
             [MIDDLE + 0.2, MIDDLE + 1.5],
         );
-    }
-
-    /// Stone one sees through, with a rail.
-    fn parapet(&mut self, p: Place, u: P2, y: P2) {
-        let color = self.trim(Trim::Tracery, Lace::Parapet as u8);
-        for way in [1.0, -1.0] {
-            let n = p.out().map(|v| v * way);
-            let v = [(u[0], y[0]), (u[1], y[0]), (u[1], y[1]), (u[0], y[1])].map(|(a, h)| {
-                self.vertex(
-                    p.at(a, h, way * 0.02),
-                    n,
-                    [a, (h - y[0]) / (y[1] - y[0])],
-                    color,
-                )
-            });
-            for t in quad(v) {
-                self.block.draw(Surface::Trim, t);
-            }
-        }
-        if self.near {
-            self.block_on(p, u, [y[1] - 0.05, y[1] + 0.12], [-0.12, 0.12]);
-        }
     }
 
     /// One bay of a long side: the aisle, its pier, the arch that flies over it and
@@ -1814,44 +1293,5 @@ impl Model<'_> {
                 self.block.collide(Surface::Concrete, t);
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::geo::dot;
-
-    const WINDOW: Window = Window {
-        u: 4.0,
-        half: 1.5,
-        y: [2.0, 6.0],
-        deep: 0.5,
-        lace: Lace::Pair,
-    };
-
-    #[test]
-    fn a_pointed_arch_meets_in_the_middle() {
-        let head = WINDOW.head(0.0, 6);
-        assert_eq!(head.len(), 13);
-        let top = head[6];
-        assert!((top[0] - WINDOW.u).abs() < 1e-9);
-        assert!((top[1] - WINDOW.y[1] - 1.5 * 3.0_f64.sqrt()).abs() < 1e-9);
-        for (p, x) in [(head[0], 2.5), (head[12], 5.5)] {
-            assert!(dist(p, [x, WINDOW.y[1]]) < 1e-9);
-        }
-        for (a, b) in head.iter().zip(head.iter().rev()) {
-            assert!((a[0] + b[0] - 2.0 * WINDOW.u).abs() < 1e-9 && (a[1] - b[1]).abs() < 1e-9);
-        }
-    }
-
-    #[test]
-    fn a_wall_faces_away_from_the_church() {
-        // The front, from left to right for who stands in the square.
-        let (front, wide) = Place::between([0.0, 0.0], [10.0, 0.0]);
-        assert!((wide - 10.0).abs() < 1e-9);
-        assert!(dot(front.n, [0.0, -1.0]) > 0.999);
-        let p = front.at(2.0, 3.0, 1.0);
-        assert!(dist([p[0], p[2]], [2.0, -1.0]) < 1e-9 && (p[1] - 3.0).abs() < 1e-9);
     }
 }
