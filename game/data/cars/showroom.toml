@@ -61,6 +61,16 @@ without = ["rear/diffuser", "wing/gt", "wing/hatch"]
 about = "Segunda carrega cimento, sábado carrega prancha. Vazia, a traseira quica e solta: é aí que fica divertido."
 
 [[car]]
+id = "pareo"
+brand = "Xodó"
+name = "Páreo Fogo 1.3"
+year = 2002
+price = 3700
+paint = "ipe"
+without = ["front/bullbar", "rear/diffuser", "flares/box", "hood/blower"]
+about = "Quatro portas, tanque pequeno e motor que canta. O carro da firma, da autoescola e da primeira viagem para a praia."
+
+[[car]]
 id = "bolota"
 brand = "Folga"
 name = "Gole Bolota 1.6"

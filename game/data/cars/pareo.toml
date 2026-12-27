@@ -1,0 +1,125 @@
+# Xodó Páreo Fogo 1.3 (D-108), inspirado no Palio de 2002: motor pequeno que gosta de
+# giro, peso médio e entre-eixos curto. O que cada número significa está em hatch.toml.
+
+name = "Xodó Páreo Fogo 1.3"
+mass_kg = 930.0
+# Motor deitado na frente: 60 % do peso ali.
+center_of_mass = [0.0, 0.385, -0.24]
+inertia_kg_m2 = [960.0, 1020.0, 325.0]
+# Cx 0,33 e 1,98 m² de frente.
+drag_area_m2 = 0.653
+rolling_resistance = 0.0125
+
+[engine]
+idle_rpm = 850.0
+redline_rpm = 6500.0
+launch_rpm = 3300.0
+torque_curve = [
+    [1000.0, 78.0],
+    [2000.0, 97.0],
+    [3000.0, 107.0],
+    [4200.0, 112.0],
+    [5200.0, 106.0],
+    [5700.0, 98.0],
+    [6500.0, 79.0],
+]
+engine_brake_nm = 9.0
+engine_brake_nm_per_krpm = 3.9
+driveline_efficiency = 0.90
+backfire = 0.15
+
+[gearbox]
+ratios = [3.91, 2.16, 1.48, 1.12, 0.90]
+reverse = 3.82
+final_drive = 3.87
+shift_time_s = 0.13
+auto_up_rpm = [2700.0, 6200.0]
+auto_down_rpm = [1250.0, 3400.0]
+
+[steering]
+max_angle_deg = 35.0
+high_speed_angle_deg = 10.0
+high_speed_kmh = 155.0
+rate = 5.0
+return_rate = 7.5
+
+[tire]
+# 165/70 R13: estreito, e a frente escapa primeiro.
+friction = 1.27
+peak_slip_ratio = 0.13
+peak_slip_angle_deg = 10.8
+shape = 1.16
+load_sensitivity = 0.08
+relaxation_length_m = 0.18
+
+[assists]
+steer_limit = 0.90
+counter_steer = 0.62
+stability = 0.50
+abs = 0.90
+traction_control = 0.72
+downforce_area_m2 = 0.42
+downforce_rear_share = 0.56
+roll_center_ratio = 0.44
+pedal_curve = 0.60
+brake_override = 0.90
+slide_control = 0.85
+slide_angle_deg = 38.0
+slide_grip = 0.78
+slide_hold_s = 2.6
+
+[front]
+# Bitolas, entre-eixos e raio são os da malha (art/cars/coachwork/pareo.cjs).
+half_track_m = 0.692
+z_m = -1.1805
+radius_m = 0.280
+wheel_inertia_kg_m2 = 0.76
+driven = true
+steered = true
+grip_scale = 1.00
+brake_nm = 1000.0
+handbrake_nm = 0.0
+ride_frequency_hz = 1.7
+damping_bump = 0.38
+damping_rebound = 0.60
+bump_travel_m = 0.08
+arch_clearance_m = 0.048
+anti_roll_n_per_m = 11500.0
+
+[rear]
+half_track_m = 0.692
+z_m = 1.1805
+radius_m = 0.280
+wheel_inertia_kg_m2 = 0.72
+driven = false
+steered = false
+grip_scale = 1.05
+brake_nm = 370.0
+handbrake_nm = 1500.0
+ride_frequency_hz = 1.85
+damping_bump = 0.38
+damping_rebound = 0.60
+bump_travel_m = 0.08
+arch_clearance_m = 0.048
+anti_roll_n_per_m = 7500.0
+
+[body]
+# Medido na malha (art/cars/coachwork), do lado direito. Serve às batidas: o que
+# quebra, o que cai e onde o vidro trinca.
+headlamp = [0.53, 0.672, -1.805]
+tail_lamp = [0.62, 0.87, 1.665]
+windscreen = { at = [0.0, 1.195, -0.60], half_height = 0.16, half_width = 0.52 }
+rear_window = { at = [0.0, 1.19, 1.53], half_height = 0.14, half_width = 0.47 }
+door_window = { at = [0.66, 1.12, -0.12], half_height = 0.18, half_width = 0.30 }
+# Caixas que contêm só o que se solta: o retrovisor e as placas.
+mirror = { low = [0.75, 0.90, -0.68], high = [1.00, 1.07, -0.46] }
+front_plate = { low = [-0.25, 0.37, -2.01], high = [0.25, 0.56, -1.92] }
+rear_plate = { low = [-0.25, 0.42, 1.78], high = [0.25, 0.61, 1.87] }
+
+# Quatro cilindros pequeno, com injeção: liso embaixo e fino no giro.
+[sound]
+depth = -0.22
+ticks = 1.1
+growl = 0.36
+intake = 0.56
+seed = 83

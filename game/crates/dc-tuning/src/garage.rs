@@ -359,12 +359,14 @@ mod tests {
             seta,
             charrete,
             saideira,
+            pareo,
             bolota,
             hatch,
             gole,
             topazio,
         ] = [
-            "unico", "fuzue", "seta", "charrete", "saideira", "bolota", "hatch", "gole", "topazio",
+            "unico", "fuzue", "seta", "charrete", "saideira", "pareo", "bolota", "hatch", "gole",
+            "topazio",
         ]
         .map(|car| garage_with(car).figures().unwrap());
         // The cheapest: the slowest of all, and the lightest.
@@ -381,6 +383,11 @@ mod tests {
         assert!((62.0..78.0).contains(&seta.power_cv), "{seta:?}");
         assert!((10.0..14.0).contains(&seta.sprint_s), "{seta:?}");
         assert!((150.0..175.0).contains(&seta.top_kmh), "{seta:?}");
+        // The family one: a small engine that likes to sing.
+        assert!((74.0..86.0).contains(&pareo.power_cv), "{pareo:?}");
+        assert!((9.5..12.5).contains(&pareo.sprint_s), "{pareo:?}");
+        assert!((162.0..182.0).contains(&pareo.top_kmh), "{pareo:?}");
+        assert!(pareo.mass_kg > seta.mass_kg, "{pareo:?}");
         // The small rear-driven sedan.
         assert!((76.0..90.0).contains(&charrete.power_cv), "{charrete:?}");
         assert!((9.0..13.0).contains(&charrete.sprint_s), "{charrete:?}");
@@ -402,7 +409,7 @@ mod tests {
         assert!((5.5..8.5).contains(&topazio.sprint_s), "{topazio:?}");
         assert!((182.0..206.0).contains(&topazio.top_kmh), "{topazio:?}");
         let rating = [
-            unico, fuzue, seta, charrete, saideira, bolota, hatch, gole, topazio,
+            unico, fuzue, seta, charrete, saideira, pareo, bolota, hatch, gole, topazio,
         ]
         .map(|f| f.rating());
         assert!(rating.is_sorted_by(|a, b| a < b), "{rating:?}");
