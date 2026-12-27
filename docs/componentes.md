@@ -58,6 +58,8 @@ Fase 0 em código. O que já existe:
 | Painel de cada pessoa | `game/godot/party/party_hud.gd` | Minimapa redondo, o Copo e a placa de posição, nos mesmos cantos em qualquer divisão. `TALL` muda o tamanho de tudo | existe (D-132) |
 | Minimapa de pista | `game/godot/party/race_map.gd` | Gira com o carro. Mostra os outros na cor de cada um, na borda quando estão longe. `apart()` separa pontos amontoados | existe (D-132) |
 | Regra de corrida em volta | `game/crates/dc-career/src/circuit_race.rs`, `DcCircuitRace` | Contagem, voltas, posição, atalho que não conta e chegada, para qualquer número de carros | existe (D-132) |
+| Rivais do nível de quem joga | `game/godot/party/rivals.gd` | `choose(nível, quantos, sorte)` devolve carros prontos, com peças e cor, um igual, um acima e um abaixo. `STEPS` diz quanto e com que ritmo dirigem | existe (D-132) |
+| Piloto de corrida em volta | `game/godot/party/rival_driver.gd`, `DcCar.race_laps` | Dá voltas na própria linha, abre para quem está perto e avisa quando ficou preso. Motor em um canal próprio, mais baixo de longe | existe (D-132) |
 | Carro que tapa a vista | `chase_camera.gd`, `others` | Cada carro fica em uma camada própria. A câmera deixa de desenhar quem está entre ela e o carro dela, só naquela tela | existe (D-132) |
 | Teste do HUD | `game/godot/tests/hud.gd` | Confere sem janela o padrão Copo, os nove pares, o tamanho e a margem das peças, o menu por teclado e controle, o arquivo de ajustes e as peças dentro da tela | existe (fase 1) |
 | Tema do Godot | `game/godot/shared/theme/vao_theme.tres` | Superfícies, bordas, barra primária e cantos da direção Vão gerados a partir de `art/brand/DESIGN.md` (D-039) | existe (fase 1) |

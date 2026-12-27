@@ -18,7 +18,7 @@ const TRACK_M := 22.0
 const CAR := Vector2(0, 34)
 const DOT := 9.0
 
-## Everybody on the track: `{at: Node3D, tint: Color, number: int}`.
+## Everybody on the track: `{at: Node3D, tint: Color}`.
 var racers: Array[Dictionary] = []
 ## Which of them it follows.
 var own := 0

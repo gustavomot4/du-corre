@@ -41,6 +41,7 @@ func _run() -> void:
 	await _check_view()
 	await _check_lost_controller()
 	await _check_race()
+	await _check_rivals()
 	await _check_leaving()
 	_finish()
 
@@ -75,6 +76,9 @@ func _check_joining() -> void:
 	var laps: int = _party.get("laps")
 	await _tap(FIRST, "left")
 	_expect(int(_party.get("laps")) == 1 and laps > 1, "the first person picks the laps")
+	_expect(int(_party.get("rivals_wanted")) == 3, "there should be three rivals to begin with")
+	await _tap(FIRST, "down")
+	_expect(int(_party.get("rivals_wanted")) == 0, "the first person can send the rivals away")
 	await _tap(SECOND, "ok")
 	await _tap(KEYS, "ok")
 	await _tap(SECOND, "ok")
@@ -179,11 +183,47 @@ func _check_race() -> void:
 	print("lap of the three: %.1f s for the last" % last)
 
 
-func _check_leaving() -> void:
+func _check_rivals() -> void:
 	await _tap(KEYS, "down")
 	await _tap(KEYS, "ok")
 	_expect(_party.get("race") == null, "it should go back to picking cars")
 	_expect(_racers().size() == 3, "everybody should still be there")
+	for device: int in [FIRST, SECOND, KEYS]:
+		await _tap(device, "ok")
+	await _tap(FIRST, "up")
+	await _tap(FIRST, "ok")
+	var rivals: Array = _party.get("rivals")
+	_expect(rivals.size() == 3, "three rivals should have come")
+	var level := 0.0
+	for racer: Dictionary in _racers():
+		level += float(racer["garage"].call("figures")["rating"]) / 3.0
+	for rival: Dictionary in rivals:
+		var share := float(rival["rating"]) / level
+		print("rival %s: %s, %.0f %% of the level" % [rival["step"], rival["id"], share * 100.0])
+		_expect(share > 0.7 and share < 1.35, "a rival is far from the level of the people")
+		_expect((rival["step"] == "above") == (share > 1.05), "it is not %s" % rival["step"])
+	var cars := rivals.map(func(r: Dictionary) -> Node: return r["car"])
+	var from := cars.map(func(car: Node3D) -> Vector3: return car.global_position)
+	await _seconds(8.0)
+	for i in cars.size():
+		var far: float = from[i].distance_to(cars[i].global_position)
+		_expect(far > 40.0, "a rival went only %.0f m in five seconds" % far)
+	_expect(_moved(_places()).max() < 0.1, "nobody touched the controllers")
+	_expect(_party.get("race").call("standing", 0)["place"] > 3, "the rivals should be ahead")
+	# One of them ends up in the grass on its roof: it has to come back by itself.
+	var car: RigidBody3D = cars[0]
+	car.global_transform = Transform3D(Basis(Vector3.BACK, PI), car.global_position + Vector3.UP)
+	await _seconds(5.0)
+	_expect(car.global_basis.y.y > 0.7, "a rival on its roof should be put back")
+	await _tap(KEYS, "back")
+	await _tap(KEYS, "up")
+	await _tap(KEYS, "up")
+	_expect(_party.get("_menu").call("current") == "TROCAR DE CARRO", "wrong way in the pause")
+	await _tap(KEYS, "ok")
+	_expect(_party.get("rivals").is_empty(), "the rivals should go when people pick again")
+
+
+func _check_leaving() -> void:
 	for device: int in [FIRST, SECOND, KEYS]:
 		await _tap(device, "back")
 	_expect(_racers().is_empty(), "everybody should have left")

@@ -6,7 +6,7 @@ const Vao := preload("res://shared/ui/vao.gd")
 const RaceMap := preload("res://party/race_map.gd")
 const STEP_M := 8.0
 
-## The shape of the track and who is on it: `{at: Node3D, tint: Color, number: int}`.
+## The shape of the track and who is on it: `{at: Node3D, tint: Color}`.
 var racers: Array[Dictionary] = []
 
 var _line := PackedVector2Array()
