@@ -18,6 +18,8 @@ const PALETTE = {
   refletor: { color: "#8d1118", metalness: .1, roughness: .2 },
   aluminio: { color: "#aeb4ba", metalness: .9, roughness: .3 },
   plastico: { color: "#6f747d", metalness: 0, roughness: .52 },
+  // Para-choque de popular, sem pintura.
+  plasticoEscuro: { color: "#2a2c2f", metalness: 0, roughness: .56 },
   // Por dentro da caçamba: a tinta do carro, sem o adesivo do lado.
   cacamba: { color: "#a3141c", metalness: .3, roughness: .4 },
   madeira: { color: "#a8692f", metalness: 0, roughness: .5 },

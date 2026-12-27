@@ -10,6 +10,7 @@ Carros novos do jogo, um arquivo por carro, desenhados com a mesma biblioteca. A
 | `charrete` | Rolê Charrete 1.6/S | Chevette sedã de duas portas, 1988 |
 | `topazio` | Rolê Topázio Seis | Opala SS cupê de seis cilindros, 1978 |
 | `corca` | Rolê Corça Maxi 1.4, que no código e nos jogos salvos se chama `hatch` (D-110) | Corsa Hatch Maxx 1.4, com a frente de 2008 a 2012 |
+| `unico` | Xodó Único Mil | Uno Mille de duas portas, 1990 a 1994 |
 | `giro` | Rolê Giro 1.8, a viatura comum. Não está à venda e só existe por fora | Spin LT 1.8, 2013 |
 
 ## Gerar
@@ -34,6 +35,7 @@ Cada carro grava três malhas em `generated/lab/`: `<carro>-road.glb` por fora, 
 | `details.cjs` | Rodas, faróis, limpadores, emblemas, placas e a gravação do arquivo |
 | `interior.cjs` | O que todo interior tem: forros, bancos, portas, painel, volante e os dados dos vidros |
 | `folga.cjs` | O que o Gole e a Saideira dividem: perfil do lado, cabine, para-brisa e emblema |
+| `xodo.cjs` | O emblema da Xodó: um coração dentro de um aro |
 | `<carro>.cjs` | O carro por fora |
 | `<carro>-cabin.cjs` | O interior dele |
 | `<carro>-kit.cjs` | As medidas para as [peças da oficina](../hatch-v3/kit.cjs) |
@@ -121,6 +123,22 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 - Vistas: "Chevrolet Opala SS (1972)", em the-blueprints.com, usada só para medir.
 - Fotos: [JK Carros](https://jkcarros.com.br/?p=11272) e, no Wikimedia Commons, "Chevrolet Opala SS - 1978" e "Chevrolet Opala SS 1976".
 
+### Xodó Único Mil
+
+| | Medida | De onde |
+|---|---|---|
+| Comprimento, largura e altura | 3,644 × 1,548 × 1,445 m | ficha |
+| Entre-eixos | 2,361 m | ficha |
+| Bitolas | 1,337 e 1,346 m | ficha |
+| Motor e peso | 1.0 de 56 cv, 798 kg | ficha |
+| Marchas | cinco, com relações estimadas | conta pela velocidade final e pelo 0 a 100 |
+| Pneu 145/80 R13 | raio de 0,281 m | conta |
+| Curvas da chapa, vidros e interior | | medidos no desenho em vistas e nas fotos |
+
+- Ficha: Ficha Completa, comparativo entre Uno Mille 1.0 1991 e Uno S 1.3.
+- Vistas: "1986 Fiat Uno 3-door 60", em getoutlines.com, com licença CC BY 4.0, usada só para medir. Conferido também em carsized.com, Fiat Uno 3 portas de 1989.
+- Fotos por fora e do painel: Car.blog.br, Fiat Uno Mille de 1990 a 1994.
+
 ### Rolê Giro
 
 | | Medida | De onde |
@@ -155,6 +173,8 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 
 - **Carro só por fora:** sem os arquivos `-cabin.cjs` e `-kit.cjs`, o gerador faz só a carroceria. É o caso da viatura.
 - **`covered`** diz o que some debaixo de um para-choque novo. No Topázio são as lâminas cromadas e as duas placas.
+- **`halved: true`** num painel desenha a metade direita, e o espelho completa sem fresta no meio. Serve para o capô em concha e a tampa que dobram a esquina, como no Único.
+- **`plasticoEscuro`** é o para-choque sem pintura. O material `preto` é o forro, e a régua não aceita peça presa nele.
 - **`cloth: "ribbed"`** troca o tecido de fábrica por vinil em gomos.
 - **`drill`** no volante faz os raios de chapa, com furos.
 - **`lid.from`** no kit diz de que altura a tampa traseira começa.
@@ -167,4 +187,4 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 
 ## Conferir
 
-O gerador para com erro se uma linha de painel cruzar com ela mesma ou com um recorte. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta, 165 mil no Gole, 177 mil no Charrete, 178 mil no Corça, 179 mil na Saideira, 188 mil no Giro e 189 mil no Topázio. Para as peças da oficina, rode `node art/cars/coachwork/encaixe.cjs`. O jogo troca por versões mais simples quando o carro está longe.
+O gerador para com erro se uma linha de painel cruzar com ela mesma ou com um recorte. No jogo, `res://tests/car_model.gd` e `res://tests/cabin.gd` conferem rodas, folgas, luzes e nomes de cada carro. Por fora, são cerca de 150 mil triângulos no Seta, 165 mil no Gole, 167 mil no Único, 177 mil no Charrete, 178 mil no Corça, 179 mil na Saideira, 188 mil no Giro e 189 mil no Topázio. Para as peças da oficina, rode `node art/cars/coachwork/encaixe.cjs`. O jogo troca por versões mais simples quando o carro está longe.

@@ -305,8 +305,11 @@ class Skin {
      pontos 3D. `gap` é a fresta inteira, dividida com o vizinho; `bevel`, a quina
      virada; `depth`, a altura da parede. `sink` afunda o painel: um número ou uma
      conta do ponto e da normal. `step` é o tamanho do triângulo na parte lisa, e
-     `seeds`, pontos ao longo dos vincos, para a malha acompanhar a dobra. */
-  panel(mesh, { from, outline, holes = [], seeds = [], gap = .005, bevel = .003, depth = .014, sink = 0, step = .045, fine = .009, turn = 9, wall = true, most }) {
+     `seeds`, pontos ao longo dos vincos, para a malha acompanhar a dobra. Com
+     `halved`, o painel é a metade direita de uma peça: a beirada em x = 0 passa um fio
+     para dentro da outra metade, que é o espelho dela, e não ganha fresta. Serve para o
+     que dá a volta nos dois lados. */
+  panel(mesh, { from, outline, holes = [], seeds = [], gap = .005, bevel = .003, depth = .014, sink = 0, step = .045, fine = .009, turn = 9, wall = true, halved = false, most }) {
     const seenFrom = eye(from), flat = seenFrom.flat
     const deep = typeof sink === "function" ? sink : () => sink
     const lift = q => {
@@ -336,9 +339,14 @@ class Skin {
       })
     })
     const edge = gap / 2
+    const joins = p => halved && Math.abs(p[0]) < 1e-5
+    const shrunk = ({ p, inward }) => {
+      const q = add(p, scale(inward, edge + bevel))
+      return joins(p) ? [-2e-5, q[1], q[2]] : q
+    }
     const inner = frames.map((ring, r) => {
       const name = `Panel at ${outline[0].map(v => v.toFixed(2))}, ring ${r}`
-      const [points, own] = untangle(ring.map(({ p, inward }) => flat(add(p, scale(inward, edge + bevel)))), ring, name)
+      const [points, own] = untangle(ring.map(f => flat(shrunk(f))), ring, name)
       frames[r] = own
       return points
     })
@@ -400,8 +408,9 @@ class Skin {
       }
       const top = loop.map(place)
       const rows = loop.map(i => {
-        const { n, out } = near(i), id = place(i)
-        const at = mesh.positions.slice(id * 3, id * 3 + 3), lip = add(at, sub(scale(out, bevel), scale(n, bevel * .8)))
+        const { p, n, out } = near(i), id = place(i), at = mesh.positions.slice(id * 3, id * 3 + 3)
+        if (joins(p)) return [id, mesh.point(at, n), mesh.point(sub(at, scale(n, depth)), n)]
+        const lip = add(at, sub(scale(out, bevel), scale(n, bevel * .8)))
         const slant = unit(add(n, out)), low = sub(add(at, scale(out, bevel)), scale(n, depth))
         // Altura negativa sobe: é o copo de um farol, visto por dentro.
         const facing = depth < 0 ? scale(out, -1) : out

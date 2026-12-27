@@ -10,7 +10,7 @@ const path = require("node:path")
 const kit = require("../hatch-v3/kit.cjs")
 const { toGLB } = require("../hatch-v3/hatch.js")
 
-const CARS = ["corca", "seta", "gole", "saideira", "charrete", "topazio", "giro"]
+const CARS = ["corca", "seta", "gole", "saideira", "charrete", "topazio", "unico", "giro"]
 const args = process.argv.slice(2)
 const out = args.find(a => a.startsWith("--out="))?.slice(6)
 const folder = out ? path.resolve(out) : path.resolve(__dirname, "../../../generated/lab")
