@@ -49,6 +49,10 @@ mod tests;
 mod tidy;
 mod trades;
 mod trench;
+mod typology;
+mod typology_dress;
+#[cfg(test)]
+mod typology_tests;
 mod verify;
 mod walks;
 mod wires;

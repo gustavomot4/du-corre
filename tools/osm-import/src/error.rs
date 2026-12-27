@@ -44,6 +44,10 @@ pub enum ImportError {
     Shops(#[from] dc_world::ShopsError),
     #[error("shops.toml has no market {0:?}")]
     NoMarket(&'static str),
+    #[error("areas/mixes.toml has no mix {0:?}")]
+    NoMix(String),
+    #[error("areas/mixes.toml: {0}")]
+    Mixes(String),
     #[error("thread pool: {0}")]
     Threads(#[from] rayon::ThreadPoolBuildError),
     #[error("{0}")]

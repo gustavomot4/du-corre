@@ -1,0 +1,234 @@
+# Que tipo de prédio comum existe em cada parte da cidade. O guia é a seção
+# "Prédios comuns: escolher a mistura" de docs/mapa.md.
+#
+# Uma mistura tem seis tabelas, pelo que o prédio é no mapa:
+#   house  casas            shop  comércio de até 3 andares
+#   low    apartamentos e comércio de 4 a 7 andares
+#   tower  apartamentos mais altos
+#   office escritórios      shed  galpões, fábricas e garagens
+# O número é o peso do tipo. "plain" são os cinco jeitos simples de cada uso. O tipo
+# que não cabe no prédio (andares, planta) sai do sorteio.
+#
+# Casas: gable (sobrado de empena), row (geminadas), palacete, self-built (laje à
+# espera do próximo andar), modern, seventies.
+# Comércio: deco, eclectic, clad (fachada de metal), steel.
+# Galpões: brickworks (fábrica de tijolo), shed (metal), car-park.
+# Apartamentos: walk-up (sem elevador), ribbed (centro, anos 30 e 40), band (anos
+# 50), neoclassic, veranda (varanda larga), studio, shafted (anos 80), housing.
+# Escritórios: mirror, finned, brise.
+
+[[mix]]
+id = "bairro"
+about = "O que serve a qualquer bairro que não escolheu"
+house = { gable = 3, row = 3, seventies = 4, self-built = 1.5, palacete = 0.7, modern = 0.7, plain = 1.5 }
+shop = { deco = 2.5, eclectic = 1, clad = 2.5, steel = 1, plain = 2 }
+low = { walk-up = 5, band = 1.5, shafted = 1, housing = 1, plain = 1.5 }
+tower = { band = 1.5, neoclassic = 2.5, veranda = 2.5, studio = 1.5, shafted = 2.5, housing = 0.5, plain = 1.5 }
+office = { mirror = 2, finned = 2, brise = 2.5, plain = 1.5 }
+shed = { brickworks = 2, shed = 4, car-park = 1, plain = 1 }
+
+[[mix]]
+id = "paulista"
+about = "Avenida Paulista e as ruas de trás: torre de banco, prédio dos anos 50"
+house = { palacete = 3, gable = 2, seventies = 1, modern = 1, plain = 1 }
+shop = { deco = 2, clad = 2, steel = 3, eclectic = 1, plain = 1.5 }
+low = { walk-up = 3, band = 3, studio = 1.5, plain = 1.5 }
+tower = { band = 5, veranda = 1.5, studio = 2, shafted = 2, neoclassic = 0.7, ribbed = 0.7, plain = 1.5 }
+office = { mirror = 3, finned = 3, brise = 4.5, plain = 1.5 }
+shed = { car-park = 5, shed = 1, plain = 1 }
+
+[[mix]]
+id = "augusta"
+about = "Baixo Augusta e Consolação: sobrado virado loja, prédio de estúdio"
+house = { gable = 2, row = 3, palacete = 2, seventies = 1, plain = 1 }
+shop = { deco = 4, eclectic = 3, clad = 1.5, steel = 2, plain = 1.5 }
+low = { walk-up = 4, band = 2.5, studio = 2, ribbed = 1, plain = 1 }
+tower = { studio = 4, band = 4, veranda = 1.5, ribbed = 1.5, shafted = 1, plain = 1.5 }
+office = { brise = 4, finned = 2, mirror = 1, plain = 1.5 }
+shed = { car-park = 5, shed = 1, plain = 1 }
+
+[[mix]]
+id = "jardins"
+about = "Jardins e Pinheiros nobre: muro alto, casa moderna, loja cara"
+house = { modern = 4, gable = 3.5, palacete = 1, seventies = 1, plain = 1 }
+shop = { steel = 4, deco = 1.5, clad = 1, eclectic = 1.5, plain = 1.5 }
+low = { walk-up = 3, band = 3, studio = 1.5, shafted = 1, plain = 1 }
+tower = { neoclassic = 3, veranda = 3, band = 3.5, shafted = 2, studio = 1, plain = 1.5 }
+office = { finned = 4, brise = 2, mirror = 1.5, plain = 1 }
+shed = { car-park = 2, shed = 1, plain = 1 }
+
+[[mix]]
+id = "bixiga"
+about = "Bixiga: casa de imigrante, cantina, cortiço e predinho"
+house = { palacete = 5, row = 4, gable = 2, seventies = 1, self-built = 1, plain = 1 }
+shop = { eclectic = 5, deco = 3, clad = 1, plain = 1.5 }
+low = { walk-up = 5, band = 2, ribbed = 1, plain = 1 }
+tower = { band = 3, shafted = 2, studio = 2, ribbed = 1, plain = 1.5 }
+office = { brise = 3, finned = 1, mirror = 0.7, plain = 1.5 }
+shed = { car-park = 3, shed = 2, brickworks = 1, plain = 1 }
+
+[[mix]]
+id = "centro"
+about = "Centro velho e novo: anos 30 a 50, garagem de vários andares"
+house = { palacete = 4, row = 2, plain = 1 }
+shop = { eclectic = 6, deco = 4, clad = 2, plain = 1.5 }
+low = { ribbed = 3, band = 2, walk-up = 2, plain = 1 }
+tower = { ribbed = 6, band = 5, plain = 1.5 }
+office = { ribbed = 3, brise = 4, mirror = 0.6, plain = 1.5 }
+shed = { car-park = 6, brickworks = 2, plain = 1 }
+
+[[mix]]
+id = "atacado"
+about = "25 de Março, Santa Ifigênia e Brás: loja atrás de fachada de metal"
+house = { row = 2, palacete = 2, plain = 1 }
+shop = { clad = 6, eclectic = 4, deco = 3, plain = 1 }
+low = { ribbed = 3, walk-up = 3, band = 2, plain = 1 }
+tower = { ribbed = 5, band = 4, housing = 1, plain = 1.5 }
+office = { brise = 4, ribbed = 3, plain = 1 }
+shed = { car-park = 4, brickworks = 4, shed = 2, plain = 0.8 }
+
+[[mix]]
+id = "liberdade"
+about = "Liberdade: predinho comercial, fachada refeita, prédio dos anos 60"
+house = { row = 3, palacete = 2, gable = 2, seventies = 1, plain = 1 }
+shop = { clad = 4, deco = 3, eclectic = 1.5, plain = 1.5 }
+low = { walk-up = 4, band = 3, ribbed = 1, plain = 1 }
+tower = { band = 4, ribbed = 2, shafted = 2, studio = 1, plain = 1.5 }
+office = { brise = 4, finned = 1, plain = 1 }
+shed = { car-park = 4, shed = 1, plain = 1 }
+
+[[mix]]
+id = "vila"
+about = "Vila Madalena, Vila Mariana e Paraíso: sobrado, geminada, ateliê"
+house = { gable = 5, row = 5, seventies = 2, modern = 1.5, palacete = 0.7, plain = 1 }
+shop = { steel = 4, deco = 2, clad = 1, eclectic = 1, plain = 1.5 }
+low = { walk-up = 4, studio = 2, shafted = 1.5, band = 1, plain = 1 }
+tower = { veranda = 4, neoclassic = 2.5, shafted = 2.5, studio = 2, band = 1, plain = 1.5 }
+office = { finned = 3, brise = 2, mirror = 1, plain = 1.5 }
+shed = { shed = 3, brickworks = 2, car-park = 1, plain = 1 }
+
+[[mix]]
+id = "moema"
+about = "Moema e Vila Nova Conceição: torre de apartamento com varanda"
+house = { modern = 3, gable = 3, seventies = 3, row = 1.5, plain = 1 }
+shop = { steel = 4, deco = 1.5, clad = 1.5, plain = 1.5 }
+low = { walk-up = 3, shafted = 2, studio = 1.5, band = 1, plain = 1 }
+tower = { neoclassic = 5, veranda = 5, shafted = 3, studio = 1, plain = 1 }
+office = { finned = 4, mirror = 2, brise = 1.5, plain = 1 }
+shed = { shed = 2, car-park = 2, plain = 1 }
+
+[[mix]]
+id = "berrini"
+about = "Berrini, Faria Lima e Marginal Pinheiros: vidro e negócio"
+house = { modern = 2, gable = 3, seventies = 3, row = 2, plain = 1 }
+shop = { steel = 4, clad = 2, deco = 1, plain = 1.5 }
+low = { finned = 3, walk-up = 2, studio = 1.5, plain = 1 }
+tower = { veranda = 5, neoclassic = 3, studio = 3, shafted = 1, plain = 1 }
+office = { mirror = 6, finned = 6, brise = 0.7, plain = 0.8 }
+shed = { shed = 4, car-park = 2, plain = 1 }
+
+[[mix]]
+id = "fabrica"
+about = "Brás, Mooca e Belém: fábrica de tijolo, vila operária, galpão"
+house = { row = 7, gable = 2, seventies = 2, self-built = 1, palacete = 0.7, plain = 1 }
+shop = { eclectic = 3, deco = 3, clad = 3, plain = 1.5 }
+low = { walk-up = 5, housing = 1.5, band = 1.5, plain = 1 }
+tower = { veranda = 4, neoclassic = 2.5, shafted = 2, housing = 1.5, studio = 1, plain = 1 }
+office = { brise = 3, finned = 1, mirror = 1, plain = 1.5 }
+shed = { brickworks = 7, shed = 3, car-park = 0.7, plain = 0.6 }
+
+[[mix]]
+id = "leste"
+about = "Tatuapé e os bairros de sobrado da zona leste"
+house = { gable = 3, seventies = 5, row = 4, self-built = 2, modern = 0.7, plain = 1 }
+shop = { clad = 4, deco = 3, steel = 1, plain = 1.5 }
+low = { walk-up = 4, housing = 2, shafted = 1.5, plain = 1 }
+tower = { neoclassic = 6, veranda = 4, shafted = 2.5, housing = 1, plain = 1 }
+office = { mirror = 3, finned = 2, brise = 1.5, plain = 1.5 }
+shed = { shed = 5, brickworks = 3, car-park = 0.7, plain = 1 }
+
+[[mix]]
+id = "quebrada"
+about = "Autoconstrução, conjunto habitacional e comércio de rua"
+house = { self-built = 9, seventies = 2, row = 1.5, plain = 0.8 }
+shop = { clad = 3, deco = 2, plain = 3 }
+low = { housing = 5, walk-up = 2, plain = 1 }
+tower = { housing = 7, shafted = 1.5, neoclassic = 1, plain = 1 }
+office = { brise = 2, plain = 1.5 }
+shed = { shed = 6, brickworks = 1, plain = 1.5 }
+
+[[mix]]
+id = "oficinas"
+about = "Interlagos e beira de avenida: galpão, oficina, sobrado simples"
+house = { seventies = 4, self-built = 4, gable = 2, row = 1.5, modern = 0.7, plain = 1 }
+shop = { clad = 4, steel = 1.5, deco = 1.5, plain = 2 }
+low = { housing = 3, walk-up = 3, shafted = 1, plain = 1 }
+tower = { housing = 3, neoclassic = 3, veranda = 2.5, shafted = 2, plain = 1 }
+office = { mirror = 2, finned = 2, brise = 2, plain = 1.5 }
+shed = { shed = 8, brickworks = 1.5, plain = 1 }
+
+# As partes da Paulista e do centro, em metros da cidade real (x para leste, z para o
+# sul, a partir do MASP). A primeira que contém o ponto vale. As outras áreas põem as
+# suas em areas/<área>/area.toml.
+
+[[quarter]]
+mix = "liberdade"
+x = [1760.0, 2560.0]
+z = [-1030.0, 400.0]
+
+[[quarter]]
+mix = "atacado"
+x = [2250.0, 2900.0]
+z = [-2700.0, -1700.0]
+
+# Santa Ifigênia, da Ipiranga até a Luz.
+[[quarter]]
+mix = "atacado"
+x = [1450.0, 2250.0]
+z = [-3300.0, -1950.0]
+
+[[quarter]]
+mix = "centro"
+x = [640.0, 2760.0]
+z = [-3300.0, -1050.0]
+
+[[quarter]]
+mix = "bixiga"
+x = [560.0, 1760.0]
+z = [-1050.0, 330.0]
+
+# As duas calçadas da Paulista e as ruas de trás correm na diagonal: quatro degraus.
+[[quarter]]
+mix = "paulista"
+x = [-800.0, -300.0]
+z = [-800.0, -200.0]
+
+[[quarter]]
+mix = "paulista"
+x = [-300.0, 200.0]
+z = [-420.0, 260.0]
+
+[[quarter]]
+mix = "paulista"
+x = [200.0, 700.0]
+z = [60.0, 700.0]
+
+[[quarter]]
+mix = "paulista"
+x = [700.0, 1250.0]
+z = [500.0, 1150.0]
+
+[[quarter]]
+mix = "augusta"
+x = [-1000.0, 1000.0]
+z = [-1900.0, -200.0]
+
+[[quarter]]
+mix = "vila"
+x = [560.0, 1800.0]
+z = [330.0, 2400.0]
+
+[[quarter]]
+mix = "jardins"
+x = [-2200.0, 700.0]
+z = [-1000.0, 2400.0]

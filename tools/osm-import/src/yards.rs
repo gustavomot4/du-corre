@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashMap};
 use dc_world::{BlockId, StreetClass, Surface};
 use rayon::prelude::*;
 
-use crate::buildings::{Buildings, Kind};
+use crate::buildings::{Body, Buildings, Kind};
 use crate::decks::Decks;
 use crate::dressing::{self, Trim};
 use crate::geo::{
@@ -21,7 +21,6 @@ use crate::poly::{self, Shapes};
 use crate::shrink::Greens;
 use crate::station::Station;
 use crate::streets::Network;
-use crate::style::Style;
 use crate::terrain::Terrain;
 use crate::woods::Woods;
 
@@ -242,7 +241,7 @@ impl Place<'_> {
         };
         let body = &self.houses.bodies[owner.body];
         let id = hash(body.seed);
-        match before(&body.style(), body.floors, id, &owner, avenue) {
+        match before(body, id, &owner, avenue) {
             Some(front) => Edge::Fenced(id, front),
             None => Edge::Open((owner.away + 0.5).min(14.0)),
         }
@@ -319,7 +318,8 @@ pub struct Owner {
 }
 
 /// What a building has between itself and the sidewalk. `None` when open.
-fn before(style: &Style, floors: u8, id: u64, owner: &Owner, avenue: bool) -> Option<Front> {
+fn before(body: &Body, id: u64, owner: &Owner, avenue: bool) -> Option<Front> {
+    let (style, floors) = (body.style(), body.floors);
     let luck = |n: u64| draw(id, 70 + n);
     let base = Front {
         fence: Fence::Masonry {
@@ -342,9 +342,10 @@ fn before(style: &Style, floors: u8, id: u64, owner: &Owner, avenue: bool) -> Op
     } else {
         PLAIN_BARS
     };
-    match style.kind {
+    match body.kind {
         // The old houses bring the fence of their garden: landmarks/houses.rs.
         Kind::Painted | Kind::Gallery | Kind::Landmark => None,
+        Kind::TypeA | Kind::TypeB | Kind::TypeC => None,
         Kind::Shop => (!owner.ahead).then_some(base),
         Kind::Office if avenue || owner.ahead && luck(1) < 0.65 => None,
         Kind::House => {

@@ -35,6 +35,7 @@ use crate::streets::Network;
 use crate::terrain::Terrain;
 use crate::tidy::{Tidied, tidy};
 use crate::trades::{Markets, Stock};
+use crate::typology::Quarters;
 use crate::woods::Woods;
 use crate::yards::{self, Yards};
 use crate::{dem, far, graph, ground, iron, life, markings, plates, props, signs, trench, walks};
@@ -66,6 +67,8 @@ struct Ask<'a> {
     seams: &'a [Seam],
     /// Altitude of y = 0, or what the ground at the origin says.
     altitude: Option<f64>,
+    /// Which ordinary buildings stand where.
+    quarters: &'a Quarters,
 }
 
 pub struct World {
@@ -90,6 +93,8 @@ pub struct Notes {
     /// Buildings left and gone where the city got smaller.
     pub shrunk: [usize; 2],
     pub bodies: usize,
+    /// How many ordinary buildings are of each typology.
+    pub typologies: BTreeMap<&'static str, usize>,
     pub tally: Tally,
     pub decks: usize,
     /// Metres of street lowered to pass under a bridge.
@@ -169,6 +174,7 @@ fn make(options: Options, only_ground: bool) -> Result<Made> {
         spawns: &area.spawns,
         seams: &options.seams,
         altitude: Some(ALTITUDE_M),
+        quarters: &area.quarters,
     };
     let mut made = assemble(osm, &surface, projection, &ask, only_ground, &mut clock)?;
     if let Made::World(world) = &mut made {
@@ -184,6 +190,7 @@ pub fn assemble_for_tests(
     projection: Projection,
     region: Region,
     plan: &Plan,
+    quarters: &Quarters,
 ) -> Result<World> {
     let ask = Ask {
         name: "Test",
@@ -192,6 +199,7 @@ pub fn assemble_for_tests(
         spawns: &graph::first_spawns(),
         seams: &[],
         altitude: None,
+        quarters,
     };
     let mut clock = Clock(Instant::now(), Vec::new());
     match assemble(osm, surface, projection, &ask, false, &mut clock)? {
@@ -285,6 +293,7 @@ fn assemble(
     clock.lap("divide the ground");
 
     let mut houses = Buildings::build(&tagged, &net, &all_parts, &above, wide, &terrain, &shops);
+    houses.settle(ask.quarters, &net, |p| shrunk.back(p));
     let (inner, mut outer): (Vec<_>, Vec<_>) = wide
         .blocks()
         .zip(all_parts)
@@ -511,6 +520,7 @@ fn assemble(
             gain: recovery.gain,
             shrunk: [shrunk.kept, shrunk.dropped],
             bodies: houses.bodies.len(),
+            typologies: houses.typologies(),
             tally: houses.tally,
             areas,
             decks: decks.list.len(),
@@ -773,6 +783,10 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
         "buildings: {} volumes, {} cut by the street, {} dropped, {} with guessed height",
         n.bodies, n.tally.cut, n.tally.dropped, n.tally.guessed
     );
+    let mut sorts: Vec<_> = n.typologies.iter().collect();
+    sorts.sort_by_key(|(id, many)| (std::cmp::Reverse(**many), **id));
+    let sorts: Vec<String> = sorts.iter().map(|(id, n)| format!("{id} {n}")).collect();
+    let _ = writeln!(s, "typologies: {}", sorts.join(", "));
     println!(
         "shrunk:  {} buildings kept between the places, {} gone",
         n.shrunk[0], n.shrunk[1]

@@ -17,6 +17,7 @@ use crate::mesh::face_normal;
 use crate::osm::Osm;
 use crate::shrink::Plan;
 use crate::streets::Network;
+use crate::typology::Quarters;
 use crate::verify::{Probe, borders};
 use crate::{ground, poly};
 
@@ -243,7 +244,15 @@ fn map() -> (Osm, Raster, Projection) {
 
 fn make() -> World {
     let (osm, raster, projection) = map();
-    build::assemble_for_tests(osm, &raster, projection, REGION, &AS_IS).unwrap()
+    build::assemble_for_tests(
+        osm,
+        &raster,
+        projection,
+        REGION,
+        &AS_IS,
+        &Quarters::default(),
+    )
+    .unwrap()
 }
 
 static WORLD: LazyLock<World> = LazyLock::new(make);

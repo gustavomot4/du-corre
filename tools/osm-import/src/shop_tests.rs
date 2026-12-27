@@ -17,19 +17,45 @@ use crate::geo::{P2, Projection, Region, add, dist, mul, right, sub, unit};
 use crate::osm::Osm;
 use crate::tests::{AS_IS, facades, hillside, painted};
 use crate::trades::{SAME_ADVERT_M, SAME_BRAND_M};
+use crate::typology::Quarters;
 use crate::verify::Probe;
 
 const REGION: Region = Region::new(-1, 0, -1, 0);
 
 /// Writes streets and buildings in the format of the map.
-struct Sketch {
+pub struct Sketch {
     projection: Projection,
     xml: String,
     next: i64,
 }
 
 impl Sketch {
-    fn way(&mut self, points: &[P2], tags: &[(&str, &str)]) {
+    pub fn new() -> Self {
+        Self {
+            projection: Projection::new(build::ORIGIN.0, build::ORIGIN.1),
+            xml: "<osm>".into(),
+            next: 1,
+        }
+    }
+
+    /// The world over a ground as high as `height` says.
+    pub fn world(mut self, height: impl Fn(P2) -> f64, quarters: &Quarters) -> World {
+        self.xml += "</osm>";
+        let osm = Osm::parse(&self.xml, self.projection).unwrap();
+        let (origin, n) = ([-600.0, -600.0], 41);
+        let at = |k: usize, i: usize| origin[i] + 30.0 * k as f64;
+        let values = (0..n * n).map(|k| height([at(k % n, 0), at(k / n, 1)]));
+        let raster = Raster {
+            origin,
+            step: [30.0, 30.0],
+            nx: n,
+            nz: n,
+            values: values.collect(),
+        };
+        build::assemble_for_tests(osm, &raster, self.projection, REGION, &AS_IS, quarters).unwrap()
+    }
+
+    pub fn way(&mut self, points: &[P2], tags: &[(&str, &str)]) {
         let first = self.next;
         for p in points {
             let (lat, lon) = self.projection.to_geographic(*p);
@@ -55,18 +81,13 @@ impl Sketch {
     }
 
     /// From a corner to the opposite one.
-    fn house(&mut self, a: P2, b: P2, tags: &[(&str, &str)]) {
+    pub fn house(&mut self, a: P2, b: P2, tags: &[(&str, &str)]) {
         self.way(&[a, [b[0], a[1]], b, [a[0], b[1]]], tags);
     }
 }
 
 fn make() -> World {
-    let projection = Projection::new(build::ORIGIN.0, build::ORIGIN.1);
-    let mut s = Sketch {
-        projection,
-        xml: "<osm>".into(),
-        next: 1,
-    };
+    let mut s = Sketch::new();
     let street = |name: &'static str, kind: &'static str| [("name", name), ("highway", kind)];
     s.way(
         &[[-250.0, 0.0], [250.0, 0.0]],
@@ -111,19 +132,7 @@ fn make() -> World {
         s.house([x, 108.0], [x + 9.0, 118.0], &tags);
         s.house([x, 82.0], [x + 9.0, 92.0], &tags);
     }
-    s.xml += "</osm>";
-    let osm = Osm::parse(&s.xml, projection).unwrap();
-    let (origin, n) = ([-600.0, -600.0], 41);
-    let at = |k: usize, i: usize| origin[i] + 30.0 * k as f64;
-    let values = (0..n * n).map(|k| hillside([at(k % n, 0), at(k / n, 1)]));
-    let raster = Raster {
-        origin,
-        step: [30.0, 30.0],
-        nx: n,
-        nz: n,
-        values: values.collect(),
-    };
-    build::assemble_for_tests(osm, &raster, projection, REGION, &AS_IS).unwrap()
+    s.world(hillside, &Quarters::default())
 }
 
 static WORLD: LazyLock<World> = LazyLock::new(make);

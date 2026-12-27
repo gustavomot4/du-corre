@@ -13,6 +13,7 @@ use crate::geo::{P2, Region};
 use crate::graph::{self, Wish};
 use crate::plan;
 use crate::shrink::{Greens, Lawn, Place, Plan, Row};
+use crate::typology::{Quarter, Quarters};
 
 /// The folder of the area that was here first.
 pub const FIRST: &str = "paulista";
@@ -47,6 +48,11 @@ struct Told {
     palms: Vec<Row>,
     #[serde(default, rename = "spawn")]
     spawns: Vec<Wish>,
+    /// Which ordinary buildings it has, one of `areas/mixes.toml`, and where it
+    /// has others.
+    mix: Option<String>,
+    #[serde(default, rename = "quarter")]
+    quarters: Vec<Quarter>,
 }
 
 pub struct Area {
@@ -56,21 +62,23 @@ pub struct Area {
     pub region: Region,
     pub plan: Plan,
     pub spawns: Vec<Wish>,
+    pub quarters: Quarters,
     /// Where its extract is, if it has one in the repository.
     map: Option<PathBuf>,
 }
 
 impl Area {
-    fn first() -> Self {
-        Self {
+    fn first() -> Result<Self> {
+        Ok(Self {
             id: FIRST.to_owned(),
             name: "Paulista".to_owned(),
             ready: true,
             region: plan::REGION,
             plan: plan::CITY,
             spawns: graph::first_spawns(),
+            quarters: Quarters::first()?,
             map: None,
-        }
+        })
     }
 
     fn read(folder: &Path, id: &str) -> Result<Self> {
@@ -104,6 +112,7 @@ impl Area {
                 }),
             },
             spawns: told.spawns,
+            quarters: Quarters::of(told.mix.as_deref(), &told.quarters)?,
             map: Some(folder.join(id).join(MAP)),
         })
     }
@@ -127,7 +136,7 @@ impl Atlas {
             }
         }
         ids.sort();
-        let mut areas = vec![Area::first()];
+        let mut areas = vec![Area::first()?];
         for id in ids {
             areas.push(Area::read(folder, &id)?);
         }

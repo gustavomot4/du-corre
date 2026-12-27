@@ -186,6 +186,8 @@ impl Ground<'_> {
             shape,
             kind: Kind::Landmark,
             landmark: Some(landmark),
+            built: None,
+            part: false,
             floors: 1,
             floating: false,
             foot,

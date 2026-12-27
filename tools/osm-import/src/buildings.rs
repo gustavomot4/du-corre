@@ -13,13 +13,15 @@ use crate::geo::{
 };
 use crate::ground::{KERB_M, Partition, sidewalk_width};
 use crate::landmarks::{self, Landmark};
-use crate::mesh::{BlockBuilder, Vertex, Wall};
+use crate::mesh::{BlockBuilder, Vertex, Wall, quad};
 use crate::osm::{Area, Osm};
 use crate::poly::{self, Shapes};
 use crate::streets::Network;
 use crate::style::Style;
 use crate::terrain::Terrain;
-use crate::trades::{Hint, Markets, Sells, Stock, Vacancy, Zone};
+use crate::trades::{self, Hint, Markets, Sells, Stock, Vacancy, Zone};
+use crate::typology::{Built, Lot, Quarters, Typology};
+use crate::typology_dress;
 use crate::yards::Owner;
 
 /// Low bits of the `g` channel of facades and roofs.
@@ -38,6 +40,11 @@ pub enum Kind {
     Gallery = 7,
     /// One of `landmarks`, with walls of its own.
     Landmark = 8,
+    /// Only for the shader: one of the typologies, eight to each of these, the
+    /// first three bits of the seed.
+    TypeA = 9,
+    TypeB = 10,
+    TypeC = 11,
 }
 
 /// Height of the street-level band, where shop fronts go.
@@ -170,6 +177,10 @@ pub struct Body {
     pub bounds: Rect,
     pub kind: Kind,
     pub landmark: Option<Landmark>,
+    /// Which sort of ordinary building, or one of the five ways of its kind.
+    pub built: Option<Built>,
+    /// Of a building that the map tells in parts.
+    pub part: bool,
     pub floors: u8,
     /// Hangs in the air: nothing solid below `foot`.
     pub floating: bool,
@@ -200,6 +211,8 @@ pub struct Buildings {
     doors: Vec<[P2; 2]>,
     doors_near: Buckets,
     adverts: Vec<Vec<Advert>>,
+    /// `trades::trading` of every street, in the order of `Network::edges`.
+    trading: Vec<f64>,
 }
 
 /// The walls of a body with the shops along them.
@@ -236,13 +249,24 @@ struct Setting {
     to_avenue: f64,
 }
 
-fn setting(net: &Network, avenue: &[usize], p: P2) -> Setting {
+/// The class of a street for who opens a shop there: people walk in from
+/// everywhere to the ones known for what they sell.
+fn walked(net: &Network, trading: &[f64], i: usize) -> StreetClass {
+    let class = net.edges[i].class;
+    if trading[i] > 0.0 {
+        class.min(StreetClass::Tertiary)
+    } else {
+        class
+    }
+}
+
+fn setting(net: &Network, avenue: &[usize], trading: &[f64], p: P2) -> Setting {
     let mut best = (f64::MAX, None);
     for i in net.near(p, 45.0) {
         let e = &net.edges[i];
         let d = e.nearest(p).1;
         if d < best.0 && !e.bridge {
-            best = (d, Some(e.class));
+            best = (d, Some(walked(net, trading, i)));
         }
     }
     Setting {
@@ -349,7 +373,15 @@ fn classify(t: &Tagged<'_>, area: f64, seed: u64, place: &Setting) -> (Kind, f64
         let floors: f64 = match known {
             Some(Kind::House) => 1.0 + (luck * 2.0).floor(),
             Some(Kind::Shop | Kind::Industrial | Kind::Painted) => 1.0 + (luck * 2.0).floor(),
-            Some(Kind::Public | Kind::Gallery | Kind::Landmark) => 3.0 + (luck * 3.0).floor(),
+            // The last three are never what a tag says.
+            Some(
+                Kind::Public
+                | Kind::Gallery
+                | Kind::Landmark
+                | Kind::TypeA
+                | Kind::TypeB
+                | Kind::TypeC,
+            ) => 3.0 + (luck * 3.0).floor(),
             Some(Kind::Apartments) => 9.0 + (luck * 12.0).floor(),
             Some(Kind::Office) => 8.0 + (luck * 12.0).floor(),
             None if area < 200.0 => 1.0 + (luck * 2.0).floor(),
@@ -402,6 +434,11 @@ impl Buildings {
         let avenue: Vec<usize> = (0..net.edges.len())
             .filter(|i| net.edges[*i].name == "Avenida Paulista")
             .collect();
+        let trading: Vec<f64> = net
+            .edges
+            .iter()
+            .map(|e| trades::trading(shops, &e.name))
+            .collect();
         let mut rough: Vec<Rough> = tagged
             .par_iter()
             .filter_map(|t| {
@@ -415,7 +452,7 @@ impl Buildings {
                 if area < if t.part { 0.3 } else { 7.0 } {
                     return None;
                 }
-                let place = setting(net, &avenue, middle);
+                let place = setting(net, &avenue, &trading, middle);
                 let (kind, top, sure) = classify(t, area, t.area.id as u64, &place);
                 Some(Rough {
                     tagged: *t,
@@ -537,7 +574,69 @@ impl Buildings {
             doors: Vec::new(),
             doors_near: Buckets::default(),
             adverts: Vec::new(),
+            trading,
         }
+    }
+
+    /// Gives every ordinary building one of the typologies of its neighbourhood.
+    /// `real` takes a point to the real city, where the quarters are.
+    pub fn settle(&mut self, quarters: &Quarters, net: &Network, real: impl Fn(P2) -> P2) {
+        /// Neighbours nearer than this should not be alike.
+        const BESIDE_M: f64 = 14.0;
+        let lots: Vec<Option<Lot>> = (0..self.bodies.len())
+            .into_par_iter()
+            .map(|i| self.lot(i, net))
+            .collect();
+        for (i, lot) in lots.iter().enumerate() {
+            let Some(lot) = lot else { continue };
+            let bounds = self.bodies[i].bounds;
+            let around = self.index.query(&bounds.grown(BESIDE_M));
+            let beside = |t: Typology| {
+                let alike = |j: &&usize| self.bodies[**j].built.is_some_and(|b| b.typology == t);
+                around.iter().filter(alike).count()
+            };
+            self.bodies[i].built = quarters.build(real(bounds.middle()), lot, beside);
+        }
+    }
+
+    /// How many there are of each, and of the plain ones among those that could
+    /// have been of some.
+    pub fn typologies(&self) -> BTreeMap<&'static str, usize> {
+        let mut out = BTreeMap::new();
+        for b in self.bodies.iter().filter(|b| b.landmark.is_none()) {
+            let id = b.built.map_or("plain", |built| built.typology.id());
+            *out.entry(id).or_default() += 1;
+        }
+        out
+    }
+
+    /// What a building offers to a typology. Landmarks, the parts of a building
+    /// and what hangs in the air stay as they are.
+    fn lot(&self, i: usize, net: &Network) -> Option<Lot> {
+        let b = &self.bodies[i];
+        if b.landmark.is_some() || b.part || b.floating {
+            return None;
+        }
+        let sides = self.sides(i, net);
+        let front = sides.iter().filter(|s| s.front);
+        let widest = front.max_by(|a, b| dist(a.p, a.q).total_cmp(&dist(b.p, b.q)));
+        let facing = widest.map(|s| s.outward);
+        let boxed = b.frame().zip(facing).map(|(c, facing)| {
+            let long = sub(c[1], c[0]);
+            let turned = dot(unit(long), facing).abs() > 0.7;
+            if turned {
+                dist(c[1], c[2])
+            } else {
+                dist(c[0], c[1])
+            }
+        });
+        Some(Lot {
+            seed: b.seed,
+            kind: b.kind,
+            floors: b.floors,
+            boxed,
+            facing: facing.unwrap_or_default(),
+        })
     }
 
     /// Rents out every open front, in the order of the bodies: what is around
@@ -855,7 +954,7 @@ impl Buildings {
                         },
                         bay,
                         front,
-                        shop: b.shop_front(net, lerp(p, q, 0.5), outward, length),
+                        shop: b.shop_front(net, &self.trading, lerp(p, q, 0.5), outward, length),
                         night: if front {
                             night_share(net, lerp(p, q, 0.5), outward)
                         } else {
@@ -910,7 +1009,16 @@ impl Buildings {
         b.faces(&sides, &fronts, eaves + parapet, &mut |t| {
             block.draw(Surface::Facade, t)
         });
-        dressing::dress(self, b, &sides, &fronts, net, parapet, block);
+        let place = dressing::Place {
+            houses: self,
+            body: b,
+            sides: &sides,
+            fronts: &fronts,
+            net,
+            parapet,
+            free_roof: self.adverts_of(i).is_empty(),
+        };
+        dressing::dress(&place, block);
         for advert in self.adverts_of(i) {
             advert.emit(true, block);
         }
@@ -1042,6 +1150,9 @@ impl Buildings {
             b.slab(b.top, 1.0, b.flat_data(), &mut |t| {
                 block.draw(Surface::Roof, t)
             });
+            if adverts.is_empty() {
+                typology_dress::skyline(b, block);
+            }
             return;
         }
         let tolerance = if b.top - b.street > 25.0 { 1.0 } else { 1.8 };
@@ -1080,6 +1191,7 @@ impl Buildings {
         far.slab(b.top, 1.0, b.flat_data(), &mut |t| {
             block.draw(Surface::Roof, t)
         });
+        typology_dress::skyline(b, block);
     }
 }
 
@@ -1299,6 +1411,8 @@ fn place_body(r: &Rough, shape: poly::Shape, net: &Network, terrain: &Terrain) -
         bounds,
         kind: r.kind,
         landmark: Landmark::of(r.tagged.area.id),
+        built: None,
+        part: r.tagged.part,
         floors,
         floating,
         foot: if floating {
@@ -1325,6 +1439,36 @@ const EAVES_M: f64 = 0.42;
 const FASCIA_M: f64 = 0.14;
 
 impl Hip {
+    /// The boards that climb the two slopes of a gable.
+    fn barge(
+        &self,
+        [a, b]: &[P2; 2],
+        outward: P2,
+        [low, peak]: [f64; 2],
+        color: [u8; 4],
+        block: &mut BlockBuilder,
+    ) {
+        const TALL_M: f64 = 0.2;
+        let ridge = lerp(*a, *b, 0.5);
+        for ends in [[(*a, low), (ridge, peak)], [(ridge, peak), (*b, low)]] {
+            let corner = |k: usize, down: f64| Vertex {
+                at: [ends[k].0[0], ends[k].1 - down, ends[k].0[1]],
+                normal: [outward[0], 0.0, outward[1]],
+                uv: [dist(*a, ends[k].0), ends[k].1 - down - low],
+                color,
+            };
+            let board = [
+                corner(0, TALL_M),
+                corner(1, TALL_M),
+                corner(1, 0.0),
+                corner(0, 0.0),
+            ];
+            for t in quad(board) {
+                block.draw(Surface::Trim, t);
+            }
+        }
+    }
+
     fn emit(&self, top: f64, body: &Body, block: &mut BlockBuilder) {
         let c = &self.corners;
         let (long, short) = (sub(c[1], c[0]), sub(c[2], c[1]));
@@ -1396,6 +1540,10 @@ impl Hip {
                 y: [rim_y - FASCIA_M, rim_y],
                 v0: body.street,
             };
+            if self.gabled && k % 2 == 1 {
+                self.barge(&[a, b], outward, [rim_y, peak], white, block);
+                continue;
+            }
             shelf.emit(
                 block,
                 Surface::Trim,
@@ -1428,8 +1576,8 @@ impl Hip {
 
 impl Body {
     /// What the shader needs to know, in the vertex colour.
-    fn data(&self, bay: Option<f64>, front: bool) -> [u8; 4] {
-        let seed = hash(self.seed) as u8;
+    pub fn data(&self, bay: Option<f64>, front: bool) -> [u8; 4] {
+        let Style { seed, kind, .. } = self.style();
         let eighths = |m: f64| (m * 8.0).round().clamp(0.0, 255.0) as u8;
         let width =
             |bay: Option<f64>| bay.map_or(0, |b| (b * 32.0).round().clamp(1.0, 255.0) as u8);
@@ -1454,7 +1602,7 @@ impl Body {
             ],
             _ => [
                 seed,
-                self.kind as u8 | if front { FRONT } else { 0 },
+                kind as u8 | if front { FRONT } else { 0 },
                 self.floors,
                 width(bay),
             ],
@@ -1469,7 +1617,7 @@ impl Body {
     }
 
     /// As `data`, for the faces that lie flat.
-    fn flat_data(&self) -> [u8; 4] {
+    pub fn flat_data(&self) -> [u8; 4] {
         let mut out = self.data(None, false);
         if self.kind != Kind::Painted {
             let [x, z] = self.longest_side();
@@ -1500,6 +1648,8 @@ impl Body {
             landmark.parapet()
         } else if self.floating || self.pitched() || self.kind == Kind::Painted {
             0.0
+        } else if let Some(tall) = self.built.and_then(Built::parapet) {
+            tall
         } else if self.floors > 3 {
             PARAPET_M
         } else {
@@ -1630,9 +1780,17 @@ impl Body {
     }
 
     pub fn style(&self) -> Style {
+        if let Some(built) = self.built {
+            return Style {
+                kind: built.typology.code(),
+                seed: built.seed(),
+                built: self.built,
+            };
+        }
         Style {
             kind: self.kind,
             seed: self.landmark.map_or(hash(self.seed) as u8, |l| l as u8),
+            built: None,
         }
     }
 
@@ -1646,7 +1804,7 @@ impl Body {
     }
 
     /// Bays that fill a wall of this length, if it has room for a window.
-    fn bay_for(&self, length: f64) -> Option<f64> {
+    pub fn bay_for(&self, length: f64) -> Option<f64> {
         let glazed = !matches!(self.kind, Kind::Painted | Kind::Gallery);
         let aim = self.landmark.map_or(self.style().bay(), Landmark::bay);
         let n = (length / aim).round().max(1.0);
@@ -1660,8 +1818,39 @@ impl Body {
     /// The tiled roof of a house whose plan is close to a rectangle.
     fn hip(&self) -> Option<Hip> {
         let style = self.style();
-        let tiled = self.kind == Kind::House && style.family() != 4;
-        if !tiled || self.floating || self.floors > 3 || self.rings.len() != 1 {
+        let (tiled, gabled) = match self.built {
+            Some(built) => (built.tiles().is_some(), built.tiles() == Some(true)),
+            None => (
+                self.kind == Kind::House && style.family() != 4,
+                style.family() == 2,
+            ),
+        };
+        if !tiled || self.floating || self.floors > 3 {
+            return None;
+        }
+        let mut corners = self.frame()?;
+        let mut short = dist(corners[1], corners[2]);
+        let inwards = self.built.filter(|b| b.ridge_inwards());
+        if let Some(built) = inwards {
+            // The gable looks at the street.
+            if dot(unit(sub(corners[1], corners[0])), built.facing).abs() < 0.7 {
+                corners.rotate_left(1);
+                short = dist(corners[1], corners[2]);
+            }
+        }
+        if !(3.0..16.0).contains(&short) {
+            return None;
+        }
+        Some(Hip {
+            corners,
+            rise: short * if inwards.is_some() { 0.33 } else { 0.24 },
+            gabled,
+        })
+    }
+
+    /// The box round a plan that nearly fills it, from one end of a long side.
+    pub fn frame(&self) -> Option<[P2; 4]> {
+        if self.rings.len() != 1 {
             return None;
         }
         let along = self.longest_side();
@@ -1687,16 +1876,18 @@ impl Body {
         ];
         // Start on a long side.
         let turned = size[0] < size[1];
-        let c: [P2; 4] = std::array::from_fn(|k| ring[(k + usize::from(turned)) % 4]);
-        let short = size[0].min(size[1]);
-        if !(3.0..16.0).contains(&short) {
-            return None;
-        }
-        Some(Hip {
-            corners: c,
-            rise: short * 0.24,
-            gabled: style.family() == 2,
-        })
+        Some(std::array::from_fn(|k| ring[(k + usize::from(turned)) % 4]))
+    }
+
+    /// Two slopes of tiles between gables, over four corners whose first side
+    /// goes along the ridge.
+    pub fn gable_over(&self, corners: [P2; 4], pitch: f64, block: &mut BlockBuilder) {
+        let hip = Hip {
+            corners,
+            rise: dist(corners[1], corners[2]) * pitch,
+            gabled: true,
+        };
+        hip.emit(self.top, self, block);
     }
 
     pub fn slab(&self, y: f64, up: f64, color: [u8; 4], emit: &mut dyn FnMut([Vertex; 3])) {
@@ -1732,7 +1923,14 @@ impl Body {
     }
 
     /// What the shops along a wall open to, if it has any.
-    fn shop_front(&self, net: &Network, middle: P2, outward: P2, length: f64) -> Option<Before> {
+    fn shop_front(
+        &self,
+        net: &Network,
+        trading: &[f64],
+        middle: P2,
+        outward: P2,
+        length: f64,
+    ) -> Option<Before> {
         let shops = matches!(
             self.kind,
             Kind::Shop | Kind::Apartments | Kind::Office | Kind::House
@@ -1747,9 +1945,13 @@ impl Body {
         }
         let before = looks_at(net, middle, outward, if house { 0.6 } else { 4.0 })?;
         let class = match before {
-            Before::Edge(i) => net.edges[i].class,
+            Before::Edge(i) => walked(net, trading, i),
             // People pass all day.
             Before::Mall(_) => StreetClass::Tertiary,
+        };
+        let sells = match before {
+            Before::Edge(i) => trading[i],
+            Before::Mall(_) => 0.0,
         };
         let open = match self.kind {
             Kind::Shop | Kind::Landmark => true,
@@ -1757,9 +1959,9 @@ impl Body {
             Kind::House => {
                 let share = HOUSE_SHOPS[usize::from(!net.at_corner(middle, CORNER_M))];
                 matches!(class, StreetClass::Tertiary | StreetClass::Residential)
-                    && draw(self.seed, 6) < share
+                    && draw(self.seed, 6) < share.max(sells * 0.8)
             }
-            _ => class <= StreetClass::Tertiary && draw(self.seed, 2) < 0.55,
+            _ => class <= StreetClass::Tertiary && draw(self.seed, 2) < sells.max(0.55),
         };
         open.then_some(before)
     }

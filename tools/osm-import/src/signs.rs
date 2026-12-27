@@ -423,6 +423,7 @@ mod tests {
     use crate::plates::{askew, short};
     use crate::props::facing;
     use crate::shrink::Plan;
+    use crate::typology::Quarters;
 
     const AVENUE: &str = "Avenida Paulista";
     const LONG: &str = "Rua Haddock Lobo";
@@ -516,7 +517,15 @@ mod tests {
             greens: None,
         };
         let region = Region::new(-1, 0, -1, 0);
-        build::assemble_for_tests(osm, &flat, projection, region, &nothing_moves).unwrap()
+        build::assemble_for_tests(
+            osm,
+            &flat,
+            projection,
+            region,
+            &nothing_moves,
+            &Quarters::default(),
+        )
+        .unwrap()
     }
 
     static TOWN: LazyLock<World> = LazyLock::new(|| build(false));

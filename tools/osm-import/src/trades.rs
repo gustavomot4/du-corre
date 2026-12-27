@@ -114,6 +114,20 @@ fn market(shops: &Shops, id: &'static str) -> Result<usize> {
     found.ok_or(ImportError::NoMarket(id))
 }
 
+/// How sure a door is to be a shop in the streets that live from selling one thing,
+/// most of which the map has as quiet ones: their name in `shops.toml` tells.
+pub fn trading(shops: &Shops, street: &str) -> f64 {
+    let of = shops
+        .markets
+        .iter()
+        .find(|m| m.streets.iter().any(|s| s == street));
+    of.map_or(0.0, |m| match m.id.as_str() {
+        "atacado" | "eletronicos" | "autopecas" | "centro" => 0.95,
+        "liberdade" | "cantinas" => 0.6,
+        _ => 0.0,
+    })
+}
+
 impl Markets {
     /// `back` takes a point of the game to the real city.
     pub fn new(shops: &Shops, net: &Network, back: impl Fn(P2) -> P2) -> Result<Self> {

@@ -124,6 +124,8 @@ fn solid(landmark: Landmark, ring: &[P2], [foot, street]: P2, tall: f64) -> Body
         shape,
         kind: Kind::Landmark,
         landmark: Some(landmark),
+        built: None,
+        part: false,
         floors: 1,
         floating: false,
         foot,

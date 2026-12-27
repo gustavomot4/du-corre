@@ -11,6 +11,7 @@ use crate::poly;
 use crate::streets::Network;
 use crate::style::{Guard, Style};
 use crate::trades::Sells;
+use crate::typology_dress;
 
 /// `g` channel of `Surface::Trim`: what it is made of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -92,6 +93,25 @@ pub enum Trim {
     /// The monuments and pavilions of the Parque Ibirapuera: a `Finish` of
     /// `landmarks/park.rs`.
     Park = 39,
+    // From here on, what is under ordinary buildings: see `typology_dress.rs`.
+    /// Where helicopters land, UV from -1 to 1.
+    Helipad = 70,
+    /// The name of a shop over a whole face eight times as wide as tall, UV from
+    /// 0 to 1, in its own colours. The kind of building gives way to the way the
+    /// letters are made, `Letters`.
+    Fascia = 71,
+    /// The metal faces of old shops, by a number that chooses their pattern.
+    Cladding = 72,
+}
+
+/// How `Trim::Fascia` shows a name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Letters {
+    /// A box with light inside.
+    Box = 0,
+    /// Letters that stand on the wall behind and shine by themselves.
+    Loose = 1,
 }
 
 /// `Trim::Emblem` of a pharmacy without a brand.
@@ -256,6 +276,37 @@ pub fn advert(block: &mut BlockBuilder, ends: [P2; 2], y: [f64; 2], brand: u8, t
     });
 }
 
+/// What a shop is called over a face eight times as wide as tall, seen from
+/// `outward`: its name, or the advert of its brand in the middle.
+pub fn name_on(
+    block: &mut BlockBuilder,
+    ends: [P2; 2],
+    outward: P2,
+    y: [f64; 2],
+    sells: Sells,
+    letters: Letters,
+) {
+    let [a, b] = ends;
+    let [a, b] = if dot(right(sub(b, a)), outward) > 0.0 {
+        [a, b]
+    } else {
+        [b, a]
+    };
+    match sells {
+        Sells::Brand(brand) => {
+            let grow = (y[1] - y[0]) / 2.0;
+            let half = mul(unit(sub(b, a)), (y[1] - y[0]) * 4.0);
+            let middle = lerp(a, b, 0.5);
+            let ends = [sub(middle, half), add(middle, half)];
+            advert(block, ends, [y[0] - grow, y[1] + grow], brand, false);
+        }
+        Sells::Name(cell) => {
+            let color = [0, Trim::Fascia as u8, cell, letters as u8];
+            upright(block, [a, b], y, color, |s, t| [s, t]);
+        }
+    }
+}
+
 /// The symbol of a brand, or `CROSS`, over a square face.
 pub fn emblem(block: &mut BlockBuilder, ends: [P2; 2], y: [f64; 2], which: u8, kind: Kind) {
     let color = [0, Trim::Emblem as u8, which, kind as u8];
@@ -296,25 +347,43 @@ const POLE_IN_M: f64 = 0.14;
 const FIRST_NEON: u8 = 4;
 /// A style of bars.gdshader.
 const BULBS: u8 = 6;
+/// Another, and the seed that makes them white.
+pub const BALUSTERS: u8 = 4;
+pub const WHITE: u8 = 9;
 const CANOPY_M: f64 = 1.5;
 /// Above this storey nobody sees the floor of a balcony.
 const UNSEEN_FLOOR: u32 = 5;
 const MOST_UNITS: usize = 36;
 
-pub fn dress(
-    houses: &Buildings,
-    body: &Body,
-    sides: &[Side],
-    fronts: &[Vec<Front>],
-    net: &Network,
-    parapet: f64,
-    block: &mut BlockBuilder,
-) {
+/// A building and what is around it.
+pub struct Place<'a> {
+    pub houses: &'a Buildings,
+    pub body: &'a Body,
+    pub sides: &'a [Side],
+    pub fronts: &'a [Vec<Front>],
+    pub net: &'a Network,
+    pub parapet: f64,
+    /// No panel stands on its roof.
+    pub free_roof: bool,
+}
+
+pub fn dress(place: &Place, block: &mut BlockBuilder) {
+    let &Place {
+        houses,
+        body,
+        sides,
+        fronts,
+        net,
+        parapet,
+        ..
+    } = place;
     if body.floating || matches!(body.kind, Kind::Painted | Kind::Gallery) {
         return;
     }
     let style = body.style();
-    ledges(body, sides, parapet, style, block);
+    if style.built.is_none() {
+        ledges(body, sides, parapet, style, block);
+    }
     for (side, fronts) in sides.iter().zip(fronts) {
         if side.front && body.floors > 3 {
             balconies(houses, body, side, style, block);
@@ -323,7 +392,10 @@ pub fn dress(
         shelter(houses, body, side, fronts, net, block);
     }
     units(body, sides, style, block);
-    rooftop(body, style, block);
+    match style.built {
+        Some(built) => typology_dress::dress(place, built, block),
+        None => rooftop(body, style, block),
+    }
 }
 
 /// The cap of the parapet, and the mouldings of the buildings that have them.
@@ -433,7 +505,7 @@ fn balconies(houses: &Buildings, body: &Body, side: &Side, style: Style, block: 
                     FRONT | ENDS,
                     paint(style.seed, Trim::Glass, 0, style.kind),
                 ),
-                Guard::Bars => {
+                Guard::Bars | Guard::Turned => {
                     let rim = shelf([0.0, depth], -0.14, 0.02);
                     rim.emit(block, Surface::Trim, FRONT | ENDS, concrete);
                     let bars = shelf([0.0, depth], 0.02, 1.04);
@@ -441,7 +513,11 @@ fn balconies(houses: &Buildings, body: &Body, side: &Side, style: Style, block: 
                         block,
                         Surface::Bars,
                         FRONT | ENDS,
-                        paint(style.seed, Trim::Metal, 0, style.kind),
+                        if style.guard() == Guard::Turned {
+                            paint(WHITE, Trim::Metal, BALUSTERS, Kind::House)
+                        } else {
+                            paint(style.seed, Trim::Metal, 0, style.kind)
+                        },
                     );
                 }
             }
@@ -866,7 +942,7 @@ pub fn rooftop(body: &Body, style: Style, block: &mut BlockBuilder) {
                 block,
             );
         }
-        if style.kind == Kind::Office {
+        if style.usage() == Kind::Office {
             let color = paint(style.seed, Trim::Conditioner, 1, style.kind);
             for n in 0..4 {
                 let c = place(
@@ -887,7 +963,7 @@ pub fn rooftop(body: &Body, style: Style, block: &mut BlockBuilder) {
 }
 
 /// The round water tank of every other house, on two rows of blocks.
-fn tank(at: P2, roof: f64, style: Style, block: &mut BlockBuilder) {
+pub fn tank(at: P2, roof: f64, style: Style, block: &mut BlockBuilder) {
     const SIDES: usize = 10;
     let color = paint(style.seed, Trim::Tank, 0, style.kind);
     let rim = |k: usize, r: f64| {
