@@ -362,11 +362,12 @@ mod tests {
             pareo,
             bolota,
             hatch,
+            firula,
             gole,
             topazio,
         ] = [
-            "unico", "fuzue", "seta", "charrete", "saideira", "pareo", "bolota", "hatch", "gole",
-            "topazio",
+            "unico", "fuzue", "seta", "charrete", "saideira", "pareo", "bolota", "hatch", "firula",
+            "gole", "topazio",
         ]
         .map(|car| garage_with(car).figures().unwrap());
         // The cheapest: the slowest of all, and the lightest.
@@ -401,6 +402,11 @@ mod tests {
         assert!((8.0..11.0).contains(&bolota.sprint_s), "{bolota:?}");
         assert!((170.0..188.0).contains(&bolota.top_kmh), "{bolota:?}");
         assert!(bolota.mass_kg < saideira.mass_kg, "{bolota:?}");
+        // Sixteen valves: the first hatch that runs near the GTI on a long straight.
+        assert!((104.0..118.0).contains(&firula.power_cv), "{firula:?}");
+        assert!((8.0..11.0).contains(&firula.sprint_s), "{firula:?}");
+        assert!((186.0..200.0).contains(&firula.top_kmh), "{firula:?}");
+        assert!(firula.mass_kg > hatch.mass_kg, "{firula:?}");
         // The GTI: the quick one, until the straight six turns up.
         assert!((112.0..128.0).contains(&gole.power_cv), "{gole:?}");
         assert!((6.0..8.5).contains(&gole.sprint_s), "{gole:?}");
@@ -409,7 +415,7 @@ mod tests {
         assert!((5.5..8.5).contains(&topazio.sprint_s), "{topazio:?}");
         assert!((182.0..206.0).contains(&topazio.top_kmh), "{topazio:?}");
         let rating = [
-            unico, fuzue, seta, charrete, saideira, pareo, bolota, hatch, gole, topazio,
+            unico, fuzue, seta, charrete, saideira, pareo, bolota, hatch, firula, gole, topazio,
         ]
         .map(|f| f.rating());
         assert!(rating.is_sorted_by(|a, b| a < b), "{rating:?}");

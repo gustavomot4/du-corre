@@ -92,6 +92,16 @@ without = ["front/bullbar", "hood/blower", "roof/rack"]
 about = "Quatro portas, cabe a família e ainda aguenta desaforo. O equilíbrio entre boleto e diversão."
 
 [[car]]
+id = "firula"
+brand = "Firula"
+name = "26 16V"
+year = 2004
+price = 6500
+paint = "giroflex"
+without = ["front/bullbar", "rear/diffuser", "hood/blower", "roof/rack"]
+about = "Farol de quem não dormiu e motor que só acorda no alto. Entra na curva sorrindo e sai dela cobrando revisão."
+
+[[car]]
 id = "gole"
 brand = "Folga"
 name = "Gole GTI"
