@@ -51,7 +51,13 @@ struct DuCorreExtension;
 // SAFETY: the extension registers only classes defined in this crate and does
 // not run code before Godot calls the entry symbol.
 #[gdextension]
-unsafe impl ExtensionLibrary for DuCorreExtension {}
+unsafe impl ExtensionLibrary for DuCorreExtension {
+    fn on_stage_deinit(stage: InitStage) {
+        if stage == InitStage::MainLoop {
+            bodywork::finish();
+        }
+    }
+}
 
 /// Phase 0 test body: a node driven by `dc_core::test_drive` to prove that the
 /// core, the bridge and the transform contract agree end to end.

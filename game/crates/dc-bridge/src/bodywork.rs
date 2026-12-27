@@ -10,9 +10,10 @@
 //! finished meshes over a few at a time. The mesh itself is only made again when
 //! something comes off it.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 
 use dc_vehicle::{BodySpec, Coarse, Damage, Panel, Shape};
 use godot::classes::mesh::{ArrayType, PrimitiveType};
@@ -237,8 +238,11 @@ impl DcBodywork {
         let damage = self.shown.clone();
         let (send, coming) = channel();
         self.coming = Some(coming);
-        std::thread::spawn(move || {
+        let worker = std::thread::spawn(move || {
             for (index, panel) in work {
+                if QUITTING.load(Ordering::Relaxed) {
+                    return;
+                }
                 if send
                     .send((index, Fresh::new(panel.shaped(&damage))))
                     .is_err()
@@ -247,6 +251,25 @@ impl DcBodywork {
                 }
             }
         });
+        if let Ok(mut workers) = WORKERS.lock() {
+            workers.retain(|w| !w.is_finished());
+            workers.push(worker);
+        }
+    }
+}
+
+/// The threads of every car, and whether they have to stop after the mesh they
+/// are at.
+static WORKERS: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
+static QUITTING: AtomicBool = AtomicBool::new(false);
+
+/// Quitting unloads this library: a thread still inside it would crash the game on
+/// the way out. A `RefCounted` is not told, so the library itself waits.
+pub fn finish() {
+    QUITTING.store(true, Ordering::Relaxed);
+    let workers = WORKERS.lock().map(|mut w| std::mem::take(&mut *w));
+    for worker in workers.into_iter().flatten() {
+        let _ = worker.join();
     }
 }
 
