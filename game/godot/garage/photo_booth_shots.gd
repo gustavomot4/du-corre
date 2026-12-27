@@ -55,6 +55,7 @@ const OUTSIDE := {
 	"hood": ["PlateFront", Vector3(0.0, 0.5, 0.75), 208.0, 24.0, 5.0],
 	"wing": ["Tail", Vector3(0.0, -0.12, -0.4), 34.0, 8.0, 6.4],
 	"roof": ["Top", Vector3(0.0, 0.05, -0.1), 218.0, 18.0, 5.4],
+	"trunk": ["PlateRear", Vector3(0.05, 0.4, -0.75), 28.0, 13.0, 6.8],
 	"headlights": ["Headlight", Vector3(0.16, -0.02, 0.0), 206.0, 4.0, 3.0],
 	"taillights": ["Taillight", Vector3(0.04, 0.0, 0.0), -26.0, 6.0, 3.0],
 	"film": ["Top", Vector3(-0.4, -0.34, 0.0), 240.0, 7.0, 6.0],

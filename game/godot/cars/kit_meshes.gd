@@ -1,10 +1,12 @@
-# Bumpers, skirts, flares, bonnets, wings and roof parts of the workshop, as
+# Bumpers, skirts, flares, bonnets, wings, roof and trunk parts of the workshop, as
 # art/cars/hatch-v3/kit.cjs draws them over the body of each car. The mesh is generator
 # output, outside git: without it the car keeps the body it left the factory with.
 extends RefCounted
 
 const Models := preload("res://cars/models.gd")
-const SLOTS: PackedStringArray = ["front", "rear", "skirts", "flares", "hood", "wing", "roof"]
+const SLOTS: PackedStringArray = [
+	"front", "rear", "skirts", "flares", "hood", "wing", "roof", "trunk"
+]
 
 ## By car, the meshes of each part.
 static var _pieces := {}

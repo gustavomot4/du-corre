@@ -210,7 +210,10 @@ func _material(key: String, original: StandardMaterial3D) -> Material:
 			"refletor",
 			"serigrafia",
 			"saia",
-			"aroAco"
+			"aroAco",
+			"cone",
+			"led",
+			"lona"
 		]
 	):
 		return original
@@ -244,6 +247,16 @@ func _material(key: String, original: StandardMaterial3D) -> Material:
 		"aroAco":
 			metal.metallic = 0.5
 			metal.roughness = 0.42
+		"cone":
+			metal.roughness = 0.82
+		"led":
+			metal.emission_enabled = true
+			metal.emission = metal.albedo_color
+		"lona":
+			# Coated cloth: dull, but it still shines along the folds.
+			metal.roughness = 0.62
+			metal.metallic_specular = 0.4
+			metal.cull_mode = BaseMaterial3D.CULL_DISABLED
 		"refletor":
 			metal.roughness = 0.18
 			metal.clearcoat_enabled = true

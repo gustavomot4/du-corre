@@ -19,6 +19,7 @@ const Wraps := preload("res://cars/finish/wraps.gd")
 const Neon := preload("res://cars/neon.gd")
 const Trims := preload("res://cars/cabin/trims.gd")
 const Guide := preload("res://garage/garage_guide.gd")
+const Buses := preload("res://shared/sound/buses.gd")
 const LAUNCH_S := 9.0
 const LAUNCH_KMH := 80.0
 
@@ -64,6 +65,7 @@ func _run() -> void:
 	await _check_screen()
 	_check_file()
 	await _check_driving()
+	await _check_loudspeakers()
 	_forget()
 	_finish()
 
@@ -74,6 +76,7 @@ func _check_looks() -> void:
 			var look: Dictionary = _garage.call("look_if", slot, part["id"])
 			var style: String = (look["styles"] as Dictionary).get(slot, "")
 			_expect(_is_drawn(slot, style), "%s has no look: '%s'" % [part["id"], style])
+	_check_own_parts()
 	for style: String in PartMeshes.WHEELS:
 		var box := PartMeshes.wheel(style).get_aabb()
 		var reach := maxf(box.end.y, box.end.z)
@@ -82,13 +85,24 @@ func _check_looks() -> void:
 		_expect(box.end.x < 0.115, "wheel %s sticks out %.3f m" % [style, box.end.x])
 
 
+# What is made for one car has its mesh there, and a place in no other shop.
+func _check_own_parts() -> void:
+	var other: RefCounted = PlayerGarage.new("").get("garage")
+	for car: Dictionary in _garage.call("cars"):
+		other.call("drive", car["id"])
+		for slot: String in KitMeshes.SLOTS:
+			for part: Dictionary in other.call("shelf", slot):
+				var style: String = other.call("look_if", slot, part["id"])["styles"][slot]
+				var there := not KitMeshes.pieces(car["id"], slot, style).is_empty()
+				_expect(
+					there or not KitMeshes.is_there(car["id"]),
+					"%s has no mesh on %s" % [part["id"], car["id"]]
+				)
+
+
 # Whether the car has something to show for the style of a part.
 func _is_drawn(slot: String, style: String) -> bool:
 	if slot in KitMeshes.SLOTS:
-		for car: Dictionary in _garage.call("cars"):
-			var id: String = car["id"]
-			if KitMeshes.is_there(id) and KitMeshes.pieces(id, slot, style).is_empty():
-				return false
 		return true
 	if slot == "wheels":
 		return PartMeshes.wheel(style) != null
@@ -392,6 +406,71 @@ func _check_offers(screen: Node) -> void:
 	_expect(strip.get_child_count() == all.size() + 1, "the part on the car has no card")
 	_expect(_garage.call("installed", "exhaust") == odd, "the part on the car came off")
 	_garage.call("install", "exhaust", "")
+
+
+# The wall of loudspeakers: the cones jump with the low notes of the music and rest
+# without them, and only the car in the player's hands gives the music more bass.
+func _check_loudspeakers() -> void:
+	var store := PlayerGarage.new("")
+	store.get("garage").call("drive", "saideira")
+	PlayerGarage.use(store)
+	var scene := (load(CIRCUIT) as PackedScene).instantiate()
+	var car := scene.get_node("Car") as RigidBody3D
+	root.add_child(scene)
+	await _frames(10)
+	if not KitMeshes.is_there("saideira"):
+		scene.queue_free()
+		return
+	var garage: RefCounted = store.get("garage")
+	garage.call("install", "trunk", "trunk/wall")
+	car.call("wear", garage)
+	car.get_node("Body").call("dress", garage.call("look"))
+	await _frames(4)
+	var body := car.get_node("Body")
+	var cone: Material = body.call("finish_material", "cone")
+	var cones := (body.call("pieces_of", "trunk") as Array).filter(
+		func(piece: MeshInstance3D) -> bool: return piece.get_surface_override_material(0) == cone
+	)
+	_expect(cone != null and cones.size() == 1, "%d sets of cones" % cones.size())
+	if cones.is_empty():
+		scene.queue_free()
+		return
+	var index := AudioServer.get_bus_index(Buses.MUSIC)
+	_expect(AudioServer.is_bus_effect_enabled(index, 0), "the wall gives no bass")
+	var player := AudioStreamPlayer.new()
+	player.bus = Buses.MUSIC
+	player.stream = _hum(60.0)
+	root.add_child(player)
+	player.play()
+	var least: float = cones[0].position.z
+	var most := least
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 3000 and most < 0.008:
+		await process_frame
+		most = maxf(most, cones[0].position.z)
+	_expect(least < 0.001, "the cones move in silence")
+	_expect(most >= 0.008, "the cones moved %.4f m with the music" % most)
+	player.queue_free()
+	car.set("player_controlled", false)
+	await _frames(4)
+	_expect(not AudioServer.is_bus_effect_enabled(index, 0), "the bass stayed behind")
+	scene.queue_free()
+	await process_frame
+
+
+# One second of a pure note, over and over.
+func _hum(hz: float) -> AudioStreamWAV:
+	var wave := AudioStreamWAV.new()
+	wave.format = AudioStreamWAV.FORMAT_16_BITS
+	wave.mix_rate = 44100
+	wave.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wave.loop_end = 44100
+	var data := PackedByteArray()
+	data.resize(88200)
+	for i in 44100:
+		data.encode_s16(i * 2, int(16000.0 * sin(TAU * hz * i / 44100.0)))
+	wave.data = data
+	return wave
 
 
 func _check_file() -> void:

@@ -193,8 +193,8 @@ func _tabs_of(group: String) -> Dictionary:
 				tabs[page] = Guide.TUNE_TITLE
 		elif page in [Guide.CARS, Guide.REPAIR]:
 			tabs[page] = Guide.GROUPS[group][0]
-		else:
-			tabs[page] = Guide.SLOTS[page]
+		elif not (_garage.call("shelf", page) as Array).is_empty():
+			tabs[page] = Guide.slot_title(page, _garage.call("driving"))
 	return tabs
 
 

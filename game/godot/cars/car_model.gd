@@ -14,6 +14,7 @@ const PartMeshes := preload("res://cars/part_meshes.gd")
 const KitMeshes := preload("res://cars/kit_meshes.gd")
 const Neon := preload("res://cars/neon.gd")
 const ExhaustFire := preload("res://cars/exhaust_fire.gd")
+const Boombox := preload("res://cars/boombox.gd")
 const CONTACT_SHADER := preload("res://cars/finish/contact.gdshader")
 # The shader works in metres on a quad of this size.
 const CONTACT_SIZE := Vector2(3.1, 5.2)
@@ -76,6 +77,8 @@ var _rims: Variant
 var _exhaust: MeshInstance3D
 var _neon: Neon
 var _fire: ExhaustFire
+## The loudspeakers outside, on a car that ever had them.
+var _boombox: Boombox
 ## A DcBodywork: draws the dents.
 var _bodywork: RefCounted
 var _plates: Array[Label3D] = []
@@ -125,6 +128,7 @@ func _become(id: String) -> void:
 	_plates.clear()
 	_plate_covered = [false, false]
 	_kit.clear()
+	_boombox = null
 	_worn = {}
 	_rims = null
 	_lamp_state = []
@@ -194,6 +198,7 @@ func dress(fresh: Dictionary) -> void:
 	_neon.wear(styles.get("neon", ""), tints.get("neon", Color.WHITE))
 	beam = Finish.beam_of(look)
 	_worn = styles
+	_set_speakers(look.get("speakers", 0.0), tints.get("neon"))
 	dressed.emit()
 
 
@@ -297,6 +302,20 @@ func _set_piece(slot: String, style: String) -> void:
 		pieces.append(piece)
 		adopt(piece)
 	_kit[slot] = pieces
+
+
+# The lamps of the loudspeakers have the colour of the neon, when there is one.
+func _set_speakers(speakers: float, tint: Variant) -> void:
+	if _boombox == null and speakers <= 0.0:
+		return
+	if _boombox == null:
+		_boombox = Boombox.new(_car)
+		_boombox.name = "Boombox"
+		add_child(_boombox)
+	var lamps := _finish.material(Boombox.LAMP) as StandardMaterial3D
+	if lamps != null and tint != null:
+		lamps.emission = tint
+	_boombox.carry(pieces_of("trunk"), _finish.material(Boombox.CONE), lamps, speakers)
 
 
 # What the car came with gives way to the parts that take its place.

@@ -30,7 +30,7 @@ const GROUPS := {
 	"body":
 	[
 		"LATARIA",
-		["front", "rear", "skirts", "flares", "hood", "wing", "roof", "film", "knobs:body"]
+		["front", "rear", "skirts", "flares", "hood", "wing", "roof", "trunk", "film", "knobs:body"]
 	],
 	"paint":
 	["PINTURA", ["tint:body", "finish", "wrap", "tint:second", "tint:wheels", "tint:calipers"]],
@@ -88,6 +88,7 @@ const SLOTS := {
 	"hood": "CAPÔ",
 	"wing": "AEROFÓLIO",
 	"roof": "TETO",
+	"trunk": "PORTA-MALAS",
 	"wheels": "RODAS",
 	"headlights": "FARÓIS",
 	"taillights": "LANTERNAS",
@@ -101,6 +102,8 @@ const SLOTS := {
 	"trim": "FORRAÇÃO",
 	"gauges": "RELÓGIOS",
 }
+## What a slot is called on a car that has something else there.
+const SLOTS_ON := {"trunk:saideira": "CAÇAMBA"}
 const STOCK_ABOUT := {
 	"engine": "O motor como saiu da fábrica.",
 	"turbo": "Aspirado. Respira pelo nariz, igual todo mundo.",
@@ -121,6 +124,7 @@ const STOCK_ABOUT := {
 	"hood": "Capô liso, sem segredo.",
 	"wing": "Do jeito que a fábrica deixou.",
 	"roof": "Teto na cor do carro.",
+	"trunk": "Vazio. Cabe compra, prancha e sonho.",
 	"wheels": "As que vieram da fábrica. Rodam, e só.",
 	"headlights": "Farol de fábrica. Clareia o que dá.",
 	"taillights": "Lanterna de fábrica, vermelha e âmbar.",
@@ -246,6 +250,7 @@ const SHOTS := {
 	"hood": [Vector3(0, 0.85, -1.1), 199.0, 24.0, 3.7],
 	"wing": [Vector3(0, 0.98, 1.5), 31.0, 13.0, 4.0],
 	"roof": [Vector3(0, 1.1, 0.2), 215.0, 26.0, 4.6],
+	"trunk": [Vector3(0, 0.95, 1.0), 28.0, 14.0, 4.8],
 	"wheels": [Vector3(-0.4, 0.42, -0.7), 244.0, 5.0, 3.6],
 	"headlights": [Vector3(0, 0.6, -1.6), 197.0, 5.0, 3.3],
 	"taillights": [Vector3(0, 0.72, 1.7), 16.0, 7.0, 3.3],
@@ -293,3 +298,8 @@ static func class_of(rating: int) -> Array:
 			next = CLASSES[i + 1][0] if i + 1 < CLASSES.size() else 1000
 	var from: int = found[0]
 	return [found[1], found[2], float(rating - from) / float(next - from)]
+
+
+## Title of a slot on a car.
+static func slot_title(slot: String, car: String) -> String:
+	return SLOTS_ON.get("%s:%s" % [slot, car], SLOTS[slot])
