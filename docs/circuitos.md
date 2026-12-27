@@ -1,15 +1,17 @@
 # Corridas em circuito, com tela dividida
 
+> **A etapa 1 está pronta:** na tela inicial, o cartão TELA DIVIDIDA abre a corrida na pista fechada, de duas a quatro pessoas. Falta jogar com controles de verdade.
+>
 > Estado em 27/12/2026 (D-132): o dono pediu a tela dividida **agora**, e os circuitos pensados **depois do mapa**. Os três traçados abaixo são só de teste. O mapa não precisa reservar nada para eles.
 
 ## O que se joga
 
 Até quatro pessoas no mesmo computador, uma tela para cada, cada uma com o próprio controle. O teclado vale como um dos quatro.
 
-1. Na tela inicial, o cartão **CORRIDA**.
+1. Na tela inicial, o cartão **TELA DIVIDIDA**.
 2. Quem vai jogar aperta A. Ganha uma cor e um canto da tela.
-3. Cada um escolhe o carro no próprio canto. Quem apertou primeiro escolhe a pista, as voltas, a hora e o clima.
-4. Largada com contagem. Cada tela mostra posição, volta e velocímetro. O mapa mostra todos, na cor de cada um.
+3. Cada um escolhe o carro no próprio canto. Quem entrou primeiro escolhe as voltas. Pista, hora e clima entram com os outros circuitos.
+4. Largada com contagem. Cada tela tem o próprio minimapa, o próprio velocímetro e a placa com posição, volta e tempo. O dono pediu assim, como nos jogos de rua do começo dos anos 2000.
 5. Chegada com a ordem, os tempos e a revanche.
 
 Com três pessoas, o quarto canto mostra a pista inteira de cima. Com duas, uma tela em cima da outra: a pista é larga e o carro fica centrado. Nada disso mexe no dinheiro nem no carro da carreira.
@@ -35,9 +37,9 @@ Metros a partir da origem, x para leste e z para o sul. Para quem for experiment
 - **Paulista:** só a pista do lado da Alameda Santos, entre a Augusta (−445; −357) e a Pamplona (212; 261). Nunca cruza a ciclovia.
 - **Ibirapuera:** x de −913 a 443 e z de 2.086 a 3.742.
 
-## O que o código tem hoje
+## O que o código tinha antes
 
-Lido e testado na `main` de 27/12.
+Lido e testado na `main` de 27/12, antes da etapa 1. Controles, câmera, painel, garagem, regras, som e gráficos já mudaram como a tabela diz. Chão da cidade, chuva e postes ficam para a etapa 3. Os componentes estão em [componentes.md](componentes.md).
 
 | Parte | Hoje | O que muda |
 |---|---|---|
@@ -79,9 +81,9 @@ Cada uma termina com algo para jogar, fotos, testes e publicação na `main`.
 3. **Um traçado de rua de teste**, com a pista inteira carregada, chuva e postes para quatro telas.
 4. **Depois do mapa:** os circuitos definitivos, desenhados com o dono.
 
-**Aprendido no protótipo:** com um carro colado atrás, a câmera de perseguição fica em cima dele e tapa a vista. Quatro painéis inteiros apertam as telas pequenas.
+**Aprendido no protótipo:** com um carro colado atrás, a câmera de perseguição fica dentro dele. Agora ele some só da tela de quem ele tapa, e a sombra fica.
 
 ## Referências consultadas
 
-- Do próprio jogo: `circuit_builder.gd`, `rival.gd`, `chase_camera.gd`, `driving_hud.gd`, `graphics.gd`, `track_day.rs`, `race.rs` e `world.rs`. O catálogo de [repositórios](repositorios.md) não tem tela dividida, e o `SubViewport` do Godot resolve.
+- Do próprio jogo: `circuit_builder.gd`, `rival.gd`, `chase_camera.gd`, `driving_hud.gd`, `graphics.gd`, `track_day.rs`, `race.rs` e `world.rs`. A disposição do painel foi vista no vídeo de [NFSU2-SplitScreen](https://github.com/mihaits/NFSU2-SplitScreen) (MIT). Nenhum código, arte ou fonte de lá entrou. O catálogo de [repositórios](repositorios.md) não tem tela dividida, e o `SubViewport` do Godot resolve.
 - Ruas, parque e lago: © colaboradores do OpenStreetMap (ODbL), extratos de dezembro de 2026.

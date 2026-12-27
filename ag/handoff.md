@@ -28,12 +28,14 @@
   - **Testes:** `gdformat`, `gdlint` e os vinte e um do Godot em Linux. O `camera.gd` confere o puxão e o desligamento dele. O `garage.gd` confere que a luz do neon cabe no plano em todos os carros. Fotos dos onze carros à noite, no seco, no úmido e na chuva, e das quatro qualidades.
   - **Limites:** fotos de placa de vídeo simulada, no mapa inventado. Som do nitro, quadros por segundo e a sensação da câmera não foram conferidos. O nitro não ganhou som novo.
   - **Próximo passo:** o dono usar o nitro no PC e dizer se a câmera puxa demais.
-- **Claude · Corridas em tela dividida, plano e começo da obra, 27/12.** Pedido do dono (D-132). O modo é feito agora em circuitos de teste. Os circuitos definitivos vêm depois do mapa, e o mapa não reserva nada para eles.
-  - **Onde está:** [circuitos.md](../docs/circuitos.md), com os traçados de teste, o que o código precisa ganhar e o peso medido.
-  - **Prova:** protótipo descartável, fora do repositório, com quatro carros e até quatro telas no circuito e na Paulista. Controles simulados: hoje só o primeiro dirige.
-  - **Referências (D-042):** reaproveita o que o jogo já tem. O catálogo não tem tela dividida. Nada copiado.
-  - **Limites:** a nuvem não tem placa de vídeo, então o peso é comparação entre uma, duas e quatro telas. Nenhum controle físico foi testado.
-  - **Próximo passo:** a corrida de duas a quatro pessoas na pista fechada.
+- **Claude · Corridas em tela dividida, a primeira etapa, 27/12.** Pedido do dono (D-132). De duas a quatro pessoas no mesmo computador, na pista de teste. Feito na nuvem e publicado na `main`. **Recompile a ponte.** Malhas e mapa não mudam.
+  - **Como joga:** na tela inicial, TELA DIVIDIDA. Quem aperta A (ou Enter) entra, escolhe carro e cor com o direcional e aperta A de novo. Quem entrou primeiro escolhe as voltas e larga. START pausa, BACK ou R volta para a pista.
+  - **Onde está:** a cena em [party/](../game/godot/party/circuit_party.gd), a regra em [circuit_race.rs](../game/crates/dc-career/src/circuit_race.rs) e o lugar de cada pessoa em [input.rs](../game/crates/dc-bridge/src/input.rs). As peças reaproveitáveis estão em [componentes.md](../docs/componentes.md). O plano, em [circuitos.md](../docs/circuitos.md).
+  - **Painel:** o dono recusou o primeiro, pequeno, e aprovou o segundo: minimapa e velocímetro para cada um, nos cantos dos jogos de rua do começo dos anos 2000. `TALL`, em `party_hud.gd`, muda o tamanho de tudo.
+  - **Referências (D-042):** a disposição do painel foi vista no vídeo de NFSU2-SplitScreen (MIT). O resto reaproveita o jogo: Copo, câmera, `rival.gd` e o circuito de teste. Nada copiado.
+  - **Testes:** Rust, `gdformat`, `gdlint` e os vinte e dois do Godot em Linux. O novo é [party.gd](../game/godot/tests/party.gd), com controles simulados.
+  - **Limites:** nenhum controle físico foi testado, e o tempo por quadro com quatro telas não foi medido numa placa de vídeo (D-041). Cada pessoa usa o carro de fábrica, fora da garagem da carreira. Fechar a janela nos primeiros quadros desenhados às vezes deixa o processo parado na saída do Godot. Acontece também só com o circuito, sem este modo, e a causa não foi achada.
+  - **Próximo passo:** carros do computador do nível dos jogadores, um pouco abaixo e um pouco acima. Depois, o dono jogar com os controles.
 - **Claude · Trânsito mais dinâmico, com passagem entre as filas, 27/12.** Pedido do dono (D-131). Feito na nuvem e publicado na `main`.
   - **O que mudou:** as faixas se abrem aos pares e deixam um corredor, também no farol fechado. Quem vê o jogador chegar rápido não troca de faixa, e quem ia cruzar espera. A arrancada é mais rápida, e a troca de faixa não para mais no meio do caminho. **Recompile a ponte.** Malhas e mapa não mudam.
   - **Onde está:** [lanes.rs](../game/crates/dc-traffic/src/lanes.rs) (`opens`, `tight`, `left_m`), [sim.rs](../game/crates/dc-traffic/src/sim.rs), [parking.rs](../game/crates/dc-traffic/src/parking.rs) (`keep_clear`) e [temper.rs](../game/crates/dc-traffic/src/temper.rs). Para ajustar: `OPEN_M`, `QUICK_MPS` e `CUT_OFF_S`, no começo de `sim.rs`.
