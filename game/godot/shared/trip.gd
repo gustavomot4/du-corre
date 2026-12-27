@@ -6,6 +6,7 @@ const CITY := "res://world/paulista.tscn"
 const CIRCUIT := "res://tracks/circuit.tscn"
 const TITLE := "res://menu/title.tscn"
 const GARAGE := "res://garage/garage.tscn"
+const PARTY := "res://party/circuit_party.tscn"
 
 ## Scene to return to from the garage.
 static var from_scene := TITLE

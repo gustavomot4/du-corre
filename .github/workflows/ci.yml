@@ -310,6 +310,15 @@ jobs:
           grep -q '^OK: ' title.log || { echo "title test did not print OK"; exit 1; }
           exit "$status"
 
+      # People at one computer: who has which controller, a race on split screens, the way out.
+      - name: Race with friends test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/party.log" --script res://tests/party.gd || status=$?
+          cat party.log
+          grep -q '^OK: ' party.log || { echo "party test did not print OK"; exit 1; }
+          exit "$status"
+
       # Which song each moment asks for, and the volume of its bus.
       - name: Soundtrack test
         run: |

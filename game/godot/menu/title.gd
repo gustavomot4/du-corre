@@ -16,6 +16,7 @@ const PlayerCareer := preload("res://shared/career/player_career.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const Wallet := preload("res://shared/career/wallet.gd")
 const TrackPicture := preload("res://menu/track_picture.gd")
+const SplitPicture := preload("res://party/split_picture.gd")
 const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 
 const LOGO := "res://../../art/brand/logo-noite.svg"
@@ -250,6 +251,7 @@ func _fill_main(came_from: String) -> void:
 	garage.picture = _photo("garage")
 	if _stage.scene_file_path != Trip.CIRCUIT:
 		strip.add_action("PISTA", _open.bind(Trip.CIRCUIT)).picture = TrackPicture.paint
+	strip.add_action("TELA DIVIDIDA", _open.bind(Trip.PARTY)).picture = SplitPicture.paint
 	var first_page: String = SettingsPages.TABS.keys()[0]
 	var settings := strip.add_action("AJUSTES", _show.bind(first_page))
 	settings.picture = _dials.gauge()
