@@ -52,6 +52,8 @@ A área `interlagos` ([area.toml](../tools/osm-import/areas/interlagos/area.toml
 - O fim dos setores 1 e 2 é aproximado.
 - A estação Autódromo, da Linha 9, fica fora da área, 700 m a leste. As de Granja Julieta, João Dias e Santo Amaro existem, com plataforma e cobertura, sem trem.
 - O muro de arrimo do Laranjinha tem a altura que a telemetria pede entre a curva e a entrada dos boxes, uns 7 m, e fica 3 m mais perto da pista que o real.
+- Os contêineres atrás do S do Senna mudam de lugar o ano todo: a posição é a de uma foto de satélite, as cores são sorteadas.
+- Um portão entre duas vias internas, perto da Junção, ficou de fora, porque nenhum carro conseguiria virar atrás dele.
 - Os túneis de acesso por baixo da pista não existem.
 - De noite só há luz nas vias internas e nas arquibancadas, como na vida real, onde não se corre à noite.
 

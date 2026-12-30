@@ -26,6 +26,7 @@ pub fn build(kit: &mut Kit, survey: &Survey) {
             "house" if !special(survey, d) => shed(kit, d, seed, 3.6),
             "hall" => shed(kit, d, seed, 7.0),
             "tent" => tent(kit, d),
+            "container" => containers(kit, d),
             "arena" => super::arena::build(kit, d),
             _ => {}
         }
@@ -587,6 +588,61 @@ fn shed(kit: &mut Kit, d: &Drawn, seed: u64, high: f64) {
     kit.far = false;
 }
 
+/// Freight containers side by side, some one on top of another: the first side of
+/// the ring is as long as they are, one or two of them.
+fn containers(kit: &mut Kit, d: &Drawn) {
+    const LONG_M: f64 = 12.19;
+    const WIDE_M: f64 = 2.44;
+    const HIGH_M: f64 = 2.59;
+    let &[a, b, c, ..] = d.points.as_slice() else {
+        return;
+    };
+    let (along, across) = (sub(b, a), sub(c, b));
+    let (ahead, row) = (crate::geo::unit(along), crate::geo::unit(across));
+    let deep = (crate::geo::len(along) / LONG_M).round().max(1.0) as usize;
+    let count = (crate::geo::len(across) / (WIDE_M + 0.12)) as usize;
+    let tones = [
+        Tone::Yellow,
+        Tone::Navy,
+        Tone::Yellow,
+        Tone::Red,
+        Tone::Silver,
+        Tone::Charcoal,
+    ];
+    for k in 0..deep * count {
+        let seed = hash(k as u64 ^ ((a[0] * 10.0) as i64 as u64));
+        let (u, v) = ((k / count) as f64, (k % count) as f64);
+        let at = add(
+            a,
+            add(
+                mul(ahead, (u + 0.5) * (LONG_M + 0.3)),
+                mul(row, (v + 0.5) * (WIDE_M + 0.12)),
+            ),
+        );
+        let spot = Spot {
+            at,
+            y: kit.ground(at),
+            ahead,
+        };
+        let floors = if draw(seed, 1) < 0.35 { 2 } else { 1 };
+        kit.far = true;
+        kit.solid = true;
+        for floor in 0..floors {
+            let tone = tones[(draw(seed, 2 + floor) * tones.len() as f64) as usize % tones.len()];
+            let foot = f64::from(floor as u32) * HIGH_M + 0.02;
+            kit.block(
+                &spot,
+                [-LONG_M / 2.0, LONG_M / 2.0],
+                [-WIDE_M / 2.0, WIDE_M / 2.0],
+                [foot, foot + HIGH_M - 0.02],
+                look(Part::Sheet, 0, tone),
+            );
+        }
+        kit.far = false;
+        kit.solid = false;
+    }
+}
+
 /// White pyramids of cloth, one after the other.
 fn tent(kit: &mut Kit, d: &Drawn) {
     let ring = &d.points;
@@ -663,7 +719,12 @@ fn lamps(kit: &mut Kit, survey: &Survey) {
             || survey
                 .drawn
                 .iter()
-                .filter(|d| matches!(d.kind, "house" | "hall" | "tent" | "arena" | "lake"))
+                .filter(|d| {
+                    matches!(
+                        d.kind,
+                        "house" | "hall" | "tent" | "container" | "arena" | "lake"
+                    )
+                })
                 .any(|d| inside(p, std::slice::from_ref(&d.points)))
     };
     let mut placed: Vec<P2> = Vec::new();
@@ -736,7 +797,7 @@ fn trees(kit: &mut Kit, survey: &Survey) {
         }
     }
     for (kind, room, prop) in [
-        ("wood", 8.5, PropKind::Grove),
+        ("wood", 6.5, PropKind::Grove),
         ("scrub", 11.0, PropKind::Bush),
     ] {
         for d in survey.of(kind) {

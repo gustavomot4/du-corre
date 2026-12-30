@@ -8,6 +8,7 @@ const TRACK: &str = include_str!("data/track.txt");
 const PIT: &str = include_str!("data/pit.txt");
 const PAINT: &str = include_str!("data/paint.txt");
 const SITE: &str = include_str!("data/site.txt");
+const DETAIL: &str = include_str!("data/detail.txt");
 
 /// A point of a line followed by cars.
 #[derive(Debug, Clone, Copy)]
@@ -269,6 +270,7 @@ impl Survey {
             })
             .collect();
         let drawn = rows(SITE)
+            .chain(rows(DETAIL))
             .filter_map(|row| {
                 let (head, points) = row.split_once('|')?;
                 let mut words = head.split_whitespace();

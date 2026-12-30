@@ -13,8 +13,8 @@ const LEAF_M: f64 = 2.5;
 const WALL_M: f64 = 2.8;
 /// Where another wall runs along the edge there is no need for this one.
 const SAME_M: f64 = 5.0;
-/// By the square, at the houses of the gate and into the track.
-const OPEN: [P2; 3] = [[-4634.0, 15480.0], [-4624.5, 15479.6], [-4299.2, 15005.7]];
+/// By the square and at the houses of the gate.
+const OPEN: [P2; 2] = [[-4634.0, 15480.0], [-4624.5, 15479.6]];
 
 /// The middles of all gates. Leaves that are a few steps apart are one gate.
 pub fn places(survey: &Survey) -> Vec<P2> {

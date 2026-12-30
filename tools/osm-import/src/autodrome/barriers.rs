@@ -288,6 +288,15 @@ pub fn build(kit: &mut Kit, survey: &Survey) {
             }
         }
     }
+    // Inside, away from the track: a rail or tyres that stand alone.
+    for d in survey.of("rail") {
+        kit.guard_rail(&d.points, 1.0);
+    }
+    for d in survey.of("tyres") {
+        let points = super::kit::walked(&d.points, 6.0);
+        kit.tyres(&points, 1.0, Tone::Navy);
+        kit.tyres(&points, -1.0, Tone::Navy);
+    }
     // The straight of the pits: concrete under the rail and the fence.
     let lap = track.length;
     let right_side = line(track, 4085.0, lap + 306.0, |s| track.at(s).half + 2.75);

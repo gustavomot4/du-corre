@@ -17,6 +17,8 @@ use crate::terrain::{CELL_M, Terrain};
 const RACE: u8 = 127;
 const PITS: u8 = 126;
 const RUN_OFF: u8 = 125;
+/// `g` of the gravel that stops who left the track.
+const GRAVEL: u8 = 254;
 /// `a` of the paint of a race track, which is done again every year.
 const FRESH: u8 = 254;
 
@@ -56,6 +58,7 @@ enum Look {
     Yard,
     Grass,
     Wood,
+    Gravel,
     Water,
 }
 
@@ -68,7 +71,7 @@ impl Look {
             // They shake the wheel and hold a little less than the asphalt.
             Self::Kerb(..) => (Surface::Marking, Surface::Sidewalk),
             Self::Yard => (Surface::Lot, Surface::Lot),
-            Self::Grass | Self::Wood => (Surface::Grass, Surface::Grass),
+            Self::Grass | Self::Wood | Self::Gravel => (Surface::Grass, Surface::Grass),
             Self::Water => (Surface::Water, Surface::Water),
         }
     }
@@ -276,6 +279,15 @@ impl Ground {
         let blue = poly::join(&bands(&paint.blue, None), &bay);
         let site: Vec<Vec<P2>> = survey.of("site").map(|d| d.points.clone()).collect();
         let shape = poly::from_rings(&site);
+        let areas = |kind: &str| {
+            let rings: Vec<_> = survey.of(kind).map(|d| d.points.clone()).collect();
+            poly::intersect(&pieces(rings), &shape)
+        };
+        let (white, green) = teeth(survey);
+        put(Look::Paint(WHITE), white, &mut taken);
+        put(Look::Paint(GREEN), green, &mut taken);
+        let blue = poly::join(&blue, &areas("blue"));
+        let pale = poly::join(&bands(&paint.pale, None), &areas("pale"));
         let names = poly::subtract(&pieces(names), &taken);
         put(Look::Paint(WHITE), names, &mut taken);
         put(
@@ -285,15 +297,12 @@ impl Ground {
         );
         put(
             Look::Paint(PALE),
-            poly::intersect(&bands(&paint.pale, None), &shape),
+            poly::intersect(&pale, &shape),
             &mut taken,
         );
 
         // The rest of the site.
-        let areas = |kind: &str| {
-            let rings: Vec<_> = survey.of(kind).map(|d| d.points.clone()).collect();
-            poly::intersect(&pieces(rings), &shape)
-        };
+        put(Look::Gravel, areas("gravel"), &mut taken);
         put(Look::Water, areas("lake"), &mut taken);
         let holes = areas("not-grass");
         let green = poly::subtract(&poly::join(&areas("grass"), &areas("marsh")), &holes);
@@ -324,6 +333,7 @@ impl Ground {
             &mut taken,
         );
         put(Look::Wood, wood, &mut taken);
+        put(Look::Paved, areas("paved"), &mut taken);
         put(Look::Grass, green, &mut taken);
         let mut paved = whole(track, 38.0);
         paved.push(poly::piece(&PADDOCK));
@@ -420,10 +430,12 @@ impl Ground {
                     }
                 }
             }
-            Look::Yard | Look::Grass | Look::Wood | Look::Water => {
+            Look::Yard | Look::Grass | Look::Wood | Look::Gravel | Look::Water => {
                 for (v, p) in out.iter_mut().zip(t) {
                     if look == Look::Wood {
                         v.color = [0, 255, 0, 0];
+                    } else if look == Look::Gravel {
+                        v.color = [0, GRAVEL, 0, 0];
                     }
                     v.at[1] += self.step(p);
                 }
@@ -446,6 +458,28 @@ impl Ground {
         let road = of(&|l| matches!(l, Look::Race | Look::Pits | Look::Paint(_) | Look::Kerb(..)));
         (road, of(&|l| matches!(l, Look::Grass | Look::Wood)))
     }
+}
+
+/// The kerbs of the older layouts, away from the track: flat paint, white and
+/// green by turns.
+fn teeth(survey: &Survey) -> (Shapes, Shapes) {
+    let mut out = [Vec::new(), Vec::new()];
+    for d in survey.of("teeth") {
+        let points = super::kit::walked(&d.points, 1.0);
+        for (k, w) in points.windows(2).enumerate() {
+            let way = crate::geo::unit(crate::geo::sub(w[1], w[0]));
+            let side = mul(right(way), KERB_WIDE_M / 2.0);
+            let back = mul(side, -1.0);
+            out[k % 2].push(vec![
+                add(w[0], side),
+                add(w[1], side),
+                add(w[1], back),
+                add(w[0], back),
+            ]);
+        }
+    }
+    let [white, green] = out;
+    (pieces(white), pieces(green))
 }
 
 /// Up over the width of a kerb, and down again at once.

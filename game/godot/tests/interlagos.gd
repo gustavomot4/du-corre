@@ -48,10 +48,14 @@ const WAY_IN: Array[Vector2] = [
 	Vector2(-4395, 15024),
 	Vector2(-4375, 15012),
 	Vector2(-4355, 15005),
-	Vector2(-4335, 15005),
-	Vector2(-4315, 15005),
-	Vector2(-4295, 15010),
-	Vector2(-4313, 15022),
+	Vector2(-4335, 15001.5),
+	Vector2(-4318, 14999.5),
+	Vector2(-4306, 14999),
+	Vector2(-4297, 15000.5),
+	Vector2(-4292.5, 15005),
+	Vector2(-4296, 15009),
+	Vector2(-4306, 15012),
+	Vector2(-4317, 15021),
 	Vector2(-4329, 15038),
 	Vector2(-4349, 15048),
 	Vector2(-4369, 15053),
@@ -60,6 +64,11 @@ const WAY_IN: Array[Vector2] = [
 ]
 const WAY_IN_KMH := 45.0
 const WAY_IN_S := 150.0
+## The half turn behind the gate of the inner road, a place of `WAY_IN`, and how far
+## around it the car crawls.
+const TIGHT := Vector2(-4292.5, 15005)
+const TIGHT_M := 16.0
+const TIGHT_KMH := 10.0
 
 var _scene: Node3D
 var _car: RigidBody3D
@@ -202,6 +211,10 @@ func _go_to_the_street() -> void:
 	_car.call("reset_car")
 	_car.call("follow_route", route, false)
 	_car.call("limit_route_speed", 0.0, _car.call("route_length"), WAY_IN_KMH)
+	var tight := 0.0
+	for i in WAY_IN.find(TIGHT):
+		tight += WAY_IN[i].distance_to(WAY_IN[i + 1])
+	_car.call("limit_route_speed", tight - TIGHT_M, tight + TIGHT_M, TIGHT_KMH)
 
 
 func _floor(point: Vector3) -> Vector3:

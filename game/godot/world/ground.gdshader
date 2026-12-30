@@ -731,7 +731,13 @@ void fragment() {
 	} else if (kind == GRASS) {
 		float blades = mix(layers(p * vec2(9.0, 7.0)), 0.5, distant);
 		color *= 0.35 + 0.9 * blades + 0.4 * large;
-		if (street.g > 0.0) {
+		if (abs(street.g * 255.0 - 254.0) < 0.5) {
+			// The gravel trap of a race track: crushed brick, raked in furrows.
+			float stones = mix(layers(p * 14.0), 0.5, distant);
+			color = vec3(0.23, 0.125, 0.085) * (0.62 + 0.55 * stones + 0.25 * large);
+			relief.height += 0.02 * stones * (1.0 - distant);
+			shine = 0.95;
+		} else if (street.g > 0.0) {
 			color = forest_floor(p, blades, large, distant);
 			shine = 0.95;
 		}
