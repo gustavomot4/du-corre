@@ -42,11 +42,11 @@
   - **O que mudou:** medidas, fontes e o que ficou de fora estão em [mapa.md](../docs/mapa.md#prédios-históricos-do-centro).
   - **Próximo passo:** Pátio do Colégio, depois o quarteirão do Copan.
 - **Claude · Marginal Pinheiros, Faria Lima e Berrini, 30/12.** Primeira versão da área `marginal`, em tamanho real (D-150). Notas em [marginal-pinheiros.md](../docs/marginal-pinheiros.md).
-  - **Onde está:** `tools/osm-import/areas/marginal/` e, no gerador, `stayed.rs` (Ponte Estaiada), `river.rs`, `rails.rs` (Linha 9 e monotrilho), `barriers.rs`, `power.rs`, `banks.rs` (aterro de ponte) e `boards.rs` (placas verdes). Outra área liga rio, trilhos, alta tensão e placas com `works = true` no `area.toml`.
+  - **Onde está:** `tools/osm-import/areas/marginal/` e, no gerador, `stayed.rs` (Ponte Estaiada), `river.rs`, `rails.rs` (Linha 9 e monotrilho), `barriers.rs`, `power.rs`, `banks.rs` (aterro de ponte) `boards.rs` (placas verdes) e `landmarks/offices.rs` (Malzoni, B32 e Plaza Centenário). Outra área liga rio, trilhos, alta tensão e placas com `works = true` no `area.toml`.
   - **Atenção:** com `works = true` a Radial falhou no verificador (altura na emenda dos blocos e três postes), então lá está desligado. Quem fizer os trilhos dela começa por `Rails::level`.
   - **Referências (D-042):** código próprio. Fotos só para conferir medida e forma.
   - **Testes:** gerador, `verify` das áreas e das divisas em 0 e os testes do Godot em Linux.
-  - **Falta:** prédios conhecidos (B32, Pátio Victor Malzoni, Plaza Centenário, CENU), Usina de Traição, túneis e a ligação com a Paulista pela Rebouças. O tempo por quadro não foi medido em placa de vídeo.
+  - **Falta:** Usina de Traição, túneis e a ligação com a Paulista pela Rebouças. O tempo por quadro não foi medido em placa de vídeo.
 - **Claude · Reflexo da rua, 30/12.** Última etapa dos gráficos (D-149). Publicado na `main`. Só arquivos do Godot. **Vem desligado: AJUSTES > IMAGEM > REFLEXO DA RUA.**
   - **Onde está:** [street_mirror.gd](../game/godot/world/street_mirror.gd), sobre o [floor_mirror.gd](../game/godot/shared/graphics/floor_mirror.gd) da garagem, e o fim do [ground.gdshader](../game/godot/world/ground.gdshader).
   - **Referências (D-042):** código próprio. Nada copiado.

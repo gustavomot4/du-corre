@@ -39,6 +39,21 @@ Na divisa com Interlagos, em z = 7168, de oeste para leste:
 
 Fontes: Wikipédia, Portal São Francisco e fotos do Wikimedia Commons, vistas só para conferir forma e proporção. Nenhuma foto entra no jogo nem no repositório.
 
+## Prédios conhecidos
+
+Ficam em [offices.rs](../tools/osm-import/src/landmarks/offices.rs) e [office_looks.gdshaderinc](../game/godot/world/office_looks.gdshaderinc). A planta é a do mapa.
+
+| Prédio | Medida publicada | O que é estimado |
+|---|---|---|
+| Pátio Victor Malzoni | 19 andares, vão de mais de 40 m por 30 m, 11 andares por cima, casa bandeirista do século 18 dentro | 80 m de altura, lugar do vão no meio e tamanho da casa (22 × 16 m) |
+| B32 | 125 m, seis lados embaixo e quatro em cima | quanto as duas pontas dobram (6,5 m) |
+| Plaza Centenário | 139 m, 32 a 34 andares, painéis de alumínio | o topo e o heliponto. O OpenStreetMap diz 194 m, e está errado |
+| CENU | Torre Norte 158 m, Oeste e Leste 120 m | a fachada é a de um escritório comum |
+
+A baleia da praça do B32 ficou de fora, porque é obra de um artista.
+
+Fontes: Wikipédia, CTBUH (Skyscraper Center), Architizer e São Paulo Secreto.
+
 ## De onde vem o mapa
 
 - Ruas, trilhos e parte dos prédios: OpenStreetMap de 21/12/2026 (ODbL).
