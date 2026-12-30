@@ -3,9 +3,9 @@
 //! every rule lives over there.
 
 use dc_career::{
-    Arrest, CarState, Career, Cargo, DeliveryEvent, DeliveryOffer, DeliveryRun, Dispatch,
-    LICENCE_LIMIT, Medal, Period, Purchase, RaceEvent, RaceOffer, RaceRun, Repair, Rival, TrackDay,
-    TrackEvent, Weather, reais,
+    Arrest, CarState, Career, Cargo, Course, DeliveryEvent, DeliveryOffer, DeliveryRun, Dispatch,
+    LICENCE_LIMIT, Medal, Period, Purchase, RaceEvent, RaceOffer, RaceRun, Repair, Rival,
+    StreetRacer, TrackDay, TrackEvent, Weather, reais,
 };
 use dc_tuning::Fleet;
 use dc_vehicle::{Route, SpeedPlan};
@@ -42,6 +42,8 @@ pub struct DcCareer {
     life: Career,
     cargos: Vec<Cargo>,
     rivals: Vec<Rival>,
+    /// Those who drive around the city and race on the spot.
+    racers: Vec<StreetRacer>,
     /// Where a car can stop, worked out from the first map seen.
     dispatch: Option<Dispatch>,
     /// Where the cars meet at night, x and z. Not finite without such a place.
@@ -58,10 +60,12 @@ impl IRefCounted for DcCareer {
     fn init(base: Base<RefCounted>) -> Self {
         let cargos = Cargo::shipped().inspect_err(|e| godot_error!("DcCareer: {e}"));
         let rivals = Rival::shipped().inspect_err(|e| godot_error!("DcCareer: {e}"));
+        let racers = StreetRacer::shipped().inspect_err(|e| godot_error!("DcCareer: {e}"));
         Self {
             life: Career::default(),
             cargos: cargos.unwrap_or_default(),
             rivals: rivals.unwrap_or_default(),
+            racers: racers.unwrap_or_default(),
             dispatch: None,
             meeting: Vector2::INF,
             offers: Offers::default(),
@@ -269,6 +273,31 @@ impl DcCareer {
             .collect()
     }
 
+    /// Those who drive around the city, as `cast` and with `{level, look, talk, pace,
+    /// stake_cents, again}`: `look` is what the style of the car is called, `again`
+    /// whether the player beat them before.
+    #[func]
+    fn street_cast(&self) -> Array<VarDictionary> {
+        let racers = self.racers.iter().map(|racer| {
+            let rival = racer.as_rival(true);
+            vdict! {
+                "id" => racer.id.as_str(),
+                "name" => racer.name.as_str(),
+                "level" => i64::from(racer.level),
+                "look" => racer.look.as_str(),
+                "talk" => racer.talk.as_str(),
+                "pace" => racer.pace,
+                "stake_cents" => rival.stake_cents(),
+                "again" => self.life.has_beaten(&rival),
+                "car" => racer.car.as_str(),
+                "paint" => racer.paint.as_str(),
+                "tints" => &tints_of(&rival),
+                "parts" => &parts_of(&rival),
+            }
+        });
+        racers.collect()
+    }
+
     /// The next rival, while the player lacks the respect: `{name, respect}`.
     #[func]
     fn out_of_reach(&self) -> VarDictionary {
@@ -429,29 +458,34 @@ impl DcCareer {
         let offer = usize::try_from(index)
             .ok()
             .and_then(|i| self.offers.races.get(i));
-        let Some(offer) = offer.cloned() else {
+        match offer.cloned() {
+            Some(offer) => self.start_race(offer),
+            None => i64::MAX,
+        }
+    }
+
+    /// As `enter_race`, against one of `street_cast` and right there: along `points`,
+    /// with the finish `length` m on. Without a `bet` it is only for the respect.
+    #[func]
+    fn enter_street_race(
+        &mut self,
+        world: Gd<DcWorld>,
+        index: i64,
+        points: PackedVector3Array,
+        length: f64,
+        bet: bool,
+    ) -> i64 {
+        let racer = usize::try_from(index).ok().and_then(|i| self.racers.get(i));
+        let Some(rival) = racer.map(|r| r.as_rival(bet)) else {
             return i64::MAX;
         };
-        let points: Vec<_> = offer.course.drive.points.iter().map(point).collect();
-        let points: Vec<_> = points.into_iter().map(to_core).collect();
-        let route = match Route::new(&points, false, SpeedPlan::default()) {
-            Ok(route) => route,
-            Err(error) => {
-                godot_error!("DcCareer: the race has no way: {error}");
-                return i64::MAX;
-            }
+        let points: Vec<_> = points.as_slice().iter().map(|p| [p.x, p.y, p.z]).collect();
+        let world = world.bind();
+        let Some(course) = Course::along(&points, length as f32, |at| world.street_name(at)) else {
+            return i64::MAX;
         };
-        let done = self.life.enter_race(&offer);
-        if done == Purchase::Bought {
-            self.racing = Some(Racing {
-                run: RaceRun::new(route.length()),
-                route,
-                offer,
-                player_m: 0.0,
-                rival_m: 0.0,
-            });
-        }
-        self.settle(done)
+        let offer = self.life.race_with(&rival, course);
+        self.start_race(offer)
     }
 
     /// The race under way, or empty: what `races` says of it and `{start,
@@ -734,6 +768,29 @@ impl DcCareer {
 const NEAR_WAY_M: f32 = 12.0;
 
 impl DcCareer {
+    fn start_race(&mut self, offer: RaceOffer) -> i64 {
+        let points: Vec<_> = offer.course.drive.points.iter().map(point).collect();
+        let points: Vec<_> = points.into_iter().map(to_core).collect();
+        let route = match Route::new(&points, false, SpeedPlan::default()) {
+            Ok(route) => route,
+            Err(error) => {
+                godot_error!("DcCareer: the race has no way: {error}");
+                return i64::MAX;
+            }
+        };
+        let done = self.life.enter_race(&offer);
+        if done == Purchase::Bought {
+            self.racing = Some(Racing {
+                run: RaceRun::new(route.length()),
+                route,
+                offer,
+                player_m: 0.0,
+                rival_m: 0.0,
+            });
+        }
+        self.settle(done)
+    }
+
     fn settle(&mut self, done: Purchase) -> i64 {
         match done {
             Purchase::AlreadyYours => 0,

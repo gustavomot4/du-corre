@@ -9,9 +9,10 @@ use dc_audio::{EngineVoice, Moment, Tread};
 use dc_core::frame::{FORWARD, RIGHT, Vec3};
 use dc_police::Chaser;
 use dc_vehicle::{
-    Autopilot, AutopilotTuning, Controls, Damage, Driver, DriverView, Handicap, Hit, Route,
+    Autopilot, AutopilotTuning, Controls, Damage, Driver, DriverView, Handicap, Hit, Other, Route,
     ShiftMode, SpeedPlan, Vehicle, VehicleSpec, WHEEL_COUNT, WheelContact, WheelPose,
 };
+use godot::classes::node::PhysicsInterpolationMode;
 use godot::classes::rigid_body_3d::{CenterOfMassMode, DampMode, FreezeMode};
 use godot::classes::{
     FileAccess, IRigidBody3D, Input, Node3D, Object, PhysicsDirectBodyState3D,
@@ -22,6 +23,7 @@ use godot::prelude::*;
 use crate::blow::{MOST_CONTACTS, blows_since};
 use crate::garage::DcGarage;
 use crate::input;
+use crate::traffic::DcTraffic;
 
 /// Built-in car, so the game and the CI run without reading files outside
 /// the Godot project.
@@ -73,6 +75,8 @@ const ACCEL_SMOOTHING_S: f32 = 0.08;
 /// How a race is driven: braking planned for `pace` 1, m/s², and top speed.
 const RACE_BRAKE_MPS2: f32 = 6.5;
 const RACE_TOP_MPS: f32 = 190.0 / 3.6;
+/// Half the length and the width of a car, for its driver among others, m.
+const HALF_M: [f32; 2] = [2.0, 0.86];
 /// A gliding car is carried this far above its route, m.
 const GLIDE_LIFT_M: f32 = 0.05;
 
@@ -99,6 +103,23 @@ pub struct TyreTrace {
     pub loose: f32,
     /// Roughness of the surface, 0..=1.
     pub rough: f32,
+}
+
+/// A car that somebody else moves about, as the traffic does with who races in it: what
+/// has to be seen and heard of it.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Shown {
+    pub speed_mps: f32,
+    /// Front wheels, positive to the left, rad, and how far all have rolled, m.
+    pub steer_rad: f32,
+    pub rolled_m: f32,
+    pub braking: bool,
+    pub rpm: f32,
+    pub gear: i32,
+    pub shifting: bool,
+    pub throttle: f32,
+    /// Bangs in the exhaust so far.
+    pub pops: u32,
 }
 
 #[derive(GodotClass)]
@@ -132,6 +153,8 @@ pub struct DcCar {
     autopilot: Option<Autopilot>,
     /// The car the autopilot leaves room for: see `mind`.
     minded: Option<InstanceId>,
+    /// The traffic an autopilot races among: see `race_among`.
+    among: Option<Gd<DcTraffic>>,
     /// Drives a police car, before anybody else: see `DcPolice`.
     chaser: Option<Chaser>,
     last_view: Option<DriverView>,
@@ -153,6 +176,8 @@ pub struct DcCar {
     held: bool,
     /// Speed while the car slides along its route without physics: see `glide`.
     gliding: Option<f32>,
+    /// Moved about from outside, without physics: see `show_as`.
+    shown: Option<Shown>,
     /// Pops of the exhaust and hisses of the turbo so far, and how hard the
     /// last of each was. The sound counts them.
     pops: (u32, f32),
@@ -201,7 +226,7 @@ impl IRigidBody3D for DcCar {
     }
 
     fn physics_process(&mut self, delta: f64) {
-        if self.vehicle.is_none() {
+        if self.vehicle.is_none() || self.shown.is_some() {
             return;
         }
         if let Some(speed) = self.gliding {
@@ -213,11 +238,15 @@ impl IRigidBody3D for DcCar {
         }
         let view = self.driver_view();
         self.last_view = Some(view);
+        let others = self.others();
         let minded = self.minded.and_then(whereabouts);
         let mut controls = if let Some(chaser) = self.chaser.as_mut() {
             chaser.controls(&view, delta as f32)
         } else if let Some(autopilot) = self.autopilot.as_mut() {
             autopilot.mind(minded);
+            if let Some(others) = others {
+                autopilot.see(others);
+            }
             autopilot.controls(&view, delta as f32)
         } else if self.player_controlled {
             let pad = Input::singleton();
@@ -400,6 +429,37 @@ impl DcCar {
     #[func]
     fn race_laps(&mut self, points: PackedVector3Array, pace: f64, grip: f64) -> bool {
         self.drive_along(&points, true, in_a_hurry(pace * grip))
+    }
+
+    /// Like `race_route`, on a street with traffic: it finds its way between the cars.
+    /// `room` has, for each point, how far from it the middle of the car may go, to the
+    /// left in x and to the right in y, m.
+    #[func]
+    fn race_among(
+        &mut self,
+        traffic: Gd<DcTraffic>,
+        points: PackedVector3Array,
+        room: PackedVector2Array,
+        pace: f64,
+        grip: f64,
+    ) -> bool {
+        if !self.drive_along(&points, false, in_a_hurry(pace * grip)) {
+            return false;
+        }
+        let Some(autopilot) = self.autopilot.as_mut() else {
+            return false;
+        };
+        let mut gone = 0.0;
+        let mut last = None;
+        let mut widths = Vec::with_capacity(room.len());
+        for (at, room) in points.as_slice().iter().zip(room.as_slice()) {
+            gone += last.map_or(0.0, |last: Vector3| last.distance_to(*at));
+            last = Some(*at);
+            widths.push((gone, [room.x, room.y]));
+        }
+        autopilot.race_among(HALF_M, widths);
+        self.among = Some(traffic);
+        true
     }
 
     /// The autopilot leaves room for this car from now on, instead of leaning on it.
@@ -628,12 +688,18 @@ impl DcCar {
     /// Forward speed in km/h, negative when reversing.
     #[func]
     fn speed_kmh(&self) -> f64 {
+        if let Some(shown) = &self.shown {
+            return f64::from(shown.speed_mps * 3.6);
+        }
         self.telemetry()
             .map_or(0.0, |t| f64::from(t.forward_speed * 3.6))
     }
 
     #[func]
     fn rpm(&self) -> f64 {
+        if let Some(shown) = &self.shown {
+            return f64::from(shown.rpm);
+        }
         self.telemetry().map_or(0.0, |t| f64::from(t.rpm))
     }
 
@@ -769,6 +835,9 @@ impl DcCar {
     /// Brake light intensity, 0..1.
     #[func]
     fn brake_light(&self) -> f64 {
+        if let Some(shown) = &self.shown {
+            return if shown.braking { 1.0 } else { 0.0 };
+        }
         self.telemetry().map_or(0.0, |t| f64::from(t.brake_light))
     }
 
@@ -855,6 +924,32 @@ impl DcCar {
         let vehicle = self.vehicle.as_ref()?;
         let telemetry = vehicle.telemetry();
         let spec = vehicle.spec();
+        if let Some(shown) = &self.shown {
+            let rolls = Tread {
+                touching: true,
+                load: 1.0,
+                ..Tread::default()
+            };
+            return Some(Moment {
+                rpm: shown.rpm,
+                idle_rpm: spec.engine.idle_rpm,
+                redline_rpm: spec.engine.redline_rpm,
+                throttle: shown.throttle,
+                brake: 0.0,
+                abs: 0.0,
+                gear: shown.gear,
+                shifting: shown.shifting,
+                speed_mps: shown.speed_mps,
+                bump: 0.0,
+                crash: 0.0,
+                treads: [rolls; WHEEL_COUNT],
+                horn: self.honking,
+                boost: 0.0,
+                nitro: 0.0,
+                pops: self.pops,
+                hisses: self.hisses,
+            });
+        }
         Some(Moment {
             rpm: telemetry.rpm,
             idle_rpm: spec.engine.idle_rpm,
@@ -1034,6 +1129,58 @@ impl DcCar {
         }
         self.feel = Feel::default();
         self.solved_velocity = None;
+    }
+
+    /// Somebody else moves the car from now on, and it does not even touch the ground:
+    /// it stands at `at`, on its wheels, and looks and sounds as told.
+    pub fn show_as(&mut self, at: Transform3D, now: Shown) {
+        let was = self.shown.replace(now);
+        if was.is_none() {
+            let mut base = self.base_mut();
+            base.set_freeze_mode(FreezeMode::KINEMATIC);
+            base.set_freeze_enabled(true);
+            base.set_physics_interpolation_mode(PhysicsInterpolationMode::OFF);
+            drop(base);
+            self.feel = Feel::default();
+        }
+        let Some(vehicle) = self.vehicle.as_mut() else {
+            return;
+        };
+        let stands = vehicle.stand_as(now.steer_rad, now.rolled_m);
+        let at = at.translated_local(Vector3::UP * stands);
+        self.base_mut().set_global_transform(at);
+        self.pose_wheels();
+        if was.is_some_and(|was| was.pops != now.pops) {
+            self.pops = (self.pops.0.wrapping_add(1), 0.8);
+            self.signals().popped().emit(0.8);
+        }
+    }
+
+    /// The car drives itself again, from where it is and as fast as it was going.
+    pub fn let_drive(&mut self) {
+        let Some(shown) = self.shown.take() else {
+            return;
+        };
+        let at = self.base().get_global_transform();
+        let mut base = self.base_mut();
+        base.set_physics_interpolation_mode(PhysicsInterpolationMode::INHERIT);
+        base.set_freeze_enabled(false);
+        drop(base);
+        self.launch(at, shown.speed_mps);
+    }
+
+    pub fn is_shown(&self) -> bool {
+        self.shown.is_some()
+    }
+
+    /// Where the others on the road are, for an autopilot that races among them.
+    fn others(&self) -> Option<Vec<Other>> {
+        if !self.autopilot.as_ref()?.is_among() {
+            return None;
+        }
+        let seen = self.among.as_ref().filter(|t| t.is_instance_valid())?;
+        let at = self.base().get_global_position();
+        Some(seen.bind().others_near(at, self.base().instance_id()))
     }
 
     /// What the cargo feels: horizontal acceleration and roughness, m/s².

@@ -567,6 +567,12 @@ impl DcWorld {
 }
 
 impl DcWorld {
+    /// The street under a map point, or empty.
+    pub fn street_name(&self, at: [f32; 2]) -> String {
+        let found = self.streets.street_at(at, NAME_REACH_M);
+        found.map(str::to_owned).unwrap_or_default()
+    }
+
     pub fn graph(&self) -> &Roads {
         &self.streets
     }

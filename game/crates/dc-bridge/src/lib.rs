@@ -18,6 +18,7 @@ mod knock_sound;
 mod police;
 mod rain_sound;
 mod shops;
+mod street_racers;
 mod street_things;
 mod surfaces;
 mod traffic;

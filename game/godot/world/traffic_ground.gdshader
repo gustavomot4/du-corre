@@ -58,7 +58,8 @@ void vertex() {
 		float facing = dot(to_eye, back) * (rear * 2.0 - 1.0);
 		power = smoothstep(0.15, 1.0, facing) * (rear > 0.5 ? 0.30 * lit + 0.7 * braking : 1.7 * lit * mix(0.3, 1.0, facing * facing * facing)) * works;
 	} else if (what < 0.1) {
-		power = 1.0;
+		// Zero under a car that brings a shadow of its own.
+		power = COLOR.a;
 		lamps = vec4(size * 0.5, (size + 0.7) * 0.5);
 		spot = middle + right * (UV.x - 0.5) * (size.x + 0.7) + back * (UV.y - 0.5) * (size.y + 0.7) + up * 0.02;
 	} else if (what < 0.4) {

@@ -29,6 +29,7 @@ use godot::prelude::*;
 use crate::blow::{MOST_CONTACTS, blows};
 use crate::car::DcCar;
 use crate::crowd::Crowd;
+use crate::street_racers::StreetRacers;
 
 /// The layer of the ground, and the one of other cars and of posts: wheels must
 /// not climb on them, so the suspension only looks at the first.
@@ -136,11 +137,15 @@ struct Drawn {
     kind: usize,
     at: Transform3D,
     style: u32,
+    /// In a colour of its own, instead of the one of its style.
+    paint: Option<[f32; 3]>,
     rolled: f32,
     steer: f32,
     lights: u32,
     /// `Wreck::code`.
     wreck: u32,
+    /// A whole car is already there: only what lies on the ground is missing.
+    whole: bool,
 }
 
 /// Fills the streets around the player with cars, moving and parked.
@@ -196,6 +201,8 @@ pub struct DcTraffic {
     player: Option<Gd<RigidBody3D>>,
     /// Other cars with a driver of their own: the police in a hurry.
     sirens: Vec<Gd<RigidBody3D>>,
+    /// Who races in the street, with the cars they show.
+    pub(crate) racers: StreetRacers,
     /// The patrol the player last ran into, until somebody asks.
     rammed: Option<u32>,
     reading: Option<Reading>,
@@ -242,6 +249,7 @@ impl INode3D for DcTraffic {
         let around = player_body(&player);
         self.sirens.retain(Gd::is_instance_valid);
         let sirens: Vec<Body> = self.sirens.iter().map(player_body).collect();
+        let rivals = self.racers.bodies();
         let Some(streets) = &mut self.streets else {
             return;
         };
@@ -250,6 +258,7 @@ impl INode3D for DcTraffic {
             let cars = streets.traffic.cars().collect();
             let mut loose = sliding(&self.solids);
             loose.extend(&sirens);
+            loose.extend(&rivals);
             crowd.set_hour(self.hour, self.lights_on);
             crowd.update(delta as f32, clock, &around, &loose, cars);
             let afoot = crowd.people.people().filter(|p| p.crossing);
@@ -257,6 +266,7 @@ impl INode3D for DcTraffic {
         }
         streets.traffic.set_hour(self.hour, self.lights_on);
         streets.traffic.make_way_for(sirens.into_iter());
+        streets.traffic.watch_rivals(rivals.into_iter());
         streets.traffic.update(delta as f32, &around);
         // A car that was hit, or that physics has, stays where it is.
         let kept = |spot: u32| {
@@ -736,6 +746,33 @@ impl DcTraffic {
         }
     }
 
+    /// The simulation, once the streets are there.
+    pub(crate) fn simulation(&mut self) -> Option<&mut Traffic> {
+        self.streets.as_mut().map(|s| &mut s.traffic)
+    }
+
+    pub(crate) fn streets_open(&self) -> Option<&Traffic> {
+        self.streets.as_ref().map(|s| &s.traffic)
+    }
+
+    /// Every car being driven, and where it stands on the ground.
+    pub(crate) fn cars(&self) -> Vec<(CarView, Transform3D)> {
+        let cars = self.streets.iter().flat_map(|s| s.traffic.cars());
+        cars.map(|car| {
+            let at = stand(&car.pose, self.level.get(&Key::Moving(car.id)));
+            (car, at)
+        })
+        .collect()
+    }
+
+    /// The cars the simulation does not drive: the player, the police in a hurry and
+    /// those who race.
+    pub(crate) fn minded_bodies(&self) -> impl Iterator<Item = &Gd<RigidBody3D>> {
+        let all = self.player.iter().chain(&self.sirens);
+        all.chain(&self.racers.away)
+            .filter(|car| car.is_instance_valid())
+    }
+
     /// The patrol the player ran into since the last call.
     pub fn take_rammed(&mut self) -> Option<u32> {
         self.rammed.take()
@@ -879,6 +916,7 @@ impl DcTraffic {
                 .get(&key)
                 .copied()
                 .unwrap_or_else(|| stand(&car.pose, self.level.get(&key)));
+            let whole = self.racers.show(&car, at, eye);
             if !seen(at.origin, if KINDS[car.kind].bus { 8.0 } else { 20.0 }) {
                 continue;
             }
@@ -900,10 +938,12 @@ impl DcTraffic {
                 kind: car.kind,
                 at,
                 style: car.style,
+                paint: car.racer.and_then(|r| self.racers.paint(r.who)),
                 rolled: car.driven_m,
                 steer: car.steer,
                 lights,
                 wreck: wreck(&key),
+                whole,
             });
         }
         for index in &self.parked {
@@ -917,6 +957,7 @@ impl DcTraffic {
                     kind,
                     at,
                     style,
+                    paint: None,
                     rolled: 0.0,
                     steer: 0.0,
                     lights: if self.hurt.get(&key).is_some_and(|h| h.alarm_s > 0.0)
@@ -927,6 +968,7 @@ impl DcTraffic {
                         0
                     },
                     wreck: wreck(&key),
+                    whole: false,
                 });
             }
         }
@@ -944,7 +986,9 @@ impl DcTraffic {
                 } else {
                     0
                 };
-            write(&mut buffers[body], car, car.at);
+            if !car.whole {
+                write(&mut buffers[body], car, car.at);
+            }
             // The ground mesh is made for a car of 1 × 1 m with its lamps 1 m up.
             let long = k.nose_m + k.tail_m;
             let middle = long * 0.5 - k.nose_m - k.axles_m * 0.5;
@@ -1035,6 +1079,8 @@ impl DcTraffic {
         let hurried: Vec<Vector3> = self
             .sirens
             .iter()
+            .chain(&self.racers.away)
+            .filter(|s| s.is_instance_valid())
             .map(|s| s.get_global_position())
             .collect();
         let distance = |at: Vector3| {
@@ -1143,7 +1189,12 @@ impl DcTraffic {
         };
         let (nose, tail, half) = CAR_M;
         let mut movers: Vec<(Footprint, Vector3)> = std::iter::once(player)
-            .chain(self.sirens.iter().filter(|s| s.is_instance_valid()))
+            .chain(
+                self.sirens
+                    .iter()
+                    .chain(&self.racers.away)
+                    .filter(|s| s.is_instance_valid()),
+            )
             .map(|car| {
                 let print = Footprint::new(&soon(car), nose, tail, half);
                 (print, car.get_linear_velocity())
@@ -1446,7 +1497,7 @@ fn sliding(solids: &[Solid]) -> Vec<Body> {
         .collect()
 }
 
-fn vector([x, y, z]: [f32; 3]) -> Vector3 {
+pub(crate) fn vector([x, y, z]: [f32; 3]) -> Vector3 {
     Vector3::new(x, y, z)
 }
 
@@ -1454,7 +1505,7 @@ fn point(v: Vector3) -> [f32; 3] {
     [v.x, v.y, v.z]
 }
 
-fn player_body(car: &Gd<RigidBody3D>) -> Body {
+pub(crate) fn player_body(car: &Gd<RigidBody3D>) -> Body {
     let at = car.get_global_transform();
     let ahead = -at.basis.col_c();
     let flat = ahead.x.hypot(ahead.z).max(1e-3);
@@ -1467,7 +1518,7 @@ fn player_body(car: &Gd<RigidBody3D>) -> Body {
 
 /// The transform of a car with its axles on the road: origin on the ground
 /// between them, front towards -Z.
-fn stand(pose: &Pose, level: Option<&[f32; 2]>) -> Transform3D {
+pub(crate) fn stand(pose: &Pose, level: Option<&[f32; 2]>) -> Transform3D {
     let [front, rear] = level.copied().unwrap_or_default();
     let front = vector(pose.front) + Vector3::UP * front;
     let rear = vector(pose.rear) + Vector3::UP * rear;
@@ -1505,9 +1556,11 @@ fn write(buffer: &mut Vec<f32>, car: &Drawn, at: Transform3D) {
         at.basis.col_c(),
         at.origin,
     );
-    let paint = paint(car.kind, car.style);
+    let paint = car.paint.unwrap_or_else(|| paint(car.kind, car.style));
+    // A whole car brings its own shadow.
+    let shadow = if car.whole { 0.0 } else { 1.0 };
     buffer.extend([a.x, b.x, c.x, o.x, a.y, b.y, c.y, o.y, a.z, b.z, c.z, o.z]);
-    buffer.extend([paint[0], paint[1], paint[2], 1.0]);
+    buffer.extend([paint[0], paint[1], paint[2], shadow]);
     buffer.extend([
         car.rolled,
         car.steer,
