@@ -34,9 +34,11 @@ mod obelisco;
 mod offices;
 pub mod park;
 mod pinacoteca;
+mod platina;
 mod prado;
 mod ramos;
 mod se;
+mod tatuape;
 mod theatre;
 mod towers;
 mod walls;
@@ -201,6 +203,10 @@ pub enum Landmark {
     Crespi = 163,
     Javari = 164,
     Belem = 165,
+    /// The tallest of the city, in Tatuapé.
+    Platina = 166,
+    /// The two on the sides of its station.
+    TatuapeMall = 167,
     /// Again who stands beside them, round Praça Antônio Prado.
     BankOfSaoPaulo = 176,
     RoundBalconies = 177,
@@ -302,6 +308,9 @@ const PLACES: &[(i64, Landmark)] = &[
     (466_031_700, Landmark::Crespi),
     (466_031_561, Landmark::Javari),
     (50_226_583, Landmark::Belem),
+    (765_992_032, Landmark::Platina),
+    (17_925_935, Landmark::TatuapeMall),
+    (124_518_853, Landmark::TatuapeMall),
 ];
 
 /// Outlines drawn twice, and pieces of what is modelled here.
@@ -443,6 +452,7 @@ impl Landmark {
             Self::Crespi => Some(18.4),
             Self::Javari => Some(8.2),
             Self::Belem => Some(16.0),
+            Self::Platina => Some(platina::TOP),
             Self::Bandeiras => Some(8.2),
             Self::Obelisco => Some(76.7),
             Self::Marquise => Some(5.3),
@@ -548,6 +558,8 @@ impl Landmark {
                 | Self::Crespi
                 | Self::Javari
                 | Self::Belem
+                | Self::Platina
+                | Self::TatuapeMall
                 | Self::ZeroMark
                 | Self::SeSquare
                 | Self::College
@@ -603,6 +615,7 @@ impl Landmark {
             Self::Crespi => Some([-0.119, 0.993]),
             Self::Javari => Some([-0.096, 0.995]),
             Self::Belem => Some([-0.388, -0.922]),
+            Self::Platina => Some([0.22, 0.976]),
             _ => None,
         }
     }
@@ -1601,6 +1614,8 @@ pub fn dress(
         Landmark::Crespi => m.crespi(),
         Landmark::Javari => m.javari(terrain),
         Landmark::Belem => m.belem(terrain),
+        Landmark::Platina => m.platina(),
+        Landmark::TatuapeMall => m.tatuape_mall(body),
         Landmark::PalaceteSaoPaulo => m.palacete_tower(body),
         Landmark::RolimTower => m.rolim_lantern(body),
         Landmark::Justice => m.palace_of_justice(body),

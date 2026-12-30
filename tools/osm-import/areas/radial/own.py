@@ -104,8 +104,19 @@ def hostel(d):
     ))
 
 
+def platina(d):
+    """Platina 220: the open floor round the tower, with beds along the sidewalk."""
+    at = photo((-23.5426, -46.5775), 3.75)
+    many = lambda *points: [at(*p) for p in points]  # noqa: E731
+    d.square(*many((592, 352), (868, 288), (930, 560), (650, 608)))
+    d.lawn(*many((880, 420), (893, 418), (925, 545), (905, 549)))
+    d.lawn(*many((665, 585), (740, 572), (742, 584), (668, 598)))
+    d.trees(*many((890, 440), (900, 480), (912, 520), (690, 588), (725, 580), (870, 320), (640, 560), (625, 500)))
+
+
 if __name__ == "__main__":
     drawing = Drawing()
     palace(drawing)
     hostel(drawing)
+    platina(drawing)
     (HERE / "own.osm").write_text(drawing.text(), encoding="utf-8")
