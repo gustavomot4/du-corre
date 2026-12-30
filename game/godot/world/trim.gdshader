@@ -360,17 +360,19 @@ void fragment() {
 		glow = seed == HOUSE_OF_1905 ? vec3(0.0) : tone * vec3(1.0, 0.76, 0.48) * night * 0.12;
 	} else if (part == PAINT) {
 		// Plain colours of the landmarks, in the order of landmarks/museum.rs.
-		const vec3 COLOURS[9] = {
+		const vec3 COLOURS[13] = {
 			vec3(0.010, 0.014, 0.015), vec3(0.075, 0.077, 0.080), vec3(0.360, 0.360, 0.350), vec3(0.520, 0.525, 0.520),
-			vec3(0.008, 0.215, 0.050), vec3(0.760, 0.560, 0.012), vec3(0.010, 0.022, 0.190), vec3(0.620, 0.612, 0.590), vec3(0.035, 0.036, 0.038)
+			vec3(0.008, 0.215, 0.050), vec3(0.760, 0.560, 0.012), vec3(0.010, 0.022, 0.190), vec3(0.620, 0.612, 0.590), vec3(0.035, 0.036, 0.038),
+			vec3(0.560, 0.125, 0.018), vec3(0.560, 0.400, 0.355), vec3(0.430, 0.265, 0.125), vec3(0.150, 0.155, 0.160)
 		};
-		tone = COLOURS[clamp(detail, 0, 8)] * (detail == 0 ? 1.0 : 0.8 + 0.25 * stain);
+		tone = COLOURS[clamp(detail, 0, 12)] * (detail == 0 ? 1.0 : 0.8 + 0.25 * stain);
 		if (detail == 2) {
 			// Red and white against the aeroplanes, as the thin masts in bars.gdshader.
 			tone = mix(tone, vec3(0.40, 0.045, 0.025), step(0.5, fract(at.y / 22.0)));
 			glow = tone * vec3(0.45, 0.62, 1.0) * night * 0.9;
 		}
-		shine = detail == 0 ? 0.03 : 0.55;
+		// Render and wood are dull; the rest is enamel.
+		shine = detail == 0 ? 0.03 : (detail >= 10 ? 0.92 : 0.55);
 	} else if (part == HOARDING) {
 		// Sheets round an empty lot, white or green, patched and pasted over.
 		tone = mix(vec3(0.33, 0.33, 0.31), vec3(0.055, 0.130, 0.085), step(0.5, hash(vec2(s, 4.0))));

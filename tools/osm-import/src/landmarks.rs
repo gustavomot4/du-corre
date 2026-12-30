@@ -11,6 +11,7 @@ mod centre;
 mod civic;
 mod college;
 mod copan;
+mod culture;
 mod figures;
 mod glass;
 mod houses;
@@ -108,6 +109,11 @@ pub enum Landmark {
     /// In `glass.rs`; 47 and 48 are walls of the broadcaster, in `modern.rs`.
     Mall = 49,
     BlueTower = 50,
+    /// In `culture.rs`.
+    Nations = 51,
+    DrumTower = 52,
+    CedarHouse = 53,
+    DrumFoot = 54,
     /// Who stands beside them, in `neighbours.rs`.
     Mackenzie = 64,
     Bricola = 65,
@@ -227,6 +233,11 @@ const PLACES: &[(i64, Landmark)] = &[
     (178_307_788, Landmark::GlassTower),
     // A relation again.
     (-6_310_510, Landmark::Industrias),
+    (-6_084_030, Landmark::Nations),
+    (409_182_227, Landmark::DrumTower),
+    (183_853_727, Landmark::CedarHouse),
+    (409_182_321, Landmark::DrumFoot),
+    (409_182_250, Landmark::GlassTower),
 ];
 
 /// Outlines drawn twice, and pieces of what is modelled here.
@@ -316,6 +327,10 @@ impl Landmark {
             Self::Broadcaster => Some(92.5),
             Self::Mall => Some(28.9),
             Self::BlueTower => Some(80.0),
+            Self::Nations => Some(64.0),
+            Self::DrumTower => Some(58.0),
+            Self::CedarHouse => Some(14.4),
+            Self::DrumFoot => Some(5.0),
             Self::Pyramid => Some(99.5),
             Self::OldMansion => Some(6.6),
             Self::RoseHouse => Some(9.0),
@@ -366,6 +381,10 @@ impl Landmark {
             Self::Broadcaster => Some(85.0),
             Self::Mall => Some(28.9),
             Self::BlueTower => Some(80.0),
+            Self::Nations => Some(64.0),
+            Self::DrumTower => Some(58.0),
+            Self::CedarHouse => Some(14.4),
+            Self::DrumFoot => Some(5.0),
             _ => None,
         }
     }
@@ -416,6 +435,10 @@ impl Landmark {
                 | Self::Broadcaster
                 | Self::Mall
                 | Self::BlueTower
+                | Self::Nations
+                | Self::DrumTower
+                | Self::CedarHouse
+                | Self::DrumFoot
                 | Self::Cathedral
                 | Self::Opera
                 | Self::Annex
@@ -1450,6 +1473,10 @@ pub fn dress(
         Landmark::BrownSlab => m.brown_slab(foot),
         Landmark::Mall => m.mall(foot),
         Landmark::BlueTower => m.blue_tower(foot),
+        Landmark::Nations => m.nations(foot),
+        Landmark::DrumTower => m.drum_tower(foot),
+        Landmark::CedarHouse => m.cedar_house(foot),
+        Landmark::DrumFoot => m.drum_foot(foot),
         Landmark::Newsstand => m.newsstand(body, net),
         Landmark::MetroStairs => m.metro_stairs(),
         Landmark::MetroTotem => m.metro_totem(),

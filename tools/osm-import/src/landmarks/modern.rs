@@ -194,7 +194,7 @@ impl Model<'_> {
     }
 
     /// A flat roof, looking up or down.
-    fn flat(&mut self, x: P2, z: P2, y: f64, up: f64, color: [u8; 4]) {
+    pub(super) fn flat(&mut self, x: P2, z: P2, y: f64, up: f64, color: [u8; 4]) {
         let corners = [[x[0], z[0]], [x[1], z[0]], [x[1], z[1]], [x[0], z[1]]];
         self.face(
             Surface::Trim,
@@ -445,7 +445,7 @@ impl Model<'_> {
     }
 
     /// Four faces of latticework that go through these heights and half widths.
-    fn lattice(&mut self, [cx, cz]: P2, foot: f64, levels: &[P2]) {
+    pub(super) fn lattice(&mut self, [cx, cz]: P2, foot: f64, levels: &[P2]) {
         let color = dressing::paint(
             self.landmark as u8,
             Trim::Metal,

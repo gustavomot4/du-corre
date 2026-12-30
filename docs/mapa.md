@@ -300,6 +300,14 @@ Mesmo método do Centro (D-137): medida do OpenStreetMap, fotos só consultadas,
 | Shopping (vira Pauliceia) | Caixa de lâminas de aço em moldura de pedra branca, vidro curvo até a torre, marquise com o letreiro e vasos | Planta do OpenStreetMap; 29 m de altura contados em fotos |
 | Torre | Vidro azul espelhado que dobra as quinas, 80 m, térreo transparente e pérgula de aço | Planta do OpenStreetMap e fotos |
 
+**Nações Unidas, Itaú Cultural e Japan House.** Código em [culture.rs](../tools/osm-import/src/landmarks/culture.rs). Sem nome nem marca na fachada.
+
+| Prédio | No jogo | De onde vem |
+|---|---|---|
+| Nações Unidas (1959) | Duas lâminas de 64 m com faixas brancas e janelas escuras corridas, uma empena cinza e outra rosada, treliça amarela na esquina da Brigadeiro e pernas inclinadas no térreo | Planta e altura do OpenStreetMap, o resto de fotos |
+| Itaú Cultural | Vidro azul, trama de hexágonos de aço branco na frente e numa faixa de cada lado, base com escoras, tambor preto e laranja sobre pernas e antena | Planta e 58 m do OpenStreetMap, o resto de fotos |
+| Japan House | Cortina de ripas de cedro de tamanhos diferentes em 36 m de frente, vidro iluminado em dois andares atrás dela e parede de peças brancas vazadas do lado da praça | Planta do OpenStreetMap; 36 m e três andares de [Kengo Kuma](https://kkaa.co.jp/en/project/japan-house-sao-paulo/); a altura de 14,4 m é estimada em foto, porque os 24 m do mapa não combinam com três andares |
+
 **Terreno em ladeira:** a Gazeta e o Conjunto Nacional têm os fundos numa rua até 7,5 m mais baixa. `above_the_avenue`, em [landmarks.rs](../tools/osm-import/src/landmarks.rs), diz a altura a partir da calçada da Paulista. **Chão da frente:** o que sobra dos lotes a até 24 m da calçada da avenida é piso de placas (`pave_fronts` em [ground.rs](../tools/osm-import/src/ground.rs)); só o terreno do casarão de 1905 continua de terra.
 
 **Simplificado ou estimado:** as alturas saíram de fotos, com erro de até meio metro. O brasão da Casa das Rosas virou uma concha, os relevos são desenho no shader e as pichações do casarão ficaram de fora. O lugar dos portões é estimado. Não há interior.
@@ -321,7 +329,7 @@ Plano aceito pelo dono em 27/12/2026 (D-127). Cada etapa termina com fotos, test
 - **Da obra do Ibirapuera:** Obelisco, Monumento às Bandeiras, marquise e os pavilhões do parque.
 - **De outra tarefa:** os do Centro e da Liberdade, a começar pelo Copan. O andamento está em [Prédios históricos do Centro](#prédios-históricos-do-centro).
 
-**O que estava errado e foi consertado em 27/12:** o Shopping Cidade São Paulo sem altura no OpenStreetMap, agora com desenho próprio, e a balada no lado dos Jardins da Augusta. `is_nightlife`, em [buildings.rs](../tools/osm-import/src/buildings.rs), separa os dois lados pela Paulista.
+**O que estava errado e foi consertado em 27/12:** o Shopping Cidade São Paulo sem altura no OpenStreetMap, agora com desenho próprio, e a balada no lado dos Jardins da Augusta. Em 30/12, as oficinas dos Jardins deram lugar a lojas e cafés: `trades.rs` usa o mercado `galerias` além da avenida. `is_nightlife`, em [buildings.rs](../tools/osm-import/src/buildings.rs), separa os dois lados pela Paulista.
 
 **Custo:** o mapa vai de 13 para uns 16 km², com uns 170 MB a mais em disco, pela média de 65 MB por km². As três primeiras etapas têm teto de 1,5 ms por quadro no nível alto. São estimativas, a medir no computador do dono (D-041).
 

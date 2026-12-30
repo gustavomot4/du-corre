@@ -170,6 +170,11 @@ impl Markets {
                     other: Some(class),
                     ..Zone::plain(*market)
                 },
+                // The whole of the Jardins shops for clothes and drinks coffee.
+                None if avenue::beyond(net, middle) => Zone {
+                    other: Some(class),
+                    ..Zone::plain(galleries)
+                },
                 None => Zone::plain(class),
             }
         };

@@ -25,6 +25,8 @@ const int ANNEX_SLOT = 43;
 const int GREY_CURTAIN = 47;
 const int ROWS = 48;
 const int BLUE_TOWER = 50;
+const int NATIONS = 51;
+const int CEDAR_HOUSE = 53;
 
 struct Wall {
 	vec3 tone;
@@ -300,6 +302,44 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		w.tone = mix(cement, mix(glass.tone, vec3(0.24), post), open_side);
 		w.shine = mix(0.88, mix(0.08, 0.5, post), open_side);
 		w.glow = glass.glow * open_side * (1.0 - post);
+		relief.lean *= 1.0 - open_side;
+		return w;
+	}
+	if (which == CEDAR_HOUSE) {
+		// Two tall halls behind sheets of glass, lit warm until the city sleeps.
+		float upper = step(5.0, m.y);
+		float floor_y = upper * 6.2;
+		vec2 q = vec2(mod(m.x, 7.2), m.y - floor_y);
+		float joint = max(lines(m.x, 1.8, 0.022, pixel), within(q.y, 0.06, pixel));
+		vec2 room = vec2(floor(m.x / 7.2), upper);
+		Wall glass = pane_of(ray, outside, q, vec2(7.2, 4.1 - 0.8 * upper), room, m.y, vec3(0.2), 0.0, night * 0.95, warm, true, blur);
+		w.tone = mix(glass.tone, vec3(0.03), joint);
+		w.shine = mix(glass.shine, 0.5, joint);
+		w.glow = glass.glow * (1.0 - joint);
+		return w;
+	}
+	if (which == NATIONS) {
+		// Four hundred flats behind white bands: a wall to the sill, a dark strip of
+		// sliding windows above it, and the blinds and machines of who lives there.
+		const float STOREY = 2.94;
+		const float FLAT = 3.6;
+		float level = floor((m.y - 5.2) / STOREY);
+		vec2 q = vec2(mod(m.x, FLAT), m.y - 5.2 - level * STOREY);
+		vec2 room = vec2(floor(m.x / FLAT), level);
+		vec2 id = vec2(floor(m.x / 0.9), level);
+		float open_side = box(vec2(0.0, q.y), vec2(-1.0, 1.22), vec2(1.0, 2.72), aa);
+		float lit = night * step(hash(room + s), 0.42) * 0.9;
+		Wall glass = pane_of(ray, outside, q, vec2(FLAT, STOREY), room, m.y, vec3(0.2), 0.0, lit, mix(cool, warm, step(0.25, hash(room + 6.0))), true, blur);
+		float post = max(lines(m.x, 0.9, 0.035, pixel), lines(m.x, FLAT, 0.12, pixel));
+		float shut = step(hash(id + 4.0), 0.16) + step(0.5, hash(room + 7.0)) * step(2.72 - 1.2 * hash(room + 8.0), q.y);
+		glass.tone = mix(glass.tone, vec3(0.30, 0.29, 0.265) * (0.6 + 0.5 * hash(id + 5.0)), clamp(shut, 0.0, 1.0) * 0.8);
+		vec3 white = vec3(0.54, 0.53, 0.50) * stain * (0.82 + 0.22 * noise(vec2(m.x * 1.7, m.y * 0.15)));
+		white *= 1.0 - 0.35 * within(abs(q.y - 0.05), 0.035, pixel);
+		float machine = box(vec2(mod(m.x + 1.1, FLAT), q.y), vec2(0.1, 0.7), vec2(0.8, 1.15), aa) * step(hash(room + 12.0), 0.13);
+		white = mix(white, vec3(0.34, 0.335, 0.315), machine);
+		w.tone = mix(white, mix(glass.tone, vec3(0.10, 0.10, 0.095), post), open_side);
+		w.shine = mix(0.85, mix(glass.shine, 0.5, post), open_side);
+		w.glow = glass.glow * open_side * (1.0 - post) * mix(1.0, 0.4, clamp(shut, 0.0, 1.0));
 		relief.lean *= 1.0 - open_side;
 		return w;
 	}
