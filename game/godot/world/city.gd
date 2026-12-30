@@ -117,6 +117,8 @@ func _ready() -> void:
 	props = PropMeshes.new()
 	for key in STREET_MATERIALS:
 		materials.adopt(props.get(key))
+	for material: ShaderMaterial in ($Trains.get("materials") as Dictionary).values():
+		materials.adopt(material)
 	_draw_once(ShopSigns.new(), &"sign_map")
 	_draw_once(BrandSigns.new(), &"brand_map")
 	_draw_once(RoadBoards.new(), &"board_map")

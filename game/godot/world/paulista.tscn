@@ -23,6 +23,7 @@
 [ext_resource type="Script" path="res://world/street_mirror.gd" id="22_mirror"]
 [ext_resource type="Script" path="res://world/street_racers.gd" id="23_racers"]
 [ext_resource type="Script" path="res://career/street_race.gd" id="24_race"]
+[ext_resource type="Script" path="res://world/trains.gd" id="25_trains"]
 
 [sub_resource type="ShaderMaterial" id="Mat_sky"]
 shader = ExtResource("9_sky")
@@ -61,6 +62,10 @@ shadow_enabled = true
 directional_shadow_max_distance = 180.0
 
 [node name="World" type="DcWorld" parent="."]
+
+[node name="Trains" type="Node3D" parent="."]
+script = ExtResource("25_trains")
+world_path = NodePath("../World")
 
 [node name="Debris" type="Node3D" parent="."]
 script = ExtResource("13_debris")

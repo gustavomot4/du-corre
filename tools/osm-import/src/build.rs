@@ -45,6 +45,7 @@ use crate::terrain::Terrain;
 use crate::tidy::{Tidied, tidy};
 use crate::tracks::{self, Tracks};
 use crate::trades::{Markets, Stock};
+use crate::trains;
 use crate::typology::Quarters;
 use crate::woods::Woods;
 use crate::yards::{self, Yards};
@@ -463,13 +464,21 @@ fn assemble(
     };
     let set = props::place(&scene, station.as_ref());
     let (mut props, wires) = (set.props, set.wires);
-    // Nothing grows on the tracks, nor stands inside what the map has no kerb for.
+    let roofed: Vec<_> = ask.rails.map_or_else(Vec::new, |r| {
+        let halls = osm.areas.iter().filter(|a| r.halls.contains(&a.id));
+        halls.map(|a| &a.rings).collect()
+    });
+    // Nothing grows on the tracks or under a station, nor stands inside what the map has no kerb for.
     for (id, list) in &mut props {
         let (x, z) = dc_world::BlockId { x: id.0, z: id.1 }.origin();
         list.retain(|prop| {
             let at = [x + prop.position[0], z + prop.position[2]].map(f64::from);
             let green = matches!(prop.kind, PropKind::Tree | PropKind::Grove | PropKind::Bush);
-            !(green && rails.on_bed(at, 1.6) || power.stands_on(at) || stayed::stands_on(at))
+            !(canals.holds(at) && !decks.covers(at, 0.6)
+                || green && rails.on_bed(at, 1.6)
+                || green && roofed.iter().any(|r| crate::geo::inside(at, r))
+                || power.stands_on(at)
+                || stayed::stands_on(at))
         });
     }
     clock.lap("crossings and props");
@@ -634,7 +643,11 @@ fn assemble(
     if venue.is_some() {
         credits.extend(autodrome::CREDITS[2..].iter().map(|c| (*c).to_owned()));
     }
-    let others = venue.iter().map(|v| v.race(&terrain)).collect();
+    let mut others: Vec<_> = venue.iter().map(|v| v.race(&terrain)).collect();
+    let runs = trains::runs(&tracks, osm, region, &terrain, &decks);
+    if !runs.is_empty() {
+        others.push(trains::file(&runs));
+    }
     Ok(Made::World(Box::new(World {
         manifest: Manifest {
             name: ask.name.to_owned(),

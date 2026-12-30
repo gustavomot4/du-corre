@@ -12,7 +12,7 @@ use crate::geo::{P2, Rect, add, dist, lerp, mul, right, sub, unit};
 use crate::ground::{KERB_M, Partition, drape};
 use crate::mesh::{BlockBuilder, Vertex, WHITE, quad};
 use crate::osm::Osm;
-use crate::poly::{self, Shapes};
+use crate::poly::{self, Pt, Shapes};
 use crate::terrain::{CELL_M, Terrain};
 
 /// Between two places where the banks are measured, and how far on each side, m.
@@ -23,8 +23,6 @@ const CALM_M: f64 = 160.0;
 /// The parapet, m.
 const PARAPET_M: f64 = 0.85;
 const THICK_M: f64 = 0.22;
-/// Smaller pieces are slivers left beside a street, m².
-const LEAST_M2: f64 = 30.0;
 
 /// What ground.gdshader tells a muddy bed by.
 const SHALLOW: [u8; 4] = [255, 0, 0, 0];
@@ -44,6 +42,9 @@ pub struct Canals {
     shapes: Shapes,
     /// Where the banks were measured, and how high the water is there.
     levels: Vec<(P2, f64)>,
+    /// How high the water is, on the grid of the ground, so that two blocks agree on
+    /// it whatever triangles they have.
+    water: Option<Terrain>,
 }
 
 impl Canals {
@@ -74,12 +75,33 @@ impl Canals {
         out.shapes = poly::simplify(&poly::union(&out.shapes), 0.2);
         if out.levels.is_empty() {
             out.shapes.clear();
+            return out;
         }
+        let mut water = terrain.clone();
+        for shape in &out.shapes {
+            let around = poly::bounds(shape).grown(2.0 * CELL_M);
+            for (i, j) in terrain.nodes_in(&around).collect::<Vec<_>>() {
+                water.heights[j * water.nx + i] = out.surface(terrain.node(i, j));
+            }
+        }
+        out.water = Some(water);
         out
     }
 
-    /// Height of the water.
+    /// Whether a thing of the street would stand in the water.
+    pub fn holds(&self, p: P2) -> bool {
+        let ring = |r: &Vec<Pt>| crate::geo::inside(p, &[r.iter().map(|q| poly::p2(*q)).collect()]);
+        self.shapes
+            .iter()
+            .any(|s| poly::bounds(s).contains(p) && ring(&s[0]) && !s[1..].iter().any(ring))
+    }
+
     fn level(&self, p: P2) -> f64 {
+        self.water.as_ref().map_or(0.0, |w| w.height(p))
+    }
+
+    /// Height of the water, from the banks around.
+    fn surface(&self, p: P2) -> f64 {
         let (mut sum, mut all) = (0.0, 0.0);
         for (q, h) in &self.levels {
             let share = (-(dist(p, *q) / CALM_M).powi(2)).exp() + 1e-12;
@@ -101,7 +123,7 @@ impl Canals {
             }
             let below = poly::intersect(&here, mouths);
             let water = poly::join(&poly::intersect(&part.water, &here), &below);
-            let water = poly::keep_larger_than(poly::subtract(&water, &part.road), LEAST_M2);
+            let water = poly::subtract(&water, &part.road);
             part.water = poly::subtract(&part.water, &here);
             out.push(water);
         }

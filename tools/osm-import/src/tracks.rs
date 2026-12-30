@@ -50,7 +50,7 @@ const WALL_THICK_M: f64 = 0.16;
 const WALL_STEP_M: f64 = 4.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Line {
+pub enum Line {
     /// Third rail, no wires.
     Metro,
     Train,
@@ -60,6 +60,8 @@ struct Track {
     /// In the network of streets and rails.
     edge: usize,
     line: Line,
+    /// A yard, a siding or the way across to another track.
+    aside: bool,
 }
 
 /// A straight piece of a track.
@@ -132,12 +134,15 @@ impl Tracks {
     /// `wanted` is false where an area has no railway worth building.
     pub fn new(osm: &Osm, streets: &Network, wanted: bool) -> Self {
         let mut lines: BTreeMap<i64, Line> = BTreeMap::new();
+        let mut aside: BTreeMap<i64, bool> = BTreeMap::new();
         let mut ways = Vec::new();
         for way in osm.ways.iter().filter(|_| wanted) {
             let Some(line) = line_of(&way.tags) else {
                 continue;
             };
             lines.insert(way.id, line);
+            let to_a_yard = way.tags.has("service") || way.tags.is("usage", "branch");
+            aside.insert(way.id, to_a_yard);
             // To the network it is a street of its own kind.
             let mut tags = vec![
                 ("highway", "primary".to_owned()),
@@ -172,6 +177,7 @@ impl Tracks {
                 Some(Track {
                     edge: first + i,
                     line: *lines.get(&e.way)?,
+                    aside: *aside.get(&e.way)?,
                 })
             })
             .collect();
@@ -219,6 +225,18 @@ impl Tracks {
         self.gantries(region, terrain, decks, houses, &mut out);
         self.fences(region, decks, houses, &mut out);
         out
+    }
+
+    /// The tracks of a line that lead somewhere.
+    pub fn main(&self, line: Line) -> impl Iterator<Item = usize> {
+        let mine = self.tracks.iter().filter(move |t| t.line == line);
+        mine.filter(|t| !t.aside).map(|t| t.edge)
+    }
+
+    /// The top of the rails at a distance along a track.
+    pub fn point(&self, e: usize, s: f64, terrain: &Terrain, decks: &Decks) -> [f64; 3] {
+        let p = self.land.edges[e].at(s).0;
+        [p[0], self.height(e, s, terrain, decks).0 + RAIL_TOP_M, p[1]]
     }
 
     /// Height of the bed at a distance along a track, and whether it is up on a
