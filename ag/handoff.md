@@ -9,7 +9,9 @@
   - **Leia antes de mexer em carro, letreiro ou cidade:** "O que trava o quadro" em [gráficos](../docs/graficos.md).
   - **O filme do carregamento é gravado de novo uma vez no computador do dono.** O iniciador faz isso sozinho, com uma janela aberta por alguns minutos.
   - **Limites:** medido na nuvem, sem placa de vídeo. Quadros por segundo no computador do dono não medidos.
-  - **Próximo passo:** o custo da placa de vídeo, sem mudar a imagem, e uma forma de gravar a medição no computador do dono.
+  - **F9 grava a medição** em `du-corre-medicao.txt`, na Área de Trabalho (`shared/frame_log.gd`). Como ler: "Medir no computador do dono" em [gráficos](../docs/graficos.md).
+  - **Placa de vídeo, visto na nuvem em placa simulada:** trocar as paredes, os detalhes e o chão por cor lisa só poupa uns 5 % do quadro. Dividir esses shaders não compensa. A sombra do sol é um quarto do quadro.
+  - **Próximo passo:** ler o arquivo do dono e consertar o que aparecer nele.
 - **Claude · Mosteiro de São Bento, 30/12.** A igreja, o colégio, o mosteiro e o Largo São Bento com o vão do metrô (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
   - **Onde está:** `bento.rs`, `landmarks/bento.rs`, `landmarks/abbey.rs`, `bento_looks.gdshaderinc` e `bento_floor.gdshaderinc`.
   - **Referências (D-042):** código próprio, fotos só consultadas.
