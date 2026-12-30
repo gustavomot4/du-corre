@@ -125,7 +125,7 @@ static func _paint_mirror(on: CanvasItem, area: Rect2, scene: Texture2D) -> void
 	var part := Rect2(0, 24, 720, 202)
 	on.draw_texture_rect_region(scene, Rect2(screen.position, half), part)
 	var lit := 0.6 if _value(GameSettings.REFLECTION) == "on" else 0.14
-	var turned := Rect2(part.position + Vector2(0, part.size.y), part.size * Vector2(1, -1))
+	var turned := Rect2(part.position, part.size * Vector2(1, -1))
 	var below := Rect2(screen.position + Vector2(0, half.y), half)
 	on.draw_texture_rect_region(scene, below, turned, Color(lit, lit, lit * 1.1))
 
