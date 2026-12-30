@@ -2,7 +2,7 @@
 //! cream and pink, corners of terracotta stepped like stairs, round louvres four by
 //! four and cars parked on the roof. Outlines and heights of the map; the rest is
 //! from photos (docs/radial-leste.md). Their names are left out.
-//! The walls are drawn by `tower_looks.gdshaderinc`: change both together.
+//! The walls are drawn by `east_looks.gdshaderinc`: change both together.
 
 use dc_world::Surface;
 
@@ -12,8 +12,8 @@ use super::walls::Place;
 use crate::buildings::Body;
 
 /// `detail` of `Trim::Ashlar`.
-const STRIPES: u8 = 64;
-const TERRACOTTA: u8 = 65;
+const STRIPES: u8 = 84;
+const TERRACOTTA: u8 = 85;
 /// Walls this long are set back between two of the wings, and have the doors.
 const DOORS_M: [f64; 2] = [29.0, 34.0];
 const PARAPET_M: f64 = 1.1;

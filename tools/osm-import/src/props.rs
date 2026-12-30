@@ -1015,7 +1015,7 @@ fn park_trees(
     let squares = of(&is_paved_square);
     // The roses keep the house in sight: few trees, and none by its walls.
     let roses = of(&|a| a.id == ROSE_GARDEN);
-    let graves = of(&|a| a.tags.is("landuse", "cemetery") || a.tags.is("amenity", "grave_yard"));
+    let graves = of(&crate::graves::is_cemetery);
     let within = |p: P2, list: &[(Rect, &Vec<Vec<P2>>)]| {
         list.iter()
             .any(|(b, rings)| b.contains(p) && inside(p, rings))

@@ -12,6 +12,7 @@ shader_type spatial;
 #include "res://world/street_paper.gdshaderinc"
 #include "res://world/copan_sizes.gdshaderinc"
 #include "res://world/church_looks.gdshaderinc"
+#include "res://world/east_looks.gdshaderinc"
 #include "res://world/station_looks.gdshaderinc"
 #include "res://world/julio_looks.gdshaderinc"
 #include "res://world/market_looks.gdshaderinc"

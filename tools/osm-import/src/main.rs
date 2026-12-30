@@ -22,6 +22,7 @@ mod far;
 mod field;
 mod geo;
 mod graph;
+mod graves;
 mod ground;
 mod guides;
 mod iron;

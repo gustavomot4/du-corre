@@ -2,7 +2,7 @@
 //! white blade with windows strewn over it, a dark slab along its back, a dark coat
 //! and a lower grey block on its front, and a box of glass at the foot. The map has
 //! the outline of the tower alone; the rest is from photos (docs/radial-leste.md).
-//! Its walls are drawn by `tower_looks.gdshaderinc`: change both together.
+//! Its walls are drawn by `east_looks.gdshaderinc`: change both together.
 
 use dc_world::Surface;
 
@@ -13,10 +13,10 @@ use crate::geo::P2;
 
 /// `detail` of `Trim::Ashlar`: the white blade, its front with the blind middle, the
 /// dark offices and the grey flats.
-const STREWN: u8 = 60;
-const HALF_BLIND: u8 = 61;
-const OFFICES: u8 = 62;
-const FLATS: u8 = 63;
+const STREWN: u8 = 80;
+const HALF_BLIND: u8 = 81;
+const OFFICES: u8 = 82;
+const FLATS: u8 = 83;
 
 pub(super) const TOP: f64 = 172.0;
 /// From the front to the back of the white blade, in the frame of the outline.

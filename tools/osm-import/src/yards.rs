@@ -453,7 +453,7 @@ impl Yards {
             cemeteries: osm
                 .areas
                 .iter()
-                .filter(|a| a.tags.is("landuse", "cemetery") || a.tags.is("amenity", "grave_yard"))
+                .filter(|a| crate::graves::is_cemetery(a))
                 .map(|a| (Rect::around(a.rings.iter().flatten()), &a.rings))
                 .collect(),
             parks: osm

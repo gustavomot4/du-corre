@@ -25,6 +25,7 @@ use crate::decks::Decks;
 use crate::error::{ImportError, Result};
 use crate::geo::{Buckets, Projection, Rect, Region};
 use crate::graph::Wish;
+use crate::graves::Graves;
 use crate::guides::Guides;
 use crate::kiosks;
 use crate::landmarks;
@@ -143,6 +144,7 @@ pub struct Notes {
     pub gantries: usize,
     /// Platforms and the roofs over them and over the tracks.
     pub stations: [usize; 2],
+    pub graves: usize,
     /// Who rents the shops, as a table, and streets of shops.toml that the map
     /// does not have.
     pub table: String,
@@ -510,6 +512,7 @@ fn assemble(
     let railway = tracks.lay(region, &terrain, &decks, &houses);
     let halls = ask.rails.map_or(&[][..], |r| r.halls.as_slice());
     let stations = Stations::build(osm, &tracks, halls, region, &terrain, &decks);
+    let graves = Graves::build(osm, region, &net, &houses, &terrain, &props);
     clock.lap("walks");
 
     let built = venue.as_ref().map(|v| (v, v.build(&terrain)));
@@ -533,6 +536,7 @@ fn assemble(
             landmarks::grounds(&houses.bodies, &terrain, &bounds, true, &mut full);
             yards.emit(*id, &terrain, &mut full);
             beds.emit(*id, &terrain, &mut full);
+            graves.emit(*id, &mut full);
             woods.emit(*id, &mut full);
             let station = station.as_ref().filter(|_| at == Some(*id));
             if let Some(station) = station {
@@ -704,6 +708,7 @@ fn assemble(
             tracks: railway.length,
             gantries: railway.gantries,
             stations: stations.count(),
+            graves: graves.count(),
             table: stock.tally.table(&shops),
             missing: markets.missing,
             stands,
@@ -991,12 +996,13 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
     );
     let _ = writeln!(
         s,
-        "railways: {:.1} km on the ground, {:.1} km on viaducts, {} portals, {} platforms, {} roofs",
+        "railways: {:.1} km on the ground, {:.1} km on viaducts, {} portals, {} platforms, {} roofs; {} tombs",
         km(n.tracks[0]),
         km(n.tracks[1]),
         n.gantries,
         n.stations[0],
-        n.stations[1]
+        n.stations[1],
+        n.graves
     );
     let _ = writeln!(
         s,

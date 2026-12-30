@@ -543,6 +543,9 @@ pub fn partition(
     let mut lot = poly::subtract(&poly::subtract(&rest, &grass), &bed);
     let mut grass = grass;
     if let Some(built) = verges {
+        // Between the tombs of a cemetery the ground is cement and bare earth.
+        let graves = poly::intersect(&lot, &matching(osm, crate::graves::is_cemetery));
+        lot = poly::subtract(&lot, &graves);
         let (verge, still): (Shapes, Shapes) = lot.into_iter().partition(|s| built.is_verge(s));
         lot = still;
         grass = poly::join(&grass, &verge);
@@ -556,7 +559,7 @@ pub fn partition(
             .map(|l| disc(l.at, l.reach))
             .collect();
         let garden = poly::intersect(&lot, &poly::union(&whole));
-        lot = poly::subtract(&lot, &garden);
+        lot = poly::join(&poly::subtract(&lot, &garden), &graves);
         let afar = poly::join(&afar, &garden);
         // Between two carriageways of an avenue there is a lawn, not a pavement.
         let avenue = |e: &Edge| match e.class {
