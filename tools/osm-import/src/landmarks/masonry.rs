@@ -80,6 +80,17 @@ pub enum Stone {
     /// São José do Belém.
     BelemCream = 50,
     BelemRed = 51,
+    /// From 56 on, Vila Madalena and Pinheiros. Igreja do Calvário: cream render, its
+    /// white pilasters, the capitals and the plates in brown, its foot, and the piers
+    /// of the belfry.
+    CalvarioCream = 56,
+    CalvarioWhite = 57,
+    CalvarioBrown = 58,
+    CalvarioFoot = 59,
+    CalvarioRed = 60,
+    /// Faculdade de Medicina: pale blocks, and what is cut in them.
+    MedicinaPale = 61,
+    MedicinaCut = 62,
 }
 
 /// `detail` of `Trim::Joinery`: what closes an opening. UV is metres from the middle

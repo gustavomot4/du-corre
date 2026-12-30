@@ -8,6 +8,7 @@ use crate::avenue;
 use crate::buildings::AUGUSTA;
 use crate::error::{ImportError, Result};
 use crate::geo::{Buckets, P2, Rect, dist, draw};
+use crate::madalena;
 use crate::osm::Tags;
 use crate::streets::Network;
 
@@ -171,7 +172,7 @@ impl Markets {
                     ..Zone::plain(*market)
                 },
                 // The whole of the Jardins shops for clothes and drinks coffee.
-                None if avenue::beyond(net, middle) => Zone {
+                None if avenue::beyond(net, middle) && !madalena::is_past_reboucas(real) => Zone {
                     other: Some(class),
                     ..Zone::plain(galleries)
                 },

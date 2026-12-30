@@ -14,6 +14,7 @@ use crate::geo::{
 };
 use crate::ground::{KERB_M, Partition, sidewalk_width};
 use crate::landmarks::{self, Landmark};
+use crate::madalena;
 use crate::mesh::{BlockBuilder, Vertex, Wall, quad};
 use crate::osm::{Area, Osm};
 use crate::poly::{self, Shapes};
@@ -963,10 +964,22 @@ impl Buildings {
                     if length < 0.02 || self.hidden(i, p, q, outward) {
                         continue;
                     }
-                    let front = !b.floating && b.faces_street(net, lerp(p, q, 0.5), outward);
+                    let middle = lerp(p, q, 0.5);
+                    let paints = |luck| {
+                        b.landmark.is_none() && madalena::is_painted(net, luck, middle, outward)
+                    };
+                    let art = !b.floating && paints(Some(b.seed));
+                    // Elsewhere the shops stay open below the painting.
+                    let shop = b
+                        .shop_front(net, &self.trading, middle, outward, length)
+                        .filter(|_| !art || !paints(None));
+                    let front = !b.floating
+                        && (!art || shop.is_some())
+                        && b.faces_street(net, middle, outward);
                     let papered = |a: &Advert| a.wall == Some(out.len());
                     let blind = b.landmark.is_none()
                         && (b.floating
+                            || art
                             || self.adverts_of(i).iter().any(papered)
                             || !front && b.floors <= 3 && b.kind == Kind::Shop
                             || self.faces_neighbour(i, p, q, outward));
@@ -981,7 +994,7 @@ impl Buildings {
                         },
                         bay,
                         front,
-                        shop: b.shop_front(net, &self.trading, lerp(p, q, 0.5), outward, length),
+                        shop,
                         night: if front {
                             night_share(net, lerp(p, q, 0.5), outward)
                         } else {
@@ -1231,7 +1244,7 @@ pub const AUGUSTA: &str = "Rua Augusta";
 
 /// Whether people drink on this sidewalk till dawn.
 pub fn is_nightlife(net: &Network, e: &Edge) -> bool {
-    e.name == AUGUSTA && !avenue::beyond(net, e.at(e.length() / 2.0).0)
+    madalena::is_nightlife(e) || e.name == AUGUSTA && !avenue::beyond(net, e.at(e.length() / 2.0).0)
 }
 
 fn night_share(net: &Network, middle: P2, outward: P2) -> f64 {
@@ -1242,6 +1255,10 @@ fn night_share(net: &Network, middle: P2, outward: P2) -> f64 {
         .map(|i| &net.edges[i])
         .min_by(|a, b| a.nearest(ahead).1.total_cmp(&b.nearest(ahead).1));
     nearest.map_or(0.0, |e| {
+        let vila = madalena::NIGHT_STREETS.iter();
+        if let Some((_, share)) = vila.into_iter().find(|(name, _)| *name == e.name) {
+            return *share;
+        }
         let street = NIGHT_STREETS.iter().find(|(name, _)| *name == e.name);
         street
             .filter(|_| !avenue::beyond(net, ahead))

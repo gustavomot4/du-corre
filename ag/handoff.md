@@ -4,6 +4,13 @@
 
 ## Estado atual (2026-12-27)
 
+- **Claude · Vila Madalena, Pinheiros e Rebouças, 30/12.** Área nova `madalena`, em tamanho real, que liga a Paulista à Marginal (D-155). Notas em [vila-madalena.md](../docs/vila-madalena.md). Feita na nuvem e publicada na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
+  - **Onde está:** `tools/osm-import/areas/madalena/`, `madalena.rs` (ruas pintadas, noite, jardim da faculdade), `street_art.rs`, `street_art.gdshaderinc` e, em `landmarks/`, `calvario.rs`, `medicina.rs` e `sumare.rs`.
+  - **Mudou para todas as áreas:** parede pintada (`Trim::StreetArt`, 96) em `buildings.rs` e `yards.rs`, só nas ruas listadas; `Osm::lay`, para pôr uma área que o mapa não tem; as lojas dos Jardins param na Rebouças (`trades.rs`). Monumentos 190 a 209 e pedras 56 em diante são desta área.
+  - **Atenção:** o recorte da Marginal traz as mesmas ruas. Retoque num `map.osm.gz` vai também no outro.
+  - **Referências (D-042):** código próprio, fotos só consultadas. Nenhum mural ou painel de artista foi copiado.
+  - **Testes:** `verify` em 0 na área, na Marginal, na Paulista e nas divisas, 160 testes do gerador, e os testes do Godot em Linux sem janela. `reboucas.gd` passa em sete trajetos, sem carros estacionados e a 26 km/h nas três curvas em grampo da Vila; a 60 o piloto automático abre e bate na casa da esquina.
+  - **Limites:** quadros por segundo no computador do dono não medidos.
 - **Claude · Jogo sem paradas, 30/12.** A abertura não congela mais, e carro de encontro, racha e polícia chega sem parar o jogo (D-154). Nenhuma qualidade foi reduzida. Feito na nuvem e publicado na `main`.
   - **Onde está:** `loading/scene_opening.gd`, `loading/film_frames.gd`, `world/city_stock.gd`, `cars/car_prep.gd`, `shared/side_work.gd`, `shared/kept.gd`, `shared/graphics/drawn_sheet.gd` e, na ponte, `world.rs` e `bodywork.rs`.
   - **Leia antes de mexer em carro, letreiro ou cidade:** "O que trava o quadro" em [gráficos](../docs/graficos.md).

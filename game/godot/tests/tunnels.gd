@@ -32,20 +32,35 @@ var _from_y := 0.0
 var _low := 0.0
 
 
+## The area that has to be there, and a point in it.
+func _area() -> Dictionary:
+	return {"marginal": Vector2(-3800, 2980)}
+
+
+func _ways() -> Dictionary:
+	return WAYS
+
+
+func _is_deep() -> bool:
+	return true
+
+
 func _check() -> void:
 	var squares: Array = _world.call("map_squares") if bool(_world.call("is_open")) else []
-	var has := func(square: Rect2) -> bool: return square.has_point(Vector2(-3800, 2980))
+	var area := _area()
+	var at: Vector2 = area.values()[0]
+	var has := func(square: Rect2) -> bool: return square.has_point(at)
 	if not squares.any(has):
-		print("SKIP: no map of the Marginal; make it with osm-import build --area marginal")
+		print("SKIP: no map; make it with osm-import build --area %s" % area.keys()[0])
 		quit(0)
 		return
 	if _streets.is_empty():
-		_streets = PackedStringArray(WAYS.keys())
+		_streets = PackedStringArray(_ways().keys())
 	_next_street()
 
 
 func _next_street() -> void:
-	if not _street.is_empty():
+	if not _street.is_empty() and _is_deep():
 		_report.append("  %.1f m below the street" % (_from_y - _low))
 		if _from_y - _low < DEEP_M:
 			_failures.append("never went underground: " + _street)
@@ -64,7 +79,7 @@ func _watch() -> void:
 
 # The shortest way between two crossings, along the traffic.
 func _longest_route(way: String) -> PackedVector3Array:
-	var ends: Array = WAYS[way]
+	var ends: Array = _ways()[way]
 	var from := Vector2(ends[0], ends[1])
 	var to := Vector2(ends[2], ends[3])
 	var region := Rect2(from, Vector2.ZERO).expand(to).grow(400.0)

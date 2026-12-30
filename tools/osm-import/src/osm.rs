@@ -131,6 +131,17 @@ impl Osm {
         self.by_id.get(&id).map(|i| &self.nodes[*i])
     }
 
+    /// A new area, which no map has, with one tag.
+    pub fn lay(&mut self, id: i64, (key, value): (&str, &str), ring: Vec<P2>) {
+        let mut tags = Tags::default();
+        tags.0.insert(key.into(), value.into());
+        self.areas.push(Area {
+            id,
+            tags,
+            rings: vec![ring],
+        });
+    }
+
     /// The same places with other lines between them.
     pub fn with_ways(&self, ways: Vec<Way>) -> Self {
         let used: HashSet<i64> = ways.iter().flat_map(|w| w.nodes.clone()).collect();

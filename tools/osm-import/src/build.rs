@@ -29,6 +29,7 @@ use crate::graves::Graves;
 use crate::guides::Guides;
 use crate::kiosks;
 use crate::landmarks;
+use crate::madalena;
 use crate::markings::Bed;
 use crate::mesh::BlockBuilder;
 use crate::old_town;
@@ -44,6 +45,7 @@ use crate::seam::{self, Seam};
 use crate::shrink::{self, Plan};
 use crate::station::Station;
 use crate::stayed::{self, Stayed};
+use crate::street_art::StreetArt;
 use crate::streets::Network;
 use crate::terrain::Terrain;
 use crate::tidy::{Tidied, tidy};
@@ -147,6 +149,8 @@ pub struct Notes {
     /// Platforms and the roofs over them and over the tracks.
     pub stations: [usize; 2],
     pub graves: usize,
+    /// Walls painted along a pavement.
+    pub paintings: usize,
     /// Who rents the shops, as a table, and streets of shops.toml that the map
     /// does not have.
     pub table: String,
@@ -265,6 +269,7 @@ fn assemble(
     if let Some(railways) = ask.rails {
         tracks::open_halls(&mut osm, &railways.halls);
     }
+    madalena::plant(&mut osm);
     let tagged = buildings::tagged(&osm);
     let heights: Vec<(&Area, f64)> = tagged
         .iter()
@@ -355,6 +360,7 @@ fn assemble(
     let barriers = Barriers::build(&net);
     let stayed = Stayed::build(&net, &decks, &terrain);
     let quercia = Quercia::build(&net, &decks, &terrain);
+    let masts = landmarks::sumare::Masts::find(osm, &terrain);
     let power = if ask.plan.works {
         Power::find(osm, &net, &terrain)
     } else {
@@ -473,6 +479,7 @@ fn assemble(
         .collect();
     let waters = canals.take(&mut squares, &mouths);
     let beds = Beds::find(osm, region);
+    let art = StreetArt::build(&net, &houses, &yards, &terrain);
     clock.lap("yards and parks");
 
     let scene = props::Scene {
@@ -506,6 +513,7 @@ fn assemble(
                 || green && rails.on_bed(at, 1.6)
                 || green && roofed.iter().any(|r| crate::geo::inside(at, r))
                 || power.stands_on(at)
+                || masts.stands_on(at)
                 || stayed::stands_on(at)
                 || quercia::stands_on(at))
         });
@@ -564,6 +572,7 @@ fn assemble(
             landmarks::grounds(&houses.bodies, &terrain, &bounds, true, &mut full);
             yards.emit(*id, &terrain, &mut full);
             beds.emit(*id, &terrain, &mut full);
+            art.emit(*id, &terrain, &mut full);
             graves.emit(*id, &mut full);
             woods.emit(*id, &mut full);
             let station = station.as_ref().filter(|_| at == Some(*id));
@@ -577,6 +586,7 @@ fn assemble(
             barriers.emit(*id, &terrain, true, &mut full);
             rails.emit(*id, &net, true, &mut full);
             power.emit(*id, true, &mut full);
+            masts.emit(*id, &shops, true, &mut full);
             boards.emit(*id, &mut full);
             guides.emit(*id, &mut full);
             if let Some(stayed) = &stayed {
@@ -651,6 +661,7 @@ fn assemble(
             barriers.emit(*id, &terrain, false, &mut distant);
             rails.emit(*id, &net, false, &mut distant);
             power.emit(*id, false, &mut distant);
+            masts.emit(*id, &shops, false, &mut distant);
             if let Some(stayed) = &stayed {
                 stayed.emit(*id, false, &mut distant);
             }
@@ -756,6 +767,7 @@ fn assemble(
             gantries: railway.gantries,
             stations: stations.count(),
             graves: graves.count(),
+            paintings: art.count(),
             table: stock.tally.table(&shops),
             missing: markets.missing,
             stands,
@@ -1043,13 +1055,14 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
     );
     let _ = writeln!(
         s,
-        "railways: {:.1} km on the ground, {:.1} km on viaducts, {} portals, {} platforms, {} roofs; {} tombs",
+        "railways: {:.1} km on the ground, {:.1} km on viaducts, {} portals, {} platforms, {} roofs; {} tombs; {} paintings on walls",
         km(n.tracks[0]),
         km(n.tracks[1]),
         n.gantries,
         n.stations[0],
         n.stations[1],
-        n.graves
+        n.graves,
+        n.paintings
     );
     let _ = writeln!(
         s,

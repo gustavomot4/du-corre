@@ -1298,3 +1298,46 @@ vitrine = 14
 arte = 9
 lavanderia = 1
 vago = 3
+
+[[market]]
+id = "vila"
+about = "Vila Madalena: bar, ateliê, galeria e restaurante"
+streets = [
+    "Rua Aspicuelta",
+    "Rua Mourato Coelho",
+    "Rua Fidalga",
+    "Rua Fradique Coutinho",
+    "Rua Wisard",
+    "Rua Harmonia",
+    "Rua Girassol",
+    "Rua Purpurina",
+    "Rua Rodésia",
+    "Rua Inácio Pereira da Rocha",
+    "Rua Belmiro Braga",
+    "Rua Gonçalo Afonso",
+    "Rua Medeiros de Albuquerque",
+]
+brands = 3
+[market.trades]
+servico = 4
+lanchonete = 6
+padaria = 7
+quilo = 4
+pizzaria = 9
+churrascaria = 2
+mercadinho = 3
+hortifruti = 1
+farmacia = 2
+barbearia = 4
+salao = 4
+manicure = 2
+pet = 3
+oriental = 4
+roupas = 9
+academia = 2
+bar = 26
+papelaria = 2
+vitrine = 7
+arte = 22
+lavanderia = 1
+vago = 2

@@ -28,7 +28,7 @@ O gerador já faz isso (`shrink.rs`): [plan.rs](../tools/osm-import/src/plan.rs)
 | Pico do Jaraguá | 1,5 km² | proposta |
 | Rodovia dos Bandeirantes | 1,5 km² | proposta |
 | Brasilândia | 1 km² | proposta |
-| Vila Madalena | 0,5 km² | proposta |
+| Vila Madalena, Pinheiros e Rebouças | 8,3 km² | pronta, falta o dono avaliar |
 
 ## Os lugares
 
@@ -509,12 +509,13 @@ A área fica no lugar e no tamanho reais, sem encolher. Na divisa, os dois lados
 | `paulista` | x de −6 a 9, z de −11 a 5, com os vazios de [plan.rs](../tools/osm-import/src/plan.rs), e mais o bloco (5, 6), dos viadutos do Paraíso | |
 | `radial` | x de 9 a 34, z de −10 a −2, ao longo da avenida e do trem | `paulista`, em x = 2560 m, e em volta do bloco (9, −3). Fechada ao norte de z = −1302 m |
 | `marginal` | z de −1 a 27, a oeste do Ibirapuera, com as linhas em `area.toml` | `ibirapuera`, em x = −1536 m e −1280 m; Interlagos, em z = 7168 m |
+| `madalena` | z de −8 a 5, entre a Paulista e a Marginal, com as linhas em `area.toml` | `paulista`, em x = −1536 m; `marginal`, ao sul e a oeste. Fechada ao norte |
 | `ibirapuera` | z de 6 a 16, x de −6 a 4 no norte e de −3 a 1 no sul | `paulista`, em z = 1536 m e x = 1280 m |
 | `interlagos` | z de 28 a 63, da Marginal ao autódromo | `marginal`, em z = 7168 m |
 
 O autódromo tem as suas em [interlagos.md](interlagos.md).
 
-A Radial Leste tem notas próprias, com a divisa e os viadutos: [radial-leste.md](radial-leste.md). A Marginal Pinheiros, a Faria Lima e a Berrini também, com as divisas, as medidas e as fontes: [marginal-pinheiros.md](marginal-pinheiros.md).
+A Radial Leste tem notas próprias, com a divisa e os viadutos: [radial-leste.md](radial-leste.md). A Marginal Pinheiros, a Faria Lima e a Berrini também, com as divisas, as medidas e as fontes: [marginal-pinheiros.md](marginal-pinheiros.md). A Vila Madalena e a Rebouças, com o beco dos grafites, em [vila-madalena.md](vila-madalena.md).
 
 ## Prédios comuns: escolher a mistura
 

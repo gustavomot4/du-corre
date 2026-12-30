@@ -10,7 +10,6 @@ use crate::dressing::{Trim, paint};
 use crate::geo::{
     Buckets, P2, Rect, Region, add, cross, dist, dot, lerp, mul, project, right, sub, unit,
 };
-use crate::marginal;
 use crate::mesh::{BlockBuilder, Vertex, WHITE, Wall};
 use crate::old_town;
 use crate::osm::{Area, Osm};
@@ -19,6 +18,7 @@ use crate::poly::{self, Pt, Shape, Shapes, pt};
 use crate::river::River;
 use crate::streets::{Edge, Network};
 use crate::terrain::{CELL_M, Terrain};
+use crate::{madalena, marginal};
 
 /// Everything but the carriageway sits this much above it.
 pub const KERB_M: f64 = 0.15;
@@ -212,7 +212,7 @@ const KERBSIDE_M: f64 = 0.35;
 const FAR_M: f64 = 25.0;
 
 pub fn sidewalk_width(e: &Edge) -> f64 {
-    if let Some(wide) = marginal::sidewalk(e) {
+    if let Some(wide) = marginal::sidewalk(e).or_else(|| madalena::sidewalk(e)) {
         return wide;
     }
     if e.rail {
@@ -465,7 +465,7 @@ pub const ROSE_GARDEN: i64 = 405_578_978;
 
 /// A square to walk across, with trees here and there.
 pub fn is_paved_square(a: &Area) -> bool {
-    PAVED_SQUARES.contains(&a.id)
+    PAVED_SQUARES.contains(&a.id) || crate::madalena::COURTS.contains(&a.id)
 }
 
 /// `mouths` is ground left out, where a bridge takes off, and `bed` the ground of

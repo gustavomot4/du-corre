@@ -201,7 +201,7 @@ impl Model<'_> {
     }
 
     /// Leaves of stone round the head of a column.
-    fn leafed_head(&mut self, c: P3, r: f64, y: P2, color: [u8; 4]) {
+    pub(super) fn leafed_head(&mut self, c: P3, r: f64, y: P2, color: [u8; 4]) {
         if !self.near {
             return;
         }
@@ -289,7 +289,7 @@ impl Model<'_> {
     }
 
     /// Something between a vase and a pine cone, on a small block.
-    fn pine_cone(&mut self, c: P2, y: f64, tall: f64, color: [u8; 4]) {
+    pub(super) fn pine_cone(&mut self, c: P2, y: f64, tall: f64, color: [u8; 4]) {
         if !self.near {
             return;
         }

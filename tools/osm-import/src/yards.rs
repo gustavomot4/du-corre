@@ -14,6 +14,7 @@ use crate::geo::{
     Buckets, P2, Rect, Region, add, dist, draw, hash, inside, lerp, mul, project, right, sub, unit,
 };
 use crate::ground::{KERB_M, Partition, ROSE_GARDEN, is_paved_square};
+use crate::madalena;
 use crate::mesh::{BlockBuilder, Vertex, Wall, quad};
 use crate::old_town;
 use crate::osm::Osm;
@@ -77,6 +78,8 @@ struct Front {
     hedge: bool,
     electric: bool,
     guardhouse: bool,
+    /// Has a painting from end to end, over its gates too.
+    art: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -225,6 +228,9 @@ impl Place<'_> {
         if self.houses.blocked(add(middle, mul(inward, 0.35)), 0.45) {
             return Edge::Closed;
         }
+        if madalena::is_painted(self.net, None, middle, outward) {
+            return Edge::Fenced(street, painted_wall(street));
+        }
         // Nobody rents a shop behind a wall.
         if let Some(away) = self.houses.door_ahead(middle, inward) {
             return Edge::Open(away + 0.5);
@@ -267,6 +273,22 @@ fn park_front() -> Front {
         hedge: false,
         electric: false,
         guardhouse: false,
+        art: false,
+    }
+}
+
+/// Of the alley of paintings, taller than others.
+fn painted_wall(luck: u64) -> Front {
+    Front {
+        fence: Fence::Masonry {
+            trim: Trim::Plaster,
+            detail: 15,
+            height: 2.7 + 1.2 * draw(luck, 62),
+        },
+        kind: Kind::House,
+        gate: None,
+        art: true,
+        ..empty_lot(luck, true)
     }
 }
 
@@ -308,6 +330,7 @@ fn empty_lot(luck: u64, grave: bool) -> Front {
         hedge: false,
         electric: false,
         guardhouse: false,
+        art: false,
     }
 }
 
@@ -338,6 +361,7 @@ fn before(body: &Body, id: u64, owner: &Owner, avenue: bool) -> Option<Front> {
         hedge: false,
         electric: false,
         guardhouse: false,
+        art: false,
     };
     let garden = |deepest: f64| (owner.away - 1.0).clamp(0.0, deepest);
     let bars = if luck(9) < 0.4 {
@@ -563,6 +587,22 @@ impl Yards {
         for run in self.runs.get(&(id.x, id.z)).into_iter().flatten() {
             run.emit(terrain, block);
         }
+    }
+
+    /// The walls with a painting: their ends, where they look, how tall they are and
+    /// their luck.
+    pub fn canvases(&self) -> Vec<([P2; 2], P2, f64, u64)> {
+        let painted = self.runs.values().flatten().filter(|r| r.front.art);
+        painted
+            .flat_map(|r| {
+                let face = mul(r.outward, THICK_M / 2.0);
+                r.line.windows(2).enumerate().map(move |(k, w)| {
+                    let ends = [w[0].0, w[1].0].map(|p| add(p, face));
+                    let luck = hash(r.luck ^ (w[0].0[0] * 8.0) as i64 as u64 ^ (k as u64) << 40);
+                    (ends, r.outward, r.front.height(), luck)
+                })
+            })
+            .collect()
     }
 
     /// Length of all fronts, for the summary.

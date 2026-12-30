@@ -1,5 +1,5 @@
 name = "Vila Madalena"
-ready = false
+ready = true
 # The green boards of the Rebouças, the Doutor Arnaldo and the Sumaré.
 boards = true
 mix = "vila"

@@ -765,7 +765,7 @@ impl Model<'_> {
     }
 
     /// The clock, whose hands go with the hour of the game.
-    fn dial(&mut self, c: P2, y: f64, r: f64) {
+    pub(super) fn dial(&mut self, c: P2, y: f64, r: f64) {
         let light = self.dressed(Stone::PalaceMoulding);
         let rim = |k: f64, r: f64, z: f64| {
             let (s, co) = (k * TAU / 20.0).sin_cos();

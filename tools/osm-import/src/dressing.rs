@@ -134,6 +134,9 @@ pub enum Trim {
     /// The slabs on the banks of the Tietê. UV is metres along the canal and away
     /// from the water.
     Lining = 85,
+    /// A painting on a wall by the pavement: which picture plus 16 times its luck, how
+    /// tall in 1/16 m in the seed and how wide in 1/16 m in the kind.
+    StreetArt = 96,
 }
 
 /// How `Trim::Fascia` shows a name.

@@ -23,6 +23,7 @@ shader_type spatial;
 #include "res://world/stayed_looks.gdshaderinc"
 #include "res://world/rail_looks.gdshaderinc"
 #include "res://world/gable_looks.gdshaderinc"
+#include "res://world/street_art.gdshaderinc"
 #include "res://world/railway_looks.gdshaderinc"
 #include "res://world/canal_looks.gdshaderinc"
 
@@ -81,6 +82,7 @@ const int BALLAST = 82;
 const int MURAL_WALL = 83;
 const int GABLE = 84;
 const int LINING = 85;
+const int STREET_WALL = 96;
 const int RACK = 27;
 const int FRIDGE = 28;
 const int SHUTTER = 29;
@@ -632,6 +634,10 @@ void fragment() {
 	} else if (part == LINING) {
 		tone = canal_bank(m, at, pixel);
 		shine = 0.9;
+	} else if (part == STREET_WALL) {
+		vec2 wall = vec2(float(kind), float(seed)) / 16.0;
+		tone = street_art(detail % 16, m, wall, (float(detail / 16) + 0.5) / 16.0, pixel) * (0.84 + 0.18 * stain);
+		shine = 0.86;
 	} else if (part == HELIPAD) {
 		// A ring with a letter in it, lamps along the edge.
 		float r = length(m);

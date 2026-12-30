@@ -32,6 +32,9 @@ const int PALACE_STONE = 33;
 const int PALACE_BRICK = 35;
 const int PALACE_IRON = 37;
 const int MILL_BRICK = 47;
+/// Vila Madalena and Pinheiros.
+const int VILA_STONES = 56;
+const int MEDICINA_PALE = 61;
 
 const int LEAF_LOUVRES = 0;
 const int LEAF_CASEMENT = 1;
@@ -64,6 +67,10 @@ struct Joinery {
 vec3 masonry_tone(int look) {
 	const vec3 TONES[23] = {vec3(0.400, 0.340, 0.255), vec3(0.480, 0.425, 0.335), vec3(0.235, 0.215, 0.185), vec3(0.560, 0.545, 0.510), vec3(0.430, 0.375, 0.280), vec3(0.450, 0.395, 0.300), vec3(0.520, 0.475, 0.390), vec3(0.690, 0.505, 0.215), vec3(0.640, 0.470, 0.230), vec3(0.105, 0.108, 0.112), vec3(0.740, 0.570, 0.275), vec3(0.590, 0.425, 0.210), vec3(0.620, 0.610, 0.580), vec3(0.370, 0.262, 0.190), vec3(0.420, 0.305, 0.225), vec3(0.330, 0.215, 0.060), vec3(0.580, 0.575, 0.555), vec3(0.130, 0.072, 0.046), vec3(0.262, 0.248, 0.215), vec3(0.330, 0.312, 0.270), vec3(0.150, 0.185, 0.225), vec3(0.290, 0.270, 0.240), vec3(0.098, 0.054, 0.045)};
 	const vec3 RADIAL[20] = {vec3(0.430, 0.170, 0.135), vec3(0.455, 0.395, 0.315), vec3(0.490, 0.430, 0.345), vec3(0.330, 0.165, 0.100), vec3(0.300, 0.265, 0.215), vec3(0.215, 0.030, 0.022), vec3(0.262, 0.246, 0.200), vec3(0.350, 0.330, 0.272), vec3(0.290, 0.180, 0.150), vec3(0.400, 0.325, 0.215), vec3(0.215, 0.210, 0.200), vec3(0.430, 0.300, 0.190), vec3(0.200, 0.135, 0.095), vec3(0.500, 0.445, 0.325), vec3(0.530, 0.505, 0.435), vec3(0.365, 0.165, 0.085), vec3(0.345, 0.250, 0.165), vec3(0.130, 0.018, 0.026), vec3(0.530, 0.455, 0.315), vec3(0.360, 0.150, 0.105)};
+	const vec3 VILA[7] = {vec3(0.575, 0.520, 0.375), vec3(0.655, 0.635, 0.580), vec3(0.118, 0.050, 0.028), vec3(0.215, 0.185, 0.145), vec3(0.420, 0.150, 0.095), vec3(0.455, 0.440, 0.375), vec3(0.495, 0.480, 0.415)};
+	if (look >= VILA_STONES) {
+		return VILA[clamp(look - VILA_STONES, 0, 6)];
+	}
 	if (look >= RADIAL_STONES) {
 		return RADIAL[clamp(look - RADIAL_STONES, 0, 19)];
 	}
@@ -103,7 +110,7 @@ Coat masonry_coat(int look) {
 float masonry_courses(int look, vec2 m, float stain, float pixel, out float height) {
 	height = 0.0;
 	float shade = mix(stain, 1.0, look == ROSE_MOULDING || look == WHITE_MOULDING ? 0.45 : 0.15);
-	bool blocks = look == BROWN_GRANITE || look == ROSY_GRANITE || look == ROSE_COURSES || look == PLINTH || look == CHURCH_COURSES || look == PALACE_STONE;
+	bool blocks = look == BROWN_GRANITE || look == ROSY_GRANITE || look == ROSE_COURSES || look == PLINTH || look == CHURCH_COURSES || look == PALACE_STONE || look == MEDICINA_PALE;
 	bool cut = blocks || look == OLD_COURSES || look == SCHOOL_COURSES || look == WHITE_PLASTER;
 	if (cut) {
 		vec2 stone = look == ROSE_COURSES ? vec2(0.98, 0.42) : (look == CHURCH_COURSES ? vec2(1.70, 0.62) : (look == BROWN_GRANITE || look == ROSY_GRANITE ? vec2(1.40, 1.20) : blocks ? vec2(1.10, 0.48) : vec2(40.0, look == OLD_COURSES ? 0.36 : 0.46)));

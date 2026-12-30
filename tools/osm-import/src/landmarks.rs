@@ -11,6 +11,7 @@ mod bandeiras;
 mod belem;
 mod bento;
 mod bricola;
+mod calvario;
 mod cathedral;
 mod centre;
 mod civic;
@@ -31,6 +32,7 @@ mod market;
 mod martinelli;
 mod masonry;
 mod matriz;
+mod medicina;
 mod modern;
 mod museum;
 mod neighbours;
@@ -44,6 +46,7 @@ mod platina;
 mod prado;
 mod ramos;
 mod se;
+pub mod sumare;
 mod tatuape;
 mod theatre;
 mod towers;
@@ -234,6 +237,11 @@ pub enum Landmark {
     /// Round Estação da Luz: the old row of Rua Mauá and the offices of the railway.
     MauaRow = 180,
     RailOffices = 181,
+    /// Of Vila Madalena and Pinheiros, from 190 to 209.
+    Calvario = 190,
+    Medicina = 191,
+    /// Not a building: the masts of the television, in `sumare.rs`.
+    Masts = 192,
 }
 
 const PLACES: &[(i64, Landmark)] = &[
@@ -300,6 +308,10 @@ const PLACES: &[(i64, Landmark)] = &[
     (1_583_300_166, Landmark::Abbey),
     (-22_225_567, Landmark::CloisterHouse),
     (-22_225_568, Landmark::CloisterHouse),
+    (419_131_764, Landmark::Calvario),
+    // The two twins of the Faculdade de Medicina.
+    (419_362_791, Landmark::Medicina),
+    (419_362_789, Landmark::Medicina),
     // A relation: its number goes with a minus.
     (-18_874_084, Landmark::Annex),
     (265_727_475, Landmark::School),
@@ -352,6 +364,9 @@ const REPEATED: &[i64] = &[
     457_506_930,
     457_506_931,
     457_506_932,
+    // Two masts of the Sumaré, which the survey has as houses as tall as their feet.
+    519_806_598,
+    519_805_652,
     // The whole block of the Cotonifício Crespi, and the aisles of São José do Belém.
     198_295_047,
     // The gates of the stadium of the Rua Javari.
@@ -492,6 +507,8 @@ impl Landmark {
             Self::CloisterHouse => Some(11.5),
             Self::Industrias => Some(17.6),
             Self::Matriz => Some(17.0),
+            Self::Calvario => Some(17.6),
+            Self::Medicina => Some(14.5),
             Self::Imigrantes => Some(10.6),
             Self::Crespi => Some(18.4),
             Self::Javari => Some(8.2),
@@ -598,6 +615,8 @@ impl Landmark {
                 | Self::RamosGarden
                 | Self::Industrias
                 | Self::Matriz
+                | Self::Calvario
+                | Self::Medicina
                 | Self::Imigrantes
                 | Self::Crespi
                 | Self::Javari
@@ -663,6 +682,8 @@ impl Landmark {
             Self::SteelTower => Some([-0.49, 0.87]),
             Self::Industrias => Some([0.12, 0.99]),
             Self::Matriz => Some([0.545, 0.838]),
+            Self::Calvario => Some([0.555, 0.832]),
+            Self::Medicina => Some([0.409, -0.912]),
             Self::Imigrantes => Some([-0.519, -0.855]),
             Self::Crespi => Some([-0.119, 0.993]),
             Self::Javari => Some([-0.096, 0.995]),
@@ -1668,6 +1689,8 @@ pub fn dress(
         Landmark::SeSquare => m.se_square(terrain),
         Landmark::Industrias => m.industrias(terrain),
         Landmark::Matriz => m.matriz(terrain),
+        Landmark::Calvario => m.calvario(terrain),
+        Landmark::Medicina => m.medicina(terrain),
         Landmark::Imigrantes => m.imigrantes(terrain),
         Landmark::Crespi => m.crespi(),
         Landmark::Javari => m.javari(terrain),
