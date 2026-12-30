@@ -13,6 +13,11 @@
   - **Onde está:** `julio.rs`, `landmarks/julio.rs`, `landmarks/osorio.rs`, `julio_looks.gdshaderinc` e `julio_floor.gdshaderinc`.
   - **Referências (D-042):** código próprio, fotos só consultadas. Nada copiado.
   - **Limites:** quadros por segundo no computador do dono não medidos.
+- **Claude · Radial Leste, cemitérios e teste de carro, 30/12.** Todo cemitério que o mapa aberto marca ganhou túmulos, cruzes e capelas (Quarta Parada, Consolação, São Paulo e Morumby). O carro de teste foi do Centro ao Tatuapé (7,3 km) e voltou sem parar. **Gere o mapa de novo.**
+  - **Onde está:** `graves.rs` e `east_looks.gdshaderinc`. Os acabamentos do Platina e dos shoppings foram para esse arquivo, de 80 em diante: tinham o mesmo número dos da Pinacoteca.
+  - **Para quem faz marco novo:** o `detail` de `Trim::Ashlar` de 80 a 90 é da Radial. Olhe os números em uso antes de escolher.
+  - **Referências (D-042):** código próprio, fotos só consultadas. Nada copiado.
+  - **Limites:** quadros por segundo no computador do dono não medidos. As estações não têm escada.
 - **Claude · Estação da Luz e Pinacoteca, 30/12.** A estação inteira com a gare, a vala dos trilhos e dois trens parados, a Pinacoteca, a praça do metrô e os vizinhos da Rua Mauá (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
   - **Onde está:** `luz.rs`, `landmarks/luz.rs`, `landmarks/pinacoteca.rs`, `station_looks.gdshaderinc` e `luz_floor.gdshaderinc`. O desenho antigo da estação saiu de `centre.rs` e de `landmark_looks.gdshaderinc`.
   - **Referências (D-042):** código próprio, fotos só consultadas. Nada copiado.

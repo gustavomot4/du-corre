@@ -60,6 +60,10 @@ Os números de `Landmark` desta frente vão de 160 a 167, e os de `Stone`, de 32
 - **Platina 220** ([platina.rs](../tools/osm-import/src/landmarks/platina.rs)): o mais alto da cidade, com 172 m. Lâmina branca de janelas soltas, faces escuras dos escritórios, bloco cinza na frente e a caixa de vidro no pé. Altura do mapa; as medidas dos volumes vêm de fotos.
 - **Os dois shoppings do metrô Tatuapé** ([tatuape.rs](../tools/osm-import/src/landmarks/tatuape.rs)): listras creme e rosa, cantos de terracota e venezianas redondas. Sem nome na fachada, porque é marca.
 
+- **Cemitério da Quarta Parada** ([graves.rs](../tools/osm-import/src/graves.rs)): fileiras de túmulos de granito, cruzes e capelas entre alamedas, atrás do muro. Vale para qualquer cemitério que o mapa aberto marque. As fileiras são inventadas e nenhum túmulo real foi copiado; perto da rua há mais detalhe do que no meio.
+
+Os acabamentos desta frente (`detail` de `Trim::Ashlar`) vão de 80 a 90, em [east_looks.gdshaderinc](../game/godot/world/east_looks.gdshaderinc). Os do centro ficam abaixo de 80. Dois prédios com o mesmo número saem com a mesma parede.
+
 ## Trens andando
 
 O gerador junta as vias principais de ponta a ponta e escreve `trains.json` ao lado do mapa ([trains.rs](../tools/osm-import/src/trains.rs)): o caminho, o sentido (mão direita) e onde cada trem para, pelo meio das plataformas. No jogo, [trains.gd](../game/godot/world/trains.gd) põe os trens num horário que se repete: metrô a cada 98 s com seis carros, trem a cada 170 s com oito. Eles aceleram, freiam, abrem as portas e somem onde a via entra no túnel. Só os que estão a menos de 1.100 m são desenhados, em quatro desenhos por quadro. A mão e o intervalo são escolha nossa. As cores lembram as reais; não há logotipo.
