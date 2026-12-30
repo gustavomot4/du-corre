@@ -222,6 +222,22 @@ Cada prédio é refeito a partir de medidas e de fotos só consultadas (D-137). 
 
 **Peso:** o bloco da praça tem uns 131 mil triângulos, e uns 5.700 de longe.
 
+**Pátio do Colégio, pronto em 30/12/2026.** Antes havia ali um galpão de tijolo com tapume. O desenho do largo está em [college.rs](../tools/osm-import/src/college.rs), os prédios e a coluna em [landmarks/college.rs](../tools/osm-import/src/landmarks/college.rs) e o piso em [college_floor.gdshaderinc](../game/godot/world/college_floor.gdshaderinc).
+
+| Parte | No jogo | De onde vem |
+|---|---|---|
+| Igreja | Frente caiada de 14,7 m com frontão, óculo, janelas de moldura de granito, porta de madeira entalhada e embasamento de pedra marrom | Contorno do OpenStreetMap e fotos |
+| Torre | Quadrada, com arcos e venezianas azuis no sino, telhado de quatro águas e catavento, uns 25 m | Fotos |
+| Museu Anchieta | Dez janelas no alto com caixilho azul, portas azuis, telha de barro e o pátio de dentro | Fotos |
+| Glória Imortal | Base de granito claro, friso de bronze, grupos de bronze em volta, coluna rosada polida e a mulher de braços erguidos, uns 25,5 m | Fotos. O autor, Amadeu Zani, morreu em 1944 |
+| Secretarias da Justiça | Os dois prédios rosados com pórtico de colunas, balaustrada e frontão | Contorno e altura do OpenStreetMap, desenho das fotos |
+| Vizinhos | O antigo tribunal de cantos redondos, o prédio escuro da esquina com a cúpula e mais um | Contorno e altura do OpenStreetMap, desenho das fotos |
+| Rua | Lajes claras com faixas de pedra escura, postes pretos de três globos, três mastros, e nenhum fio no alto em todo o Centro velho | Fotos |
+
+**Simplificado ou estimado:** o friso e os grupos de bronze têm as poses, não os rostos nem cada cena do original. A porta tem almofadas no lugar do entalhe. O jardim e a cripta atrás do museu não têm nada dentro.
+
+**Peso:** o bloco tem uns 130 mil triângulos, e uns 5.900 de longe.
+
 ## Prédios históricos da Paulista
 
 Mesmo método do Centro (D-137): medida do OpenStreetMap, fotos só consultadas, nada copiado. Desde 27/12/2026, a pedido do dono, cada um vem com o quarteirão em volta.

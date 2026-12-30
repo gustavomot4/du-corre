@@ -4,6 +4,12 @@
 
 ## Estado atual (2026-12-27)
 
+- **Claude · Pátio do Colégio, 30/12.** Igreja, torre, museu, a coluna Glória Imortal, as duas Secretarias da Justiça, três vizinhos e o largo (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
+  - **Onde está:** `college.rs`, `landmarks/college.rs`, `college_floor.gdshaderinc` e as linhas novas de `neighbours.rs`.
+  - **Muda também:** o Centro velho não tem mais fio no alto (`old_town::is_buried`), e as ruas do Tesouro, Quinze de Novembro, Roberto Simonsen e Floriano Peixoto ganharam poste antigo.
+  - **Referências (D-042):** código próprio, fotos só consultadas. Nada copiado.
+  - **Limites:** quadros por segundo no computador do dono não medidos.
+  - **Próximo passo:** o quarteirão do Copan.
 - **Claude · Prédios comuns, 27/12.** Vinte e quatro tipos de prédio com mistura por bairro (D-147). Quem abre área escolhe a sua em `area.toml` ([guia](../docs/mapa.md#prédios-comuns-escolher-a-mistura)). Os números de `Trim` desta frente vão de 70 em diante, e os de `Kind`, de 9 a 11.
   - **Lojas (D-152):** placas com volume, três toldos e mercadoria na porta, em `storefront.rs`. Recompile a ponte e gere o mapa de novo.
   - **Falta:** medir o tempo por quadro num computador com placa de vídeo.
