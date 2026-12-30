@@ -12,6 +12,7 @@ shader_type spatial;
 #include "res://world/street_paper.gdshaderinc"
 #include "res://world/copan_sizes.gdshaderinc"
 #include "res://world/church_looks.gdshaderinc"
+#include "res://world/tower_looks.gdshaderinc"
 #include "res://world/masonry_looks.gdshaderinc"
 #include "res://world/park_looks.gdshaderinc"
 #include "res://world/stayed_looks.gdshaderinc"
@@ -470,14 +471,19 @@ void fragment() {
 		shine = 0.45;
 	} else if (part == ASHLAR && (seed == THEATRE || seed >= FIRST_MONUMENT)) {
 		float sunk;
-		tone = theatre_skin(detail, m, at, up, stain, pixel, shine, sunk) * mix(1.0, skin.r, detail == FINISH_BRONZE || detail >= FINISH_CUT ? 0.0 : 0.5);
+		vec3 lit = vec3(0.0);
+		if (detail >= FIRST_TOWER) {
+			tone = tower_skin(detail, m, stain, pixel, shine, sunk, lit);
+		} else {
+			tone = theatre_skin(detail, m, at, up, stain, pixel, shine, sunk) * mix(1.0, skin.r, detail == FINISH_BRONZE || detail >= FINISH_CUT ? 0.0 : 0.5);
+		}
 		tone *= up < -0.5 ? 0.6 : 1.0;
 		if (detail == FINISH_FIGURE || detail == FINISH_BRONZE) {
 			// Smooth, and with no metres to lay a grain on.
 			relief = Relief(vec2(0.0), 0.0);
 		}
 		relief.height -= sunk;
-		glow = tone * (seed == THEATRE ? theatre_lamps(detail, m.y, up) : monument_lamps(detail, up)) * night;
+		glow = tone * (seed == THEATRE ? theatre_lamps(detail, m.y, up) : monument_lamps(detail, up)) * night + lit * night;
 	} else if (part == TRACERY && detail >= LACE_SALON) {
 		vec4 solid;
 		tone = theatre_lace(detail, m, pixel, night, solid, glow);

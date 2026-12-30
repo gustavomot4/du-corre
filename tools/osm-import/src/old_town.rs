@@ -98,8 +98,69 @@ pub fn is_open_lawn(p: P2) -> bool {
 }
 
 /// Squares the map draws in a way of its own, all paved.
+/// Round the Copan the shops and the lobbies open on the pavement: no walls of yards.
+const COPAN_BLOCKS: [P2; 7] = [
+    [1072.0, -1625.0],
+    [1090.0, -1600.0],
+    [1240.0, -1600.0],
+    [1262.0, -1740.0],
+    [1205.0, -1815.0],
+    [1125.0, -1800.0],
+    [1095.0, -1690.0],
+];
+
+/// Where one walks from the shops to the kerbs: before the Copan, round the white slab
+/// and on the other side of the avenue.
+const COPAN_FRONT: [P2; 8] = [
+    [1100.0, -1604.0],
+    [1110.0, -1608.0],
+    [1121.0, -1637.0],
+    [1146.0, -1652.0],
+    [1186.0, -1651.0],
+    [1186.0, -1660.0],
+    [1150.0, -1668.0],
+    [1108.0, -1656.0],
+];
+const SLAB_LOT: [P2; 8] = [
+    [1186.0, -1651.0],
+    [1214.0, -1678.0],
+    [1232.0, -1684.0],
+    [1216.0, -1752.0],
+    [1196.0, -1752.0],
+    [1118.0, -1676.0],
+    [1150.0, -1668.0],
+    [1186.0, -1660.0],
+];
+/// The corner of the Edifício Itália, between the two avenues.
+const ITALIA_LOT: [P2; 8] = [
+    [1212.0, -1758.0],
+    [1248.0, -1800.0],
+    [1262.0, -1810.0],
+    [1286.0, -1804.0],
+    [1292.0, -1790.0],
+    [1284.0, -1736.0],
+    [1262.0, -1722.0],
+    [1232.0, -1750.0],
+];
+const RENATA_LOT: [P2; 4] = [
+    [1092.0, -1690.0],
+    [1124.0, -1700.0],
+    [1142.0, -1764.0],
+    [1094.0, -1756.0],
+];
+
+pub fn is_open_ground(p: P2) -> bool {
+    inside(p, &[COPAN_BLOCKS.to_vec()]) || inside(p, &[ITALIA_LOT.to_vec()])
+}
+
 pub fn squares() -> Vec<Vec<P2>> {
-    vec![college::outline()]
+    vec![
+        college::outline(),
+        COPAN_FRONT.to_vec(),
+        SLAB_LOT.to_vec(),
+        RENATA_LOT.to_vec(),
+        ITALIA_LOT.to_vec(),
+    ]
 }
 
 /// The solid heart of each monument, which draws the rest round it.
@@ -171,7 +232,7 @@ fn solid(landmark: Landmark, ring: &[P2], [foot, street]: P2, tall: f64) -> Body
 }
 
 /// Streets and squares lit by posts of black iron with one globe.
-const OLD_LAMPS: [&str; 27] = [
+const OLD_LAMPS: [&str; 30] = [
     "Rua Barão de Itapetininga",
     "Rua Conselheiro Crispiniano",
     "Rua Vinte e Quatro de Maio",
@@ -197,11 +258,15 @@ const OLD_LAMPS: [&str; 27] = [
     "Rua Roberto Simonsen",
     "Rua 15 de Novembro",
     "Rua do Tesouro",
+    "Rua Araújo",
+    "Rua Unaí",
+    "Avenida São Luís",
     "Largo do Café",
     "Beco do Pinto",
 ];
 /// And with three, where cars go too.
-const TRIPLE_LAMPS: [&str; 12] = [
+const TRIPLE_LAMPS: [&str; 13] = [
+    "Avenida Ipiranga",
     "Praça Ramos de Azevedo",
     "Viaduto do Chá",
     "Rua Coronel Xavier de Toledo",
@@ -227,7 +292,10 @@ pub fn lamp_of(street: &str) -> Option<dc_world::PropKind> {
 }
 
 /// Streets of the old centre with the cables below the pavement and other posts.
-const BURIED: [&str; 7] = [
+const BURIED: [&str; 10] = [
+    "Rua Epitácio Pessoa",
+    "Rua Major Sertório",
+    "Rua da Consolação",
     "Praça Clóvis Beviláqua",
     "Rua Benjamim Constant",
     "Rua Quintino Bocaiuva",
@@ -321,6 +389,10 @@ pub fn planted() -> Vec<Planted> {
     for (k, at) in SHRUBS.into_iter().enumerate() {
         put(PropKind::Bush, at, 1.1 + 0.2 * (k % 3) as f64);
     }
+    for at in [[1119.5, -1654.0], [1132.0, -1661.0], [1110.0, -1628.0]] {
+        put(PropKind::OldLamp, at, 1.0);
+    }
+    put(PropKind::Grove, [1125.5, -1656.5], 0.7);
     out.extend(se_square::planted());
     out.extend(college::planted());
     out
@@ -330,6 +402,11 @@ pub fn planted() -> Vec<Planted> {
 /// `ground.gdshader`.
 pub fn pavement(p: P2) -> Option<u8> {
     const FANS: u8 = 8 + 7;
+    /// Black and white tiles with the map of the state, and sawn granite.
+    const CITY: u8 = 8 + 2;
+    const GRANITE: u8 = 8 + 6;
+    /// Portuguese mosaic in dark waves.
+    const WAVES: u8 = 8 + 5;
     /// The square of the cathedral, by `se_floor.gdshaderinc`.
     const SE: u8 = 8 + 8;
     /// And where the city began, by `college_floor.gdshaderinc`.
@@ -339,6 +416,15 @@ pub fn pavement(p: P2) -> Option<u8> {
     }
     if se_square::holds(p) {
         return Some(SE);
+    }
+    if inside(p, &[COPAN_FRONT.to_vec()]) {
+        return Some(CITY);
+    }
+    if inside(p, &[ITALIA_LOT.to_vec()]) {
+        return Some(WAVES);
+    }
+    if inside(p, &[SLAB_LOT.to_vec()]) {
+        return Some(GRANITE);
     }
     inside(p, &[ramos()]).then_some(FANS)
 }

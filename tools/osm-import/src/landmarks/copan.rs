@@ -10,6 +10,8 @@ use std::f64::consts::TAU;
 
 use dc_world::{Shops, Surface};
 
+use super::towers;
+use super::walls::Place;
 use super::{Frame, Landmark, Model, P3};
 use crate::buildings::{Body, Kind};
 use crate::dressing::{self, Trim};
@@ -43,6 +45,8 @@ const TERRACE_OUT: f64 = 1.6;
 /// Where the shop fronts end and the windows of the mezzanine begin.
 const LINTEL: f64 = 4.0;
 const SHOP_U: f64 = 200.0;
+/// The stair in front of it, up to the terrace: metres from the Rua Araújo.
+const STAIR_AT: f64 = 50.0;
 
 /// What a wall is, in the blue of `Surface::Facade`: `copan_looks.gdshaderinc` has
 /// the same list.
@@ -846,20 +850,19 @@ impl Model<'_> {
         self.wall(front, -TERRACE_IN, [LINTEL, y[0]], Look::Mezzanine, 2.2);
         let bays = (long / (2.0 * BAY)).round();
         let grey = mosaic(Mosaic::Grey);
-        for k in 0..=bays as usize {
+        // Nobody sees them from afar.
+        let pillars = if self.near { bays as usize + 1 } else { 0 };
+        for k in 0..pillars {
             let s = (long * k as f64 / bays).clamp(0.6, long - 0.6);
             let k = front.at(s);
             let ground = terrain.height(k.p) - self.f.y;
-            let sides = if self.near { 12 } else { 5 };
             let pillar = k.out(-0.15);
             let y = [ground - 0.3, TERRACE - 0.4];
-            self.drum(pillar, 0.55, [0.0, TAU], y, sides, (Surface::Trim, grey));
-            if self.near {
-                let y = [TERRACE, ceiling];
-                let column = k.out(-0.75);
-                self.drum(column, 0.24, [0.0, TAU], y, 12, (Surface::Trim, white));
-                self.solid_box(pillar, k.n, 0.5, [ground - 0.3, 3.0]);
-            }
+            self.drum(pillar, 0.55, [0.0, TAU], y, 12, (Surface::Trim, grey));
+            let y = [TERRACE, ceiling];
+            let column = k.out(-0.75);
+            self.drum(column, 0.24, [0.0, TAU], y, 12, (Surface::Trim, white));
+            self.solid_box(pillar, k.n, 0.5, [ground - 0.3, 3.0]);
         }
         if self.near {
             self.pavement(front, terrain);
@@ -907,6 +910,71 @@ impl Model<'_> {
                 self.fill(Surface::Trim, [w[0][k - 1], w[1][k - 1], w[1][k], w[0][k]]);
             }
         }
+    }
+
+    /// Three flights of white concrete that go back and forth beside a pillar, from the
+    /// pavement to the terrace.
+    fn outside_stair(&mut self, k: Knot, terrain: &Terrain) {
+        const RUN: f64 = 2.4;
+        const FLIGHTS: usize = 3;
+        const TREADS: usize = 15;
+        const LANES: [P2; 2] = [[3.05, 4.25], [TERRACE_OUT + 0.05, 2.85]];
+        let own = std::mem::replace(&mut self.landmark, Landmark::HotelFoot);
+        let place = Place {
+            o: k.p,
+            u: right(k.n),
+            n: k.n,
+        };
+        let ground = terrain.height(k.out(3.0)) - self.f.y + crate::ground::KERB_M;
+        let rise = (TERRACE - ground) / FLIGHTS as f64;
+        for f in 0..FLIGHTS {
+            let way = if f % 2 == 0 { 1.0 } else { -1.0 };
+            let lane = LANES[f % 2];
+            let low = ground + rise * f as f64;
+            let (a, b) = ([-RUN * way, low], [RUN * way, low + rise]);
+            self.of(towers::WHITE);
+            for o in lane {
+                let side = [o - 0.05, o + 0.05];
+                let drop = |q: P2| [q[0], q[1] - 0.12];
+                self.leaning(place, drop(a), drop(b), 0.16, side);
+            }
+            for t in 0..TREADS {
+                let at = |t: usize| t as f64 / TREADS as f64;
+                let (u0, u1) = (
+                    a[0] + (b[0] - a[0]) * at(t),
+                    a[0] + (b[0] - a[0]) * at(t + 1),
+                );
+                let y = low + rise * at(t + 1);
+                self.block_on(place, [u0.min(u1), u0.max(u1)], [y - 0.09, y], lane);
+            }
+            // The landing where it turns, as wide as both lanes.
+            let over = [b[0].min(b[0] + 1.35 * way), b[0].max(b[0] + 1.35 * way)];
+            let deep = [LANES[1][0], LANES[0][1]];
+            self.block_on(place, over, [b[1] - 0.22, b[1]], deep);
+            self.of(towers::DARK);
+            for o in [lane[0], lane[1]] {
+                let bar = [o - 0.02, o + 0.02];
+                for up in [0.55, 0.95] {
+                    let lift = |q: P2| [q[0], q[1] + up];
+                    self.leaning(place, lift(a), lift(b), 0.022, bar);
+                }
+                for t in 0..=5 {
+                    let q = lerp(a, b, f64::from(t) / 5.0);
+                    self.block_on(place, [q[0] - 0.02, q[0] + 0.02], [q[1], q[1] + 0.95], bar);
+                }
+            }
+            let end = b[0] + 1.33 * way;
+            for up in [0.55, 0.95] {
+                let y = [b[1] + up - 0.02, b[1] + up + 0.02];
+                self.block_on(place, [end - 0.02, end + 0.02], y, deep);
+                self.block_on(place, over, y, [deep[1] - 0.04, deep[1]]);
+            }
+        }
+        self.of(towers::CONCRETE);
+        let y = [ground - 0.3, TERRACE - 0.2];
+        self.block_on(place, [-0.45, 0.45], y, [2.87, 3.03]);
+        self.landmark = own;
+        self.solid_box(k.out(3.0), k.n, 1.6, [ground - 0.3, ground + 3.0]);
     }
 
     fn solid_box(&mut self, c: P2, n: P2, half: f64, y: P2) {
@@ -1036,6 +1104,9 @@ pub(super) fn emit(
     m.roof(&blade);
     m.base(front, terrain);
     m.arcade(front, terrain);
+    if near {
+        m.outside_stair(front.at(STAIR_AT), terrain);
+    }
     if near {
         // Solid all round, except the arcade, which has its own walls.
         let walls = body.rings[0]

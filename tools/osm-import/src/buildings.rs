@@ -1100,6 +1100,8 @@ impl Buildings {
             b.faces(&sides, &fronts, top, &mut |t| {
                 block.draw(Surface::Facade, t)
             });
+        }
+        if landmark.is_walled() || landmark.is_lidded() {
             b.slab(b.top, 1.0, b.flat_data(), &mut |t| {
                 block.draw(Surface::Roof, t)
             });

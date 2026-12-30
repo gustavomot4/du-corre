@@ -15,6 +15,7 @@ mod figures;
 mod glass;
 mod houses;
 mod industrias;
+mod italia;
 mod masonry;
 mod modern;
 mod museum;
@@ -26,6 +27,7 @@ pub mod park;
 mod ramos;
 mod se;
 mod theatre;
+mod towers;
 mod walls;
 mod zero_mark;
 
@@ -77,7 +79,6 @@ pub enum Landmark {
     WhiteTower = 18,
     PinkTower = 19,
     Wave = 20,
-    FinnedTower = 21,
     Station = 22,
     /// Of the Parque Ibirapuera, in `bandeiras.rs` and `ibirapuera.rs`.
     Bandeiras = 23,
@@ -141,6 +142,8 @@ pub enum Landmark {
     OldCourt = 92,
     DarkCorner = 93,
     HouseOne = 94,
+    /// Beside the Copan.
+    RenataSampaio = 95,
     /// Monuments of the centre, from 96 on: the garden of Praça Ramos de Azevedo, in
     /// `ramos.rs`.
     RamosGarden = 96,
@@ -150,6 +153,15 @@ pub enum Landmark {
     /// The church and college of the Jesuits, and the column before them.
     College = 99,
     Founders = 100,
+    /// Round the Copan, in `towers.rs`.
+    RoundHotel = 101,
+    HotelFoot = 102,
+    BladedSlab = 103,
+    BandedFoot = 104,
+    /// Edifício Itália, its foot and the wing behind it, in `italia.rs`.
+    Italia = 105,
+    ItaliaFoot = 106,
+    ItaliaWing = 107,
     /// The offices of the Avenida Faria Lima and the Marginal, in `offices.rs`; 113
     /// is a wall of the last one.
     GateOfGlass = 110,
@@ -160,6 +172,10 @@ pub enum Landmark {
 }
 
 const PLACES: &[(i64, Landmark)] = &[
+    (301_967_702, Landmark::RoundHotel),
+    (301_967_703, Landmark::HotelFoot),
+    (299_735_680, Landmark::BladedSlab),
+    (421_215_454, Landmark::BandedFoot),
     (205_784_140, Landmark::College),
     (258_418_502, Landmark::Podium),
     (1_218_038_200, Landmark::Slab),
@@ -180,7 +196,9 @@ const PLACES: &[(i64, Landmark)] = &[
     (191_607_149, Landmark::WhiteTower),
     (191_607_150, Landmark::PinkTower),
     (8_100_248, Landmark::Wave),
-    (251_211_619, Landmark::FinnedTower),
+    (251_211_619, Landmark::Italia),
+    (421_215_400, Landmark::ItaliaFoot),
+    (421_215_419, Landmark::ItaliaWing),
     (8_105_832, Landmark::Station),
     // A relation: its number goes with a minus.
     (-18_874_084, Landmark::Annex),
@@ -213,6 +231,14 @@ const PLACES: &[(i64, Landmark)] = &[
 
 /// Outlines drawn twice, and pieces of what is modelled here.
 const REPEATED: &[i64] = &[
+    // The whole of the Edifício Itália, and its restaurant.
+    421_215_442,
+    457_506_927,
+    457_506_928,
+    457_506_929,
+    457_506_930,
+    457_506_931,
+    457_506_932,
     // The middle of the Palácio das Indústrias.
     424_630_727,
     // The courts of the Edifício Alexandre Mackenzie.
@@ -308,7 +334,7 @@ impl Landmark {
             Self::WhiteTower => Some(96.0),
             Self::PinkTower => Some(87.2),
             Self::Wave => Some(115.0),
-            Self::FinnedTower => Some(158.0),
+            Self::Italia => Some(158.0),
             Self::Station => Some(14.5),
             Self::Industrias => Some(17.6),
             Self::Bandeiras => Some(8.2),
@@ -358,7 +384,6 @@ impl Landmark {
             Self::WhiteTower => 2.3,
             Self::PinkTower => 2.7,
             Self::Wave => 3.0,
-            Self::FinnedTower => 1.1,
             _ => neighbours::of(self).map_or(2.9, |n| n.bay),
         }
     }
@@ -368,6 +393,19 @@ impl Landmark {
             Self::Treasury | Self::Wave => 1.0,
             _ => 0.0,
         }
+    }
+
+    /// Whether it draws its own walls round the outline, and wants the plain roof.
+    pub fn is_lidded(self) -> bool {
+        matches!(
+            self,
+            Self::HotelFoot
+                | Self::BladedSlab
+                | Self::BandedFoot
+                | Self::Italia
+                | Self::ItaliaFoot
+                | Self::ItaliaWing
+        )
     }
 
     /// Whether the outline of the map stands as walls.
@@ -393,6 +431,13 @@ impl Landmark {
                 | Self::ZeroMark
                 | Self::SeSquare
                 | Self::College
+                | Self::RoundHotel
+                | Self::HotelFoot
+                | Self::BladedSlab
+                | Self::BandedFoot
+                | Self::Italia
+                | Self::ItaliaFoot
+                | Self::ItaliaWing
                 | Self::Founders
                 | Self::Bandeiras
                 | Self::Obelisco
@@ -1419,7 +1464,6 @@ pub fn dress(
         | Landmark::GlassTower
         | Landmark::PyramidFoot
         | Landmark::Wave
-        | Landmark::FinnedTower
         | Landmark::Museum => {}
         Landmark::RamosGarden => m.ramos_garden(terrain),
         Landmark::ZeroMark => m.zero_mark(terrain),
@@ -1434,6 +1478,13 @@ pub fn dress(
         Landmark::OfficeEast => m.office(body, [[2386.1, -1446.4], [2373.7, -1441.4]], 6.4),
         Landmark::DarkCorner => m.dark_corner(body, [2314.6, -1430.3]),
         Landmark::OldCourt => m.old_court(body, [[2310.7, -1447.3], [2300.8, -1471.5]]),
+        Landmark::RoundHotel => m.round_hotel(body),
+        Landmark::HotelFoot => m.hotel_foot(body),
+        Landmark::BladedSlab => m.bladed_slab(body, 16.4),
+        Landmark::BandedFoot => m.banded_foot(body),
+        Landmark::Italia => m.italia(body),
+        Landmark::ItaliaFoot => m.italia_foot(body),
+        Landmark::ItaliaWing => m.italia_wing(body),
         Landmark::GateOfGlass => m.gate_of_glass(),
         Landmark::Crystal => m.crystal(),
         Landmark::SteelTower => m.steel_tower(body),
@@ -1446,7 +1497,7 @@ pub fn dress(
         Landmark::Slab => &[(-0.6, 0.0, 0.25)],
         Landmark::PinkTower => &[(-0.6, 0.2, 0.5)],
         Landmark::Station => &[(-0.5, 0.0, 0.6), (-0.95, -0.5, 0.25)],
-        Landmark::WhiteTower | Landmark::FinnedTower => &[(-0.8, 0.3, 0.3)],
+        Landmark::WhiteTower => &[(-0.8, 0.3, 0.3)],
         _ => &[],
     };
     let ledges = neighbours::of(landmark).map_or(&[][..], |n| n.ledges);

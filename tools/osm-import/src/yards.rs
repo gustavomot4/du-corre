@@ -205,7 +205,8 @@ impl Place<'_> {
     fn judge(&self, middle: P2, outward: P2) -> Edge {
         let inward = mul(outward, -1.0);
         let inside_garden = |by: f64| inside(add(middle, mul(outward, by)), &self.fenced);
-        if self.decks.covers(middle, 2.0) || inside_garden(0.6) || inside_garden(-0.6) {
+        let open = old_town::is_open_ground(middle);
+        if open || self.decks.covers(middle, 2.0) || inside_garden(0.6) || inside_garden(-0.6) {
             return Edge::Closed;
         }
         let Some((street, avenue, class)) = self.street(middle, outward) else {

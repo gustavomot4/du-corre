@@ -97,7 +97,7 @@ impl Model<'_> {
     }
 
     /// A bar that leans on a wall, from one point to another.
-    fn leaning(&mut self, p: Place, a: P2, b: P2, half: f64, out: P2) {
+    pub(super) fn leaning(&mut self, p: Place, a: P2, b: P2, half: f64, out: P2) {
         let d = sub(b, a);
         let l = d[0].hypot(d[1]);
         let n = [-d[1] / l * half, d[0] / l * half];

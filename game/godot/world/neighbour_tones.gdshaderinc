@@ -2,7 +2,7 @@
 // tools/osm-import/src/landmarks/neighbours.rs less FIRST_NEIGHBOUR: change both
 // together. Tones and measures from photographs that were only looked at.
 const int FIRST_NEIGHBOUR = 64;
-const int NEIGHBOURS = 31;
+const int NEIGHBOURS = 32;
 
 vec3 neighbour_tone(int which) {
 	const vec3 STONE[NEIGHBOURS] = {
@@ -21,7 +21,9 @@ vec3 neighbour_tone(int which) {
 		vec3(0.410, 0.380, 0.320), vec3(0.150, 0.148, 0.135), vec3(0.345, 0.315, 0.255),
 		vec3(0.375, 0.335, 0.262), vec3(0.235, 0.195, 0.152),
 		vec3(0.560, 0.385, 0.272), vec3(0.545, 0.380, 0.272), vec3(0.330, 0.285, 0.215), vec3(0.092, 0.088, 0.080),
-		vec3(0.560, 0.470, 0.300)
+		vec3(0.560, 0.470, 0.300),
+		// Renata Sampaio Ferreira, by the Copan.
+		vec3(0.440, 0.425, 0.385)
 	};
 	return STONE[clamp(which - FIRST_NEIGHBOUR, 0, NEIGHBOURS - 1)];
 }
