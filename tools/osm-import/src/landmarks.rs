@@ -15,6 +15,7 @@ mod houses;
 mod masonry;
 mod museum;
 mod neighbours;
+mod niemeyer;
 mod obelisco;
 mod park;
 mod ramos;
@@ -74,6 +75,16 @@ pub enum Landmark {
     /// Of the Parque Ibirapuera, in `bandeiras.rs` and `ibirapuera.rs`.
     Bandeiras = 23,
     Obelisco = 24,
+    Marquise = 25,
+    Oca = 26,
+    Auditorium = 27,
+    Bienal = 28,
+    AfroMuseum = 29,
+    Cultures = 30,
+    Planetarium = 31,
+    Japanese = 32,
+    Navigator = 33,
+    Porch = 34,
     /// Of the avenue again, from 40 on. In `museum.rs`: the box on red pillars, whose walls are of `Kind::Gallery`,
     /// and its black tower. The two numbers that follow are walls of the tower.
     Museum = 40,
@@ -99,7 +110,7 @@ pub enum Landmark {
     RamosGarden = 96,
 }
 
-const PLACES: [(i64, Landmark); 26] = [
+const PLACES: [(i64, Landmark); 36] = [
     (258_418_502, Landmark::Podium),
     (1_218_038_200, Landmark::Slab),
     (300_541_049, Landmark::Bank),
@@ -127,6 +138,16 @@ const PLACES: [(i64, Landmark); 26] = [
     (115_800_661, Landmark::BrownSlab),
     (1_068_372_310, Landmark::Bandeiras),
     (125_451_290, Landmark::Obelisco),
+    (-2_738_162, Landmark::Marquise),
+    (27_030_322, Landmark::Oca),
+    (125_450_896, Landmark::Auditorium),
+    (27_030_314, Landmark::Bienal),
+    (27_030_316, Landmark::AfroMuseum),
+    (27_030_315, Landmark::Cultures),
+    (78_266_853, Landmark::Planetarium),
+    (462_801_302, Landmark::Porch),
+    (27_030_317, Landmark::Japanese),
+    (125_450_967, Landmark::Navigator),
 ];
 
 /// Outlines drawn twice, and pieces of what is modelled here.
@@ -210,6 +231,16 @@ impl Landmark {
             Self::Station => Some(14.5),
             Self::Bandeiras => Some(8.2),
             Self::Obelisco => Some(76.7),
+            Self::Marquise => Some(5.3),
+            Self::Oca => Some(18.0),
+            Self::Auditorium => Some(24.0),
+            Self::Bienal => Some(22.4),
+            Self::AfroMuseum => Some(11.7),
+            Self::Cultures => Some(13.2),
+            Self::Planetarium => Some(14.0),
+            Self::Porch => Some(5.7),
+            Self::Japanese => Some(7.4),
+            Self::Navigator => Some(9.2),
             Self::Annex => Some(70.0),
             _ => neighbours::of(self)?.height,
         }
@@ -260,6 +291,16 @@ impl Landmark {
                 | Self::RamosGarden
                 | Self::Bandeiras
                 | Self::Obelisco
+                | Self::Marquise
+                | Self::Oca
+                | Self::Auditorium
+                | Self::Bienal
+                | Self::AfroMuseum
+                | Self::Cultures
+                | Self::Planetarium
+                | Self::Porch
+                | Self::Japanese
+                | Self::Navigator
         ) && !self.is_kiosk()
     }
 
@@ -1299,6 +1340,36 @@ pub fn stand(
             obelisco::emit(body, terrain, trade.1, block);
             true
         }
+        // Drawn with the ground, in all the blocks it covers.
+        Landmark::Marquise => true,
+        Landmark::Oca => {
+            niemeyer::oca(body, trade.1, block);
+            true
+        }
+        Landmark::Auditorium => {
+            niemeyer::auditorium(body, trade.1, block);
+            true
+        }
+        Landmark::Planetarium => {
+            niemeyer::planetarium(body, trade.1, block);
+            true
+        }
+        Landmark::Porch => {
+            niemeyer::porch(body, trade.1, block);
+            true
+        }
+        Landmark::Japanese => {
+            niemeyer::japanese(body, terrain, trade.1, block);
+            true
+        }
+        Landmark::Navigator => {
+            niemeyer::navigator(body, trade.1, block);
+            true
+        }
+        Landmark::Bienal | Landmark::AfroMuseum | Landmark::Cultures => {
+            niemeyer::pavilion(landmark, body, terrain, trade.1, block);
+            true
+        }
         _ => false,
     }
 }
@@ -1312,10 +1383,13 @@ pub fn grounds(
     block: &mut BlockBuilder,
 ) {
     for body in bodies {
-        if body.landmark == Some(Landmark::Obelisco) {
-            obelisco::mound_in(body, terrain, bounds, near, block);
+        match body.landmark {
+            Some(Landmark::Obelisco) => obelisco::mound_in(body, terrain, bounds, near, block),
+            Some(Landmark::Marquise) => niemeyer::marquise_in(body, terrain, bounds, near, block),
+            _ => {}
         }
     }
+    niemeyer::bridge_in(terrain, bounds, near, block);
 }
 
 /// What is on the box of the museum and below it.

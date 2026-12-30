@@ -409,7 +409,7 @@ void fragment() {
 		float sunk;
 		tone = park_skin(detail, m, at, out_dir, stain, pixel, shine, metal, sunk);
 		relief = Relief(vec2(0.0), -sunk);
-		glow = tone * park_lamps(seed, m.y, up) * night;
+		glow = tone * park_lamps(seed, detail, m, m.y, up) * night;
 	} else if (part == COPPER && seed == CATHEDRAL) {
 		tone = church_copper(m, float(kind), stain, pixel);
 		shine = 0.62;

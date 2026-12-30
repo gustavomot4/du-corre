@@ -291,6 +291,14 @@ Cada peça foi conferida em fotos de 2015 a 2025 da Wikimedia Commons, só para 
 | --- | --- | --- |
 | Monumento às Bandeiras | Dois cavalos com cavaleiros, duas filas de homens que puxam, um carregado, a canoa com um passageiro e quem empurra. Rocha em dois degraus, placa de pedra polida, piso de granito e holofotes nas gaiolas | Escultura de 40 × 7 × 8 m e pedestal de 43,8 × 8,4 m ([Wikidata](https://www.wikidata.org/wiki/Q2916105) e [Commons](https://commons.wikimedia.org/wiki/Category:Monumento_%C3%A0s_Bandeiras)). A praça é a do OpenStreetMap |
 | Obelisco | Fuste de travertino, quatro figuras em relevo por face, porta de bronze, o monte com piso e espelho d'água, o muro do mausoléu com três arcos, guarda-corpo verde, palmeiras e mastros | 72,075 m e planta de 7,9 × 6,7 m no OpenStreetMap. Muro, arcos e relevos por proporção em fotos do [Commons](https://commons.wikimedia.org/wiki/Category:Obelisco_de_S%C3%A3o_Paulo) |
+| Marquise | A laje branca inteira, com a borda gasta, as colunas redondas, o piso de concreto e as lâmpadas do teto. Dá para passar de carro por baixo | Contorno do OpenStreetMap. Vão livre de 3,6 m por proporção em fotos do [Commons](https://commons.wikimedia.org/wiki/Category:Marquise_do_Parque_do_Ibirapuera) |
+| Oca | A cúpula branca, as 32 janelas redondas rentes à casca e a entrada coberta | 76 × 18 m, no OpenStreetMap e em [fotos](https://commons.wikimedia.org/wiki/Category:Oca_(Parque_do_Ibirapuera)) |
+| Auditório | A cunha branca, a entrada recortada na ponta baixa, a Labareda vermelha e a porta do palco | Planta do OpenStreetMap e altura do lado do palco por fotos |
+| Pavilhões | Bienal com quatro andares e brises, Museu Afro Brasil e Pavilhão das Culturas com os pilares inclinados | Contornos e alturas do OpenStreetMap: 22,4, 11,7 e 13,2 m |
+| Planetário | A cúpula branca, o anel amarelo, a parede redonda e a marquise de metal que abre para quem chega | Contornos do OpenStreetMap. Alturas por proporção em [fotos](https://commons.wikimedia.org/wiki/Category:Planet%C3%A1rio_do_Ibirapuera) |
+| Pavilhão Japonês | Painéis brancos entre pilares escuros, varanda de madeira e telhado de quatro águas | Contorno do OpenStreetMap. Beiral e inclinação por [fotos](https://commons.wikimedia.org/wiki/Category:Pavilh%C3%A3o_Japon%C3%AAs_(Ibirapuera_Park)) |
+| Monumento a Pedro Álvares Cabral | A estátua de braços abertos, o pedestal com o escudo de Portugal, a vela e as ondas de concreto e o mastro | Lugar no OpenStreetMap, com 5 m de estátua. O resto por proporção em [fotos](https://commons.wikimedia.org/wiki/Category:Monumento_a_Pedro_%C3%81lvares_Cabral_(Parque_do_Ibirapuera)) |
+| Ponte de metal do lago | O arco baixo com guarda-corpo, que dá para atravessar | Traçado do OpenStreetMap. Altura do arco estimada |
 
 Onde o jogo se afasta do real:
 
@@ -298,6 +306,9 @@ Onde o jogo se afasta do real:
 - A pose de cada homem segue as fotos do lado da praça. O outro lado das Bandeiras é uma variação, sem foto que o mostre inteiro.
 - O relevo do Copernicus não vê o monte do Obelisco. Ele tem 4,6 m, contados pela altura dos arcos nas fotos.
 - As figuras dos relevos têm o gesto e o lugar das reais, não o rosto nem a roupa.
+- O MAM, embaixo da marquise, não está no OpenStreetMap e não aparece. Os pavilhões não têm interior.
+- A quantidade e o lugar das colunas da marquise seguem uma malha regular, não o projeto.
+- A praça de asfalto na frente do Planetário e o jardim de pedras do Pavilhão Japonês são gramado.
 
 As praças em volta do parque são abertas, sem grade e com poucas árvores, como na vida real. Só o parque tem gradil.
 

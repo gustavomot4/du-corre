@@ -18,9 +18,28 @@ const int PARK_GREEN = 11;
 const int PARK_WHITE = 12;
 const int PARK_GRILLE = 13;
 const int PARK_STEEL = 14;
+const int PARK_LID = 15;
+const int PARK_SOFFIT = 16;
+const int PARK_RIM = 17;
+const int PARK_FLOOR = 18;
+const int PARK_CURTAIN = 19;
+const int PARK_BLADES = 20;
+const int PARK_SHELL = 21;
+const int PARK_PANE = 22;
+const int PARK_RED = 23;
+const int PARK_METAL = 24;
+const int PARK_PLASTER = 25;
+const int PARK_WOOD = 26;
+const int PARK_PAPER = 27;
+const int PARK_SHINGLE = 28;
+const int PARK_YELLOW = 29;
 
 const int BANDEIRAS = 23;
 const int OBELISCO = 24;
+const int MARQUISE = 25;
+const int OCA = 26;
+const int AUDITORIUM = 27;
+const int BIENAL = 28;
 
 /// Top of the rock of the Bandeiras, m.
 const float BANDEIRAS_TOP_M = 2.5;
@@ -86,9 +105,9 @@ vec3 park_skin(int finish, vec2 m, vec3 at, vec3 out_dir, float stain, float pix
 		return own * (finish == PARK_RELIEF ? mix(0.62, 0.95, smoothstep(-0.7, 0.3, up)) : 1.0);
 	}
 	if (finish == PARK_BRONZE) {
-		shine = 0.42;
+		shine = 0.55;
 		metal = 0.3;
-		return mix(vec3(0.030, 0.029, 0.026), vec3(0.060, 0.085, 0.070), smoothstep(0.4, 0.9, noise(m * 4.0)) * 0.6);
+		return mix(vec3(0.058, 0.050, 0.040), vec3(0.060, 0.082, 0.068), smoothstep(0.4, 0.9, noise(m * 4.0)) * 0.6);
 	}
 	if (finish == PARK_STEEL) {
 		shine = 0.45;
@@ -99,10 +118,87 @@ vec3 park_skin(int finish, vec2 m, vec3 at, vec3 out_dir, float stain, float pix
 		shine = 0.45;
 		return vec3(0.012, 0.150, 0.060) * (0.85 + 0.25 * stain);
 	}
+	if (finish == PARK_PLASTER) {
+		vec2 of;
+		float joint = park_blocks(m, vec2(3.2, 1.6), pixel, of);
+		vec3 lime = vec3(0.395, 0.393, 0.380) * mix(stain, 1.0, 0.6) * (0.97 + 0.05 * hash(of));
+		return lime * (1.0 - 0.14 * joint);
+	}
 	if (finish == PARK_WHITE) {
 		// Lime over concrete, and what the rain leaves on it.
-		vec3 lime = vec3(0.560, 0.555, 0.530) * mix(stain, 1.0, 0.35);
+		vec3 lime = vec3(0.385, 0.382, 0.366) * mix(stain, 1.0, 0.35);
 		return lime * mix(1.0, 0.72, smoothstep(0.55, 0.9, noise(vec2(m.x * 1.6, m.y * 0.35 + at.z * 0.2))) * (1.0 - abs(up)));
+	}
+	if (finish == PARK_LID) {
+		// Seen only from afar: years of rain on a flat roof.
+		return mix(vec3(0.300, 0.295, 0.280), vec3(0.430, 0.425, 0.405), noise(m * 0.16)) * (0.85 + 0.25 * noise(m * 0.9));
+	}
+	if (finish == PARK_SOFFIT) {
+		return vec3(0.440, 0.440, 0.424) * (0.92 + 0.12 * noise(m * 0.11)) * (1.0 - 0.10 * max(lines(m.x, 11.0, 0.02, pixel), lines(m.y, 11.0, 0.02, pixel)));
+	}
+	if (finish == PARK_RIM) {
+		// Bare at the edge, with dark tears.
+		float run = noise(vec2((at.x + at.z) * 1.9, 0.3)) * 0.6 + noise(vec2((at.x - at.z) * 5.3, 1.7)) * 0.4;
+		return vec3(0.330, 0.322, 0.300) * mix(1.0, 0.52, smoothstep(0.45, 0.85, run)) * mix(stain, 1.0, 0.4);
+	}
+	if (finish == PARK_FLOOR) {
+		// Power-floated concrete in large plates, worn by the skates.
+		shine = 0.62;
+		float joint = max(lines(m.x, 5.0, 0.008, pixel), lines(m.y, 5.0, 0.008, pixel));
+		return vec3(0.205, 0.203, 0.198) * (0.82 + 0.34 * noise(m * 0.35) + 0.08 * noise(m * 9.0)) * (1.0 - 0.45 * joint);
+	}
+	if (finish == PARK_CURTAIN) {
+		float bar = max(lines(m.x, 1.25, 0.035, pixel), lines(m.y, 1.55, 0.030, pixel));
+		shine = mix(0.07, 0.5, bar);
+		float blind = step(0.72, hash(floor(m / vec2(1.25, 3.1)) + 3.0));
+		return mix(mix(vec3(0.030, 0.036, 0.038), vec3(0.160, 0.160, 0.150), blind * 0.8), vec3(0.055), bar);
+	}
+	if (finish == PARK_BLADES) {
+		return vec3(0.370, 0.365, 0.345) * mix(stain, 1.0, 0.5);
+	}
+	if (finish == PARK_SHELL) {
+		vec3 lime = vec3(0.410, 0.408, 0.396) * mix(stain, 1.0, 0.65);
+		float a = atan(out_dir.z, out_dir.x) * 24.0;
+		float streak = smoothstep(0.52, 0.9, noise(vec2(a, m.y * 0.12))) * smoothstep(0.98, 0.75, up);
+		return lime * (1.0 - 0.22 * streak) * (0.95 + 0.08 * noise(at.xz * 0.5));
+	}
+	if (finish == PARK_PANE) {
+		shine = 0.08;
+		return vec3(0.022, 0.027, 0.030);
+	}
+	if (finish == PARK_RED) {
+		shine = 0.38;
+		return vec3(0.420, 0.016, 0.014) * (0.9 + 0.15 * stain);
+	}
+	if (finish == PARK_YELLOW) {
+		shine = 0.4;
+		return vec3(0.560, 0.290, 0.020) * (0.85 + 0.2 * stain);
+	}
+	if (finish == PARK_METAL) {
+		// Sheets painted white.
+		shine = 0.45;
+		return vec3(0.420, 0.422, 0.415) * (0.85 + 0.2 * stain) * (1.0 - 0.25 * lines(m.x, 1.2, 0.02, pixel));
+	}
+	if (finish == PARK_WOOD) {
+		shine = 0.7;
+		return vec3(0.115, 0.062, 0.032) * (0.75 + 0.5 * noise(vec2(m.x * 14.0, m.y * 1.5))) * (1.0 - 0.35 * lines(m.x, 0.24, 0.006, pixel));
+	}
+	if (finish == PARK_PAPER) {
+		// White panels between dark posts, a rail at the height of the doors, and glass
+		// in some of the panels below it.
+		float frame = max(lines(m.x, 1.05, 0.028, pixel), within(abs(m.y - 2.45), 0.045, pixel));
+		float glass = step(0.62, hash(vec2(floor(m.x / 1.05), 4.0))) * step(m.y, 2.45) * step(0.9, m.y);
+		shine = mix(0.9, 0.12, glass);
+		vec3 lime = vec3(0.400, 0.396, 0.375) * mix(stain, 1.0, 0.5);
+		return mix(mix(lime, vec3(0.055, 0.058, 0.055), glass), vec3(0.028, 0.022, 0.018), frame);
+	}
+	if (finish == PARK_SHINGLE) {
+		// Corrugated sheets the colour of bark, in rows that lie over each other.
+		float seen = 1.0 - smoothstep(0.03, 0.10, pixel);
+		float wave = 0.5 + 0.5 * sin(m.x * 6.2832 / 0.177);
+		float lap = lines(m.y, 1.1, 0.018, pixel);
+		vec3 tone = mix(vec3(0.128, 0.088, 0.066), vec3(0.088, 0.078, 0.064), noise(m * vec2(0.9, 0.3)));
+		return tone * (0.62 + 0.62 * mix(0.5, wave, seen)) * (1.0 - 0.4 * lap);
 	}
 	if (finish == PARK_GRILLE) {
 		shine = 0.6;
@@ -140,8 +236,30 @@ vec3 park_skin(int finish, vec2 m, vec3 at, vec3 out_dir, float stain, float pix
 }
 
 // What the floodlights at their feet give them at night.
-vec3 park_lamps(int seed, float height, float up) {
+vec3 park_lamps(int seed, int finish, vec2 m, float height, float up) {
 	float facing = clamp(0.80 - up, 0.05, 1.2);
+	if (finish == PARK_SOFFIT || finish == PARK_FLOOR) {
+		// Round lamps sunk into the ceiling.
+		vec2 lamp = (fract(m / vec2(5.5, 5.5)) - 0.5) * 5.5;
+		float away = length(lamp);
+		return vec3(1.0, 0.86, 0.66) * (finish == PARK_SOFFIT ? 0.10 + 14.0 * smoothstep(0.17, 0.13, away) : 0.42 * exp(-away * 0.45));
+	}
+	if (finish == PARK_PAPER) {
+		return vec3(1.0, 0.76, 0.44) * 0.5;
+	}
+	if (finish == PARK_CURTAIN || finish == PARK_PANE) {
+		float lit = finish == PARK_PANE ? 0.8 : step(0.35, hash(vec2(floor(m.x / 10.0), floor(height / 5.4))));
+		return vec3(1.0, 0.84, 0.60) * 7.0 * lit;
+	}
+	if (finish == PARK_LID || finish == PARK_FLOOR) {
+		return vec3(0.0);
+	}
+	if (seed == OCA || seed == AUDITORIUM) {
+		return vec3(1.0, 0.93, 0.80) * 0.75 * (exp(-max(height, 0.0) / 16.0) + 0.08) * facing;
+	}
+	if (seed >= MARQUISE) {
+		return vec3(1.0, 0.90, 0.72) * 0.22 * exp(-max(height, 0.0) / 9.0) * facing;
+	}
 	if (seed == OBELISCO) {
 		// White, from the ground up to the point.
 		return vec3(1.0, 0.90, 0.72) * 1.1 * (exp(-max(height, 0.0) / 34.0) + 0.05) * facing;

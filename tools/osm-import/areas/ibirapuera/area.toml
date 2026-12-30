@@ -1,5 +1,6 @@
 name = "Ibirapuera"
 ready = true
+mix = "moema"
 rows = [
     [6, -6, 4],
     [7, -6, 4],
@@ -15,7 +16,7 @@ rows = [
 ]
 
 # The ways up to the Obelisco, which are drawn with its mound.
-gone = [517676962, 517676963]
+gone = [517676962, 517676963, 462826667]
 
 # The park itself is behind a railing; the squares round it are open.
 railed = [125450993]
@@ -49,9 +50,15 @@ every = 15.5
 
 # In front of the Auditório, between it and the Oca.
 [[lawn]]
-at = [-45.0, 2690.0]
-reach = 70.0
+at = [-62.0, 2680.0]
+reach = 78.0
 trees = 0.0
+
+# Round the Oca.
+[[lawn]]
+at = [48.0, 2822.0]
+reach = 64.0
+trees = 0.05
 
 # Praça da Paz.
 [[lawn]]
@@ -64,3 +71,15 @@ name = "Av. República do Líbano"
 street = "Avenida República do Líbano"
 near = [-780.0, 2700.0]
 toward = [0.0, 1.0]
+
+# Vila Mariana, up the slope beyond the 23 de Maio.
+[[quarter]]
+mix = "vila"
+x = [600.0, 1400.0]
+z = [1500.0, 3700.0]
+
+# Jardim Paulista and Jardim Lusitânia: houses behind their walls.
+[[quarter]]
+mix = "jardins"
+x = [-1600.0, -500.0]
+z = [1500.0, 3100.0]

@@ -108,7 +108,9 @@ pub fn tagged(osm: &Osm) -> Vec<Tagged<'_>> {
             let value = if part {
                 t.get("building:part")
             } else {
+                // A monument is none by its tags.
                 t.get("building")
+                    .or_else(|| Landmark::of(area.id).map(|_| "yes"))
             }?;
             let nothing = [
                 "no",
@@ -119,7 +121,7 @@ pub fn tagged(osm: &Osm) -> Vec<Tagged<'_>> {
                 "ruins",
                 "steps",
             ];
-            if nothing.contains(&value)
+            if (nothing.contains(&value) && Landmark::of(area.id).is_none())
                 || t.is("location", "underground")
                 || (t.layer() < 0 && !t.has("height"))
                 || t.is("parking", "underground")
