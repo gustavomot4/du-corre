@@ -253,6 +253,18 @@ Cada prédio é refeito a partir de medidas e de fotos só consultadas (D-137). 
 
 **Peso:** o bloco mais pesado dali tem uns 135 mil triângulos, e uns 5.800 de longe.
 
+**Martinelli, Altino Arantes e Praça Antônio Prado, prontos em 30/12/2026.** Os prédios estão em [martinelli.rs](../tools/osm-import/src/landmarks/martinelli.rs) e [altino.rs](../tools/osm-import/src/landmarks/altino.rs), os quiosques em [prado.rs](../tools/osm-import/src/landmarks/prado.rs) e o piso em [prado_floor.gdshaderinc](../game/godot/world/prado_floor.gdshaderinc).
+
+| Parte | No jogo | De onde vem |
+|---|---|---|
+| Martinelli | Base de quatro andares com pilastras, marquises e balaustrada, quatro corpos cor de rosa separados acima dela, cornijas, telhado de ardósia com janelas brancas, terraço de ladrilho amarelo e a casa do Comendador no topo. As lojas descem com a Avenida São João | Contorno do OpenStreetMap, andares e faixas das fotos |
+| Altino Arantes | Base de pedra clara com portas altas, recuos a 47, 59, 99, 107 e 123 m, nove colunas de janelas no meio, colunas altas no último trecho, coroa de frestas, lanterna redonda e a bandeira do estado a 161 m. Aceso à noite | Contorno e alturas do OpenStreetMap, vãos das fotos |
+| Praça Antônio Prado | Três quiosques de madeira escura com telhado em dois andares, relógio de coluna, postes de três globos, pedra portuguesa clara com grade de granito | Lugar dos quiosques do OpenStreetMap, desenho das fotos |
+| Banco do Brasil da São João | Lâminas cor de areia do chão ao topo | Contorno e altura do OpenStreetMap, lâminas das fotos |
+| Banco de São Paulo, B3, esquina da São Bento e esquina da Quinze | Parede, vão e molduras da época | Contorno e altura do OpenStreetMap, tons das fotos |
+
+**Simplificado ou estimado:** o lugar do relógio, dos postes e das árvores da praça e o passo da grade do piso foram tirados no olho. As ondas pretas e brancas da São João não foram conferidas em foto. O granito verde e as portas de bronze do Banco de São Paulo ficaram de fora, os prédios menores de trás seguem um desenho comum da época, e letreiros de banco não entram.
+
 ## Prédios históricos da Paulista
 
 Mesmo método do Centro (D-137): medida do OpenStreetMap, fotos só consultadas, nada copiado. Desde 27/12/2026, a pedido do dono, cada um vem com o quarteirão em volta.

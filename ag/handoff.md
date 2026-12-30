@@ -4,6 +4,11 @@
 
 ## Estado atual (2026-12-27)
 
+- **Claude · Martinelli, Altino Arantes e Praça Antônio Prado, 30/12.** Os dois prédios inteiros, os três quiosques, o relógio, o piso e os vizinhos (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
+  - **Onde está:** `landmarks/martinelli.rs`, `landmarks/altino.rs`, `landmarks/prado.rs`, `tower_looks.gdshaderinc`, `prado_floor.gdshaderinc` e a praça em `old_town.rs`. O desenho antigo dos dois saiu de `centre.rs`.
+  - **Referências (D-042):** código próprio, fotos só consultadas. Nada copiado.
+  - **Limites:** quadros por segundo no computador do dono não medidos.
+  - **Próximo passo:** Estação da Luz, Pinacoteca e Júlio Prestes.
 - **Claude · Quarteirão do Copan e Edifício Itália, 30/12.** Antigo Hilton redondo, prédio de lâminas, frente e calçada do Copan, e o Itália inteiro (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
   - **Onde está:** `landmarks/towers.rs`, `landmarks/italia.rs`, `tower_looks.gdshaderinc`, a escada em `landmarks/copan.rs` e os pisos em `old_town.rs`.
   - **Referências (D-042):** código próprio, fotos só consultadas. Nada copiado.
