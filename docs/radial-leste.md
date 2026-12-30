@@ -4,7 +4,7 @@ Notas da área que vai do Parque Dom Pedro ao Tatuapé, começadas em 27/12/2026
 
 ## O que tem
 
-129 blocos, 8,5 km², 84 MB. A avenida muda de nome no caminho: Viaduto do Glicério, Viaduto e Avenida Alcântara Machado, Rua Melo Freire. O recorte acompanha a avenida e a linha do trem, com Brás, Mooca e Belém dos dois lados. Templo de Salomão e Vila Maria Zélia ficaram de fora, ao norte.
+129 blocos, 8,5 km², 88 MB. A avenida muda de nome no caminho: Viaduto do Glicério, Viaduto e Avenida Alcântara Machado, Rua Melo Freire. O recorte acompanha a avenida e a linha do trem, com Brás, Mooca e Belém dos dois lados. Templo de Salomão e Vila Maria Zélia ficaram de fora, ao norte.
 
 ## Divisa com o Centro
 
@@ -29,10 +29,22 @@ O Glicério, o 31 de Março, o 25 de Março e o Mercúrio se cruzam em até trê
 
 O Centro ganhou com isso: 481 m de rua com tranco, contra 644, e sete trechos com mais de 20 %, contra onze.
 
+## Metrô e trem
+
+`[rails]` no `area.toml` liga os trilhos do OpenStreetMap ([tracks.rs](../tools/osm-import/src/tracks.rs)). São 52,8 km no chão e 5,3 km em viaduto, na posição real:
+
+- **Metrô (Linha 3):** sai do túnel perto da Rangel Pestana, corre em viaduto até o Brás e desce para o lado do trem. Terceiro trilho com capa amarela, sem fios.
+- **Trem:** dormentes, brita, pórticos a cada 52 m e dois fios por via. O trecho em túnel no Belém não é feito.
+- **Muro:** o contorno do leito tem muro de 2,6 m com oito painéis pintados, desenhados no shader ([railway_looks.gdshaderinc](../game/godot/world/railway_looks.gdshaderinc)). Os desenhos são nossos: nenhum mural real foi copiado.
+- **Estações:** plataformas do mapa com faixa amarela e cobertura ([platforms.rs](../tools/osm-import/src/platforms.rs)). Prédio que fica em cima dos trilhos vira telhado de concreto sobre pilares, pela lista `halls`: Tatuapé, Belém, Bresser-Mooca, Brás, Pedro II, Juventus-Mooca e os pátios do metrô.
+
+O terreno é moldado para rua e trilho juntos, então a rua que passa por baixo ou por cima do trem ganha o vão certo. A Marginal tem o trem dela em [rails.rs](../tools/osm-import/src/rails.rs), mais simples, ligado por `works`. Área com `[rails]` não usa aquele.
+
 ## Onde o jogo se afasta da realidade
 
 - As obras do corredor de ônibus de 2026 não aparecem. A avenida está livre.
-- Os trilhos do metrô e do trem, o Tamanduateí e as estações ainda não existem. O lugar deles está guardado.
+- Os trens ainda não passam, e as estações não têm escada nem catraca.
+- O Tamanduateí ainda não existe.
 - O Viaduto Carlos Ferraci sobe 15 % nas pontas, por ter pouco espaço entre as ruas de baixo.
 
 ## De onde vem o mapa

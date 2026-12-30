@@ -57,13 +57,19 @@
   - **Testes:** Rust, `clippy`, `gdformat`, `gdlint` e os testes do Godot sem janela.
   - **Limites:** quadros por segundo no computador do dono não medidos. Os amassados foram conferidos só em foto.
   - **Próximo passo:** os rachadores que andam pela cidade.
+- **Claude · Metrô e trem da Radial Leste, 30/12.** 58 km de trilhos, viaduto do metrô, seis estações e o muro pintado ([radial-leste.md](../docs/radial-leste.md#metrô-e-trem)). Publicado na `main`. **Gere o mapa de novo.** A ponte não muda.
+  - **Mudou para todo mundo:** nada no resultado das outras áreas. `Trim` 80 a 83 são destes trilhos.
+  - **Referências (D-042):** código próprio. Os painéis do muro são formas simples desenhadas no shader.
+  - **Testes:** `verify` em 0 nas cinco áreas e nas divisas, testes do gerador, `clippy` e fotos no Godot com placa simulada.
+  - **Limites:** nenhum trem passa ainda. Quadros por segundo não medidos no computador do dono.
+  - **Próximo passo:** prédios históricos do Brás e da Mooca com o quarteirão.
 - **Claude · Radial Leste, primeira versão dirigível, 27/12.** Do Parque Dom Pedro ao Tatuapé, 129 blocos em tamanho real (D-148). Publicado na `main`. **Gere o mapa de novo** (`osm-import build`, na raiz). O atalho do Windows faz isso sozinho. A ponte e as malhas não mudam.
   - **O que existe:** avenida, viadutos, ruas e prédios dos dados crus, e a divisa com o Centro ([radial-leste.md](../docs/radial-leste.md)). O bloco (9, −3) saiu da Paulista para esta área.
   - **Mudou para todo mundo:** a altura dos viadutos ([decks.rs](../tools/osm-import/src/decks.rs)), os semáforos vizinhos num plano só e `shut` no `area.toml`. O que uma área vizinha traz não entra mais no Centro encolhido.
   - **Referências (D-042):** código próprio, sobre o que o gerador já tinha. Nada copiado.
   - **Testes:** `verify` em 0 na Paulista, no Ibirapuera, na Radial e nas divisas (68 ruas atravessam), 110 testes do gerador, `clippy` e fotos no Godot com placa simulada.
   - **Limites:** quadros por segundo não medidos no computador do dono.
-  - **Próximo passo:** metrô e trem ao lado da avenida, depois o Tamanduateí, as estações e os quarteirões dos prédios históricos.
+  - **Próximo passo:** o Tamanduateí e os quarteirões dos prédios históricos.
 - **Claude · Quarteirão do Theatro Municipal, 27/12.** Jardim da Praça Ramos com a fonte, nove vizinhos, postes antigos e palmeiras (D-137). Feito na nuvem e publicado na `main`. **Recompile a ponte e gere o mapa de novo.** O iniciador do Windows faz os dois sozinho.
   - **O que mudou:** medidas, fontes e o que ficou de fora estão em [mapa.md](../docs/mapa.md#prédios-históricos-do-centro). O chão da praça desceu para o nível de verdade.
   - **Onde está:** [old_town.rs](../tools/osm-import/src/old_town.rs), [neighbours.rs](../tools/osm-import/src/landmarks/neighbours.rs) e [ramos.rs](../tools/osm-import/src/landmarks/ramos.rs).
