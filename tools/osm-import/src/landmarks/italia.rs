@@ -119,7 +119,7 @@ impl Model<'_> {
     }
 
     /// Walls round a closed line, plain.
-    fn upright(&mut self, ring: &[P2], y: P2) {
+    pub(super) fn upright(&mut self, ring: &[P2], y: P2) {
         let mut from = 0.0;
         for k in 0..ring.len() {
             let (p, long) = Place::between(ring[k], ring[(k + 1) % ring.len()]);
@@ -129,7 +129,7 @@ impl Model<'_> {
     }
 
     /// A lid that every corner sees from the middle.
-    fn lens_lid(&mut self, rim: &[P3], up: f64, color: [u8; 4]) {
+    pub(super) fn lens_lid(&mut self, rim: &[P3], up: f64, color: [u8; 4]) {
         let part = 1.0 / rim.len() as f64;
         let c = rim
             .iter()

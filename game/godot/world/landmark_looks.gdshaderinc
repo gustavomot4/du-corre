@@ -15,8 +15,6 @@ const int CHURCH = 11;
 const int PYRAMID_FOOT = 12;
 const int CATHEDRAL = 16;
 const int OPERA = 17;
-const int WHITE_TOWER = 18;
-const int PINK_TOWER = 19;
 const int FINNED_TOWER = 21;
 const int STATION = 22;
 const int ANNEX = 41;
@@ -463,48 +461,6 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		w.glow = glass.glow * (1.0 - solid);
 		return w;
 	}
-	if (which == WHITE_TOWER || which == PINK_TOWER) {
-		bool white = which == WHITE_TOWER;
-		float foot = white ? 9.0 : 7.5;
-		float storey = white ? 3.45 : 3.2;
-		bool lobby = m.y < foot;
-		float level = lobby ? -1.0 : floor((m.y - foot) / storey);
-		float wide = lobby ? bay * 2.0 : bay;
-		vec2 p = vec2(mod(m.x, wide), lobby ? m.y : m.y - foot - level * storey);
-		vec2 room = vec2(floor(m.x / wide), level);
-		float half_wide = lobby ? wide * 0.34 : (white ? 0.62 : 0.55);
-		vec2 low = vec2(wide * 0.5 - half_wide, lobby ? 0.0 : 0.85);
-		vec2 high = vec2(wide * 0.5 + half_wide, lobby ? foot - 1.6 : storey - 0.45);
-		float there = lobby ? 1.0 : step(foot + (level + 1.0) * storey, top - 0.6);
-		float hole = box(p, low, high, aa) * there;
-		vec2 q = p + slope * 0.22;
-		float pane = hole * box(q, low, high, aa);
-		float lit = night * (lobby ? 1.0 : 0.85 * step(hash(room + s), 0.24));
-		Wall glass = pane_of(ray, outside, q, vec2(wide, lobby ? foot : storey), room, m.y, vec3(0.2), 0.0, lit, lobby ? warm : mix(cool, warm, step(0.5, hash(room + 5.0))), true, blur);
-		float post = max(within(abs(q.x - wide * 0.5), 0.035, pixel), within(abs(q.y - high.y + 0.62), 0.03, pixel));
-		vec3 wall = w.tone;
-		if (white) {
-			// Piers from the street to the sky; what is between them lies back.
-			float between = within(abs(p.x - wide * 0.5), half_wide + 0.12, pixel);
-			wall *= mix(1.0, 0.70, between * float(!lobby));
-		} else {
-			// Granite below, and a moulding every so many floors.
-			wall = mix(wall, vec3(0.120, 0.070, 0.060), float(lobby));
-			wall = mix(wall, vec3(0.50, 0.40, 0.33), within(abs(mod(m.y - foot, storey * 7.0)), 0.28, pixel) * float(!lobby));
-			wall = mix(wall, vec3(0.50, 0.40, 0.33) * 0.9, box(p, low - vec2(0.12), high + vec2(0.12, 0.16), aa) * there * float(!lobby));
-		}
-		w.tone = mix(mix(wall, wall * 0.5, hole), mix(glass.tone, vec3(0.16), post), pane);
-		w.shine = mix(0.85, mix(0.08, 0.5, post), pane);
-		relief.lean *= 1.0 - hole;
-		w.glow = glass.glow * pane * (1.0 - post);
-		if (white) {
-			// Washed with light from each setback, like every night since 1947.
-			float step_y = m.y < 95.0 ? m.y : (m.y < 128.0 ? m.y - 95.0 : m.y - 128.0);
-			w.glow += wall * vec3(1.0, 0.95, 0.86) * night * (0.10 + 0.75 * exp(-step_y * 0.07) * step(95.0, m.y)) * (1.0 - pane);
-		}
-		return w;
-	}
-
 	// The old houses and the churches: tall openings with mouldings in plaster.
 	bool holy = which == CHURCH || which == CATHEDRAL;
 	bool grand = which == OPERA || which == STATION;

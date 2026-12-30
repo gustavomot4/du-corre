@@ -18,7 +18,7 @@ pub(super) struct Neighbour {
     pub(super) ledges: &'static [Ledge],
 }
 
-pub(super) const NEIGHBOURS: [Neighbour; 32] = [
+pub(super) const NEIGHBOURS: [Neighbour; 36] = [
     // Edifício Alexandre Mackenzie, of the Light, 1929.
     Neighbour {
         id: 421_318_705,
@@ -310,6 +310,48 @@ pub(super) const NEIGHBOURS: [Neighbour; 32] = [
         bay: 3.0,
         ledges: &[(5.2, 0.5, 0.6), (-0.5, 0.5, 0.35)],
     },
+    // Banco de São Paulo, 1938, green granite at the street.
+    Neighbour {
+        id: 425_691_583,
+        landmark: Landmark::BankOfSaoPaulo,
+        height: None,
+        bay: 3.6,
+        ledges: &[(7.2, 0.5, 0.35), (-7.4, 0.5, 0.5), (-0.6, 0.6, 0.4)],
+    },
+    // The round balconies at the corner of Rua São Bento.
+    Neighbour {
+        id: 425_691_623,
+        landmark: Landmark::RoundBalconies,
+        height: None,
+        bay: 3.2,
+        ledges: &[
+            (4.6, 0.5, 1.1),
+            (8.8, 0.9, 0.9),
+            (12.1, 0.9, 0.9),
+            (15.5, 0.9, 0.9),
+            (18.8, 0.9, 0.9),
+            (22.2, 0.9, 0.9),
+            (25.5, 0.9, 0.9),
+            (28.9, 0.9, 0.9),
+            (-0.5, 0.5, 0.4),
+        ],
+    },
+    // The round corner of Rua Quinze de Novembro with Rua João Brícola.
+    Neighbour {
+        id: 425_691_601,
+        landmark: Landmark::RoundOfQuinze,
+        height: None,
+        bay: 3.0,
+        ledges: &[(4.8, 0.5, 0.7), (-4.2, 0.5, 0.5), (-0.5, 0.5, 0.4)],
+    },
+    // The exchange.
+    Neighbour {
+        id: 425_691_586,
+        landmark: Landmark::Exchange,
+        height: None,
+        bay: 3.8,
+        ledges: &[(7.6, 0.6, 0.45), (-3.0, 0.7, 0.8), (-0.6, 0.6, 0.4)],
+    },
 ];
 
 pub(super) fn at(id: i64) -> Option<&'static Neighbour> {
@@ -324,13 +366,22 @@ pub(super) fn of(landmark: Landmark) -> Option<&'static Neighbour> {
 mod tests {
     use super::*;
 
-    /// The number of the first of them, as `FIRST_NEIGHBOUR` in the shader.
+    /// The numbers of the first of them, as `FIRST_NEIGHBOUR` and `SECOND_NEIGHBOUR`
+    /// in the shader, and how many the first list has.
     const FIRST: u8 = 64;
+    const SECOND: u8 = 176;
+    const BEFORE: u8 = 32;
 
     #[test]
     fn their_numbers_are_the_ones_the_shader_draws() {
         for (i, n) in NEIGHBOURS.iter().enumerate() {
-            assert_eq!(n.landmark as u8, FIRST + i as u8);
+            let i = i as u8;
+            let number = if i < BEFORE {
+                FIRST + i
+            } else {
+                SECOND + i - BEFORE
+            };
+            assert_eq!(n.landmark as u8, number);
             assert_eq!(of(n.landmark).map(|o| o.id), Some(n.id));
             assert!(!super::super::is_repeated(n.id));
         }

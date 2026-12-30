@@ -149,8 +149,34 @@ const RENATA_LOT: [P2; 4] = [
     [1094.0, -1756.0],
 ];
 
+/// Praça Antônio Prado, from the Martinelli to the Edifício Altino Arantes.
+const PRADO: [P2; 10] = [
+    [2153.4, -1750.2],
+    [2166.2, -1776.4],
+    [2170.0, -1777.5],
+    [2208.6, -1739.0],
+    [2212.6, -1726.0],
+    [2196.0, -1711.0],
+    [2186.0, -1716.0],
+    [2178.4, -1734.4],
+    [2168.0, -1742.0],
+    [2158.6, -1749.0],
+];
+
+const PRADO_LAMPS: [P2; 6] = [
+    [2163.0, -1757.0],
+    [2173.5, -1750.5],
+    [2170.0, -1769.0],
+    [2189.5, -1741.0],
+    [2192.0, -1726.0],
+    [2204.5, -1721.5],
+];
+const PRADO_TREES: [P2; 3] = [[2169.0, -1761.5], [2178.5, -1759.5], [2182.0, -1735.0]];
+
 pub fn is_open_ground(p: P2) -> bool {
-    inside(p, &[COPAN_BLOCKS.to_vec()]) || inside(p, &[ITALIA_LOT.to_vec()])
+    inside(p, &[COPAN_BLOCKS.to_vec()])
+        || inside(p, &[ITALIA_LOT.to_vec()])
+        || inside(p, &[PRADO.to_vec()])
 }
 
 pub fn squares() -> Vec<Vec<P2>> {
@@ -160,6 +186,7 @@ pub fn squares() -> Vec<Vec<P2>> {
         SLAB_LOT.to_vec(),
         RENATA_LOT.to_vec(),
         ITALIA_LOT.to_vec(),
+        PRADO.to_vec(),
     ]
 }
 
@@ -232,7 +259,7 @@ fn solid(landmark: Landmark, ring: &[P2], [foot, street]: P2, tall: f64) -> Body
 }
 
 /// Streets and squares lit by posts of black iron with one globe.
-const OLD_LAMPS: [&str; 30] = [
+const OLD_LAMPS: [&str; 29] = [
     "Rua Barão de Itapetininga",
     "Rua Conselheiro Crispiniano",
     "Rua Vinte e Quatro de Maio",
@@ -253,7 +280,6 @@ const OLD_LAMPS: [&str; 30] = [
     "Rua Senador Feijó",
     "Largo São Bento",
     "Largo da Misericórdia",
-    "Praça Antônio Prado",
     "Praça do Patriarca",
     "Rua Roberto Simonsen",
     "Rua 15 de Novembro",
@@ -265,7 +291,8 @@ const OLD_LAMPS: [&str; 30] = [
     "Beco do Pinto",
 ];
 /// And with three, where cars go too.
-const TRIPLE_LAMPS: [&str; 13] = [
+const TRIPLE_LAMPS: [&str; 14] = [
+    "Praça Antônio Prado",
     "Avenida Ipiranga",
     "Praça Ramos de Azevedo",
     "Viaduto do Chá",
@@ -393,6 +420,12 @@ pub fn planted() -> Vec<Planted> {
         put(PropKind::OldLamp, at, 1.0);
     }
     put(PropKind::Grove, [1125.5, -1656.5], 0.7);
+    for at in PRADO_LAMPS {
+        put(PropKind::TripleLamp, at, 1.0);
+    }
+    for (k, at) in PRADO_TREES.into_iter().enumerate() {
+        put(PropKind::Grove, at, 0.72 + 0.08 * k as f64);
+    }
     out.extend(se_square::planted());
     out.extend(college::planted());
     out
@@ -411,11 +444,16 @@ pub fn pavement(p: P2) -> Option<u8> {
     const SE: u8 = 8 + 8;
     /// And where the city began, by `college_floor.gdshaderinc`.
     const COLLEGE: u8 = 8 + 9;
+    /// Pale stones in a grid of granite, by `prado_floor.gdshaderinc`.
+    const GRID: u8 = 8 + 10;
     if college::holds(p) {
         return Some(COLLEGE);
     }
     if se_square::holds(p) {
         return Some(SE);
+    }
+    if inside(p, &[PRADO.to_vec()]) {
+        return Some(GRID);
     }
     if inside(p, &[COPAN_FRONT.to_vec()]) {
         return Some(CITY);

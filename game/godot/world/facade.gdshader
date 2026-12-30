@@ -769,7 +769,7 @@ void fragment() {
 	} else if (kind == GALLERY) {
 		coat = coat_of(GRAIN_BOARDS, vec3(0.30, 0.29, 0.27));
 	} else if (kind == LANDMARK) {
-		coat = seed >= FIRST_OFFICE ? coat_of(GRAIN_NONE, vec3(0.3)) : seed == WAVE ? copan_coat(look) : (seed >= FIRST_NEIGHBOUR ? neighbour_coat(seed, m, relief) : landmark_coat(seed, m, relief));
+		coat = seed >= FIRST_OFFICE && !is_neighbour(seed) ? coat_of(GRAIN_NONE, vec3(0.3)) : seed == WAVE ? copan_coat(look) : (seed >= FIRST_NEIGHBOUR ? neighbour_coat(seed, m, relief) : landmark_coat(seed, m, relief));
 	} else if (blind) {
 		vec3 cement = vec3(0.225, 0.215, 0.20);
 		if (bare < 0.45) {
@@ -841,7 +841,7 @@ void fragment() {
 		Wall famous;
 		if (seed == WAVE) {
 			famous = copan_wall(look, m, bay, pulled, ray, outside, normalize(along), aa, stain, skin.rgb, relief);
-		} else if (seed >= FIRST_OFFICE) {
+		} else if (seed >= FIRST_OFFICE && !is_neighbour(seed)) {
 			famous = office_wall(seed, m, ray, outside, aa, stain);
 		} else if (seed >= FIRST_NEIGHBOUR) {
 			famous = neighbour_wall(seed, m, bay, floors * 0.5, ray, outside, normalize(along), aa, stain, front, skin.rgb, relief);

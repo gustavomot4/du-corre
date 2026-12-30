@@ -57,9 +57,13 @@ Neighbour neighbour_of(int which) {
 		Neighbour(CLASSIC, 7.4, 7.4, 1.2, 3.75, vec4(0.62, 0.75, 2.85, 0.30), 2.0, vec3(0.0)),
 		Neighbour(CLASSIC, 5.2, 5.2, 1.0, 3.45, vec4(0.60, 0.80, 2.60, 0.26), 1.0, vec3(0.0)),
 		Neighbour(CLASSIC, 4.4, 4.4, 0.8, 4.05, vec4(0.52, 0.55, 2.90, 0.24), 1.0, vec3(0.0)),
-		Neighbour(LATTICE_WALL, 5.2, 5.2, 0.9, 3.30, vec4(1.28, 0.70, 2.95, 0.55), 1.0, vec3(0.0))
+		Neighbour(LATTICE_WALL, 5.2, 5.2, 0.9, 3.30, vec4(1.28, 0.70, 2.95, 0.55), 1.0, vec3(0.0)),
+		Neighbour(CLASSIC, 7.6, 7.6, 1.4, 3.55, vec4(0.62, 0.70, 2.75, 0.30), 2.0, vec3(0.0)),
+		Neighbour(STREAMLINED, 5.4, 5.4, 1.0, 3.35, vec4(1.20, 0.95, 2.60, 0.34), 1.0, vec3(0.0)),
+		Neighbour(STREAMLINED, 5.2, 5.2, 1.0, 3.45, vec4(1.10, 0.95, 2.55, 0.26), 1.0, vec3(0.0)),
+		Neighbour(CLASSIC, 8.2, 19.4, 1.6, 4.10, vec4(0.80, 0.75, 3.20, 0.32), 1.0, vec3(0.0))
 	};
-	return ALL[clamp(which - FIRST_NEIGHBOUR, 0, NEIGHBOURS - 1)];
+	return ALL[neighbour_row(which)];
 }
 
 Coat neighbour_coat(int which, vec2 m, inout Relief relief) {
@@ -108,7 +112,7 @@ Wall neighbour_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outs
 	}
 	vec3 stone = w.tone;
 
-	if (foot && !front) {
+	if (foot && !front && which < SECOND_NEIGHBOUR) {
 		// Towards the neighbours it is only a wall.
 		w.tone *= 0.9;
 		return w;

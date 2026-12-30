@@ -17,7 +17,7 @@ use crate::mesh::quad;
 /// `detail` of `Trim::Ashlar`, from where `tower_looks.gdshaderinc` begins.
 pub(super) const GLASS: u8 = 28;
 const LOUVRES: u8 = 29;
-const CREAM: u8 = 30;
+pub(super) const CREAM: u8 = 30;
 pub(super) const WHITE: u8 = 31;
 pub(super) const CONCRETE: u8 = 32;
 pub(super) const DARK: u8 = 33;

@@ -371,6 +371,7 @@ vec2 p_fan(vec2 p) {
 
 #include "res://world/se_floor.gdshaderinc"
 #include "res://world/college_floor.gdshaderinc"
+#include "res://world/prado_floor.gdshaderinc"
 
 // The pavement somebody chose for a stretch. rgb = colour, a = shine; its joints and
 // the edges of its pieces go into `height`, m.
@@ -587,6 +588,8 @@ void fragment() {
 				look = se_square(p, pixel, relief.height);
 			} else if (paved == 17) {
 				look = college_square(p, pixel, relief.height);
+			} else if (paved == 18) {
+				look = prado_square(p, pixel, relief.height);
 			} else {
 				look = paving_of(paved - 8, p, p, 0.3, pixel, relief.height);
 			}

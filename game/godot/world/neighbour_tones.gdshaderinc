@@ -2,7 +2,17 @@
 // tools/osm-import/src/landmarks/neighbours.rs less FIRST_NEIGHBOUR: change both
 // together. Tones and measures from photographs that were only looked at.
 const int FIRST_NEIGHBOUR = 64;
-const int NEIGHBOURS = 32;
+const int NEIGHBOURS = 36;
+// The numbers after the first 32 go on from here: monuments and offices lie between.
+const int SECOND_NEIGHBOUR = 176;
+
+bool is_neighbour(int seed) {
+	return seed >= SECOND_NEIGHBOUR || (seed >= FIRST_NEIGHBOUR && seed < FIRST_NEIGHBOUR + 32);
+}
+
+int neighbour_row(int seed) {
+	return clamp(seed >= SECOND_NEIGHBOUR ? seed - SECOND_NEIGHBOUR + 32 : seed - FIRST_NEIGHBOUR, 0, NEIGHBOURS - 1);
+}
 
 vec3 neighbour_tone(int which) {
 	const vec3 STONE[NEIGHBOURS] = {
@@ -23,7 +33,10 @@ vec3 neighbour_tone(int which) {
 		vec3(0.560, 0.385, 0.272), vec3(0.545, 0.380, 0.272), vec3(0.330, 0.285, 0.215), vec3(0.092, 0.088, 0.080),
 		vec3(0.560, 0.470, 0.300),
 		// Renata Sampaio Ferreira, by the Copan.
-		vec3(0.440, 0.425, 0.385)
+		vec3(0.440, 0.425, 0.385),
+		// Round Praça Antônio Prado: Banco de São Paulo, the round balconies of Rua São
+		// Bento, the round corner of Rua Quinze and the exchange.
+		vec3(0.520, 0.500, 0.440), vec3(0.420, 0.355, 0.255), vec3(0.360, 0.325, 0.262), vec3(0.455, 0.420, 0.350)
 	};
-	return STONE[clamp(which - FIRST_NEIGHBOUR, 0, NEIGHBOURS - 1)];
+	return STONE[neighbour_row(which)];
 }

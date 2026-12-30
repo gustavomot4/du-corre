@@ -5,6 +5,7 @@
 //! Each one is built in a frame of its own: x to the right as seen from the
 //! avenue, y up from its sidewalk, z away from the avenue.
 
+mod altino;
 mod bandeiras;
 mod belem;
 mod cathedral;
@@ -20,6 +21,7 @@ mod houses;
 mod imigrantes;
 mod industrias;
 mod italia;
+mod martinelli;
 mod masonry;
 mod matriz;
 mod modern;
@@ -29,6 +31,7 @@ mod niemeyer;
 mod obelisco;
 mod offices;
 pub mod park;
+mod prado;
 mod ramos;
 mod se;
 mod theatre;
@@ -77,12 +80,9 @@ pub enum Landmark {
     MetroStairs = 14,
     MetroTotem = 15,
     /// Of the old centre, in `centre.rs`: Catedral da Sé, Theatro Municipal,
-    /// Edifício Altino Arantes, Edifício Martinelli, Edifício Copan, Edifício
-    /// Itália and Estação da Luz.
+    /// Edifício Copan and Estação da Luz.
     Cathedral = 16,
     Opera = 17,
-    WhiteTower = 18,
-    PinkTower = 19,
     Wave = 20,
     Station = 22,
     /// Of the Parque Ibirapuera, in `bandeiras.rs` and `ibirapuera.rs`.
@@ -172,11 +172,18 @@ pub enum Landmark {
     Italia = 105,
     ItaliaFoot = 106,
     ItaliaWing = 107,
+    /// Edifício Altino Arantes, in `altino.rs`, and Martinelli, in `martinelli.rs`.
+    WhiteTower = 108,
+    PinkTower = 109,
     /// The offices of the Avenida Faria Lima and the Marginal, in `offices.rs`; 113
     /// is a wall of the last one.
     GateOfGlass = 110,
     Crystal = 111,
     SteelTower = 112,
+    /// More of the centre, from 120 on: a kiosk of Praça Antônio Prado, in `prado.rs`,
+    /// and the towers of the Banco do Brasil, in `altino.rs`.
+    WoodenKiosk = 120,
+    SandTower = 121,
     /// Along the Radial Leste, from 160 on: Palácio das Indústrias and the Bom Jesus
     /// do Brás.
     Industrias = 160,
@@ -185,6 +192,11 @@ pub enum Landmark {
     Crespi = 163,
     Javari = 164,
     Belem = 165,
+    /// Again who stands beside them, round Praça Antônio Prado.
+    BankOfSaoPaulo = 176,
+    RoundBalconies = 177,
+    RoundOfQuinze = 178,
+    Exchange = 179,
 }
 
 const PLACES: &[(i64, Landmark)] = &[
@@ -211,6 +223,22 @@ const PLACES: &[(i64, Landmark)] = &[
     (46_927_931, Landmark::Opera),
     (191_607_149, Landmark::WhiteTower),
     (191_607_150, Landmark::PinkTower),
+    (1_481_242_289, Landmark::WoodenKiosk),
+    (1_481_242_290, Landmark::WoodenKiosk),
+    (1_481_242_291, Landmark::WoodenKiosk),
+    // The rest of the round corner of Rua Quinze, and two of the same years behind the
+    // Edifício Altino Arantes.
+    (425_691_670, Landmark::RoundOfQuinze),
+    (425_691_773, Landmark::RoundOfQuinze),
+    (425_691_874, Landmark::RoundOfQuinze),
+    (425_691_585, Landmark::RoundOfQuinze),
+    (425_691_521, Landmark::RoundOfQuinze),
+    (425_691_464, Landmark::SandTower),
+    (425_691_468, Landmark::SandTower),
+    (425_691_888, Landmark::SandTower),
+    (425_691_891, Landmark::SandTower),
+    (425_691_597, Landmark::SandTower),
+    (425_691_525, Landmark::SandTower),
     (8_100_248, Landmark::Wave),
     (251_211_619, Landmark::Italia),
     (421_215_400, Landmark::ItaliaFoot),
@@ -368,8 +396,9 @@ impl Landmark {
             Self::Cathedral => Some(17.0),
             Self::Opera => Some(17.5),
             Self::College => Some(7.7),
-            Self::WhiteTower => Some(96.0),
-            Self::PinkTower => Some(87.2),
+            Self::WhiteTower => Some(altino::TOP),
+            Self::PinkTower => Some(martinelli::ROOF),
+            Self::WoodenKiosk => Some(3.0),
             Self::Wave => Some(115.0),
             Self::Italia => Some(158.0),
             Self::Station => Some(14.5),
@@ -427,8 +456,6 @@ impl Landmark {
             Self::Church => 3.4,
             Self::Cathedral => 5.6,
             Self::Opera | Self::Station => 4.4,
-            Self::WhiteTower => 2.3,
-            Self::PinkTower => 2.7,
             Self::Wave => 3.0,
             _ => neighbours::of(self).map_or(2.9, |n| n.bay),
         }
@@ -451,6 +478,7 @@ impl Landmark {
                 | Self::Italia
                 | Self::ItaliaFoot
                 | Self::ItaliaWing
+                | Self::SandTower
         )
     }
 
@@ -493,6 +521,10 @@ impl Landmark {
                 | Self::Italia
                 | Self::ItaliaFoot
                 | Self::ItaliaWing
+                | Self::WhiteTower
+                | Self::PinkTower
+                | Self::WoodenKiosk
+                | Self::SandTower
                 | Self::Founders
                 | Self::Bandeiras
                 | Self::Obelisco
@@ -523,8 +555,6 @@ impl Landmark {
         match self {
             Self::Cathedral => Some([0.41, -0.91]),
             Self::Opera => Some([-0.58, 0.81]),
-            Self::WhiteTower => Some([-0.68, 0.73]),
-            Self::PinkTower => Some([0.48, -0.88]),
             Self::Station => Some([0.27, -0.96]),
             Self::GateOfGlass => Some([-0.97, 0.24]),
             Self::Crystal => Some([0.96, -0.27]),
@@ -1519,8 +1549,8 @@ pub fn dress(
         Landmark::MetroTotem => m.metro_totem(),
         Landmark::Cathedral => m.cathedral(),
         Landmark::Opera => m.theatre(terrain),
-        Landmark::WhiteTower => m.white_tower(),
-        Landmark::PinkTower => m.pink_tower(body.top - body.street),
+        Landmark::WhiteTower => m.altino(body),
+        Landmark::PinkTower => m.martinelli(body, terrain),
         Landmark::Station => m.station(body.top - body.street),
         Landmark::Annex => m.annex(body),
         Landmark::Treasury
@@ -1554,6 +1584,8 @@ pub fn dress(
         Landmark::Italia => m.italia(body),
         Landmark::ItaliaFoot => m.italia_foot(body),
         Landmark::ItaliaWing => m.italia_wing(body),
+        Landmark::WoodenKiosk => m.wooden_kiosk(body),
+        Landmark::SandTower => m.sand_fins(body),
         Landmark::GateOfGlass => m.gate_of_glass(),
         Landmark::Crystal => m.crystal(),
         Landmark::SteelTower => m.steel_tower(body),
@@ -1564,9 +1596,7 @@ pub fn dress(
     let color = m.trim(Trim::Moulding, 0);
     let rows: &[(f64, f64, f64)] = match landmark {
         Landmark::Slab => &[(-0.6, 0.0, 0.25)],
-        Landmark::PinkTower => &[(-0.6, 0.2, 0.5)],
         Landmark::Station => &[(-0.5, 0.0, 0.6), (-0.95, -0.5, 0.25)],
-        Landmark::WhiteTower => &[(-0.8, 0.3, 0.3)],
         _ => &[],
     };
     let ledges = neighbours::of(landmark).map_or(&[][..], |n| n.ledges);
