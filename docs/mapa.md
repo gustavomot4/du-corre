@@ -439,6 +439,7 @@ A área fica no lugar e no tamanho reais, sem encolher. Na divisa, os dois lados
 - [tidy.rs](../tools/osm-import/src/tidy.rs) abre as paredes que atravessam a pista e tira o que ficou encostado em parede ou guia.
 - Prédio famoso sem altura no mapa entra em `HEIGHTS`, em [buildings.rs](../tools/osm-import/src/buildings.rs). Altura com dois valores (`70;3.006`) usa o primeiro.
 - Túnel só existe se o `area.toml` pedir. Ponha o número dele em `tunnels` e, em `[[sunk]]`, o pedaço de rua que desce até a boca, com uns 130 m ou mais ([tunnels.rs](../tools/osm-import/src/decks/tunnels.rs)). Os outros somem.
+- Rampa curta demais no mapa: em vez de `nodes`, use `metres = [de, até]` num `[[sunk]]` do próprio túnel, e ele fica a céu aberto por mais esses metros (número negativo conta do fim). Se a rampa encosta na rua de cima, `room = true` afasta as duas ([ramps.rs](../tools/osm-import/src/ramps.rs)). Dois tubos que se separam viram um só até o desvio.
 - Viaduto com dobra ou rampa muito forte: o mapa costuma marcar a ponte só em cima da rua. Diga em `[[raised]]` de que nó até que nó o acesso já é rampa. O `verify` lista as piores dobras e rampas no fim.
 - Com `greens`, que toda área nova tem, o canteiro entre duas pistas de avenida é grama, e lote a mais de 25 m de qualquer prédio também.
 - As contas do jogo perdem precisão longe da origem. A 16 km, em Interlagos, um passo é de uns 2 mm, e a vista de dentro do carro treme 0,1 pixel em 720p: medido, não se vê.

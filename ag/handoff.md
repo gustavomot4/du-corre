@@ -72,7 +72,8 @@
   - **Atenção:** com `works = true` a Radial falhou no verificador (altura na emenda dos blocos e três postes), então lá está desligado. Quem fizer os trilhos dela começa por `Rails::level`.
   - **Referências (D-042):** código próprio. Fotos só para conferir medida e forma.
   - **Testes:** gerador, `verify` das áreas e das divisas em 0 e os testes do Godot em Linux.
-  - **Falta:** Usina de Traição, túneis e a ligação com a Paulista pela Rebouças. O tempo por quadro não foi medido em placa de vídeo.
+  - **Túneis, 30/12:** os cinco da área dão para dirigir, sobre o sistema do Ibirapuera (D-153). Novo em `ramps.rs`: `room` e `metres` no `area.toml`, para rampa sem espaço. A área cresceu oito blocos a oeste do rio. **Gere o mapa de novo.**
+  - **Falta:** Usina de Traição e a ligação com a Paulista pela Rebouças. O tempo por quadro não foi medido em placa de vídeo.
 - **Claude · Reflexo da rua, 30/12.** Última etapa dos gráficos (D-149). Publicado na `main`. Só arquivos do Godot. **Vem desligado: AJUSTES > IMAGEM > REFLEXO DA RUA.**
   - **Onde está:** [street_mirror.gd](../game/godot/world/street_mirror.gd), sobre o [floor_mirror.gd](../game/godot/shared/graphics/floor_mirror.gd) da garagem, e o fim do [ground.gdshader](../game/godot/world/ground.gdshader).
   - **Referências (D-042):** código próprio. Nada copiado.

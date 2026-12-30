@@ -128,7 +128,7 @@ A mesma entrada sempre dá os mesmos bytes: os sorteios vêm do identificador do
 ## Limites
 
 - **O relevo é aproximado.** O dado tem 30 m por pixel. Cortes, muros de arrimo e escadarias não aparecem. As ruas sob viadutos foram rebaixadas por cálculo, não por medição.
-- **Túneis não existem.** A rua termina no emboque.
+- **Túnel só existe onde o `area.toml` pede** (`tunnels` e `[[sunk]]`). Nos outros a rua termina no emboque.
 - **Dois viadutos curtos demais viraram cruzamentos em nível**: o Okuhara Koei e uma das pistas da Bernardino de Campos sobre a 23 de Maio.
 - **Uma alça ficou de fora**: a que cruzava a 23 de Maio para a Rua Jaceguaí, porque pousava na guia da avenida. A lista do que sai está em `plan.rs`.
 - **Alguns trechos ásperos** continuam perto dos viadutos da 23 de Maio, da Treze de Maio e da Nove de Julho. O `verify` lista os piores.

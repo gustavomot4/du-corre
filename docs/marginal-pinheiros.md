@@ -39,6 +39,20 @@ Na divisa com Interlagos, em z = 7168, de oeste para leste:
 
 Fontes: Wikipédia, Portal São Francisco e fotos do Wikimedia Commons, vistas só para conferir forma e proporção. Nenhuma foto entra no jogo nem no repositório.
 
+## Túneis
+
+O traçado, as faixas e a mão são os do OpenStreetMap. A lista fica em `tunnels` e `[[sunk]]` no [area.toml](../tools/osm-import/areas/marginal/area.toml).
+
+| Túnel | Por onde passa | Parte coberta no mapa aberto |
+|---|---|---|
+| Presidente Jânio Quadros | da Juscelino Kubitschek ao Morumbi, por baixo do rio. No fim se divide em dois: Lineu de Paula Machado e Oscar Americano | 1.150 m, mais 133 m e 79 m dos dois ramos |
+| Sebastião Camargo | do Morumbi à Juscelino Kubitschek, por baixo do rio | 692 m |
+| Max Feffer | Cidade Jardim por baixo da Faria Lima, uma pista em cada sentido, com um ramo para a Nove de Julho | 591 m, 408 m e 174 m do ramo |
+| Jornalista Fernando Vieira de Melo | da Eusébio Matoso à Rebouças, por baixo da Faria Lima | 593 m e 539 m |
+| Doutor Euriclydes de Jesus Zerbini | por baixo da Vital Brasil, ao lado da Ponte Bernardo Goldfarb | 177 m e 179 m |
+
+Para as saídas do Jânio Quadros e do Zerbini a área ganhou oito blocos a oeste do rio.
+
 ## Prédios conhecidos
 
 Ficam em [offices.rs](../tools/osm-import/src/landmarks/offices.rs) e [office_looks.gdshaderinc](../game/godot/world/office_looks.gdshaderinc). A planta é a do mapa.
@@ -64,7 +78,10 @@ Fontes: Wikipédia, CTBUH (Skyscraper Center), Architizer e São Paulo Secreto.
 
 ## Onde o jogo se afasta da realidade
 
-- Os túneis (Jânio Quadros, Sebastião Camargo, Max Feffer, Ayrton Senna) ainda não existem.
+- As rampas dos túneis e as ruas por cima delas foram afastadas até 7 m uma da outra, porque o mapa aberto não deixa espaço para o muro.
+- O Fernando Vieira de Melo fica a céu aberto por mais 65 a 85 m em cada ponta, e o Max Feffer por mais 22 a 25 m do lado da Nove de Julho. No mapa a rampa de verdade é curta demais para descer 6,4 m.
+- A profundidade dos túneis é calculada: 6,4 m do chão até a pista, com 5 m de altura livre. A placa de altura máxima (3,5 m no Jânio Quadros) não existe.
+- O acesso curto por baixo da Avenida Cidade Jardim, ao lado da Marginal, continua sem existir.
 - O gramado entre as pistas e na margem é uma faixa contínua. O mapa não traz essa parte.
 - As pontes Eusébio Matoso, Cidade Jardim e Bernardo Goldfarb têm rampa e aterro calculados, não medidos.
 - Prédio alto sem uso no mapa, ao lado da Faria Lima, da Berrini, da JK e da Marginal, vira escritório, e a maioria ganha fachada de vidro.
