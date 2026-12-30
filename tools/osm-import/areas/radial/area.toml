@@ -5,6 +5,7 @@ boards = true
 # The yard of the barracks, right where the metro leaves its tunnel.
 gone = [968052809, 968052810]
 rows = [
+    [-11, 33, 34],
     [-10, 29, 34],
     [-9, 15, 15],
     [-9, 22, 34],

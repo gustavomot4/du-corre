@@ -6,11 +6,13 @@ use std::collections::BTreeMap;
 
 use dc_world::{BlockId, Surface};
 
+use crate::area::Railways;
 use crate::buildings::Kind;
 use crate::decks::Decks;
 use crate::dressing::{Trim, paint};
 use crate::geo::{P2, Rect, Region, add, dist, inside, lerp, mul, right, sub, unit};
 use crate::ground::{KERB_M, drape};
+use crate::landmarks::Landmark;
 use crate::mesh::{BlockBuilder, Vertex, Wall};
 use crate::osm::Osm;
 use crate::poly::{self, Shapes};
@@ -27,6 +29,7 @@ const SHELTER_M: f64 = 5.0;
 /// Room for the train and its wires under a roof.
 const ROOM_M: f64 = 6.6;
 const EDGE_M: f64 = 1.5;
+const BAND_OF_RED_M: f64 = 4.4;
 const POSTS_M: f64 = 13.0;
 const LAMPS_M: f64 = 6.0;
 
@@ -40,8 +43,9 @@ struct Roof {
     shape: Shapes,
     /// Of its underside.
     y: f64,
-    /// How tall its edge is.
+    /// How tall its edge is, and whether red sheets go round it.
     edge: f64,
+    red: bool,
     posts: Vec<Post>,
     lamps: Vec<[P2; 2]>,
 }
@@ -149,11 +153,11 @@ fn grid(shape: &Shapes, along: P2, step: [f64; 2]) -> Vec<P2> {
 }
 
 impl Stations {
-    /// `halls` are the buildings of the map that are a roof over the tracks.
+    /// `ask` tells which buildings of the map are a roof over the tracks.
     pub fn build(
         osm: &Osm,
         rails: &Tracks,
-        halls: &[i64],
+        ask: &Railways,
         region: Region,
         terrain: &Terrain,
         decks: &Decks,
@@ -164,7 +168,7 @@ impl Stations {
             !rails.on_track(p, half - 0.2) && !rails.land.on_carriageway(p, half + 0.3, false)
         };
         let mut covered = Shapes::new();
-        for area in osm.areas.iter().filter(|a| halls.contains(&a.id)) {
+        for area in osm.areas.iter().filter(|a| ask.halls.contains(&a.id)) {
             let shape = poly::simplify(&poly::from_rings(&area.rings), 0.2);
             let middle = shape
                 .iter()
@@ -184,7 +188,9 @@ impl Stations {
                 .iter()
                 .filter_map(|p| rails.top(*p, 9.0, terrain, decks))
                 .fold(floor, f64::max);
-            let tall = area.tags.metres("height").unwrap_or(9.0) - EDGE_M;
+            let red = ask.red.contains(&area.id);
+            let edge = if red { BAND_OF_RED_M } else { EDGE_M };
+            let tall = area.tags.metres("height").unwrap_or(9.0) - edge;
             let y = (floor + tall).max(tracks + ROOM_M);
             let posts = spots
                 .iter()
@@ -200,7 +206,8 @@ impl Stations {
             out.roofs.push(Roof {
                 shape,
                 y,
-                edge: EDGE_M,
+                edge,
+                red,
                 posts,
                 lamps: Vec::new(),
             });
@@ -237,6 +244,7 @@ impl Stations {
                 shape: poly::keep_larger_than(open, 60.0),
                 y: y + SHELTER_M,
                 edge: 0.35,
+                red: false,
                 posts,
                 lamps,
             });
@@ -352,6 +360,14 @@ impl Roof {
         }
         let concrete = paint(0, Trim::Concrete, 0, Kind::Industrial);
         let sheet = paint(90, Trim::Sheet, 0, Kind::Industrial);
+        let band = if self.red {
+            // As those of the footbridge beside it: `arena_looks.gdshaderinc`.
+            const RED_SHEET: u8 = 130;
+            let seed = Landmark::Footbridge as u8;
+            paint(seed, Trim::Ashlar, RED_SHEET, Kind::Landmark)
+        } else {
+            concrete
+        };
         let mine = poly::intersect(&self.shape, &poly::rect(cell));
         for shape in &mine {
             poly::triangulate(shape, |t| {
@@ -382,7 +398,7 @@ impl Roof {
                 normal: out,
                 u,
                 v0: [self.y; 2],
-                color: concrete,
+                color: band,
             };
             for t in wall.triangles() {
                 block.draw(Surface::Trim, t);

@@ -375,6 +375,7 @@ vec2 p_fan(vec2 p) {
 #include "res://world/luz_floor.gdshaderinc"
 #include "res://world/julio_floor.gdshaderinc"
 #include "res://world/bento_floor.gdshaderinc"
+#include "res://world/arena_floor.gdshaderinc"
 
 // The pavement somebody chose for a stretch. rgb = colour, a = shine; its joints and
 // the edges of its pieces go into `height`, m.
@@ -599,6 +600,8 @@ void fragment() {
 				look = julio_square(p, pixel, relief.height);
 			} else if (paved == 21) {
 				look = bento_square(p, pixel, relief.height);
+			} else if (paved == 22) {
+				look = arena_square(p, pixel, relief.height);
 			} else {
 				look = paving_of(paved - 8, p, p, 0.3, pixel, relief.height);
 			}

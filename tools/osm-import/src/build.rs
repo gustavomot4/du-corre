@@ -35,6 +35,7 @@ use crate::mesh::BlockBuilder;
 use crate::old_town;
 use crate::osm::{Area, Osm};
 use crate::paving::{CycleLanes, Paving};
+use crate::pitches::Pitches;
 use crate::platforms::Stations;
 use crate::power::Power;
 use crate::quercia::{self, Quercia};
@@ -94,6 +95,7 @@ struct Ask<'a> {
     rails: Option<&'a Railways>,
     canals: &'a [crate::canal::Ask],
     boards: bool,
+    pitches: bool,
 }
 
 pub struct World {
@@ -151,6 +153,8 @@ pub struct Notes {
     pub graves: usize,
     /// Walls painted along a pavement.
     pub paintings: usize,
+    /// Pitches and flights of steps.
+    pub pitches: [usize; 2],
     /// Who rents the shops, as a table, and streets of shops.toml that the map
     /// does not have.
     pub table: String,
@@ -216,6 +220,7 @@ fn make(options: Options, only_ground: bool) -> Result<Made> {
         rails: area.rails.as_ref(),
         canals: &area.canals,
         boards: area.boards,
+        pitches: area.pitches,
     };
     let mut made = assemble(osm, &surface, projection, &ask, only_ground, &mut clock)?;
     if let Made::World(world) = &mut made {
@@ -245,6 +250,7 @@ pub fn assemble_for_tests(
         rails: None,
         canals: &[],
         boards: false,
+        pitches: false,
     };
     let mut clock = Clock(Instant::now(), Vec::new());
     match assemble(osm, surface, projection, &ask, false, &mut clock)? {
@@ -545,8 +551,14 @@ fn assemble(
         samba.mark(&mut places);
     }
     let railway = tracks.lay(region, &terrain, &decks, &houses);
-    let halls = ask.rails.map_or(&[][..], |r| r.halls.as_slice());
-    let stations = Stations::build(osm, &tracks, halls, region, &terrain, &decks);
+    let bare = Railways::default();
+    let railways = ask.rails.unwrap_or(&bare);
+    let stations = Stations::build(osm, &tracks, railways, region, &terrain, &decks);
+    let pitches = if ask.pitches {
+        Pitches::find(osm, &net, &terrain)
+    } else {
+        Pitches::default()
+    };
     let graves = Graves::build(osm, region, &net, &houses, &terrain, &props);
     clock.lap("walks");
 
@@ -574,6 +586,7 @@ fn assemble(
             beds.emit(*id, &terrain, &mut full);
             art.emit(*id, &terrain, &mut full);
             graves.emit(*id, &mut full);
+            pitches.emit(*id, &terrain, &mut full);
             woods.emit(*id, &mut full);
             let station = station.as_ref().filter(|_| at == Some(*id));
             if let Some(station) = station {
@@ -768,6 +781,7 @@ fn assemble(
             stations: stations.count(),
             graves: graves.count(),
             paintings: art.count(),
+            pitches: pitches.count(),
             table: stock.tally.table(&shops),
             missing: markets.missing,
             stands,
@@ -1055,14 +1069,16 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
     );
     let _ = writeln!(
         s,
-        "railways: {:.1} km on the ground, {:.1} km on viaducts, {} portals, {} platforms, {} roofs; {} tombs; {} paintings on walls",
+        "railways: {:.1} km on the ground, {:.1} km on viaducts, {} portals, {} platforms, {} roofs; {} tombs; {} paintings on walls, {} pitches, {} flights of steps",
         km(n.tracks[0]),
         km(n.tracks[1]),
         n.gantries,
         n.stations[0],
         n.stations[1],
         n.graves,
-        n.paintings
+        n.paintings,
+        n.pitches[0],
+        n.pitches[1]
     );
     let _ = writeln!(
         s,

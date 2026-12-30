@@ -2,6 +2,7 @@
 
 mod adverts;
 mod area;
+mod arena;
 mod atlas;
 mod autodrome;
 mod avenue;
@@ -41,6 +42,7 @@ mod mesh;
 mod old_town;
 mod osm;
 mod paving;
+mod pitches;
 mod plan;
 mod plates;
 mod platforms;

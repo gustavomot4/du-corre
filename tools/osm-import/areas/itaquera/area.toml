@@ -1,7 +1,17 @@
 name = "Radial Leste, do Tatuapé a Itaquera"
-ready = false
+ready = true
+pitches = true
 mix = "leste"
 boards = true
+# The avenue passes below the front of the station of Itaquera and then below the
+# railway, and Avenida Águia de Haia below the avenue.
+tunnels = [155185743, 284355160, 155188360, 155190712, 155477614, 155477622]
+# The lights of the roundabout beside the stadium, each with a plan of its own.
+# The footbridge of the stadium is drawn in landmarks/arena.rs.
+gone = [
+    2880970643, 2880970642, 2943411162, 2880970901,
+    218660003, 947375153, 947375154,
+]
 rows = [
     [-16, 39, 41], [-16, 55, 59],
     [-15, 39, 41], [-15, 52, 61],
@@ -25,7 +35,7 @@ toward = [1.0, 0.0]
 
 [[spawn]]
 name = "Estádio de Itaquera"
-street = "Avenida Radial Leste"
+street = "Avenida Sport Club Corinthians Paulista"
 near = [18600.0, -2000.0]
 toward = [1.0, 0.0]
 
@@ -37,3 +47,103 @@ halls = [
     716832846, 715944290, 715946408, 755018339, 16807901, 16807769, 623993733,
     16807677, 1466497832, 979425620, 16807553, 155183439, 153945408,
 ]
+red = [16807553]
+
+# Artur Alvim and Itaquera: slabs the housing company built, and houses their owners
+# built around them.
+[[quarter]]
+mix = "quebrada"
+x = [16640.0, 20224.0]
+z = [-4096.0, -1024.0]
+
+# Workshops and the like where the Aricanduva arrives at the Tietê.
+[[quarter]]
+mix = "oficinas"
+x = [9984.0, 10500.0]
+z = [-4096.0, -3300.0]
+
+# Down to the tunnels.
+[[sunk]]
+way = 949502152
+nodes = [0, 4]
+
+[[sunk]]
+way = 155185743
+metres = [0.0, 12.0]
+
+[[sunk]]
+way = 284355161
+nodes = [0, 5]
+
+[[sunk]]
+way = 155185742
+nodes = [0, 4]
+
+[[sunk]]
+way = 284355162
+nodes = [0, 7]
+
+[[sunk]]
+way = 948222739
+nodes = [0, 2]
+
+[[sunk]]
+way = 155477614
+metres = [0.0, 30.0]
+
+[[sunk]]
+way = 155477585
+nodes = [0, 5]
+
+[[sunk]]
+way = 15574027
+nodes = [2, 7]
+
+[[sunk]]
+way = 948222738
+nodes = [0, 1]
+
+[[sunk]]
+way = 155477622
+metres = [-30.0, 9999.0]
+
+# On this side of the railway the bank is cut open, and Rua Nicolino Mastrocola passes
+# over the cut.
+[[sunk]]
+way = 813474641
+nodes = [0, 1]
+
+[[sunk]]
+way = 1012413087
+nodes = [0, 1]
+
+[[sunk]]
+way = 155188360
+metres = [-60.0, 9999.0]
+
+[[sunk]]
+way = 155190712
+metres = [0.0, 60.0]
+
+[[sunk]]
+way = 155190713
+nodes = [4, 8]
+
+[[sunk]]
+way = 947386275
+nodes = [0, 3]
+
+[[raised]]
+way = 155492896
+metres = [350.0, 404.0]
+
+# The way back to the avenue lies right over the other mouth.
+[[raised]]
+way = 155188359
+metres = [0.0, 30.0]
+
+# On the square of the stadium: a low pavilion, by its north-east corner.
+[[building]]
+id = 1554795634
+type = "shed"
+variant = 2

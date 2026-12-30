@@ -37,7 +37,8 @@ struct Told {
     /// Rows of blocks: z, and the first and the last x. A row with a hole in it
     /// comes twice.
     rows: Vec<[i32; 3]>,
-    /// OpenStreetMap ways that would end in mid air or lead nowhere.
+    /// OpenStreetMap ways that would end in mid air or lead nowhere, and points that
+    /// lose what the map says of them.
     #[serde(default)]
     gone: Vec<i64>,
     /// Streets that climb to a bridge before the map says so.
@@ -84,6 +85,9 @@ struct Told {
     /// The green boards alone, where `works` is not asked for.
     #[serde(default)]
     boards: bool,
+    /// The football pitches and the flights of steps are built.
+    #[serde(default)]
+    pitches: bool,
     #[serde(default, rename = "spawn")]
     spawns: Vec<Wish>,
     /// Which ordinary buildings it has, one of `areas/mixes.toml`, and where it
@@ -111,6 +115,9 @@ pub struct Railways {
     /// Buildings of OpenStreetMap that are a roof over the tracks.
     #[serde(default)]
     pub halls: Vec<i64>,
+    /// Those of them with a broad band of red sheets round the roof.
+    #[serde(default)]
+    pub red: Vec<i64>,
 }
 
 pub struct Area {
@@ -125,6 +132,7 @@ pub struct Area {
     pub rails: Option<Railways>,
     pub canals: Vec<canal::Ask>,
     pub boards: bool,
+    pub pitches: bool,
     /// Where its extract is, if it has one in the repository.
     map: Option<PathBuf>,
 }
@@ -143,6 +151,7 @@ impl Area {
             rails: None,
             canals: Vec::new(),
             boards: false,
+            pitches: false,
             map: None,
         })
     }
@@ -201,6 +210,7 @@ impl Area {
             rails: told.rails,
             canals: told.canals,
             boards: told.boards || told.works,
+            pitches: told.pitches,
             map: Some(folder.join(id).join(MAP)),
         })
     }

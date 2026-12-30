@@ -7,6 +7,7 @@
 
 mod abbey;
 mod altino;
+mod arena;
 mod bandeiras;
 mod belem;
 mod bento;
@@ -227,7 +228,7 @@ pub enum Landmark {
     Belem = 165,
     /// The tallest of the city, in Tatuapé.
     Platina = 166,
-    /// The two on the sides of its station.
+    /// The two on the sides of its station, and the one beside the station of Itaquera.
     TatuapeMall = 167,
     /// Again who stands beside them, round Praça Antônio Prado.
     BankOfSaoPaulo = 176,
@@ -237,11 +238,14 @@ pub enum Landmark {
     /// Round Estação da Luz: the old row of Rua Mauá and the offices of the railway.
     MauaRow = 180,
     RailOffices = 181,
-    /// Of Vila Madalena and Pinheiros, from 190 to 209.
+    /// Of Vila Madalena and Pinheiros, from 190 to 199.
     Calvario = 190,
     Medicina = 191,
     /// Not a building: the masts of the television, in `sumare.rs`.
     Masts = 192,
+    /// The stadium of Itaquera, in `arena.rs`.
+    Stadium = 200,
+    Footbridge = 201,
 }
 
 const PLACES: &[(i64, Landmark)] = &[
@@ -350,12 +354,16 @@ const PLACES: &[(i64, Landmark)] = &[
     (466_031_561, Landmark::Javari),
     (50_226_583, Landmark::Belem),
     (765_992_032, Landmark::Platina),
+    (-4_585_475, Landmark::Stadium),
+    (155_185_740, Landmark::TatuapeMall),
     (17_925_935, Landmark::TatuapeMall),
     (124_518_853, Landmark::TatuapeMall),
 ];
 
 /// Outlines drawn twice, and pieces of what is modelled here.
 const REPEATED: &[i64] = &[
+    // The roof of the footbridge of Itaquera.
+    1_467_300_741,
     // The whole of the Edifício Itália, and its restaurant.
     421_215_442,
     457_506_927,
@@ -528,6 +536,7 @@ impl Landmark {
             Self::Japanese => Some(7.4),
             Self::Navigator => Some(9.2),
             Self::Annex => Some(70.0),
+            Self::Stadium => Some(30.0),
             Self::GateOfGlass => Some(offices::GAP_TOP),
             Self::Crystal => Some(offices::CRYSTAL_TOP),
             Self::SteelTower => Some(offices::STEEL_TOP),
@@ -621,6 +630,8 @@ impl Landmark {
                 | Self::Crespi
                 | Self::Javari
                 | Self::Belem
+                | Self::Stadium
+                | Self::Footbridge
                 | Self::Platina
                 | Self::TatuapeMall
                 | Self::ZeroMark
@@ -686,6 +697,7 @@ impl Landmark {
             Self::Medicina => Some([0.409, -0.912]),
             Self::Imigrantes => Some([-0.519, -0.855]),
             Self::Crespi => Some([-0.119, 0.993]),
+            Self::Stadium => Some([0.0, 1.0]),
             Self::Javari => Some([-0.096, 0.995]),
             Self::Belem => Some([-0.388, -0.922]),
             Self::Platina => Some([0.22, 0.976]),
@@ -1695,6 +1707,8 @@ pub fn dress(
         Landmark::Crespi => m.crespi(),
         Landmark::Javari => m.javari(terrain),
         Landmark::Belem => m.belem(terrain),
+        Landmark::Stadium => m.stadium(terrain),
+        Landmark::Footbridge => m.red_footbridge(terrain),
         Landmark::Platina => m.platina(),
         Landmark::TatuapeMall => m.tatuape_mall(body),
         Landmark::PalaceteSaoPaulo => m.palacete_tower(body),

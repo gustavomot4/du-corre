@@ -11,7 +11,7 @@ use crate::landmarks::Landmark;
 use crate::poly;
 use crate::se_square;
 use crate::terrain::Terrain;
-use crate::{bento, julio, luz, market};
+use crate::{arena, bento, julio, luz, market};
 
 /// A garden with a street above it on one side: Praça Ramos de Azevedo. From the
 /// lower end of the wall to the upper one, as seen from the street with the
@@ -61,6 +61,7 @@ fn smooth(t: f64) -> f64 {
 pub fn sink(terrain: &mut Terrain) {
     luz::sink(terrain);
     bento::sink(terrain);
+    arena::sink(terrain);
     let ring = ramos();
     let rings = [ring.clone()];
     let bounds = crate::geo::Rect::around(&ring).grown(2.0);
@@ -97,6 +98,7 @@ pub fn taken(p: P2) -> bool {
         || college::taken(p)
         || luz::taken(p)
         || bento::taken(p)
+        || arena::taken(p)
 }
 
 /// Lawns people walk up to: no rail round them.
@@ -189,6 +191,7 @@ pub fn is_open_ground(p: P2) -> bool {
         || inside(p, &[julio::yard()])
         || market::holds(p)
         || bento::holds(p)
+        || arena::is_open(p)
 }
 
 pub fn squares() -> Vec<Vec<P2>> {
@@ -204,6 +207,7 @@ pub fn squares() -> Vec<Vec<P2>> {
     all.extend(julio::outlines());
     all.push(market::yard());
     all.push(bento::outline());
+    all.extend(arena::outlines());
     all
 }
 
@@ -243,6 +247,12 @@ pub fn monuments(region: Region, terrain: &Terrain) -> Vec<Body> {
             college::on_map(college::COLUMN),
             2.9,
             8.0,
+        ),
+        (
+            Landmark::Footbridge,
+            add(arena::BRIDGE, mul(arena::OVER, arena::BRIDGE_M + 1.0)),
+            0.5,
+            0.5,
         ),
     ] {
         if region.holds(at, 0.0) {
@@ -449,6 +459,7 @@ pub fn planted() -> Vec<Planted> {
     out.extend(julio::planted());
     out.extend(market::planted());
     out.extend(bento::planted());
+    out.extend(arena::planted());
     out
 }
 
@@ -465,6 +476,8 @@ pub fn pavement(p: P2) -> Option<u8> {
     const BANDS: u8 = 8 + 12;
     /// Small red tiles and grey slabs, by `bento_floor.gdshaderinc`.
     const BENTO: u8 = 8 + 13;
+    /// Slabs round a stadium and its car parks, by `arena_floor.gdshaderinc`.
+    const STADIUM: u8 = 8 + 14;
     /// Portuguese mosaic in dark waves.
     const WAVES: u8 = 8 + 5;
     /// The square of the cathedral, by `se_floor.gdshaderinc`.
@@ -484,6 +497,9 @@ pub fn pavement(p: P2) -> Option<u8> {
     }
     if bento::holds(p) {
         return Some(BENTO);
+    }
+    if arena::holds(p) {
+        return Some(STADIUM);
     }
     if inside(p, &[julio::yard()]) || market::holds(p) {
         return Some(CONCRETE);
@@ -531,7 +547,8 @@ mod tests {
                 || luz::holds(thing.at)
                 || julio::holds(thing.at)
                 || market::holds(thing.at)
-                || bento::holds(thing.at);
+                || bento::holds(thing.at)
+                || arena::is_open(thing.at);
             assert!(square || !taken(thing.at), "{:?}", thing.at);
         }
     }

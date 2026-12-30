@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use crate::dem::Raster;
 use crate::field::Field;
 use crate::geo::{Buckets, P2, Rect, add, dist, dot, inside, lerp, mul, project, sub, unit};
-use crate::osm::{Area, Osm, Way};
+use crate::osm::{Area, Osm, Tags, Way};
 use crate::ramps;
 use crate::streets;
 
@@ -690,6 +690,10 @@ fn dig(osm: &mut Osm, plan: &Plan) {
 
 pub fn apply(osm: &mut Osm, plan: &Plan, map: &Rect, own: Option<&HashSet<i64>>) -> Shrunk {
     osm.areas.retain(|area| !plan.gone.contains(&area.id));
+    // A point stays, since streets go through it; what stood on it does not.
+    for node in osm.nodes.iter_mut().filter(|n| plan.gone.contains(&n.id)) {
+        node.tags = Tags::default();
+    }
     let up: &[_] = &[("bridge", "yes"), ("layer", "1")];
     let down: &[_] = &[
         ("bridge", "yes"),

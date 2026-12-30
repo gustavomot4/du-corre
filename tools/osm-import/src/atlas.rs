@@ -12,7 +12,7 @@ use crate::osm::{Area, Osm};
 use crate::poly::{self, Shapes};
 
 /// Written over the streets, so they stand where there is room for them.
-const DISTRICTS: [(&str, P2); 39] = [
+const DISTRICTS: [(&str, P2); 47] = [
     ("Paulista", [300.0, 330.0]),
     ("Baixo Augusta", [330.0, -640.0]),
     ("Consolação", [560.0, -1210.0]),
@@ -35,6 +35,15 @@ const DISTRICTS: [(&str, P2); 39] = [
     ("Mooca", [4900.0, -900.0]),
     ("Belém", [6500.0, -1850.0]),
     ("Tatuapé", [8330.0, -1980.0]),
+    // From there to Itaquera.
+    ("Vila Carrão", [9900.0, -2250.0]),
+    ("Penha", [11450.0, -3600.0]),
+    ("Vila Matilde", [12950.0, -2900.0]),
+    ("Guilhermina", [14250.0, -3250.0]),
+    ("Patriarca", [15500.0, -3150.0]),
+    ("Artur Alvim", [17150.0, -2700.0]),
+    ("Cohab I", [17650.0, -1950.0]),
+    ("Itaquera", [19650.0, -1950.0]),
     // Marginal Pinheiros to Interlagos.
     ("Granja Julieta", [-5750.0, 8250.0]),
     ("Panamby", [-6900.0, 7950.0]),
@@ -60,7 +69,7 @@ const DISTRICTS: [(&str, P2); 39] = [
 /// Outlines of the survey by their number, negative for a relation, with the
 /// name people use. Whatever belongs to a company has the name it goes by in the
 /// game (docs/mapa.md).
-const NAMED: [(i64, PlaceKind, &str); 54] = [
+const NAMED: [(i64, PlaceKind, &str); 63] = [
     (1_370_081_491, PlaceKind::Landmark, "Museu do Vão"),
     (1_218_038_200, PlaceKind::Landmark, "Conjunto Nacional"),
     (407_403_382, PlaceKind::Landmark, "Pirâmide da Indústria"),
@@ -110,6 +119,19 @@ const NAMED: [(i64, PlaceKind, &str); 54] = [
     (198_295_047, PlaceKind::Landmark, "Cotonifício Crespi"),
     (50_226_583, PlaceKind::Landmark, "São José do Belém"),
     (1_392_878_292, PlaceKind::Landmark, "Fábrica do Belenzinho"),
+    (-4_585_475, PlaceKind::Landmark, "Estádio de Itaquera"),
+    (30_033_852, PlaceKind::Metro, "Carrão"),
+    (16_808_324, PlaceKind::Metro, "Penha"),
+    (715_933_597, PlaceKind::Metro, "Vila Matilde"),
+    (16_807_677, PlaceKind::Metro, "Artur Alvim"),
+    (16_807_553, PlaceKind::Metro, "Corinthians-Itaquera"),
+    (
+        16_806_792,
+        PlaceKind::Park,
+        "Centro Esportivo Eduardo Gomes",
+    ),
+    (682_645_827, PlaceKind::Park, "Praça Haroldo Daltro"),
+    (1_377_490_534, PlaceKind::Park, "Parque do Rincão"),
     (409_875_802, PlaceKind::Metro, "Pedro II"),
     (230_397_723, PlaceKind::Metro, "Brás"),
     (466_026_357, PlaceKind::Metro, "Bresser-Mooca"),
