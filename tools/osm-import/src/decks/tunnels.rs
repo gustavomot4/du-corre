@@ -17,6 +17,10 @@ const DEPTH_M: f64 = 6.4;
 const LEDGE_M: f64 = 0.25;
 /// Thickness of the beam over a portal, m.
 const BEAM_M: f64 = 0.6;
+/// This much of a tube is drawn in the blocks far away, m.
+const GLIMPSE_M: f64 = 30.0;
+/// Two decks that touch are this near to each other, m.
+const SHARED_M: f64 = 0.1;
 
 /// The part of a tunnel with a roof.
 #[derive(Debug)]
@@ -26,6 +30,40 @@ pub struct Tube {
     /// Where one drives in or out: the middle of the road, the way in and half
     /// of the opening.
     portals: Vec<(P2, P2, f64)>,
+    /// What one can see of it from afar, through the portals.
+    glimpse: Shapes,
+    walls: Outline,
+    kerbs: Outline,
+}
+
+/// The outline of something that several decks share, as where one tube leaves
+/// another. Each deck draws a part of it.
+#[derive(Debug, Default)]
+struct Outline {
+    all: Shapes,
+    own: Vec<Vec<Vec<P2>>>,
+    /// Of the decks that come first and take what is on both.
+    before: Vec<Vec<Vec<P2>>>,
+}
+
+impl Outline {
+    fn of(parts: &[Shapes], k: usize) -> Self {
+        let near = |shapes: &Shapes| poly::offset(shapes, SHARED_M);
+        let rings = |shapes: &Shapes| near(shapes).iter().map(poly::to_rings).collect();
+        Self {
+            all: match parts {
+                [alone] => alone.clone(),
+                _ => poly::close(&poly::union(&parts.concat()), SHARED_M),
+            },
+            own: rings(&parts[k]),
+            before: parts[..k].iter().flat_map(rings).collect(),
+        }
+    }
+
+    fn is_mine(&self, p: P2) -> bool {
+        let on = |list: &[Vec<Vec<P2>>]| list.iter().any(|r| crate::geo::inside(p, r));
+        on(&self.own) && !on(&self.before)
+    }
 }
 
 impl Tube {
@@ -72,7 +110,9 @@ pub fn systems(net: &Network, map: &Rect) -> Vec<Vec<usize>> {
 
 /// Heights along each edge: from the ground down, below everything in the tube.
 pub fn profile(net: &Network, terrain: &Terrain, edges: &[usize]) -> BTreeMap<usize, Vec<f64>> {
-    let unknowns = Unknowns::new(net, terrain, edges, -DEPTH_M);
+    let mut unknowns = Unknowns::new(net, terrain, edges, -DEPTH_M);
+    let level = abreast(net, &courses(net, edges), &unknowns.index);
+    unknowns.fixed.extend(level);
     let mut limits: BTreeMap<usize, f64> = BTreeMap::new();
     for (i, list) in &unknowns.index {
         let e = &net.edges[*i];
@@ -118,9 +158,35 @@ pub fn profile(net: &Network, terrain: &Terrain, edges: &[usize]) -> BTreeMap<us
         .collect()
 }
 
+/// Puts the roofs on the decks of one system. Where one leaves another they have
+/// one road and one wall around both.
+pub fn cover(net: &Network, decks: &mut [Deck]) {
+    let all: Shapes = decks.iter().flat_map(|d| d.road.clone()).collect();
+    let all = poly::close(&poly::union(&all), SHARED_M);
+    for deck in decks.iter_mut() {
+        // The bends of a road closed that much are not worth a triangle.
+        let more = poly::intersect(&deck.walk, &all);
+        let more = poly::keep_larger_than(more, 0.5);
+        if !more.is_empty() {
+            deck.road = poly::simplify(&poly::join(&deck.road, &more), 0.02);
+            deck.walk = poly::subtract(&deck.walk, &deck.road);
+        }
+        deck.cover(net);
+    }
+    let roads: Vec<Shapes> = decks.iter().map(|d| d.road.clone()).collect();
+    let roofed = |d: &Deck| d.tube.as_ref().map(|t| t.shape.clone()).unwrap_or_default();
+    let roofed: Vec<Shapes> = decks.iter().map(roofed).collect();
+    for (k, deck) in decks.iter_mut().enumerate() {
+        if let Some(tube) = &mut deck.tube {
+            tube.walls = Outline::of(&roofed, k);
+            tube.kerbs = Outline::of(&roads, k);
+        }
+    }
+}
+
 impl Deck {
     /// Puts the roof on, where the edges say so.
-    pub(super) fn cover(&mut self, net: &Network) {
+    fn cover(&mut self, net: &Network) {
         let mut open = Shapes::new();
         let mut portals = Vec::new();
         for i in &self.edges {
@@ -140,10 +206,26 @@ impl Deck {
         }
         let whole = poly::join(&self.road, &self.walk);
         let shape = poly::subtract(&whole, &poly::close(&poly::union(&open), 2.0));
+        let mouths: Shapes = portals
+            .iter()
+            .map(|(p, ..)| {
+                let [x, z] = *p;
+                let r = GLIMPSE_M;
+                poly::piece(&[
+                    [x - r, z - r],
+                    [x + r, z - r],
+                    [x + r, z + r],
+                    [x - r, z + r],
+                ])
+            })
+            .collect();
         let tube = Tube {
+            glimpse: poly::intersect(&shape, &poly::union(&mouths)),
             rings: shape.iter().map(poly::to_rings).collect(),
             shape,
             portals,
+            walls: Outline::default(),
+            kerbs: Outline::default(),
         };
         self.tube = Some(tube);
         // For everybody else there is only the part they can see from above.
@@ -194,7 +276,8 @@ impl Deck {
             (Surface::Asphalt, &road, 0.0),
             (Surface::Sidewalk, &walk, KERB_M),
         ] {
-            let roofed = poly::intersect(shapes, &tube.shape);
+            let seen = if detail { &tube.shape } else { &tube.glimpse };
+            let roofed = poly::intersect(shapes, seen);
             let open = poly::subtract(shapes, &tube.shape);
             for (shapes, inside) in [(&open, false), (&roofed, true)] {
                 drape(shapes, cell, step, |t| {
@@ -229,8 +312,10 @@ impl Deck {
             }
         }
         if detail {
+            let road = poly::intersect(&tube.kerbs.all, &clip);
             kerbs(&road, cell, &self.surface, true, |wall| {
-                if !self.on_seam(lerp(wall.a, wall.b, 0.5)) {
+                let middle = lerp(wall.a, wall.b, 0.5);
+                if tube.kerbs.is_mine(middle) && !self.on_landing(middle) {
                     for t in along_street(wall, paving, true).triangles() {
                         block.both(Surface::Kerb, Surface::Sidewalk, t);
                     }
@@ -238,9 +323,15 @@ impl Deck {
             });
         }
         let whole = poly::join(&road, &walk);
-        let roofed = poly::intersect(&whole, &tube.shape);
+        let roofed = coarse(poly::intersect(&tube.walls.all, &clip));
+        let roofed = if detail {
+            roofed
+        } else {
+            poly::intersect(&roofed, &tube.glimpse)
+        };
         kerbs(&roofed, cell, &self.surface, detail, |edge| {
-            if tube.at_a_portal(lerp(edge.a, edge.b, 0.5)) {
+            let middle = lerp(edge.a, edge.b, 0.5);
+            if tube.at_a_portal(middle) || !tube.walls.is_mine(middle) {
                 return;
             }
             let wall = Wall {
@@ -337,6 +428,28 @@ impl Deck {
 mod tests {
     use super::*;
     use crate::tests::sketch;
+
+    #[test]
+    fn no_wall_stands_where_a_tube_leaves_another() {
+        let street = "highway=trunk lanes=2 oneway=yes";
+        let tube = "highway=trunk lanes=2 oneway=yes bridge=yes sunk=tube";
+        let open = "highway=trunk lanes=2 oneway=yes bridge=yes sunk=open";
+        let link = "highway=trunk_link lanes=2 oneway=yes bridge=yes sunk=tube";
+        let net = sketch(&[
+            (street, &[[-420.0, 0.0], [-340.0, 0.0]]),
+            (open, &[[-340.0, 0.0], [-160.0, 0.0]]),
+            (tube, &[[-160.0, 0.0], [0.0, 0.0]]),
+            (tube, &[[0.0, 0.0], [160.0, 0.0]]),
+            (link, &[[0.0, 0.0], [60.0, 12.0], [160.0, 60.0]]),
+        ]);
+        let map = Rect::around(&[[-420.0, -90.0], [420.0, 90.0]]);
+        let decks = Decks::build(&net, &Terrain::sample(&map, |_| 0.0));
+        assert_eq!(decks.list.len(), 2);
+        // Both are open to each other, and at one height there.
+        assert!(decks.list.iter().all(|d| !d.forks.is_empty()));
+        let step = decks.top(0, [20.0, 3.0]) - decks.top(1, [20.0, 3.0]);
+        assert!(step.abs() < 0.1, "{step}");
+    }
 
     /// Down, below a street that stays where it is, and up again.
     fn tunnel() -> (Network, Terrain) {

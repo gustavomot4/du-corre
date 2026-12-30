@@ -954,7 +954,8 @@ impl Network {
                 let touching = [o.start, o.end]
                     .iter()
                     .any(|n| [e.start, e.end].contains(n));
-                if o.layer >= e.layer || touching {
+                // A tube is so far down that nobody has to make way for it.
+                if o.layer >= e.layer || touching || o.sunk == Some(Sunk::Tube) {
                     continue;
                 }
                 for (m, v) in o.points.windows(2).enumerate() {

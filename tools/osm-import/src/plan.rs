@@ -111,5 +111,6 @@ pub const CITY: Plan = Plan {
     sunk: &[],
     tunnels: &[],
     paved: &[],
+    room: false,
     greens: None,
 };

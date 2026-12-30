@@ -207,8 +207,8 @@ fn middle(t: [P2; 3]) -> P2 {
 fn pavement_of(e: &Edge) -> Pavement {
     if avenue::is_avenue(e) {
         Pavement::Avenue
-    } else if e.class == StreetClass::Trunk {
-        // Along an expressway nobody lays a mosaic.
+    } else if e.class == StreetClass::Trunk || e.sunk.is_some() {
+        // Along an expressway or a tunnel nobody lays a mosaic.
         Pavement::Island
     } else if e.class <= StreetClass::Tertiary {
         Pavement::Shops

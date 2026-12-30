@@ -41,6 +41,7 @@ mod power;
 mod preview;
 mod props;
 mod rails;
+mod ramps;
 mod river;
 mod sculpt;
 mod se_square;

@@ -519,6 +519,7 @@ mod tests {
             sunk: &[],
             tunnels: &[],
             paved: &[],
+            room: false,
             greens: None,
         };
         let region = Region::new(-1, 0, -1, 0);

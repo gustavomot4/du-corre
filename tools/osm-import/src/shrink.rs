@@ -11,6 +11,7 @@ use crate::dem::Raster;
 use crate::field::Field;
 use crate::geo::{Buckets, P2, Rect, add, dist, dot, inside, lerp, mul, project, sub, unit};
 use crate::osm::{Area, Osm, Way};
+use crate::ramps;
 use crate::streets;
 
 /// Part of the real city that stays whole, and where it goes, m.
@@ -39,18 +40,24 @@ pub struct Plan {
     pub tunnels: &'static [i64],
     /// Footways that go round a square and are its floor too.
     pub paved: &'static [i64],
+    /// Pushes the ramps of the tunnels and the streets above them apart.
+    pub room: bool,
     /// How the lawns and the parks of a city that did not shrink are.
     pub greens: Option<Greens>,
 }
 
 /// The ramp of a bridge or of a tunnel where the map calls it a street: it needs
 /// the length to get there.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Stretch {
     pub way: i64,
     /// From one node to the other, counted along the way from 0.
+    #[serde(default)]
     pub nodes: [usize; 2],
+    /// Instead of nodes, metres from the start of the way, or from its end where
+    /// negative: a tunnel that is open for longer than the real one.
+    pub metres: Option<[f64; 2]>,
     /// If not as many as the street has.
     pub lanes: Option<u8>,
 }
@@ -570,10 +577,11 @@ const TUBES_M: f64 = 10.6;
 
 /// Makes streets of the tunnels, and moves those that the map draws on top of
 /// each other apart.
-fn dig(osm: &mut Osm, tunnels: &[i64]) {
+fn dig(osm: &mut Osm, plan: &Plan) {
     let mut lines: Vec<Vec<P2>> = Vec::new();
-    for id in tunnels {
-        let Some(way) = osm.ways.iter_mut().find(|way| way.id == *id) else {
+    for id in plan.tunnels {
+        let whole = |way: &&mut Way| way.id == *id && !way.tags.has("sunk");
+        let Some(way) = osm.ways.iter_mut().find(whole) else {
             continue;
         };
         for (key, value) in [
@@ -583,6 +591,9 @@ fn dig(osm: &mut Osm, tunnels: &[i64]) {
             ("sunk", "tube"),
         ] {
             way.tags.set(key, value);
+        }
+        if plan.room {
+            continue;
         }
         let ids = way.nodes.clone();
         for id in &ids[1..ids.len() - 1] {
@@ -609,20 +620,33 @@ fn dig(osm: &mut Osm, tunnels: &[i64]) {
                 .collect(),
         );
     }
+    if plan.room {
+        ramps::make_room(osm);
+    }
 }
 
 pub fn apply(osm: &mut Osm, plan: &Plan, map: &Rect, own: Option<&HashSet<i64>>) -> Shrunk {
     osm.areas.retain(|area| !plan.gone.contains(&area.id));
     let up: &[_] = &[("bridge", "yes"), ("layer", "1")];
-    let down: &[_] = &[("bridge", "yes"), ("sunk", "open")];
+    let down: &[_] = &[
+        ("bridge", "yes"),
+        ("sunk", "open"),
+        ("tunnel", "no"),
+        ("layer", "0"),
+    ];
     let raised = plan.raised.iter().map(|s| (s, up));
     for (stretch, tags) in raised.chain(plan.sunk.iter().map(|s| (s, down))) {
-        if let Some(at) = osm.ways.iter().position(|way| way.id == stretch.way) {
+        let whole = |way: &Way| way.id == stretch.way && !way.tags.has("sunk");
+        if let Some(at) = osm.ways.iter().position(whole) {
+            let mut stretch = *stretch;
+            if let Some(metres) = stretch.metres {
+                stretch.nodes = ramps::mark(osm, at, metres);
+            }
             let pieces = stretch.cut(&osm.ways[at], tags);
             osm.ways.splice(at..=at, pieces);
         }
     }
-    dig(osm, plan.tunnels);
+    dig(osm, plan);
     for area in osm.areas.iter_mut().filter(|a| plan.paved.contains(&a.id)) {
         area.tags.set("area", "yes");
     }
@@ -863,6 +887,7 @@ mod tests {
         sunk: &[],
         tunnels: &[],
         paved: &[],
+        room: false,
         greens: None,
     };
     const MAP: Rect = Rect {
@@ -992,6 +1017,7 @@ mod tests {
             sunk: &[],
             tunnels: &[],
             paved: &[],
+            room: false,
             greens: None,
         };
         let mut osm = city();

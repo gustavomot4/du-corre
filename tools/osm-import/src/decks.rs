@@ -63,7 +63,7 @@ pub struct Deck {
 }
 
 fn side_strip(e: &Edge) -> f64 {
-    if e.class == StreetClass::Trunk || e.link {
+    if e.class == StreetClass::Trunk || e.link || e.sunk.is_some() {
         0.9
     } else {
         1.8
@@ -531,14 +531,17 @@ impl Decks {
         };
         for edges in tunnels::systems(net, &terrain.bounds()) {
             let profile = tunnels::profile(net, terrain, &edges);
+            let first = out.list.len();
             for own in courses(net, &edges) {
                 for i in &own {
                     out.of_edge.insert(*i, out.list.len());
                 }
-                let mut deck = Deck::new(net, terrain, own, &profile, &[]);
-                deck.cover(net);
-                out.list.push(deck);
+                out.hang(
+                    Deck::new(net, terrain, own, &profile, &out.list[first..]),
+                    first,
+                );
             }
+            tunnels::cover(net, &mut out.list[first..]);
         }
         for edges in components(net, &terrain.bounds()) {
             let courses = courses(net, &edges);
@@ -548,14 +551,21 @@ impl Decks {
                 for i in &own {
                     out.of_edge.insert(*i, out.list.len());
                 }
-                let mut deck = Deck::new(net, terrain, own, &profile, &out.list[first..]);
-                for older in &mut out.list[first..] {
-                    older.open_to(&mut deck);
-                }
-                out.list.push(deck);
+                out.hang(
+                    Deck::new(net, terrain, own, &profile, &out.list[first..]),
+                    first,
+                );
             }
         }
         out
+    }
+
+    /// A deck that branches off those from `first` on, if it touches them.
+    fn hang(&mut self, mut deck: Deck, first: usize) {
+        for older in &mut self.list[first..] {
+            older.open_to(&mut deck);
+        }
+        self.list.push(deck);
     }
 
     /// Height of a street at a distance along it, on the ground or on a deck.
@@ -1146,7 +1156,12 @@ impl Deck {
                             .any(|k| crate::geo::project(p, r[k], r[(k + 1) % r.len()]).1 < 0.12)
                     })
             }
-        }) || self.seams.iter().any(|rings| {
+        }) || self.on_landing(p)
+    }
+
+    /// Where the deck meets the ground.
+    fn on_landing(&self, p: P2) -> bool {
+        self.seams.iter().any(|rings| {
             crate::geo::inside(p, rings)
                 || rings.iter().any(|r| {
                     (0..r.len())

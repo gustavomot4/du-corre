@@ -72,6 +72,9 @@ fn parse_metres(text: &str) -> Option<f64> {
     Some(value * unit).filter(|v| v.is_finite())
 }
 
+/// Beyond the numbers that OpenStreetMap has given so far.
+const NEW_NODES: i64 = 900_000_000_000_000;
+
 #[derive(Debug, Clone)]
 pub struct Node {
     pub id: i64,
@@ -110,6 +113,18 @@ impl Osm {
             let at = &mut self.nodes[*i].at;
             *at = [at[0] + by[0], at[1] + by[1]];
         }
+    }
+
+    /// A new node, which no map has.
+    pub fn put(&mut self, at: P2) -> i64 {
+        let id = NEW_NODES + i64::try_from(self.nodes.len()).unwrap_or_default();
+        self.by_id.insert(id, self.nodes.len());
+        self.nodes.push(Node {
+            id,
+            at,
+            tags: Tags::default(),
+        });
+        id
     }
 
     pub fn node(&self, id: i64) -> Option<&Node> {

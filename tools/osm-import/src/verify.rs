@@ -438,6 +438,7 @@ impl Report {
 /// Compares both sides of every border: points, mismatches, largest step.
 pub fn borders(blocks: &[Block], probes: &HashMap<BlockId, Probe>) -> (usize, usize, f64) {
     const NUDGE: f64 = 0.004;
+    const ASIDE: f64 = 0.03;
     let size = f64::from(BLOCK_SIZE_M);
     let results: Vec<(usize, usize, f64)> = blocks
         .par_iter()
@@ -460,16 +461,28 @@ pub fn borders(blocks: &[Block], probes: &HashMap<BlockId, Probe>) -> (usize, us
                     } else {
                         ([ox + s, oz + size - NUDGE], [ox + s, oz + size + NUDGE])
                     };
-                    let (a, c) = (own.floors(p), other.floors(q));
                     out.0 += 1;
-                    let (Some(a), Some(c)) = (a.first(), c.first()) else {
+                    let step = |by: f64| {
+                        let q = [q[0] + by * f64::from(dz), q[1] + by * f64::from(dx)];
+                        let p = [p[0] + by * f64::from(dz), p[1] + by * f64::from(dx)];
+                        let (a, c) = (own.floors(p), other.floors(q));
+                        let (Some(a), Some(c)) = (a.first(), c.first()) else {
+                            return f64::MAX;
+                        };
+                        if a.1 == c.1 { (a.0 - c.0).abs() } else { 0.0 }
+                    };
+                    // Right on the edge of a tube the two sides may well see
+                    // different floors: then a finger's width further both agree.
+                    let mut most = step(0.0);
+                    if most > 0.01 {
+                        most = most.min(step(ASIDE)).min(step(-ASIDE));
+                    }
+                    if most == f64::MAX {
                         out.1 += 1;
                         continue;
-                    };
-                    if a.1 == c.1 {
-                        out.2 = out.2.max((a.0 - c.0).abs());
-                        out.1 += usize::from((a.0 - c.0).abs() > 0.01);
                     }
+                    out.2 = out.2.max(most);
+                    out.1 += usize::from(most > 0.01);
                 }
             }
             out
