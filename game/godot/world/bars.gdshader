@@ -96,7 +96,8 @@ void fragment() {
 	const vec3 PAINTS[5] = {vec3(0.022, 0.022, 0.024), vec3(0.030, 0.060, 0.045), vec3(0.33, 0.33, 0.32), vec3(0.070, 0.048, 0.034), vec3(0.16, 0.165, 0.17)};
 	// The fence of the church of São Luís is black.
 	bool church = seed == 11 && int(data.a * 255.0 + 0.5) == LANDMARK;
-	tone = tone.r >= 0.0 ? tone : church ? PAINTS[0] : (style == 2 ? (seed == 7 ? vec3(0.055, 0.062, 0.058) : vec3(0.19, 0.195, 0.20)) : PAINTS[pick(seed, 5)]);
+	bool palace = seed == 160 && int(data.a * 255.0 + 0.5) == LANDMARK;
+	tone = tone.r >= 0.0 ? tone : palace ? (style == 1 ? vec3(0.215, 0.030, 0.022) : vec3(0.30, 0.27, 0.22)) : church ? PAINTS[0] : (style == 2 ? (seed == 7 ? vec3(0.055, 0.062, 0.058) : vec3(0.19, 0.195, 0.20)) : PAINTS[pick(seed, 5)]);
 	ALBEDO = tone * mix(1.0, 0.85, wetness);
 	EMISSION = glow;
 	ROUGHNESS = 0.55;

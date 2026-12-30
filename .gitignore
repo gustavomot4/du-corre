@@ -13,6 +13,7 @@ export_presets.cfg
 /art/cars/hatch-web/models/
 *.osm.pbf
 *.osm
+!tools/osm-import/areas/*/own.osm
 
 # Sistema e editores
 .DS_Store

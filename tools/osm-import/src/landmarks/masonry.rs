@@ -51,6 +51,14 @@ pub enum Stone {
     BluePost = 20,
     /// The steel louvres of the mall.
     Slat = 21,
+    /// From 32 on, the Radial Leste. Palácio das Indústrias: rosy brick, pale stone in
+    /// courses, its mouldings, brown brick, what is carved, and iron painted red.
+    PalaceRose = 32,
+    PalaceAshlar = 33,
+    PalaceMoulding = 34,
+    PalaceBrick = 35,
+    PalaceCarved = 36,
+    PalaceIron = 37,
 }
 
 /// `detail` of `Trim::Joinery`: what closes an opening. UV is metres from the middle

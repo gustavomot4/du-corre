@@ -13,6 +13,7 @@ mod copan;
 mod figures;
 mod glass;
 mod houses;
+mod industrias;
 mod masonry;
 mod modern;
 mod museum;
@@ -141,6 +142,8 @@ pub enum Landmark {
     GateOfGlass = 110,
     Crystal = 111,
     SteelTower = 112,
+    /// Along the Radial Leste, from 160 on: Palácio das Indústrias.
+    Industrias = 160,
 }
 
 const PLACES: &[(i64, Landmark)] = &[
@@ -189,10 +192,14 @@ const PLACES: &[(i64, Landmark)] = &[
     (369_621_908, Landmark::BlueTower),
     // The dark office beside the mall.
     (178_307_788, Landmark::GlassTower),
+    // A relation again.
+    (-6_310_510, Landmark::Industrias),
 ];
 
 /// Outlines drawn twice, and pieces of what is modelled here.
 const REPEATED: &[i64] = &[
+    // The middle of the Palácio das Indústrias.
+    424_630_727,
     // The courts of the Edifício Alexandre Mackenzie.
     96_124_529,
     421_318_688,
@@ -287,6 +294,7 @@ impl Landmark {
             Self::Wave => Some(115.0),
             Self::FinnedTower => Some(158.0),
             Self::Station => Some(14.5),
+            Self::Industrias => Some(17.6),
             Self::Bandeiras => Some(8.2),
             Self::Obelisco => Some(76.7),
             Self::Marquise => Some(5.3),
@@ -364,6 +372,7 @@ impl Landmark {
                 | Self::OldMansion
                 | Self::RoseHouse
                 | Self::RamosGarden
+                | Self::Industrias
                 | Self::ZeroMark
                 | Self::SeSquare
                 | Self::Bandeiras
@@ -400,6 +409,7 @@ impl Landmark {
             Self::GateOfGlass => Some([-0.97, 0.24]),
             Self::Crystal => Some([0.96, -0.27]),
             Self::SteelTower => Some([-0.49, 0.87]),
+            Self::Industrias => Some([0.12, 0.99]),
             _ => None,
         }
     }
@@ -489,6 +499,10 @@ fn cross3(a: P3, b: P3) -> P3 {
         a[2] * b[0] - a[0] * b[2],
         a[0] * b[1] - a[1] * b[0],
     ]
+}
+
+fn long3(a: P3) -> f64 {
+    dot3(a, a).sqrt()
 }
 
 fn unit3(a: P3) -> P3 {
@@ -1385,6 +1399,7 @@ pub fn dress(
         Landmark::RamosGarden => m.ramos_garden(terrain),
         Landmark::ZeroMark => m.zero_mark(terrain),
         Landmark::SeSquare => m.se_square(terrain),
+        Landmark::Industrias => m.industrias(terrain),
         Landmark::PalaceteSaoPaulo => m.palacete_tower(body),
         Landmark::RolimTower => m.rolim_lantern(body),
         Landmark::Justice => m.palace_of_justice(body),

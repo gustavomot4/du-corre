@@ -40,6 +40,14 @@ O Centro ganhou com isso: 481 m de rua com tranco, contra 644, e sete trechos co
 
 O terreno é moldado para rua e trilho juntos, então a rua que passa por baixo ou por cima do trem ganha o vão certo. A Marginal tem o trem dela em [rails.rs](../tools/osm-import/src/rails.rs), mais simples, ligado por `works`. Área com `[rails]` não usa aquele.
 
+## Prédios históricos
+
+Os números de `Landmark` desta frente vão de 160 em diante, e os de `Stone`, de 32 em diante.
+
+- **Palácio das Indústrias** ([industrias.rs](../tools/osm-import/src/landmarks/industrias.rs)): torre com o dragão e o mastro, torre oeste com o beiral, cinco arcos na entrada, salão com friso e relógio, casa leste com os bois e a galeria, alas baixas de tijolo com ameias, claustro e o borboletário. Contorno e lugar do OpenStreetMap; alturas estimadas por fotos (a torre com 38 m, o salão com 22 m).
+- **Em volta:** a praça de pedra, os gramados, as árvores e o caminho de tijolo vêm de [own.py](../tools/osm-import/areas/radial/own.py), porque o mapa aberto não os tem. Ele escreve `own.osm`, que o gerador lê junto com o `map.osm.gz` de qualquer área.
+- **Estimado:** as esculturas são volumes simplificados, e o friso tem figuras nossas.
+
 ## Onde o jogo se afasta da realidade
 
 - As obras do corredor de ônibus de 2026 não aparecem. A avenida está livre.

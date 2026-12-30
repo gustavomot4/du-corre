@@ -353,6 +353,7 @@ A cidade é feita de áreas (D-142). Cada uma é gerada e guardada sozinha, e o 
 |---|---|---|
 | `tools/osm-import/areas/<área>/area.toml` | nome, blocos, pontos de partida, `gone` (caminhos do OpenStreetMap a ignorar), `shut` (pedaços da divisa onde ninguém passa), `[rails]` (metrô e trem, com os prédios que são só telhado), `works` (constrói rio, trilhos, linha de alta tensão e placas verdes), `railed` (parques com grade), `[[lawn]]` (gramado com árvores contadas), `[[palms]]` (fila de palmeiras) e `ready` | a sessão da área |
 | `tools/osm-import/areas/<área>/map.osm.gz` | o pedaço do OpenStreetMap, com 700 m em volta | a sessão da área |
+| `tools/osm-import/areas/<área>/own.osm` | se existir, gramados, praças e árvores que o mapa aberto não tem; a Radial o escreve com `own.py` | a sessão da área |
 | `tools/osm-import/src/landmarks/<área>.rs` | monumentos e prédios famosos dela. O `landmarks.rs` só ganha a chamada | a sessão da área |
 | `tools/osm-import/areas/seams/<a>-<b>.txt` | alturas da divisa entre duas áreas | quem abre a segunda, uma vez |
 | `generated/world/<área>/` | o resultado, fora do Git | ninguém: sai do `build` |

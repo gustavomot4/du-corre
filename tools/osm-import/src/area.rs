@@ -20,6 +20,8 @@ pub const FIRST: &str = "paulista";
 const FILE: &str = "area.toml";
 /// Its piece of OpenStreetMap, packed.
 const MAP: &str = "map.osm.gz";
+/// Lawns, squares and trees that OpenStreetMap does not have, in its own format.
+const OWN: &str = "own.osm";
 /// Around an area everything keeps its real size too, m.
 const AROUND_M: f64 = 2000.0;
 
@@ -235,6 +237,10 @@ impl Atlas {
             }
             if let Some(path) = &a.map {
                 out.push(unpacked(path)?);
+                let own = path.with_file_name(OWN);
+                if own.is_file() {
+                    out.push(unpacked(&own)?);
+                }
             }
         }
         Ok(out)
