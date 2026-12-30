@@ -24,6 +24,8 @@ const ALLEY_M: [f64; 2] = [3.6, 2.2];
 const WALL_M: f64 = 2.6;
 const LANE_M: f64 = 3.4;
 const HOUSE_M: f64 = 2.4;
+/// Tombs this near to a carriageway stop a car.
+const SOLID_M: f64 = 22.0;
 /// Deeper than this nobody in the street sees more than the slabs.
 const SEEN_M: f64 = 70.0;
 
@@ -56,6 +58,8 @@ struct Tomb {
     shape: Shape,
     finish: u8,
     luck: u64,
+    /// Where a car may come in from the street.
+    solid: bool,
 }
 
 #[derive(Default)]
@@ -161,6 +165,7 @@ impl Graves {
                         shape,
                         finish: GRANITES.get(stone).copied().unwrap_or(RENDER),
                         luck,
+                        solid: net.on_carriageway(at, SOLID_M, false),
                     });
                 }
             }
@@ -216,7 +221,12 @@ impl Tomb {
                 point(b, u[1], high),
                 point(a, u[0], high),
             ]) {
-                block.draw(Surface::Trim, t);
+                // Its foot is in the ground: what stands on it stops nobody.
+                if self.solid && y[0] < 0.0 {
+                    block.both(Surface::Trim, Surface::Concrete, t);
+                } else {
+                    block.draw(Surface::Trim, t);
+                }
             }
         }
         let top = |k: usize, u: f64, v: f64| Vertex {
