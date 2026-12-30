@@ -66,7 +66,7 @@ Versões fixadas (D-039): Rust 1.100.1 em `game/rust-toolchain.toml`, edição 2
 | `dc-career` | Dinheiro, respeito, entregas, rachas, dia de pista, relógio e salvamento | `dc-tuning`, `dc-world` |
 | `dc-audio` | Som do carro calculado por código | — |
 | `dc-music` | Violão dos músicos de rua, tocado a partir de texto | `dc-audio` |
-| `dc-traffic` | Faixas, motoristas, vagas e pedestres | `dc-world` |
+| `dc-traffic` | Faixas, motoristas, rachadores, vagas e pedestres | `dc-core`, `dc-world` |
 | `dc-police` | Desconfiança, perseguição, multa, de onde vem a viatura e quem a dirige | `dc-vehicle`, `dc-world` |
 | `dc-world` | Formato dos blocos do mapa, grafo de ruas, regras de carregamento, luz dos postes | — |
 | `dc-surfaces` | Texturas de parede, rua e calçada desenhadas por regra (D-100) | — |

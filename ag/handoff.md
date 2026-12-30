@@ -30,6 +30,14 @@
 
 ## Última sessão
 
+- **Claude · Rachadores na rua, 30/12.** Quinze pilotos em cinco níveis rodam no meio do trânsito e aceitam racha na hora (D-151). Na `main`. **Recompile a ponte.** Não precisa gerar carro nem mapa.
+  - **Como joga:** perto de um deles aparece a ficha com nível, aposta e as duas notas. Farol alto chama, ele encosta, parar ao lado dele larga. O trânsito e a polícia continuam na rua.
+  - **Onde está:** quem são, em [racers.toml](../game/data/career/racers.toml). Como dirigem, em `dc-traffic/src/racer.rs` e `sim/crew.rs`. O carro na rua, em `game/godot/world/street_racers.gd`. O desafio, em `game/godot/career/street_race.gd`.
+  - **Cuidado:** o `DcCar` do rachador só é mostrado enquanto o trânsito o leva (`show_as`), sem física. Ele ganha física quando o racha começa (`let_drive`).
+  - **Referências (D-042):** código próprio, sobre `dc-traffic`, o `Autopilot`, `rival.gd` e `meet.gd`. Nada copiado.
+  - **Testes:** `racers.gd` novo, no CI. Rust, `clippy`, `gdformat`, `gdlint` e os testes da cidade.
+  - **Limites:** quadros por segundo no computador do dono não medidos. Os conjuntos deles não estão à venda, e o dono ainda não quer vender (27/12).
+  - **Próximo passo:** o dono correr contra eles e dizer se estão fáceis ou difíceis (`pace`, por piloto).
 - **Claude · Praça da Sé e Marco Zero, 30/12.** A praça inteira, com o piso, os jardins, as palmeiras, as estátuas e dezesseis vizinhos (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
   - **O que mudou:** medidas, fontes e o que ficou de fora estão em [mapa.md](../docs/mapa.md#prédios-históricos-do-centro).
   - **Próximo passo:** Pátio do Colégio, depois o quarteirão do Copan.

@@ -42,6 +42,7 @@ Um nome por conceito, em todo o código (D-031). Termo novo entra aqui antes de 
 | cliente | `client` | |
 | racha | `race` | Corrida ilegal na rua, à noite, contra um rival |
 | rival | `rival` | Quem o jogador desafia. A lista fica em `game/data/career/rivals.toml` |
+| rachador | `racer` | Quem roda pela cidade no meio do trânsito e aceita racha na hora. A lista fica em `game/data/career/racers.toml` |
 | bipe | `pager` | O aparelho onde chegam corres e rachas |
 | mapa da cidade | `city_map` | O mapa de tela cheia (D-097). O pequeno, no painel, é `street_map` |
 | ponto do jogador | `player_points` | O que o jogador guardou no mapa. O destino do momento é `target` |
