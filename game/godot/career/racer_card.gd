@@ -5,7 +5,7 @@ extends CanvasLayer
 const Vao := preload("res://shared/ui/vao.gd")
 const Texts := preload("res://career/career_texts.gd")
 const AT := Vector2(1390, 330)
-const SIZE := Vector2(500, 322)
+const SIZE := Vector2(500, 338)
 const LEVELS := 5
 const MOST_RATING := 999.0
 const FADE_S := 0.22
@@ -82,12 +82,14 @@ func _paint(on: Control) -> void:
 	var tone := TONES[clampi(level, 1, LEVELS) - 1]
 	Vao.plate(on, AT, SIZE, Color(Vao.NIGHT, 0.88))
 	Vao.plate(on, AT + Vector2(0, SIZE.y), Vector2(SIZE.x - SIZE.y * Vao.SLANT, 5), tone)
-	# Every line starts where the leaning edge is at its height.
+	# Every line starts and ends where the leaning edges are at its height.
 	var left := func(y: float) -> float: return AT.x + (SIZE.y - y) * Vao.SLANT + 26.0
-	var end := AT.x + SIZE.x - 40.0
+	var end := func(y: float) -> float: return AT.x + SIZE.x - y * Vao.SLANT - 26.0
 	Vao.text(on, Texts.RACER, Vector2(left.call(36.0), AT.y + 36), 23, tone)
-	Vao.text(on, _stake, Vector2(end, AT.y + 38), 27, Vao.INK, HORIZONTAL_ALIGNMENT_RIGHT)
-	var room := end - float(left.call(82.0))
+	Vao.text(
+		on, _stake, Vector2(end.call(38.0), AT.y + 38), 27, Vao.INK, HORIZONTAL_ALIGNMENT_RIGHT
+	)
+	var room: float = end.call(82.0) - left.call(82.0)
 	var name_up := (_racer["name"] as String).to_upper()
 	var size := 46
 	while size > 26 and Vao.width(name_up, size) > room:
@@ -96,9 +98,11 @@ func _paint(on: Control) -> void:
 	var look := (_racer["look"] as String).to_upper()
 	Vao.text(on, look, Vector2(left.call(112.0), AT.y + 112), 23, Vao.BESIDE)
 	_paint_level(on, Vector2(left.call(154.0), AT.y + 154), level, tone)
-	_paint_rating(on, left.call(190.0), end, AT.y + 190, Texts.THEIRS, _theirs, tone)
-	_paint_rating(on, left.call(220.0), end, AT.y + 220, Texts.YOURS, _mine, Vao.PRIMARY)
-	_paint_hint(on, left.call(276.0), end)
+	_paint_rating(on, left.call(190.0), end.call(190.0), AT.y + 190, Texts.THEIRS, _theirs, tone)
+	_paint_rating(
+		on, left.call(220.0), end.call(220.0), AT.y + 220, Texts.YOURS, _mine, Vao.PRIMARY
+	)
+	_paint_hint(on, left.call(284.0), end.call(284.0))
 
 
 # Five leaning blocks, as many lit as the level.
@@ -124,10 +128,10 @@ func _paint_rating(
 func _paint_hint(on: Control, left: float, end: float) -> void:
 	if not _hint.is_empty():
 		var said := "“%s”" % _said
-		Vao.paragraph(on, said, Vector2(left, AT.y + 240), end - left, 21, Vao.BESIDE)
-		Vao.text(on, _hint, Vector2(left - 6.0, AT.y + 308), 27, Vao.INK)
+		Vao.paragraph(on, said, Vector2(left, AT.y + 236), end - left, 21, Vao.BESIDE)
+		Vao.text(on, _hint, Vector2(left - 6.0, AT.y + 320), 27, Vao.INK)
 		return
-	var base := AT.y + 288.0
+	var base := AT.y + 296.0
 	if not _can:
 		Vao.text(on, Texts.NOT_HERE, Vector2(left, base), 25, Vao.MUTED)
 		return
