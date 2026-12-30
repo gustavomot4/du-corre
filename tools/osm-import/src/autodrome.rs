@@ -6,7 +6,7 @@ mod arena;
 mod barriers;
 mod gates;
 mod ground;
-mod kit;
+pub mod kit;
 mod letters;
 mod pits;
 mod race;
@@ -34,7 +34,7 @@ use crate::osm::{Osm, Way};
 use crate::poly::Shapes;
 use crate::terrain::Terrain;
 use ground::Ground;
-use kit::{Built, Kit};
+use kit::{Built, Floor, Kit};
 use survey::Survey;
 
 /// Altitude of y = 0, as in the rest of the city.

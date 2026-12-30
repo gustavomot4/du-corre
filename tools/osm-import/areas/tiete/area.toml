@@ -1,8 +1,11 @@
 name = "Marginal Tietê"
-# Só as linhas estão certas: o mapa ainda não veio.
 ready = false
+# The river between slabs of concrete, the railways of Barra Funda and the green
+# boards of the expressway.
 works = true
 lined = true
+boards = true
+mix = "leste"
 rows = [
     [-24, -7, -2],
     [-23, -7, 0],
@@ -18,3 +21,49 @@ rows = [
     [-13, 1, 11],
     [-12, 2, 11],
 ]
+
+# A street and its link right below the first metres of Viaduto Pacaembu.
+gone = [285514972, 157618014]
+
+# Factories beside the tracks, and the clothes of Bom Retiro.
+[[quarter]]
+mix = "fabrica"
+x = [-1800.0, 1500.0]
+z = [-5000.0, -3400.0]
+
+[[quarter]]
+mix = "atacado"
+x = [1500.0, 2900.0]
+z = [-4300.0, -3000.0]
+
+# The old centre came nearer to the Paulista when it was made smaller, and the
+# river did not: Avenida Rio Branco and Avenida Tiradentes are longer here. By x
+# of the real city, how far that centre moved at Rio Branco and at Luz.
+[slide]
+z = [-3216.0, -4096.0]
+by = [[1180.0, 39.5, 294.7], [1700.0, -20.0, 400.0]]
+
+[[spawn]]
+name = "Marginal Tietê, sentido Castelo Branco"
+street = "Marginal Tietê (Expressa)"
+near = [2300.0, -4900.0]
+toward = [-1.0, 0.0]
+
+[[spawn]]
+name = "Marginal Tietê, sentido Ayrton Senna"
+street = "Marginal Tietê (Expressa)"
+near = [-1200.0, -5000.0]
+toward = [1.0, 0.1]
+
+[[spawn]]
+name = "Sambódromo do Anhembi"
+street = "Avenida Olavo Fontoura"
+near = [900.0, -5070.0]
+toward = [1.0, 0.0]
+
+[rails]
+halls = []
+
+[[canal]]
+name = "Rio Tamanduateí"
+deep = 5.6

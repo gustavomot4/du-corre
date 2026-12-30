@@ -36,8 +36,10 @@ use crate::osm::{Area, Osm};
 use crate::paving::{CycleLanes, Paving};
 use crate::platforms::Stations;
 use crate::power::Power;
+use crate::quercia::{self, Quercia};
 use crate::rails::Rails;
 use crate::river::River;
+use crate::sambadrome::Sambadrome;
 use crate::seam::{self, Seam};
 use crate::shrink::{self, Plan};
 use crate::station::Station;
@@ -282,6 +284,10 @@ fn assemble(
     if let Some(venue) = &venue {
         venue.clear(&mut osm);
     }
+    let samba = Sambadrome::within(region);
+    if let Some(samba) = &samba {
+        samba.clear(&mut osm);
+    }
     let shrunk = shrink::apply(&mut osm, ask.plan, &map, ask.own);
     avenue::straighten(&mut osm);
     let osm = &osm;
@@ -316,7 +322,12 @@ fn assemble(
     }
     let bumps = iron::press(land, &mut terrain);
     old_town::sink(&mut terrain);
-    if let Some(river) = River::find(osm).filter(|_| ask.plan.works) {
+    let river = ask
+        .plan
+        .works
+        .then(|| River::find(osm, ask.plan.lined, ask.canals));
+    let river = river.flatten();
+    if let Some(river) = &river {
         river.dig(&net, &mut terrain, base);
     }
     // Where `tracks` has them, these are left out.
@@ -333,6 +344,9 @@ fn assemble(
     if let Some(venue) = &venue {
         venue.shape(&mut terrain);
     }
+    if let Some(samba) = &samba {
+        samba.shape(&mut terrain);
+    }
     clock.lap("bridges and the streets below them");
     if only_ground {
         return Ok(Made::Ground(terrain));
@@ -340,6 +354,7 @@ fn assemble(
 
     let barriers = Barriers::build(&net);
     let stayed = Stayed::build(&net, &decks, &terrain);
+    let quercia = Quercia::build(&net, &decks, &terrain);
     let power = if ask.plan.works {
         Power::find(osm, &net, &terrain)
     } else {
@@ -350,7 +365,7 @@ fn assemble(
     } else {
         Boards::default()
     };
-    let canals = Canals::find(osm, ask.canals, &terrain);
+    let canals = Canals::find(osm, ask.canals, &terrain, river.as_ref().map(|r| (r, base)));
     let lanes = CycleLanes::new(osm);
     let mouths = decks.mouths(land, &terrain);
     let partition = ground::partition(
@@ -360,19 +375,27 @@ fn assemble(
         &map,
         &mouths,
         &tracks.bed,
+        river.as_ref(),
         ask.plan.greens.map(|greens| ground::Built {
             lawns: greens.lawns,
             outlines: &footprints,
             index: &index,
         }),
     );
-    let paving = Paving::new(&net, osm);
+    let paving = Paving::new(&net, osm, river.as_ref());
     let above = decks.footprint();
     let mut all_parts = partition.by_block(wide);
     if let Some(venue) = &venue {
         for (id, part) in wide.blocks().zip(&mut all_parts) {
             if venue.has(id) {
                 *part = venue.cut(part);
+            }
+        }
+    }
+    if let Some(samba) = &samba {
+        for (id, part) in wide.blocks().zip(&mut all_parts) {
+            if samba.has(id) {
+                *part = samba.cut(part);
             }
         }
     }
@@ -483,7 +506,8 @@ fn assemble(
                 || green && rails.on_bed(at, 1.6)
                 || green && roofed.iter().any(|r| crate::geo::inside(at, r))
                 || power.stands_on(at)
-                || stayed::stands_on(at))
+                || stayed::stands_on(at)
+                || quercia::stands_on(at))
         });
     }
     clock.lap("crossings and props");
@@ -509,6 +533,9 @@ fn assemble(
     if let Some(venue) = &venue {
         venue.mark(region, &mut places);
     }
+    if let Some(samba) = &samba {
+        samba.mark(&mut places);
+    }
     let railway = tracks.lay(region, &terrain, &decks, &houses);
     let halls = ask.rails.map_or(&[][..], |r| r.halls.as_slice());
     let stations = Stations::build(osm, &tracks, halls, region, &terrain, &decks);
@@ -516,6 +543,7 @@ fn assemble(
     clock.lap("walks");
 
     let built = venue.as_ref().map(|v| (v, v.build(&terrain)));
+    let stand = samba.as_ref().map(|s| (s, s.build(&terrain)));
     let blocks: Vec<_> = region.blocks().collect();
     let made: Vec<(Block, Block)> = blocks
         .par_iter()
@@ -554,6 +582,9 @@ fn assemble(
             if let Some(stayed) = &stayed {
                 stayed.emit(*id, true, &mut full);
             }
+            if let Some(quercia) = &quercia {
+                quercia.emit(*id, true, &mut full);
+            }
             markings::paint(
                 &mut full,
                 &plan.within(&bounds, Bed::Road),
@@ -578,6 +609,11 @@ fn assemble(
                 venue.emit(*id, &terrain, &mut full);
                 built.emit(*id, &mut full);
             }
+            let stand = stand.as_ref().filter(|s| s.0.has(*id));
+            if let Some((samba, built)) = stand {
+                samba.emit(*id, &terrain, true, &mut full);
+                built.emit(*id, &mut full);
+            }
             let mut distant = BlockBuilder::new(*id);
             // The city at night is lit from these, near and far alike.
             distant.props = full
@@ -591,7 +627,15 @@ fn assemble(
                     venue.emit_far(*id, part, &terrain, &mut distant);
                     built.emit_far(*id, &mut distant);
                 }
-                _ => far::ground(&mut distant, part, water, &bounds, &terrain),
+                _ => match stand {
+                    Some((samba, built)) => {
+                        let hole = samba.hole(*id, water);
+                        far::ground(&mut distant, part, &hole, &bounds, &terrain);
+                        samba.emit(*id, &terrain, false, &mut distant);
+                        built.emit_far(*id, &mut distant);
+                    }
+                    None => far::ground(&mut distant, part, water, &bounds, &terrain),
+                },
             }
             canals.emit(water, &bounds, &terrain, &decks, false, &mut distant);
             for deck in &decks.list {
@@ -609,6 +653,9 @@ fn assemble(
             power.emit(*id, false, &mut distant);
             if let Some(stayed) = &stayed {
                 stayed.emit(*id, false, &mut distant);
+            }
+            if let Some(quercia) = &quercia {
+                quercia.emit(*id, false, &mut distant);
             }
             railway.emit_far(*id, &terrain, &mut distant);
             stations.emit(*id, &tracks, &terrain, &decks, false, &mut distant);

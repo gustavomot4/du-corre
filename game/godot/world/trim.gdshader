@@ -24,6 +24,7 @@ shader_type spatial;
 #include "res://world/rail_looks.gdshaderinc"
 #include "res://world/gable_looks.gdshaderinc"
 #include "res://world/railway_looks.gdshaderinc"
+#include "res://world/canal_looks.gdshaderinc"
 
 const int WALL = 0;
 const int MOULDING = 1;
@@ -79,6 +80,7 @@ const int STEELWORK = 81;
 const int BALLAST = 82;
 const int MURAL_WALL = 83;
 const int GABLE = 84;
+const int LINING = 85;
 const int RACK = 27;
 const int FRIDGE = 28;
 const int SHUTTER = 29;
@@ -627,6 +629,9 @@ void fragment() {
 		vec2 wall = vec2(float(kind) / 8.0, float(seed) / 4.0);
 		tone = gable_mural(detail, m, wall, wall.x + wall.y, pixel) * (0.72 + 0.32 * stain);
 		shine = 0.88;
+	} else if (part == LINING) {
+		tone = canal_bank(m, at, pixel);
+		shine = 0.9;
 	} else if (part == HELIPAD) {
 		// A ring with a letter in it, lamps along the edge.
 		float r = length(m);
@@ -998,7 +1003,7 @@ void fragment() {
 	if (seed == CATHEDRAL && kind == LANDMARK && (part == ASHLAR || part == COPPER)) {
 		glow = tone * church_lamps(m.y, up) * night;
 	}
-	if (up > 0.5 && part != HEDGE && (part < TRACK || part > BALLAST)) {
+	if (up > 0.5 && part != HEDGE && (part < TRACK || part > BALLAST) && part != LINING) {
 		// Whatever lies flat collects dust and moss.
 		tone *= 0.82;
 	}

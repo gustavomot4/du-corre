@@ -13,6 +13,7 @@ use crate::ground::{KERB_M, Partition, drape};
 use crate::mesh::{BlockBuilder, Vertex, WHITE, quad};
 use crate::osm::Osm;
 use crate::poly::{self, Pt, Shapes};
+use crate::river::River;
 use crate::terrain::{CELL_M, Terrain};
 
 /// Between two places where the banks are measured, and how far on each side, m.
@@ -20,6 +21,10 @@ const EVERY_M: f64 = 30.0;
 const BANK_M: f64 = 18.0;
 /// The water is as smooth as the mean of the banks over this distance, m.
 const CALM_M: f64 = 160.0;
+/// It comes down to the river it runs into over the last of these metres.
+const FALL_M: f64 = 38.0;
+/// Its walls end where they meet the water of that river.
+const MOUTH_M: f64 = 1.5;
 /// The parapet, m.
 const PARAPET_M: f64 = 0.85;
 const THICK_M: f64 = 0.22;
@@ -42,14 +47,19 @@ pub struct Canals {
     shapes: Shapes,
     /// Where the banks were measured, and how high the water is there.
     levels: Vec<(P2, f64)>,
+    /// The river it runs into, if it is of this area, and the height of y = 0.
+    into: Option<(River, f64)>,
     /// How high the water is, on the grid of the ground, so that two blocks agree on
     /// it whatever triangles they have.
     water: Option<Terrain>,
 }
 
 impl Canals {
-    pub fn find(osm: &Osm, asked: &[Ask], terrain: &Terrain) -> Self {
-        let mut out = Self::default();
+    pub fn find(osm: &Osm, asked: &[Ask], terrain: &Terrain, into: Option<(&River, f64)>) -> Self {
+        let mut out = Self {
+            into: into.map(|(river, base)| (river.clone(), base)),
+            ..Self::default()
+        };
         for ask in asked {
             let named = |t: &crate::osm::Tags| t.is("name", &ask.name);
             for area in osm.areas.iter().filter(|a| named(&a.tags)) {
@@ -96,6 +106,11 @@ impl Canals {
             .any(|s| poly::bounds(s).contains(p) && ring(&s[0]) && !s[1..].iter().any(ring))
     }
 
+    fn is_mouth(&self, p: P2) -> bool {
+        let river = self.into.as_ref();
+        river.is_some_and(|(river, _)| river.away(p).is_some_and(|away| away < MOUTH_M))
+    }
+
     fn level(&self, p: P2) -> f64 {
         self.water.as_ref().map_or(0.0, |w| w.height(p))
     }
@@ -108,7 +123,16 @@ impl Canals {
             sum += share * h;
             all += share;
         }
-        sum / all
+        let own = sum / all;
+        let Some((river, base)) = &self.into else {
+            return own;
+        };
+        // Down to the river, without a step.
+        river.away(p).map_or(own, |away| {
+            let share = (away / FALL_M).min(1.0);
+            let level = River::level(p, *base);
+            level + (own - level) * share * share
+        })
     }
 
     /// Takes the water out of the ground of each block, and what the bridges had
@@ -203,7 +227,7 @@ impl Canals {
         for i in 0..n {
             let (a, b) = (ring[i], ring[(i + 1) % n]);
             let long = dist(a, b);
-            if on_border(a, b) || long < 1e-6 {
+            if on_border(a, b) || long < 1e-6 || self.is_mouth(lerp(a, b, 0.5)) {
                 continue;
             }
             let face = right(unit(sub(a, b)));

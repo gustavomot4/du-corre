@@ -32,6 +32,8 @@ pub const AS_IS: Plan = Plan {
     tunnels: &[],
     paved: &[],
     room: false,
+    slide: None,
+    lined: false,
     greens: None,
 };
 
@@ -301,6 +303,7 @@ fn the_ground_is_divided_without_gaps_or_overlaps() {
         &area,
         &Vec::new(),
         &Vec::new(),
+        None,
         None,
     );
     let layers = part.layers();

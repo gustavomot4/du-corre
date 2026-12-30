@@ -16,6 +16,7 @@ use crate::old_town;
 use crate::osm::{Area, Osm};
 use crate::paving::{CycleLanes, LITTER, Laid, PLAIN, Pavement, Paving};
 use crate::poly::{self, Pt, Shape, Shapes, pt};
+use crate::river::River;
 use crate::streets::{Edge, Network};
 use crate::terrain::{CELL_M, Terrain};
 
@@ -57,6 +58,8 @@ pub struct Partition {
     pub lot: Shapes,
     /// The ballast of the railways, see tracks.rs.
     pub bed: Shapes,
+    /// The slabs on the banks of a canal, see river.rs.
+    pub lining: Shapes,
     /// Asphalt, cobble and gutter together, whose outline is the kerb.
     pub road: Shapes,
     /// The sidewalks along the city blocks: medians and refuges left out.
@@ -65,7 +68,7 @@ pub struct Partition {
 
 impl Partition {
     /// Everything that covers the ground, without gaps or overlaps.
-    pub fn layers(&self) -> [(Layer, &Shapes); 13] {
+    pub fn layers(&self) -> [(Layer, &Shapes); 14] {
         [
             (Layer::Road(Surface::Asphalt), &self.asphalt),
             (Layer::Road(Surface::Cobble), &self.cobble),
@@ -80,6 +83,7 @@ impl Partition {
             (Layer::Bare(Surface::Water), &self.water),
             (Layer::Bare(Surface::Lot), &self.lot),
             (Layer::Ballast, &self.bed),
+            (Layer::Lining, &self.lining),
         ]
     }
 
@@ -99,6 +103,7 @@ impl Partition {
             water: f(&self.water),
             lot: f(&self.lot),
             bed: f(&self.bed),
+            lining: f(&self.lining),
             road: f(&self.road),
             pavement: f(&self.pavement),
         }
@@ -145,6 +150,7 @@ pub enum Layer {
     Bare(Surface),
     Litter,
     Ballast,
+    Lining,
 }
 
 impl Layer {
@@ -154,7 +160,7 @@ impl Layer {
             Self::Walk(_) => Surface::Sidewalk,
             Self::Kerb(_) => Surface::Kerb,
             Self::Litter => Surface::Grass,
-            Self::Ballast => Surface::Trim,
+            Self::Ballast | Self::Lining => Surface::Trim,
         }
     }
 
@@ -164,6 +170,7 @@ impl Layer {
             Self::Kerb(GUTTER) => Surface::Asphalt,
             Self::Kerb(_) => Surface::Sidewalk,
             Self::Ballast => Surface::Lot,
+            Self::Lining => Surface::Lot,
             other => other.surface(),
         }
     }
@@ -185,9 +192,14 @@ impl Layer {
                 data[1] = part;
                 (uv, data)
             }),
+            Self::Bare(Surface::Water) => t.map(|p| (p, paving.water(p))),
             Self::Bare(_) => t.map(|p| (p, PLAIN)),
             Self::Litter => t.map(|p| (p, LITTER)),
             Self::Ballast => t.map(|p| (p, paint(0, Trim::Ballast, 0, Kind::Industrial))),
+            Self::Lining => {
+                let color = paint(0, Trim::Lining, 0, Kind::Public);
+                t.map(|p| (paving.bank(p), color))
+            }
         }
     }
 }
@@ -457,7 +469,8 @@ pub fn is_paved_square(a: &Area) -> bool {
 }
 
 /// `mouths` is ground left out, where a bridge takes off, and `bed` the ground of
-/// the railways, which gives way to the streets alone.
+/// the railways, which gives way to the streets alone. `river` has slabs on its banks.
+#[allow(clippy::too_many_arguments)]
 pub fn partition(
     net: &Network,
     osm: &Osm,
@@ -465,6 +478,7 @@ pub fn partition(
     area: &Rect,
     mouths: &Shapes,
     bed: &Shapes,
+    river: Option<&River>,
     verges: Option<Built<'_>>,
 ) -> Partition {
     let bounds = poly::subtract(&poly::rect(area), mouths);
@@ -582,6 +596,11 @@ pub fn partition(
     let cycle = poly::subtract(&raised, &stones);
     let cycle = poly::subtract(&cycle, &bed);
     let taken = poly::join(&poly::join(&stones, &cycle), &bed);
+    let lining = river.map_or_else(Shapes::new, |r| {
+        poly::intersect(&poly::join(&grass, &lot), &r.lining(&road))
+    });
+    let lining = poly::keep_larger_than(poly::subtract(&lining, &taken), 6.0);
+    let taken = poly::join(&taken, &lining);
     let left = |s: &Shapes| poly::subtract(s, &taken);
     Partition {
         asphalt,
@@ -596,6 +615,7 @@ pub fn partition(
         lot: left(&lot),
         pavement: poly::subtract(&pavement, &bed),
         bed,
+        lining,
         stones,
         cycle,
         cycle_road,

@@ -3,6 +3,7 @@
 
 use dc_world::Surface;
 
+use super::kit::Floor;
 use super::letters;
 use super::survey::{Line, Painted, Station, Survey};
 use crate::geo::{P2, Rect, add, dist, mul, right};
@@ -348,39 +349,12 @@ impl Ground {
         Self { layers, site }
     }
 
-    /// The ground comes up to the sidewalks of the streets around.
-    pub fn step(&self, p: P2) -> f64 {
-        let mut least = f64::MAX;
-        for ring in &self.site {
-            for k in 0..ring.len() {
-                let (_, d) = crate::geo::project(p, ring[k], ring[(k + 1) % ring.len()]);
-                least = least.min(d);
-            }
-        }
-        STREET_STEP_M * (1.0 - least / STREET_REACH_M).max(0.0)
-    }
-
     pub fn middle(&self) -> P2 {
         Rect::around(self.site.iter().flatten()).middle()
     }
 
-    /// Where cars drive, race or not.
-    pub fn is_driven(&self, p: P2) -> bool {
-        self.layers.iter().any(|(look, shapes)| {
-            look.surfaces().1 == Surface::Asphalt
-                && shapes.iter().any(|s| {
-                    poly::bounds(s).contains(p) && crate::geo::inside(p, &poly::to_rings(s))
-                })
-        })
-    }
-
     pub fn shape(&self) -> Shapes {
         pieces(self.site.clone())
-    }
-
-    /// Whether a place belongs to the autodrome.
-    pub fn holds(&self, p: P2) -> bool {
-        crate::geo::inside(p, &self.site)
     }
 
     pub fn emit(
@@ -457,6 +431,35 @@ impl Ground {
         };
         let road = of(&|l| matches!(l, Look::Race | Look::Pits | Look::Paint(_) | Look::Kerb(..)));
         (road, of(&|l| matches!(l, Look::Grass | Look::Wood)))
+    }
+}
+
+impl Floor for Ground {
+    /// Whether a place belongs to the autodrome.
+    fn holds(&self, p: P2) -> bool {
+        crate::geo::inside(p, &self.site)
+    }
+
+    /// Where cars drive, race or not.
+    fn is_driven(&self, p: P2) -> bool {
+        self.layers.iter().any(|(look, shapes)| {
+            look.surfaces().1 == Surface::Asphalt
+                && shapes.iter().any(|s| {
+                    poly::bounds(s).contains(p) && crate::geo::inside(p, &poly::to_rings(s))
+                })
+        })
+    }
+
+    /// The ground comes up to the sidewalks of the streets around.
+    fn step(&self, p: P2) -> f64 {
+        let mut least = f64::MAX;
+        for ring in &self.site {
+            for k in 0..ring.len() {
+                let (_, d) = crate::geo::project(p, ring[k], ring[(k + 1) % ring.len()]);
+                least = least.min(d);
+            }
+        }
+        STREET_STEP_M * (1.0 - least / STREET_REACH_M).max(0.0)
     }
 }
 

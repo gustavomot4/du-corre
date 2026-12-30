@@ -13,7 +13,7 @@ use crate::error::{ImportError, Result};
 use crate::geo::{P2, Rect, Region};
 use crate::graph::{self, Wish};
 use crate::plan;
-use crate::shrink::{Greens, Lawn, Place, Plan, Row, Stretch};
+use crate::shrink::{Greens, Lawn, Place, Plan, Row, Slide, Stretch};
 use crate::typology::{Known, Quarter, Quarters};
 
 /// The folder of the area that was here first.
@@ -64,10 +64,11 @@ struct Told {
     /// The river, the railways, the power lines and the green boards are built.
     #[serde(default)]
     works: bool,
-    /// Written down by the areas of the Tietê, whose code still has to come: without
-    /// a place for it here no area can be read, and no map made.
-    #[serde(default, rename = "lined")]
-    _lined: bool,
+    /// The banks of that river are slabs of concrete.
+    #[serde(default)]
+    lined: bool,
+    /// Between the end of a centre that was made smaller and the real places.
+    slide: Option<Drawn>,
     /// Rows of palms.
     #[serde(default, rename = "palms")]
     palms: Vec<Row>,
@@ -93,6 +94,14 @@ struct Told {
     /// Ordinary buildings that must be of some kind, beside those people know.
     #[serde(default, rename = "building")]
     known: Vec<Known>,
+}
+
+/// `shrink::Slide`, as it is written.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Drawn {
+    z: P2,
+    by: Vec<[f64; 3]>,
 }
 
 /// What the map does not say about the railways of an area.
@@ -168,6 +177,11 @@ impl Area {
                 tunnels: Vec::leak(told.tunnels),
                 paved: Vec::leak(told.paved),
                 room: told.room,
+                lined: told.lined,
+                slide: told.slide.map(|s| Slide {
+                    z: s.z,
+                    by: Vec::leak(s.by),
+                }),
                 greens: Some(Greens {
                     railed: Vec::leak(told.railed),
                     lawns: Vec::leak(told.lawns),

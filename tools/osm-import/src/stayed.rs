@@ -108,9 +108,9 @@ fn inner(y: f64) -> f64 {
 
 /// One stay, from the edge of a deck to the mast.
 #[derive(Debug, Clone, Copy)]
-struct Stay {
-    deck: P3,
-    mast: P3,
+pub struct Stay {
+    pub deck: P3,
+    pub mast: P3,
 }
 
 #[derive(Debug)]
@@ -139,12 +139,12 @@ pub fn foot(terrain: &Terrain) -> f64 {
 }
 
 /// The middle line of a deck, across all its edges.
-struct Line {
+pub struct Line {
     points: Vec<(P2, usize, f64)>,
 }
 
 impl Line {
-    fn of(net: &Network, ways: &[i64]) -> Option<Self> {
+    pub fn of(net: &Network, ways: &[i64]) -> Option<Self> {
         // Follows the traffic from edge to edge, whichever way each was drawn.
         let mine: Vec<usize> = (0..net.edges.len())
             .filter(|i| net.edges[*i].bridge && ways.contains(&net.edges[*i].way))
@@ -170,16 +170,16 @@ impl Line {
 
     /// Goes `far` metres from the mast, forwards or backwards: the point, the
     /// way the line runs there, the edge and the place on it.
-    fn walk(&self, far: f64, forwards: bool) -> Option<(P2, P2, usize, f64)> {
+    pub fn walk(&self, mast: P2, far: f64, forwards: bool) -> Option<(P2, P2, usize, f64)> {
         let (from, _) = self
             .points
             .windows(2)
             .enumerate()
-            .map(|(k, w)| (k, crate::geo::project(MAST, w[0].0, w[1].0).1))
+            .map(|(k, w)| (k, crate::geo::project(mast, w[0].0, w[1].0).1))
             .min_by(|a, b| a.1.total_cmp(&b.1))?;
         let start = {
             let w = [self.points[from], self.points[from + 1]];
-            let (t, _) = crate::geo::project(MAST, w[0].0, w[1].0);
+            let (t, _) = crate::geo::project(mast, w[0].0, w[1].0);
             lerp(w[0].0, w[1].0, t)
         };
         let (mut at, mut left) = (start, far);
@@ -228,13 +228,13 @@ impl Stayed {
             let line = Line::of(net, hung.ways)?;
             for forwards in [false, true] {
                 let toward = {
-                    let (p, ..) = line.walk(40.0, forwards)?;
+                    let (p, ..) = line.walk(MAST, 40.0, forwards)?;
                     dot(sub(p, MAST), across())
                 };
                 let shore = usize::from(toward > 0.0);
                 for k in 0..STAYS {
                     let far = FIRST_M[shore] + EVERY_M[shore] * k as f64;
-                    let Some((p, way, edge, s)) = line.walk(far, forwards) else {
+                    let Some((p, way, edge, s)) = line.walk(MAST, far, forwards) else {
                         continue;
                     };
                     let e = &net.edges[edge];
@@ -490,7 +490,7 @@ impl Carver<'_> {
 }
 
 impl Stay {
-    fn emit(&self, near: bool, block: &mut BlockBuilder) {
+    pub fn emit(&self, near: bool, block: &mut BlockBuilder) {
         let way = unit3(minus(self.mast, self.deck));
         let along = |d: f64| -> P3 { std::array::from_fn(|k| self.deck[k] + way[k] * d) };
         let long = scalar(minus(self.mast, self.deck), way);

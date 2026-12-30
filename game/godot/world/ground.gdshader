@@ -758,6 +758,12 @@ void fragment() {
 			float bank = smoothstep(0.35, 0.75, layers(p * 0.09) * 0.7 + 0.3 * noise(p * 0.6));
 			color = mix(vec3(0.050, 0.046, 0.030), vec3(0.105, 0.092, 0.062), bank);
 			shine = mix(0.10, 0.45, bank);
+		} else if (COLOR.g > 0.5) {
+			// The Tietê and the Pinheiros: brown, with patches of scum that drift.
+			float scum = layers(p * 0.035 + TIME * 0.004);
+			color = mix(vec3(0.034, 0.033, 0.021), vec3(0.062, 0.057, 0.036), scum);
+			relief.lean *= 0.55;
+			shine = mix(0.10, 0.22, smoothstep(0.5, 0.8, scum));
 		}
 	} else if (kind == MARKING) {
 		// Paint that traffic has been wearing off for years, first from the stones that

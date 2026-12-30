@@ -520,6 +520,8 @@ mod tests {
             tunnels: &[],
             paved: &[],
             room: false,
+            slide: None,
+            lined: false,
             greens: None,
         };
         let region = Region::new(-1, 0, -1, 0);

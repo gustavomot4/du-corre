@@ -1,5 +1,5 @@
-// What stands in the autodrome: walls, rails, tyres, fences, seats, roofs of cloth
-// and steel. The data comes from tools/osm-import/src/autodrome/build.rs in COLOR:
+// What stands in the autodrome and in the sambadrome: walls, rails, tyres, fences, seats, roofs of cloth
+// and steel. The data comes from tools/osm-import/src/autodrome/kit.rs in COLOR:
 // r = seed, g = material, b = one number of its own, a = a colour of the palette.
 // UV is metres along the piece and above its foot. What one can see through is cut
 // by a pattern of dots, as in bars.gdshader.
@@ -25,6 +25,7 @@ const int SHEET = 11;
 const int TRUSS = 12;
 const int LED = 13;
 const int FLOOR = 14;
+const int BARS = 15;
 
 uniform float night = 1.0;
 uniform float wetness = 0.0;
@@ -83,7 +84,13 @@ void fragment() {
 		joint = 2.0 - joint;
 		tone *= 1.0 - 0.5 * within(joint, 0.012, pixel) * near;
 		tone *= 1.0 - 0.20 * smoothstep(0.55, 0.85, noise(vec2(m.x * 2.3, m.y * 0.35 + s)));
-		tone *= mix(0.62, 1.0, smoothstep(0.0, 0.22, m.y + 0.06 * noise(vec2(m.x * 3.0, s))));
+		if (detail == 1) {
+			// The steps of a stand seen from below, in their own shade.
+			float under = fract(m.y / 0.9);
+			tone *= mix(mix(0.34, 0.74, smoothstep(0.0, 0.55, under)), 0.52, smoothstep(0.15, 0.5, aa.y));
+		} else {
+			tone *= mix(0.62, 1.0, smoothstep(0.0, 0.22, m.y + 0.06 * noise(vec2(m.x * 3.0, s))));
+		}
 		shine = 0.88;
 	} else if (part == RAIL) {
 		// Beams with two ridges, one over the other, bolted to a post every two metres.
@@ -127,7 +134,7 @@ void fragment() {
 	} else if (part == CLOTH) {
 		// White membrane: the sun comes through, and the seams stay darker.
 		float seam = within(abs(fract(m.x / 2.4) - 0.5) * 2.4, 0.03, pixel);
-		tone = vec3(0.50, 0.49, 0.46) * (0.82 + 0.22 * noise(at.xz * 0.35)) * (1.0 - 0.14 * seam);
+		tone = (detail == 2 ? paint * 0.8 : vec3(0.50, 0.49, 0.46)) * (0.82 + 0.22 * noise(at.xz * 0.35)) * (1.0 - 0.14 * seam);
 		tone *= 1.0 - 0.18 * smoothstep(0.55, 0.9, noise(m * vec2(1.4, 0.25) + s));
 		through = 0.22;
 		glow = vec3(1.0, 0.93, 0.80) * night * (detail == 1 ? 0.10 : 0.0);
@@ -203,6 +210,35 @@ void fragment() {
 	} else if (part == FLOOR) {
 		tone = skin.rgb * (0.85 + 0.25 * dirt);
 		shine = 0.8;
+		if (detail == 1) {
+			// The runway of the samba schools: slabs of four metres, washed and pale, with
+			// the marks of the wheels of the floats.
+			tone = mix(tone, vec3(0.27, 0.265, 0.25), 0.62) * (0.88 + 0.16 * noise(at.xz * 0.23));
+			vec2 slab = (0.5 - abs(fract(m / vec2(4.0, 3.5)) - 0.5)) * vec2(4.0, 3.5);
+			float joint = max(within(slab.x, 0.012, aa.x), within(slab.y, 0.012, aa.y));
+			tone *= 1.0 - 0.45 * joint * near;
+			tone *= 1.0 - 0.16 * smoothstep(0.62, 0.9, noise(vec2(m.x * 0.10, m.y * 2.6)));
+			shine = 0.62;
+		} else if (detail == 2) {
+			// Yards of old concrete, patched, with grass in the joints.
+			vec2 slab = (0.5 - abs(fract(m / 5.0) - 0.5)) * 5.0;
+			float joint = max(within(slab.x, 0.02, aa.x), within(slab.y, 0.02, aa.y));
+			float patch_tone = hash(floor(m / 5.0) + 3.0);
+			tone *= 0.72 * mix(0.86, 1.10, patch_tone) * (1.0 - 0.22 * smoothstep(0.55, 0.85, noise(at.xz * 0.35)));
+			tone = mix(tone, vec3(0.05, 0.075, 0.025), joint * near * step(0.45, noise(m * 1.7)) * 0.8);
+			shine = 0.88;
+		}
+	} else if (part == BARS) {
+		// Upright bars of steel every 13 cm between two rails.
+		float bar = abs(fract(m.x / 0.13) - 0.5) * 0.13;
+		float wide = max(0.012, 0.4 * aa.x);
+		cover = 1.0 - smoothstep(wide, wide + aa.x, bar);
+		cover = mix(cover, 0.22, smoothstep(0.02, 0.07, aa.x));
+		float rail = min(abs(m.y - 0.25), abs(m.y - 1.95));
+		cover = max(cover, within(rail, 0.022, max(aa.y, 0.0005)));
+		tone = paint * (0.85 + 0.2 * dirt);
+		shine = 0.5;
+		metal = 0.1;
 	}
 	if (cover < 0.999 && cover < mix(0.5, screen_dots(FRAGCOORD.xy), 0.92)) {
 		discard;

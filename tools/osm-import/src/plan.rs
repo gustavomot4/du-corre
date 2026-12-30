@@ -24,7 +24,6 @@ pub const REGION: Region = Region {
         Region::new(1, 1, -9, -6),
         // Beside Luz.
         Region::new(1, 3, -11, -11),
-        Region::new(9, 9, -11, -11),
         // Glicério and Aclimação.
         Region::new(7, 9, -1, 6),
         // Where the viaducts of Glicério begin, which are of the Radial Leste.
@@ -112,5 +111,7 @@ pub const CITY: Plan = Plan {
     tunnels: &[],
     paved: &[],
     room: false,
+    slide: None,
+    lined: false,
     greens: None,
 };

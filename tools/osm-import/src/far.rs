@@ -4,7 +4,8 @@ use dc_world::Surface;
 
 use crate::geo::{P2, Rect};
 use crate::ground::{KERB_M, Partition, drape, vertex};
-use crate::mesh::{BlockBuilder, WHITE, Wall};
+use crate::mesh::{BlockBuilder, Vertex, WHITE, Wall};
+use crate::paving::MURKY;
 use crate::poly::{self, Shapes};
 use crate::terrain::Terrain;
 
@@ -41,14 +42,26 @@ pub fn ground_by(
         poly::join(&poly::join(&part.grass, &part.wood), &part.path)
     };
     let green = poly::keep_larger_than(poly::simplify(&green, 2.0), 150.0);
+    // A river, not the ponds.
+    let water = poly::keep_larger_than(poly::simplify(&part.water, 1.0), 900.0);
+    let water = poly::intersect(&poly::subtract(&rest, &green), &water);
+    let lining = poly::keep_larger_than(poly::simplify(&part.lining, 1.0), 150.0);
+    let lining = poly::intersect(&poly::subtract(&rest, &green), &lining);
+    let plain = poly::subtract(&poly::subtract(&rest, &green), &poly::join(&water, &lining));
     let layers = [
         (Surface::Asphalt, road, 0.0),
         (Surface::Grass, poly::intersect(&rest, &green), KERB_M),
-        (Surface::Lot, poly::subtract(&rest, &green), KERB_M),
+        (Surface::Lot, plain, KERB_M),
+        (Surface::Water, water, KERB_M),
+        (Surface::Concrete, lining, KERB_M),
     ];
     for (surface, shapes, raise) in &layers {
         drape(shapes, bounds, cell, |t| {
-            block.draw(*surface, t.map(|p| vertex(terrain, p, *raise)));
+            let mut t = t.map(|p| vertex(terrain, p, *raise));
+            if *surface == Surface::Water {
+                t = t.map(|v| Vertex { color: MURKY, ..v });
+            }
+            block.draw(*surface, t);
         });
     }
     let corners: [P2; 4] = [

@@ -42,8 +42,69 @@ pub struct Plan {
     pub paved: &'static [i64],
     /// Pushes the ramps of the tunnels and the streets above them apart.
     pub room: bool,
+    /// The banks of the river are slabs of concrete.
+    pub lined: bool,
+    /// The way from a centre that came nearer to the places that did not.
+    pub slide: Option<Slide>,
     /// How the lawns and the parks of a city that did not shrink are.
     pub greens: Option<Greens>,
+}
+
+/// Next to a centre that was made smaller, an area begins where that centre
+/// ends, and is where it really is further on. In between everything is drawn
+/// out from south to north: the streets get longer, never wider.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Slide {
+    /// Of the real city, m: south of the first all of it moves, north of the
+    /// second nothing does.
+    pub z: P2,
+    /// How far, by x of the real city: x, then the move. In between, a line.
+    pub by: &'static [[f64; 3]],
+}
+
+impl Slide {
+    /// How much of the move counts there, from 0 to 1.
+    fn share(&self, z: f64) -> f64 {
+        ((z - self.z[1]) / (self.z[0] - self.z[1])).clamp(0.0, 1.0)
+    }
+
+    fn whole(&self, x: f64) -> P2 {
+        let (Some(first), Some(last)) = (self.by.first(), self.by.last()) else {
+            return [0.0; 2];
+        };
+        if x <= first[0] {
+            return [first[1], first[2]];
+        }
+        let pair = self.by.windows(2).find(|w| x <= w[1][0]);
+        pair.map_or([last[1], last[2]], |w| {
+            let t = (x - w[0][0]) / (w[1][0] - w[0][0]);
+            lerp([w[0][1], w[0][2]], [w[1][1], w[1][2]], t)
+        })
+    }
+
+    /// Where a point of the real city goes.
+    pub fn there(&self, p: P2) -> P2 {
+        add(p, mul(self.whole(p[0]), self.share(p[1])))
+    }
+
+    /// Where a point of the game comes from.
+    pub fn back(&self, q: P2) -> P2 {
+        let mut p = q;
+        // Each round is wrong by about a third of what the one before was.
+        for _ in 0..24 {
+            p = add(p, mul(sub(q, self.there(p)), 0.75));
+        }
+        p
+    }
+
+    fn push(&self, osm: &mut Osm) {
+        for node in &mut osm.nodes {
+            node.at = self.there(node.at);
+        }
+        for p in osm.areas.iter_mut().flat_map(|a| &mut a.rings).flatten() {
+            *p = self.there(*p);
+        }
+    }
 }
 
 /// The ramp of a bridge or of a tunnel where the map calls it a street: it needs
@@ -166,6 +227,7 @@ const FIELD_M: f64 = 32.0;
 pub struct Shrunk {
     /// From the game to the real city.
     back: Option<[Raster; 2]>,
+    slide: Option<Slide>,
     /// Buildings between the places: how many are left and how many went.
     pub kept: usize,
     pub dropped: usize,
@@ -174,9 +236,10 @@ pub struct Shrunk {
 impl Shrunk {
     /// Where a point of the game is in the real city.
     pub fn back(&self, p: P2) -> P2 {
-        match &self.back {
-            Some([x, z]) => [p[0] + x.at(p), p[1] + z.at(p)],
-            None => p,
+        match (&self.back, &self.slide) {
+            (Some([x, z]), _) => [p[0] + x.at(p), p[1] + z.at(p)],
+            (None, Some(slide)) => slide.back(p),
+            (None, None) => p,
         }
     }
 }
@@ -652,7 +715,13 @@ pub fn apply(osm: &mut Osm, plan: &Plan, map: &Rect, own: Option<&HashSet<i64>>)
     }
     if plan.places.iter().all(|p| p.by == [0.0; 2]) {
         osm.ways.retain(|way| !plan.gone.contains(&way.id));
-        return Shrunk::default();
+        if let Some(slide) = &plan.slide {
+            slide.push(osm);
+        }
+        return Shrunk {
+            slide: plan.slide,
+            ..Shrunk::default()
+        };
     }
     thin_out(osm, plan, own);
     let mut skeleton = Skeleton::new(osm, plan);
@@ -692,6 +761,7 @@ pub fn apply(osm: &mut Osm, plan: &Plan, map: &Rect, own: Option<&HashSet<i64>>)
     let (kept, dropped) = move_areas(osm, plan, &skeleton, &drift);
     Shrunk {
         back: Some(back),
+        slide: None,
         kept,
         dropped,
     }
@@ -888,6 +958,8 @@ mod tests {
         tunnels: &[],
         paved: &[],
         room: false,
+        slide: None,
+        lined: false,
         greens: None,
     };
     const MAP: Rect = Rect {
@@ -1018,6 +1090,8 @@ mod tests {
             tunnels: &[],
             paved: &[],
             room: false,
+            slide: None,
+            lined: false,
             greens: None,
         };
         let mut osm = city();
@@ -1025,5 +1099,23 @@ mod tests {
         let shrunk = apply(&mut osm, &STILL, &MAP, None);
         assert_eq!(before, (osm.ways.len(), line(&osm, "Lane")));
         assert_eq!(shrunk.back([12.0, 34.0]), [12.0, 34.0]);
+    }
+
+    #[test]
+    fn an_area_next_to_the_centre_is_drawn_out_and_then_is_where_it_is() {
+        const SLIDE: Slide = Slide {
+            z: [-3200.0, -4100.0],
+            by: &[[1000.0, 100.0, 380.0], [1500.0, -20.0, 400.0]],
+        };
+        assert_eq!(SLIDE.there([2300.0, -3100.0]), [2280.0, -2700.0]);
+        assert_eq!(SLIDE.there([900.0, -3200.0]), [1000.0, -2820.0]);
+        assert_eq!(SLIDE.there([2300.0, -4100.0]), [2300.0, -4100.0]);
+        assert_eq!(SLIDE.there([1200.0, -5000.0]), [1200.0, -5000.0]);
+        for x in [700.0, 1150.0, 1600.0, 2500.0] {
+            for z in [-2700.0, -3000.0, -3500.0, -4000.0, -4500.0] {
+                let p = SLIDE.back([x, z]);
+                assert!(dist(SLIDE.there(p), [x, z]) < 0.01, "{x} {z}: {p:?}");
+            }
+        }
     }
 }

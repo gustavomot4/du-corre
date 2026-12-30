@@ -53,6 +53,8 @@ const LOST_UNSEEN_M: f32 = 165.0;
 const FELL_BACK_M: f32 = 25.0;
 /// Wedged somewhere for this long, s, it is of no more use than one far away.
 const WEDGED_S: f32 = 4.0;
+/// Below this it fell off the map: the water of the Tietê is at -102.
+const DROWNED_M: f32 = -140.0;
 const WEDGED_MPS: f32 = 1.5;
 const WEDGED_M: f32 = 25.0;
 /// Until the first car after a call joins, s.
@@ -783,7 +785,7 @@ impl DcPolice {
                     let fell_back = gap > unit.closest_m + FELL_BACK_M;
                     let lost = gap > LOST_M
                         || (gap > LOST_UNSEEN_M && unit.unseen_s > 4.0 && fell_back)
-                        || at.y < -100.0;
+                        || at.y < DROWNED_M;
                     if lost || (wedged && !self.is_in_picture(at)) {
                         self.retire(index);
                         // Outrunning one buys some time.

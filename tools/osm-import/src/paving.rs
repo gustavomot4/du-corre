@@ -11,10 +11,13 @@ use crate::ground::{ROSE_GARDEN, sidewalk_width};
 use crate::old_town;
 use crate::osm::{Area, Osm};
 use crate::poly::{self, Shapes};
+use crate::river::River;
 use crate::streets::{Edge, Network};
 
 /// Ground that belongs to no street: the shader falls back to the map's axes.
 pub const PLAIN: [u8; 4] = [0; 4];
+/// The water of a river, by `g`: brown, and never clear.
+pub const MURKY: [u8; 4] = [0, 255, 0, 0];
 /// Added to the lanes of an expressway, which ground.gdshader keeps smooth.
 const EXPRESS: u8 = 16;
 /// In `g` of the grass surface: leaves on bare soil instead of a lawn.
@@ -45,6 +48,7 @@ pub struct Paving<'a> {
     net: &'a Network,
     /// Ground laid with large slabs, whatever street is near.
     slabs: Vec<Vec<P2>>,
+    river: Option<&'a River>,
     /// Length at each end of each street that belongs to the corner.
     corner: Vec<[f64; 2]>,
 }
@@ -78,7 +82,7 @@ fn frame(e: &Edge, p: P2) -> (f64, f64) {
 }
 
 impl<'a> Paving<'a> {
-    pub fn new(net: &'a Network, osm: &Osm) -> Self {
+    pub fn new(net: &'a Network, osm: &Osm, river: Option<&'a River>) -> Self {
         let laid = |a: &&Area| a.id == ROSE_GARDEN || a.tags.is("paving", "slabs");
         let gardens = osm.areas.iter().filter(laid);
         let slabs = gardens.flat_map(|a| a.rings.clone()).collect();
@@ -108,7 +112,27 @@ impl<'a> Paving<'a> {
                 })
             })
             .collect();
-        Self { net, slabs, corner }
+        Self {
+            net,
+            slabs,
+            river,
+            corner,
+        }
+    }
+
+    /// How the water looks there: a pond, or a river.
+    pub fn water(&self, p: P2) -> [u8; 4] {
+        let river = self.river.and_then(|r| r.away(p));
+        if river.is_some_and(|away| away < 0.5) {
+            MURKY
+        } else {
+            PLAIN
+        }
+    }
+
+    /// Metres along the canal and away from its water.
+    pub fn bank(&self, p: P2) -> P2 {
+        self.river.map_or(p, |r| r.bank(p))
     }
 
     /// The street a point of the ground belongs to.

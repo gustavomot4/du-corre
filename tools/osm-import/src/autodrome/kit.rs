@@ -5,7 +5,6 @@ use std::collections::BTreeMap;
 
 use dc_world::{BlockId, Prop, PropKind, Surface};
 
-use super::ground::Ground;
 use super::survey::Line;
 use crate::geo::{P2, add, dist, mul, right, sub, unit};
 use crate::mesh::{BlockBuilder, Vertex, face_normal};
@@ -23,7 +22,7 @@ pub enum Part {
     Tyres = 2,
     /// 0 the tall one beside a track, 1 the wire of any yard.
     Fence = 3,
-    /// 1: lit from below at night.
+    /// 1: lit from below at night, 2: of its own colour.
     Cloth = 4,
     Steel = 5,
     Seats = 6,
@@ -36,7 +35,10 @@ pub enum Part {
     Truss = 12,
     /// 1: on.
     Led = 13,
+    /// 0 cement, 1 the pale concrete where the samba schools go by, 2 blocks.
     Floor = 14,
+    /// Upright bars between two rails.
+    Bars = 15,
 }
 
 /// `a` of the same colour: the palette of venue.gdshader, in its order.
@@ -76,9 +78,17 @@ struct Pile {
     props: Vec<Prop>,
 }
 
+/// The place it all stands in: a wall around, and streets inside.
+pub trait Floor {
+    fn holds(&self, p: P2) -> bool;
+    fn is_driven(&self, p: P2) -> bool;
+    /// How much the ground comes up there over the terrain, m.
+    fn step(&self, p: P2) -> f64;
+}
+
 pub struct Kit<'a> {
     pub terrain: &'a Terrain,
-    floor: &'a Ground,
+    floor: &'a dyn Floor,
     piles: BTreeMap<(i32, i32), Pile>,
     /// What comes next is seen from its own block and around it.
     pub near: bool,
@@ -125,7 +135,7 @@ pub fn between(a: P3, b: P3, t: f64) -> P3 {
 }
 
 impl<'a> Kit<'a> {
-    pub fn new(terrain: &'a Terrain, floor: &'a Ground) -> Self {
+    pub fn new(terrain: &'a Terrain, floor: &'a dyn Floor) -> Self {
         Self {
             terrain,
             floor,

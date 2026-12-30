@@ -131,6 +131,9 @@ pub enum Trim {
     /// The blind wall of a building painted from side to side: which picture, how
     /// tall in 1/4 m in the seed and how wide in 1/8 m in the kind.
     Gable = 84,
+    /// The slabs on the banks of the Tietê. UV is metres along the canal and away
+    /// from the water.
+    Lining = 85,
 }
 
 /// How `Trim::Fascia` shows a name.

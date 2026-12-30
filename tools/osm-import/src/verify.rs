@@ -1010,8 +1010,20 @@ pub fn run(out: &Path) -> Result<()> {
         holes == 0,
         &format!("{asked} random points: {holes} without ground"),
     );
-    for p in hole_at.iter().take(6) {
-        println!("     no ground at ({:.0}, {:.0})", p[0], p[1]);
+    // One of each block, and how many are there.
+    let mut holed: Vec<(BlockId, P2, usize)> = Vec::new();
+    for p in hole_at {
+        let id = BlockId::containing(p[0] as f32, p[1] as f32);
+        match holed.iter_mut().find(|h| h.0 == id) {
+            Some(h) => h.2 += 1,
+            None => holed.push((id, p, 1)),
+        }
+    }
+    for (_, p, count) in holed.iter().take(6) {
+        println!(
+            "     no ground at ({:.0}, {:.0}), {count} points",
+            p[0], p[1]
+        );
     }
     println!("     {doubled} of them have two floors less than 2 m apart (bridge landings)");
 
