@@ -477,6 +477,17 @@ pub fn borders(blocks: &[Block], probes: &HashMap<BlockId, Probe>) -> (usize, us
                     if most > 0.01 {
                         most = most.min(step(ASIDE)).min(step(-ASIDE));
                     }
+                    // On the bank of a cutting the ground falls by more than that
+                    // between the two points: what counts is where each side ends.
+                    if most > 0.01 && most < f64::MAX {
+                        let edge = |probe: &Probe, p: P2, back: f64| {
+                            let from = [p[0] + back * f64::from(dx), p[1] + back * f64::from(dz)];
+                            let at = |p| probe.floors(p).first().map_or(f64::NAN, |f| f.0);
+                            1.5 * at(p) - 0.5 * at(from)
+                        };
+                        let ends = edge(own, p, -2.0 * NUDGE) - edge(other, q, 2.0 * NUDGE);
+                        most = most.min(ends.abs());
+                    }
                     if most == f64::MAX {
                         out.1 += 1;
                         continue;
