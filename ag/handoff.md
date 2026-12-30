@@ -31,6 +31,14 @@
   - **Referências (D-042):** código próprio, fotos só consultadas. Nenhum mural ou painel de artista foi copiado.
   - **Testes:** `verify` em 0 na área, na Marginal, na Paulista e nas divisas, 160 testes do gerador, e os testes do Godot em Linux sem janela. `reboucas.gd` passa em sete trajetos, sem carros estacionados e a 26 km/h nas três curvas em grampo da Vila; a 60 o piloto automático abre e bate na casa da esquina.
   - **Limites:** quadros por segundo no computador do dono não medidos.
+- **Claude · Jaraguá, Bandeirantes e Brasilândia, 30/12.** Duas áreas novas no tamanho e no relevo reais, medidas a laser (D-159): a rodovia com acostamento, defensa, passarelas, postos e pedágios, a subida e as seis torres do pico, a Matriz de Nossa Senhora do Ó com o largo e os morros da Brasilândia com os escadões. Feito na nuvem. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
+  - **Onde está:** [noroeste.md](../docs/noroeste.md), `canopy.rs`, `roadside.rs`, `kit.rs`, `landmarks/freguesia.rs` e `forest_looks.gdshaderinc`.
+  - **Para quem faz área nova:** `relief.tif`, `crowns.png` e `roadside = true` valem para qualquer área. A marca `shoulder:width` abre acostamento, e `agree`, em `markings.rs`, desfaz semáforos que abrem juntos no mapa todo.
+  - **Números em uso:** `Landmark` 220, `Trim` 120 e `Stone` 120 a 124.
+  - **Referências (D-042):** código próprio, fotos só consultadas. Nada copiado.
+  - **Mudou para todas as áreas:** `agree` (semáforos), `clear` em `decks.rs` (chão sob ponte curta), as placas verdes novas e 2 horas de prazo para o iniciador gerar o mapa.
+  - **Mexi nas vizinhas:** `cebolao` e `freguesia` ganharam o acostamento e as mesmas ruas do recorte daqui perto da divisa. Retoque de um lado vai no outro.
+  - **Limites:** quadros por segundo no computador do dono não medidos.
 - **Claude · Jogo sem paradas, 30/12.** A abertura não congela mais, e carro de encontro, racha e polícia chega sem parar o jogo (D-154). Nenhuma qualidade foi reduzida. Feito na nuvem e publicado na `main`.
   - **Onde está:** `loading/scene_opening.gd`, `loading/film_frames.gd`, `world/city_stock.gd`, `cars/car_prep.gd`, `shared/side_work.gd`, `shared/kept.gd`, `shared/graphics/drawn_sheet.gd` e, na ponte, `world.rs` e `bodywork.rs`.
   - **Leia antes de mexer em carro, letreiro ou cidade:** "O que trava o quadro" em [gráficos](../docs/graficos.md).

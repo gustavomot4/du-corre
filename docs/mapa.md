@@ -25,10 +25,9 @@ O gerador já faz isso (`shrink.rs`): [plan.rs](../tools/osm-import/src/plan.rs)
 | Radial Leste, até o Tatuapé | 8,6 km² | pronta, falta o dono avaliar |
 | Radial Leste, do Tatuapé a Itaquera, com o estádio | 14,7 km² | pronta, falta o dono avaliar |
 | Congonhas | 14 km² | pronta, falta o dono avaliar ([congonhas.md](congonhas.md)) |
-| Pico do Jaraguá | 1,5 km² | proposta |
-| Rodovia dos Bandeirantes | 1,5 km² | proposta |
-| Brasilândia | 1 km² | proposta |
 | Vila Madalena, Pinheiros e Rebouças | 8,3 km² | pronta, falta o dono avaliar |
+| Pico do Jaraguá e Rodovia dos Bandeirantes | 22 km² | pronta, falta o dono avaliar |
+| Brasilândia e Freguesia do Ó | 18 km² | pronta, falta o dono avaliar |
 
 ## Os lugares
 
@@ -469,9 +468,11 @@ A cidade é feita de áreas (D-142). Cada uma é gerada e guardada sozinha, e o 
 
 | Arquivo | O que tem | Quem mexe |
 |---|---|---|
-| `tools/osm-import/areas/<área>/area.toml` | nome, blocos, pontos de partida, `gone` (caminhos e pontos do OpenStreetMap a ignorar, como um semáforo repetido), `shut` (pedaços da divisa onde ninguém passa), `[[raised]]` e `[[sunk]]` (rampa de viaduto e de túnel), `tunnels` (túneis para dirigir), `paved` (caminhos fechados que são o piso de uma praça), `[rails]` (metrô e trem, com os prédios que são só telhado, em `halls`, e os de telha vermelha, em `red`), `works` (constrói rio, trilhos, linha de alta tensão e placas verdes), `boards` (só as placas verdes), `pitches` (campinhos e escadões), `[[canal]]` (rio entre muros de concreto, pelo nome e pela profundidade), `railed` (parques com grade), `[[lawn]]` (gramado com árvores contadas; com `whole = true`, os lotes vazios dentro dele também viram gramado), `[[palms]]` (fila de palmeiras) e `ready` | a sessão da área |
+| `tools/osm-import/areas/<área>/area.toml` | nome, blocos, pontos de partida, `gone` (caminhos e pontos do OpenStreetMap a ignorar, como um semáforo repetido), `shut` (pedaços da divisa onde ninguém passa), `[[raised]]` e `[[sunk]]` (rampa de viaduto e de túnel), `tunnels` (túneis para dirigir), `paved` (caminhos fechados que são o piso de uma praça), `[rails]` (metrô e trem, com os prédios que são só telhado, em `halls`, e os de telha vermelha, em `red`), `works` (constrói rio, trilhos, linha de alta tensão e placas verdes), `boards` (só as placas verdes), `pitches` (campinhos e escadões), `roadside` (escadões, passarelas, postos, pedágios, canteiros e torres, do que o mapa traz), `[[canal]]` (rio entre muros de concreto, pelo nome e pela profundidade), `railed` (parques com grade), `[[lawn]]` (gramado com árvores contadas; com `whole = true`, os lotes vazios dentro dele também viram gramado), `[[palms]]` (fila de palmeiras) e `ready` | a sessão da área |
 | `tools/osm-import/areas/<área>/map.osm.gz` | o pedaço do OpenStreetMap, com 700 m em volta | a sessão da área |
 | `tools/osm-import/areas/<área>/own.osm` | se existir, gramados, praças e árvores que o mapa aberto não tem; a Radial o escreve com `own.py` | a sessão da área |
+| `tools/osm-import/areas/<área>/relief.tif` | se existir, o chão medido a laser, em GeoTIFF, no lugar do relevo do Copernicus | a sessão da área |
+| `tools/osm-import/areas/<área>/crowns.png` | se existir, a altura das copas: um ponto a cada 4 m, valor em quartos de metro, mais 128 onde a mata é fechada | a sessão da área |
 | `tools/osm-import/src/landmarks/<área>.rs` | monumentos e prédios famosos dela. O `landmarks.rs` só ganha a chamada | a sessão da área |
 | `tools/osm-import/areas/seams/<a>-<b>.txt` | alturas da divisa entre duas áreas | quem abre a segunda, uma vez |
 | `generated/world/<área>/` | o resultado, fora do Git | ninguém: sai do `build` |
@@ -523,10 +524,12 @@ A área fica no lugar e no tamanho reais, sem encolher. Na divisa, os dois lados
 | `cebolao` | z de −24 a −13, x de −41 a −18 | `freguesia`, em x = −4352 m; `jaguare`, em z = −3072 m |
 | `jaguare` | z de −12 a −2, x de −39 a −20 | `marginal`, em z = −256 m; `madalena`, em x = −4864 m |
 | `tiete-leste` | z de −20 a −11, x de 15 a 32 | `tiete`, em x = 3840 m; `radial`, em z = −2560 m |
+| `jaragua` | x de −47 a −25, z de −58 a −25, com as linhas em `area.toml` | `cebolao`, em z = −6144 m e −5888 m |
+| `brasilandia` | z de −49 a −25, a leste do Jaraguá | `cebolao` e `freguesia`, em z = −6144 m |
 
 O autódromo tem as suas em [interlagos.md](interlagos.md).
 
-A Radial Leste tem notas próprias, com a divisa e os viadutos: [radial-leste.md](radial-leste.md). A continuação dela até o estádio também: [itaquera.md](itaquera.md). A Marginal Pinheiros, a Faria Lima e a Berrini também, com as divisas, as medidas e as fontes: [marginal-pinheiros.md](marginal-pinheiros.md). Congonhas e o aeroporto estão em [congonhas.md](congonhas.md). A Vila Madalena e a Rebouças, com o beco dos grafites, em [vila-madalena.md](vila-madalena.md). E a Marginal Tietê, com o sambódromo e o Cebolão: [marginal-tiete.md](marginal-tiete.md).
+A Radial Leste tem notas próprias, com a divisa e os viadutos: [radial-leste.md](radial-leste.md). A continuação dela até o estádio também: [itaquera.md](itaquera.md). A Marginal Pinheiros, a Faria Lima e a Berrini também, com as divisas, as medidas e as fontes: [marginal-pinheiros.md](marginal-pinheiros.md). Congonhas e o aeroporto estão em [congonhas.md](congonhas.md). A Vila Madalena e a Rebouças, com o beco dos grafites, em [vila-madalena.md](vila-madalena.md). E a Marginal Tietê, com o sambódromo e o Cebolão: [marginal-tiete.md](marginal-tiete.md). O Jaraguá, a Bandeirantes e a Brasilândia estão em [noroeste.md](noroeste.md).
 
 ## Prédios comuns: escolher a mistura
 
