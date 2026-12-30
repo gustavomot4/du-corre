@@ -43,6 +43,9 @@ struct Told {
     /// Where the trees are not as thick as elsewhere; the first that holds counts.
     #[serde(default, rename = "lawn")]
     lawns: Vec<Lawn>,
+    /// The river, the railways, the power lines and the green boards are built.
+    #[serde(default)]
+    works: bool,
     /// Rows of palms.
     #[serde(default, rename = "palms")]
     palms: Vec<Row>,
@@ -111,6 +114,7 @@ impl Area {
                 places: Vec::leak(vec![whole]),
                 streets: &[],
                 gone: Vec::leak(told.gone),
+                works: told.works,
                 greens: Some(Greens {
                     railed: Vec::leak(told.railed),
                     lawns: Vec::leak(told.lawns),

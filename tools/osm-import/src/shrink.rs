@@ -27,6 +27,9 @@ pub struct Plan {
     pub streets: &'static [&'static str],
     /// OpenStreetMap ways that would end in mid air or lead nowhere.
     pub gone: &'static [i64],
+    /// Builds the river, the railways, the power lines and the green boards. Too
+    /// long to come through a centre that was made smaller.
+    pub works: bool,
     /// How the lawns and the parks of a city that did not shrink are.
     pub greens: Option<Greens>,
 }
@@ -120,12 +123,6 @@ impl Shrunk {
 }
 
 impl Plan {
-    /// Whether everything stays where it is. Railways and power lines are too
-    /// long to come through a city that was made smaller.
-    pub fn is_real(&self) -> bool {
-        self.streets.is_empty() && self.places.iter().all(|p| p.by == [0.0; 2])
-    }
-
     fn place(&self, p: P2) -> Option<P2> {
         let within = |r: &Rect| (0..2).all(|k| r.min[k] <= p[k] && p[k] <= r.max[k]);
         self.places
@@ -750,6 +747,7 @@ mod tests {
         ],
         streets: &["Long", "Beside"],
         gone: &[9],
+        works: false,
         greens: None,
     };
     const MAP: Rect = Rect {
@@ -874,6 +872,7 @@ mod tests {
             places: &[],
             streets: &[],
             gone: &[],
+            works: false,
             greens: None,
         };
         let mut osm = city();

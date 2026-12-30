@@ -287,10 +287,10 @@ fn assemble(
     }
     let bumps = iron::press(&net, &mut terrain);
     old_town::sink(&mut terrain);
-    if let Some(river) = River::find(osm).filter(|_| ask.plan.is_real()) {
+    if let Some(river) = River::find(osm).filter(|_| ask.plan.works) {
         river.dig(&net, &mut terrain, base);
     }
-    let mut rails = if ask.plan.is_real() {
+    let mut rails = if ask.plan.works {
         Rails::find(osm, &terrain)
     } else {
         Rails::default()
@@ -310,7 +310,7 @@ fn assemble(
 
     let barriers = Barriers::build(&net);
     let stayed = Stayed::build(&net, &decks, &terrain);
-    let (power, boards) = if ask.plan.is_real() {
+    let (power, boards) = if ask.plan.works {
         (
             Power::find(osm, &net, &terrain),
             Boards::find(osm, &net, &decks, &terrain),

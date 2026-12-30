@@ -1,5 +1,7 @@
 name = "Marginal Pinheiros"
 ready = true
+# The river, the railways, the power lines and the green boards.
+works = true
 # Offices of glass along the avenues; the rest is said below.
 mix = "berrini"
 rows = [

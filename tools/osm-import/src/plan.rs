@@ -90,6 +90,7 @@ pub const CITY: Plan = Plan {
         "Viaduto Santa Ifigênia",
     ],
     // The Minhocão ends at Santa Cecília and begins at Marechal Deodoro.
+    works: false,
     gone: &[
         679_365_055,
         679_365_053,

@@ -514,6 +514,7 @@ mod tests {
             places: &[],
             streets: &[],
             gone: &[],
+            works: false,
             greens: None,
         };
         let region = Region::new(-1, 0, -1, 0);
