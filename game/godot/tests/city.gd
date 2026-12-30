@@ -71,8 +71,9 @@ func _initialize() -> void:
 	if not folder.is_empty():
 		_world.set("folder", folder)
 	# The autopilot keeps to its line whatever is ahead; tests/traffic.gd has the
-	# cars.
+	# cars and tests/racers.gd the racers.
 	_city.get_node("Traffic").set("most", 0)
+	_city.get_node("StreetRacers").set("enabled", false)
 	root.add_child(_city)
 	# _ready runs before the first frame.
 	_check.call_deferred()

@@ -112,8 +112,9 @@ func _ready() -> void:
 		_furnish()
 	for key in STREET_MATERIALS:
 		materials.adopt(props.get(key))
-	for material: ShaderMaterial in ($Trains.get("materials") as Dictionary).values():
-		materials.adopt(material)
+	for runs: Node in [$Trains, $Flights]:
+		for material: ShaderMaterial in (runs.get("materials") as Dictionary).values():
+			materials.adopt(material)
 	materials.put(&"shop_table", ImageTexture.create_from_image(DcShops.table()))
 	# The world got a copy before the props came to the list.
 	world.set("materials", materials.all)

@@ -737,6 +737,17 @@ void fragment() {
 		color = mix(cement, earth, bare);
 		shine = mix(shine, 0.97, bare);
 		soak *= mix(0.7, 0.35, bare);
+		if (abs(street.g * 255.0 - 253.0) < 0.5) {
+			// The apron of an airport: slabs of concrete five metres wide along the
+			// runway (UV), their joints filled with tar, stained where the planes stand.
+			color = vec3(0.235, 0.232, 0.220) * (0.80 + 0.30 * large) * g.r * (0.92 + 0.14 * hash(floor(st / 5.0 + 0.5)));
+			float seam = grid_lines(st, vec2(5.0), 0.018);
+			color *= 1.0 - 0.62 * seam;
+			color *= 1.0 - 0.30 * smoothstep(0.58, 0.82, noise(p * 0.21 + 5.0) * 0.6 + noise(p * 1.3) * 0.4);
+			shine = rough;
+			soak = wetness * 0.8;
+			relief.height = 0.0;
+		}
 	} else if (kind == GRASS) {
 		float blades = mix(layers(p * vec2(9.0, 7.0)), 0.5, distant);
 		color *= 0.35 + 0.9 * blades + 0.4 * large;
@@ -745,6 +756,13 @@ void fragment() {
 			float stones = mix(layers(p * 14.0), 0.5, distant);
 			color = vec3(0.23, 0.125, 0.085) * (0.62 + 0.55 * stones + 0.25 * large);
 			relief.height += 0.02 * stones * (1.0 - distant);
+			shine = 0.95;
+		} else if (abs(street.g * 255.0 - 253.0) < 0.5) {
+			// Mown short and burnt by the sun, with the red earth of the city between.
+			float dry = smoothstep(0.35, 0.70, layers(p * 0.045 + 7.0));
+			color = mix(color, vec3(0.205, 0.185, 0.080) * (0.45 + 0.85 * blades), 0.65 * dry);
+			float earth = smoothstep(0.60, 0.74, layers(p * 0.07 + 31.0) * 0.75 + 0.25 * noise(p * 0.9));
+			color = mix(color, vec3(0.260, 0.115, 0.060) * (0.7 + 0.5 * blades), 0.8 * earth);
 			shine = 0.95;
 		} else if (street.g > 0.0) {
 			color = forest_floor(p, blades, large, distant);

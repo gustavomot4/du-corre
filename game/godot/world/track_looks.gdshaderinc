@@ -1,14 +1,16 @@
 // The asphalt of a race track, for ground.gdshader, after its `Road`. COLOR and UV
 // come from tools/osm-import/src/autodrome/ground.rs: UV is metres along the lap and
 // to the right of its middle, r = seed, g = which asphalt, b = where the racing line
-// goes, from 10 m left to 10 m right, a = half of the road in 1/8 m.
+// goes, from 10 m left to 10 m right, a = half of the road in 1/8 m. On a runway (from
+// tools/osm-import/src/airport/ground.rs) b is how long it is, by 10 m.
 const int RACE_TRACK = 127;
 const int PIT_LANE = 126;
 const int RUN_OFF = 125;
+const int RUNWAY = 124;
 
 bool is_race(float code) {
 	int which = int(code * 255.0 + 0.5);
-	return which >= RUN_OFF && which <= RACE_TRACK;
+	return which >= RUNWAY && which <= RACE_TRACK;
 }
 
 Road race_road(vec2 st, vec4 data, vec2 world, float pixel, float range) {
@@ -27,6 +29,25 @@ Road race_road(vec2 st, vec4 data, vec2 world, float pixel, float range) {
 		road.tone *= 1.0 - 0.28 * mark;
 		float joint = within(abs(fract(across / 7.4) - 0.5) * 7.4, 0.02, pixel) * near;
 		road.tone *= 1.0 - 0.25 * joint;
+		return road;
+	}
+	if (which == RUNWAY) {
+		// Grooved across, and black where the wheels of every landing touch it.
+		float long_m = data.b * 2550.0;
+		float zone = exp(-pow((st.x - 480.0) / 260.0, 2.0)) + 0.7 * exp(-pow((long_m - st.x - 420.0) / 240.0, 2.0));
+		float streaks = noise(vec2(st.x * 0.016, st.y * 1.7)) * 0.55 + noise(vec2(st.x * 0.05 + 40.0, st.y * 6.0)) * 0.45;
+		float gear = exp(-pow((abs(st.y) - 3.4) / 2.6, 2.0));
+		float rubber = clamp(zone * gear * (0.35 + 1.1 * streaks), 0.0, 1.0);
+		road.tone = mix(0.96, 1.10, noise(world * 0.02)) * mix(1.0, 0.36, rubber);
+		road.worn = 0.50 * (1.0 - rubber);
+		road.rough -= 0.10 * rubber;
+		float groove = 0.5 + 0.5 * cos(st.x * 6.2832 / 0.038);
+		road.tone *= 1.0 - 0.22 * groove * (1.0 - smoothstep(0.004, 0.014, pixel));
+		// The joints of the paver, along it, and a patch now and then.
+		float lane = abs(fract(st.y / 3.75) - 0.5) * 3.75 - 1.875;
+		road.tone *= 1.0 - 0.18 * within(abs(lane), 0.014, pixel) * near;
+		float patch_of = hash(floor(vec2(st.x / 31.0, st.y / 7.5)));
+		road.tone *= patch_of > 0.94 ? 0.86 : 1.0;
 		return road;
 	}
 	if (which == PIT_LANE) {
