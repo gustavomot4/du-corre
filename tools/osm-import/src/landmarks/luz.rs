@@ -1172,7 +1172,7 @@ impl Model<'_> {
     }
 
     /// Hard to a wheel and never seen.
-    fn firm(&mut self, surface: Surface, corners: [P3; 4], out: P3) {
+    pub(super) fn firm(&mut self, surface: Surface, corners: [P3; 4], out: P3) {
         if !self.near {
             return;
         }

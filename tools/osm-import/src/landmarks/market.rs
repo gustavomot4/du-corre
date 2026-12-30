@@ -192,11 +192,15 @@ impl Model<'_> {
             self.block_on(q, [side, side + 0.4], [low + 0.5, 4.6], [0.0, 0.2]);
         }
         self.block_on(q, [m - 1.9, m + 1.9], [4.6, 5.0], [0.0, 0.45]);
-        self.gable(q, [m - 1.8, m + 1.8], [5.0, 5.95], [0.0, 0.25]);
-        let stone = self.stone();
+        self.gable(q, [m - 1.95, m + 1.95], [5.0, 6.05], [0.0, 0.4]);
         for way in [-1.0, 1.0] {
-            let (a, b) = (q.at(m + way * 2.0, 5.05, 0.3), q.at(m, 6.12, 0.3));
-            self.limb(a, b, [0.2, 0.2], 4, stone);
+            let band = [
+                [m + way * 2.05, 5.0],
+                [m + way * 2.05, 5.2],
+                [m, 6.3],
+                [m, 6.05],
+            ];
+            self.slabs(q, &band, 0.46);
         }
         // Wedges of stone round the arch, and the console on its key.
         let wedges = 17;

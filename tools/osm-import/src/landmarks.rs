@@ -5,9 +5,11 @@
 //! Each one is built in a frame of its own: x to the right as seen from the
 //! avenue, y up from its sidewalk, z away from the avenue.
 
+mod abbey;
 mod altino;
 mod bandeiras;
 mod belem;
+mod bento;
 mod cathedral;
 mod centre;
 mod civic;
@@ -206,6 +208,11 @@ pub enum Landmark {
     /// The Mercado Municipal and the two houses beside it, in `market.rs`.
     Market = 127,
     MarketOffice = 128,
+    /// The Mosteiro de São Bento, its church and the low houses behind them, in
+    /// `bento.rs` and `abbey.rs`.
+    Monastery = 129,
+    Abbey = 130,
+    CloisterHouse = 131,
     /// Along the Radial Leste, from 160 on: Palácio das Indústrias and the Bom Jesus
     /// do Brás.
     Industrias = 160,
@@ -288,6 +295,10 @@ const PLACES: &[(i64, Landmark)] = &[
     (-4_602_996, Landmark::Market),
     (305_138_600, Landmark::MarketOffice),
     (424_587_187, Landmark::MarketOffice),
+    (-4_611_189, Landmark::Monastery),
+    (1_583_300_166, Landmark::Abbey),
+    (-22_225_567, Landmark::CloisterHouse),
+    (-22_225_568, Landmark::CloisterHouse),
     // A relation: its number goes with a minus.
     (-18_874_084, Landmark::Annex),
     (265_727_475, Landmark::School),
@@ -475,6 +486,9 @@ impl Landmark {
             Self::RedOffices => Some(osorio::TOP),
             Self::Market => Some(market::TOP),
             Self::MarketOffice => Some(8.6),
+            Self::Monastery => Some(bento::TOP),
+            Self::Abbey => Some(abbey::TOP),
+            Self::CloisterHouse => Some(11.5),
             Self::Industrias => Some(17.6),
             Self::Matriz => Some(17.0),
             Self::Imigrantes => Some(10.6),
@@ -610,6 +624,9 @@ impl Landmark {
                 | Self::RedOffices
                 | Self::Market
                 | Self::MarketOffice
+                | Self::Monastery
+                | Self::Abbey
+                | Self::CloisterHouse
                 | Self::Founders
                 | Self::Bandeiras
                 | Self::Obelisco
@@ -1638,6 +1655,9 @@ pub fn dress(
         Landmark::RedOffices => m.red_offices(body),
         Landmark::Market => m.market(body),
         Landmark::MarketOffice => m.market_office(body),
+        Landmark::Monastery => m.monastery(body, terrain),
+        Landmark::Abbey => m.abbey(body, terrain),
+        Landmark::CloisterHouse => m.cloister_house(body, terrain),
         Landmark::Annex => m.annex(body),
         Landmark::MilkGlass => m.photo_house(foot),
         Landmark::GlassTower | Landmark::PyramidFoot | Landmark::Wave | Landmark::Museum => {}

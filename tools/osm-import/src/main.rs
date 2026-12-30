@@ -8,6 +8,7 @@ mod avenue;
 mod banks;
 mod barriers;
 mod beds;
+mod bento;
 mod boards;
 mod border;
 mod build;

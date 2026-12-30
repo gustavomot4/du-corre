@@ -136,7 +136,7 @@ Em 23/12/2026 as duas ruas ganharam vida: ciclistas na ciclovia, fila e mesa nos
 
 Prontos em 23/12/2026, no mesmo mapa da Paulista. Ficam em tamanho real o miolo da Sé e da Liberdade e a faixa do Minhocão ao São Bento. A Luz chegou 400 m mais perto, e o Mercadão, 230 m.
 
-- **Prédios com desenho próprio:** Catedral da Sé, Theatro Municipal, Copan, Edifício Itália, Altino Arantes, Martinelli, Pinacoteca, Mercado Municipal, Estação Júlio Prestes, Estação Pinacoteca e Estação da Luz, com o relógio.
+- **Prédios com desenho próprio:** Catedral da Sé, Theatro Municipal, Copan, Edifício Itália, Altino Arantes, Martinelli, Pinacoteca, Mosteiro de São Bento, Mercado Municipal, Estação Júlio Prestes, Estação Pinacoteca e Estação da Luz, com o relógio.
 - **Praças de pedra:** Sé, Pátio do Colégio, São Bento, Roosevelt e Liberdade. A da República é jardim, com os lagos.
 - **Liberdade:** o portal vermelho no começo do viaduto, lanternas de papel em poste vermelho em cinco ruas e lojas orientais.
 - **Minhocão** por cima da Amaral Gurgel, com o mundo de baixo na sombra, e as lojas de som e peça da Duque de Caxias.
@@ -299,6 +299,17 @@ Cada prédio é refeito a partir de medidas e de fotos só consultadas (D-137). 
 | Casas ao lado | Dois andares, arcos com grade em cima e janelas largas embaixo | Contorno do OpenStreetMap, fachada das fotos |
 
 **Simplificado ou estimado:** a altura da cornija (15,4 m) saiu das fotos. Os lados e os fundos repetem os arcos da frente, porque não há foto deles aqui. O telhado segue um desenho comum de galpões com vidro na cumeeira. Não há interior. Os relevos de frutas e folhas viraram rosetas simples.
+
+**Mosteiro de São Bento, pronto em 30/12/2026.** O largo está em [bento.rs](../tools/osm-import/src/bento.rs), o colégio e o mosteiro em [landmarks/bento.rs](../tools/osm-import/src/landmarks/bento.rs), a igreja em [abbey.rs](../tools/osm-import/src/landmarks/abbey.rs), os materiais em [bento_looks.gdshaderinc](../game/godot/world/bento_looks.gdshaderinc) e o piso em [bento_floor.gdshaderinc](../game/godot/world/bento_floor.gdshaderinc).
+
+| Parte | No jogo | De onde vem |
+|---|---|---|
+| Igreja | Duas torres de granito com trios de arcos, pirâmides de pedra com cruz e santos nos cantos. No meio, o janelão, o relógio dourado, o balcão curvo e São Bento em bronze, de cajado e barba longa, entre as duas portas | Contorno do OpenStreetMap, resto das fotos |
+| Colégio e Faculdade | Frontões curvos com medalhão, varandas de três arcos, relevos de terracota e o portal com o nome | Contorno do OpenStreetMap, vãos das fotos |
+| Mosteiro | Seis vãos com janelas em par, o corpo de pedra com a torrinha, a sacada e a balaustrada. Atrás, pátios e telhados de telha | Contorno do OpenStreetMap, fotos aéreas |
+| Largo | Piso vermelho junto às fachadas, lajes cinza no resto, gradil, postes de três luzes, árvores e o vão do metrô, com muro de concreto e escada | Contorno do OpenStreetMap, fotos |
+
+**Simplificado ou estimado:** as alturas (cornija das torres a 34 m, ponta a 42 m) saíram das proporções das fotos, porque o OpenStreetMap só dá a altura do conjunto. O vão do metrô tem 4,6 m de fundo por estimativa, contorno mais reto que o real e portas só desenhadas. O lado da Rua Florêncio de Abreu e os fundos não foram conferidos em foto. As árvores do largo não estão no lugar exato. Não há interior.
 
 ## Prédios históricos da Paulista
 

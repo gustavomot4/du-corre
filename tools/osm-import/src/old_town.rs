@@ -11,7 +11,7 @@ use crate::landmarks::Landmark;
 use crate::poly;
 use crate::se_square;
 use crate::terrain::Terrain;
-use crate::{julio, luz, market};
+use crate::{bento, julio, luz, market};
 
 /// A garden with a street above it on one side: Praça Ramos de Azevedo. From the
 /// lower end of the wall to the upper one, as seen from the street with the
@@ -60,6 +60,7 @@ fn smooth(t: f64) -> f64 {
 /// Cuts the garden out of the hillside.
 pub fn sink(terrain: &mut Terrain) {
     luz::sink(terrain);
+    bento::sink(terrain);
     let ring = ramos();
     let rings = [ring.clone()];
     let bounds = crate::geo::Rect::around(&ring).grown(2.0);
@@ -95,6 +96,7 @@ pub fn taken(p: P2) -> bool {
         || se_square::taken(p)
         || college::taken(p)
         || luz::taken(p)
+        || bento::taken(p)
 }
 
 /// Lawns people walk up to: no rail round them.
@@ -186,6 +188,7 @@ pub fn is_open_ground(p: P2) -> bool {
         || julio::holds(p)
         || inside(p, &[julio::yard()])
         || market::holds(p)
+        || bento::holds(p)
 }
 
 pub fn squares() -> Vec<Vec<P2>> {
@@ -200,6 +203,7 @@ pub fn squares() -> Vec<Vec<P2>> {
     all.extend(luz::outlines());
     all.extend(julio::outlines());
     all.push(market::yard());
+    all.push(bento::outline());
     all
 }
 
@@ -444,6 +448,7 @@ pub fn planted() -> Vec<Planted> {
     out.extend(luz::planted());
     out.extend(julio::planted());
     out.extend(market::planted());
+    out.extend(bento::planted());
     out
 }
 
@@ -458,6 +463,8 @@ pub fn pavement(p: P2) -> Option<u8> {
     const CONCRETE: u8 = 8 + 11;
     /// Red slabs with bands of grey, by `julio_floor.gdshaderinc`.
     const BANDS: u8 = 8 + 12;
+    /// Small red tiles and grey slabs, by `bento_floor.gdshaderinc`.
+    const BENTO: u8 = 8 + 13;
     /// Portuguese mosaic in dark waves.
     const WAVES: u8 = 8 + 5;
     /// The square of the cathedral, by `se_floor.gdshaderinc`.
@@ -474,6 +481,9 @@ pub fn pavement(p: P2) -> Option<u8> {
     }
     if julio::holds(p) {
         return Some(BANDS);
+    }
+    if bento::holds(p) {
+        return Some(BENTO);
     }
     if inside(p, &[julio::yard()]) || market::holds(p) {
         return Some(CONCRETE);
@@ -520,7 +530,8 @@ mod tests {
                 || college::holds(thing.at)
                 || luz::holds(thing.at)
                 || julio::holds(thing.at)
-                || market::holds(thing.at);
+                || market::holds(thing.at)
+                || bento::holds(thing.at);
             assert!(square || !taken(thing.at), "{:?}", thing.at);
         }
     }
