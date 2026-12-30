@@ -8,7 +8,7 @@ use super::survey::Survey;
 use crate::geo::{P2, add, dist, lerp, mul, project, right, sub, unit};
 
 /// Half of an opening.
-pub const HALF_M: f64 = 3.8;
+pub const HALF_M: f64 = 4.4;
 const LEAF_M: f64 = 2.5;
 const WALL_M: f64 = 2.8;
 /// Where another wall runs along the edge there is no need for this one.

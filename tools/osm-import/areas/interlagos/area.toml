@@ -1,5 +1,6 @@
 name = "Interlagos"
 ready = true
+mix = "oficinas"
 rows = [
     [28, -23, -19],
     [29, -24, -20],
@@ -52,3 +53,8 @@ name = "Av. Interlagos"
 street = "Avenida Interlagos"
 near = [-4350.0, 14350.0]
 toward = [-0.2, 1.0]
+
+[[quarter]]
+mix = "berrini"
+x = [-6500.0, -4600.0]
+z = [7168.0, 8700.0]

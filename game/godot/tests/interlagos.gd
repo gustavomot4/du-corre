@@ -18,10 +18,11 @@ const SLIDE_M := 0.5
 ## From the square to the track: by the houses of the gate, round the outside of the
 ## track and in where it climbs to the pits.
 const WAY_IN: Array[Vector2] = [
-	Vector2(-4645, 15487),
-	Vector2(-4624, 15478),
-	Vector2(-4608, 15465),
-	Vector2(-4599, 15445),
+	Vector2(-4652, 15480),
+	Vector2(-4634, 15480),
+	Vector2(-4624, 15479),
+	Vector2(-4610, 15473),
+	Vector2(-4601, 15458),
 	Vector2(-4595, 15425),
 	Vector2(-4591, 15405),
 	Vector2(-4589, 15385),
