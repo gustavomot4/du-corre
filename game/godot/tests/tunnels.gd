@@ -28,6 +28,8 @@ const AT_LAST_M := 60.0
 ## A tube lies at least this far below the street it starts from, m.
 const DEEP_M := 4.0
 
+## How far to the side of the straight line between the ends a way may go, m.
+var _aside_m := 400.0
 var _from_y := 0.0
 var _low := 0.0
 
@@ -82,7 +84,7 @@ func _longest_route(way: String) -> PackedVector3Array:
 	var ends: Array = _ways()[way]
 	var from := Vector2(ends[0], ends[1])
 	var to := Vector2(ends[2], ends[3])
-	var region := Rect2(from, Vector2.ZERO).expand(to).grow(400.0)
+	var region := Rect2(from, Vector2.ZERO).expand(to).grow(_aside_m)
 	var starts := {}
 	var streets: Array[Dictionary] = []
 	for street: Dictionary in _world.call("map_streets"):
@@ -92,9 +94,7 @@ func _longest_route(way: String) -> PackedVector3Array:
 		var length := 0.0
 		for i in points.size() - 1:
 			length += points[i].distance_to(points[i + 1])
-		var name: String = street["name"]
-		var tunnel := name.is_empty() or name.begins_with("Túnel")
-		street["cost"] = length * (1.0 if tunnel else ABOVE)
+		street["cost"] = length * (1.0 if _is_wanted(street["name"]) else ABOVE)
 		if not starts.has(_key(points[0])):
 			starts[_key(points[0])] = []
 		(starts[_key(points[0])] as Array).append(streets.size())
@@ -131,9 +131,21 @@ func _longest_route(way: String) -> PackedVector3Array:
 	var route := PackedVector3Array()
 	for point in line:
 		# Right on its own street, whatever passes above.
-		var spot: Transform3D = _world.call("nearest_road", Vector3(point.x, 0.0, point.y))
+		var spot: Transform3D = _world.call(
+			"nearest_road", Vector3(point.x, _height(route), point.y)
+		)
 		route.append(Vector3(point.x, spot.origin.y, point.y))
 	return route
+
+
+# From where the next height is looked for: the ways of this test start at street level.
+func _height(_route: PackedVector3Array) -> float:
+	return 0.0
+
+
+# Of the streets between the two ends, those the test is about.
+func _is_wanted(street: String) -> bool:
+	return street.is_empty() or street.begins_with("Túnel")
 
 
 func _key(point: Vector2) -> Vector2i:
