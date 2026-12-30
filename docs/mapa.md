@@ -366,7 +366,7 @@ Cada peça foi conferida em fotos de 2015 a 2025 da Wikimedia Commons, só para 
 | Auditório | A cunha branca, a entrada recortada na ponta baixa, a Labareda vermelha e a porta do palco | Planta do OpenStreetMap e altura do lado do palco por fotos |
 | Pavilhões | Bienal com quatro andares e brises, Museu Afro Brasil e Pavilhão das Culturas com os pilares inclinados | Contornos e alturas do OpenStreetMap: 22,4, 11,7 e 13,2 m |
 | Planetário | A cúpula branca, o anel amarelo, a parede redonda e a marquise de metal que abre para quem chega | Contornos do OpenStreetMap. Alturas por proporção em [fotos](https://commons.wikimedia.org/wiki/Category:Planet%C3%A1rio_do_Ibirapuera) |
-| Pavilhão Japonês | Painéis brancos entre pilares escuros, varanda de madeira e telhado de quatro águas | Contorno do OpenStreetMap. Beiral e inclinação por [fotos](https://commons.wikimedia.org/wiki/Category:Pavilh%C3%A3o_Japon%C3%AAs_(Ibirapuera_Park)) |
+| Pavilhão Japonês | Painéis brancos entre pilares escuros, varanda de madeira e telhado de quatro águas. Na entrada, o jardim de pedra com arbustos podados e a lanterna | Contorno do OpenStreetMap. Beiral e inclinação por [fotos](https://commons.wikimedia.org/wiki/Category:Pavilh%C3%A3o_Japon%C3%AAs_(Ibirapuera_Park)) |
 | Monumento a Pedro Álvares Cabral | A estátua de braços abertos, o pedestal com o escudo de Portugal, a vela e as ondas de concreto e o mastro | Lugar no OpenStreetMap, com 5 m de estátua. O resto por proporção em [fotos](https://commons.wikimedia.org/wiki/Category:Monumento_a_Pedro_%C3%81lvares_Cabral_(Parque_do_Ibirapuera)) |
 | Túneis Ayrton Senna | Os dois túneis de verdade, um em cada sentido, por baixo do parque: 1,5 e 1,7 km, com rampa entre muros, boca, paredes e luz própria de dia e de noite | Traçado, faixas e altura máxima de 4 m do OpenStreetMap. A profundidade (6,4 m) e o acabamento são do jogo |
 | Complexo João Jorge Saad | Os viadutos da 23 de Maio, com rampas compridas o bastante para passar por cima sem dobra | OpenStreetMap, com o começo das rampas em `raised` |
@@ -387,7 +387,8 @@ Onde o jogo se afasta do real:
 - Os dois túneis longos quase se encostam no mapa aberto. No jogo o do sul fica até 5 m mais para o lado.
 - O corredor de ônibus da Avenida Ibirapuera passa a 3,4 m da rua de baixo, menos que o real.
 - A fonte do lago não aparece: a real só funciona em alguns horários.
-- A praça de asfalto na frente do Planetário e o jardim de pedras do Pavilhão Japonês são gramado.
+- O jardim do Pavilhão Japonês segue uma foto da entrada, em tamanho estimado. O espelho d'água das carpas e a grade em volta não aparecem.
+- O piso da praça do Planetário é o de calçada do jogo, não o de pedra do real.
 
 As praças em volta do parque são abertas, sem grade e com poucas árvores, como na vida real. Só o parque tem gradil.
 
@@ -399,7 +400,7 @@ A cidade é feita de áreas (D-142). Cada uma é gerada e guardada sozinha, e o 
 
 | Arquivo | O que tem | Quem mexe |
 |---|---|---|
-| `tools/osm-import/areas/<área>/area.toml` | nome, blocos, pontos de partida, `gone` (caminhos do OpenStreetMap a ignorar), `shut` (pedaços da divisa onde ninguém passa), `[[raised]]` e `[[sunk]]` (rampa de viaduto e de túnel), `tunnels` (túneis para dirigir), `[rails]` (metrô e trem, com os prédios que são só telhado), `works` (constrói rio, trilhos, linha de alta tensão e placas verdes), `railed` (parques com grade), `[[lawn]]` (gramado com árvores contadas; com `whole = true`, os lotes vazios dentro dele também viram gramado), `[[palms]]` (fila de palmeiras) e `ready` | a sessão da área |
+| `tools/osm-import/areas/<área>/area.toml` | nome, blocos, pontos de partida, `gone` (caminhos do OpenStreetMap a ignorar), `shut` (pedaços da divisa onde ninguém passa), `[[raised]]` e `[[sunk]]` (rampa de viaduto e de túnel), `tunnels` (túneis para dirigir), `paved` (caminhos fechados que são o piso de uma praça), `[rails]` (metrô e trem, com os prédios que são só telhado), `works` (constrói rio, trilhos, linha de alta tensão e placas verdes), `railed` (parques com grade), `[[lawn]]` (gramado com árvores contadas; com `whole = true`, os lotes vazios dentro dele também viram gramado), `[[palms]]` (fila de palmeiras) e `ready` | a sessão da área |
 | `tools/osm-import/areas/<área>/map.osm.gz` | o pedaço do OpenStreetMap, com 700 m em volta | a sessão da área |
 | `tools/osm-import/areas/<área>/own.osm` | se existir, gramados, praças e árvores que o mapa aberto não tem; a Radial o escreve com `own.py` | a sessão da área |
 | `tools/osm-import/src/landmarks/<área>.rs` | monumentos e prédios famosos dela. O `landmarks.rs` só ganha a chamada | a sessão da área |

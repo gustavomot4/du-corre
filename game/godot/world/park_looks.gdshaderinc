@@ -38,6 +38,8 @@ const int PARK_TUBE_SIDE = 31;
 const int PARK_TUBE_WALL = 32;
 const int PARK_TUBE_TOP = 33;
 const int PARK_SCREEN = 34;
+const int PARK_GRAVEL = 35;
+const int PARK_HEDGE = 36;
 
 const int BANDEIRAS = 23;
 const int OBELISCO = 24;
@@ -213,6 +215,22 @@ vec3 park_skin(int finish, vec2 m, vec3 at, vec3 out_dir, float stain, float pix
 		float bay = max(lines(m.x, 3.36, 0.07, pixel), lines(m.y - 1.6, 3.36, 0.06, pixel));
 		vec3 own = vec3(0.250, 0.248, 0.240) * mix(stain, 1.0, 0.4);
 		return mix(mix(own, vec3(0.030, 0.032, 0.034), hole), own * 1.15, bay);
+	}
+	if (finish == PARK_GRAVEL) {
+		// Pale stones as big as a nut, raked in long lines.
+		float seen = 1.0 - smoothstep(0.02, 0.08, pixel);
+		float stones = mix(0.5, noise(m * 46.0) * 0.6 + noise(m * 21.0) * 0.4, seen);
+		float rake = 0.5 + 0.5 * sin(m.y * 6.2832 / 0.16 + 1.6 * noise(m * 0.5));
+		vec3 own = vec3(0.330, 0.312, 0.280) * (0.86 + 0.28 * noise(m * 0.7));
+		return own * (0.55 + 0.90 * stones) * mix(1.0, 0.86 + 0.28 * rake, 1.0 - smoothstep(0.03, 0.10, pixel));
+	}
+	if (finish == PARK_HEDGE) {
+		// Small dark leaves cut flat, lighter where they are new.
+		vec2 q = vec2(m.x + at.x * 0.6, m.y * 1.1 + at.z * 0.6);
+		float seen = 1.0 - smoothstep(0.02, 0.09, pixel);
+		float leaves = mix(0.5, noise(q * 34.0) * 0.55 + noise(q * 15.0) * 0.45, seen);
+		vec3 own = mix(vec3(0.020, 0.048, 0.014), vec3(0.050, 0.098, 0.026), smoothstep(0.3, 0.8, leaves));
+		return own * (0.8 + 0.5 * noise(q * 2.2)) * mix(0.55, 1.0, smoothstep(-0.2, 0.7, up));
 	}
 	if (finish == PARK_WOOD) {
 		shine = 0.7;

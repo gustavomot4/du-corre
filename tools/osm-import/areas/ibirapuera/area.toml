@@ -23,11 +23,19 @@ gone = [517676962, 517676963, 462826667, 61819114]
 
 # Below the park. The two short ones under the 23 de Maio have no room to go down.
 tunnels = [125451153, 124962783]
+# The square round the planetarium.
+paved = [125451166]
 
 # The park itself is behind a railing; the squares round it are open.
 railed = [125450993]
 
 # Monumento às Bandeiras: open grass round it, with a few trees at the kerbs.
+# The garden of the Japanese pavilion.
+[[lawn]]
+at = [-566.0, 2731.0]
+reach = 15.0
+trees = 0.0
+
 [[lawn]]
 at = [-489.0, 2066.0]
 reach = 44.0

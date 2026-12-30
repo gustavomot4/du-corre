@@ -48,6 +48,9 @@ struct Told {
     /// The tunnels one can drive through; the others are left out.
     #[serde(default)]
     tunnels: Vec<i64>,
+    /// Footways round a square, the floor of which they are.
+    #[serde(default)]
+    paved: Vec<i64>,
     /// The parks behind a railing, by OpenStreetMap area.
     #[serde(default)]
     railed: Vec<i64>,
@@ -142,6 +145,7 @@ impl Area {
                 raised: Vec::leak(told.raised),
                 sunk: Vec::leak(told.sunk),
                 tunnels: Vec::leak(told.tunnels),
+                paved: Vec::leak(told.paved),
                 greens: Some(Greens {
                     railed: Vec::leak(told.railed),
                     lawns: Vec::leak(told.lawns),

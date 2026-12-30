@@ -724,7 +724,109 @@ pub fn japanese(body: &Body, terrain: &Terrain, near: bool, block: &mut BlockBui
             s.barrier([a, b], [foot, 3.0]);
         }
     }
+    garden(body.street, terrain, near, block);
 }
+
+/// The middle of the garden, off the end of the longer wing.
+const GARDEN: P2 = [-566.0, 2731.0];
+
+/// Raked gravel at the entrance, and on it an island of clipped shrubs behind a
+/// low hedge, with a lantern of stone.
+fn garden(ground: f64, terrain: &Terrain, near: bool, block: &mut BlockBuilder) {
+    let round = |rx: f64, rz: f64| -> Vec<P2> {
+        (0..36)
+            .map(|k| f64::from(k) * std::f64::consts::TAU / 36.0)
+            .map(|a| add(GARDEN, [rx * a.cos(), rz * a.sin()]))
+            .collect()
+    };
+    let set = |at: P2| (at, [1.0, 0.0]);
+    let mut s = Stage::new(Landmark::Japanese, set([0.0; 2]), ground, near, block);
+    s.floor(
+        &vec![poly::piece(&round(14.0, 12.5))],
+        terrain,
+        Finish::Gravel,
+    );
+    if !near {
+        return;
+    }
+    let foot = |p: P2| terrain.height(p) + KERB_M - ground;
+    // The hedge, in short straight pieces that follow the ground.
+    let (outer, inner) = (round(7.2, 5.4), round(6.3, 4.5));
+    for k in 0..36 {
+        let j = (k + 1) % 36;
+        let y = foot(outer[k]).min(foot(outer[j]));
+        let ring = |y: f64| [outer[k], outer[j], inner[j], inner[k]].map(|p| [p[0], y, p[1]]);
+        Stage::new(Landmark::Japanese, set([0.0; 2]), ground, near, block).tower(
+            ring(y - 0.3),
+            ring(y + 0.55),
+            Finish::Hedge,
+        );
+    }
+    for [x, z, r, h] in SHRUBS {
+        let at = add(GARDEN, [x, z]);
+        let y = foot(at);
+        let dome: Vec<P2> = [
+            [0.86, -0.1],
+            [1.0, 0.3],
+            [0.86, 0.66],
+            [0.52, 0.92],
+            [0.0, 1.0],
+        ]
+        .map(|[a, b]: P2| [r * a, y + h * b])
+        .to_vec();
+        Stage::new(Landmark::Japanese, set(at), ground, near, block).lathe(
+            &dome,
+            14,
+            Finish::Hedge,
+        );
+    }
+    let at = add(GARDEN, [9.4, -5.0]);
+    let y = foot(at);
+    let lantern: Vec<P2> = LANTERN.map(|[r, h]: P2| [r, y + h]).to_vec();
+    Stage::new(Landmark::Japanese, set(at), ground, near, block).lathe(&lantern, 8, Finish::Rough);
+    for [x, z, r, h] in STONES {
+        let at = add(GARDEN, [x, z]);
+        let y = foot(at);
+        let stone: Vec<P2> = [[1.0, -0.2], [0.92, 0.45], [0.55, 0.9], [0.0, 1.0]]
+            .map(|[a, b]: P2| [r * a, y + h * b])
+            .to_vec();
+        Stage::new(Landmark::Japanese, set(at), ground, near, block).lathe(
+            &stone,
+            7,
+            Finish::Rough,
+        );
+    }
+}
+
+/// Of the garden, from its middle: x, z, radius and height.
+const SHRUBS: [[f64; 4]; 5] = [
+    [-2.6, 0.4, 1.75, 2.2],
+    [1.6, -1.1, 1.3, 1.5],
+    [3.6, 0.9, 1.05, 1.2],
+    [0.6, 2.1, 0.9, 0.95],
+    [-0.2, -2.6, 0.8, 0.85],
+];
+const STONES: [[f64; 4]; 5] = [
+    [10.2, -3.9, 0.55, 0.6],
+    [8.6, -6.2, 0.35, 0.35],
+    [-9.4, 5.2, 0.7, 0.75],
+    [-10.3, 4.2, 0.4, 0.4],
+    [5.0, 8.4, 0.45, 0.4],
+];
+/// Radius and height of a lantern: foot, post, light, roof and knob.
+const LANTERN: [P2; 11] = [
+    [0.42, -0.1],
+    [0.42, 0.22],
+    [0.17, 0.3],
+    [0.15, 1.05],
+    [0.36, 1.15],
+    [0.24, 1.25],
+    [0.24, 1.55],
+    [0.55, 1.62],
+    [0.14, 1.92],
+    [0.12, 2.05],
+    [0.0, 2.15],
+];
 
 /// Pedro Álvares Cabral in bronze before a sail of concrete, with the sea at his
 /// feet. After Luiz Morrone and Agostinho Vidigal; the words are left out.

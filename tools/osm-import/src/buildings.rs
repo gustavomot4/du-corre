@@ -487,6 +487,12 @@ impl Buildings {
             guessed: rough.iter().filter(|r| r.tagged.top.is_none()).count(),
             ..Tally::default()
         };
+        let outlines: Vec<_> = rough
+            .iter()
+            .map(|r| (r.tagged.area.id, r.shapes.clone()))
+            .collect();
+        let mut double = doubles(&outlines).into_iter();
+        rough.retain(|_| !double.next().unwrap_or(false));
         replace_outlines_by_parts(&mut rough);
         // The tallest keeps the ground; whatever overlaps it gives way.
         rough.sort_by(|a, b| {
@@ -1336,6 +1342,39 @@ impl Front {
     }
 }
 
+/// The outlines found in pictures from above have numbers from here on, far past
+/// those of OpenStreetMap.
+const FROM_ABOVE: i64 = 1_000_000_000_000;
+
+/// Which of these outlines, each with its number, are of a building that is there
+/// already. The map of a neighbouring area may bring outlines from pictures where
+/// this one has the building itself.
+fn doubles(outlines: &[(i64, Shapes)]) -> Vec<bool> {
+    /// Of the outline, the share that lies on the building.
+    const SAME: f64 = 0.2;
+    let mut mapped = Buckets::default();
+    for (i, (id, shapes)) in outlines.iter().enumerate() {
+        if *id < FROM_ABOVE {
+            mapped.insert(i, &bounds_of(shapes));
+        }
+    }
+    outlines
+        .par_iter()
+        .map(|(id, shapes)| {
+            if *id < FROM_ABOVE {
+                return false;
+            }
+            let known: Shapes = mapped
+                .query(&bounds_of(shapes))
+                .into_iter()
+                .flat_map(|j| outlines[j].1.iter().cloned())
+                .collect();
+            let on_it = poly::intersect(shapes, &poly::union(&known));
+            poly::area(&on_it) > SAME * poly::area(shapes)
+        })
+        .collect()
+}
+
 /// Parts describe the volume better than the outline around them. The outline
 /// goes when they cover most of it; otherwise it keeps what they leave.
 fn replace_outlines_by_parts(rough: &mut Vec<Rough>) {
@@ -2003,5 +2042,28 @@ impl Body {
             _ => class <= StreetClass::Tertiary && draw(self.seed, 2) < sells.max(0.55),
         };
         open.then_some(before)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FROM_ABOVE, doubles};
+    use crate::poly;
+
+    #[test]
+    fn an_outline_from_a_picture_gives_way_to_the_building_of_the_map() {
+        let house = |x: f64| {
+            let corners = [[x, 0.0], [x + 10.0, 0.0], [x + 10.0, 10.0], [x, 10.0]];
+            vec![poly::piece(&corners)]
+        };
+        let outlines = [
+            (7, house(0.0)),
+            (FROM_ABOVE + 1, house(3.0)),
+            // Only touches it, and two of the same sort may meet.
+            (FROM_ABOVE + 2, house(9.5)),
+            (FROM_ABOVE + 3, house(40.0)),
+            (8, house(1.0)),
+        ];
+        assert_eq!(doubles(&outlines), [false, true, false, false, false]);
     }
 }

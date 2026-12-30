@@ -73,7 +73,7 @@ impl Under<'_> {
 
 fn is_path(tags: &Tags) -> bool {
     tags.is_any("highway", &["footway", "path", "pedestrian", "steps"])
-        && !tags.is_any("footway", &["sidewalk", "crossing"])
+        && !tags.is("footway", "crossing")
         && !tags.yes("area")
 }
 
@@ -116,6 +116,10 @@ impl Woods {
         let mut bridges = Vec::new();
         for way in osm.ways.iter().filter(|w| is_path(&w.tags)) {
             let line = osm.points(way);
+            // Some call every path of a park a sidewalk.
+            if way.tags.is("footway", "sidewalk") && !(real && line.iter().all(|p| in_park(*p))) {
+                continue;
+            }
             let crosses = line
                 .windows(2)
                 .any(|w| in_park(lerp(w[0], w[1], 0.5)) || in_park(w[0]) || in_park(w[1]));

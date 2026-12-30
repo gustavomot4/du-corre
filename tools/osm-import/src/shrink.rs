@@ -37,6 +37,8 @@ pub struct Plan {
     /// OpenStreetMap ways that are driven below the ground. The other tunnels do
     /// not exist.
     pub tunnels: &'static [i64],
+    /// Footways that go round a square and are its floor too.
+    pub paved: &'static [i64],
     /// How the lawns and the parks of a city that did not shrink are.
     pub greens: Option<Greens>,
 }
@@ -621,6 +623,9 @@ pub fn apply(osm: &mut Osm, plan: &Plan, map: &Rect, own: Option<&HashSet<i64>>)
         }
     }
     dig(osm, plan.tunnels);
+    for area in osm.areas.iter_mut().filter(|a| plan.paved.contains(&a.id)) {
+        area.tags.set("area", "yes");
+    }
     if plan.places.iter().all(|p| p.by == [0.0; 2]) {
         osm.ways.retain(|way| !plan.gone.contains(&way.id));
         return Shrunk::default();
@@ -857,6 +862,7 @@ mod tests {
         raised: &[],
         sunk: &[],
         tunnels: &[],
+        paved: &[],
         greens: None,
     };
     const MAP: Rect = Rect {
@@ -985,6 +991,7 @@ mod tests {
             raised: &[],
             sunk: &[],
             tunnels: &[],
+            paved: &[],
             greens: None,
         };
         let mut osm = city();
