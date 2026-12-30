@@ -53,6 +53,8 @@ O traçado, as faixas e a mão são os do OpenStreetMap. A lista fica em `tunnel
 
 Para as saídas do Jânio Quadros e do Zerbini a área ganhou oito blocos a oeste do rio.
 
+O teste [tunnels.gd](../game/godot/tests/tunnels.gd) passa o carro do piloto automático pelos cinco, nos dois sentidos e nos três ramos. Ele precisa da área gerada: `godot --headless --path godot --fixed-fps 120 --script res://tests/tunnels.gd -- map=<pasta da área> kmh=130`. Em 30/12 os dez trajetos passaram a 70 km/h e com limite de 130, a no máximo 1,2 m da linha.
+
 ## Prédios conhecidos
 
 Ficam em [offices.rs](../tools/osm-import/src/landmarks/offices.rs) e [office_looks.gdshaderinc](../game/godot/world/office_looks.gdshaderinc). A planta é a do mapa.

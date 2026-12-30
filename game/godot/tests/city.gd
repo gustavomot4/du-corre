@@ -6,7 +6,7 @@
 # The folder comes from tools/osm-import, or from the made-up map of
 # `cargo run -p dc-world --example toy_map -- <folder>`.
 # `streets=Avenida Paulista;Rua Augusta` picks the streets; by default the one
-# at the first start.
+# at the first start. `kmh=110` drives them faster than the usual 70.
 extends SceneTree
 
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
@@ -17,7 +17,6 @@ const SETTINGS := "user://city_test_settings.cfg"
 const CITY := "res://world/paulista.tscn"
 const TICK := 1.0 / 120.0
 const SETTLE_S := 1.0
-const TOP_KMH := 70.0
 const STUCK_S := 12.0
 const MAX_OFFSET_M := 6.0
 ## Nothing on an empty street takes this much speed in one step, m/s.
@@ -39,6 +38,7 @@ var _world: Node3D
 var _streets: PackedStringArray
 var _street := ""
 var _phase := "settle"
+var _top_kmh := 70.0
 var _time := 0.0
 var _still := 0.0
 var _progress := 0.0
@@ -62,6 +62,8 @@ func _initialize() -> void:
 			folder = argument.substr(4)
 		if argument.begins_with("streets="):
 			_streets = argument.substr(8).split(";")
+		if argument.begins_with("kmh="):
+			_top_kmh = float(argument.substr(4))
 	_city = (load(CITY) as PackedScene).instantiate()
 	_world = _city.get_node("World")
 	_car = _city.get_node("Car")
@@ -276,7 +278,7 @@ func _next_street() -> void:
 	if not bool(_car.call("follow_route", route, false)):
 		_finish("the autopilot refused '%s'" % _street)
 		return
-	_car.call("limit_route_speed", 0.0, _car.call("route_length"), TOP_KMH)
+	_car.call("limit_route_speed", 0.0, _car.call("route_length"), _top_kmh)
 	_world.call("take_stats")
 	_phase = "drive"
 	_time = 0.0
