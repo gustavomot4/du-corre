@@ -203,7 +203,7 @@ Cada prédio é refeito a partir de medidas e de fotos só consultadas (D-137). 
 | Piso | Pedrinhas escuras em leque no jardim e ondas nas calçadas | Fotos |
 | Vizinhos | Alexandre Mackenzie (Light), João Brícola, Esplanada e a ala dele, CBI, prédio de vidro da Barão de Itapetininga, Glória e Palácio do Comércio | Contorno e altura do OpenStreetMap, desenho das fotos |
 
-**Simplificado ou estimado:** a altura do Mackenzie (44 m) e do Esplanada (34,5 m) foi contada em andares nas fotos. As estátuas têm a pose e pouco rosto. O relógio quadrado da esquina do João Brícola está lá, com a altura contada nas fotos e parado em quatro e vinte, como na foto consultada, sem nome de loja. Faltam os canteiros miúdos. O jardim não tem escada para o Anhangabaú.
+**Simplificado ou estimado:** a altura do Mackenzie (44 m) e do Esplanada (34,5 m) foi contada em andares nas fotos. As estátuas têm a pose e pouco rosto. O relógio quadrado da esquina do João Brícola está lá, com a altura contada nas fotos e parado em onze e vinte, como na foto consultada, sem nome de loja. Faltam os canteiros miúdos. O jardim não tem escada para o Anhangabaú.
 
 **Peso:** o bloco do teatro, com o quarteirão, tem 137 mil triângulos, e 5.780 de longe.
 

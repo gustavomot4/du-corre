@@ -185,7 +185,7 @@ impl Model<'_> {
             stroke(self, [rim[0], m + rim[1]], [end[0], m + end[1]], half);
         }
         let iron = self.stone();
-        for (turn, long, thick) in [(10.33 / 12.0, 0.50, 0.055), (0.333, 0.86, 0.04)] {
+        for (turn, long, thick) in [(11.33 / 12.0, 0.50, 0.055), (0.333, 0.86, 0.04)] {
             let (s, c) = (std::f64::consts::TAU * turn).sin_cos();
             let at = |r: f64| face.at(r * s, m + r * c, 0.05);
             self.limb(at(-0.2), at(long), [thick, thick * 0.5], 5, iron);
