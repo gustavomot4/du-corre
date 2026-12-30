@@ -21,7 +21,9 @@ const GONE_IN_S := 70.0
 const NEAREST_M := 45.0
 const PATROL_IN_S := 60.0
 const TOO_NEAR_M := 135.0
-const TRIES := 6
+## Each try is a draw: a patrol may be behind somebody, or turn before the player gets
+## there. About half of them work.
+const TRIES := 14
 const HEAD_ON_M := 55.0
 ## Already on its way when they meet, m/s.
 const HEAD_ON_MPS := 13.0
