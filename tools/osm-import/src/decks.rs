@@ -336,31 +336,37 @@ impl Small {
 
     pub fn solve(mut self) -> Vec<f64> {
         let n = self.n;
-        for j in 0..n {
-            for k in 0..j {
-                let f = self.a[j * n + k];
-                if f != 0.0 {
-                    for i in j..n {
-                        self.a[i * n + j] -= f * self.a[i * n + k];
-                    }
+        // A long bridge only ties each height to its neighbours: nothing stands
+        // before the first number of a row, and nothing ever will.
+        let first: Vec<usize> = (0..n)
+            .map(|i| (0..i).find(|k| self.a[i * n + k] != 0.0).unwrap_or(i))
+            .collect();
+        for i in 0..n {
+            for j in first[i]..i {
+                let mut v = self.a[i * n + j];
+                for k in first[i].max(first[j])..j {
+                    v -= self.a[j * n + k] * self.a[i * n + k];
                 }
+                self.a[i * n + j] = v / self.a[j * n + j];
             }
-            let d = self.a[j * n + j].max(1e-12).sqrt();
-            for i in j..n {
-                self.a[i * n + j] /= d;
+            let mut d = self.a[i * n + i];
+            for k in first[i]..i {
+                d -= self.a[i * n + k] * self.a[i * n + k];
             }
+            self.a[i * n + i] = d.max(1e-12).sqrt();
         }
         for i in 0..n {
-            for k in 0..i {
+            for k in first[i]..i {
                 self.b[i] -= self.a[i * n + k] * self.b[k];
             }
             self.b[i] /= self.a[i * n + i];
         }
         for i in (0..n).rev() {
-            for k in i + 1..n {
-                self.b[i] -= self.a[k * n + i] * self.b[k];
-            }
             self.b[i] /= self.a[i * n + i];
+            let known = self.b[i];
+            for k in first[i]..i {
+                self.b[k] -= self.a[i * n + k] * known;
+            }
         }
         self.b
     }
@@ -980,12 +986,25 @@ impl Deck {
             .collect();
         for d in &beside {
             let both = poly::intersect(&poly::join(&d.road, &d.walk), &wide);
+            let (mut pieces, mut apart) = (Vec::new(), false);
             drape(&both, &on_grid(&bounds.grown(12.0)), CELL_M, |t| {
                 let c = lerp(lerp(t[0], t[1], 0.5), t[2], 1.0 / 3.0);
                 if (d.surface.height(c) - own(c)).abs() < APART_M {
-                    taken.extend(poly::offset(&vec![poly::piece(&t)], 0.01));
+                    pieces.push(poly::piece(&t));
+                } else {
+                    apart = true;
                 }
             });
+            if apart {
+                taken.extend(
+                    pieces
+                        .into_iter()
+                        .flat_map(|p| poly::offset(&vec![p], 0.01)),
+                );
+            } else {
+                // Two tracks of one viaduct, side by side for kilometres.
+                taken.extend(poly::offset(&both, 0.01));
+            }
         }
         // A little of it stays below the seam, or one could look through.
         let taken = poly::offset(&poly::union(&taken), -LAP_M);
@@ -997,7 +1016,24 @@ impl Deck {
             .map(poly::to_rings)
             .collect();
         let grid = bounds.grown(12.0);
+        // A long viaduct is a line across an almost empty square.
+        const FAR_M: f64 = 48.0;
+        let cell = |p: P2| p.map(|v| (v / FAR_M).floor() as i64);
+        let mut around = std::collections::BTreeSet::new();
+        for i in &edges {
+            let e = &net.edges[*i];
+            for w in e.points.windows(2) {
+                let steps = (dist(w[0], w[1]) / 8.0).ceil().max(1.0) as usize;
+                for k in 0..=steps {
+                    let [x, z] = cell(lerp(w[0], w[1], k as f64 / steps as f64));
+                    around.extend((-1..=1).flat_map(|i| (-1..=1).map(move |j| [x + i, z + j])));
+                }
+            }
+        }
         let surface = Terrain::sample(&grid, |p| {
+            if !around.contains(&cell(p)) {
+                return terrain.height(p);
+            }
             let mut from_ground = f64::MAX;
             for i in &edges {
                 let e = &net.edges[*i];

@@ -11,6 +11,7 @@ mod letters;
 mod pits;
 mod race;
 mod relief;
+mod retaining;
 mod stands;
 mod survey;
 mod things;
@@ -123,6 +124,7 @@ impl Autodrome {
         let mut kit = Kit::new(terrain, &self.ground);
         barriers::build(&mut kit, &self.survey);
         gates::build(&mut kit, &self.survey);
+        retaining::build(&mut kit, &self.survey);
         pits::build(&mut kit, &self.survey);
         stands::build(&mut kit, &self.survey);
         things::build(&mut kit, &self.survey);

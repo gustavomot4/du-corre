@@ -59,3 +59,7 @@ toward = [-0.2, 1.0]
 mix = "berrini"
 x = [-6500.0, -4600.0]
 z = [7168.0, 8700.0]
+
+# Stations that stand over the tracks: Granja Julieta, Santo Amaro and João Dias.
+[rails]
+halls = [163506057, 1351020395, 1396243234, 1396244566]

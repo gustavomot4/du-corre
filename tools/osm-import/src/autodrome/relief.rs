@@ -115,9 +115,24 @@ pub fn shape(survey: &Survey, terrain: &mut Terrain) {
             around.get(around.len() / 5).copied().unwrap_or(0.0) - LAKE_BANK_M
         })
         .collect();
+    let run_off: Vec<Option<f64>> = (0..nx * nz)
+        .map(|k| {
+            let p = terrain.node(first.0 + k % nx, first.1 + k / nx);
+            inside(p, &known.site)
+                .then(|| known.run_off(&survey.track, p, natural[k]))
+                .flatten()
+        })
+        .collect();
+    // The bank behind a barrier starts there, and not on the run-off.
+    let stiff = |i: usize, j: usize| {
+        let around = |i: usize, j: usize| i < nx && j < nz && run_off[j * nx + i].is_some();
+        let near = (i.saturating_sub(1)..=i + 1)
+            .any(|i| (j.saturating_sub(1)..=j + 1).any(|j| around(i, j)));
+        (if near { 10.0f64 } else { 16.0 }).powi(4)
+    };
     let solve = |pit: Option<&[f64]>| -> Vec<f64> {
         let mut field = Field::new(nx, nz);
-        field.bend([CELL_M; 2], |_, _| 16.0f64.powi(4));
+        field.bend([CELL_M; 2], stiff);
         for (k, &now) in natural.iter().enumerate() {
             let (i, j) = (k % nx, k / nx);
             let p = terrain.node(first.0 + i, first.1 + j);
@@ -148,7 +163,7 @@ pub fn shape(survey: &Survey, terrain: &mut Terrain) {
                 pin(get(k) + (get(k + 1) - get(k)) * t, 3e4);
                 continue;
             }
-            if let Some(height) = known.run_off(&survey.track, p, now) {
+            if let Some(height) = run_off[k] {
                 pin(height, 400.0);
                 continue;
             }

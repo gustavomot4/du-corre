@@ -50,7 +50,8 @@ A área `interlagos` ([area.toml](../tools/osm-import/areas/interlagos/area.toml
 - Anunciantes, equipes e nomes de setor da arquibancada são inventados. Curvas e retas usam o nome real.
 - A inclinação de cada curva é estimada, porque nenhuma fonte aberta publica a medida. A altura de cada muro e telhado foi tirada de fotos.
 - O fim dos setores 1 e 2 é aproximado.
-- As estações da Linha 9 ainda não existem, só os trilhos e os fios.
+- A estação Autódromo, da Linha 9, fica fora da área, 700 m a leste. As de Granja Julieta, João Dias e Santo Amaro existem, com plataforma e cobertura, sem trem.
+- O muro de arrimo do Laranjinha tem a altura que a telemetria pede entre a curva e a entrada dos boxes, uns 7 m, e fica 3 m mais perto da pista que o real.
 - Os túneis de acesso por baixo da pista não existem.
 - De noite só há luz nas vias internas e nas arquibancadas, como na vida real, onde não se corre à noite.
 

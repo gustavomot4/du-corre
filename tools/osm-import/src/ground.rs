@@ -657,8 +657,34 @@ pub fn drape(shapes: &Shapes, bounds: &Rect, cell: f64, mut emit: impl FnMut([P2
     if shapes.is_empty() {
         return;
     }
-    for piece in poly::slice(shapes, &grid_lines(bounds, cell)) {
+    for piece in poly::slice(shapes, &grid_lines(&around(shapes, bounds, cell), cell)) {
         poly::triangulate(&piece, |t| emit(t.map(poly::p2)));
+    }
+}
+
+/// The cells of `bounds` that some shape touches: a long bridge has a few small
+/// ones in a very large square.
+fn around(shapes: &Shapes, bounds: &Rect, cell: f64) -> Rect {
+    let mut near = Rect::EMPTY;
+    for p in shapes.iter().flatten().flatten() {
+        near.grow_to(poly::p2(*p));
+    }
+    let snap = |k: usize, v: f64| {
+        let steps = (v - bounds.min[k]) / cell;
+        let last = ((bounds.max[k] - bounds.min[k]) / cell).round();
+        (steps, last)
+    };
+    let low = |k: usize| {
+        let (steps, last) = snap(k, near.min[k]);
+        bounds.min[k] + cell * (steps.floor() - 1.0).clamp(0.0, last)
+    };
+    let high = |k: usize| {
+        let (steps, last) = snap(k, near.max[k]);
+        bounds.min[k] + cell * (steps.ceil() + 1.0).clamp(0.0, last)
+    };
+    Rect {
+        min: [low(0), low(1)],
+        max: [high(0), high(1)],
     }
 }
 
