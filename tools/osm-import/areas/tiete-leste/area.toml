@@ -1,0 +1,17 @@
+name = "Vila Maria e Tatuapé"
+# Só as linhas estão certas: o mapa ainda não veio.
+ready = false
+works = true
+lined = true
+rows = [
+    [-20, 15, 17],
+    [-19, 15, 21],
+    [-18, 15, 27],
+    [-17, 15, 30],
+    [-16, 15, 31],
+    [-15, 17, 32],
+    [-14, 19, 32],
+    [-13, 22, 32],
+    [-12, 26, 31],
+    [-11, 27, 31],
+]
