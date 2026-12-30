@@ -40,18 +40,42 @@ const BODY_PATHS := [
 static var _font: Font
 static var _body: Font
 static var _glow: GradientTexture2D
+# The fonts of the other threads, by thread and by where they come from.
+static var _theirs := {}
+static var _lock := Mutex.new()
 
 
 static func font() -> Font:
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
+		return _own(FONT_PATHS)
 	if _font == null:
 		_font = _first_font(FONT_PATHS)
 	return _font
 
 
 static func body() -> Font:
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
+		return _own(BODY_PATHS)
 	if _body == null:
 		_body = _first_font(BODY_PATHS)
 	return _body
+
+
+# A font remembers what it measured, and two threads measuring with the same one bring the
+# game down: each of them gets its own.
+static func _own(paths: Array) -> Font:
+	var key := "%d %s" % [OS.get_thread_caller_id(), paths[0]]
+	_lock.lock()
+	var mine: Font = _theirs.get(key)
+	_lock.unlock()
+	if mine == null:
+		mine = _first_font(paths)
+		if mine == ThemeDB.fallback_font:
+			mine = mine.duplicate()
+		_lock.lock()
+		_theirs[key] = mine
+		_lock.unlock()
+	return mine
 
 
 static func _first_font(paths: Array) -> Font:
