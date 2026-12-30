@@ -2,6 +2,8 @@
 # adds triangles to a SurfaceTool, and `add` turns the tool into a surface of a mesh.
 extends RefCounted
 
+const MADE_OF := "made_of_%d"
+
 
 static func start() -> SurfaceTool:
 	var tool := SurfaceTool.new()
@@ -10,11 +12,25 @@ static func start() -> SurfaceTool:
 
 
 static func add(mesh: ArrayMesh, tool: SurfaceTool, material: Material) -> void:
-	var before := mesh.get_surface_count()
+	# Before the index: the engine complains about one without corners.
+	if tool.commit_to_arrays()[Mesh.ARRAY_VERTEX] == null:
+		return
 	tool.index()
-	tool.commit(mesh)
-	if mesh.get_surface_count() > before:
-		mesh.surface_set_material(before, material)
+	put(mesh, tool.commit_to_arrays(), material)
+
+
+## One more surface, from arrays that `arrays_of` can give back.
+static func put(mesh: ArrayMesh, arrays: Array, material: Material) -> void:
+	var surface := mesh.get_surface_count()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(surface, material)
+	mesh.set_meta(StringName(MADE_OF % surface), arrays)
+
+
+## The arrays a surface was made from. Asking the mesh for them would make everything
+## wait for the graphics card.
+static func arrays_of(mesh: ArrayMesh, surface: int) -> Array:
+	return (mesh.get_meta(StringName(MADE_OF % surface)) as Array).duplicate()
 
 
 static func metal(color: Color, roughness: float, metallic: float) -> StandardMaterial3D:

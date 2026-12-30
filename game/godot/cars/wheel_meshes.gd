@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Shapes := preload("res://cars/shapes.gd")
+const Kept := preload("res://shared/kept.gd")
 
 ## Radius of the wheel where the tyre's hole starts, for the size the car comes
 ## with and for the big ones, which bring a tyre with a thinner wall.
@@ -52,25 +53,21 @@ const RIM_PAINTS := {
 }
 const RIM_PAINT := [Color("c9cdd2"), 0.30, 0.82]
 
-static var _made := {}
+static var _made := Kept.new()
 
 
 ## Null for a name that is not here, which leaves the original in place.
 static func wheel(style: String) -> ArrayMesh:
 	if style not in WHEELS:
 		return null
-	if not _made.has(style):
-		_made[style] = _build_wheel(style)
-	return _made[style]
+	return _made.take(style, _build_wheel.bind(style))
 
 
 ## The tyre of a big wheel; null when the original stays.
 static func tyre(style: String) -> ArrayMesh:
 	if style not in BIG:
 		return null
-	if not _made.has("tyre"):
-		_made["tyre"] = _build_tyre()
-	return _made["tyre"]
+	return _made.take("tyre", _build_tyre)
 
 
 ## How much a wheel drawn here grows or shrinks to go on a car: `wheel` is the radius of
@@ -85,28 +82,7 @@ static func fit(style: String, wheel: Vector3) -> Vector3:
 static func band(style: String, wheel: Vector3) -> ArrayMesh:
 	var big := style in BIG
 	var key := "band" if big else "band %s" % wheel
-	if not _made.has(key):
-		var rubber := Shapes.start()
-		if big:
-			var out := TYRE_HALF + BAND_LIFT
-			var rows := [[TYRE - 0.032, out + 0.0083], [BIG_RIM + 0.022, out + 0.0088]]
-			Shapes.lathe(rubber, rows, AROUND, false)
-		else:
-			# As `tyre` in art/cars/coachwork/details.cjs draws the wall.
-			var half := wheel.z * 0.5 + BAND_LIFT
-			var belly := lerpf(wheel.y, wheel.x, 0.55)
-			var top := lerpf(wheel.y, wheel.x, 0.60)
-			var low := lerpf(wheel.y, wheel.x, 0.27)
-			var rows := [
-				[top, half + remap(top, belly, wheel.x - 0.022, 0.012, 0.002)],
-				[belly, half + 0.012],
-				[low, half + remap(low, wheel.y + 0.02, belly, 0.002, 0.012)],
-			]
-			Shapes.lathe(rubber, rows, AROUND, false)
-		var mesh := ArrayMesh.new()
-		Shapes.add(mesh, rubber, Shapes.metal(Color("e2dfd6"), 0.72, 0.0))
-		_made[key] = mesh
-	return _made[key]
+	return _made.take(key, _build_band.bind(big, wheel))
 
 
 ## What covers the wheel: the paint it is sold in, or the player's.
@@ -119,6 +95,29 @@ static func rim_paint(style: String, painted: Variant = null) -> StandardMateria
 	coat.clearcoat = 0.7
 	coat.clearcoat_roughness = 0.12
 	return coat
+
+
+static func _build_band(big: bool, wheel: Vector3) -> ArrayMesh:
+	var rubber := Shapes.start()
+	if big:
+		var out := TYRE_HALF + BAND_LIFT
+		var rows := [[TYRE - 0.032, out + 0.0083], [BIG_RIM + 0.022, out + 0.0088]]
+		Shapes.lathe(rubber, rows, AROUND, false)
+	else:
+		# As `tyre` in art/cars/coachwork/details.cjs draws the wall.
+		var half := wheel.z * 0.5 + BAND_LIFT
+		var belly := lerpf(wheel.y, wheel.x, 0.55)
+		var top := lerpf(wheel.y, wheel.x, 0.60)
+		var low := lerpf(wheel.y, wheel.x, 0.27)
+		var rows := [
+			[top, half + remap(top, belly, wheel.x - 0.022, 0.012, 0.002)],
+			[belly, half + 0.012],
+			[low, half + remap(low, wheel.y + 0.02, belly, 0.002, 0.012)],
+		]
+		Shapes.lathe(rubber, rows, AROUND, false)
+	var mesh := ArrayMesh.new()
+	Shapes.add(mesh, rubber, Shapes.metal(Color("e2dfd6"), 0.72, 0.0))
+	return mesh
 
 
 static func _build_tyre() -> ArrayMesh:

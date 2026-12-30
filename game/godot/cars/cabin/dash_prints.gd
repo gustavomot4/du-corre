@@ -1,8 +1,6 @@
 # Draws, once, what is printed on the dashboard: the two dials and the radio's
 # display. The needles are meshes and turn over the picture (cabin.gd).
-extends SubViewport
-
-signal drawn(texture: Texture2D)
+extends "res://shared/graphics/drawn_sheet.gd"
 
 const Vao := preload("res://shared/ui/vao.gd")
 ## Pixels per metre of dashboard.
@@ -21,8 +19,6 @@ const TOP_RPM := 8000.0
 const RED_RPM := 6400.0
 const STATION := "GAROA FM"
 
-var _canvas := Node2D.new()
-
 
 ## Turn of a needle for a share of the scale, radians, positive to the left.
 static func needle_turn(share: float) -> float:
@@ -40,29 +36,12 @@ static func radio_region() -> Vector4:
 
 
 func _init() -> void:
-	size = Vector2i(Vector2(FACE.x, FACE.y + RADIO.y) * DENSITY)
-	transparent_bg = false
-	disable_3d = true
+	_set_up(Vector2i(Vector2(FACE.x, FACE.y + RADIO.y) * DENSITY), Image.FORMAT_RGB8)
 	msaa_2d = Viewport.MSAA_4X
-	render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-func _ready() -> void:
-	_canvas.draw.connect(_draw_all)
-	add_child(_canvas)
-	if DisplayServer.get_name() == "headless":
-		return
-	await RenderingServer.frame_post_draw
-	var image := get_texture().get_image()
-	if image != null:
-		image.convert(Image.FORMAT_RGB8)
-		image.generate_mipmaps()
-		drawn.emit(ImageTexture.create_from_image(image))
-	queue_free()
-
-
-func _draw_all() -> void:
-	_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color("0a0b0d"))
+func _paint(_from: int, _to: int) -> void:
+	_canvas.draw_rect(Rect2(Vector2.ZERO, _whole), Color("0a0b0d"))
 	_dial(SPEED_AT, TOP_KMH, 20.0, 10.0, 1.0, INF)
 	_dial(RPM_AT, TOP_RPM, 1000.0, 250.0, 0.001, RED_RPM)
 	_text("KM/H", _pixel(SPEED_AT + Vector2(0, -0.021)), 34, Vao.MUTED)

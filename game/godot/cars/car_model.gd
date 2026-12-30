@@ -9,6 +9,7 @@ extends Node3D
 signal dressed
 
 const Models := preload("res://cars/models.gd")
+const Kept := preload("res://shared/kept.gd")
 const Finish := preload("res://cars/finish/car_finish.gd")
 const ExhaustMeshes := preload("res://cars/exhaust_meshes.gd")
 const CarWheels := preload("res://cars/car_wheels.gd")
@@ -43,7 +44,7 @@ const LOOSE_PLATES := 2
 const DEBRIS_LIFE_S := 45.0
 
 ## By car, what room_of read.
-static var _rooms := {}
+static var _rooms := Kept.new()
 
 ## Which car it is, by the name of its sheet. Set it before the car enters the tree,
 ## or let `dress` bring another.
@@ -231,6 +232,13 @@ func adopt(mesh: MeshInstance3D) -> void:
 		_drawing = true
 
 
+## The same for a copy of a piece this car has on.
+func adopt_copy(mesh: MeshInstance3D, of: MeshInstance3D) -> void:
+	if _bodywork != null:
+		_bodywork.call("adopt_copy", mesh, of)
+		_drawing = true
+
+
 ## A material of the painted body, by the name the generator gives it.
 func finish_material(key: String) -> Material:
 	return _finish.material(key) if _finish != null else null
@@ -362,13 +370,17 @@ func _set_exhaust(styles: Dictionary) -> void:
 ## Where the exhaust of a car can go, for ExhaustMeshes.exhaust(): `fit`, what its kit file
 ## says, empty without one. The caller adds the styles the car has on.
 static func room_of(car: String) -> Dictionary:
-	if not _rooms.has(car):
-		var kit := Models.bring(Models.paths(car, "kit"))
-		var fit := kit.get_node_or_null("Fit") if kit != null else null
-		_rooms[car] = fit.get_meta(&"extras", {}) if fit != null else {}
-		if kit != null:
-			kit.free()
-	return {"car": car, "fit": _rooms[car]}
+	return {"car": car, "fit": _rooms.take(car, _read_room.bind(car))}
+
+
+static func _read_room(car: String) -> Dictionary:
+	var kit := Models.bring(Models.paths(car, "kit"))
+	if kit == null:
+		return {}
+	var fit := kit.get_node_or_null("Fit")
+	var room: Dictionary = fit.get_meta(&"extras", {}) if fit != null else {}
+	kit.free()
+	return room
 
 
 func _exit() -> Vector3:

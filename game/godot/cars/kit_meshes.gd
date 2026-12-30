@@ -4,12 +4,13 @@
 extends RefCounted
 
 const Models := preload("res://cars/models.gd")
+const Kept := preload("res://shared/kept.gd")
 const SLOTS: PackedStringArray = [
 	"front", "rear", "skirts", "flares", "hood", "wing", "roof", "trunk", "louver"
 ]
 
 ## By car, the meshes of each part.
-static var _pieces := {}
+static var _pieces := Kept.new()
 
 
 ## The meshes of a part of a car, one per material, or an empty list if there is none.
@@ -23,9 +24,7 @@ static func is_there(car: String) -> bool:
 
 
 static func _of(car: String) -> Dictionary:
-	if not _pieces.has(car):
-		_pieces[car] = _read(car)
-	return _pieces[car]
+	return _pieces.take(car, _read.bind(car))
 
 
 static func _read(car: String) -> Dictionary:

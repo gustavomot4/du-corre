@@ -1,8 +1,6 @@
 # Draws, once, the faces of the gauges the workshop sells, side by side. The needles
 # are meshes and turn over the picture (gauges.gd).
-extends SubViewport
-
-signal drawn(texture: Texture2D)
+extends "res://shared/graphics/drawn_sheet.gd"
 
 const Vao := preload("res://shared/ui/vao.gd")
 const DashPrints := preload("res://cars/cabin/dash_prints.gd")
@@ -16,8 +14,6 @@ const FACES := {
 	"nitro": [100.0, 25.0, 5, INF, 1.0, "%", "NITRO"],
 }
 
-var _canvas := Node2D.new()
-
 
 ## Part of the picture with the face of a gauge.
 static func region(dial: String) -> Vector4:
@@ -30,28 +26,12 @@ static func share(dial: String, value: float) -> float:
 
 
 func _init() -> void:
-	size = Vector2i(int(SIDE) * FACES.size(), int(SIDE))
-	disable_3d = true
+	_set_up(Vector2i(int(SIDE) * FACES.size(), int(SIDE)), Image.FORMAT_RGB8)
 	msaa_2d = Viewport.MSAA_4X
-	render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-func _ready() -> void:
-	_canvas.draw.connect(_draw_all)
-	add_child(_canvas)
-	if DisplayServer.get_name() == "headless":
-		return
-	await RenderingServer.frame_post_draw
-	var image := get_texture().get_image()
-	if image != null:
-		image.convert(Image.FORMAT_RGB8)
-		image.generate_mipmaps()
-		drawn.emit(ImageTexture.create_from_image(image))
-	queue_free()
-
-
-func _draw_all() -> void:
-	_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color("08090b"))
+func _paint(_from: int, _to: int) -> void:
+	_canvas.draw_rect(Rect2(Vector2.ZERO, _whole), Color("08090b"))
 	var place := 0
 	for dial: String in FACES:
 		_face(Vector2((place + 0.5) * SIDE, SIDE * 0.5), FACES[dial])

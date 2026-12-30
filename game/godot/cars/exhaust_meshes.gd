@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Shapes := preload("res://cars/shapes.gd")
+const Kept := preload("res://shared/kept.gd")
 
 const EXHAUSTS := ["wide", "twin", "straight", "bazooka", "quad", "center", "side", "titanium"]
 ## Half the width and half the height of what each exhaust shows behind the car, and how
@@ -35,7 +36,7 @@ const CAN_REACH := 0.45
 ## The silencer goes up behind the bumper, out of sight, but not into the boot.
 const BOOT := 0.42
 
-static var _made := {}
+static var _made := Kept.new()
 
 
 ## `pipe` is the mouth of the original one and `exit` where it can leave by the side, both
@@ -47,9 +48,9 @@ static func exhaust(style: String, pipe: Vector3, exit: Vector3, room := {}) -> 
 		return null
 	var on := [room.get("car", ""), room.get("rear", ""), room.get("skirts", "")]
 	var key := "%s %s %s" % [style, pipe, on]
-	if not _made.has(key):
-		_made[key] = _build_exhaust(style, outlets(style, pipe, exit, room))
-	return _made[key]
+	return _made.take(
+		key, func() -> ArrayMesh: return _build_exhaust(style, outlets(style, pipe, exit, room))
+	)
 
 
 ## Where the pipes of an exhaust end, looking out of them, from the original mouth.

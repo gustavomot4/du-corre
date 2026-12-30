@@ -308,7 +308,7 @@ func _bring_bonnet() -> void:
 		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(copy)
 		_bonnet.append(copy)
-		_body.call("adopt", copy)
+		_body.call("adopt_copy", copy, piece)
 
 
 func _process(delta: float) -> void:

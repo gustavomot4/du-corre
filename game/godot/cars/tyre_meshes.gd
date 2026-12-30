@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Shapes := preload("res://cars/shapes.gd")
+const Kept := preload("res://shared/kept.gd")
 const Lettering := preload("res://cars/lettering.gd")
 
 const AROUND := 56
@@ -63,7 +64,7 @@ const NAMES := {
 	"slick": ["COLA", Color("f7c600"), 0.78, true],
 }
 
-static var _made := {}
+static var _made := Kept.new()
 
 
 ## The tyre of a style for a wheel: radius of the tyre, the one of its hole and half the
@@ -73,24 +74,24 @@ static func tyre(style: String, size: Vector3, named := true) -> ArrayMesh:
 	if not TREADS.has(style):
 		return null
 	var key := "%s %s %s" % [style, size, named]
-	if not _made.has(key):
-		_made[key] = _build(style, size, named)
-	return _made[key]
+	return _made.take(key, _build.bind(style, size, named))
 
 
 ## The white band over the flat of the side.
 static func band(size: Vector3) -> ArrayMesh:
 	var key := "band %s" % size
-	if not _made.has(key):
-		var paint := Shapes.start()
-		var out := size.z + WALL + 0.0015
-		var rows := [[lerpf(size.y, size.x, FLAT.y - 0.04), out]]
-		rows.append([lerpf(size.y, size.x, FLAT.x), out])
-		Shapes.lathe(paint, rows, AROUND, false)
-		var mesh := ArrayMesh.new()
-		Shapes.add(mesh, paint, Shapes.metal(Color("e2dfd6"), 0.72, 0.0))
-		_made[key] = mesh
-	return _made[key]
+	return _made.take(key, _build_band.bind(size))
+
+
+static func _build_band(size: Vector3) -> ArrayMesh:
+	var paint := Shapes.start()
+	var out := size.z + WALL + 0.0015
+	var rows := [[lerpf(size.y, size.x, FLAT.y - 0.04), out]]
+	rows.append([lerpf(size.y, size.x, FLAT.x), out])
+	Shapes.lathe(paint, rows, AROUND, false)
+	var mesh := ArrayMesh.new()
+	Shapes.add(mesh, paint, Shapes.metal(Color("e2dfd6"), 0.72, 0.0))
+	return mesh
 
 
 static func _build(style: String, size: Vector3, named: bool) -> ArrayMesh:
@@ -101,11 +102,10 @@ static func _build(style: String, size: Vector3, named: bool) -> ArrayMesh:
 	var black := Shapes.metal(Color("1a1a1b"), 0.92, 0.0)
 	Shapes.add(mesh, rubber, black)
 	if not blocks.is_empty():
-		var arrays := mesh.surface_get_arrays(0)
+		var arrays := Shapes.arrays_of(mesh, 0)
 		mesh.clear_surfaces()
 		_carve(arrays, style, size)
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		mesh.surface_set_material(0, black)
+		Shapes.put(mesh, arrays, black)
 		var deep := Shapes.start()
 		var floor_at := size.x - DEPTH + 0.0004
 		var half := size.z - 0.004

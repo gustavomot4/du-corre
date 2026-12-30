@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Shapes := preload("res://cars/shapes.gd")
+const Kept := preload("res://shared/kept.gd")
 const Lettering := preload("res://cars/lettering.gd")
 
 const AROUND := 56
@@ -25,7 +26,7 @@ const BRONZE := Color("b98a3c")
 const PAINTS := {"race-kit": Color("d3201c")}
 const MAKER := "PARA-TUDO"
 
-static var _made := {}
+static var _made := Kept.new()
 
 
 ## Whether a style changes what can be seen at an end of the car.
@@ -38,9 +39,7 @@ static func disc(style: String, front: bool, rim: float) -> ArrayMesh:
 	if not DISCS.has(style):
 		return null
 	var key := "disc %s %s %.4f" % [style, front, rim]
-	if not _made.has(key):
-		_made[key] = _build_disc(style, front, rim / RIM)
-	return _made[key]
+	return _made.take(key, _build_disc.bind(style, front, rim / RIM))
 
 
 ## The caliper, whose first surface takes the colour the player picked. `at` is the side of
@@ -49,27 +48,31 @@ static func caliper(style: String, front: bool, rim: float, side: float, at: flo
 	if not has_look(style, front):
 		return null
 	var key := "caliper %s %s %.4f %s %s" % [style, front, rim, side, at]
-	if not _made.has(key):
-		_made[key] = _turned(_build_caliper(style, front, rim / RIM, at * side), side)
-	return _made[key]
+	return _made.take(
+		key,
+		func() -> ArrayMesh:
+			return _turned(_build_caliper(style, front, rim / RIM, at * side), side)
+	)
 
 
 ## What holds the wheel, only in sight without it.
 static func hub() -> ArrayMesh:
-	if not _made.has("hub"):
-		var metal := Shapes.start()
-		var bright := Shapes.start()
-		var rows := [[0.050, FACE - 0.004], [0.050, 0.010], [0.046, 0.014], [0.032, 0.014]]
-		rows.append_array([[0.030, 0.034], [0.024, 0.038], [0.0, 0.039]])
-		Shapes.lathe(metal, rows, 40, false)
-		for i in 4:
-			var bolt := Vector2.from_angle(TAU * (i + 0.5) / 4.0) * 0.040
-			Shapes.stud(bright, bolt, 0.0052, 0.010, 0.040)
-		var mesh := ArrayMesh.new()
-		Shapes.add(mesh, metal, Shapes.metal(Color("5b5d60"), 0.5, 0.7))
-		Shapes.add(mesh, bright, Shapes.metal(Color("c9cdd2"), 0.25, 0.9))
-		_made["hub"] = mesh
-	return _made["hub"]
+	return _made.take("hub", _build_hub)
+
+
+static func _build_hub() -> ArrayMesh:
+	var metal := Shapes.start()
+	var bright := Shapes.start()
+	var rows := [[0.050, FACE - 0.004], [0.050, 0.010], [0.046, 0.014], [0.032, 0.014]]
+	rows.append_array([[0.030, 0.034], [0.024, 0.038], [0.0, 0.039]])
+	Shapes.lathe(metal, rows, 40, false)
+	for i in 4:
+		var bolt := Vector2.from_angle(TAU * (i + 0.5) / 4.0) * 0.040
+		Shapes.stud(bright, bolt, 0.0052, 0.010, 0.040)
+	var mesh := ArrayMesh.new()
+	Shapes.add(mesh, metal, Shapes.metal(Color("5b5d60"), 0.5, 0.7))
+	Shapes.add(mesh, bright, Shapes.metal(Color("c9cdd2"), 0.25, 0.9))
+	return mesh
 
 
 # Around to the other side of the car, where the wheel looks the other way.
@@ -79,11 +82,10 @@ static func _turned(mesh: ArrayMesh, side: float) -> ArrayMesh:
 	var turn := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 	var out := ArrayMesh.new()
 	for i in mesh.get_surface_count():
-		var arrays := mesh.surface_get_arrays(i)
+		var arrays := Shapes.arrays_of(mesh, i)
 		for what: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL]:
 			arrays[what] = turn * (arrays[what] as PackedVector3Array)
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		out.surface_set_material(i, mesh.surface_get_material(i))
+		Shapes.put(out, arrays, mesh.surface_get_material(i))
 	return out
 
 
@@ -196,11 +198,10 @@ static func _build_caliper(style: String, front: bool, share: float, at: float) 
 		var second := ArrayMesh.new()
 		_racing(second, own, 0.012, share, middle + PI, false, 0.30)
 		for i in second.get_surface_count():
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, second.surface_get_arrays(i))
 			var own_paint := second.surface_get_material(i) if i > 0 else null
 			if own_paint == null:
 				own_paint = Shapes.metal(Color("1f5fd0"), 0.3, 0.5)
-			mesh.surface_set_material(mesh.get_surface_count() - 1, own_paint)
+			Shapes.put(mesh, Shapes.arrays_of(second, i), own_paint)
 	mesh.surface_set_material(0, Shapes.metal(paint, 0.38, 0.35 if is_racing else 0.7))
 	return mesh
 

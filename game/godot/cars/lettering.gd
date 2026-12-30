@@ -2,6 +2,7 @@
 # +X around the axle, and are as flat as print.
 extends RefCounted
 
+const Shapes := preload("res://cars/shapes.gd")
 const Vao := preload("res://shared/ui/vao.gd")
 ## Size the letters are drawn at before they get the one that was asked for.
 const DRAWN := 48
@@ -30,7 +31,7 @@ static func write(
 	flat.curve_step = CURVES
 	if flat.font == null or flat.get_surface_count() == 0:
 		return
-	var arrays := flat.surface_get_arrays(0)
+	var arrays := flat.get_mesh_arrays()
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var box := flat.get_aabb()
 	var middle := box.get_center()
@@ -56,5 +57,4 @@ static func write(
 	normals.resize(around.size())
 	normals.fill(Vector3.RIGHT)
 	out[Mesh.ARRAY_NORMAL] = normals
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
-	mesh.surface_set_material(mesh.get_surface_count() - 1, ink)
+	Shapes.put(mesh, out, ink)

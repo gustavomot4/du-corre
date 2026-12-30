@@ -4,6 +4,7 @@
 # paint underneath.
 extends RefCounted
 
+const Kept := preload("res://shared/kept.gd")
 const FOLDER := "res://cars/wraps/%s.svg"
 const SIDE_PX := 2048
 ## The drawings are this wide.
@@ -16,14 +17,12 @@ const SHEET := Vector2(-2.1, 4.0)
 ## It must not come out mirrored on the other side.
 const NUMBERS := {"racer": Vector3(-0.1, 0.62, 0.254)}
 
-static var _sheets := {}
+static var _sheets := Kept.new()
 
 
 ## Null for a design that is not here.
 static func sheet(style: String) -> Texture2D:
-	if not _sheets.has(style):
-		_sheets[style] = _draw(style)
-	return _sheets[style]
+	return _sheets.take(style, _draw.bind(style))
 
 
 ## `laid` is the sheet of this car, or null.

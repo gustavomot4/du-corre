@@ -87,7 +87,7 @@ static func is_at_hand(look: Dictionary, inside: bool) -> bool:
 static func _is_read(car: String, part: String) -> bool:
 	for path in Models.paths(car, part):
 		var full := ProjectSettings.globalize_path(path)
-		if Models._kept.has(full):
+		if Models.has(full):
 			return true
 		if full in _unreadable or not FileAccess.file_exists(full):
 			continue
@@ -102,8 +102,8 @@ static func _is_read(car: String, part: String) -> bool:
 			_jobs.erase(full)
 			if job.scene == null:
 				_unreadable.append(full)
-			elif not Models._kept.has(full):
-				Models._kept[full] = job.scene
+			else:
+				Models.keep(full, job.scene)
 			return true
 		return false
 	return true
@@ -122,8 +122,7 @@ static func _is_drawn(design: String) -> bool:
 		return false
 	job.close()
 	_jobs.erase(design)
-	if not Wraps._sheets.has(design):
-		Wraps._sheets[design] = job.sheet
+	Wraps._sheets.take(design, func() -> Texture2D: return job.sheet)
 	return true
 
 
