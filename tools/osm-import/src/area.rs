@@ -64,6 +64,10 @@ struct Told {
     /// The river, the railways, the power lines and the green boards are built.
     #[serde(default)]
     works: bool,
+    /// Written down by the areas of the Tietê, whose code still has to come: without
+    /// a place for it here no area can be read, and no map made.
+    #[serde(default, rename = "lined")]
+    _lined: bool,
     /// Rows of palms.
     #[serde(default, rename = "palms")]
     palms: Vec<Row>,
