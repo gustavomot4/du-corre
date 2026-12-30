@@ -265,7 +265,12 @@ fn kind_of(tags: &Tags) -> Option<Kind> {
         "service" => StreetClass::Service,
         _ => return None,
     };
-    if tags.yes("tunnel") || tags.yes("covered") || tags.layer() < 0 || tags.yes("area") {
+    if tags.yes("tunnel") || tags.layer() < 0 || tags.yes("area") {
+        return None;
+    }
+    // An avenue goes on under a footbridge or a station; a lane under a roof is
+    // somebody's garage.
+    if tags.yes("covered") && class > StreetClass::Tertiary {
         return None;
     }
     if class == StreetClass::Service {
@@ -1217,6 +1222,18 @@ mod tests {
         xml += "</osm>";
         let osm = Osm::parse(&xml, Projection::new(0.0, 0.0)).unwrap_or_default();
         Network::build(&osm, &[], &Buckets::default())
+    }
+
+    #[test]
+    fn an_avenue_goes_on_under_a_roof_and_a_lane_does_not() {
+        let of = |highway: &str| {
+            let net = network(&format!(
+                r#"<way id="1"><nd ref="1"/><nd ref="2"/><tag k="highway" v="{highway}"/><tag k="covered" v="yes"/></way>"#
+            ));
+            net.edges.len()
+        };
+        assert_eq!([of("trunk"), of("tertiary_link")], [1, 1]);
+        assert_eq!([of("residential"), of("service")], [0, 0]);
     }
 
     #[test]
