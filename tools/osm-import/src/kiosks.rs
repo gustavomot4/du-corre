@@ -212,12 +212,18 @@ pub struct Scene<'a> {
     pub projection: Projection,
 }
 
+/// The first spelling of a name that has several, without the word before it.
+fn plain_name(name: &str) -> String {
+    let first = name.split(';').next().unwrap_or(name).trim();
+    first.strip_prefix("Estação ").unwrap_or(first).to_owned()
+}
+
 /// The entrances of the metro by station, those of a station in the order of
 /// the map.
 fn entrances(osm: &Osm, projection: Projection) -> BTreeMap<String, Vec<P2>> {
     let station = |tags: &Tags| {
         tags.is("railway", "station")
-            .then(|| tags.get("name").map(str::to_owned))
+            .then(|| tags.get("name").map(plain_name))
             .flatten()
     };
     let points = osm
@@ -430,6 +436,15 @@ mod tests {
             });
             assert!(there, "{street}");
         }
+    }
+
+    #[test]
+    fn a_station_has_one_plain_name() {
+        assert_eq!(
+            plain_name("Estação AACD-Servidor;AACD – Servidor"),
+            "AACD-Servidor"
+        );
+        assert_eq!(plain_name("Paraíso"), "Paraíso");
     }
 
     #[test]

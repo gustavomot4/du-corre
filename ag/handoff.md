@@ -40,6 +40,12 @@
 
 ## Última sessão
 
+- **Claude · Ibirapuera, 30/12.** Área `ibirapuera` inteira: parque, lago, onze lugares famosos, Palácio 9 de Julho, viadutos e canteiros da 23 de Maio, passarela, placas verdes e os dois túneis Ayrton Senna para dirigir (D-142, D-153). Na `main`. **Gere o mapa de novo e recompile a ponte.**
+  - **Onde está:** `tools/osm-import/areas/ibirapuera/`, `src/landmarks/` (`park.rs`, `niemeyer.rs`, `bandeiras.rs`, `obelisco.rs`) e `src/decks/tunnels.rs`. Medidas, fontes e o que difere do real em [mapa.md](../docs/mapa.md#ibirapuera).
+  - **Para outras áreas:** túnel e rampa se ligam em `area.toml` (`tunnels`, `[[sunk]]`, `[[raised]]`). Canteiro largo entre pistas de avenida vira grama sozinho. Nome novo de placa verde entra no fim da lista de `road_boards.gd`.
+  - **Referências (D-042):** código próprio. Fotos só para conferir medida e forma.
+  - **Testes:** gerador, `verify` das cinco áreas e das divisas em 0, e `city.gd` e `traffic.gd` no Ibirapuera. Em máquina lenta o `map.gd` desiste do mapa completo antes de o trânsito abrir (espera curta do teste); com espera maior, passa.
+  - **Falta:** quadros por segundo no computador do dono, a fonte do lago, os dois túneis curtos sob a 23 de Maio e o interior dos pavilhões.
 - **Claude · Rachadores na rua, 30/12.** Quinze pilotos em cinco níveis rodam no meio do trânsito e aceitam racha na hora (D-151). Na `main`. **Recompile a ponte.** Não precisa gerar carro nem mapa.
   - **Como joga:** perto de um deles aparece a ficha com nível, aposta e as duas notas. Farol alto chama, ele encosta, parar ao lado dele larga. O trânsito e a polícia continuam na rua.
   - **Onde está:** quem são, em [racers.toml](../game/data/career/racers.toml). Como dirigem, em `dc-traffic/src/racer.rs` e `sim/crew.rs`. O carro na rua, em `game/godot/world/street_racers.gd`. O desafio, em `game/godot/career/street_race.gd`.

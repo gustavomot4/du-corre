@@ -17,7 +17,7 @@ O gerador já faz isso (`shrink.rs`): [plan.rs](../tools/osm-import/src/plan.rs)
 |---|---|---|
 | Paulista e Augusta | 9,4 km² | pronta |
 | Centro e Liberdade | 3,8 km² | pronta, falta o dono avaliar |
-| Ibirapuera e Moema | 2,5 km² | escolhido, é o próximo (D-127) |
+| Ibirapuera e Moema | 5,8 km² | pronta, falta o dono avaliar |
 | Marginal Tietê e sambódromo | 2,5 km² | proposta |
 | Marginal Pinheiros e ponte estaiada | 2 km² | proposta |
 | Interlagos | 2 km² | proposta |
@@ -363,6 +363,7 @@ Onde o jogo se afasta do real:
 - Os dois túneis curtos sob a 23 de Maio, no fim do parque, não existem: falta espaço para a rampa descer. A rua acaba ali.
 - Os dois túneis longos quase se encostam no mapa aberto. No jogo o do sul fica até 5 m mais para o lado.
 - O corredor de ônibus da Avenida Ibirapuera passa a 3,4 m da rua de baixo, menos que o real.
+- A fonte do lago não aparece: a real só funciona em alguns horários.
 - A praça de asfalto na frente do Planetário e o jardim de pedras do Pavilhão Japonês são gramado.
 
 As praças em volta do parque são abertas, sem grade e com poucas árvores, como na vida real. Só o parque tem gradil.
