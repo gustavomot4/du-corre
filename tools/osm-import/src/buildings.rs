@@ -1994,8 +1994,9 @@ impl Body {
             Kind::Office => class <= StreetClass::Tertiary,
             Kind::House => {
                 let share = HOUSE_SHOPS[usize::from(!net.at_corner(middle, CORNER_M))];
-                matches!(class, StreetClass::Tertiary | StreetClass::Residential)
-                    && draw(self.seed, 6) < share.max(sells * 0.8)
+                let lived_in = matches!(class, StreetClass::Tertiary | StreetClass::Residential);
+                let augusta = matches!(before, Before::Edge(i) if net.edges[i].name == AUGUSTA);
+                (lived_in || augusta) && draw(self.seed, 6) < share.max(sells * 0.8)
             }
             _ => class <= StreetClass::Tertiary && draw(self.seed, 2) < sells.max(0.55),
         };

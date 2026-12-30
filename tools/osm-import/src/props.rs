@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 use dc_world::{BLANK, GATE_HALF_M, NO_LABEL, NameTable, Prop, PropKind, StreetClass};
 
 use crate::avenue::{self, Median};
-use crate::buildings::{Buildings, is_nightlife};
+use crate::buildings::{AUGUSTA, Buildings, is_nightlife};
 use crate::decks::Decks;
 use crate::geo::{P2, Rect, Region, add, dist, draw, inside, mul, right, sub, unit, yaw_of};
 use crate::ground::{KERB_M, Partition, ROSE_GARDEN, is_green, is_paved_square, sidewalk_width};
@@ -567,7 +567,8 @@ fn street_lights(
     if inside_junction(net, e) {
         return;
     }
-    let wide = e.width() >= WIDE_M;
+    // The Augusta has them on both sidewalks, for who walks there by night.
+    let wide = e.width() >= WIDE_M || e.name == AUGUSTA;
     // The first side is a coin toss, and stays the same along the way.
     let first = usize::from(draw(e.way as u64, 11) < 0.5);
     for (k, s) in stations(e, LIGHT_EVERY_M, 2.0).into_iter().enumerate() {

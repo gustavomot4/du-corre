@@ -119,6 +119,10 @@ fn market(shops: &Shops, id: &'static str) -> Result<usize> {
 /// How sure a door is to be a shop in the streets that live from selling one thing,
 /// most of which the map has as quiet ones: their name in `shops.toml` tells.
 pub fn trading(shops: &Shops, street: &str) -> f64 {
+    // A shop behind every door, from the centre to the Jardins.
+    if street == crate::buildings::AUGUSTA {
+        return 0.95;
+    }
     let of = shops
         .markets
         .iter()
