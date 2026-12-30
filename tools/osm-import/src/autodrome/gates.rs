@@ -3,9 +3,9 @@
 //! car of the city to get on the track.
 
 use super::barriers::lift;
-use super::kit::{Kit, Part, Tone, look, walked};
+use super::kit::{Kit, Part, Tone, between, look, walked};
 use super::survey::Survey;
-use crate::geo::{P2, add, dist, lerp, mul, project, right, sub, unit};
+use crate::geo::{P2, add, dist, inside, lerp, mul, project, right, sub, unit};
 
 /// Half of an opening.
 pub const HALF_M: f64 = 4.4;
@@ -83,6 +83,10 @@ pub fn build(kit: &mut Kit, survey: &Survey) {
             continue;
         }
         let open = OPEN.iter().any(|q| dist(*q, *g) < 0.1);
+        let inward = inward(survey, at, way);
+        if dist(*g, OPEN[0]) < 0.1 {
+            apron(kit, at, way, mul(inward, -1.0));
+        }
         for side in [-1.0, 1.0] {
             let hinge = add(at, mul(way, side * HALF_M));
             let y = kit.ground(hinge);
@@ -94,7 +98,7 @@ pub fn build(kit: &mut Kit, survey: &Survey) {
                 post,
             );
             let end = if open {
-                add(hinge, mul(right(way), HALF_M - 0.3))
+                add(hinge, mul(inward, HALF_M - 0.3))
             } else {
                 add(at, mul(way, side * 0.05))
             };
@@ -113,6 +117,51 @@ pub fn build(kit: &mut Kit, survey: &Survey) {
             kit.stop(q);
         }
     }
+}
+
+/// Square to a wall, to the side of the place that is not the street.
+fn inward(survey: &Survey, at: P2, way: P2) -> P2 {
+    let side = right(way);
+    let probe = add(at, mul(side, 2.0));
+    let mut sites = survey.of("site");
+    if sites.any(|site| inside(probe, std::slice::from_ref(&site.points))) {
+        side
+    } else {
+        mul(side, -1.0)
+    }
+}
+
+/// Paving over the pavement before the gate of the square and a wedge against
+/// the kerb, for the cars.
+fn apron(kit: &mut Kit, at: P2, way: P2, out: P2) {
+    /// From the gate to the kerb, which runs a little askew of the wall.
+    const KERB_M: f64 = 3.03;
+    const SKEW: f64 = 0.135;
+    const WEDGE_M: f64 = 1.1;
+    const KERB_TALL_M: f64 = 0.15;
+    const OVER_M: f64 = 0.015;
+    let concrete = look(Part::Concrete, 0, Tone::Grey);
+    let row = |share: f64, beyond: f64, tall: f64| {
+        [-1.0, 1.0].map(|side| {
+            let along = side * (HALF_M - 0.3);
+            let reach = share * (KERB_M + SKEW * along) + beyond;
+            let p = add(add(at, mul(way, along)), mul(out, reach));
+            lift(p, kit.terrain.height(p) + tall + OVER_M)
+        })
+    };
+    let rows = [
+        row(0.0, 0.0, KERB_TALL_M),
+        row(1.0, 0.02, KERB_TALL_M),
+        row(1.0, WEDGE_M, 0.0),
+    ];
+    let solid = std::mem::replace(&mut kit.solid, true);
+    for w in rows.windows(2) {
+        let q = [w[0][0], w[0][1], w[1][1], w[1][0]];
+        let below = between(q[0], q[2], 0.5);
+        let from = [below[0], below[1] - 5.0, below[2]];
+        kit.panel(q, Some(from), concrete, [0.0, 0.0]);
+    }
+    kit.solid = solid;
 }
 
 /// Along the edge of the place, where nothing else closes it.

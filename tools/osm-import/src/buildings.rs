@@ -330,6 +330,8 @@ fn classify(t: &Tagged<'_>, area: f64, seed: u64, place: &Setting) -> (Kind, f64
         .or_else(|| tags.get("building:part"))
         .unwrap_or("yes");
     let known = match value {
+        // A water or fuel tank has no window.
+        _ if tags.is_any("man_made", &["storage_tank", "silo"]) => Some(Kind::Painted),
         "column" | "beam" | "pillar" | "pylon" => Some(Kind::Painted),
         "house" | "detached" | "semidetached_house" | "terrace" | "bungalow" | "hut" => {
             Some(Kind::House)

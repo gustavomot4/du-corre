@@ -5,11 +5,14 @@ use dc_world::BlockId;
 
 use super::survey::{Line, Survey};
 use crate::field::Field;
-use crate::geo::{P2, Rect, inside};
+use crate::geo::{P2, Rect, cross, inside, sub};
 use crate::terrain::{CELL_M, Terrain};
 
 /// The track keeps its shape this far beyond its edge.
 const SHOULDER_M: f64 = 3.0;
+/// Beyond it the paved run-off is nearly level, as far as the first barrier.
+const RUN_OFF_M: f64 = 36.0;
+const RUN_OFF_SLOPE: f64 = 0.04;
 /// The radar saw roofs, tents and crowns: it is only heard this far from them.
 const DEAF_M: f64 = 14.0;
 const LAKE_BANK_M: f64 = 1.2;
@@ -19,6 +22,8 @@ struct Known {
     site: Vec<Vec<P2>>,
     covers: Vec<(Rect, Vec<Vec<P2>>)>,
     lakes: Vec<Vec<Vec<P2>>>,
+    soft: Vec<(Rect, Vec<Vec<P2>>)>,
+    barriers: Vec<[P2; 2]>,
 }
 
 impl Known {
@@ -37,12 +42,46 @@ impl Known {
                 .map(|r| (Rect::around(&r).grown(DEAF_M), vec![r]))
                 .collect(),
             lakes: rings(&["lake"]).into_iter().map(|r| vec![r]).collect(),
+            soft: rings(&["grass", "marsh", "wood", "scrub"])
+                .into_iter()
+                .map(|r| (Rect::around(&r), vec![r]))
+                .collect(),
+            barriers: rings(&["wall", "fence"])
+                .iter()
+                .flat_map(|r| r.windows(2).map(|w| [w[0], w[1]]))
+                .collect(),
         }
     }
 
     fn covered(&self, p: P2) -> bool {
         self.covers.iter().any(|(near, _)| near.contains(p))
     }
+
+    /// The height of paved ground that a car leaving the track rolls over, between
+    /// what the radar says and nearly level.
+    fn run_off(&self, track: &Line, p: P2, natural: f64) -> Option<f64> {
+        let b = track.beside(p)?;
+        let edge = b.lat.signum() * (track.at(b.s).half + SHOULDER_M);
+        let beyond = b.lat.abs() - edge.abs();
+        let from = track.point(b.s, edge);
+        if !(0.0..RUN_OFF_M).contains(&beyond)
+            || self
+                .soft
+                .iter()
+                .any(|(r, ring)| r.contains(p) && inside(p, ring))
+            || self.barriers.iter().any(|w| crosses([from, p], *w))
+        {
+            return None;
+        }
+        let level = on_track(track, b.s, edge);
+        let room = RUN_OFF_SLOPE * beyond;
+        Some(natural.clamp(level - room, level + room))
+    }
+}
+
+fn crosses([a, b]: [P2; 2], [c, d]: [P2; 2]) -> bool {
+    let side = |o: P2, p: P2, q: P2| cross(sub(p, o), sub(q, o)) > 0.0;
+    side(a, b, c) != side(a, b, d) && side(c, d, a) != side(c, d, b)
 }
 
 /// The height of the track, flat across but for its bank.
@@ -107,6 +146,10 @@ pub fn shape(survey: &Survey, terrain: &mut Terrain) {
                 let t = b.s / 3.0 - k as f64;
                 let get = |k: usize| pit[k.min(pit.len() - 1)];
                 pin(get(k) + (get(k + 1) - get(k)) * t, 3e4);
+                continue;
+            }
+            if let Some(height) = known.run_off(&survey.track, p, now) {
+                pin(height, 400.0);
                 continue;
             }
             pin(natural[k], if known.covered(p) { 0.004 } else { 0.12 });
