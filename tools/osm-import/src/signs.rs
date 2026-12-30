@@ -255,6 +255,10 @@ fn school(net: &Network, osm: &Osm, asks: &mut Vec<Ask>) {
             continue;
         };
         let [from, to] = open(e);
+        // Two corners so close that no stretch is left between them.
+        if to < from {
+            continue;
+        }
         for forward in [true, false] {
             if !forward && e.one_way {
                 continue;
