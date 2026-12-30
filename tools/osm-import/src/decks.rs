@@ -42,6 +42,12 @@ const FORK_ROOM_M: f64 = 0.3;
 const APART_M: f64 = 3.0;
 /// A step smaller than this between two decks is no wall, m.
 const LEVEL_M: f64 = 0.5;
+/// Nearer than this to the ground a deck is part of the street below, m.
+const AT_GRADE_M: f64 = 0.2;
+/// Less than this over the ground a deck needs no railing, m.
+const WORTH_A_RAIL_M: f64 = 0.6;
+/// The railing may stand this far inside the edge of a street, m.
+const LANES_IN_M: f64 = 0.15;
 
 /// Bridge edges that touch each other.
 #[derive(Debug)]
@@ -562,10 +568,9 @@ impl Decks {
                 for i in &own {
                     out.of_edge.insert(*i, out.list.len());
                 }
-                out.hang(
-                    Deck::new(net, terrain, own, &profile, &out.list[first..]),
-                    first,
-                );
+                let mut deck = Deck::new(net, terrain, own, &profile, &out.list[first..]);
+                deck.make_way(net, terrain);
+                out.hang(deck, first);
             }
         }
         out
@@ -1156,6 +1161,58 @@ impl Deck {
         ramp.forks = poly::join(&ramp.forks, &poly::offset(&through, 0.2));
     }
 
+    /// Where a ramp leaves a street on the ground, its strip and its railing begin
+    /// after the lanes that go on. The railing only comes where one could fall.
+    fn make_way(&mut self, net: &Network, terrain: &Terrain) {
+        if self.rail || self.walk.is_empty() {
+            return;
+        }
+        let mut lanes = Shapes::new();
+        for (i, e) in net.edges.iter().enumerate() {
+            let own = e.bridge || e.rail || e.sunk.is_some() || self.edges.contains(&i);
+            if own || !Rect::around(&e.points).grown(12.0).overlaps(&self.bounds) {
+                continue;
+            }
+            let n = (e.length() / 2.0).ceil().max(1.0) as usize;
+            for k in 0..n {
+                let [a, b] = [k, k + 1].map(|k| e.at(e.length() * k as f64 / n as f64));
+                let side = |(p, dir, half): (P2, P2, f64), way: f64| {
+                    add(p, mul(right(dir), way * (half - LANES_IN_M).max(0.1)))
+                };
+                lanes.push(poly::piece(&[
+                    side(a, -1.0),
+                    side(b, -1.0),
+                    side(b, 1.0),
+                    side(a, 1.0),
+                ]));
+            }
+        }
+        let near_ground = |shapes: &Shapes, most: f64| {
+            let mut found = Shapes::new();
+            drape(shapes, &on_grid(&self.bounds), CELL_M, |t| {
+                let c = lerp(lerp(t[0], t[1], 0.5), t[2], 1.0 / 3.0);
+                if (self.surface.height(c) - terrain.height(c)).abs() < most {
+                    found.push(poly::piece(&t));
+                }
+            });
+            found
+        };
+        let strip = poly::intersect(&poly::union(&lanes), &self.walk);
+        let through = near_ground(&strip, AT_GRADE_M);
+        let low = poly::union(&near_ground(&self.walk, WORTH_A_RAIL_M));
+        self.forks = poly::join(&self.forks, &low);
+        if through.is_empty() {
+            return;
+        }
+        let through = poly::simplify(&poly::union(&through), 0.01);
+        self.walk = poly::subtract(&self.walk, &through);
+        self.outline = poly::join(&self.road, &self.walk)
+            .iter()
+            .map(poly::to_rings)
+            .collect();
+        self.forks = poly::join(&self.forks, &poly::offset(&through, 0.2));
+    }
+
     /// Where the ground, or a pavement on it, would come up through the deck.
     fn pierced(&self, terrain: &Terrain) -> Shapes {
         let whole = self.in_the_open(&poly::join(&self.road, &self.walk));
@@ -1570,6 +1627,44 @@ mod tests {
         let there = ramp.at(170.0).0;
         assert!(heights[170] < 2.0);
         assert!(top(&decks, [there[0], 0.0]) > 4.5);
+    }
+
+    #[test]
+    fn a_ramp_leaves_the_lanes_that_go_on_free() {
+        let net = sketch(&[
+            (
+                "highway=trunk lanes=3 oneway=yes",
+                &[[-100.0, 0.0], [0.0, 0.0], [160.0, 0.0]],
+            ),
+            (
+                "highway=trunk_link lanes=1 oneway=yes bridge=yes layer=1",
+                &[[0.0, 0.0], [30.0, 8.0], [90.0, 40.0], [180.0, 60.0]],
+            ),
+            ("highway=residential", &[[180.0, 60.0], [240.0, 60.0]]),
+            ("highway=primary lanes=2", &[[100.0, 20.0], [100.0, 90.0]]),
+        ]);
+        let map = Rect::around(&[[-100.0, -60.0], [240.0, 120.0]]);
+        let decks = Decks::build(&net, &Terrain::sample(&map, |_| 0.0));
+        assert_eq!(decks.list.len(), 1);
+        let deck = &decks.list[0];
+        let holds = |shapes: &Shapes, p: P2| {
+            shapes
+                .iter()
+                .any(|s| crate::geo::inside(p, &poly::to_rings(s)))
+        };
+        for x in 0..60 {
+            for z in -4..=4 {
+                let p = [f64::from(x), f64::from(z)];
+                let low = deck.surface.height(p) < AT_GRADE_M / 2.0;
+                assert!(!low || !holds(&deck.walk, p), "a strip at {p:?}");
+            }
+        }
+        // Up there it has both its sides.
+        assert!([-1.0, 1.0].iter().all(|side| {
+            let (p, dir, half) = net.edges[deck.edges[0]].at(70.0);
+            let edge = add(p, mul(right(dir), side * (half + 0.4)));
+            holds(&deck.walk, edge)
+        }));
     }
 
     /// Two layers of one knot of viaducts, held together by a ramp.

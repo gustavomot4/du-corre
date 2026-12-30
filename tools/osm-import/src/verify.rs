@@ -541,7 +541,16 @@ fn props(blocks: &[Block], probe: &Probe, report: &mut Report) {
                 }
                 continue;
             }
-            c.on_road += usize::from(!closes && road(p, y));
+            if !closes && road(p, y) {
+                c.on_road += 1;
+                println!(
+                    "     {:?} on a carriageway at ({:.1}, {:.1}): {y:.2} over {:?}",
+                    prop.kind,
+                    p[0],
+                    p[1],
+                    probe.floors(p)
+                );
+            }
             let floating = match prop.kind {
                 // Hangs well above whoever walks below.
                 // Over the door of its bar, at the height of the sign.
