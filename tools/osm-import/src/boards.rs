@@ -160,9 +160,9 @@ const BEFORE_M: [f64; 6] = [90.0, 70.0, 110.0, 50.0, 130.0, 35.0];
 const APART_M: f64 = 38.0;
 
 /// Numbers of `Trim::Board` in trim.gdshader besides those of the words.
-const PANEL: u8 = 255;
-const ARROW: u8 = 254;
-const STEEL: u8 = 253;
+pub const PANEL: u8 = 255;
+pub const ARROW: u8 = 254;
+pub const STEEL: u8 = 253;
 
 struct Board {
     /// Foot of the post, the way of the traffic and which side it stands on.
@@ -180,7 +180,7 @@ struct Board {
 #[derive(Default)]
 pub struct Boards(Vec<Board>);
 
-fn labels() -> Vec<&'static str> {
+pub fn labels() -> Vec<&'static str> {
     let list = SHEET.split("const LABELS").nth(1).unwrap_or_default();
     let list = list.split("\n]").next().unwrap_or_default();
     list.split('"').skip(1).step_by(2).collect()

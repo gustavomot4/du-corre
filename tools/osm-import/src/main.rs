@@ -23,6 +23,7 @@ mod field;
 mod geo;
 mod graph;
 mod ground;
+mod guides;
 mod iron;
 mod kiosks;
 mod landmarks;

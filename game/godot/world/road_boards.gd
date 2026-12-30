@@ -1,4 +1,4 @@
-# Draws the places written on the big green boards of the expressways into one
+# Draws the places written on the green boards and on the brown posts into one
 # texture, once: white letters on black. `tools/osm-import/src/boards.rs` reads this
 # very list, so the order is the number of each one: new ones go at the end.
 extends SubViewport
@@ -134,6 +134,20 @@ const LABELS: Array[String] = [
 	"Viaduto Bresser",
 	"R. da Mooca",
 	"R. dos Trilhos",
+	"MASP",
+	"Parque Trianon",
+	"Casa das Rosas",
+	"Conj. Nacional",
+	"Igreja São Luís",
+	"Japan House",
+	"Sesc Paulista",
+	"Pça. do Ciclista",
+	"Pq. Mário Covas",
+	"Theatro Municipal",
+	"Catedral da Sé",
+	"Pátio do Colégio",
+	"Edifício Copan",
+	"Edifício Itália",
 ]
 
 var _canvas := Node2D.new()

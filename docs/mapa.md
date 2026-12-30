@@ -203,7 +203,7 @@ Cada prédio é refeito a partir de medidas e de fotos só consultadas (D-137). 
 | Piso | Pedrinhas escuras em leque no jardim e ondas nas calçadas | Fotos |
 | Vizinhos | Alexandre Mackenzie (Light), João Brícola, Esplanada e a ala dele, CBI, prédio de vidro da Barão de Itapetininga, Glória e Palácio do Comércio | Contorno e altura do OpenStreetMap, desenho das fotos |
 
-**Simplificado ou estimado:** a altura do Mackenzie (44 m) e do Esplanada (34,5 m) foi contada em andares nas fotos. As estátuas têm a pose e pouco rosto. Faltam o relógio do João Brícola, a placa marrom de turismo e os canteiros miúdos. O jardim não tem escada para o Anhangabaú.
+**Simplificado ou estimado:** a altura do Mackenzie (44 m) e do Esplanada (34,5 m) foi contada em andares nas fotos. As estátuas têm a pose e pouco rosto. Faltam o relógio do João Brícola e os canteiros miúdos. O jardim não tem escada para o Anhangabaú.
 
 **Peso:** o bloco do teatro, com o quarteirão, tem 137 mil triângulos, e 5.780 de longe.
 
@@ -339,6 +339,9 @@ Mesmo método do Centro (D-137): medida do OpenStreetMap, fotos só consultadas,
 | Banco Central | Quatro lâminas de metal escuro em volta de um miolo, cortadas no nono andar, com quatro torres de concreto entre elas, lâminas verticais nas janelas e coroa aberta no topo | Planta e 82 m do OpenStreetMap, o resto de fotos |
 | Sesc | Chapas cinza com rasgos escuros de tamanhos diferentes, lado de vidro com as escadas, dois tubos redondos de concreto, varandas na quina e bandeira | Planta e 58,9 m do OpenStreetMap, o resto de fotos. O lugar de cada rasgo é sorteado |
 | Banco da esquina | Pilares de granito marrom da largura dos vidros, galeria no térreo, jardim com guarda-corpo de vidro e a ala baixa descendo a Augusta | Planta e 90 m do OpenStreetMap, o resto de fotos. A marca é inventada |
+| Instituto Moreira Salles | Caixa de vidro leitoso de 35,7 m sobre uma praça aberta de 5 m, com as escadas à esquerda, o volume vermelho, a biblioteca e a varanda a 17 m do chão. O que se vê por trás do vidro é desenho no shader, desfocado, e muda com o ângulo | Planta e 45 m do OpenStreetMap, o resto de fotos |
+
+**Placas marrons de turismo.** Postes na esquina, com um nome por lâmina e a seta para o lado certo, em [guides.rs](../tools/osm-import/src/guides.rs). Na avenida e em sete ruas do Centro, 80 no total. A avenida tem 125 desde 2014 (SPTuris); o lugar de cada uma é estimado. Para pôr em outra rua ou mostrar outro ponto, aumente `STREETS` ou `SIGHTS`, e escreva o nome no fim de `road_boards.gd`.
 
 **Terreno em ladeira:** a Gazeta e o Conjunto Nacional têm os fundos numa rua até 7,5 m mais baixa. `above_the_avenue`, em [landmarks.rs](../tools/osm-import/src/landmarks.rs), diz a altura a partir da calçada da Paulista. **Chão da frente:** o que sobra dos lotes a até 24 m da calçada da avenida é piso de placas (`pave_fronts` em [ground.rs](../tools/osm-import/src/ground.rs)); só o terreno do casarão de 1905 continua de terra.
 

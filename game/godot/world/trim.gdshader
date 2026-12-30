@@ -550,7 +550,10 @@ void fragment() {
 		relief.height -= rail.dent;
 	} else if (part == BOARD) {
 		// Green, with a white line round it. All the white shines back at the lamps.
-		vec3 sheet = vec3(0.006, 0.115, 0.045);
+		// The boards for who visits the city on foot are brown: tools/osm-import/src/guides.rs.
+		bool brown = seed >= 8;
+		int turn = seed % 8;
+		vec3 sheet = brown ? vec3(0.105, 0.036, 0.014) : vec3(0.006, 0.115, 0.045);
 		float ink = 0.0;
 		shine = 0.45;
 		if (detail == 253) {
@@ -558,16 +561,17 @@ void fragment() {
 			shine = 0.5;
 			metal = 0.5;
 		} else if (detail == 255) {
-			vec2 half_m = vec2(2.2, float(kind) / 64.0);
-			vec2 q = abs(vec2(m.x, m.y - half_m.y)) - half_m + 0.18;
-			float edge = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - 0.18;
-			ink = within(abs(edge + 0.075), 0.022, pixel);
+			vec2 half_m = vec2(brown ? 0.62 : 2.2, float(kind) / 64.0);
+			float bend = brown ? 0.025 : 0.18;
+			vec2 q = abs(vec2(m.x, m.y - half_m.y)) - half_m + bend;
+			float edge = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - bend;
+			ink = brown ? 0.0 : within(abs(edge + 0.075), 0.022, pixel);
 			if (edge > 0.0) {
 				discard;
 			}
 		} else if (detail == 254) {
 			// Straight on, or leaning to the way out.
-			float lean = seed == 0 ? 0.0 : (seed == 1 ? 0.78 : -0.78);
+			float lean = (turn % 2 == 1 ? 1.0 : -1.0) * (turn == 0 ? 0.0 : (turn < 3 ? 0.78 : 1.5708));
 			vec2 q = vec2(m.x * cos(lean) - m.y * sin(lean), m.x * sin(lean) + m.y * cos(lean));
 			float shaft = max(abs(q.x) - 0.13, max(-0.78 - q.y, q.y - 0.3));
 			float head = max(abs(q.x) * 0.8 + q.y - 0.82, max(0.1 - q.y, 0.42 - abs(q.x) - (0.82 - q.y) * 0.9));
@@ -585,7 +589,7 @@ void fragment() {
 		}
 		if (detail != 253) {
 			tone = mix(sheet, vec3(0.62, 0.63, 0.61), ink);
-			glow = tone * night * 0.55;
+			glow = tone * night * (brown ? mix(0.10, 0.22, ink) : 0.55);
 		}
 	} else if (part == SIGN) {
 		// UV goes from 0 to 1 over a board whose name is in `detail`.

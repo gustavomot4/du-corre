@@ -25,6 +25,7 @@ use crate::decks::Decks;
 use crate::error::{ImportError, Result};
 use crate::geo::{Buckets, Projection, Rect, Region};
 use crate::graph::Wish;
+use crate::guides::Guides;
 use crate::kiosks;
 use crate::landmarks;
 use crate::markings::Bed;
@@ -149,6 +150,8 @@ pub struct Notes {
     /// Newsstands by street, and the entrances of each metro station.
     pub stands: BTreeMap<&'static str, usize>,
     pub metro: Vec<kiosks::Entrance>,
+    /// Posts that show visitors the way.
+    pub guides: usize,
     pub areas: BTreeMap<&'static str, f64>,
     pub steps: Vec<(&'static str, f64)>,
 }
@@ -492,6 +495,7 @@ fn assemble(
     });
     border.warn(&terrain, &mut props);
     clock.lap("where the map ends");
+    let guides = Guides::find(&scene, &props);
     let walks = walks::build(&scene, &partition.road, &props, &life);
     let mut places = atlas::build(&atlas::Scene {
         osm,
@@ -542,6 +546,7 @@ fn assemble(
             rails.emit(*id, &net, true, &mut full);
             power.emit(*id, true, &mut full);
             boards.emit(*id, &mut full);
+            guides.emit(*id, &mut full);
             if let Some(stayed) = &stayed {
                 stayed.emit(*id, true, &mut full);
             }
@@ -703,6 +708,7 @@ fn assemble(
             missing: markets.missing,
             stands,
             metro,
+            guides: guides.count(),
             steps: Vec::new(),
         },
         others,
@@ -852,6 +858,7 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
         })
         .collect();
     let _ = writeln!(s, "metro entrances: {}", doors.join(", "));
+    let _ = writeln!(s, "posts that show visitors the way: {}", n.guides);
     let shown: Vec<&str> = world
         .places
         .places
