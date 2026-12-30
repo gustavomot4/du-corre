@@ -16,7 +16,6 @@ const int PYRAMID_FOOT = 12;
 const int CATHEDRAL = 16;
 const int OPERA = 17;
 const int FINNED_TOWER = 21;
-const int STATION = 22;
 const int ANNEX = 41;
 const int ANNEX_PLAIN = 42;
 const int ANNEX_SLOT = 43;
@@ -118,9 +117,6 @@ Coat landmark_coat(int which, vec2 m, inout Relief relief) {
 	}
 	if (which == BANK || which == PYRAMID || which == PYRAMID_FOOT || which == MILK_GLASS || which == GLASS_TOWER || which == FINNED_TOWER || which >= ANNEX) {
 		return coat_of(GRAIN_NONE, tone);
-	}
-	if (which == STATION) {
-		return coat_of(GRAIN_BRICK, tone);
 	}
 	if (which == OLD_MANSION) {
 		// Plaster that came off long ago, down to the brick.
@@ -480,10 +476,10 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 	}
 	// The old houses and the churches: tall openings with mouldings in plaster.
 	bool holy = which == CHURCH || which == CATHEDRAL;
-	bool grand = which == OPERA || which == STATION;
+	bool grand = which == OPERA;
 	float foot = which == DINER ? 0.0 : (which == OLD_MANSION ? 1.1 : (grand ? 1.4 : 1.0));
 	float storey = which == OLD_MANSION ? 3.1 : (which == ROSE_HOUSE ? 4.0 : (which == DINER ? 4.35 : 10.5));
-	storey = which == OPERA ? 6.6 : (which == STATION ? 6.2 : (which == CATHEDRAL ? 14.6 : storey));
+	storey = which == OPERA ? 6.6 : (which == CATHEDRAL ? 14.6 : storey);
 	float level = floor((m.y - foot) / storey);
 	vec2 p = vec2(mod(m.x, bay), m.y - foot - level * storey);
 	vec2 room = vec2(floor(m.x / bay), level);
@@ -555,7 +551,7 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		float power = which == DINER ? 0.55 : 1.0;
 		// The tall ones have theirs at every ledge.
 		float up = m.y;
-		if (gothic || which == STATION) {
+		if (gothic) {
 			up = mod(m.y, 16.5) * 0.8;
 			power = 1.5;
 		} else if (which == OPERA) {

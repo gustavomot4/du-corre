@@ -22,6 +22,7 @@ mod hung;
 mod imigrantes;
 mod industrias;
 mod italia;
+mod luz;
 mod martinelli;
 mod masonry;
 mod matriz;
@@ -32,6 +33,7 @@ mod niemeyer;
 mod obelisco;
 mod offices;
 pub mod park;
+mod pinacoteca;
 mod prado;
 mod ramos;
 mod se;
@@ -81,11 +83,10 @@ pub enum Landmark {
     MetroStairs = 14,
     MetroTotem = 15,
     /// Of the old centre, in `centre.rs`: Catedral da Sé, Theatro Municipal,
-    /// Edifício Copan and Estação da Luz.
+    /// Edifício Copan.
     Cathedral = 16,
     Opera = 17,
     Wave = 20,
-    Station = 22,
     /// Of the Parque Ibirapuera, in `bandeiras.rs` and `ibirapuera.rs`.
     Bandeiras = 23,
     Obelisco = 24,
@@ -188,6 +189,10 @@ pub enum Landmark {
     /// and the towers of the Banco do Brasil, in `altino.rs`.
     WoodenKiosk = 120,
     SandTower = 121,
+    /// Estação da Luz, in `luz.rs`.
+    Station = 122,
+    /// Pinacoteca de São Paulo, in `pinacoteca.rs`.
+    Pinacoteca = 123,
     /// Along the Radial Leste, from 160 on: Palácio das Indústrias and the Bom Jesus
     /// do Brás.
     Industrias = 160,
@@ -201,6 +206,9 @@ pub enum Landmark {
     RoundBalconies = 177,
     RoundOfQuinze = 178,
     Exchange = 179,
+    /// Round Estação da Luz: the old row of Rua Mauá and the offices of the railway.
+    MauaRow = 180,
+    RailOffices = 181,
 }
 
 const PLACES: &[(i64, Landmark)] = &[
@@ -241,6 +249,10 @@ const PLACES: &[(i64, Landmark)] = &[
     (425_691_874, Landmark::RoundOfQuinze),
     (425_691_585, Landmark::RoundOfQuinze),
     (425_691_521, Landmark::RoundOfQuinze),
+    (421_301_403, Landmark::MauaRow),
+    (421_301_577, Landmark::MauaRow),
+    (421_301_571, Landmark::MauaRow),
+    (453_408_817, Landmark::RailOffices),
     (425_691_464, Landmark::SandTower),
     (425_691_468, Landmark::SandTower),
     (425_691_888, Landmark::SandTower),
@@ -252,6 +264,7 @@ const PLACES: &[(i64, Landmark)] = &[
     (421_215_400, Landmark::ItaliaFoot),
     (421_215_419, Landmark::ItaliaWing),
     (8_105_832, Landmark::Station),
+    (231_110_974, Landmark::Pinacoteca),
     // A relation: its number goes with a minus.
     (-18_874_084, Landmark::Annex),
     (265_727_475, Landmark::School),
@@ -343,6 +356,15 @@ const REPEATED: &[i64] = &[
     425_691_378,
     425_691_380,
     453_409_290,
+    // The canopy by its tracks, which is drawn with them, and a wall.
+    453_409_260,
+    1_466_919_857,
+    // The terrace of the café of the Pinacoteca.
+    543_893_341,
+    // Its low rooms and the lodge.
+    1_466_919_851,
+    1_466_919_858,
+    1_466_919_863,
     1_466_919_862,
 ];
 
@@ -413,7 +435,8 @@ impl Landmark {
             Self::WoodenKiosk => Some(3.0),
             Self::Wave => Some(115.0),
             Self::Italia => Some(158.0),
-            Self::Station => Some(14.5),
+            Self::Station => Some(luz::TOP),
+            Self::Pinacoteca => Some(pinacoteca::TOP),
             Self::Industrias => Some(17.6),
             Self::Matriz => Some(17.0),
             Self::Imigrantes => Some(10.6),
@@ -465,7 +488,7 @@ impl Landmark {
             Self::GlassTower => 1.25,
             Self::Church => 3.4,
             Self::Cathedral => 5.6,
-            Self::Opera | Self::Station => 4.4,
+            Self::Opera => 4.4,
             Self::Wave => 3.0,
             _ => neighbours::of(self).map_or(2.9, |n| n.bay),
         }
@@ -539,6 +562,8 @@ impl Landmark {
                 | Self::PinkTower
                 | Self::WoodenKiosk
                 | Self::SandTower
+                | Self::Station
+                | Self::Pinacoteca
                 | Self::Founders
                 | Self::Bandeiras
                 | Self::Obelisco
@@ -569,7 +594,6 @@ impl Landmark {
         match self {
             Self::Cathedral => Some([0.41, -0.91]),
             Self::Opera => Some([-0.58, 0.81]),
-            Self::Station => Some([0.27, -0.96]),
             Self::GateOfGlass => Some([-0.97, 0.24]),
             Self::Crystal => Some([0.96, -0.27]),
             Self::SteelTower => Some([-0.49, 0.87]),
@@ -1560,7 +1584,8 @@ pub fn dress(
         Landmark::Opera => m.theatre(terrain),
         Landmark::WhiteTower => m.altino(body),
         Landmark::PinkTower => m.martinelli(body, terrain),
-        Landmark::Station => m.station(body.top - body.street),
+        Landmark::Station => m.luz(body, terrain),
+        Landmark::Pinacoteca => m.pinacoteca(body),
         Landmark::Annex => m.annex(body),
         Landmark::MilkGlass
         | Landmark::GlassTower
@@ -1604,7 +1629,6 @@ pub fn dress(
     let color = m.trim(Trim::Moulding, 0);
     let rows: &[(f64, f64, f64)] = match landmark {
         Landmark::Slab => &[(-0.6, 0.0, 0.25)],
-        Landmark::Station => &[(-0.5, 0.0, 0.6), (-0.95, -0.5, 0.25)],
         _ => &[],
     };
     let ledges = neighbours::of(landmark).map_or(&[][..], |n| n.ledges);

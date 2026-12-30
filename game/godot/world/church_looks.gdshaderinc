@@ -27,6 +27,7 @@ const int LACE_SASHES = 16;
 const int LACE_PLANKS = 17;
 const int LACE_PANELS = 18;
 const int LACE_SHUTTERS = 19;
+const int LACE_PANES = 20;
 
 /// What `Trim::Ashlar` is made of, above the shades of plain stone.
 const int FINISH_RENDER = 4;
@@ -387,7 +388,18 @@ vec3 theatre_lace(int what, vec2 q, float soft, float night, out vec4 solid, out
 	float strong = 0.9;
 	solid.a = 0.0;
 	float seen = 1.0 - smoothstep(0.02, 0.10, soft);
-	if (what == LACE_SALON) {
+	if (what == LACE_PANES) {
+		// Pale bars, a transom where the arch springs and panes that run up from it.
+		frame = vec3(0.400, 0.360, 0.270);
+		glass = mix(vec3(0.020, 0.024, 0.028), vec3(0.045, 0.050, 0.052), noise(q * 1.7));
+		float edge = q.y > 0.0 ? 1.0 - length(q) : 1.0 - abs(q.x);
+		float bar = min(edge - 0.07, abs(q.y) - 0.035);
+		bar = min(bar, abs(q.x) - 0.03);
+		bar = min(bar, abs(fract(q.y * 0.8 + 0.5) - 0.5) / 0.8 - (q.y < 0.0 ? 0.016 : -1.0));
+		open = q.y > 0.0 ? min(min(edge - 0.07, abs(q.y) - 0.035), abs(q.x) - 0.03) : bar;
+		light = vec3(1.0, 0.74, 0.42);
+		strong = 0.55;
+	} else if (what == LACE_SALON) {
 		// A fan over a transom, then three leaves whose heads curve.
 		float r = length(q);
 		if (q.y > 0.03) {

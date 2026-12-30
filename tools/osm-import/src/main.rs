@@ -27,6 +27,7 @@ mod kiosks;
 mod landmarks;
 mod lettering;
 mod life;
+mod luz;
 mod marginal;
 mod markings;
 mod mesh;

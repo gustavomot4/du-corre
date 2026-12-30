@@ -8,6 +8,7 @@ use crate::buildings::{Body, Kind};
 use crate::college;
 use crate::geo::{P2, Region, add, dist, dot, inside, lerp, mul, project, sub, unit};
 use crate::landmarks::Landmark;
+use crate::luz;
 use crate::poly;
 use crate::se_square;
 use crate::terrain::Terrain;
@@ -58,6 +59,7 @@ fn smooth(t: f64) -> f64 {
 
 /// Cuts the garden out of the hillside.
 pub fn sink(terrain: &mut Terrain) {
+    luz::sink(terrain);
     let ring = ramos();
     let rings = [ring.clone()];
     let bounds = crate::geo::Rect::around(&ring).grown(2.0);
@@ -89,7 +91,10 @@ pub fn taken(p: P2) -> bool {
     let long = dist(RAMOS_WALL[0], RAMOS_WALL[1]);
     let paving = (RAMOS_PAVED_M..RAMOS_WALK_M + 2.0).contains(&z);
     let pool = (41.0..85.0).contains(&x) && (0.0..18.5).contains(&z);
-    (-1.0..long + 1.0).contains(&x) && (paving || pool) || se_square::taken(p) || college::taken(p)
+    (-1.0..long + 1.0).contains(&x) && (paving || pool)
+        || se_square::taken(p)
+        || college::taken(p)
+        || luz::taken(p)
 }
 
 /// Lawns people walk up to: no rail round them.
@@ -177,17 +182,20 @@ pub fn is_open_ground(p: P2) -> bool {
     inside(p, &[COPAN_BLOCKS.to_vec()])
         || inside(p, &[ITALIA_LOT.to_vec()])
         || inside(p, &[PRADO.to_vec()])
+        || luz::is_open(p)
 }
 
 pub fn squares() -> Vec<Vec<P2>> {
-    vec![
+    let mut all = vec![
         college::outline(),
         COPAN_FRONT.to_vec(),
         SLAB_LOT.to_vec(),
         RENATA_LOT.to_vec(),
         ITALIA_LOT.to_vec(),
         PRADO.to_vec(),
-    ]
+    ];
+    all.extend(luz::outlines());
+    all
 }
 
 /// The solid heart of each monument, which draws the rest round it.
@@ -428,6 +436,7 @@ pub fn planted() -> Vec<Planted> {
     }
     out.extend(se_square::planted());
     out.extend(college::planted());
+    out.extend(luz::planted());
     out
 }
 
@@ -438,6 +447,8 @@ pub fn pavement(p: P2) -> Option<u8> {
     /// Black and white tiles with the map of the state, and sawn granite.
     const CITY: u8 = 8 + 2;
     const GRANITE: u8 = 8 + 6;
+    /// Concrete and the bays of a car park, by `luz_floor.gdshaderinc`.
+    const CONCRETE: u8 = 8 + 11;
     /// Portuguese mosaic in dark waves.
     const WAVES: u8 = 8 + 5;
     /// The square of the cathedral, by `se_floor.gdshaderinc`.
@@ -451,6 +462,12 @@ pub fn pavement(p: P2) -> Option<u8> {
     }
     if se_square::holds(p) {
         return Some(SE);
+    }
+    if let Some(floor) = luz::floor(p) {
+        return Some(match floor {
+            luz::Floor::Granite => GRANITE,
+            luz::Floor::Concrete => CONCRETE,
+        });
     }
     if inside(p, &[PRADO.to_vec()]) {
         return Some(GRID);
@@ -484,7 +501,8 @@ mod tests {
         assert!(!taken([1785.0, -1765.0]) && !taken(middle));
         assert!(taken([1806.0, -1741.0]));
         for thing in planted() {
-            let square = se_square::holds(thing.at) || college::holds(thing.at);
+            let square =
+                se_square::holds(thing.at) || college::holds(thing.at) || luz::holds(thing.at);
             assert!(square || !taken(thing.at), "{:?}", thing.at);
         }
     }

@@ -158,7 +158,7 @@ vec3 trim_tone(int kind, int seed) {
 		if (seed >= FIRST_NEIGHBOUR) {
 			return wall * 1.06;
 		}
-		if (seed == 17 || seed == 22) {
+		if (seed == 17) {
 			return vec3(0.500, 0.440, 0.330);
 		}
 		// White stucco on the old ones.

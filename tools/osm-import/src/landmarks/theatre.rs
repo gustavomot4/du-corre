@@ -208,6 +208,12 @@ impl Model<'_> {
 
     /// Letters cut in the stone, `tall` metres high, round `u`.
     pub(super) fn carved(&mut self, p: Place, text: &str, u: f64, y: f64, tall: f64) {
+        self.of(CUT);
+        self.letters(p, text, u, y, tall);
+    }
+
+    /// The same of whatever the pieces are made of now.
+    pub(super) fn letters(&mut self, p: Place, text: &str, u: f64, y: f64, tall: f64) {
         if !self.near {
             return;
         }
@@ -215,7 +221,6 @@ impl Model<'_> {
         let width = |c: char| glyph(c).0;
         let whole: f64 = text.chars().map(|c| width(c) + GAP).sum::<f64>() - GAP;
         let mut at = u - whole * tall / 2.0;
-        self.of(CUT);
         for c in text.chars() {
             let (wide, strokes) = glyph(c);
             for s in strokes {

@@ -61,7 +61,9 @@ Neighbour neighbour_of(int which) {
 		Neighbour(CLASSIC, 7.6, 7.6, 1.4, 3.55, vec4(0.62, 0.70, 2.75, 0.30), 2.0, vec3(0.0)),
 		Neighbour(STREAMLINED, 5.4, 5.4, 1.0, 3.35, vec4(1.20, 0.95, 2.60, 0.34), 1.0, vec3(0.0)),
 		Neighbour(STREAMLINED, 5.2, 5.2, 1.0, 3.45, vec4(1.10, 0.95, 2.55, 0.26), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 8.2, 19.4, 1.6, 4.10, vec4(0.80, 0.75, 3.20, 0.32), 1.0, vec3(0.0))
+		Neighbour(CLASSIC, 8.2, 19.4, 1.6, 4.10, vec4(0.80, 0.75, 3.20, 0.32), 1.0, vec3(0.0)),
+		Neighbour(CLASSIC, 5.2, 5.2, 1.0, 3.80, vec4(0.60, 0.70, 2.80, 0.26), 1.0, vec3(0.0)),
+		Neighbour(CLASSIC, 6.0, 6.0, 1.3, 5.00, vec4(0.70, 0.85, 3.60, 0.30), 1.0, vec3(0.0))
 	};
 	return ALL[neighbour_row(which)];
 }

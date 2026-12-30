@@ -136,7 +136,7 @@ Em 23/12/2026 as duas ruas ganharam vida: ciclistas na ciclovia, fila e mesa nos
 
 Prontos em 23/12/2026, no mesmo mapa da Paulista. Ficam em tamanho real o miolo da Sé e da Liberdade e a faixa do Minhocão ao São Bento. A Luz chegou 400 m mais perto, e o Mercadão, 230 m.
 
-- **Prédios com desenho próprio:** Catedral da Sé, Theatro Municipal, Copan, Edifício Itália, Altino Arantes, Martinelli e Estação da Luz, com o relógio.
+- **Prédios com desenho próprio:** Catedral da Sé, Theatro Municipal, Copan, Edifício Itália, Altino Arantes, Martinelli, Pinacoteca e Estação da Luz, com o relógio.
 - **Praças de pedra:** Sé, Pátio do Colégio, São Bento, Roosevelt e Liberdade. A da República é jardim, com os lagos.
 - **Liberdade:** o portal vermelho no começo do viaduto, lanternas de papel em poste vermelho em cinco ruas e lojas orientais.
 - **Minhocão** por cima da Amaral Gurgel, com o mundo de baixo na sombra, e as lojas de som e peça da Duque de Caxias.
@@ -264,6 +264,18 @@ Cada prédio é refeito a partir de medidas e de fotos só consultadas (D-137). 
 | Banco de São Paulo, B3, esquina da São Bento e esquina da Quinze | Parede, vão e molduras da época | Contorno e altura do OpenStreetMap, tons das fotos |
 
 **Simplificado ou estimado:** o lugar do relógio, dos postes e das árvores da praça e o passo da grade do piso foram tirados no olho. As ondas pretas e brancas da São João não foram conferidas em foto. O granito verde e as portas de bronze do Banco de São Paulo ficaram de fora, os prédios menores de trás seguem um desenho comum da época, e letreiros de banco não entram.
+
+**Estação da Luz e Pinacoteca, prontas em 30/12/2026.** A estação está em [luz.rs](../tools/osm-import/src/landmarks/luz.rs), a Pinacoteca em [pinacoteca.rs](../tools/osm-import/src/landmarks/pinacoteca.rs), o terreno e as praças em [luz.rs](../tools/osm-import/src/luz.rs), os materiais em [station_looks.gdshaderinc](../game/godot/world/station_looks.gdshaderinc) e o piso em [luz_floor.gdshaderinc](../game/godot/world/luz_floor.gdshaderinc).
+
+| Parte | No jogo | De onde vem |
+|---|---|---|
+| Frente da estação | Pedra amarela com painéis de tijolo, térreo de arcos com marquise de ferro, balaustradas, três pavilhões com telhado francês e a torre do relógio | Contorno e altura do OpenStreetMap, andares e vãos das fotos |
+| Gare | Galpão de ferro e vidro com arcos, forro de madeira, lanternim, passarelas e as quatro torres de canto | Contorno do OpenStreetMap, desenho das fotos |
+| Trilhos | Vala de tijolo 5,6 m abaixo da rua, quatro linhas, três plataformas, postes, cobertura e dois trens parados | Lugar das linhas do OpenStreetMap; fundura estimada pelas fotos |
+| Pinacoteca | Tijolo sem reboco, varandas de colunas nos dois andares, frontão com o nome, escadaria de dois lados com vasos, beiral de pedra escura, telha e vidro no meio do telhado | Contorno e altura do OpenStreetMap, vãos das fotos |
+| Entorno | Prédios antigos da Rua Mauá, praça do metrô com as três cúpulas de vidro, pátio de carros da Pinacoteca, palmeiras, postes de três globos e lampiões | Contornos do OpenStreetMap |
+
+**Simplificado ou estimado:** nenhum trem anda, e a vala acaba num muro em cada ponta, porque as linhas não continuam na cidade. A altura das cúpulas, o lugar das árvores e dos lampiões da praça do metrô e o lado da Rua Mauá não foram conferidos em foto. O salão da estação e as salas da Pinacoteca não têm interior.
 
 ## Prédios históricos da Paulista
 

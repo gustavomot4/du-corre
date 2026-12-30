@@ -2,7 +2,7 @@
 // tools/osm-import/src/landmarks/neighbours.rs less FIRST_NEIGHBOUR: change both
 // together. Tones and measures from photographs that were only looked at.
 const int FIRST_NEIGHBOUR = 64;
-const int NEIGHBOURS = 36;
+const int NEIGHBOURS = 38;
 // The numbers after the first 32 go on from here: monuments and offices lie between.
 const int SECOND_NEIGHBOUR = 176;
 
@@ -36,7 +36,9 @@ vec3 neighbour_tone(int which) {
 		vec3(0.440, 0.425, 0.385),
 		// Round Praça Antônio Prado: Banco de São Paulo, the round balconies of Rua São
 		// Bento, the round corner of Rua Quinze and the exchange.
-		vec3(0.520, 0.500, 0.440), vec3(0.420, 0.355, 0.255), vec3(0.360, 0.325, 0.262), vec3(0.455, 0.420, 0.350)
+		vec3(0.520, 0.500, 0.440), vec3(0.420, 0.355, 0.255), vec3(0.360, 0.325, 0.262), vec3(0.455, 0.420, 0.350),
+		// Rua Mauá and the offices of the railway, by Estação da Luz.
+		vec3(0.450, 0.410, 0.320), vec3(0.430, 0.350, 0.220)
 	};
 	return STONE[neighbour_row(which)];
 }

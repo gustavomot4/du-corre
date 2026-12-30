@@ -60,6 +60,8 @@ pub(super) enum Lace {
     Panels = 18,
     /// Blue shutters under a round arch.
     Shutters = 19,
+    /// Dark panes and pale bars under a round arch.
+    Panes = 20,
 }
 
 impl Lace {
@@ -67,7 +69,7 @@ impl Lace {
     /// width: 1 for a pointed arch and 0 for a round one. None under a lintel.
     fn arch(self) -> Option<f64> {
         match self {
-            Self::Salon | Self::Gate | Self::Porch | Self::Shutters => Some(0.0),
+            Self::Salon | Self::Gate | Self::Porch | Self::Shutters | Self::Panes => Some(0.0),
             Self::Sash | Self::Sashes | Self::Planks | Self::Panels => None,
             _ => Some(1.0),
         }
