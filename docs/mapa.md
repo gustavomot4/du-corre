@@ -377,8 +377,8 @@ Plano aceito pelo dono em 27/12/2026 (D-127). Cada etapa termina com fotos, test
 | Etapa | O que entra |
 |---|---|
 | 1. A rua da Paulista | **Pronta em 27/12/2026 (D-138).** As medidas estão [abaixo](#a-rua-da-paulista-medida) |
-| 2. Os prédios da Paulista | A torre nova do museu, preta, de alumínio perfurado. O shopping no tamanho certo. Uns dez prédios marcantes. A Professor Otávio Mendes sem carros |
-| 3. A Augusta | No lado do Centro, sobrado, toldo, palmeira, grafite e neon. No lado dos Jardins, galeria e vitrine no lugar da balada |
+| 2. Os prédios da Paulista | **Pronta em 30/12/2026.** A torre nova do museu, preta, de alumínio perfurado. O shopping no tamanho certo. Uns dez prédios marcantes. A Professor Otávio Mendes sem carros |
+| 3. A Augusta | **Pronta em 30/12/2026.** No lado do Centro, sobrado, toldo, palmeira, grafite e neon. No lado dos Jardins, galeria e vitrine no lugar da balada |
 | 4. O Ibirapuera | Lago, marquise, obelisco e as avenidas em volta. **Passou para outra tarefa em 27/12/2026**, junto com as áreas novas |
 
 **Prédios históricos e monumentos com fidelidade máxima.** Pedido do dono em 27/12/2026: são os pontos onde o jogador vai parar para fotografar, quando houver modo foto. Para duas tarefas não desenharem o mesmo prédio, a divisão é esta:

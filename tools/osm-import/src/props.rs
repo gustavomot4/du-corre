@@ -1057,6 +1057,20 @@ fn park_trees(
             }
         }
     }
+    // Low lamps light the roses at night.
+    for (_, corner) in site.grid(11.0) {
+        let limits = [(PropKind::Tree, 2.0), (PropKind::Grove, 2.0)];
+        if within(corner, &roses) && site.free(corner, 2.0, 2.5) && !placed.crowded(corner, &limits)
+        {
+            placed.put(
+                PropKind::GardenLamp,
+                corner,
+                ground(corner),
+                [1.0, 0.0],
+                1.0,
+            );
+        }
+    }
 }
 
 /// Benches and lamps along the paths of the parks, looking at them.

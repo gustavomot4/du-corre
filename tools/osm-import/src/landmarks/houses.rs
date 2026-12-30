@@ -26,6 +26,8 @@ impl Model<'_> {
         // The body: its walls, seen above the porch and under it.
         let [front, side, back, left] = Wall::round(BODY.0, BODY.1);
         let shut = Finish::of(Leaf::Louvres);
+        // Some are open, with the lights of the library behind.
+        let sash = Finish::of(Leaf::Casement);
         let door = Finish::of(Leaf::Iron);
         let low = [ROSE_FLOOR, ROSE_UPPER - 0.4];
         let high = [ROSE_UPPER - 0.4, ROSE_EAVES];
@@ -35,13 +37,13 @@ impl Model<'_> {
         let from = TOWER.0[1] - BODY.0[0];
         let doors = [
             (Hole::new(from + 1.7, 0.85, [ROSE_FLOOR + 0.02, 4.0]), door),
-            (window(from + 4.9, 0.7), shut),
-            (window(from + 7.6, 0.7), shut),
+            (window(from + 4.9, 0.7), sash),
+            (window(from + 7.6, 0.7), sash),
         ];
         self.pierced_wall(front, [from, front.long], low, &doors, stones);
         let above = [
             (upper(from + 1.7, 0.55), shut),
-            (upper(from + 6.0, 1.05), shut),
+            (upper(from + 6.0, 1.05), sash),
         ];
         self.pierced_wall(front, [from, front.long], high, &above, stones);
         let row = |w: Wall, count: usize, make: &dyn Fn(f64) -> Hole, f: Finish| {
@@ -51,8 +53,14 @@ impl Model<'_> {
         };
         for w in [side, back, left] {
             let count = (w.long / 3.7).round().max(1.0) as usize;
-            let lows = row(w, count, &|u| window(u, 0.6), shut);
-            let highs = row(w, count, &|u| upper(u, 0.6), shut);
+            let mut lows = row(w, count, &|u| window(u, 0.6), shut);
+            let mut highs = row(w, count, &|u| upper(u, 0.6), shut);
+            for (_, finish) in lows.iter_mut().step_by(2) {
+                *finish = sash;
+            }
+            for (_, finish) in highs.iter_mut().skip(1).step_by(2) {
+                *finish = sash;
+            }
             self.pierced_wall(w, [0.0, w.long], low, &lows, stones);
             self.pierced_wall(w, [0.0, w.long], high, &highs, stones);
         }
