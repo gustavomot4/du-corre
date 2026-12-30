@@ -23,13 +23,13 @@ const BRICK: [Stone; 2] = [Stone::PalaceBrick, Stone::PalaceMoulding];
 const TERRACE_M: f64 = 9.6;
 
 /// `count` places along a wall, each in the middle of its bay.
-fn bays(u: P2, count: usize) -> Vec<f64> {
+pub(super) fn bays(u: P2, count: usize) -> Vec<f64> {
     let step = (u[1] - u[0]) / count as f64;
     (0..count).map(|k| u[0] + step * (k as f64 + 0.5)).collect()
 }
 
 /// The same opening again and again along a wall.
-fn row(u: P2, count: usize, hole: Hole, finish: Finish) -> Vec<(Hole, Finish)> {
+pub(super) fn row(u: P2, count: usize, hole: Hole, finish: Finish) -> Vec<(Hole, Finish)> {
     let at = |u: f64| Hole { u, ..hole };
     bays(u, count)
         .into_iter()
@@ -37,7 +37,7 @@ fn row(u: P2, count: usize, hole: Hole, finish: Finish) -> Vec<(Hole, Finish)> {
         .collect()
 }
 
-fn glazed(deep: f64, frame: f64) -> Finish {
+pub(super) fn glazed(deep: f64, frame: f64) -> Finish {
     Finish {
         leaf: Leaf::Casement,
         deep,
@@ -46,16 +46,23 @@ fn glazed(deep: f64, frame: f64) -> Finish {
     }
 }
 
-fn arch(half: f64, y: P2) -> Hole {
+pub(super) fn arch(half: f64, y: P2) -> Hole {
     Hole::new(0.0, half, y).arched(half)
 }
 
 /// Terrain under a point of the frame, from the foot of the building.
-type Lie<'a> = &'a dyn Fn(P2) -> f64;
+pub(super) type Lie<'a> = &'a dyn Fn(P2) -> f64;
 
 impl Model<'_> {
     /// Walls round a box, each with its own openings, which cars run into.
-    fn chamber(&mut self, x: P2, z: P2, y: P2, holes: [&[(Hole, Finish)]; 4], stones: [Stone; 2]) {
+    pub(super) fn chamber(
+        &mut self,
+        x: P2,
+        z: P2,
+        y: P2,
+        holes: [&[(Hole, Finish)]; 4],
+        stones: [Stone; 2],
+    ) {
         for (w, holes) in Wall::round(x, z).into_iter().zip(holes) {
             self.pierced_wall(w, [0.0, w.long], y, holes, stones);
             if y[0] < 2.0 {
@@ -66,7 +73,7 @@ impl Model<'_> {
 
     /// Four slopes of tiles over a box, further out than its walls, with the boards
     /// of the eaves below and brackets that hold them.
-    fn broad_roof(&mut self, x: P2, z: P2, y: f64, out: f64, rise: f64) {
+    pub(super) fn broad_roof(&mut self, x: P2, z: P2, y: f64, out: f64, rise: f64) {
         let (x1, z1) = ([x[0] - out, x[1] + out], [z[0] - out, z[1] + out]);
         let inset = ((x1[1] - x1[0]).min(z1[1] - z1[0])) / 2.0;
         self.mansard(x1, z1, y + 0.16, rise, inset, Trim::Clay);
@@ -80,7 +87,7 @@ impl Model<'_> {
     }
 
     /// Teeth along the top of a wall.
-    fn teeth(&mut self, w: Wall, y: f64, stone: Stone) {
+    pub(super) fn teeth(&mut self, w: Wall, y: f64, stone: Stone) {
         let color = self.dressed(stone);
         if !self.near {
             self.lump(w, [0.0, w.long], [y, y + 0.35], [-0.35, 0.05], color);
@@ -95,7 +102,7 @@ impl Model<'_> {
     }
 
     /// A roof with one ridge along the longer side of a box, hipped where told.
-    fn ridged(&mut self, x: P2, z: P2, y: f64, rise: f64) {
+    pub(super) fn ridged(&mut self, x: P2, z: P2, y: f64, rise: f64) {
         let color = self.trim(Trim::Clay, 0);
         let out = 0.55;
         let (x, z) = ([x[0] - out, x[1] + out], [z[0] - out, z[1] + out]);
@@ -528,7 +535,7 @@ impl Model<'_> {
     }
 
     /// Mouldings round the head and the sides of an opening that is not there.
-    fn archivolt(&mut self, w: Wall, h: Hole, off: P2, out: f64, color: [u8; 4]) {
+    pub(super) fn archivolt(&mut self, w: Wall, h: Hole, off: P2, out: f64, color: [u8; 4]) {
         let steps = if self.near { 12 } else { 5 };
         let rim = |off: f64| {
             let mut line = vec![[h.u - h.half - off, h.y[0]]];
@@ -564,7 +571,7 @@ impl Model<'_> {
     }
 
     /// Somebody in a long robe, of stone.
-    fn statue(&mut self, c: P2, y: f64, tall: f64, color: [u8; 4]) {
+    pub(super) fn statue(&mut self, c: P2, y: f64, tall: f64, color: [u8; 4]) {
         let at = |r: f64, h: f64| [r * tall, y + h * tall];
         let profile = [
             at(0.15, 0.0),

@@ -50,6 +50,18 @@ mix = "fabrica"
 x = [3080.0, 7100.0]
 z = [-2700.0, -300.0]
 
+# Beside the Bom Jesus do Brás: the office behind blue panels and the tall block of
+# flats with small windows.
+[[building]]
+id = 437066596
+type = "band"
+variant = 8
+
+[[building]]
+id = 437066458
+type = "ribbed"
+variant = 3
+
 # Stations and workshops that stand on posts over the tracks: Tatuapé, Belém,
 # Bresser-Mooca, Brás, Pedro II, Juventus-Mooca and the yards of the metro.
 [rails]

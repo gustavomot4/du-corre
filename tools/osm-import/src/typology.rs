@@ -349,6 +349,19 @@ pub struct Quarter {
     pub z: [f64; 2],
 }
 
+/// An ordinary building somebody looked up, so that it is not left to chance.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Known {
+    /// Its number in OpenStreetMap.
+    pub id: i64,
+    #[serde(rename = "type")]
+    pub typology: String,
+    /// One of 32, for its colours.
+    #[serde(default)]
+    pub variant: u8,
+}
+
 /// What a building is asked before it gets a typology.
 #[derive(Debug, Clone, Copy)]
 pub struct Lot {
@@ -382,6 +395,8 @@ pub struct Quarters {
     /// Places in `mixes`; the first that holds a point wins.
     places: Vec<(usize, Quarter)>,
     usual: Option<usize>,
+    /// By the seed of the building, which is its number in OpenStreetMap.
+    known: BTreeMap<u64, (Typology, u8)>,
 }
 
 impl Quarters {
@@ -389,6 +404,17 @@ impl Quarters {
     pub fn of(mix: Option<&str>, quarters: &[Quarter]) -> Result<Self> {
         let sheets = Sheets::shipped()?;
         Self::new(sheets.mixes, mix, quarters)
+    }
+
+    /// With the ones that were looked up.
+    pub fn knowing(mut self, known: &[Known]) -> Result<Self> {
+        for k in known {
+            let typology = Typology::find(&k.typology).ok_or_else(|| {
+                ImportError::Mixes(format!("{} is {}, which is no typology", k.id, k.typology))
+            })?;
+            self.known.insert(k.id as u64, (typology, k.variant & 31));
+        }
+        Ok(self)
     }
 
     /// Those of the first area.
@@ -411,6 +437,7 @@ impl Quarters {
             places,
             usual,
             mixes,
+            known: BTreeMap::new(),
         })
     }
 
@@ -437,6 +464,7 @@ impl Quarters {
             mixes: places.iter().map(|p| mix(p.0)).collect(),
             places: places.iter().map(quarter).enumerate().collect(),
             usual: None,
+            known: BTreeMap::new(),
         }
     }
 
@@ -457,6 +485,13 @@ impl Quarters {
         /// The second in a row is that much less likely, but for the houses that
         /// are built in a row.
         const AGAIN: f64 = 0.55;
+        if let Some(&(typology, variant)) = self.known.get(&lot.seed) {
+            return Some(Built {
+                typology,
+                variant,
+                facing: lot.facing,
+            });
+        }
         let table = self.at(real)?.table(lot.class()?);
         let choices: Vec<(Option<Typology>, f64)> = table
             .iter()

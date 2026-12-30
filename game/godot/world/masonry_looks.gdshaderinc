@@ -61,9 +61,9 @@ struct Joinery {
 
 vec3 masonry_tone(int look) {
 	const vec3 TONES[22] = {vec3(0.400, 0.340, 0.255), vec3(0.480, 0.425, 0.335), vec3(0.235, 0.215, 0.185), vec3(0.560, 0.545, 0.510), vec3(0.430, 0.375, 0.280), vec3(0.450, 0.395, 0.300), vec3(0.520, 0.475, 0.390), vec3(0.690, 0.505, 0.215), vec3(0.640, 0.470, 0.230), vec3(0.105, 0.108, 0.112), vec3(0.740, 0.570, 0.275), vec3(0.590, 0.425, 0.210), vec3(0.620, 0.610, 0.580), vec3(0.370, 0.262, 0.190), vec3(0.420, 0.305, 0.225), vec3(0.330, 0.215, 0.060), vec3(0.580, 0.575, 0.555), vec3(0.130, 0.072, 0.046), vec3(0.262, 0.248, 0.215), vec3(0.330, 0.312, 0.270), vec3(0.150, 0.185, 0.225), vec3(0.290, 0.270, 0.240)};
-	const vec3 RADIAL[6] = {vec3(0.430, 0.170, 0.135), vec3(0.455, 0.395, 0.315), vec3(0.490, 0.430, 0.345), vec3(0.330, 0.165, 0.100), vec3(0.300, 0.265, 0.215), vec3(0.215, 0.030, 0.022)};
+	const vec3 RADIAL[13] = {vec3(0.430, 0.170, 0.135), vec3(0.455, 0.395, 0.315), vec3(0.490, 0.430, 0.345), vec3(0.330, 0.165, 0.100), vec3(0.300, 0.265, 0.215), vec3(0.215, 0.030, 0.022), vec3(0.262, 0.246, 0.200), vec3(0.350, 0.330, 0.272), vec3(0.290, 0.180, 0.150), vec3(0.400, 0.325, 0.215), vec3(0.215, 0.210, 0.200), vec3(0.430, 0.300, 0.190), vec3(0.200, 0.135, 0.095)};
 	if (look >= RADIAL_STONES) {
-		return RADIAL[clamp(look - RADIAL_STONES, 0, 5)];
+		return RADIAL[clamp(look - RADIAL_STONES, 0, 12)];
 	}
 	return TONES[clamp(look, 0, 21)];
 }
@@ -77,7 +77,7 @@ int carved_stone(int house) {
 		return CHURCH_MOULDING;
 	}
 	if (house >= 160) {
-		return 34;
+		return house == 161 ? 39 : 34;
 	}
 	return house == YELLOW_SCHOOL ? SCHOOL_MOULDING : (house == THE_PASTEUR ? WHITE_MOULDING : ROSE_MOULDING);
 }

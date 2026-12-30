@@ -59,6 +59,15 @@ pub enum Stone {
     PalaceBrick = 35,
     PalaceCarved = 36,
     PalaceIron = 37,
+    /// Matriz do Bom Jesus do Brás: grey render, its mouldings, the rosy doors, the
+    /// capitals, the saints of the niches, Christ on the gable and a dome of tiles.
+    MatrizRender = 38,
+    MatrizMoulding = 39,
+    MatrizPink = 40,
+    MatrizGold = 41,
+    MatrizSaint = 42,
+    MatrizChrist = 43,
+    MatrizDome = 44,
 }
 
 /// `detail` of `Trim::Joinery`: what closes an opening. UV is metres from the middle
@@ -235,7 +244,7 @@ impl Model<'_> {
         self.trim(Trim::Masonry, stone as u8)
     }
 
-    fn sized(&self, trim: Trim, detail: u8, half: f64) -> [u8; 4] {
+    pub(super) fn sized(&self, trim: Trim, detail: u8, half: f64) -> [u8; 4] {
         let [seed, part, detail, _] =
             dressing::paint(self.landmark as u8, trim, detail, Kind::Landmark);
         let half = (half * 32.0).round().clamp(1.0, 255.0) as u8;

@@ -13,7 +13,7 @@ use crate::geo::{P2, Rect, Region};
 use crate::graph::{self, Wish};
 use crate::plan;
 use crate::shrink::{Greens, Lawn, Place, Plan, Row, Stretch};
-use crate::typology::{Quarter, Quarters};
+use crate::typology::{Known, Quarter, Quarters};
 
 /// The folder of the area that was here first.
 pub const FIRST: &str = "paulista";
@@ -76,6 +76,9 @@ struct Told {
     mix: Option<String>,
     #[serde(default, rename = "quarter")]
     quarters: Vec<Quarter>,
+    /// Ordinary buildings that must be of some kind, beside those people know.
+    #[serde(default, rename = "building")]
+    known: Vec<Known>,
 }
 
 /// What the map does not say about the railways of an area.
@@ -153,7 +156,7 @@ impl Area {
                 }),
             },
             spawns: told.spawns,
-            quarters: Quarters::of(told.mix.as_deref(), &told.quarters)?,
+            quarters: Quarters::of(told.mix.as_deref(), &told.quarters)?.knowing(&told.known)?,
             shut: told
                 .shut
                 .iter()
