@@ -12,7 +12,7 @@ use crate::error::{ImportError, Result};
 use crate::geo::{P2, Rect, Region};
 use crate::graph::{self, Wish};
 use crate::plan;
-use crate::shrink::{Greens, Lawn, Place, Plan, Row};
+use crate::shrink::{Greens, Lawn, Place, Plan, Row, Stretch};
 use crate::typology::{Quarter, Quarters};
 
 /// The folder of the area that was here first.
@@ -39,6 +39,15 @@ struct Told {
     /// OpenStreetMap ways that would end in mid air or lead nowhere.
     #[serde(default)]
     gone: Vec<i64>,
+    /// Streets that climb to a bridge before the map says so.
+    #[serde(default)]
+    raised: Vec<Stretch>,
+    /// Streets that go down to a tunnel before it starts.
+    #[serde(default)]
+    sunk: Vec<Stretch>,
+    /// The tunnels one can drive through; the others are left out.
+    #[serde(default)]
+    tunnels: Vec<i64>,
     /// The parks behind a railing, by OpenStreetMap area.
     #[serde(default)]
     railed: Vec<i64>,
@@ -130,6 +139,9 @@ impl Area {
                 streets: &[],
                 gone: Vec::leak(told.gone),
                 works: told.works,
+                raised: Vec::leak(told.raised),
+                sunk: Vec::leak(told.sunk),
+                tunnels: Vec::leak(told.tunnels),
                 greens: Some(Greens {
                     railed: Vec::leak(told.railed),
                     lawns: Vec::leak(told.lawns),

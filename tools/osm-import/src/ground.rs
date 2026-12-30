@@ -192,6 +192,13 @@ impl Layer {
     }
 }
 
+/// The widest ground between two carriageways that counts as a median, and the
+/// stone left round its grass, m.
+const MEDIAN_M: f64 = 26.0;
+const KERBSIDE_M: f64 = 0.35;
+/// This far from the nearest building an empty lot is a lawn, m.
+const FAR_M: f64 = 25.0;
+
 pub fn sidewalk_width(e: &Edge) -> f64 {
     if let Some(wide) = marginal::sidewalk(e) {
         return wide;
@@ -392,6 +399,16 @@ impl Built<'_> {
         });
         poly::area(&over.collect()) < 12.0
     }
+
+    /// The buildings and what lies this near to one.
+    fn within(&self, reach: f64) -> Shapes {
+        let all: Shapes = self
+            .outlines
+            .iter()
+            .flat_map(|rings| poly::from_rings(rings))
+            .collect();
+        poly::offset(&poly::union(&all), reach)
+    }
 }
 
 pub fn is_green(a: &Area) -> bool {
@@ -515,8 +532,8 @@ pub fn partition(
         .collect();
     let islands = poly::subtract(&off_road, &blocks);
     let island_green = poly::keep_larger_than(poly::intersect(&islands, &green), 12.0);
-    let pavement = poly::subtract(&poly::intersect(&blocks, &walks), &water);
-    let island = poly::subtract(&islands, &island_green);
+    let mut pavement = poly::subtract(&poly::intersect(&blocks, &walks), &water);
+    let mut island = poly::subtract(&islands, &island_green);
     let rest = poly::subtract(&off_road, &poly::join(&pavement, &island));
     let water = poly::intersect(&rest, &water);
     let rest = poly::subtract(&rest, &water);
@@ -528,6 +545,24 @@ pub fn partition(
         let (verge, still): (Shapes, Shapes) = lot.into_iter().partition(|s| built.is_verge(s));
         lot = still;
         grass = poly::join(&grass, &verge);
+        // Far from every house nobody left a lot empty either.
+        let afar = poly::keep_larger_than(poly::subtract(&lot, &built.within(FAR_M)), 40.0);
+        lot = poly::subtract(&lot, &afar);
+        // Between two carriageways of an avenue there is a lawn, not a pavement.
+        let avenue = |e: &Edge| match e.class {
+            StreetClass::Trunk => true,
+            StreetClass::Primary => e.one_way,
+            _ => e.link,
+        };
+        let fast = bands(net, |e| avenue(e).then_some(0.0));
+        let slow = bands(net, |e| (!avenue(e)).then_some(sidewalk_width(e)));
+        let between = poly::subtract(&poly::close(&fast, MEDIAN_M / 2.0), &slow);
+        let between = poly::intersect(&between, &poly::offset(&off_road, -KERBSIDE_M));
+        let median = poly::intersect(&between, &poly::join(&pavement, &island));
+        let median = poly::keep_larger_than(median, 12.0);
+        pavement = poly::subtract(&pavement, &median);
+        island = poly::subtract(&island, &median);
+        grass = poly::join(&poly::join(&grass, &afar), &median);
     }
     let cycle_road = poly::intersect(&road, &lanes.band(false));
     let raised = poly::intersect(&off_road, &lanes.band(true));

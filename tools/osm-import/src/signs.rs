@@ -515,6 +515,9 @@ mod tests {
             streets: &[],
             gone: &[],
             works: false,
+            raised: &[],
+            sunk: &[],
+            tunnels: &[],
             greens: None,
         };
         let region = Region::new(-1, 0, -1, 0);

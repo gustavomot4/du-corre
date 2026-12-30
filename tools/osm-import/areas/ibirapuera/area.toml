@@ -15,8 +15,12 @@ rows = [
     [16, -3, 1],
 ]
 
-# The ways up to the Obelisco, which are drawn with its mound.
-gone = [517676962, 517676963, 462826667]
+# The ways up to the Obelisco, which are drawn with its mound, the round below the
+# dome of the planetarium, and the Passarela Ciccillo Matarazzo, a model of its own.
+gone = [517676962, 517676963, 462826667, 61819114]
+
+# Below the park. The two short ones under the 23 de Maio have no room to go down.
+tunnels = [125451153, 124962783]
 
 # The park itself is behind a railing; the squares round it are open.
 railed = [125450993]
@@ -83,3 +87,47 @@ z = [1500.0, 3700.0]
 mix = "jardins"
 x = [-1600.0, -500.0]
 z = [1500.0, 3100.0]
+
+# The ramps of the Complexo João Jorge Saad, which start before their bridges.
+[[raised]]
+way = 938439145
+nodes = [0, 1]
+
+[[raised]]
+way = 972338435
+nodes = [0, 1]
+
+[[raised]]
+way = 61819116
+nodes = [0, 6]
+
+[[raised]]
+way = 125450919
+nodes = [0, 5]
+
+[[raised]]
+way = 14522672
+nodes = [0, 2]
+
+# The bus lane of the Avenida Ibirapuera.
+[[raised]]
+way = 143346128
+nodes = [4, 9]
+lanes = 1
+
+# Down to the tunnels of the Complexo Ayrton Senna.
+[[sunk]]
+way = 27692740
+nodes = [3, 7]
+
+[[sunk]]
+way = 124962804
+nodes = [0, 3]
+
+[[sunk]]
+way = 124962809
+nodes = [1, 4]
+
+[[sunk]]
+way = 517084853
+nodes = [0, 1]

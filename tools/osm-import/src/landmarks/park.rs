@@ -64,6 +64,11 @@ pub enum Finish {
     Shingle = 28,
     /// Of the rim of the planetarium.
     Yellow = 29,
+    /// Of a tunnel, which has its own light day and night.
+    TubeRoad = 30,
+    TubeSide = 31,
+    TubeWall = 32,
+    TubeTop = 33,
 }
 
 /// Where one of them stands: x along it, y up from the ground and z to its side.

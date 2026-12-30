@@ -22,7 +22,7 @@ mod neighbours;
 mod niemeyer;
 mod obelisco;
 mod offices;
-mod park;
+pub mod park;
 mod ramos;
 mod se;
 mod theatre;
@@ -92,6 +92,8 @@ pub enum Landmark {
     Japanese = 32,
     Navigator = 33,
     Porch = 34,
+    /// Not a building: the tubes of `decks::tunnels`.
+    Tunnel = 35,
     /// Of the avenue again, from 40 on. In `museum.rs`: the box on red pillars, whose walls are of `Kind::Gallery`,
     /// and its black tower. The two numbers that follow are walls of the tower.
     Museum = 40,
@@ -1341,6 +1343,7 @@ pub fn grounds(
         }
     }
     niemeyer::bridge_in(terrain, bounds, near, block);
+    niemeyer::crossing_in(terrain, bounds, near, block);
 }
 
 /// What is on the box of the museum and below it.

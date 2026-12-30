@@ -104,6 +104,14 @@ pub struct Osm {
 }
 
 impl Osm {
+    /// Moves a node of the map.
+    pub fn shift(&mut self, id: i64, by: P2) {
+        if let Some(i) = self.by_id.get(&id) {
+            let at = &mut self.nodes[*i].at;
+            *at = [at[0] + by[0], at[1] + by[1]];
+        }
+    }
+
     pub fn node(&self, id: i64) -> Option<&Node> {
         self.by_id.get(&id).map(|i| &self.nodes[*i])
     }

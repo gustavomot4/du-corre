@@ -33,6 +33,10 @@ const int PARK_WOOD = 26;
 const int PARK_PAPER = 27;
 const int PARK_SHINGLE = 28;
 const int PARK_YELLOW = 29;
+const int PARK_TUBE_ROAD = 30;
+const int PARK_TUBE_SIDE = 31;
+const int PARK_TUBE_WALL = 32;
+const int PARK_TUBE_TOP = 33;
 
 const int BANDEIRAS = 23;
 const int OBELISCO = 24;
@@ -179,6 +183,27 @@ vec3 park_skin(int finish, vec2 m, vec3 at, vec3 out_dir, float stain, float pix
 		shine = 0.45;
 		return vec3(0.420, 0.422, 0.415) * (0.85 + 0.2 * stain) * (1.0 - 0.25 * lines(m.x, 1.2, 0.02, pixel));
 	}
+	if (finish == PARK_TUBE_ROAD) {
+		// Dry and black, with the shine of the tyres along each lane.
+		float seen = 1.0 - smoothstep(0.01, 0.05, pixel);
+		float track = 0.5 + 0.5 * cos((abs(m.y) - 0.85) * 6.2832 / 1.75);
+		shine = mix(0.75, 0.55, track);
+		return vec3(0.060, 0.059, 0.057) * (0.8 + 0.4 * mix(0.5, noise(m * 60.0), seen)) * mix(1.12, 0.82, track * noise(vec2(m.x * 0.08, m.y)));
+	}
+	if (finish == PARK_TUBE_SIDE || finish == PARK_TUBE_TOP) {
+		float joint = lines(m.x, 12.0, 0.02, pixel);
+		return vec3(0.190, 0.186, 0.176) * (0.7 + 0.45 * noise(m * vec2(0.35, 1.3))) * (1.0 - 0.5 * joint);
+	}
+	if (finish == PARK_TUBE_WALL) {
+		// White to above the roofs of the cars, black with soot at the foot.
+		float joint = max(lines(m.x, 2.4, 0.012, pixel), lines(m.y, 1.4, 0.012, pixel));
+		float painted = step(m.y, 2.8);
+		vec3 own = mix(vec3(0.170, 0.166, 0.156), vec3(0.420, 0.415, 0.395), painted);
+		own = mix(own, vec3(0.360, 0.200, 0.020), within(abs(m.y - 2.9), 0.10, pixel));
+		float soot = smoothstep(1.1, 0.0, m.y) * 0.55 + 0.25 * noise(vec2(m.x * 0.7, m.y * 0.5));
+		shine = mix(0.9, 0.35, painted);
+		return own * (1.0 - soot) * (1.0 - 0.35 * joint);
+	}
 	if (finish == PARK_WOOD) {
 		shine = 0.7;
 		return vec3(0.115, 0.062, 0.032) * (0.75 + 0.5 * noise(vec2(m.x * 14.0, m.y * 1.5))) * (1.0 - 0.35 * lines(m.x, 0.24, 0.006, pixel));
@@ -265,4 +290,19 @@ vec3 park_lamps(int seed, int finish, vec2 m, float height, float up) {
 		return vec3(1.0, 0.90, 0.72) * 1.1 * (exp(-max(height, 0.0) / 34.0) + 0.05) * facing;
 	}
 	return vec3(1.0, 0.74, 0.42) * 1.5 * exp(-max(height, 0.0) / 6.0) * facing;
+}
+
+// The lamps of a tunnel burn day and night: two rows of tubes under the ceiling.
+vec3 tunnel_lamps(int finish, vec2 m) {
+	const float EVERY = 8.0;
+	float along = (fract(m.x / EVERY) - 0.5) * EVERY;
+	if (finish == PARK_TUBE_TOP) {
+		float tube = step(abs(along), 1.1) * step(abs(abs(m.y) - 2.0), 0.13);
+		return vec3(1.0, 0.90, 0.72) * (0.35 + 42.0 * tube + 0.9 * exp(-abs(along) * 0.9));
+	}
+	float pool = 0.62 + 0.38 * cos(along * 6.2832 / EVERY);
+	if (finish == PARK_TUBE_WALL) {
+		return vec3(1.0, 0.86, 0.64) * (0.55 + 0.75 * pool) * smoothstep(-2.0, 3.6, m.y);
+	}
+	return vec3(1.0, 0.86, 0.64) * (0.65 + 0.85 * pool);
 }

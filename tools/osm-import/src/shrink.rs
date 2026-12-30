@@ -30,8 +30,55 @@ pub struct Plan {
     /// Builds the river, the railways, the power lines and the green boards. Too
     /// long to come through a centre that was made smaller.
     pub works: bool,
+    /// Stretches of street that lead up to a bridge and stand on it too.
+    pub raised: &'static [Stretch],
+    /// Streets that go down to a tunnel, open to the sky.
+    pub sunk: &'static [Stretch],
+    /// OpenStreetMap ways that are driven below the ground. The other tunnels do
+    /// not exist.
+    pub tunnels: &'static [i64],
     /// How the lawns and the parks of a city that did not shrink are.
     pub greens: Option<Greens>,
+}
+
+/// The ramp of a bridge or of a tunnel where the map calls it a street: it needs
+/// the length to get there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stretch {
+    pub way: i64,
+    /// From one node to the other, counted along the way from 0.
+    pub nodes: [usize; 2],
+    /// If not as many as the street has.
+    pub lanes: Option<u8>,
+}
+
+impl Stretch {
+    /// The way in up to three pieces, of which one gets these tags.
+    fn cut(&self, way: &Way, tags: &[(&str, &str)]) -> Vec<Way> {
+        let last = way.nodes.len() - 1;
+        let [from, to] = self.nodes.map(|k| k.min(last));
+        let mut pieces = Vec::new();
+        for (a, b, up) in [(0, from, false), (from, to, true), (to, last, false)] {
+            if a >= b {
+                continue;
+            }
+            let mut piece = Way {
+                nodes: way.nodes[a..=b].to_vec(),
+                ..way.clone()
+            };
+            if up {
+                for (key, value) in tags {
+                    piece.tags.set(key, value);
+                }
+                if let Some(lanes) = self.lanes {
+                    piece.tags.set("lanes", &lanes.to_string());
+                }
+            }
+            pieces.push(piece);
+        }
+        pieces
+    }
 }
 
 /// Parks and verges as they are: grass with trees on it, and no railing. Without
@@ -513,8 +560,64 @@ fn thin_out(osm: &mut Osm, plan: &Plan, own: Option<&HashSet<i64>>) {
     osm.ways = left;
 }
 
+/// Two tubes need this much from one middle to the other, m.
+const TUBES_M: f64 = 10.6;
+
+/// Makes streets of the tunnels, and moves those that the map draws on top of
+/// each other apart.
+fn dig(osm: &mut Osm, tunnels: &[i64]) {
+    let mut lines: Vec<Vec<P2>> = Vec::new();
+    for id in tunnels {
+        let Some(way) = osm.ways.iter_mut().find(|way| way.id == *id) else {
+            continue;
+        };
+        for (key, value) in [
+            ("tunnel", "no"),
+            ("layer", "0"),
+            ("bridge", "yes"),
+            ("sunk", "tube"),
+        ] {
+            way.tags.set(key, value);
+        }
+        let ids = way.nodes.clone();
+        for id in &ids[1..ids.len() - 1] {
+            let Some(at) = osm.node(*id).map(|n| n.at) else {
+                continue;
+            };
+            let near = lines
+                .iter()
+                .flat_map(|line| line.windows(2))
+                .map(|w| {
+                    let (t, d) = project(at, w[0], w[1]);
+                    (d, lerp(w[0], w[1], t))
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0));
+            if let Some((d, there)) = near.filter(|n| n.0 < TUBES_M && n.0 > 0.01) {
+                let away = mul(sub(at, there), (TUBES_M - d) / d);
+                osm.shift(*id, away);
+            }
+        }
+        lines.push(
+            ids.iter()
+                .filter_map(|id| osm.node(*id))
+                .map(|n| n.at)
+                .collect(),
+        );
+    }
+}
+
 pub fn apply(osm: &mut Osm, plan: &Plan, map: &Rect, own: Option<&HashSet<i64>>) -> Shrunk {
     osm.areas.retain(|area| !plan.gone.contains(&area.id));
+    let up: &[_] = &[("bridge", "yes"), ("layer", "1")];
+    let down: &[_] = &[("bridge", "yes"), ("sunk", "open")];
+    let raised = plan.raised.iter().map(|s| (s, up));
+    for (stretch, tags) in raised.chain(plan.sunk.iter().map(|s| (s, down))) {
+        if let Some(at) = osm.ways.iter().position(|way| way.id == stretch.way) {
+            let pieces = stretch.cut(&osm.ways[at], tags);
+            osm.ways.splice(at..=at, pieces);
+        }
+    }
+    dig(osm, plan.tunnels);
     if plan.places.iter().all(|p| p.by == [0.0; 2]) {
         osm.ways.retain(|way| !plan.gone.contains(&way.id));
         return Shrunk::default();
@@ -748,6 +851,9 @@ mod tests {
         streets: &["Long", "Beside"],
         gone: &[9],
         works: false,
+        raised: &[],
+        sunk: &[],
+        tunnels: &[],
         greens: None,
     };
     const MAP: Rect = Rect {
@@ -873,6 +979,9 @@ mod tests {
             streets: &[],
             gone: &[],
             works: false,
+            raised: &[],
+            sunk: &[],
+            tunnels: &[],
             greens: None,
         };
         let mut osm = city();

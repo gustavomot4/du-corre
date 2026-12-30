@@ -885,6 +885,129 @@ pub fn bridge_in(terrain: &Terrain, bounds: &Rect, near: bool, block: &mut Block
     }
 }
 
+// ---- the footbridge over the avenues
+
+/// The Passarela Ciccillo Matarazzo from the museum to the park: up along the
+/// museum, straight over the avenues and down in a bend.
+const CROSSING: [P2; 11] = [
+    [431.2, 3043.3],
+    [450.3, 3045.8],
+    [469.8, 3051.5],
+    [478.2, 3065.4],
+    [352.7, 3122.0],
+    [348.2, 3122.7],
+    [343.5, 3121.0],
+    [340.6, 3117.6],
+    [338.9, 3113.2],
+    [340.3, 3104.7],
+    [344.2, 3091.4],
+];
+/// The first and the last of the points that lie high.
+const HIGH: [usize; 2] = [3, 4];
+/// Where between the carriageways a pillar stands, from the first of them, m.
+const PILLARS: [f64; 7] = [3.0, 29.5, 53.0, 66.7, 84.0, 101.0, 122.0];
+
+pub fn crossing_in(terrain: &Terrain, bounds: &Rect, near: bool, block: &mut BlockBuilder) {
+    if !bounds.overlaps(&Rect::around(&CROSSING)) {
+        return;
+    }
+    let [from, to] = HIGH.map(|k| CROSSING[k]);
+    let long = dist(from, to);
+    let ground = |p: P2| terrain.height(p) + KERB_M;
+    let top = (0..=20)
+        .map(|k| ground(lerp(from, to, f64::from(k) / 20.0)))
+        .fold(f64::MIN, f64::max)
+        + 6.1;
+    // How far along each ramp a point is, from the ground up.
+    let climb = |points: &[P2]| -> Vec<f64> {
+        let mut s = 0.0;
+        let mut out = vec![0.0];
+        for w in points.windows(2) {
+            s += dist(w[0], w[1]);
+            out.push(s);
+        }
+        out.iter().map(|v| v / s).collect()
+    };
+    let last = CROSSING.len() - 1;
+    let start = ground(CROSSING[0]);
+    let end = ground(CROSSING[last]);
+    let up = climb(&CROSSING[..=HIGH[0]]);
+    let down = climb(&CROSSING[HIGH[1]..]);
+    let high = |k: usize| {
+        if k <= HIGH[0] {
+            start + (top - start) * up[k]
+        } else {
+            top + (end - top) * down[k - HIGH[1]]
+        }
+    };
+    let side = |k: usize| {
+        let before = unit(sub(CROSSING[k.max(1)], CROSSING[k.max(1) - 1]));
+        let after = unit(sub(
+            CROSSING[(k + 1).min(last)],
+            CROSSING[(k + 1).min(last) - 1],
+        ));
+        let half = unit(add(right(before), right(after)));
+        mul(half, 1.45 / dot(half, right(after)).max(0.5))
+    };
+    let mut s = Stage::new(Landmark::Marquise, ([0.0; 2], [1.0, 0.0]), 0.0, near, block);
+    let holds = |p: P2| (0..2).all(|k| p[k] >= bounds.min[k] && p[k] < bounds.max[k]);
+    for k in 0..last {
+        let (a, b) = (CROSSING[k], CROSSING[k + 1]);
+        let (u, v) = (side(k), side(k + 1));
+        let count = (dist(a, b) / 4.0).ceil();
+        for i in 0..count as usize {
+            let at = |i: usize| {
+                let t = i as f64 / count;
+                (
+                    lerp(a, b, t),
+                    lerp(u, v, t),
+                    high(k) + (high(k + 1) - high(k)) * t,
+                )
+            };
+            let ((p, m, y), (q, n, z)) = (at(i), at(i + 1));
+            if !holds(lerp(p, q, 0.5)) {
+                continue;
+            }
+            let point = |p: P2, m: P2, t: f64, y: f64| {
+                let p = add(p, mul(m, t));
+                [p[0], y, p[1]]
+            };
+            let across = |t: f64, y: f64, z: f64| [point(p, m, t, y), point(q, n, t, z)];
+            let ([a, b], [c, d]) = (across(-1.0, y, z), across(1.0, y, z));
+            s.tread([a, b, d, c], Finish::Floor);
+            let ([a, b], [c, d]) = (
+                across(-1.0, y - 0.7, z - 0.7),
+                across(1.0, y - 0.7, z - 0.7),
+            );
+            s.quad([a, b, d, c], DOWN, Finish::Soffit);
+            for t in [-1.0, 1.0] {
+                let out = [m[0] * t, 0.0, m[1] * t];
+                let ([a, b], [c, d]) = (across(t, y - 0.7, z - 0.7), across(t, y + 0.12, z + 0.12));
+                s.quad([a, b, d, c], out, Finish::Rim);
+                if near {
+                    for rail in [0.45, 0.8, 1.15] {
+                        let [a, b] = across(t * 0.96, y + rail, z + rail);
+                        s.pipe(a, b, if rail > 1.0 { 0.035 } else { 0.018 }, Finish::Steel);
+                    }
+                    let post = [point(p, m, t * 0.96, y), point(p, m, t * 0.96, y + 1.15)];
+                    s.pipe(post[0], post[1], 0.028, Finish::Steel);
+                    let [a, b] = across(t, y, z);
+                    s.barrier(
+                        [[a[0], a[2]], [b[0], b[2]]],
+                        [y.min(z) - 0.7, y.max(z) + 1.2],
+                    );
+                }
+            }
+        }
+    }
+    for u in PILLARS {
+        let p = lerp(from, to, u / long);
+        if holds(p) {
+            s.column(p, [terrain.height(p) - 0.3, top - 0.6], 0.42, Finish::Rim);
+        }
+    }
+}
+
 // ---- the Auditório
 
 /// Heights of the low end, where one goes in, and of the wall of the stage, m.

@@ -1,5 +1,5 @@
-//! Bridges and viaducts: decks with their own height function, joined to the
-//! ground where they land.
+//! Bridges, viaducts and tunnels: decks with their own height function, joined to
+//! the ground where they land.
 
 use std::collections::BTreeMap;
 
@@ -13,6 +13,8 @@ use crate::poly::{self, Shapes};
 use crate::streets::{Edge, Network};
 use crate::terrain::{CELL_M, Terrain};
 use crate::trench;
+
+mod tunnels;
 
 /// Road surface to road surface where a bridge crosses a street.
 const CLEARANCE_M: f64 = 5.4;
@@ -56,6 +58,8 @@ pub struct Deck {
     pub bounds: Rect,
     /// Carries tracks instead of lanes.
     rail: bool,
+    /// Of what lies below the ground, the part with a roof.
+    tube: Option<tunnels::Tube>,
 }
 
 fn side_strip(e: &Edge) -> f64 {
@@ -106,7 +110,7 @@ fn components(net: &Network, map: &Rect) -> Vec<Vec<usize>> {
         .edges
         .iter()
         .enumerate()
-        .filter(|(_, e)| e.bridge && Rect::around(&e.points).overlaps(map))
+        .filter(|(_, e)| e.bridge && e.sunk.is_none() && Rect::around(&e.points).overlaps(map))
         .map(|(i, _)| (i, i))
         .collect();
     let all: Vec<usize> = group.keys().copied().collect();
@@ -362,104 +366,21 @@ impl Small {
     }
 }
 
-pub struct Decks {
-    pub list: Vec<Deck>,
-    /// Streets that still lack clearance over the terrain given.
-    pub needs: Vec<trench::Need>,
-    of_edge: BTreeMap<usize, usize>,
+/// The heights along the edges of a deck, before they are known.
+struct Unknowns {
+    /// For each edge, the numbers of its points: nodes are shared.
+    index: BTreeMap<usize, Vec<usize>>,
+    places: Vec<P2>,
+    /// What holds whatever passes below: the ends on the ground, and no kinks.
+    fixed: Vec<Term>,
+    /// How far each point is from the ground, and how high it may be.
+    landing: Vec<f64>,
+    allowed: Vec<f64>,
 }
 
-impl Decks {
-    /// Profiles over the current terrain. `needs` says where to dig before
-    /// calling it again.
-    pub fn build(net: &Network, terrain: &Terrain) -> Self {
-        let mut out = Self {
-            list: Vec::new(),
-            needs: Vec::new(),
-            of_edge: BTreeMap::new(),
-        };
-        for edges in components(net, &terrain.bounds()) {
-            let courses = courses(net, &edges);
-            let profile = out.profile(net, terrain, &courses);
-            let first = out.list.len();
-            for own in courses {
-                for i in &own {
-                    out.of_edge.insert(*i, out.list.len());
-                }
-                let mut deck = Deck::new(net, terrain, own, &profile, &out.list[first..]);
-                for older in &mut out.list[first..] {
-                    older.open_to(&mut deck);
-                }
-                out.list.push(deck);
-            }
-        }
-        out
-    }
-
-    /// Height of a street at a distance along it, on the ground or on a deck.
-    pub fn height(&self, net: &Network, terrain: &Terrain, edge: usize, s: f64) -> f64 {
-        let p = net.edges[edge].at(s).0;
-        match self.of_edge.get(&edge) {
-            Some(d) => self.list[*d].surface.height(p),
-            None => terrain.height(p),
-        }
-    }
-
-    /// Whether a deck passes over the point or within a margin of it.
-    pub fn covers(&self, p: P2, margin: f64) -> bool {
-        self.list.iter().any(|d| d.near(p, margin))
-    }
-
-    /// Heights of the decks that pass over the point or within a margin of it.
-    pub fn above(&self, p: P2, margin: f64) -> impl Iterator<Item = f64> + '_ {
-        let over = move |d: &&Deck| d.near(p, margin);
-        self.list
-            .iter()
-            .filter(over)
-            .map(move |d| d.surface.height(p))
-    }
-
-    /// Height of a deck, by its place in the list.
-    pub fn top(&self, deck: usize, p: P2) -> f64 {
-        self.list[deck].surface.height(p)
-    }
-
-    /// Height of the side strip of a bridge, where the point is on it.
-    pub fn strip_height(&self, edge: usize, p: P2) -> Option<f64> {
-        let own = *self.of_edge.get(&edge)?;
-        let deck = &self.list[own];
-        // Twin viaducts may touch: the neighbour's railing is in the way.
-        let beside = self
-            .list
-            .iter()
-            .enumerate()
-            .any(|(i, d)| i != own && d.near(p, 0.5));
-        if beside {
-            return None;
-        }
-        let on = |shapes: &Shapes| {
-            shapes
-                .iter()
-                .any(|s| poly::bounds(s).contains(p) && crate::geo::inside(p, &poly::to_rings(s)))
-        };
-        // Room for the post between the railing and the kerb.
-        let rim = |rings: &[Vec<P2>], least: f64| {
-            rings.iter().all(|r| {
-                (0..r.len()).all(|k| crate::geo::project(p, r[k], r[(k + 1) % r.len()]).1 > least)
-            })
-        };
-        let roomy = deck.outline.iter().all(|r| rim(r, RAIL_WIDTH_M + 0.21));
-        (roomy && on(&deck.walk) && !on(&deck.road)).then(|| deck.surface.height(p) + KERB_M)
-    }
-
-    fn profile(
-        &mut self,
-        net: &Network,
-        terrain: &Terrain,
-        courses: &[Vec<usize>],
-    ) -> BTreeMap<usize, Vec<f64>> {
-        let edges: Vec<usize> = courses.iter().flatten().copied().collect();
-        let edges = &edges[..];
+impl Unknowns {
+    /// Left alone the deck would lie `rest` above the ground.
+    fn new(net: &Network, terrain: &Terrain, edges: &[usize], rest: f64) -> Self {
         // Number the unknowns: nodes are shared, inner points are not.
         let mut nodes: BTreeMap<usize, usize> = BTreeMap::new();
         let mut places: Vec<P2> = Vec::new();
@@ -492,7 +413,7 @@ impl Decks {
             for k in 0..list.len() {
                 fixed.push((
                     vec![(list[k], 1.0)],
-                    terrain.height(e.points[k]) + 5.0,
+                    terrain.height(e.points[k]) + rest,
                     1e-4,
                 ));
                 for slot in 0..2 {
@@ -582,6 +503,135 @@ impl Decks {
                 }
             }
         }
+        Self {
+            index,
+            places,
+            fixed,
+            landing,
+            allowed,
+        }
+    }
+}
+
+pub struct Decks {
+    pub list: Vec<Deck>,
+    /// Streets that still lack clearance over the terrain given.
+    pub needs: Vec<trench::Need>,
+    of_edge: BTreeMap<usize, usize>,
+}
+
+impl Decks {
+    /// Profiles over the current terrain. `needs` says where to dig before
+    /// calling it again.
+    pub fn build(net: &Network, terrain: &Terrain) -> Self {
+        let mut out = Self {
+            list: Vec::new(),
+            needs: Vec::new(),
+            of_edge: BTreeMap::new(),
+        };
+        for edges in tunnels::systems(net, &terrain.bounds()) {
+            let profile = tunnels::profile(net, terrain, &edges);
+            for own in courses(net, &edges) {
+                for i in &own {
+                    out.of_edge.insert(*i, out.list.len());
+                }
+                let mut deck = Deck::new(net, terrain, own, &profile, &[]);
+                deck.cover(net);
+                out.list.push(deck);
+            }
+        }
+        for edges in components(net, &terrain.bounds()) {
+            let courses = courses(net, &edges);
+            let profile = out.profile(net, terrain, &courses);
+            let first = out.list.len();
+            for own in courses {
+                for i in &own {
+                    out.of_edge.insert(*i, out.list.len());
+                }
+                let mut deck = Deck::new(net, terrain, own, &profile, &out.list[first..]);
+                for older in &mut out.list[first..] {
+                    older.open_to(&mut deck);
+                }
+                out.list.push(deck);
+            }
+        }
+        out
+    }
+
+    /// Height of a street at a distance along it, on the ground or on a deck.
+    pub fn height(&self, net: &Network, terrain: &Terrain, edge: usize, s: f64) -> f64 {
+        let p = net.edges[edge].at(s).0;
+        match self.of_edge.get(&edge) {
+            Some(d) => self.list[*d].surface.height(p),
+            None => terrain.height(p),
+        }
+    }
+
+    /// Whether a deck passes over the point or within a margin of it.
+    pub fn covers(&self, p: P2, margin: f64) -> bool {
+        self.list.iter().any(|d| d.near(p, margin))
+    }
+
+    /// Heights of the decks that pass over the point or within a margin of it.
+    pub fn above(&self, p: P2, margin: f64) -> impl Iterator<Item = f64> + '_ {
+        let over = move |d: &&Deck| d.near(p, margin);
+        self.list
+            .iter()
+            .filter(over)
+            .map(move |d| d.surface.height(p))
+    }
+
+    /// Height of a deck, by its place in the list.
+    pub fn top(&self, deck: usize, p: P2) -> f64 {
+        self.list[deck].surface.height(p)
+    }
+
+    /// Height of the side strip of a bridge, where the point is on it.
+    pub fn strip_height(&self, edge: usize, p: P2) -> Option<f64> {
+        let own = *self.of_edge.get(&edge)?;
+        let deck = &self.list[own];
+        if deck.tube.as_ref().is_some_and(|t| t.holds(p)) {
+            return None;
+        }
+        // Twin viaducts may touch: the neighbour's railing is in the way.
+        let beside = self
+            .list
+            .iter()
+            .enumerate()
+            .any(|(i, d)| i != own && d.near(p, 0.5));
+        if beside {
+            return None;
+        }
+        let on = |shapes: &Shapes| {
+            shapes
+                .iter()
+                .any(|s| poly::bounds(s).contains(p) && crate::geo::inside(p, &poly::to_rings(s)))
+        };
+        // Room for the post between the railing and the kerb.
+        let rim = |rings: &[Vec<P2>], least: f64| {
+            rings.iter().all(|r| {
+                (0..r.len()).all(|k| crate::geo::project(p, r[k], r[(k + 1) % r.len()]).1 > least)
+            })
+        };
+        let roomy = deck.outline.iter().all(|r| rim(r, RAIL_WIDTH_M + 0.21));
+        (roomy && on(&deck.walk) && !on(&deck.road)).then(|| deck.surface.height(p) + KERB_M)
+    }
+
+    fn profile(
+        &mut self,
+        net: &Network,
+        terrain: &Terrain,
+        courses: &[Vec<usize>],
+    ) -> BTreeMap<usize, Vec<f64>> {
+        let edges: Vec<usize> = courses.iter().flatten().copied().collect();
+        let Unknowns {
+            index,
+            places,
+            mut fixed,
+            mut landing,
+            mut allowed,
+        } = Unknowns::new(net, terrain, &edges, 5.0);
+        let n = places.len();
         // What is level with something else is as far from the ground as that.
         let ties = abreast(net, courses, &index);
         let level: Vec<(usize, usize, f64)> = ties
@@ -770,6 +820,9 @@ impl Decks {
         for (i, d) in &self.of_edge {
             let e = &net.edges[*i];
             let deck = &self.list[*d];
+            if deck.tube.is_some() {
+                continue;
+            }
             for w in 0..e.points.len() - 1 {
                 let r = Rect::around(&e.points[w..=w + 1]).grown(e.half[w] + 6.0);
                 for (a, b) in terrain.nodes_in(&r).collect::<Vec<_>>() {
@@ -796,8 +849,8 @@ impl Decks {
     pub fn footprint(&self) -> Shapes {
         let mut all = Shapes::new();
         for d in &self.list {
-            all.extend(d.road.iter().cloned());
-            all.extend(d.walk.iter().cloned());
+            all.extend(d.in_the_open(&d.road));
+            all.extend(d.in_the_open(&d.walk));
         }
         poly::union(&all)
     }
@@ -995,6 +1048,7 @@ impl Deck {
             seams: seams.iter().map(poly::to_rings).collect(),
             forks: Shapes::new(),
             bounds: bounds.grown(12.0),
+            tube: None,
         }
     }
 
@@ -1045,7 +1099,8 @@ impl Deck {
 
     /// Where the ground, or a pavement on it, would come up through the deck.
     fn pierced(&self, terrain: &Terrain) -> Shapes {
-        let inner = poly::offset(&poly::join(&self.road, &self.walk), -RIM_M);
+        let whole = self.in_the_open(&poly::join(&self.road, &self.walk));
+        let inner = poly::offset(&whole, -RIM_M);
         let grid = on_grid(&self.bounds);
         let room = |p: P2| self.surface.height(p) - terrain.height(p) - KERB_M - LAP_M;
         let mut out = Shapes::new();
@@ -1111,6 +1166,10 @@ impl Deck {
         detail: bool,
     ) {
         if !self.bounds.overlaps(cell) {
+            return;
+        }
+        if let Some(tube) = &self.tube {
+            self.emit_sunk(tube, paving, block, cell, terrain, detail);
             return;
         }
         let clip = poly::rect(cell);

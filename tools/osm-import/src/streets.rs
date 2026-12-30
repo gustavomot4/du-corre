@@ -30,6 +30,14 @@ const STUB_M: f64 = 30.0;
 /// Kerbs of a street that changes width converge by this much per metre.
 const TAPER: f64 = 0.09;
 
+/// How a street lies below the ground.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sunk {
+    /// Between two walls, open to the sky.
+    Open,
+    Tube,
+}
+
 /// A stretch between two nodes. One-way streets run from the first point on.
 #[derive(Debug, Clone)]
 pub struct Edge {
@@ -43,10 +51,12 @@ pub struct Edge {
     pub cobble: bool,
     /// No crossings, no sidewalks, nobody on foot.
     pub express: bool,
+    /// It has a surface of its own, above the ground or below it.
     pub bridge: bool,
     pub layer: i32,
     /// A track and no street (tracks.rs).
     pub rail: bool,
+    pub sunk: Option<Sunk>,
     pub start: usize,
     pub end: usize,
     pub points: Vec<P2>,
@@ -77,6 +87,7 @@ impl Edge {
             express: false,
             bridge: false,
             layer: 0,
+            sunk: None,
             start: 0,
             end: 1,
             points: Vec::new(),
@@ -325,6 +336,7 @@ struct Raw {
     express: bool,
     bridge: bool,
     layer: i32,
+    sunk: Option<Sunk>,
     width: f64,
     ids: Vec<i64>,
 }
@@ -340,6 +352,7 @@ impl Raw {
             && self.express == other.express
             && self.bridge == other.bridge
             && self.layer == other.layer
+            && self.sunk == other.sunk
             && (self.width - other.width).abs() < 0.05
     }
 }
@@ -362,6 +375,11 @@ fn collect(osm: &Osm) -> Vec<Raw> {
     let mut raw = Vec::new();
     for (way, kind) in picked {
         let tags = &way.tags;
+        let sunk = match tags.get("sunk") {
+            Some("open") => Some(Sunk::Open),
+            Some("tube") => Some(Sunk::Tube),
+            _ => None,
+        };
         let reversed = tags.is("oneway", "-1");
         let one_way = reversed
             || tags.is_any("oneway", &["yes", "true", "1"])
@@ -397,7 +415,11 @@ fn collect(osm: &Osm) -> Vec<Raw> {
                     ),
                     express: kind.express,
                     bridge: tags.yes("bridge"),
-                    layer: if tags.yes("bridge") {
+                    sunk,
+                    layer: if sunk.is_some() {
+                        // Everything else passes above.
+                        -1
+                    } else if tags.yes("bridge") {
                         tags.layer().max(1)
                     } else {
                         0
@@ -538,6 +560,7 @@ impl Network {
                 bridge: r.bridge,
                 layer: r.layer,
                 rail: false,
+                sunk: r.sunk,
                 start,
                 end,
                 points,

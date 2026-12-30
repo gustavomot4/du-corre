@@ -27,6 +27,9 @@ pub const AS_IS: Plan = Plan {
     streets: &[],
     gone: &[],
     works: false,
+    raised: &[],
+    sunk: &[],
+    tunnels: &[],
     greens: None,
 };
 

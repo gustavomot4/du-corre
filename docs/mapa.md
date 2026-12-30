@@ -345,6 +345,9 @@ Cada peça foi conferida em fotos de 2015 a 2025 da Wikimedia Commons, só para 
 | Planetário | A cúpula branca, o anel amarelo, a parede redonda e a marquise de metal que abre para quem chega | Contornos do OpenStreetMap. Alturas por proporção em [fotos](https://commons.wikimedia.org/wiki/Category:Planet%C3%A1rio_do_Ibirapuera) |
 | Pavilhão Japonês | Painéis brancos entre pilares escuros, varanda de madeira e telhado de quatro águas | Contorno do OpenStreetMap. Beiral e inclinação por [fotos](https://commons.wikimedia.org/wiki/Category:Pavilh%C3%A3o_Japon%C3%AAs_(Ibirapuera_Park)) |
 | Monumento a Pedro Álvares Cabral | A estátua de braços abertos, o pedestal com o escudo de Portugal, a vela e as ondas de concreto e o mastro | Lugar no OpenStreetMap, com 5 m de estátua. O resto por proporção em [fotos](https://commons.wikimedia.org/wiki/Category:Monumento_a_Pedro_%C3%81lvares_Cabral_(Parque_do_Ibirapuera)) |
+| Túneis Ayrton Senna | Os dois túneis de verdade, um em cada sentido, por baixo do parque: 1,5 e 1,7 km, com rampa entre muros, boca, paredes e luz própria de dia e de noite | Traçado, faixas e altura máxima de 4 m do OpenStreetMap. A profundidade (6,4 m) e o acabamento são do jogo |
+| Complexo João Jorge Saad | Os viadutos da 23 de Maio, com rampas compridas o bastante para passar por cima sem dobra | OpenStreetMap, com o começo das rampas em `raised` |
+| Passarela Ciccillo Matarazzo | O caminho inteiro, do museu ao parque, com pilares só nos canteiros | Traçado do OpenStreetMap. Sem foto livre dela: pilares e guarda-corpo são do jogo |
 | Ponte de metal do lago | O arco baixo com guarda-corpo, que dá para atravessar | Traçado do OpenStreetMap. Altura do arco estimada |
 
 Onde o jogo se afasta do real:
@@ -355,6 +358,9 @@ Onde o jogo se afasta do real:
 - As figuras dos relevos têm o gesto e o lugar das reais, não o rosto nem a roupa.
 - O MAM, embaixo da marquise, não está no OpenStreetMap e não aparece. Os pavilhões não têm interior.
 - A quantidade e o lugar das colunas da marquise seguem uma malha regular, não o projeto.
+- Os dois túneis curtos sob a 23 de Maio, no fim do parque, não existem: falta espaço para a rampa descer. A rua acaba ali.
+- Os dois túneis longos quase se encostam no mapa aberto. No jogo o do sul fica até 5 m mais para o lado.
+- O corredor de ônibus da Avenida Ibirapuera passa a 3,4 m da rua de baixo, menos que o real.
 - A praça de asfalto na frente do Planetário e o jardim de pedras do Pavilhão Japonês são gramado.
 
 As praças em volta do parque são abertas, sem grade e com poucas árvores, como na vida real. Só o parque tem gradil.
@@ -367,7 +373,7 @@ A cidade é feita de áreas (D-142). Cada uma é gerada e guardada sozinha, e o 
 
 | Arquivo | O que tem | Quem mexe |
 |---|---|---|
-| `tools/osm-import/areas/<área>/area.toml` | nome, blocos, pontos de partida, `gone` (caminhos do OpenStreetMap a ignorar), `shut` (pedaços da divisa onde ninguém passa), `[rails]` (metrô e trem, com os prédios que são só telhado), `works` (constrói rio, trilhos, linha de alta tensão e placas verdes), `railed` (parques com grade), `[[lawn]]` (gramado com árvores contadas), `[[palms]]` (fila de palmeiras) e `ready` | a sessão da área |
+| `tools/osm-import/areas/<área>/area.toml` | nome, blocos, pontos de partida, `gone` (caminhos do OpenStreetMap a ignorar), `shut` (pedaços da divisa onde ninguém passa), `[[raised]]` e `[[sunk]]` (rampa de viaduto e de túnel), `tunnels` (túneis para dirigir), `[rails]` (metrô e trem, com os prédios que são só telhado), `works` (constrói rio, trilhos, linha de alta tensão e placas verdes), `railed` (parques com grade), `[[lawn]]` (gramado com árvores contadas), `[[palms]]` (fila de palmeiras) e `ready` | a sessão da área |
 | `tools/osm-import/areas/<área>/map.osm.gz` | o pedaço do OpenStreetMap, com 700 m em volta | a sessão da área |
 | `tools/osm-import/areas/<área>/own.osm` | se existir, gramados, praças e árvores que o mapa aberto não tem; a Radial o escreve com `own.py` | a sessão da área |
 | `tools/osm-import/src/landmarks/<área>.rs` | monumentos e prédios famosos dela. O `landmarks.rs` só ganha a chamada | a sessão da área |
@@ -393,7 +399,9 @@ A área fica no lugar e no tamanho reais, sem encolher. Na divisa, os dois lados
 - O formato dos blocos está em [block.rs](../game/crates/dc-world/src/block.rs) (versão 9). Tipo novo de objeto muda o que o jogo antigo consegue abrir. A faixa de ônibus é o bit 1 do byte de mão única em `streets.bin`.
 - [tidy.rs](../tools/osm-import/src/tidy.rs) abre as paredes que atravessam a pista e tira o que ficou encostado em parede ou guia.
 - Prédio famoso sem altura no mapa entra em `HEIGHTS`, em [buildings.rs](../tools/osm-import/src/buildings.rs). Altura com dois valores (`70;3.006`) usa o primeiro.
-- Túnel some do mapa, por enquanto.
+- Túnel só existe se o `area.toml` pedir. Ponha o número dele em `tunnels` e, em `[[sunk]]`, o pedaço de rua que desce até a boca, com uns 130 m ou mais ([tunnels.rs](../tools/osm-import/src/decks/tunnels.rs)). Os outros somem.
+- Viaduto com dobra ou rampa muito forte: o mapa costuma marcar a ponte só em cima da rua. Diga em `[[raised]]` de que nó até que nó o acesso já é rampa. O `verify` lista as piores dobras e rampas no fim.
+- Com `greens`, que toda área nova tem, o canteiro entre duas pistas de avenida é grama, e lote a mais de 25 m de qualquer prédio também.
 - As contas do jogo perdem precisão longe da origem. A 16 km, em Interlagos, um passo é de uns 2 mm, e a vista de dentro do carro treme 0,1 pixel em 720p: medido, não se vê.
 - Tela dividida: `DcWorld` carrega em volta de vários carros ao mesmo tempo (`follow` e `follow_too`), mesmo longe um do outro. Os circuitos de teste ainda não usam a cidade.
 
