@@ -59,14 +59,29 @@ static func bring(from: PackedStringArray, simpler := true) -> Node3D:
 	return null
 
 
-## Reads the outside of a car in the background, for who will need it soon. Ahead of the
-## unhurried work, which the opening curtain waits for (ShaderQueue).
-static func warm(car: String) -> void:
-	for path in paths(car, "road"):
+## Reads a file of a car, its outside, in the background, for who will need it soon. Ahead
+## of the unhurried work, which the opening curtain waits for (ShaderQueue).
+static func warm(car: String, part := "road") -> void:
+	for path in paths(car, part):
 		var full := ProjectSettings.globalize_path(path)
 		if not _kept.has(full) and FileAccess.file_exists(full):
 			WorkerThreadPool.add_task(_read.bind(full, true), true)
 			return
+
+
+## Whether nobody has to wait any more for a file of a car, or there is none to wait for.
+static func is_read(car: String, part := "road") -> bool:
+	for path in paths(car, part):
+		var full := ProjectSettings.globalize_path(path)
+		if _kept.has(full):
+			return true
+		if FileAccess.file_exists(full):
+			if not _reading.try_lock():
+				return false
+			var ready := _parsed.has(full)
+			_reading.unlock()
+			return ready
+	return true
 
 
 ## The numbers that came in a node of the file, over the ones of MEASURES.

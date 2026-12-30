@@ -89,6 +89,7 @@ var _drift := 1.0
 @onready var _beams: Node3D = $CarBeams
 @onready var _patrol: Node3D = $Patrol
 @onready var _meet: Node3D = $Meet
+@onready var _racers: Node3D = $StreetRacers
 @onready var _street_sound: Node3D = $StreetSound
 @onready var _rain: GPUParticles3D = $Rain
 @onready var _splashes: GPUParticles3D = $Splashes
@@ -442,6 +443,8 @@ func _show_sky(sky: Dictionary) -> void:
 	_meet.call("set_look", dark > LAMPS_ON.x, wet)
 	var late := Daylight.is_night(sky["hour"])
 	_meet.set("night", late)
+	_racers.call("set_look", dark > LAMPS_ON.x, wet)
+	_racers.set("night", late)
 	_street_sound.set("night", late)
 	Soundtrack.of(get_tree()).set("late", late)
 	_rain.emitting = sky["rain"] > 0.02

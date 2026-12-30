@@ -21,6 +21,8 @@
 [ext_resource type="Script" path="res://shared/graphics/graphics.gd" id="20_graphics"]
 [ext_resource type="Script" path="res://world/splashes.gd" id="21_splashes"]
 [ext_resource type="Script" path="res://world/street_mirror.gd" id="22_mirror"]
+[ext_resource type="Script" path="res://world/street_racers.gd" id="23_racers"]
+[ext_resource type="Script" path="res://career/street_race.gd" id="24_race"]
 
 [sub_resource type="ShaderMaterial" id="Mat_sky"]
 shader = ExtResource("9_sky")
@@ -129,6 +131,12 @@ world_path = NodePath("../World")
 traffic_path = NodePath("../Traffic")
 car_path = NodePath("../Car")
 
+[node name="StreetRacers" type="Node3D" parent="."]
+script = ExtResource("23_racers")
+world_path = NodePath("../World")
+traffic_path = NodePath("../Traffic")
+car_path = NodePath("../Car")
+
 [node name="StreetSound" type="Node3D" parent="."]
 script = ExtResource("18_street")
 traffic_path = NodePath("../Traffic")
@@ -136,6 +144,9 @@ car_path = NodePath("../Car")
 
 [node name="Career" type="Node3D" parent="."]
 script = ExtResource("12_career")
+
+[node name="StreetRace" type="Node3D" parent="."]
+script = ExtResource("24_race")
 
 [node name="CityMap" type="Node3D" parent="."]
 script = ExtResource("19_map")

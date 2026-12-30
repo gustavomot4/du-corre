@@ -174,7 +174,7 @@ func _set_driving(on: bool) -> void:
 	var career := _stage.get_node_or_null("Career")
 	if career != null:
 		career.set("driving", on)
-	for part: String in ["Patrol", "CityMap"]:
+	for part: String in ["Patrol", "CityMap", "StreetRace"]:
 		var node := _stage.get_node_or_null(part)
 		if node != null:
 			node.set("driving", on)

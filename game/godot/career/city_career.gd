@@ -60,6 +60,7 @@ var _cues: Cues
 @onready var _hud: CanvasLayer = _city.get_node("Hud")
 @onready var _patrol: Node3D = _city.get_node("Patrol")
 @onready var _meet_point: Node3D = _city.get_node("Meet")
+@onready var _street: Node3D = _city.get_node("StreetRace")
 
 
 func _ready() -> void:
@@ -67,7 +68,7 @@ func _ready() -> void:
 	add_child(_band)
 	_card = ResultCard.new()
 	_card.car = _car
-	_card.closed.connect(_follow_clock)
+	_card.closed.connect(follow_clock)
 	add_child(_card)
 	_marker = JobMarker.new()
 	add_child(_marker)
@@ -116,16 +117,23 @@ func _make_room(chased: bool) -> void:
 
 ## Whether the streets belong to a race now.
 func is_racing() -> bool:
-	return _stage in [Stage.GRID, Stage.RACE]
+	return _stage in [Stage.GRID, Stage.RACE] or bool(_street.call("is_racing"))
+
+
+## Whether the player already has a job or a race to go to.
+func is_taken() -> bool:
+	return _stage != Stage.FREE
 
 
 ## What the career has on the screen, for whoever covers it.
 func glass() -> Array:
-	return [_band, _card]
+	return [_band, _card] + (_street.call("glass") as Array)
 
 
 ## The way to the job or to the race, as the small map shows it.
 func shown_way() -> Dictionary:
+	if bool(_street.call("is_racing")):
+		return _street.call("shown_way")
 	var tone := Vao.PRIMARY if _stage in [Stage.FREE, Stage.DELIVERY] else Vao.DANGER
 	return {"points": _flat_way(), "tone": tone}
 
@@ -145,12 +153,14 @@ func map_points() -> Array:
 		Stage.GRID, Stage.RACE:
 			var race: Dictionary = _life.call("race")
 			return [_map_point("run", race["target"], race["finish"], Texts.FINISH)]
-	return []
+	return _street.call("map_points")
 
 
 ## Who is calling now. The pager offers the same.
 func map_offers() -> Array:
 	if _life == null or _stage != Stage.FREE or not _why_not_now().is_empty():
+		return []
+	if bool(_street.call("is_busy")):
 		return []
 	_tell_meeting()
 	var at := _car.global_position
@@ -171,13 +181,15 @@ func _map_point(kind: String, place: Transform3D, street: String, about: String)
 
 
 func open_pager() -> void:
-	if _life == null or is_racing() or bool(_city.call("is_covered")):
+	if _life == null or bool(_street.call("is_busy")) or is_racing():
+		return
+	if bool(_city.call("is_covered")):
 		return
 	if not _why_not_now().is_empty():
 		_hud.call("notify", _why_not_now())
 		return
 	# With a result still on screen the sky may be a job behind the clock.
-	_follow_clock()
+	follow_clock()
 	_tell_meeting()
 	_cues.cue("pager")
 	_pager.open()
@@ -239,7 +251,7 @@ func _drop() -> void:
 	_stand_still(false)
 	_car.call("carry", 0.0)
 	_rest()
-	_follow_clock()
+	follow_clock()
 
 
 func _deliver(delta: float) -> void:
@@ -513,8 +525,8 @@ func _wait() -> void:
 	_city.call("set_sky", status["hour"], status["weather"])
 
 
-# The day goes on with every job done, and the sky drifts along with it.
-func _follow_clock() -> void:
+## The day goes on with every job done, and the sky drifts along with it.
+func follow_clock() -> void:
 	if _life == null or _stage != Stage.FREE:
 		return
 	var status: Dictionary = _life.call("status")
