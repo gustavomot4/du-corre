@@ -66,6 +66,12 @@ at = [4387.9, -1347.7]
 reach = 15.0
 trees = 0.0
 
+# Nothing hides the front of São José do Belém.
+[[lawn]]
+at = [6262.3, -2300.0]
+reach = 13.0
+trees = 0.0
+
 # The two houses at its gate and the porter's.
 [[building]]
 id = 466033116

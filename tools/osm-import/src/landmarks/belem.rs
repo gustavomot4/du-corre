@@ -43,8 +43,11 @@ impl Model<'_> {
 
     /// Stones of two colours in turn round the head of an opening.
     fn striped(&mut self, w: Wall, h: Hole, off: P2, out: f64) {
+        if !self.near {
+            return;
+        }
         let colors = [Stone::BelemRed, Stone::BelemCream].map(|s| self.dressed(s));
-        let steps = if self.near { 13 } else { 5 };
+        let steps = 13;
         let at = |k: f64, off: f64| {
             let (s, c) = (k * PI / f64::from(steps)).sin_cos();
             [h.u - (h.half + off) * c, h.y[1] + (h.rise + off) * s]
@@ -232,6 +235,9 @@ impl Model<'_> {
             self.lump(w, [half - 0.2, half + 0.2], [9.0, 13.4], [0.0, 0.1], cream);
             self.lump(w, [half - 1.5, half + 1.5], [8.6, 8.85], [0.0, 0.2], red);
             // Four leaves cut through the stone.
+            if !self.near {
+                continue;
+            }
             for (du, dy) in [(0.0, 0.27), (0.0, -0.27), (0.27, 0.0), (-0.27, 0.0)] {
                 let dark = self.dressed(Stone::Lead);
                 let ring: Vec<P2> = (0..8)
@@ -275,7 +281,11 @@ impl Model<'_> {
             let (s, co) = ((k as f64 + 0.5) * TAU / 8.0).sin_cos();
             [c[0] + r * co, c[1] + r * s]
         };
-        for k in 0..8 {
+        if !self.near {
+            let cream = self.dressed(Stone::BelemCream);
+            self.lathe(c, &[[1.62, 16.8], [1.62, 25.0]], 8, cream);
+        }
+        for k in 0..if self.near { 8 } else { 0 } {
             let w = Wall::new(corner(k, 1.62), corner(k + 1, 1.62));
             let slit = Hole {
                 u: w.long / 2.0,
