@@ -17,6 +17,7 @@ mod museum;
 mod neighbours;
 mod niemeyer;
 mod obelisco;
+mod offices;
 mod park;
 mod ramos;
 mod se;
@@ -130,9 +131,14 @@ pub enum Landmark {
     /// Praça da Sé, in `se.rs`.
     ZeroMark = 97,
     SeSquare = 98,
+    /// The offices of the Avenida Faria Lima and the Marginal, in `offices.rs`; 113
+    /// is a wall of the last one.
+    GateOfGlass = 110,
+    Crystal = 111,
+    SteelTower = 112,
 }
 
-const PLACES: [(i64, Landmark); 36] = [
+const PLACES: [(i64, Landmark); 39] = [
     (258_418_502, Landmark::Podium),
     (1_218_038_200, Landmark::Slab),
     (300_541_049, Landmark::Bank),
@@ -170,6 +176,9 @@ const PLACES: [(i64, Landmark); 36] = [
     (462_801_302, Landmark::Porch),
     (27_030_317, Landmark::Japanese),
     (125_450_967, Landmark::Navigator),
+    (449_874_123, Landmark::GateOfGlass),
+    (367_518_879, Landmark::Crystal),
+    (733_085_661, Landmark::SteelTower),
 ];
 
 /// Outlines drawn twice, and pieces of what is modelled here.
@@ -264,6 +273,9 @@ impl Landmark {
             Self::Japanese => Some(7.4),
             Self::Navigator => Some(9.2),
             Self::Annex => Some(70.0),
+            Self::GateOfGlass => Some(offices::GAP_TOP),
+            Self::Crystal => Some(offices::CRYSTAL_TOP),
+            Self::SteelTower => Some(offices::STEEL_TOP),
             _ => neighbours::of(self)?.height,
         }
     }
@@ -325,6 +337,9 @@ impl Landmark {
                 | Self::Porch
                 | Self::Japanese
                 | Self::Navigator
+                | Self::GateOfGlass
+                | Self::Crystal
+                | Self::SteelTower
         ) && !self.is_kiosk()
     }
 
@@ -341,6 +356,9 @@ impl Landmark {
             Self::WhiteTower => Some([-0.68, 0.73]),
             Self::PinkTower => Some([0.48, -0.88]),
             Self::Station => Some([0.27, -0.96]),
+            Self::GateOfGlass => Some([-0.97, 0.24]),
+            Self::Crystal => Some([0.96, -0.27]),
+            Self::SteelTower => Some([-0.49, 0.87]),
             _ => None,
         }
     }
@@ -1482,6 +1500,9 @@ pub fn dress(
         Landmark::PalaceteSaoPaulo => m.palacete_tower(body),
         Landmark::RolimTower => m.rolim_lantern(body),
         Landmark::Justice => m.palace_of_justice(body),
+        Landmark::GateOfGlass => m.gate_of_glass(),
+        Landmark::Crystal => m.crystal(),
+        Landmark::SteelTower => m.steel_tower(body),
         _ => {}
     }
     // Cornices, the marquise of the podium and the balustrades of the mansions.

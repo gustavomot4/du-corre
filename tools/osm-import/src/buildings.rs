@@ -86,7 +86,12 @@ const CLEAR_M: f64 = 0.7;
 
 /// Heights that the survey lacks, by the place in the map, m. Shopping Cidade São
 /// Paulo: six floors of shops, counted on photos.
-const HEIGHTS: [(i64, f64); 1] = [(186_629_596, 30.0)];
+const HEIGHTS: [(i64, f64); 3] = [
+    (186_629_596, 30.0),
+    // Centro Empresarial Nações Unidas: Torre Oeste and Torre Leste.
+    (202_502_646, 120.0),
+    (202_502_647, 120.0),
+];
 
 /// What the tags say, before geometry.
 #[derive(Debug, Clone, Copy)]
