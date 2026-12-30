@@ -14,7 +14,7 @@ use crate::racer::{Racer, RacerView, Revs};
 use crate::temper::{Manner, Temper};
 
 /// Between one coming and the next, s, and how long who left stays home.
-const COMES_S: [f32; 2] = [6.0, 24.0];
+const COMES_S: [f32; 2] = [4.0, 14.0];
 const RESTS_S: f64 = 75.0;
 /// Red lights they go through when nobody comes, as a part of all.
 const DARES: f32 = 0.5;
@@ -202,6 +202,11 @@ impl Traffic {
         self.cars.retain(|c| c.racer.is_none());
     }
 
+    /// Changes how many of them may be out at once. Who is out stays.
+    pub fn set_most_racers(&mut self, most: usize) {
+        self.crew.most = most;
+    }
+
     /// Cars that race and are driven somewhere else: the others mind them and make
     /// way, as they do for the player.
     pub fn watch_rivals(&mut self, rivals: impl Iterator<Item = Body>) {
@@ -247,7 +252,11 @@ impl Traffic {
     pub(super) fn bring_racers(&mut self, player: &Body, total: f32) {
         let out = self.cars.iter().filter(|c| c.racer.is_some()).count();
         let crowd = out + self.rivals.len();
-        if crowd >= self.crew.most || self.clock < self.crew.next_at || self.around.is_empty() {
+        if self.settings.most == 0
+            || crowd >= self.crew.most
+            || self.clock < self.crew.next_at
+            || self.around.is_empty()
+        {
             return;
         }
         let absent: Vec<usize> = (0..self.crew.all.len())
@@ -551,7 +560,7 @@ impl Traffic {
             } else {
                 next
             };
-            if exit.next.is_empty() || exit.class > StreetClass::Tertiary {
+            if exit.class > StreetClass::Tertiary {
                 return None;
             }
             Some(next.straight + if exit.class <= lane.class { 0.4 } else { 0.0 })
