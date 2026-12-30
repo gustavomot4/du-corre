@@ -238,6 +238,21 @@ Cada prédio é refeito a partir de medidas e de fotos só consultadas (D-137). 
 
 **Peso:** o bloco tem uns 130 mil triângulos, e uns 5.900 de longe.
 
+**Quarteirão do Copan e Edifício Itália, prontos em 30/12/2026.** Os prédios estão em [towers.rs](../tools/osm-import/src/landmarks/towers.rs) e [italia.rs](../tools/osm-import/src/landmarks/italia.rs), e o vidro e o concreto deles em [tower_looks.gdshaderinc](../game/godot/world/tower_looks.gdshaderinc).
+
+| Parte | No jogo | De onde vem |
+|---|---|---|
+| Frente do Copan | Escada branca em três lances até o terraço, ladrilho com o mapa do estado, postes antigos | Fotos |
+| Antigo Hilton | Torre redonda de 32 m com vinte gomos de concreto creme, coluna de janelas entre eles, olho redondo no alto, sobre a base triangular de lâminas | Contorno e altura do OpenStreetMap, gomos contados nas fotos |
+| Prédio branco ao lado | Lâminas brancas de cima a baixo, pontas cegas e base arredondada com faixas de vidro | Contorno e altura do OpenStreetMap, desenho das fotos |
+| Edifício Itália | Lente de 158 m com uma nervura a cada 1,25 m, venezianas claras e escuras, torre cega da escada, vão com colunas, base de ponta redonda, ala dos quadrados e o restaurante com antena no topo | Contorno e altura do OpenStreetMap, faixas e vãos das fotos |
+| Edifício Renata Sampaio Ferreira | Grelha de concreto na frente | Contorno e altura do OpenStreetMap |
+| Calçada | Lotes abertos, sem muro, e ondas pretas e brancas na esquina do Itália | Fotos |
+
+**Simplificado ou estimado:** a posição exata da escada do Copan e o número de andares da base do Hilton foram tirados no olho. A grelha do Renata Sampaio e o piso do Itália não foram conferidos em foto. As bandeiras e o letreiro do Itália ficaram de fora, e faltam os fios dos ônibus elétricos.
+
+**Peso:** o bloco mais pesado dali tem uns 135 mil triângulos, e uns 5.800 de longe.
+
 ## Prédios históricos da Paulista
 
 Mesmo método do Centro (D-137): medida do OpenStreetMap, fotos só consultadas, nada copiado. Desde 27/12/2026, a pedido do dono, cada um vem com o quarteirão em volta.

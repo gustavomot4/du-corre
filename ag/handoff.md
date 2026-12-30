@@ -4,6 +4,11 @@
 
 ## Estado atual (2026-12-27)
 
+- **Claude · Quarteirão do Copan e Edifício Itália, 30/12.** Antigo Hilton redondo, prédio de lâminas, frente e calçada do Copan, e o Itália inteiro (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
+  - **Onde está:** `landmarks/towers.rs`, `landmarks/italia.rs`, `tower_looks.gdshaderinc`, a escada em `landmarks/copan.rs` e os pisos em `old_town.rs`.
+  - **Referências (D-042):** código próprio, fotos só consultadas. Nada copiado.
+  - **Limites:** quadros por segundo no computador do dono não medidos.
+  - **Próximo passo:** Martinelli e Altino Arantes, que ficam um ao lado do outro.
 - **Claude · Pátio do Colégio, 30/12.** Igreja, torre, museu, a coluna Glória Imortal, as duas Secretarias da Justiça, três vizinhos e o largo (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
   - **Onde está:** `college.rs`, `landmarks/college.rs`, `college_floor.gdshaderinc` e as linhas novas de `neighbours.rs`.
   - **Muda também:** o Centro velho não tem mais fio no alto (`old_town::is_buried`), e as ruas do Tesouro, Quinze de Novembro, Roberto Simonsen e Floriano Peixoto ganharam poste antigo.
