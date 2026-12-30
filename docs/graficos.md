@@ -115,6 +115,17 @@ O que aprendemos ao montar os níveis:
 - **O obturador fica aberto 0,01 s** (`SHUTTER_S`), 0,6 de um quadro a 60 por segundo. Com mais quadros por segundo, cada um borra menos, e a sensação não muda.
 - **A projeção que o Godot entrega ao efeito já vem com a profundidade invertida.** `Projection.get_z_near()` devolve lixo nela. A distância sai de `w.z / (profundidade + z.z)`.
 
+## O que trava o quadro
+
+Média boa não garante jogo liso: um quadro de 200 ms no meio de mil rápidos é o que se sente. Regras que saíram da medição de 30/12 (D-154):
+
+- **Ler de volta da placa de vídeo faz tudo esperar.** `surface_get_arrays` e `get_image` param o jogo até a placa terminar o que estava fazendo. Os carros guardam uma cópia da malha (`ARRAYS`, em `models.gd`), e as folhas de letreiro voltam por `texture_get_data_async`.
+- **Recurso pode nascer em outra linha de execução:** `ArrayMesh`, `Image`, `ImageTexture` e `ResourceLoader.load_threaded_request`. Classe da ponte em Rust, não: ela só pode ser chamada na principal, e por isso faz a parte pesada numa linha própria.
+- **A linha principal nunca espera por outra que fale com a placa de vídeo**, ou as duas ficam paradas. Quem precisa esperar chama `RenderingServer.force_sync()` no laço.
+- **Trabalho que fala com a placa de vídeo não vai para o `WorkerThreadPool`.** A física (Jolt) usa as mesmas linhas, e a principal espera por ela: as duas travavam. Vai para `shared/side_work.gd`, que tem linhas próprias.
+- **Entrar na árvore custa.** Corpo com malha de colisão é montado nessa hora. O `DcWorld` põe as peças dos blocos aos poucos (`put` e `bring_in`).
+- **O tocador de vídeo do Godot trabalha na linha principal**, e cada pulo levava 0,25 s.
+
 ## Requisito mínimo
 
 Só se descobre medindo: rodar o benchmark no preset "baixo" em máquinas mais fracas (amigos, testadores da comunidade quando o jogo for público) e anotar onde ainda dá 30 e 60 fps.

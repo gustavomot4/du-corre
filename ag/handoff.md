@@ -4,6 +4,12 @@
 
 ## Estado atual (2026-12-27)
 
+- **Claude · Jogo sem paradas, 30/12.** A abertura não congela mais, e carro de encontro, racha e polícia chega sem parar o jogo (D-154). Nenhuma qualidade foi reduzida. Feito na nuvem e publicado na `main`.
+  - **Onde está:** `loading/scene_opening.gd`, `loading/film_frames.gd`, `world/city_stock.gd`, `cars/car_prep.gd`, `shared/side_work.gd`, `shared/kept.gd`, `shared/graphics/drawn_sheet.gd` e, na ponte, `world.rs` e `bodywork.rs`.
+  - **Leia antes de mexer em carro, letreiro ou cidade:** "O que trava o quadro" em [gráficos](../docs/graficos.md).
+  - **O filme do carregamento é gravado de novo uma vez no computador do dono.** O iniciador faz isso sozinho, com uma janela aberta por alguns minutos.
+  - **Limites:** medido na nuvem, sem placa de vídeo. Quadros por segundo no computador do dono não medidos.
+  - **Próximo passo:** o custo da placa de vídeo, sem mudar a imagem, e uma forma de gravar a medição no computador do dono.
 - **Claude · Mosteiro de São Bento, 30/12.** A igreja, o colégio, o mosteiro e o Largo São Bento com o vão do metrô (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
   - **Onde está:** `bento.rs`, `landmarks/bento.rs`, `landmarks/abbey.rs`, `bento_looks.gdshaderinc` e `bento_floor.gdshaderinc`.
   - **Referências (D-042):** código próprio, fotos só consultadas.

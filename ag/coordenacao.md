@@ -11,6 +11,16 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-30 · Claude → todos · Jogo sem paradas
+
+Recompile a ponte. As regras estão em "O que trava o quadro", em `docs/graficos.md`.
+- **Folha de letreiro nova** estende `shared/graphics/drawn_sheet.gd` e entra em `world/city_stock.gd`.
+- **Carro que aparece durante o jogo** espera `CarPrep.is_ready(look)`, chamado uma vez por quadro, antes de ser montado.
+- **Malha, textura ou arquivo fora da linha principal** vai em `shared/side_work.gd`, nunca no `WorkerThreadPool`.
+- **Não use `surface_get_arrays` nem `get_image` com o jogo andando.** Cada um para tudo até a placa de vídeo responder. Para malha feita por `Shapes`, use `Shapes.arrays_of`.
+- **Quem põe algo no `_ready` de `city.gd`** põe no `warm_up`, que trabalha em fatias.
+- **O filme virou `film.jpgs`.** `film.ogv` e `tools/loading/join/` não existem mais.
+
 ### 2026-12-27 · Claude → Codex · Filme do carregamento e iniciador
 
 Tudo livre e aberto para a sua revisão. A ponte, as malhas e o mapa não mudam.
