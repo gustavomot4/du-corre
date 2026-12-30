@@ -124,6 +124,11 @@ Média boa não garante jogo liso: um quadro de 200 ms no meio de mil rápidos �
 - **A linha principal nunca espera por outra que fale com a placa de vídeo**, ou as duas ficam paradas. Quem precisa esperar chama `RenderingServer.force_sync()` no laço.
 - **Trabalho que fala com a placa de vídeo não vai para o `WorkerThreadPool`.** A física (Jolt) usa as mesmas linhas, e a principal espera por ela: as duas travavam. Vai para `shared/side_work.gd`, que tem linhas próprias.
 - **Entrar na árvore custa.** Corpo com malha de colisão é montado nessa hora. O `DcWorld` põe as peças dos blocos aos poucos (`put` e `bring_in`).
+- **Ninguém percorre a cidade inteira durante o jogo.** O mapa tem 58 mil faixas. O trânsito passava por todas a cada 50 m andados, 10 ms por vez, então as paradas aumentavam com a velocidade. Quem procura por lugar usa a grade (`Grid`, em `dc-world`), que `LaneNet::around` e `Roads` já têm.
+- **O que é grande chega em pedaços, um por quadro:** a música do violeiro (`DcGuitar.piece`), os 46 sons de um carro (`DcCarSound`) e os postes e grades de um bloco (`POSTS_AT_ONCE`).
+- **As versões completas dos shaders ocupam todas as linhas do `WorkerThreadPool` enquanto compilam.** Se a principal pedir algo ali e esperar, para junto. Mapa, música e fotos do filme passaram para o `side_work.gd`.
+- **Ajustar a sombra macia joga fora todos os desenhos prontos**, mesmo com o valor igual ao anterior. `graphics.gd` só chama quando muda.
+- **O ensaio das luzes prepara um olhar por vez**, com o 3D desligado entre eles, e só segue quando a fila de shaders esvazia.
 - **O tocador de vídeo do Godot trabalha na linha principal**, e cada pulo levava 0,25 s.
 
 ### Medir no computador do dono
