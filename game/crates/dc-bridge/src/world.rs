@@ -25,7 +25,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
-use crate::car::{GRIP_META, ROUGHNESS_META};
+use crate::car::{DcCar, GRIP_META, ROUGHNESS_META};
 use crate::street_things::{Posts, Striker, Thing};
 use crate::traffic::CARS_LAYER;
 
@@ -872,6 +872,11 @@ impl DcWorld {
         self.strikers.retain(|s| s.body.is_instance_valid());
         let mut hit: Vec<(Thing, Gd<RigidBody3D>)> = Vec::new();
         for striker in &self.strikers {
+            // Whoever the traffic carries keeps to its lanes, as the rest of it does.
+            let car = striker.body.clone().try_cast::<DcCar>();
+            if car.is_ok_and(|car| car.bind().is_shown()) {
+                continue;
+            }
             let at = striker.body.get_global_position();
             for ((id, _), standing) in &mut self.standing {
                 if standing.things.is_empty() || id.distance(at.x, at.z) > NEAR_BLOCK_M {
