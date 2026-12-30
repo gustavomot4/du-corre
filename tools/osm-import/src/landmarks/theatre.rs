@@ -1891,6 +1891,27 @@ pub(super) fn glyph(c: char) -> (f64, Vec<[P2; 2]>) {
                 &[[0.16, 0.36], [0.64, 0.36]],
             ]),
         ),
+        'B' => (
+            0.56,
+            join(&[
+                &[
+                    [0.0, 0.0],
+                    [0.0, 1.0],
+                    [0.36, 1.0],
+                    [0.5, 0.88],
+                    [0.5, 0.66],
+                    [0.36, 0.54],
+                    [0.0, 0.54],
+                ],
+                &[
+                    [0.36, 0.54],
+                    [0.56, 0.4],
+                    [0.56, 0.14],
+                    [0.38, 0.0],
+                    [0.0, 0.0],
+                ],
+            ]),
+        ),
         'C' => (
             0.72,
             line(&[
@@ -1922,6 +1943,13 @@ pub(super) fn glyph(c: char) -> (f64, Vec<[P2; 2]>) {
             join(&[
                 &[[0.52, 0.0], [0.0, 0.0], [0.0, 1.0], [0.52, 1.0]],
                 &[[0.0, 0.52], [0.42, 0.52]],
+            ]),
+        ),
+        'F' => (
+            0.5,
+            join(&[
+                &[[0.0, 0.0], [0.0, 1.0], [0.5, 1.0]],
+                &[[0.0, 0.52], [0.4, 0.52]],
             ]),
         ),
         'G' => (
@@ -2048,7 +2076,7 @@ mod tests {
 
     #[test]
     fn every_letter_of_the_front_is_drawn() {
-        for c in "THEATROMVNICIPALMVSICADRAMA".chars() {
+        for c in "THEATROMVNICIPALMVSICADRAMAFERROSOROCABANA".chars() {
             let (wide, strokes) = glyph(c);
             assert!(!strokes.is_empty(), "{c}");
             for p in strokes.iter().flatten() {

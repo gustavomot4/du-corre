@@ -254,6 +254,9 @@ vec3 tower_skin(int finish, vec2 m, float stain, float pixel, out float shine, o
 	shine = 0.82;
 	sunk = 0.0;
 	lit = vec3(0.0);
+	if (finish >= FIRST_JULIO) {
+		return julio_skin(finish, m, stain, pixel, shine, sunk, lit);
+	}
 	if (finish >= FIRST_STATION) {
 		return station_skin(finish, m, stain, pixel, shine, sunk, lit);
 	}

@@ -22,6 +22,7 @@ mod hung;
 mod imigrantes;
 mod industrias;
 mod italia;
+mod julio;
 mod luz;
 mod martinelli;
 mod masonry;
@@ -32,6 +33,7 @@ mod neighbours;
 mod niemeyer;
 mod obelisco;
 mod offices;
+mod osorio;
 pub mod park;
 mod pinacoteca;
 mod platina;
@@ -195,6 +197,11 @@ pub enum Landmark {
     Station = 122,
     /// Pinacoteca de São Paulo, in `pinacoteca.rs`.
     Pinacoteca = 123,
+    /// Estação Júlio Prestes and its platforms, in `julio.rs`.
+    JulioPrestes = 124,
+    JulioSheds = 125,
+    /// The red offices of the Sorocabana beside it, in `osorio.rs`.
+    RedOffices = 126,
     /// Along the Radial Leste, from 160 on: Palácio das Indústrias and the Bom Jesus
     /// do Brás.
     Industrias = 160,
@@ -271,6 +278,9 @@ const PLACES: &[(i64, Landmark)] = &[
     (421_215_419, Landmark::ItaliaWing),
     (8_105_832, Landmark::Station),
     (231_110_974, Landmark::Pinacoteca),
+    (51_414_740, Landmark::JulioPrestes),
+    (173_544_445, Landmark::JulioSheds),
+    (191_591_077, Landmark::RedOffices),
     // A relation: its number goes with a minus.
     (-18_874_084, Landmark::Annex),
     (265_727_475, Landmark::School),
@@ -368,6 +378,12 @@ const REPEATED: &[i64] = &[
     // The canopy by its tracks, which is drawn with them, and a wall.
     453_409_260,
     1_466_919_857,
+    // The other half of the Júlio Prestes, and the low rooms behind it.
+    453_409_054,
+    421_359_614,
+    // The round ramp to the cars below the yard, whose wall is low.
+    -6_711_248,
+    6_711_248,
     // The terrace of the café of the Pinacoteca.
     543_893_341,
     // Its low rooms and the lodge.
@@ -447,6 +463,9 @@ impl Landmark {
             Self::Italia => Some(158.0),
             Self::Station => Some(luz::TOP),
             Self::Pinacoteca => Some(pinacoteca::TOP),
+            Self::JulioPrestes => Some(julio::TOP),
+            Self::JulioSheds => Some(14.4),
+            Self::RedOffices => Some(osorio::TOP),
             Self::Industrias => Some(17.6),
             Self::Matriz => Some(17.0),
             Self::Imigrantes => Some(10.6),
@@ -577,6 +596,9 @@ impl Landmark {
                 | Self::SandTower
                 | Self::Station
                 | Self::Pinacoteca
+                | Self::JulioPrestes
+                | Self::JulioSheds
+                | Self::RedOffices
                 | Self::Founders
                 | Self::Bandeiras
                 | Self::Obelisco
@@ -1600,6 +1622,9 @@ pub fn dress(
         Landmark::PinkTower => m.martinelli(body, terrain),
         Landmark::Station => m.luz(body, terrain),
         Landmark::Pinacoteca => m.pinacoteca(body),
+        Landmark::JulioPrestes => m.julio_prestes(body),
+        Landmark::JulioSheds => m.julio_sheds(body),
+        Landmark::RedOffices => m.red_offices(body),
         Landmark::Annex => m.annex(body),
         Landmark::MilkGlass => m.photo_house(foot),
         Landmark::GlassTower | Landmark::PyramidFoot | Landmark::Wave | Landmark::Museum => {}

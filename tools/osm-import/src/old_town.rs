@@ -8,10 +8,10 @@ use crate::buildings::{Body, Kind};
 use crate::college;
 use crate::geo::{P2, Region, add, dist, dot, inside, lerp, mul, project, sub, unit};
 use crate::landmarks::Landmark;
-use crate::luz;
 use crate::poly;
 use crate::se_square;
 use crate::terrain::Terrain;
+use crate::{julio, luz};
 
 /// A garden with a street above it on one side: Praça Ramos de Azevedo. From the
 /// lower end of the wall to the upper one, as seen from the street with the
@@ -183,6 +183,8 @@ pub fn is_open_ground(p: P2) -> bool {
         || inside(p, &[ITALIA_LOT.to_vec()])
         || inside(p, &[PRADO.to_vec()])
         || luz::is_open(p)
+        || julio::holds(p)
+        || inside(p, &[julio::yard()])
 }
 
 pub fn squares() -> Vec<Vec<P2>> {
@@ -195,6 +197,7 @@ pub fn squares() -> Vec<Vec<P2>> {
         PRADO.to_vec(),
     ];
     all.extend(luz::outlines());
+    all.extend(julio::outlines());
     all
 }
 
@@ -437,6 +440,7 @@ pub fn planted() -> Vec<Planted> {
     out.extend(se_square::planted());
     out.extend(college::planted());
     out.extend(luz::planted());
+    out.extend(julio::planted());
     out
 }
 
@@ -449,6 +453,8 @@ pub fn pavement(p: P2) -> Option<u8> {
     const GRANITE: u8 = 8 + 6;
     /// Concrete and the bays of a car park, by `luz_floor.gdshaderinc`.
     const CONCRETE: u8 = 8 + 11;
+    /// Red slabs with bands of grey, by `julio_floor.gdshaderinc`.
+    const BANDS: u8 = 8 + 12;
     /// Portuguese mosaic in dark waves.
     const WAVES: u8 = 8 + 5;
     /// The square of the cathedral, by `se_floor.gdshaderinc`.
@@ -462,6 +468,12 @@ pub fn pavement(p: P2) -> Option<u8> {
     }
     if se_square::holds(p) {
         return Some(SE);
+    }
+    if julio::holds(p) {
+        return Some(BANDS);
+    }
+    if inside(p, &[julio::yard()]) {
+        return Some(CONCRETE);
     }
     if let Some(floor) = luz::floor(p) {
         return Some(match floor {
@@ -501,8 +513,10 @@ mod tests {
         assert!(!taken([1785.0, -1765.0]) && !taken(middle));
         assert!(taken([1806.0, -1741.0]));
         for thing in planted() {
-            let square =
-                se_square::holds(thing.at) || college::holds(thing.at) || luz::holds(thing.at);
+            let square = se_square::holds(thing.at)
+                || college::holds(thing.at)
+                || luz::holds(thing.at)
+                || julio::holds(thing.at);
             assert!(square || !taken(thing.at), "{:?}", thing.at);
         }
     }

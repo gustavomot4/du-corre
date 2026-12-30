@@ -136,7 +136,7 @@ Em 23/12/2026 as duas ruas ganharam vida: ciclistas na ciclovia, fila e mesa nos
 
 Prontos em 23/12/2026, no mesmo mapa da Paulista. Ficam em tamanho real o miolo da Sé e da Liberdade e a faixa do Minhocão ao São Bento. A Luz chegou 400 m mais perto, e o Mercadão, 230 m.
 
-- **Prédios com desenho próprio:** Catedral da Sé, Theatro Municipal, Copan, Edifício Itália, Altino Arantes, Martinelli, Pinacoteca e Estação da Luz, com o relógio.
+- **Prédios com desenho próprio:** Catedral da Sé, Theatro Municipal, Copan, Edifício Itália, Altino Arantes, Martinelli, Pinacoteca, Estação Júlio Prestes, Estação Pinacoteca e Estação da Luz, com o relógio.
 - **Praças de pedra:** Sé, Pátio do Colégio, São Bento, Roosevelt e Liberdade. A da República é jardim, com os lagos.
 - **Liberdade:** o portal vermelho no começo do viaduto, lanternas de papel em poste vermelho em cinco ruas e lojas orientais.
 - **Minhocão** por cima da Amaral Gurgel, com o mundo de baixo na sombra, e as lojas de som e peça da Duque de Caxias.
@@ -276,6 +276,18 @@ Cada prédio é refeito a partir de medidas e de fotos só consultadas (D-137). 
 | Entorno | Prédios antigos da Rua Mauá, praça do metrô com as três cúpulas de vidro, pátio de carros da Pinacoteca, palmeiras, postes de três globos e lampiões | Contornos do OpenStreetMap |
 
 **Simplificado ou estimado:** nenhum trem anda, e a vala acaba num muro em cada ponta, porque as linhas não continuam na cidade. A altura das cúpulas, o lugar das árvores e dos lampiões da praça do metrô e o lado da Rua Mauá não foram conferidos em foto. O salão da estação e as salas da Pinacoteca não têm interior.
+
+**Estação Júlio Prestes e Estação Pinacoteca, prontas em 30/12/2026.** Os prédios estão em [julio.rs](../tools/osm-import/src/landmarks/julio.rs) e [osorio.rs](../tools/osm-import/src/landmarks/osorio.rs), a praça em [julio.rs](../tools/osm-import/src/julio.rs), os materiais em [julio_looks.gdshaderinc](../game/godot/world/julio_looks.gdshaderinc) e o piso em [julio_floor.gdshaderinc](../game/godot/world/julio_floor.gdshaderinc).
+
+| Parte | No jogo | De onde vem |
+|---|---|---|
+| Colunata da praça | Onze vãos entre dois pavilhões de arco grande, colunas caneladas de capitel com folhas, "ESTRADA DE FERRO SOROCABANA" no friso, marquise sobre sete portas, térreo de pedra em faixas com grades em arco | Contorno e altura do OpenStreetMap, vãos das fotos |
+| Torre do relógio | Pé arredondado com sacada, cinco fileiras de janelas, relógio num arco que levanta a cornija nos quatro lados, dois andares de cantos cortados, cúpula, lanterna e a bandeira do estado a 65 m | Lugar do OpenStreetMap; alturas medidas nas fotos contra a do prédio |
+| Frente da Rua Mauá | Pavilhão de arco entre duas varandas curvas de colunas | Contorno do OpenStreetMap, desenho das fotos |
+| Estação Pinacoteca | Tijolo vermelho e pedra clara, 4, 5 e 4 vãos entre duas torres que atravessam o prédio, marquise branca, janelas largas de caixilho branco | Contorno e altura do OpenStreetMap, vãos das fotos |
+| Entorno | Piso de placas avermelhadas com faixas cinza, postes de três globos, pátio dos carros com as ruas de serviço | Ruas do OpenStreetMap, piso e postes das fotos |
+
+**Simplificado ou estimado:** a torre deu 61 m até a lanterna pela conta das fotos, não por medida publicada. O telhado da sala de concertos, os fundos e o galpão das plataformas seguem um desenho comum, porque não há foto deles aqui. Os brasões e as urnas são formas simples no lugar das esculturas. A parede branca que o museu montou na frente da Estação Pinacoteca e as faixas de propaganda ficaram de fora.
 
 ## Prédios históricos da Paulista
 

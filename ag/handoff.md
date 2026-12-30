@@ -4,11 +4,15 @@
 
 ## Estado atual (2026-12-27)
 
+- **Claude · Estação Júlio Prestes e Estação Pinacoteca, 30/12.** Os dois prédios inteiros, os galpões das plataformas, o piso da praça e o pátio dos carros (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
+  - **Onde está:** `julio.rs`, `landmarks/julio.rs`, `landmarks/osorio.rs`, `julio_looks.gdshaderinc` e `julio_floor.gdshaderinc`.
+  - **Referências (D-042):** código próprio, fotos só consultadas. Nada copiado.
+  - **Limites:** quadros por segundo no computador do dono não medidos.
+  - **Próximo passo:** Mercadão e São Bento.
 - **Claude · Estação da Luz e Pinacoteca, 30/12.** A estação inteira com a gare, a vala dos trilhos e dois trens parados, a Pinacoteca, a praça do metrô e os vizinhos da Rua Mauá (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
   - **Onde está:** `luz.rs`, `landmarks/luz.rs`, `landmarks/pinacoteca.rs`, `station_looks.gdshaderinc` e `luz_floor.gdshaderinc`. O desenho antigo da estação saiu de `centre.rs` e de `landmark_looks.gdshaderinc`.
   - **Referências (D-042):** código próprio, fotos só consultadas. Nada copiado.
   - **Limites:** quadros por segundo no computador do dono não medidos. Os trens não andam.
-  - **Próximo passo:** Júlio Prestes, Mercadão e São Bento.
 - **Claude · Martinelli, Altino Arantes e Praça Antônio Prado, 30/12.** Os dois prédios inteiros, os três quiosques, o relógio, o piso e os vizinhos (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
   - **Onde está:** `landmarks/martinelli.rs`, `landmarks/altino.rs`, `landmarks/prado.rs`, `tower_looks.gdshaderinc`, `prado_floor.gdshaderinc` e a praça em `old_town.rs`. O desenho antigo dos dois saiu de `centre.rs`.
   - **Referências (D-042):** código próprio, fotos só consultadas. Nada copiado.
