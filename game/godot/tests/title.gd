@@ -12,6 +12,7 @@ const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const Trip := preload("res://shared/trip.gd")
 const SETTINGS := "user://title_test_settings.cfg"
 const CAREER := "user://title_test_career.toml"
+const BUILD_MS := 60000
 
 var _failures: Array[String] = []
 
@@ -31,6 +32,8 @@ func _run() -> void:
 	change_scene_to_file(Trip.TITLE)
 	await _until("Title")
 	var title := current_scene
+	_expect(title.get("_car") == null, "the curtain should be up before the street is built")
+	await _built(title)
 	var car: RigidBody3D = title.get("_car")
 	var hud: CanvasLayer = title.get("_hud")
 	await _frames(60)
@@ -110,11 +113,20 @@ func _press(action: String) -> void:
 
 
 func _until(scene: String) -> void:
-	for _i in 1200:
+	var late := Time.get_ticks_msec() + BUILD_MS
+	while Time.get_ticks_msec() < late:
 		await physics_frame
 		if current_scene != null and str(current_scene.name) == scene:
 			return
 	_expect(false, "%s did not open" % scene)
+
+
+# The street comes behind the curtain, while other threads work.
+func _built(title: Node) -> void:
+	var late := Time.get_ticks_msec() + BUILD_MS
+	while title.get("_car") == null and Time.get_ticks_msec() < late:
+		await process_frame
+	_expect(title.get("_car") != null, "the street never came")
 
 
 func _frames(count: int) -> void:

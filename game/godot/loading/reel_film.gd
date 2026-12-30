@@ -11,7 +11,7 @@ const SIZE := Vector2i(1280, 720)
 const FPS := 30
 ## Moments of each frame, laid one over the other: what moves leaves its trace.
 const TRACES := 4
-const QUALITY := 0.97
+const QUALITY := 0.93
 ## Frames for the first pictures of a shot, and the longest wait for its shaders.
 const SETTLE := 3
 const LONGEST_WAIT_MS := 120000

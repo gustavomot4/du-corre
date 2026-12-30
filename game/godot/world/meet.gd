@@ -10,7 +10,7 @@ signal reached
 const CAR := preload("res://cars/test_hatch.tscn")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const CarModel := preload("res://cars/car_model.gd")
-const Models := preload("res://cars/models.gd")
+const CarPrep := preload("res://cars/car_prep.gd")
 ## As in rival.gd: a layer the wheels do not feel.
 const CARS_LAYER := 2
 const GROUND_LAYER := 1
@@ -36,6 +36,9 @@ var night := false
 var _spots: Array[Transform3D] = []
 var _cars: Array[RigidBody3D] = []
 var _names: PackedStringArray = []
+# Whose cars are still to come, and the garage of the next one.
+var _awaited: Array = []
+var _garage: RefCounted
 var _out := false
 var _here := false
 var _lent := ""
@@ -52,6 +55,11 @@ var _wet := 0.0
 ## Whether the map has such a place, and the map is open.
 func exists() -> bool:
 	return not _spots.is_empty()
+
+
+## Whether every car that belongs there was built.
+func is_ready() -> bool:
+	return exists() and _awaited.is_empty()
 
 
 ## The middle of it.
@@ -89,8 +97,10 @@ func _process(delta: float) -> void:
 		if bool(_traffic.call("is_open")):
 			_spots.assign(_traffic.call("shown_cars"))
 			set_process(not _spots.is_empty())
-			for rival: Dictionary in _cast():
-				Models.warm(rival["car"])
+			_awaited = _cast().slice(0, _spots.size())
+		return
+	if not _awaited.is_empty():
+		_get_ready()
 		return
 	_look -= delta
 	if _look > 0.0:
@@ -98,8 +108,6 @@ func _process(delta: float) -> void:
 	_look = LOOK_S
 	if night != _out and _is_unseen():
 		_out = night
-		if _out and _cars.is_empty():
-			_bring()
 		_show_cars()
 	_welcome()
 
@@ -128,22 +136,32 @@ func _cast() -> Array:
 	return (ClassDB.instantiate(&"DcCareer") as RefCounted).call("cast")
 
 
-# Each model is read from the disk once, and every car wears a copy of it.
-func _bring() -> void:
-	var cast := _cast()
-	for i in mini(_spots.size(), cast.size()):
-		var rival: Dictionary = cast[i]
-		var car := _strip()
-		var body := car.get_node("Body") as CarModel
-		body.car_id = rival["car"]
-		add_child(car)
-		_dress(body, rival)
-		car.name = (rival["id"] as String).to_pascal_case()
-		car.global_transform = _spots[i]
-		car.reset_physics_interpolation()
-		_cars.append(car)
-		_names.append(rival["id"])
-		_light(car)
+# One car after the other, and each only when nothing of it has to be waited for: all at
+# once they would stop the game.
+func _get_ready() -> void:
+	if _garage == null:
+		_garage = PlayerGarage.of(_awaited[0])
+		return
+	if not CarPrep.is_ready(_garage.call("look")):
+		return
+	_bring(_awaited.pop_front(), _garage)
+	_garage = null
+
+
+func _bring(rival: Dictionary, garage: RefCounted) -> void:
+	var car := _strip()
+	var body := car.get_node("Body") as CarModel
+	body.car_id = rival["car"]
+	car.visible = false
+	add_child(car)
+	_dress(body, garage)
+	car.name = (rival["id"] as String).to_pascal_case()
+	car.global_transform = _spots[_cars.size()]
+	car.collision_layer = 0
+	car.reset_physics_interpolation()
+	_cars.append(car)
+	_names.append(rival["id"])
+	_light(car)
 
 
 # The shapes, the body and the wheels of the car everybody drives, without what
@@ -173,8 +191,8 @@ func _strip() -> RigidBody3D:
 	return car
 
 
-func _dress(body: CarModel, rival: Dictionary) -> void:
-	body.dress(PlayerGarage.of(rival).call("look"))
+func _dress(body: CarModel, garage: RefCounted) -> void:
+	body.dress(garage.call("look"))
 	for mesh: MeshInstance3D in body.get_parent().find_children("*", "MeshInstance3D", true, false):
 		mesh.visibility_range_end = SEEN_M
 

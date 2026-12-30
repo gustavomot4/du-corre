@@ -6,6 +6,7 @@ const CITY := "res://world/paulista.tscn"
 const CIRCUIT := "res://tracks/circuit.tscn"
 const TITLE := "res://menu/title.tscn"
 const GARAGE := "res://garage/garage.tscn"
+const OPENING := "res://loading/scene_opening.gd"
 const PARTY := "res://party/circuit_party.tscn"
 
 ## Scene to return to from the garage.
@@ -65,4 +66,8 @@ static func can_open(scene: String) -> bool:
 
 static func _open(tree: SceneTree, scene: String) -> void:
 	tree.paused = false
+	if scene == CITY:
+		# By its path, because the scenes it brings know this one.
+		(load(OPENING) as GDScript).call("go", tree, scene)
+		return
 	tree.change_scene_to_file.call_deferred(scene)

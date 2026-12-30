@@ -10,6 +10,8 @@ const PASSERS := 4
 const HORNS := 3
 const ALARMS := 2
 
+static var _made := {}
+
 @export var traffic_path: NodePath
 
 var _passers: Array[AudioStreamPlayer3D] = []
@@ -19,20 +21,28 @@ var _alarms: Array[AudioStreamPlayer3D] = []
 @onready var _traffic: Node3D = get_node(traffic_path)
 
 
+## Everything heard here. Made the first time, which takes a while.
+static func sounds() -> Dictionary:
+	if _made.is_empty():
+		_made = {"rush": _rush(), "horn": _horn(), "alarms": range(ALARMS).map(_alarm)}
+	return _made
+
+
 func _ready() -> void:
-	var rush := _rush()
+	var made := sounds()
+	var rush: AudioStream = made["rush"]
 	for i in PASSERS:
 		var player := _player(rush, 5.0, 55.0)
 		player.volume_db = -80.0
 		_passers.append(player)
 		# Out of step, or the loops would beat together.
 		player.play(rush.get_length() * i / PASSERS)
-	var horn := _horn()
+	var horn: AudioStream = made["horn"]
 	for i in HORNS:
 		_horns.append(_player(horn, 9.0, 120.0))
 	_traffic.connect("honked", _honk)
 	for i in ALARMS:
-		var player := _player(_alarm(i), 6.0, 90.0)
+		var player := _player(made["alarms"][i], 6.0, 90.0)
 		player.volume_db = -9.0
 		_alarms.append(player)
 	_traffic.connect("alarmed", _ring)
@@ -97,7 +107,7 @@ func _ring(at: Vector3, style: int, seconds: float) -> void:
 		player.stop()
 
 
-func _sound(samples: PackedFloat32Array, looped: bool) -> AudioStreamWAV:
+static func _sound(samples: PackedFloat32Array, looped: bool) -> AudioStreamWAV:
 	var bytes := PackedByteArray()
 	bytes.resize(samples.size() * 2)
 	for i in samples.size():
@@ -113,7 +123,7 @@ func _sound(samples: PackedFloat32Array, looped: bool) -> AudioStreamWAV:
 
 
 # Two reeds a third apart, short-long.
-func _horn() -> AudioStreamWAV:
+static func _horn() -> AudioStreamWAV:
 	var samples := PackedFloat32Array()
 	samples.resize(int(RATE * 0.85))
 	for i in samples.size():
@@ -129,7 +139,7 @@ func _horn() -> AudioStreamWAV:
 
 
 # The siren of a cheap car alarm: a whistle that climbs or that seesaws.
-func _alarm(kind: int) -> AudioStreamWAV:
+static func _alarm(kind: int) -> AudioStreamWAV:
 	var lap := 0.42 if kind == 0 else 0.68
 	var samples := PackedFloat32Array()
 	samples.resize(int(RATE * lap * 2.0))
@@ -147,7 +157,7 @@ func _alarm(kind: int) -> AudioStreamWAV:
 
 
 # Tyres and air: noise with the highs taken out, over a low hum.
-func _rush() -> AudioStreamWAV:
+static func _rush() -> AudioStreamWAV:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	var count := RATE * 2

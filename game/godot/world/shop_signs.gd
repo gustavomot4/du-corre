@@ -1,9 +1,7 @@
 # Draws the shop signs and the wall tags of the city into one texture, once:
 # red = letters, green = trim. The names come from game/data/shops.toml, and so do
 # the colours, which facade.gdshader reads from DcShops.table().
-extends SubViewport
-
-signal drawn(texture: Texture2D)
+extends "res://shared/graphics/drawn_sheet.gd"
 
 const Vao := preload("res://shared/ui/vao.gd")
 ## Cells of 8:1, as in building_style.gdshaderinc; the last TAG_ROWS rows hold
@@ -14,39 +12,23 @@ const TAG_ROWS := 4
 const CELL := Vector2(640, 80)
 
 var _names := PackedStringArray()
-var _canvas := Node2D.new()
 
 
 func _init() -> void:
-	size = Vector2i(int(CELL.x) * COLUMNS, int(CELL.y) * ROWS)
-	transparent_bg = false
-	disable_3d = true
-	render_target_update_mode = SubViewport.UPDATE_ONCE
-
-
-func _ready() -> void:
+	var whole := Vector2i(int(CELL.x) * COLUMNS, int(CELL.y) * ROWS)
+	_set_up(whole, Image.FORMAT_RG8, int(CELL.y) * TAG_ROWS)
 	_names = DcShops.names()
-	_canvas.draw.connect(_draw_all)
-	add_child(_canvas)
-	if DisplayServer.get_name() == "headless":
-		return
-	await RenderingServer.frame_post_draw
-	var image := get_texture().get_image()
-	if image != null:
-		image.convert(Image.FORMAT_RG8)
-		image.generate_mipmaps()
-		drawn.emit(ImageTexture.create_from_image(image))
-	queue_free()
 
 
-func _draw_all() -> void:
-	_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
-	for i in _names.size():
+func _paint(from: int, to: int) -> void:
+	var first := from / int(CELL.y) * COLUMNS
+	for i in range(first, mini(to / int(CELL.y) * COLUMNS, _names.size())):
 		_draw_sign(i, Rect2(Vector2(i % COLUMNS, i / COLUMNS) * CELL, CELL))
 	var side := CELL.y * TAG_ROWS
 	var top := CELL.y * (ROWS - TAG_ROWS)
-	for i in int(size.x / side):
-		_draw_tag(i, Rect2(Vector2(i * side, top), Vector2(side, side)))
+	if from >= top:
+		for i in int(_whole.x / side):
+			_draw_tag(i, Rect2(Vector2(i * side, top), Vector2(side, side)))
 
 
 # Four letterings are enough variety: the game's own, a plain bold one, a

@@ -2,9 +2,7 @@
 # destination and the last for the taxi. Line numbers are invented, in the shape
 # of the real ones but starting with a zero; the places are neighbourhoods and
 # avenues around the map.
-extends SubViewport
-
-signal drawn(texture: Texture2D)
+extends "res://shared/graphics/drawn_sheet.gd"
 
 const ROW := Vector2(512, 64)
 const ROWS := [
@@ -18,32 +16,12 @@ const ROWS := [
 	"TÁXI",
 ]
 
-var _canvas := Node2D.new()
-
 
 func _init() -> void:
-	size = Vector2i(int(ROW.x), int(ROW.y) * ROWS.size())
-	transparent_bg = false
-	disable_3d = true
-	render_target_update_mode = SubViewport.UPDATE_ONCE
+	_set_up(Vector2i(int(ROW.x), int(ROW.y) * ROWS.size()), Image.FORMAT_R8)
 
 
-func _ready() -> void:
-	_canvas.draw.connect(_draw_all)
-	add_child(_canvas)
-	if DisplayServer.get_name() == "headless":
-		return
-	await RenderingServer.frame_post_draw
-	var image := get_texture().get_image()
-	if image != null:
-		image.convert(Image.FORMAT_R8)
-		image.generate_mipmaps()
-		drawn.emit(ImageTexture.create_from_image(image))
-	queue_free()
-
-
-func _draw_all() -> void:
-	_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
+func _paint(_from: int, _to: int) -> void:
 	var font := FontVariation.new()
 	font.base_font = ThemeDB.fallback_font
 	font.variation_embolden = 0.9

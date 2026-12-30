@@ -10,7 +10,6 @@ signal booked(sentence: Dictionary)
 
 const Vao := preload("res://shared/ui/vao.gd")
 const Texts := preload("res://police/police_texts.gd")
-const Models := preload("res://cars/models.gd")
 const PatrolUnit := preload("res://police/patrol_unit.gd")
 const PoliceHint := preload("res://police/police_hint.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
@@ -62,6 +61,7 @@ var _refresh := 0.0
 var _spotted_left := 0.0
 var _closed_left := 0.0
 var _rehearsal := 0
+var _world: Node3D
 var _dark := false
 var _wet := 0.0
 var _hint := PoliceHint.new()
@@ -79,8 +79,6 @@ func _ready() -> void:
 	for piece: Node in [_hint, _band, _card, _cues]:
 		add_child(piece)
 	_card.car = _car
-	for shape: Dictionary in [PatrolUnit.COMMON, PatrolUnit.TACTICAL]:
-		Models.warm(shape["car"])
 	_police.connect("news", _on_news)
 	_police.connect("joined", _on_joined)
 	_police.connect("stood_down", _on_stood_down)
@@ -95,18 +93,31 @@ func _exit_tree() -> void:
 		_settings.disconnect("changed", _on_setting_changed)
 
 
-## Once the map and the traffic are there.
+## Once the map and the traffic are there. The cars come after this, one per frame.
 func open(world: Node3D, traffic: Node3D) -> void:
-	for i in UNITS + STRONG_UNITS:
-		var unit := PatrolUnit.new()
-		unit.name = "Unit%d" % (i + 1)
-		add_child(unit)
-		var strong := i >= UNITS
-		unit.build(world, strong)
-		_units[unit.car] = unit
-		_police.call("enlist", unit.car, strong)
+	_world = world
 	_police.call("watch", world, traffic, _car)
-	_rehearsal = REHEARSAL
+
+
+## Whether the whole force is there.
+func is_ready() -> bool:
+	return _units.size() == UNITS + STRONG_UNITS
+
+
+# Behind the curtain, each kind of car only when nothing of it has to be waited for.
+func _enlist() -> void:
+	var strong := _units.size() >= UNITS
+	if not PatrolUnit.is_ready(strong):
+		return
+	var unit := PatrolUnit.new()
+	unit.name = "Unit%d" % (_units.size() + 1)
+	add_child(unit)
+	unit.build(_world, strong)
+	unit.set_look(_dark, _wet)
+	_units[unit.car] = unit
+	_police.call("enlist", unit.car, strong)
+	if is_ready():
+		_rehearsal = REHEARSAL
 
 
 func set_look(dark: bool, wet: float, grip: float) -> void:
@@ -324,6 +335,8 @@ func _money(cents: int) -> String:
 
 
 func _process(delta: float) -> void:
+	if _world != null and not is_ready():
+		_enlist()
 	if _rehearsal > 0:
 		_rehearse()
 	_spill_light()

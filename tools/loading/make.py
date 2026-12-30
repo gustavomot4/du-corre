@@ -2,7 +2,7 @@
 
     python tools/loading/make.py
 
-Leaves `film.ogv` and `film.wav` in `generated/loading`, outside Git. It needs what the
+Leaves `film.jpgs` and `film.wav` in `generated/loading`, outside Git. It needs what the
 game itself needs to open (the bridge, the meshes of the cars and the font), NumPy and a
 graphics card: a window shows the film while it is drawn. Without the two files the game
 covers a loading with a still screen.
@@ -11,6 +11,7 @@ covers a loading with a still screen.
 import argparse
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -19,8 +20,7 @@ from pathlib import Path
 import dsp
 import mix
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 GAME = ROOT / "game"
 FPS = 30
 # Moments drawn for each frame: TRACES, in reel_film.gd.
@@ -50,6 +50,19 @@ def run(*order, says=None, **where):
         raise SystemExit(done.stdout[-3000:] + "\nthis step failed")
 
 
+def pack(pictures, out):
+    """Every picture in one file, behind where each one ends, as film_frames.gd reads it.
+
+    A video would be ten times smaller, but the engine unfolds it on the main thread and
+    the game stops at every jump."""
+    sizes = [picture.stat().st_size for picture in pictures]
+    ends = [sum(sizes[:i + 1]) for i in range(len(sizes))]
+    with out.open("wb") as film:
+        film.write(b"DCF1" + struct.pack(f"<I{len(ends)}q", len(ends), *ends))
+        for picture in pictures:
+            film.write(picture.read_bytes())
+
+
 def make(godot, project, out, room):
     reel = ["--path", project, "--script"]
     cues, sounds, frames = room / "cues.csv", room / "engines", room / "frames"
@@ -62,12 +75,9 @@ def make(godot, project, out, room):
         "--resolution", "640x360", "--", f"frames={frames}", says="OK: ")
     if len(list(frames.glob("*.jpg"))) != FRAMES:
         raise SystemExit("the film has frames missing")
-    # The engine writes in the project it opens, so it opens a copy.
-    joiner = shutil.copytree(HERE / "join", room / "join")
-    run(godot, "--path", joiner, "--script", "res://join.gd", "--write-movie",
-        room / "film.ogv", "--fixed-fps", FPS, "--", frames, says="OK: ")
+    pack(sorted(frames.glob("*.jpg")), room / "film.jpgs")
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("film.ogv", "film.wav"):
+    for name in ("film.jpgs", "film.wav"):
         if not (room / name).stat().st_size:
             raise SystemExit(f"{name} came out empty")
         shutil.move(room / name, out / name)

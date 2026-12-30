@@ -16,10 +16,23 @@ const SKIP := "ui_accept"
 const SAY_S := 4.0
 const WAITING := "PREPARANDO OS GRÁFICOS. SÓ NA PRIMEIRA VEZ"
 
-var title := ""
+var title := "":
+	set(value):
+		title = value
+		if film != null:
+			film.marks.title = title
+		_panel.queue_redraw()
 ## How long it stays at least, s.
 var least_s := LEAST_S
-var credits := PackedStringArray()
+var credits := PackedStringArray():
+	set(value):
+		credits = value
+		if film != null:
+			film.marks.credits = credits
+		_panel.queue_redraw()
+## What it covers is still being built, by scene_opening.gd: until then it does not count
+## the time.
+var waiting := false
 ## It stays up while this one is in the tree.
 var rehearsal: Node
 ## What plays over it, when something does. Whoever skips it finds the plain curtain.
@@ -48,6 +61,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if waiting:
+		return
 	_age_s += delta
 	var rehearsed := not is_instance_valid(rehearsal)
 	_ready_to_draw = _ready_to_draw or (rehearsed and _shaders.is_empty())

@@ -129,13 +129,14 @@ func setup(id: String, streets: Array, blocks: Array, raise: float) -> void:
 	_roads = MeshInstance2D.new()
 	_line_look = null
 	if style in ["cup", "blade"] and blocks.is_empty():
-		var lines := StreetLines.new()
-		lines.add_streets(streets)
-		_roads.mesh = lines.build()
 		_line_look = _look_of_lines()
 		_roads.material = _line_look
 		_sheet_task = WorkerThreadPool.add_task(
-			func() -> void: _sheet = StreetMesh.build(streets, blocks)
+			func() -> void:
+				var lines := StreetLines.new()
+				lines.add_streets(streets)
+				_roads.set_deferred("mesh", lines.build())
+				_sheet = StreetMesh.build(streets, blocks)
 		)
 	else:
 		_roads.mesh = StreetMesh.build(streets, blocks)

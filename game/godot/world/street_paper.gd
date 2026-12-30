@@ -2,9 +2,7 @@
 # stickers, the words of the newsstands and the lines of the bus stops. The
 # places of the pieces are those of street_paper.gdshaderinc. All of it is made
 # up: no real person, party, brand or phone number.
-extends SubViewport
-
-signal drawn(texture: Texture2D)
+extends "res://shared/graphics/drawn_sheet.gd"
 
 const TrafficSigns := preload("res://world/traffic_signs.gd")
 
@@ -86,35 +84,17 @@ const ON_COVERS := [
 const COVER_COLORS := [RED, BLUE, YELLOW, GREEN, PINK, ORANGE, PURPLE, WHITE, INK]
 const COVERS := 28
 
-var _canvas := Node2D.new()
 var _bold := FontVariation.new()
 
 
 func _init() -> void:
-	size = SHEET
 	# What no piece covers stays clear: the shaders cut there.
-	transparent_bg = true
-	disable_3d = true
-	render_target_update_mode = SubViewport.UPDATE_ONCE
+	_set_up(SHEET, Image.FORMAT_RGBA8, 0, Color.TRANSPARENT)
 	_bold.base_font = ThemeDB.fallback_font
 	_bold.variation_embolden = 1.0
 
 
-func _ready() -> void:
-	_canvas.draw.connect(_draw_all)
-	add_child(_canvas)
-	if DisplayServer.get_name() == "headless":
-		return
-	await RenderingServer.frame_post_draw
-	var image := get_texture().get_image()
-	if image != null:
-		image.convert(Image.FORMAT_RGBA8)
-		image.generate_mipmaps()
-		drawn.emit(ImageTexture.create_from_image(image))
-	queue_free()
-
-
-func _draw_all() -> void:
+func _paint(_from: int, _to: int) -> void:
 	for i in POSTERS.size():
 		_draw_poster(POSTERS[i], Rect2(Vector2(i % 4, i / 4) * POSTER, POSTER))
 	for i in COVERS + PAGES.size():

@@ -14,6 +14,8 @@ const AHEAD_M := 6.0
 
 ## Whoever has lights of these kinds goes dark meanwhile.
 var others: Array[Node3D] = []
+## Answers whether something is still missing from the streets: nothing is lit before.
+var is_early := Callable()
 
 var _lit: Array[Light3D] = []
 var _shown: Array[Node3D] = []
@@ -35,7 +37,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
-	if camera == null:
+	if camera == null or (is_early.is_valid() and bool(is_early.call())):
 		return
 	global_transform = camera.global_transform
 	var step := (_frame - SETTLE) / float(EACH)

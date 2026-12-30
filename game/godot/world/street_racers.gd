@@ -6,6 +6,7 @@ extends Node3D
 const CAR := preload("res://cars/test_hatch.tscn")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const Models := preload("res://cars/models.gd")
+const CarPrep := preload("res://cars/car_prep.gd")
 const Buses := preload("res://shared/sound/buses.gd")
 const CarModel := preload("res://cars/car_model.gd")
 ## How many of them may be out at once: the night is theirs.
@@ -17,8 +18,6 @@ const GROUND_LAYER := 1
 ## one with fewer triangles.
 const DRESS_M := 170.0
 const LOOK_S := 0.25
-## The files a dressed car is made of (cars/models.gd).
-const FILES: PackedStringArray = ["road", "kit"]
 ## The engine is at full volume up to here, m, and silent from the other on.
 const NEAR_M := 6.0
 const SILENT_M := 80.0
@@ -53,8 +52,7 @@ var _known := false
 var _cars: Dictionary[int, RigidBody3D] = {}
 var _sounds: Dictionary[int, Node] = {}
 var _tired: Dictionary[int, float] = {}
-# Whose files are on the way, and a car that still has to be dressed.
-var _warmed := {}
+# A car that still has to be dressed.
 var _bare: RigidBody3D
 var _bare_who := -1
 # Those who race now, and those on the way back to the traffic.
@@ -185,24 +183,19 @@ func _get_known() -> void:
 	_tell_how_many()
 
 
-# The file of the car is read in the background, on the way here.
+# The car is got ready in the background, on the way here.
 func _bring(racer: Dictionary) -> void:
 	var who: int = racer["who"]
 	if _cars.has(who):
 		return
-	var one: Dictionary = _cast[who]
-	if not _warmed.has(who):
-		_warmed[who] = true
-		for part in FILES:
-			Models.warm(one["car"], part)
+	var is_ready := CarPrep.is_ready(_garages[who].call("look"))
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
 	if (racer["at"] as Transform3D).origin.distance_to(camera.global_position) > DRESS_M:
 		return
-	for part in FILES:
-		if not Models.is_read(one["car"], part):
-			return
+	if not is_ready:
+		return
 	if _bare == null:
 		_bare = _build(who)
 		_bare_who = who

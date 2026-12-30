@@ -5,25 +5,18 @@ extends Node3D
 
 const CityMaterials := preload("res://world/city_materials.gd")
 const PropMeshes := preload("res://world/prop_meshes.gd")
-const BrandSigns := preload("res://world/brand_signs.gd")
-const RoadBoards := preload("res://world/road_boards.gd")
-const ShopSigns := preload("res://world/shop_signs.gd")
 const OpeningCurtain := preload("res://world/opening_curtain.gd")
 const LoadingFilm := preload("res://loading/loading_film.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
 const LightRehearsal := preload("res://world/light_rehearsal.gd")
 const RoadPlane := preload("res://world/road_plane.gd")
-const TrafficCars := preload("res://world/traffic_cars.gd")
-const PeopleMesh := preload("res://world/people_mesh.gd")
-const BicycleMesh := preload("res://world/bicycle_mesh.gd")
-const DogMesh := preload("res://world/dog_mesh.gd")
-const TrafficSigns := preload("res://world/traffic_signs.gd")
-const SignFaces := preload("res://world/sign_faces.gd")
-const StreetNames := preload("res://world/street_names.gd")
-const StreetPaper := preload("res://world/street_paper.gd")
+const CityStock := preload("res://world/city_stock.gd")
 const Daylight := preload("res://world/daylight.gd")
 const CarMirror := preload("res://cars/finish/car_mirror.gd")
 const Trip := preload("res://shared/trip.gd")
+const CarPrep := preload("res://cars/car_prep.gd")
+const Models := preload("res://cars/models.gd")
+const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
 const CareerTexts := preload("res://career/career_texts.gd")
 const Soundtrack := preload("res://shared/sound/soundtrack.gd")
@@ -47,6 +40,9 @@ const DRIFT_S := 26.0
 ## The lamps of the street come on at this darkness, and are full at the other.
 const LAMPS_ON := Vector2(0.3, 0.85)
 const LIFT_M := 0.15
+## Main thread time for new blocks per frame, on the road and behind the curtain, ms.
+const BUDGET_MS := 1.5
+const HIDDEN_BUDGET_MS := 6.0
 ## How long a cable hangs in front of the camera, behind the curtain.
 const REHEARSAL_S := 0.6
 ## Below the last ground its wheels touched by this much, the car fell off the map.
@@ -66,14 +62,13 @@ var night: bool:
 var curtain_title := ""
 var materials := CityMaterials.new()
 var props: RefCounted
-var traffic_cars := TrafficCars.new()
-var people := PeopleMesh.new()
-var bicycles := BicycleMesh.new()
-var dogs := DogMesh.new()
+## The curtain that went up before this was built, if there is one (scene_opening.gd).
+var curtain: OpeningCurtain
 
 var _start := Transform3D.IDENTITY
 var _floor := 0.0
-var _curtain: OpeningCurtain
+var _stock: CityStock
+var _car_asked := false
 var _road := RoadPlane.new()
 # What is in the sky now, `{hour, clouds, wet, rain, grip}`, and where it came
 # from while it drifts.
@@ -112,26 +107,24 @@ func _ready() -> void:
 	_mirror.set("road", _road)
 	_mirror.set("materials", materials)
 	_mirror.set("air", _environment)
-	_read_arguments()
+	if _stock == null:
+		_read_arguments()
 	cover(curtain_title if not curtain_title.is_empty() else start_name, true)
-	props = PropMeshes.new()
+	if _stock == null:
+		_furnish()
 	for key in STREET_MATERIALS:
 		materials.adopt(props.get(key))
 	for material: ShaderMaterial in ($Trains.get("materials") as Dictionary).values():
 		materials.adopt(material)
-	_draw_once(ShopSigns.new(), &"sign_map")
-	_draw_once(BrandSigns.new(), &"brand_map")
-	_draw_once(RoadBoards.new(), &"board_map")
-	_draw_once(StreetPaper.new(), &"paper_map")
-	_draw_once(SignFaces.new(), &"faces")
-	_draw_once(StreetNames.new(world.call("sign_texts")), &"names")
 	materials.put(&"shop_table", ImageTexture.create_from_image(DcShops.table()))
+	# The world got a copy before the props came to the list.
 	world.set("materials", materials.all)
-	world.set("prop_meshes", props.call("all"))
-	world.set("prop_variants", PropMeshes.VARIANTS)
 	_lights.set("materials", materials)
 	_beams.set("materials", materials)
-	_open_traffic()
+	_stock.draw_sheets(get_tree(), world.call("sign_texts"))
+	for uniform in _stock.sheets:
+		_hang_sheet(uniform, _stock.sheets[uniform])
+	_stock.sheet_drawn.connect(_hang_sheet)
 	_graphics.connect("applied", _on_new_graphics)
 	GameSettings.shared().connect("changed", _on_setting)
 	_on_graphics(_graphics.get("look"))
@@ -150,10 +143,58 @@ func _ready() -> void:
 	_rehearse_wires.call_deferred()
 
 
-## Lettering is drawn a single time, by a node of its own, into one texture.
-func _draw_once(sheet: Node, uniform: StringName) -> void:
-	sheet.connect("drawn", func(map: Texture2D) -> void: materials.put(uniform, map))
-	add_child(sheet)
+## Does ahead what `_ready` would do in one go: call it once per frame, before the city
+## enters the tree, until it answers true. Each call takes about `budget_ms`.
+func warm_up(budget_ms: float) -> bool:
+	var ground := get_node("World")
+	if _stock == null:
+		CityStock.begin()
+		ground.call("begin")
+		var driven := _warm_car()
+		if not (CityStock.is_ready() and bool(ground.call("is_read")) and driven):
+			return false
+		if not bool(ground.call("is_open")):
+			return true
+		_read_arguments()
+		_furnish()
+		_stock.draw_sheets(Engine.get_main_loop(), ground.call("sign_texts"))
+		return false
+	var at: Variant = Trip.car_spot if Trip.from_scene == scene_file_path else null
+	var from: Transform3D = _spawn(start_name) if at == null else at
+	return bool(ground.call("load_some", from.origin, budget_ms)) and _stock.has_sheets()
+
+
+# The car the player gets in, while the others still have time.
+func _warm_car() -> bool:
+	var garage: RefCounted = PlayerGarage.shared().get("garage")
+	var look: Dictionary = garage.call("look") if garage != null else {}
+	var id: String = look.get("car", Models.STOCK)
+	if not _car_asked:
+		_car_asked = true
+		Models.warm(id, "cabin")
+	return CarPrep.is_ready(look) and Models.is_read(id, "cabin")
+
+
+# Everything that stands or moves in the streets. The nodes may still be outside the tree.
+func _furnish() -> void:
+	_stock = CityStock.take()
+	props = _stock.props
+	var ground := get_node("World")
+	ground.set("materials", materials.all)
+	ground.set("prop_meshes", _stock.things)
+	ground.set("prop_variants", PropMeshes.VARIANTS)
+	var streets := get_node("Traffic")
+	for meshes: Dictionary in [_stock.traffic_meshes, _stock.crowd_meshes]:
+		for key: String in meshes:
+			streets.set(key, meshes[key])
+	streets.call("open", ground.get("folder"))
+
+
+func _hang_sheet(uniform: StringName, map: Texture2D) -> void:
+	if uniform == &"signs":
+		_stock.traffic_cars.set_signs(map)
+	else:
+		materials.put(uniform, map)
 
 
 # The traffic and the people are drawn by the bridge, kind by kind.
@@ -215,17 +256,23 @@ func restart() -> void:
 ## leaves the tree by itself. With `film`, for whoever is on the way to somewhere, the
 ## tuned cars play over it, if their film was made.
 func cover(title: String, film := false) -> Node:
-	var curtain := OpeningCurtain.new()
+	var early := is_instance_valid(curtain) and curtain.waiting
+	if not early:
+		curtain = OpeningCurtain.new()
+		if film and LoadingFilm.is_here():
+			curtain.film = LoadingFilm.new()
 	curtain.title = title
-	if film and LoadingFilm.is_here():
-		curtain.film = LoadingFilm.new()
 	curtain.credits = world.call("attribution")
 	var rehearsal := LightRehearsal.new()
 	rehearsal.others = [_lights, _beams]
+	rehearsal.is_early = func() -> bool:
+		return bool(world.call("busy")) or not bool(_patrol.call("is_ready"))
+	world.set("budget_ms", HIDDEN_BUDGET_MS)
 	add_child(rehearsal)
 	curtain.rehearsal = rehearsal
-	add_child(curtain)
-	_curtain = curtain
+	curtain.waiting = false
+	if not early:
+		add_child(curtain)
 	_mirror.set("rehearsing", true)
 	curtain.tree_exited.connect(_on_uncovered)
 	return curtain
@@ -261,11 +308,12 @@ func _rehearse_wires() -> void:
 func _on_uncovered() -> void:
 	if is_inside_tree() and not is_covered():
 		_mirror.set("rehearsing", false)
+		world.set("budget_ms", BUDGET_MS)
 
 
 ## Whether a curtain is still up.
 func is_covered() -> bool:
-	return is_instance_valid(_curtain) and _curtain.is_inside_tree()
+	return is_instance_valid(curtain) and curtain.is_inside_tree()
 
 
 ## Hour of the day and weather, at once.
@@ -302,21 +350,6 @@ func _upright(at: Transform3D) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, atan2(back.x, back.z)), at.origin)
 
 
-func _open_traffic() -> void:
-	traffic.set("meshes", traffic_cars.all(traffic.call("kinds")))
-	traffic.set("near_meshes", traffic_cars.all(traffic.call("kinds"), true))
-	traffic.set("far_meshes", traffic_cars.all(traffic.call("kinds"), false, true))
-	traffic.set("ground_mesh", traffic_cars.ground())
-	traffic.set("person_mesh", people.build(true))
-	traffic.set("person_far_mesh", people.build(false))
-	traffic.set("bicycle_mesh", bicycles.build())
-	traffic.set("dog_mesh", dogs.build())
-	var signs := TrafficSigns.new()
-	signs.drawn.connect(traffic_cars.set_signs)
-	add_child(signs)
-	traffic.call("open", world.get("folder"))
-
-
 func _process(delta: float) -> void:
 	_road.follow(car, delta)
 	if _drift < 1.0:
@@ -326,7 +359,7 @@ func _process(delta: float) -> void:
 		var lens: ShaderMaterial = props.get("lens")
 		lens.set_shader_parameter("clock_s", traffic.call("clock"))
 		lens.set_shader_parameter("late", traffic.call("is_late"))
-		traffic_cars.pass_player(car.global_transform)
+		_stock.traffic_cars.pass_player(car.global_transform)
 
 
 func _read_arguments() -> void:
@@ -347,7 +380,7 @@ func _read_arguments() -> void:
 
 
 func _spawn(wanted: String) -> Transform3D:
-	var spots: Array = world.call("spawns")
+	var spots: Array = get_node("World").call("spawns")
 	var chosen: Dictionary = spots[0]
 	for spot: Dictionary in spots:
 		if spot["name"] == wanted:
@@ -439,9 +472,9 @@ func _show_sky(sky: Dictionary) -> void:
 	_patrol.call("set_look", dark > LAMPS_ON.x, wet, sky["grip"])
 	traffic.set("lights_on", dark > LAMPS_ON.x)
 	traffic.set("hour", fposmod(sky["hour"], 24.0))
-	traffic_cars.set_look(dark, wet)
-	people.set_look(dark, wet)
-	bicycles.set_look(dark)
+	_stock.traffic_cars.set_look(dark, wet)
+	_stock.people.set_look(dark, wet)
+	_stock.bicycles.set_look(dark)
 	_meet.call("set_look", dark > LAMPS_ON.x, wet)
 	var late := Daylight.is_night(sky["hour"])
 	_meet.set("night", late)

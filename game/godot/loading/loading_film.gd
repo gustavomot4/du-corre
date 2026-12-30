@@ -6,16 +6,15 @@ extends Control
 
 const Marks := preload("res://loading/loading_marks.gd")
 const Reel := preload("res://loading/reel.gd")
+const Frames := preload("res://loading/film_frames.gd")
 const Buses := preload("res://shared/sound/buses.gd")
 
 const FOLDER := "res://../../generated/loading/"
-const FILM := "film.ogv"
+const FILM := "film.jpgs"
 const SONG := "film.wav"
 const HINT := ["ENTER", "A", "PULAR"]
 ## Next to the songs of the owner, which are quieter.
 const GAIN := 0.8
-## The picture is brought back when it is this far from the song, s.
-const DRIFT_S := 0.12
 ## It is only cut on a half beat, and is gone this much later, s.
 const CUT := 0.5
 const GONE_S := 0.3
@@ -34,7 +33,7 @@ var marks := Marks.new()
 ## Where the film is, in beats of the song.
 var beat := 0.0
 
-var _picture := VideoStreamPlayer.new()
+var _picture := Frames.new()
 var _song := AudioStreamPlayer.new()
 var _hit := AudioStreamPlayer.new()
 var _light := ColorRect.new()
@@ -47,7 +46,7 @@ var _left := false
 static func is_here() -> bool:
 	return (
 		DisplayServer.get_name() != "headless"
-		and FileAccess.file_exists(_path(FILM))
+		and Frames.is_film(_path(FILM))
 		and FileAccess.file_exists(_path(SONG))
 	)
 
@@ -81,9 +80,6 @@ func _ready() -> void:
 	frame.stretch_mode = AspectRatioContainer.STRETCH_COVER
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(frame)
-	_picture.expand = true
-	_picture.volume = 0.0
-	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(_picture)
 	add_child(marks)
 	add_child(_light)
@@ -96,9 +92,7 @@ func _ready() -> void:
 
 
 func _read() -> void:
-	var film := VideoStreamTheora.new()
-	film.file = _path(FILM)
-	_picture.stream = film
+	_picture.open(_path(FILM))
 	var song := AudioStreamWAV.load_from_file(_path(SONG))
 	if song == null:
 		return
@@ -113,9 +107,6 @@ func _read() -> void:
 # Only once the scene around it is built: until then nobody would see the picture.
 func _start() -> void:
 	_started = true
-	if _picture.stream != null:
-		_picture.play()
-		_picture.stream_position = beat * Reel.BEAT_S
 	if _song.stream != null:
 		_song.play(beat * Reel.BEAT_S)
 
@@ -148,7 +139,7 @@ func _process(delta: float) -> void:
 		_close()
 		return
 	var now := fposmod(beat, Reel.LENGTH)
-	_follow_picture(now)
+	_picture.show_at(now * Reel.BEAT_S)
 	var star := Reel.star_at(now)
 	marks.star = star["name"]
 	marks.star_from = star["from"]
@@ -170,16 +161,6 @@ func _follow_song() -> void:
 	var ahead := fposmod(now - fposmod(beat, turn) + turn * 0.5, turn) - turn * 0.5
 	# Only forward, or a cut would be seen twice.
 	beat = maxf(beat + ahead, beat - 0.02)
-
-
-func _follow_picture(now: float) -> void:
-	if _picture.stream == null:
-		return
-	if not _picture.is_playing():
-		_picture.play()
-	var want := now * Reel.BEAT_S
-	if absf(_picture.stream_position - want) > DRIFT_S:
-		_picture.stream_position = want
 
 
 func _close() -> void:

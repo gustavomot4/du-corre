@@ -43,9 +43,11 @@ var _dark := StandardMaterial3D.new()
 var _red := StandardMaterial3D.new()
 
 
-func _init() -> void:
+## Without `with_leaves` it never waits, and somebody has to call `hang_leaves` later.
+func _init(with_leaves := true) -> void:
 	leaves.shader = preload("res://world/leaves.gdshader")
-	leaves.set_shader_parameter("sheets", Foliage.sheets())
+	if with_leaves:
+		hang_leaves()
 	glass.shader = preload("res://world/lamp_glass.gdshader")
 	paper.shader = glass.shader
 	paper.set_shader_parameter("sodium_color", Color(1.0, 0.80, 0.52))
@@ -68,6 +70,11 @@ func _init() -> void:
 	_dark.roughness = 0.6
 	_red.albedo_color = Color(0.50, 0.035, 0.022)
 	_red.roughness = 0.42
+
+
+## Gives the trees the pictures of their leaves.
+func hang_leaves() -> void:
+	leaves.set_shader_parameter("sheets", Foliage.sheets())
 
 
 ## `VARIANTS` meshes for each kind, in the order DcWorld wants them.

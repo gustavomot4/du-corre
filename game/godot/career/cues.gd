@@ -15,17 +15,26 @@ const NOTES := {
 	"lost": [[392.0, 0.14], [330.0, 0.14], [262.0, 0.3]],
 }
 
-var _streams := {}
+static var _made := {}
+
+
+## All of them, by name. Made the first time, which takes a while.
+static func sounds() -> Dictionary:
+	if _made.is_empty():
+		var fresh := {}
+		for cue: String in NOTES:
+			fresh[cue] = _make(NOTES[cue])
+		_made = fresh
+	return _made
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for cue: String in NOTES:
-		_streams[cue] = _make(NOTES[cue])
+	sounds()
 
 
 func cue(what: String) -> void:
-	stream = _streams[what]
+	stream = sounds()[what]
 	play()
 
 

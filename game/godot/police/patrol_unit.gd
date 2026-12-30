@@ -3,6 +3,7 @@
 extends Node3D
 
 const CAR := preload("res://cars/test_hatch.tscn")
+const CarPrep := preload("res://cars/car_prep.gd")
 const Siren := preload("res://police/siren.gd")
 const Stencil := preload("res://police/stencil.gd")
 const PAINT := preload("res://police/patrol_paint.gdshader")
@@ -71,6 +72,12 @@ var _beam: SpotLight3D
 var _hurry := false
 var _clock := 0.0
 var _backstage := Transform3D.IDENTITY
+
+
+## Whether one of these can be built without a stop; call it once per frame until then.
+static func is_ready(strong: bool) -> bool:
+	var shape: Dictionary = TACTICAL if strong else COMMON
+	return CarPrep.is_ready({"car": shape["car"]}, SIMPLE_M)
 
 
 ## `strong` is the tactical one: a quick hatch with more engine, black instead of white.

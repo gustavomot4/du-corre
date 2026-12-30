@@ -1,9 +1,7 @@
 # Draws the faces of the traffic signs into one texture, once, in the order of
 # dc_world::Face. Each fills its square cell; road_sign.gdshader cuts the plate to
 # its outline, so the colour of the rim goes all the way out.
-extends SubViewport
-
-signal drawn(texture: Texture2D)
+extends "res://shared/graphics/drawn_sheet.gd"
 
 const Vao := preload("res://shared/ui/vao.gd")
 const CELL := 256.0
@@ -15,37 +13,19 @@ const YELLOW := Color("f2b40f")
 const INK := Color("15161a")
 const LIMITS := ["30", "40", "50", "60"]
 
-var _canvas := Node2D.new()
 var _font := FontVariation.new()
 ## Of the cell being drawn, in pixels.
 var _middle := Vector2.ZERO
 
 
 func _init() -> void:
-	add_child(_canvas)
-	size = Vector2i(int(CELL) * COLUMNS, int(CELL) * ROWS)
-	transparent_bg = false
-	disable_3d = true
-	render_target_update_mode = SubViewport.UPDATE_ONCE
+	_set_up(Vector2i(int(CELL) * COLUMNS, int(CELL) * ROWS), Image.FORMAT_RGB8)
 	_font.base_font = Vao.body()
 	var tags := TextServerManager.get_primary_interface()
 	_font.variation_opentype = {tags.name_to_tag("wght"): 800, tags.name_to_tag("wdth"): 80}
 
 
-func _ready() -> void:
-	_canvas.draw.connect(_draw_all)
-	if DisplayServer.get_name() == "headless":
-		return
-	await RenderingServer.frame_post_draw
-	var image := get_texture().get_image()
-	if image != null:
-		image.convert(Image.FORMAT_RGB8)
-		image.generate_mipmaps()
-		drawn.emit(ImageTexture.create_from_image(image))
-	queue_free()
-
-
-func _draw_all() -> void:
+func _paint(_from: int, _to: int) -> void:
 	var faces: Array[Callable] = [_stop, _give_way, _no_entry, _no_parking]
 	for limit: String in LIMITS:
 		faces.append(_limit.bind(limit))

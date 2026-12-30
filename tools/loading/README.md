@@ -13,7 +13,7 @@ python tools/loading/make.py --godot "C:/caminho/Godot.exe"
 
 Antes, o jogo precisa estar pronto para abrir: ponte compilada, malhas dos carros e fonte da marca. O programa usa o Godot da variável `GODOT`, do `PATH` ou de `generated/lab/tools`. **Precisa de placa de vídeo:** uma janela mostra o filme enquanto ele é desenhado. Não minimize essa janela, porque o Godot para de desenhar.
 
-Saem `film.ogv` (imagem, 1280 × 720, cerca de 18 MB) e `film.wav` (som) em `generated/loading/`, fora do Git. Sem os dois, o jogo usa a cortina simples. O [iniciador do Windows](../launcher/README.md) grava sozinho na primeira atualização e só repete quando algo aqui, em `game/godot/loading/` ou em `dc-audio` muda.
+Saem `film.jpgs` (imagem, 1280 × 720, cerca de 45 MB) e `film.wav` (som) em `generated/loading/`, fora do Git. Sem os dois, o jogo usa a cortina simples. O [iniciador do Windows](../launcher/README.md) grava sozinho na primeira atualização e só repete quando algo aqui, em `game/godot/loading/` ou em `dc-audio` muda.
 
 ## Como sai
 
@@ -21,7 +21,7 @@ Saem `film.ogv` (imagem, 1280 × 720, cerca de 18 MB) e `film.wav` (som) em `gen
 2. O exemplo `reel` da `dc-audio` toca esses motores com as vozes do jogo.
 3. [song.py](song.py) toca a música, e [mix.py](mix.py) põe os motores embaixo dela.
 4. [reel_film.gd](../../game/godot/loading/reel_film.gd) desenha os 576 quadros. Cada um soma quatro instantes, o que dá o rastro do movimento.
-5. O Godot junta os quadros num `.ogv`, no projeto pequeno de [join/](join/).
+5. `pack`, em [make.py](make.py), põe os quadros um atrás do outro em `film.jpgs`, com o fim de cada um no começo do arquivo. O jogo abre cada foto fora do quadro ([film_frames.gd](../../game/godot/loading/film_frames.gd)). Era um vídeo `.ogv`, que parava o jogo por 0,25 s a cada pulo.
 
 ## Mudar
 

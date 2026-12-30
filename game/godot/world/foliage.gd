@@ -6,21 +6,28 @@ extends RefCounted
 ## One picture each, in the order of dc_surfaces::leaves::Leaf.
 enum Cell { SPRIG, FEATHER, FROND, BROAD }
 
+const DrawnSheets := preload("res://world/drawn_sheets.gd")
 ## Texels a side of each picture: two millimetres on a street tree.
 const SIDE := 512
 
-static var _sheets: Texture2DArray
+static var _pictures := DrawnSheets.new(
+	func(surfaces: RefCounted) -> void: surfaces.call("start_leaves", SIDE)
+)
 
 
-## Every picture in one texture.
+## Starts to draw them on other threads.
+static func begin() -> void:
+	_pictures.begin()
+
+
+## Whether `sheets` answers without waiting.
+static func is_ready() -> bool:
+	return _pictures.is_ready()
+
+
+## Every picture in one texture. Waits for what is still being drawn.
 static func sheets() -> Texture2DArray:
-	if _sheets == null:
-		var drawing := DcSurfaces.new()
-		drawing.start_leaves(SIDE)
-		var made := Texture2DArray.new()
-		if made.create_from_images(drawing.take()) == OK:
-			_sheets = made
-	return _sheets
+	return _pictures.all()
 
 
 ## One flat piece around `at`, lit as part of the volume it belongs to: `out`

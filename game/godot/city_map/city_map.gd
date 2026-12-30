@@ -63,12 +63,19 @@ func _ready() -> void:
 	_screen.dropped.connect(drop)
 	_screen.closed.connect(_show_glass)
 	add_child(_screen)
-	_screen.setup(_world, _car)
+	# Long enough for a frame of its own.
+	_set_up.call_deferred()
 	provide(_places)
 	provide(func() -> Array: return PlayerPoints.shared().get("list"))
 	provide(Callable(_career, "map_points"))
 	provide(Callable(_career, "map_offers"), false)
 	_hud.get_node("PauseMenu").set("open_map", open)
+
+
+func _set_up() -> void:
+	await get_tree().process_frame
+	if is_inside_tree():
+		_screen.setup(_world, _car)
 
 
 ## `source` returns an Array of `{kind, at: Vector2, name, about}`, with a kind of

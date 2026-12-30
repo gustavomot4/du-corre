@@ -5,11 +5,13 @@ extends SceneTree
 
 const Curtain := preload("res://world/opening_curtain.gd")
 const Film := preload("res://loading/loading_film.gd")
+const Frames := preload("res://loading/film_frames.gd")
 const Reel := preload("res://loading/reel.gd")
 const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 ## What the plain curtain takes to go away, s.
 const PLAIN_S := Curtain.FADE_S
 const WAIT_S := 8.0
+const PICTURES := "user://loading_test.jpgs"
 
 var _failures := 0
 
@@ -22,6 +24,7 @@ func _run() -> void:
 	_check_shots()
 	_check_cars()
 	_check_takes()
+	await _check_pictures()
 	await _check_beat()
 	await _check_curtain()
 	await _check_skip()
@@ -56,6 +59,36 @@ func _check_takes() -> void:
 	for i in int(Reel.LENGTH / Reel.TAKE):
 		seen[Film.next_take()] = true
 	_expect(seen.size() == int(Reel.LENGTH / Reel.TAKE), "a take came back too early")
+
+
+# A film of a few plain pictures, each of its own grey, in the shape of the real one.
+func _check_pictures() -> void:
+	var count := 40
+	var ends := PackedInt64Array()
+	var all := PackedByteArray()
+	for i in count:
+		var grey := Image.create_empty(16, 16, false, Image.FORMAT_RGB8)
+		grey.fill(Color.from_hsv(0.0, 0.0, i / float(count)))
+		all.append_array(grey.save_jpg_to_buffer(0.95))
+		ends.append(all.size())
+	var file := FileAccess.open(PICTURES, FileAccess.WRITE)
+	file.store_buffer(Frames.MARK.to_ascii_buffer())
+	file.store_32(count)
+	file.store_buffer(ends.to_byte_array())
+	file.store_buffer(all)
+	file.close()
+	var pictures := Frames.new()
+	root.add_child(pictures)
+	_expect(pictures.open(PICTURES) and pictures.count() == count, "the film does not open")
+	for wanted: int in [0, 1, 2, 25, 39, 0]:
+		var late := Time.get_ticks_msec() + 4000
+		while pictures.shown() != wanted and Time.get_ticks_msec() < late:
+			pictures.show_at(wanted / Frames.FPS)
+			await process_frame
+		_expect(pictures.shown() == wanted, "picture %d did not come" % wanted)
+	pictures.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(PICTURES)
 
 
 func _check_beat() -> void:

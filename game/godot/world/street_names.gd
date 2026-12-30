@@ -1,15 +1,15 @@
 # Writes the names of the plates at the corners into one texture, once, white on
 # black. `texts` is DcWorld.sign_texts(), whose order the labels of the posts
 # follow; name_post.gdshader finds the cells by the same count of columns.
-extends SubViewport
-
-signal drawn(texture: Texture2D)
+extends "res://shared/graphics/drawn_sheet.gd"
 
 const Vao := preload("res://shared/ui/vao.gd")
 const CELL := Vector2(256, 96)
 const COLUMNS := 32
 ## 8192 pixels across and 12288 down; past 16384 cards refuse the texture.
 const MOST_ROWS := 128
+## Rows painted per frame.
+const STRIP := 2
 const MARGIN := 15.0
 const ONE_LINE := 54
 const TWO_LINES := 40
@@ -19,7 +19,6 @@ const UPRIGHT := "|"
 const UPRIGHT_MOST := 46
 const UPRIGHT_MARGIN := 5.0
 
-var _canvas := Node2D.new()
 var _font := FontVariation.new()
 var _texts: PackedStringArray
 
@@ -29,33 +28,18 @@ func _init(texts := PackedStringArray()) -> void:
 	if _texts.size() > COLUMNS * MOST_ROWS:
 		push_error("street_names: %d names and room for %d" % [_texts.size(), COLUMNS * MOST_ROWS])
 		_texts.resize(COLUMNS * MOST_ROWS)
-	add_child(_canvas)
-	var rows := maxi(ceili(_texts.size() / float(COLUMNS)), 1)
-	size = Vector2i(int(CELL.x) * COLUMNS, int(CELL.y) * rows)
-	transparent_bg = false
-	disable_3d = true
-	render_target_update_mode = SubViewport.UPDATE_ONCE
+	var rows := ceili(_texts.size() / float(COLUMNS * STRIP)) * STRIP
+	_set_up(
+		Vector2i(int(CELL.x) * COLUMNS, int(CELL.y) * rows), Image.FORMAT_R8, int(CELL.y) * STRIP
+	)
 	_font.base_font = Vao.body()
 	var tags := TextServerManager.get_primary_interface()
 	_font.variation_opentype = {tags.name_to_tag("wght"): 700, tags.name_to_tag("wdth"): 82}
 
 
-func _ready() -> void:
-	_canvas.draw.connect(_draw_all)
-	if _texts.is_empty() or DisplayServer.get_name() == "headless":
-		return
-	await RenderingServer.frame_post_draw
-	var image := get_texture().get_image()
-	if image != null:
-		image.convert(Image.FORMAT_R8)
-		image.generate_mipmaps()
-		drawn.emit(ImageTexture.create_from_image(image))
-	queue_free()
-
-
-func _draw_all() -> void:
-	_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
-	for i in _texts.size():
+func _paint(from: int, to: int) -> void:
+	var first := from / int(CELL.y) * COLUMNS
+	for i in range(first, mini(to / int(CELL.y) * COLUMNS, _texts.size())):
 		_write(_texts[i], Rect2(Vector2(i % COLUMNS, i / COLUMNS) * CELL, CELL))
 
 

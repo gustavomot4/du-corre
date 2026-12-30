@@ -41,6 +41,9 @@ const FAN_RATE := 16.0
 ## A surface that looks up this much is ground, and the beam goes on over it.
 const GROUND_UP := 0.6
 
+## The light of the low and of the high beam, kept from the first city on.
+static var _patterns: Array[Texture2D] = []
+
 @export var car_path: NodePath
 
 var lit := true:
@@ -67,7 +70,13 @@ var _found := PackedFloat32Array()
 var _shown := PackedFloat32Array()
 var _next_ray := 0
 var _query := PhysicsRayQueryParameters3D.new()
-var _patterns: Array[Texture2D] = []
+
+
+## The light of the low and of the high beam. Drawn the first time, which takes a while.
+static func patterns() -> Array[Texture2D]:
+	if _patterns.is_empty():
+		_patterns = [_low_beam(), _high_beam()]
+	return _patterns
 
 
 func _ready() -> void:
@@ -91,8 +100,7 @@ func _ready() -> void:
 	head.spot_attenuation = 0.7
 	head.light_energy = HEAD_ENERGY
 	# Both ready from the start, or the first change of beam would stutter.
-	_patterns = [_low_beam(), _high_beam()]
-	head.light_projector = _patterns[0]
+	head.light_projector = patterns()[0]
 	head.shadow_enabled = true
 	head.light_specular = 0.15
 	add_child(head)
@@ -193,7 +201,7 @@ func _on_damaged(_crash: bool) -> void:
 
 # Low beam of a car that drives on the right: a sharp cut just under the
 # horizon, rising to the right to show the kerb, and less light close by.
-func _low_beam() -> Texture2D:
+static func _low_beam() -> Texture2D:
 	const SIZE := 256
 	var image := Image.create(SIZE, SIZE, false, Image.FORMAT_RGB8)
 	var edge := tan(deg_to_rad(BEAM_ANGLE))
@@ -217,7 +225,7 @@ func _low_beam() -> Texture2D:
 
 # High beam: one tight spot at the horizon, straight ahead, over a wide and weak
 # spread that keeps the kerbs and what hangs over the street in sight.
-func _high_beam() -> Texture2D:
+static func _high_beam() -> Texture2D:
 	const SIZE := 256
 	var image := Image.create(SIZE, SIZE, false, Image.FORMAT_RGB8)
 	var edge := tan(deg_to_rad(BEAM_ANGLE))

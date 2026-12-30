@@ -57,6 +57,10 @@ func _run() -> void:
 	if not bool(_meet.call("exists")):
 		_finish("the map has no meeting point")
 		return
+	# The cars come one after the other, each when nobody has to wait for it.
+	while not bool(_meet.call("is_ready")) and Time.get_ticks_msec() < patience:
+		await _wait(0.2)
+	await _wait(1.0)
 	await _check_cars()
 	_check_race()
 	await _check_sound()

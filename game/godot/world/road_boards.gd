@@ -1,14 +1,14 @@
 # Draws the places written on the green boards and on the brown posts into one
 # texture, once: white letters on black. `tools/osm-import/src/boards.rs` reads this
 # very list, so the order is the number of each one: new ones go at the end.
-extends SubViewport
-
-signal drawn(texture: Texture2D)
+extends "res://shared/graphics/drawn_sheet.gd"
 
 ## Cells of 8:1, as in trim.gdshader.
 const COLUMNS := 4
 const ROWS := 48
 const CELL := Vector2(512, 64)
+## Rows painted per frame.
+const STRIP := 16
 const LABELS: Array[String] = [
 	"Interlagos",
 	"Santo Amaro",
@@ -150,36 +150,18 @@ const LABELS: Array[String] = [
 	"Edifício Itália",
 ]
 
-var _canvas := Node2D.new()
-
 
 func _init() -> void:
-	size = Vector2i(int(CELL.x) * COLUMNS, int(CELL.y) * ROWS)
-	transparent_bg = false
-	disable_3d = true
-	render_target_update_mode = SubViewport.UPDATE_ONCE
+	var whole := Vector2i(int(CELL.x) * COLUMNS, int(CELL.y) * ROWS)
+	_set_up(whole, Image.FORMAT_R8, int(CELL.y) * STRIP)
 
 
-func _ready() -> void:
-	_canvas.draw.connect(_draw_all)
-	add_child(_canvas)
-	if DisplayServer.get_name() == "headless":
-		return
-	await RenderingServer.frame_post_draw
-	var image := get_texture().get_image()
-	if image != null:
-		image.convert(Image.FORMAT_R8)
-		image.generate_mipmaps()
-		drawn.emit(ImageTexture.create_from_image(image))
-	queue_free()
-
-
-func _draw_all() -> void:
-	_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
+func _paint(from: int, to: int) -> void:
 	var font := FontVariation.new()
 	font.base_font = ThemeDB.fallback_font
 	font.variation_embolden = 0.55
-	for i in LABELS.size():
+	var first := from / int(CELL.y) * COLUMNS
+	for i in range(first, mini(to / int(CELL.y) * COLUMNS, LABELS.size())):
 		var cell := Rect2(Vector2(i % COLUMNS, i / COLUMNS) * CELL, CELL)
 		var points := 50
 		while (

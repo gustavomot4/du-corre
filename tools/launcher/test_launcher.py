@@ -55,7 +55,7 @@ class LauncherTest(unittest.TestCase):
             (folder / "generated/world").mkdir(parents=True, exist_ok=True)
             if not film:
                 (folder / "generated/loading").mkdir()
-                (folder / "generated/loading/film.ogv").write_bytes(b"film")
+                (folder / "generated/loading/film.jpgs").write_bytes(b"film")
             return True
 
         with (patch.object(build, "git", return_value="first") as git,
@@ -82,7 +82,7 @@ class LauncherTest(unittest.TestCase):
             self.assertEqual(pointer.read_text(), "A")
             # O filme do carregamento veio da versão anterior, sem gravar de novo.
             self.assertTrue(export.call_args.args[2])
-            self.assertEqual((self.home / "A/generated/loading/film.ogv").read_bytes(), b"film")
+            self.assertEqual((self.home / "A/generated/loading/film.jpgs").read_bytes(), b"film")
             (self.home / "A" / build.EXE).unlink()
             build.build(self.home, self.home)
             self.assertEqual(pointer.read_text(), "B")
@@ -90,7 +90,7 @@ class LauncherTest(unittest.TestCase):
     def test_game_installs_without_the_loading_film(self):
         out = self.home / "generated/loading"
         out.mkdir(parents=True)
-        (out / "film.ogv").touch()
+        (out / "film.jpgs").touch()
         error = subprocess.CalledProcessError(1, "make.py")
         with patch.object(build, "run", side_effect=error):
             self.assertFalse(build.record("godot", self.home, self.home))

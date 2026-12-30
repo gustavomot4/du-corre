@@ -158,6 +158,7 @@ func setup(world: Node3D) -> void:
 	_lines = {"shore": StreetLines.new(), "streets": StreetLines.new(), "mains": StreetLines.new()}
 	_add_ground(ground, LAND)
 	var outlines: Array = world.call("map_outlines")
+	var rims := {"shore": ground}
 	for kind: String in TINTS:
 		var corners := PackedVector2Array()
 		for outline: Dictionary in outlines:
@@ -166,24 +167,12 @@ func setup(world: Node3D) -> void:
 		if not corners.is_empty():
 			_add_ground(corners, TINTS[kind])
 			_lines[kind] = StreetLines.new()
-			(_lines[kind] as StreetLines).add_rim(corners)
+			rims[kind] = corners
 	_plan = NamePlan.new(closest)
 	var labels: Array = world.call("map_labels")
-	var wides := {}
-	for label: Dictionary in labels:
-		var title := StreetNames.shorten(label["name"])
-		label["text"] = title
-		if not wides.has(title):
-			wides[title] = Vao.width(title, 100) / 100.0
-		label["wide"] = wides[title]
 	var places: Array = world.call("map_places")
-	for place: Dictionary in places:
-		var title: String = (place["name"] as String).to_upper()
-		place["text"] = title
-		var is_district: bool = place["kind"] == "district"
-		place["wide"] = _wide(title, DISTRICT_SIZE if is_district else POINT_SIZE, is_district)
 	var streets: Array = world.call("map_streets")
-	_task = WorkerThreadPool.add_task(_prepare.bind(ground, streets, labels, places))
+	_task = WorkerThreadPool.add_task(_prepare.bind(rims, streets, labels, places))
 
 
 func set_car(car: Node3D) -> void:
@@ -315,8 +304,21 @@ func _process(delta: float) -> void:
 
 
 # In another thread: the lines and who shows from which zoom.
-func _prepare(ground: PackedVector2Array, streets: Array, labels: Array, places: Array) -> void:
-	(_lines["shore"] as StreetLines).add_rim(ground)
+func _prepare(rims: Dictionary, streets: Array, labels: Array, places: Array) -> void:
+	var wides := {}
+	for label: Dictionary in labels:
+		var title := StreetNames.shorten(label["name"])
+		label["text"] = title
+		if not wides.has(title):
+			wides[title] = Vao.width(title, 100) / 100.0
+		label["wide"] = wides[title]
+	for place: Dictionary in places:
+		var title: String = (place["name"] as String).to_upper()
+		place["text"] = title
+		var is_district: bool = place["kind"] == "district"
+		place["wide"] = _wide(title, DISTRICT_SIZE if is_district else POINT_SIZE, is_district)
+	for kind: String in rims:
+		(_lines[kind] as StreetLines).add_rim(rims[kind])
 	var by_name := {}
 	for street: Dictionary in streets:
 		var is_main: bool = street["main"]

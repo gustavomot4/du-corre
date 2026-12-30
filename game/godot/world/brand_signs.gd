@@ -1,9 +1,7 @@
 # Draws the adverts of the city's brands into one texture, once: symbol, name and
 # slogan. The words and colours come from game/data/shops.toml, the symbols from
 # brands/<id>.svg, and brands.gdshaderinc cuts a cell for each front or panel.
-extends SubViewport
-
-signal drawn(texture: Texture2D)
+extends "res://shared/graphics/drawn_sheet.gd"
 
 const Vao := preload("res://shared/ui/vao.gd")
 ## Cells of 4:1, as in brands.gdshaderinc.
@@ -27,37 +25,22 @@ const LETTERS := {
 	"rapidinha": [0.8, 0.28, 2],
 	"desce-quadrada": [1.4, 0.0, 6],
 }
+## A size may turn out narrower than its share of the largest by this much.
+const MARGIN := 1.1
 
 var _brands: Array[Dictionary]
-var _canvas := Node2D.new()
 
 
 func _init() -> void:
-	size = Vector2i(int(CELL.x) * COLUMNS, int(CELL.y) * ROWS)
-	transparent_bg = false
-	disable_3d = true
-	render_target_update_mode = SubViewport.UPDATE_ONCE
+	_set_up(Vector2i(int(CELL.x) * COLUMNS, int(CELL.y) * ROWS), Image.FORMAT_RGB8, int(CELL.y))
 
 
-func _ready() -> void:
-	_brands = brands()
-	_canvas.draw.connect(_draw_all)
-	add_child(_canvas)
-	if DisplayServer.get_name() == "headless":
-		return
-	await RenderingServer.frame_post_draw
-	var image := get_texture().get_image()
-	if image != null:
-		image.convert(Image.FORMAT_RGB8)
-		image.generate_mipmaps()
-		drawn.emit(ImageTexture.create_from_image(image))
-	queue_free()
-
-
-func _draw_all() -> void:
-	for i in _brands.size():
-		var at := Vector2(i % COLUMNS, i / COLUMNS) * CELL
-		draw_brand(_canvas, _brands[i], at)
+func _paint(from: int, _to: int) -> void:
+	if _brands.is_empty():
+		_brands = brands()
+	var row := from / int(CELL.y)
+	for i in range(row * COLUMNS, mini((row + 1) * COLUMNS, _brands.size())):
+		draw_brand(_canvas, _brands[i], Vector2(i % COLUMNS, row) * CELL)
 
 
 ## The brands of the sheet with their `symbol`. Whoever draws them keeps this list
@@ -107,8 +90,10 @@ static func _bold(weight: float, lean: float, gap: int) -> Font:
 static func _fit(
 	on: CanvasItem, font: Font, text: String, area: Rect2, most: int, color: Color
 ) -> void:
-	var points := most
 	var left := HORIZONTAL_ALIGNMENT_LEFT
+	# Every size asked for has its letters drawn: the hopeless ones are skipped.
+	var share := area.size.x / maxf(font.get_string_size(text, left, -1, most).x, 1.0)
+	var points := mini(most, most - 2 * int(most * (1.0 - share * MARGIN) * 0.5))
 	while points > 12 and font.get_string_size(text, left, -1, points).x > area.size.x:
 		points -= 2
 	var wide := font.get_string_size(text, left, -1, points).x

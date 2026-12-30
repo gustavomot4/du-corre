@@ -1,6 +1,7 @@
 # Title screen: the player's car on a live street, with a strip of pictures under it.
 # The street is the game itself, so starting only hands over the wheel and glides to
-# the driving camera, with nothing to load.
+# the driving camera, with nothing to load. The street itself comes behind the loading
+# film (scene_opening.gd), and the menu with it.
 extends Node
 
 const Vao := preload("res://shared/ui/vao.gd")
@@ -10,6 +11,7 @@ const CommandsPage := preload("res://menu/commands_page.gd")
 const StagePhotos := preload("res://menu/stage_photos.gd")
 const DialPhotos := preload("res://menu/dial_photos.gd")
 const Trip := preload("res://shared/trip.gd")
+const SceneOpening := preload("res://loading/scene_opening.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
 const GameWindow := preload("res://shared/settings/game_window.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
@@ -70,7 +72,15 @@ func _ready() -> void:
 	Trip.playing = ""
 	Trip.car_spot = null
 	PlayerCareer.follow_settings()
-	_open_stage(Trip.CITY if _has_map() else Trip.CIRCUIT)
+	var opening := SceneOpening.new(Trip.CITY if _has_map() else Trip.CIRCUIT)
+	opening.title = "DU CORRE"
+	opening.built.connect(_open)
+	add_child(opening)
+
+
+# The street is there: everything else needs it.
+func _open(stage: Node3D) -> void:
+	_open_stage(stage)
 	_logo = _load_logo()
 	add_child(_photos)
 	add_child(_dials)
@@ -100,7 +110,7 @@ func play() -> void:
 
 ## True while the menu is up.
 func is_open() -> bool:
-	return _glide < 0.0 and _screen != null and _screen.visible
+	return _glide < 0.0 and _stage != null and _screen.visible
 
 
 ## "main", "leave" or a page of the settings.
@@ -143,8 +153,8 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-func _open_stage(scene: String) -> void:
-	_stage = (load(scene) as PackedScene).instantiate() as Node3D
+func _open_stage(stage: Node3D) -> void:
+	_stage = stage
 	if "curtain_title" in _stage:
 		_stage.set("curtain_title", "DU CORRE")
 	_car = _stage.get_node("Car") as RigidBody3D
@@ -193,7 +203,7 @@ func _finish() -> void:
 	set_process(false)
 
 
-func _open(scene: String) -> void:
+func _go(scene: String) -> void:
 	get_tree().change_scene_to_file.call_deferred(scene)
 
 
@@ -250,8 +260,8 @@ func _fill_main(came_from: String) -> void:
 	var garage := strip.add_entry("GARAGEM", _garage_note, _open_garage)
 	garage.picture = _photo("garage")
 	if _stage.scene_file_path != Trip.CIRCUIT:
-		strip.add_action("PISTA", _open.bind(Trip.CIRCUIT)).picture = TrackPicture.paint
-	strip.add_action("TELA DIVIDIDA", _open.bind(Trip.PARTY)).picture = SplitPicture.paint
+		strip.add_action("PISTA", _go.bind(Trip.CIRCUIT)).picture = TrackPicture.paint
+	strip.add_action("TELA DIVIDIDA", _go.bind(Trip.PARTY)).picture = SplitPicture.paint
 	var first_page: String = SettingsPages.TABS.keys()[0]
 	var settings := strip.add_action("AJUSTES", _show.bind(first_page))
 	settings.picture = _dials.gauge()
