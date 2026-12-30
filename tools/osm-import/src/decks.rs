@@ -1008,8 +1008,16 @@ impl Deck {
         }
         // A little of it stays below the seam, or one could look through.
         let taken = poly::offset(&poly::union(&taken), -LAP_M);
-        let road = poly::subtract(&road, &taken);
-        let wide = poly::subtract(&wide, &taken);
+        let (road, wide) = if taken.is_empty() {
+            (road, wide)
+        } else {
+            let wide = poly::subtract(&wide, &taken);
+            // That little is all that is left of its sides where it lies wholly
+            // in the other: a railing would stand there across the carriageway.
+            let body = poly::offset(&poly::offset(&wide, -LAP_M), 4.0 * LAP_M);
+            let rest = poly::subtract(&road, &taken);
+            (poly::intersect(&rest, &body), poly::intersect(&wide, &body))
+        };
         let walk = poly::subtract(&wide, &road);
         let outline = poly::join(&road, &walk)
             .iter()
