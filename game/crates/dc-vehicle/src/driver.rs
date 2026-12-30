@@ -3,6 +3,7 @@
 //! driver never changes the car.
 
 use dc_core::frame::{UP, Vec3};
+use dc_core::weave::{Across, Block};
 
 use crate::powertrain::Controls;
 use crate::route::{Route, RouteError};
@@ -101,6 +102,13 @@ const CREEP_MPS: f32 = 3.0;
 /// The same before running into the back of it, with this warning, s.
 const WARNING_S: f32 = 0.45;
 
+/// Among other cars the way is chosen this often, s, looking this far, m. Whoever
+/// closes it is reached this short of the bumper, m, braking with this, m/s².
+const THINK_S: f32 = 1.0 / 30.0;
+const CROWD_M: f32 = 110.0;
+const SHORT_M: f32 = 2.2;
+const CROWD_BRAKE: f32 = 6.0;
+
 /// How fast a gliding car gains speed, m/s²: about what a hatch does in town.
 const GLIDE_MPS2: f32 = 2.2;
 
@@ -144,6 +152,29 @@ impl Aim {
     }
 }
 
+/// Another car on the road: its middle, where it points and goes, in the world, and
+/// half its length and width, m.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Other {
+    pub at: Vec3,
+    pub forward: Vec3,
+    pub velocity: Vec3,
+    pub half_m: [f32; 2],
+}
+
+/// What a driver who races among the traffic knows.
+#[derive(Debug, Clone)]
+struct Crowd {
+    others: Vec<Other>,
+    /// Room for the middle of the car on the left and on the right of the route from
+    /// each of these distances on, m.
+    room: Vec<(f32, [f32; 2])>,
+    half_m: [f32; 2],
+    aim: f32,
+    most_mps: f32,
+    think_in: f32,
+}
+
 /// Follows a `Route` with pure pursuit: it steers for the arc through a point
 /// ahead on the route and holds the speed the route plans.
 #[derive(Debug, Clone)]
@@ -158,6 +189,7 @@ pub struct Autopilot {
     other: Option<(Vec3, Vec3)>,
     /// The side it is going around it, once it started: 1 is the right.
     passing: Option<f32>,
+    crowd: Option<Crowd>,
 }
 
 impl Autopilot {
@@ -171,6 +203,7 @@ impl Autopilot {
             has_nitro: spec.nitro.is_some(),
             other: None,
             passing: None,
+            crowd: None,
         }
     }
 
@@ -178,6 +211,82 @@ impl Autopilot {
     /// room for it instead of leaning on it.
     pub fn mind(&mut self, other: Option<(Vec3, Vec3)>) {
         self.other = other.filter(|(at, going)| at.is_finite() && going.is_finite());
+    }
+
+    /// Races among the traffic from now on, in a car of half sizes `half_m`. `room` has
+    /// how far from the route its middle may go, left and right, m, from each distance
+    /// along it on.
+    pub fn race_among(&mut self, half_m: [f32; 2], room: Vec<(f32, [f32; 2])>) {
+        self.crowd = Some(Crowd {
+            others: Vec::new(),
+            room,
+            half_m,
+            aim: 0.0,
+            most_mps: f32::INFINITY,
+            think_in: 0.0,
+        });
+    }
+
+    /// Whether `race_among` is waiting to hear of the others.
+    pub fn is_among(&self) -> bool {
+        self.crowd.is_some()
+    }
+
+    /// Everybody else on the road, now.
+    pub fn see(&mut self, others: Vec<Other>) {
+        if let Some(crowd) = &mut self.crowd {
+            crowd.others = others;
+        }
+    }
+
+    /// Where across the route to drive, m, and how fast at most, m/s, to get through
+    /// the others.
+    fn thread(&mut self, view: &DriverView, distance: f32, speed: f32, dt_s: f32) -> (f32, f32) {
+        let Some(crowd) = &mut self.crowd else {
+            return (0.0, f32::INFINITY);
+        };
+        crowd.think_in -= dt_s;
+        if crowd.think_in > 0.0 {
+            return (crowd.aim, crowd.most_mps);
+        }
+        crowd.think_in = THINK_S;
+        let way = self.route.direction_at(distance);
+        let right = way.cross(UP);
+        let own = view.position - self.route.point_at(distance);
+        let across = Across {
+            at: own.dot(right),
+            side: view.velocity.dot(right),
+            aim: crowd.aim,
+        };
+        let near = |o: &&Other| (o.at - view.position).length() < CROWD_M;
+        let blocks: Vec<Block> = crowd
+            .others
+            .iter()
+            .filter(near)
+            .map(|o| {
+                let along = self.route.closest_distance(o.at, Some(distance));
+                let way = self.route.direction_at(along);
+                let right = way.cross(UP);
+                let gap = o.at - self.route.point_at(along);
+                let [long, wide] = o.half_m;
+                let (ahead, aside) = (o.forward.dot(way).abs(), o.forward.dot(right).abs());
+                Block {
+                    // Before the start and past the end the road goes on straight.
+                    at: [along - distance + gap.dot(way), gap.dot(right)],
+                    half: [long * ahead + wide * aside, wide * ahead + long * aside],
+                    going: [o.velocity.dot(way), o.velocity.dot(right)],
+                }
+            })
+            .collect();
+        let known = crowd.room.partition_point(|(from, _)| *from <= distance);
+        let room = crowd.room.get(known.max(1) - 1).map_or([0.0; 2], |r| r.1);
+        let gap = across.way_through(speed, crowd.half_m, room, &blocks);
+        crowd.aim = gap.aim;
+        crowd.most_mps = gap.closed_by.map_or(f32::INFINITY, |(room, theirs)| {
+            let theirs = theirs.max(0.0);
+            (theirs * theirs + 2.0 * CROWD_BRAKE * (room - SHORT_M).max(0.0)).sqrt()
+        });
+        (crowd.aim, crowd.most_mps)
     }
 
     /// How far to the right of its line to drive, m, and how fast at most, m/s, for
@@ -315,7 +424,7 @@ impl Autopilot {
 }
 
 impl Driver for Autopilot {
-    fn controls(&mut self, view: &DriverView, _dt_s: f32) -> Controls {
+    fn controls(&mut self, view: &DriverView, dt_s: f32) -> Controls {
         if !view.is_finite() {
             return Controls {
                 brake: 1.0,
@@ -324,7 +433,11 @@ impl Driver for Autopilot {
         }
         let distance = self.track(view);
         let speed = view.forward_speed();
-        let (dodge, most) = self.leave_room(view, distance, speed);
+        let (dodge, most) = if self.is_among() {
+            self.thread(view, distance, speed.max(0.0), dt_s)
+        } else {
+            self.leave_room(view, distance, speed)
+        };
         let steer = self.steer(view, distance, speed.max(0.0), dodge);
         let wanted = self
             .route
@@ -404,6 +517,36 @@ mod tests {
         );
         assert!(!burns(&fed, 50.0, 0.5, 12.0), "it is turning");
         assert!(!burns(&fed, 385.0, 0.0, 12.0), "the end is too close");
+    }
+
+    #[test]
+    fn races_between_the_others_and_stops_where_there_is_no_way() {
+        let car = |x: f32, z: f32| Other {
+            at: Vec3::new(x, 0.0, -z),
+            forward: FORWARD,
+            velocity: Vec3::ZERO,
+            half_m: [2.0, 0.85],
+        };
+        let mut pilot = Autopilot::new(straight(400.0), &spec(), AutopilotTuning::default());
+        pilot.race_among([2.0, 0.83], vec![(0.0, [1.0, 4.0]), (200.0, [1.0, 1.0])]);
+        let view = view_at(FORWARD * 50.0, 0.0, 20.0);
+        // Somebody ahead: around them, on the side with room.
+        pilot.see(vec![car(0.0, 95.0)]);
+        let around = pilot.controls(&view, 0.1);
+        assert!(around.steer < -0.01 && around.brake == 0.0, "{around:?}");
+        // Everything closed.
+        pilot.see(vec![
+            car(-1.0, 75.0),
+            car(1.0, 75.0),
+            car(3.2, 75.0),
+            car(4.6, 75.0),
+        ]);
+        let closed = pilot.controls(&view, 0.1);
+        assert!(closed.brake > 0.1 && closed.throttle == 0.0, "{closed:?}");
+        // Nobody there.
+        pilot.see(Vec::new());
+        let free = pilot.controls(&view, 0.1);
+        assert!(free.brake == 0.0 && free.throttle > 0.0, "{free:?}");
     }
 
     #[test]

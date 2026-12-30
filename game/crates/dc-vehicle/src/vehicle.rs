@@ -325,6 +325,21 @@ impl Vehicle {
         self.telemetry.gear = self.gearbox.gear;
     }
 
+    /// The wheels of a car that is only shown: turned by `steer_rad` and rolled
+    /// `rolled_m`, on a flat road. Returns how high above the road the car stands
+    /// with them, m.
+    pub fn stand_as(&mut self, steer_rad: f32, rolled_m: f32) -> f32 {
+        let mut stands = 0.0;
+        for (i, (pose, wheel)) in self.poses.iter_mut().zip(&self.wheels).enumerate() {
+            stands += (wheel.radius - wheel.rest_center.y) / WHEEL_COUNT as f32;
+            pose.center = wheel.rest_center;
+            pose.steer_rad = if i < 2 { steer_rad } else { 0.0 };
+            pose.spin_rad = rolled_m / wheel.radius;
+            pose.in_contact = true;
+        }
+        stands
+    }
+
     pub fn spec(&self) -> &VehicleSpec {
         &self.spec
     }

@@ -21,7 +21,7 @@ pub use bodywork::{Coarse, Panel, Shape};
 pub use boost::{NitroSpec, TurboSpec};
 pub use damage::{Damage, Handicap, Hit, Mark};
 pub use dc_core::frame;
-pub use driver::{Aim, Autopilot, AutopilotTuning, Driver, DriverView};
+pub use driver::{Aim, Autopilot, AutopilotTuning, Driver, DriverView, Other};
 pub use powertrain::{Controls, ShiftMode};
 pub use route::{Route, RouteError, SpeedPlan};
 pub use spec::{AssistsSpec, SpecError, VehicleSpec, WHEEL_COUNT};
