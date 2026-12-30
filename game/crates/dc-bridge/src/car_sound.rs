@@ -7,6 +7,7 @@
 //! pitched, with load and overrun versions.
 
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use dc_audio::{Bank, EngineVoice, Moment, Performance, SAMPLE_RATE, Shot, Track, mix_engine};
 use godot::classes::audio_stream_wav::{Format, LoopMode};
@@ -20,6 +21,9 @@ pub(crate) const SILENCE: f32 = 1.0e-4;
 /// The mixer rounds each step a little, so in time the engine loops drift apart.
 /// Restarting them together lines them up again; a gear change hides it.
 const REALIGN_S: f32 = 120.0;
+/// Handing the sounds of a car to the engine takes about this much of each frame,
+/// for whoever turns up in the middle of a drive.
+const HAND_OVER: Duration = Duration::from_micros(800);
 
 /// One engine rpm: its loaded and its overrun loop.
 struct EngineLayer {
@@ -58,6 +62,8 @@ pub struct DcCarSound {
     bus: StringName,
     car: Option<Gd<DcCar>>,
     pending: Option<JoinHandle<Bank>>,
+    /// The sounds just made, and those of them that the engine already has.
+    handing: Option<(Bank, Vec<Gd<AudioStreamWav>>)>,
     players: Option<Players>,
     /// What `players` sound like, to notice another engine or exhaust.
     voice: Option<EngineVoice>,
@@ -162,14 +168,29 @@ impl DcCarSound {
 
     fn silence(&mut self) {
         self.players = None;
+        self.handing = None;
         self.now = None;
         for mut player in self.base().get_children().iter_shared() {
             player.queue_free();
         }
     }
 
-    /// Starts the synthesis once, then collects it. True when ready.
+    /// Starts the synthesis once, then collects it, a little per frame. True when
+    /// ready.
     fn load_bank(&mut self, car: &Gd<DcCar>) -> bool {
+        if let Some((bank, mut streams)) = self.handing.take() {
+            let start = Instant::now();
+            while let Some(stream) = stream(&bank, streams.len()) {
+                streams.push(stream);
+                if start.elapsed() > HAND_OVER {
+                    self.handing = Some((bank, streams));
+                    return false;
+                }
+            }
+            self.players = Some(self.build(&bank, streams));
+            self.now = self.voice.as_ref().map(Performance::new);
+            return true;
+        }
         let Some(pending) = self.pending.take() else {
             let Some(voice) = self.voice_of(car) else {
                 return false;
@@ -184,9 +205,8 @@ impl DcCarSound {
         }
         match pending.join() {
             Ok(bank) => {
-                self.players = Some(self.build(&bank));
-                self.now = self.voice.as_ref().map(Performance::new);
-                true
+                self.handing = Some((bank, Vec::new()));
+                false
             }
             Err(_) => {
                 godot_error!("DcCarSound: the synthesis failed; the car stays silent");
@@ -196,44 +216,37 @@ impl DcCarSound {
         }
     }
 
-    fn build(&mut self, bank: &Bank) -> Players {
-        let engine = bank
-            .engine
-            .iter()
-            .map(|layer| EngineLayer {
-                rpm: layer.rpm,
-                players: [&layer.on, &layer.off].map(|sound| {
-                    let mut player = self.player();
-                    player.set_stream(&wav(&sound.samples, true));
-                    player
-                }),
-            })
-            .collect();
+    /// The players of what `stream` tells, in its order.
+    fn build(&mut self, bank: &Bank, streams: Vec<Gd<AudioStreamWav>>) -> Players {
+        let mut all = streams.into_iter().map(|stream| {
+            let mut player = self.player();
+            player.set_stream(&stream);
+            player
+        });
+        let mut engine = Vec::new();
+        for layer in &bank.engine {
+            if let (Some(on), Some(off)) = (all.next(), all.next()) {
+                engine.push(EngineLayer {
+                    rpm: layer.rpm,
+                    players: [on, off],
+                });
+            }
+        }
+        let mut loops: Vec<_> = all.by_ref().take(Track::ALL.len()).collect();
+        let mut shots: Vec<_> = all.collect();
+        for (player, track) in loops.iter_mut().zip(Track::ALL) {
+            player.play_ex().from_position(track.starts_s()).done();
+        }
+        for player in &mut shots {
+            player.set_max_polyphony(3);
+        }
         let mut players = Players {
             engine,
-            loops: Track::ALL
-                .iter()
-                .map(|&track| {
-                    let mut player = self.player();
-                    player.set_stream(&wav(bank.track(track), true));
-                    player.play_ex().from_position(track.starts_s()).done();
-                    player
-                })
-                .collect(),
-            shots: Shot::ALL
-                .iter()
-                .map(|&shot| self.shot(bank.shot(shot)))
-                .collect(),
+            loops,
+            shots,
         };
         players.start_engine();
         players
-    }
-
-    fn shot(&mut self, samples: &[i16]) -> Gd<AudioStreamPlayer> {
-        let mut player = self.player();
-        player.set_stream(&wav(samples, false));
-        player.set_max_polyphony(3);
-        player
     }
 
     fn player(&mut self) -> Gd<AudioStreamPlayer> {
@@ -310,6 +323,21 @@ impl Players {
         }
         server.unlock();
     }
+}
+
+/// Each sound of a car: the engine, loaded and overrun, then the loops and the
+/// shots. `None` past the last one.
+fn stream(bank: &Bank, index: usize) -> Option<Gd<AudioStreamWav>> {
+    if let Some(layer) = bank.engine.get(index / 2) {
+        let sound = [&layer.on, &layer.off][index % 2];
+        return Some(wav(&sound.samples, true));
+    }
+    let index = index - bank.engine.len() * 2;
+    if let Some(track) = Track::ALL.get(index) {
+        return Some(wav(bank.track(*track), true));
+    }
+    let shot = Shot::ALL.get(index - Track::ALL.len())?;
+    Some(wav(bank.shot(*shot), false))
 }
 
 pub(crate) fn wav(samples: &[i16], looping: bool) -> Gd<AudioStreamWav> {

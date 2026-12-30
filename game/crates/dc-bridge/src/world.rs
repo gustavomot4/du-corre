@@ -48,6 +48,9 @@ const NEAR_BLOCK_M: f32 = 6.0;
 /// The collider's own grip, before the weather.
 const DRY_GRIP_META: &str = "dc_dry_grip";
 
+/// Posts of a block that share a body.
+const POSTS_AT_ONCE: usize = 64;
+
 /// Something still to be handed to the engine.
 enum Job {
     Collide(Collider),
@@ -106,7 +109,7 @@ struct Standing {
     ready: bool,
     /// What a car can still knock over.
     things: Vec<Thing>,
-    posts: Option<Posts>,
+    posts: Vec<Posts>,
 }
 
 /// What `DcWorld` keeps of the map's files, read and joined on a thread of its own.
@@ -832,9 +835,11 @@ impl DcWorld {
         let mut jobs: Vec<Job> = block.colliders.into_iter().map(Job::Collide).collect();
         if detail == Detail::Full {
             let solid = |p: &&Prop| !p.kind.posts().is_empty();
-            jobs.push(Job::Posts(
-                block.props.iter().filter(solid).copied().collect(),
-            ));
+            let solids: Vec<Prop> = block.props.iter().filter(solid).copied().collect();
+            // A few at a time: a block with railings has more than a thousand, and
+            // knocking one down makes the shape of its lot again.
+            let lots = solids.chunks(POSTS_AT_ONCE);
+            jobs.extend(lots.map(|lot| Job::Posts(lot.to_vec())));
         }
         jobs.extend(block.meshes.into_iter().map(Job::Draw));
         // Far blocks only carry lamps for their light; posts are too thin.
@@ -944,7 +949,7 @@ impl DcWorld {
                 if let Some((posts, body)) = Posts::new(props) {
                     self.put(id, node, body.upcast());
                     if let Some(standing) = self.standing.get_mut(&(id, detail)) {
-                        standing.posts = Some(posts);
+                        standing.posts.push(posts);
                     }
                 }
             }
@@ -1041,7 +1046,7 @@ impl DcWorld {
                 for index in striker.meets(standing.things.iter()).into_iter().rev() {
                     let mut thing = standing.things.swap_remove(index);
                     thing.hide();
-                    if let Some(posts) = standing.posts.as_mut() {
+                    for posts in &mut standing.posts {
                         posts.remove(&thing.prop);
                     }
                     // Whatever light it gave is gone.

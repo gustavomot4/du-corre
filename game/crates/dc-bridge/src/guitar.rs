@@ -2,17 +2,19 @@
 
 use std::thread::JoinHandle;
 
-use godot::classes::AudioStreamWav;
-use godot::classes::audio_stream_wav::LoopMode;
 use godot::prelude::*;
 
-use crate::car_sound::wav;
+/// Samples handed over at a time.
+const PIECE: usize = 200_000;
 
 /// Plays one song at a time, off the main thread.
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
 pub struct DcGuitar {
     pending: Option<JoinHandle<Vec<i16>>>,
+    /// The song just played, and how much of it was taken.
+    song: Vec<i16>,
+    taken: usize,
 }
 
 #[godot_api]
@@ -36,28 +38,28 @@ impl DcGuitar {
         true
     }
 
-    /// The song asked with `make`, once, going round and round. Null while it is
-    /// not ready.
+    /// The next piece of the song asked with `make`, 16 bits and stereo: a whole
+    /// song is megabytes, too much to hand over in one frame. Empty while it is
+    /// not ready, and after the end.
     #[func]
-    fn made(&mut self) -> Option<Gd<AudioStreamWav>> {
-        let pending = self.pending.take()?;
-        if !pending.is_finished() {
-            self.pending = Some(pending);
-            return None;
-        }
-        match pending.join() {
-            Ok(samples) => {
-                let mut stream = wav(&samples, false);
-                stream.set_stereo(true);
-                stream.set_loop_mode(LoopMode::FORWARD);
-                stream.set_loop_end(samples.len() as i32 / 2);
-                Some(stream)
-            }
-            Err(_) => {
-                godot_error!("DcGuitar: could not play the song");
-                None
+    fn piece(&mut self) -> PackedByteArray {
+        if let Some(pending) = self.pending.take_if(|p| p.is_finished()) {
+            match pending.join() {
+                Ok(song) => (self.song, self.taken) = (song, 0),
+                Err(_) => godot_error!("DcGuitar: could not play the song"),
             }
         }
+        let end = (self.taken + PIECE).min(self.song.len());
+        let piece = &self.song[self.taken..end];
+        let bytes: Vec<u8> = piece.iter().flat_map(|s| s.to_le_bytes()).collect();
+        self.taken = end;
+        PackedByteArray::from(bytes)
+    }
+
+    /// Whether there is more to come from `piece`, now or later.
+    #[func]
+    fn is_playing(&self) -> bool {
+        self.pending.is_some() || self.taken < self.song.len()
     }
 }
 

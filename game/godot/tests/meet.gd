@@ -7,6 +7,7 @@ extends SceneTree
 
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
+const StreetSound := preload("res://world/street_sound.gd")
 const CarModel := preload("res://cars/car_model.gd")
 const CITY := "res://world/paulista.tscn"
 const SETTINGS := "user://meet_test_settings.cfg"
@@ -149,12 +150,16 @@ func _check_strings(id: String) -> void:
 	var player: RefCounted = ClassDB.instantiate(&"DcGuitar")
 	_expect(not player.call("make", "nobody"), "the guitar plays what does not exist")
 	_expect(player.call("make", id), "the guitar does not know %s" % id)
-	var song: AudioStreamWAV
+	var pieces: Array[PackedByteArray] = []
 	for _i in 1200:
-		song = player.call("made")
-		if song != null:
+		var piece: PackedByteArray = player.call("piece")
+		if not piece.is_empty():
+			pieces.append(piece)
+		elif not player.call("is_playing"):
 			break
-		OS.delay_msec(10)
+		else:
+			OS.delay_msec(10)
+	var song := StreetSound.guitar_song(pieces)
 	_expect(song != null and song.stereo and song.get_length() > 40.0, "the guitar has no song")
 	_expect(song != null and song.loop_mode == AudioStreamWAV.LOOP_FORWARD, "the guitar stops")
 

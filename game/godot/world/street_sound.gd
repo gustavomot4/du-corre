@@ -11,6 +11,7 @@ enum Tune { SAMBA, ROCK, ELECTRONIC, CHATTER, BASS, GUITAR }
 enum When { ALWAYS, DAY, NIGHT }
 
 const Buses := preload("res://shared/sound/buses.gd")
+const SideWork := preload("res://shared/side_work.gd")
 const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 
 const BAR := &"Bar"
@@ -46,6 +47,8 @@ const TALK_LEVEL := 0.34
 const YIELDS := 0.8
 const YIELD_M := Vector2(30.0, 9.0)
 const YIELD_MPS := Vector2(12.0, 4.0)
+## Of a song of DcGuitar: 16 bits, twice.
+const GUITAR_FRAME_BYTES := 4
 
 @export var traffic_path: NodePath
 @export var car_path: NodePath
@@ -96,8 +99,6 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if _loading.has("task"):
-		WorkerThreadPool.wait_for_task_completion(_loading["task"])
 	Soundtrack.of(get_tree()).call("step_back", 0.0)
 
 
@@ -140,6 +141,22 @@ func _open_bus() -> void:
 	_muffle.cutoff_hz = MUFFLED_HZ.x
 	_muffle.db = AudioEffectFilter.FILTER_12DB
 	AudioServer.add_bus_effect(index, _muffle)
+
+
+## What DcGuitar handed over in pieces, going round and round. On any thread.
+static func guitar_song(pieces: Array[PackedByteArray]) -> AudioStreamWAV:
+	var bytes := PackedByteArray()
+	for piece in pieces:
+		bytes.append_array(piece)
+	if bytes.is_empty():
+		return null
+	var song := AudioStreamWAV.new()
+	song.format = AudioStreamWAV.FORMAT_16_BITS
+	song.stereo = true
+	song.data = bytes
+	song.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	song.loop_end = bytes.size() / GUITAR_FRAME_BYTES
+	return song
 
 
 func _process(delta: float) -> void:
@@ -292,14 +309,16 @@ func _load() -> void:
 
 func _is_loaded() -> bool:
 	if _loading.has("task"):
-		if not WorkerThreadPool.is_task_completed(_loading["task"]):
-			return false
-		WorkerThreadPool.wait_for_task_completion(_loading["task"])
-		return true
-	var played: AudioStreamWAV = _guitar.call("made")
-	if played != null:
-		_loading["box"] = [played]
-	return played != null
+		return (_loading["task"] as SideWork.Work).is_done()
+	# One piece per frame, put together elsewhere.
+	var piece: PackedByteArray = _guitar.call("piece")
+	if not piece.is_empty():
+		(_loading["pieces"] as Array[PackedByteArray]).append(piece)
+	elif not bool(_guitar.call("is_playing")):
+		var box: Array = _loading["box"]
+		var pieces: Array[PackedByteArray] = _loading["pieces"]
+		_loading["task"] = SideWork.begin(func() -> void: box.append(guitar_song(pieces)))
+	return false
 
 
 # In a bar the same song goes round and round, and so does a busker's.
@@ -308,13 +327,14 @@ func _fetch(id: String) -> void:
 		if _guitar == null:
 			_guitar = ClassDB.instantiate(&"DcGuitar")
 		if _guitar.call("make", id):
-			_loading = {"song": id}
+			var pieces: Array[PackedByteArray] = []
+			_loading = {"song": id, "box": [], "pieces": pieces}
 		else:
 			_songs[id] = null
 		return
 	var box := []
 	var song := {"id": id, "loop": true, "loop_start": 0.0}
-	var task := WorkerThreadPool.add_task(func() -> void: box.append(Soundtrack.read_song(song)))
+	var task := SideWork.begin(func() -> void: box.append(Soundtrack.read_song(song)))
 	_loading = {"song": id, "box": box, "task": task}
 
 
