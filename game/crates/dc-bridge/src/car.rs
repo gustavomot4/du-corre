@@ -283,7 +283,8 @@ impl IRigidBody3D for DcCar {
         };
         let velocity = state.get_linear_velocity();
         let before = self.solved_velocity.replace(velocity).unwrap_or(velocity);
-        if self.takes_damage && self.gliding.is_none() && state.get_contact_count() > 0 {
+        let moved = self.gliding.is_some() || self.shown.is_some();
+        if self.takes_damage && !moved && state.get_contact_count() > 0 {
             self.feel_hits(&state, before);
         }
     }
@@ -1132,7 +1133,7 @@ impl DcCar {
     }
 
     /// Somebody else moves the car from now on, and it does not even touch the ground:
-    /// it stands at `at`, on its wheels, and looks and sounds as told.
+    /// it stands at `at`, on its wheels, looks and sounds as told, and touches nothing.
     pub fn show_as(&mut self, at: Transform3D, now: Shown) {
         let was = self.shown.replace(now);
         if was.is_none() {
@@ -1140,6 +1141,9 @@ impl DcCar {
             base.set_freeze_mode(FreezeMode::KINEMATIC);
             base.set_freeze_enabled(true);
             base.set_physics_interpolation_mode(PhysicsInterpolationMode::OFF);
+            // Whoever moves it knows what it runs into, and has a body for that.
+            base.set_collision_layer(0);
+            base.set_collision_mask(0);
             drop(base);
             self.feel = Feel::default();
         }

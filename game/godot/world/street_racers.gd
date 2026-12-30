@@ -233,8 +233,11 @@ func _build(who: int) -> RigidBody3D:
 	cabin.free()
 	var body := car.get_node("Body") as CarModel
 	body.car_id = one["car"]
+	# Until the traffic takes it, it waits where nobody goes.
+	car.freeze = true
 	add_child(car)
 	_world.call("strikes", car)
+	car.collision_mask = 0
 	return car
 
 

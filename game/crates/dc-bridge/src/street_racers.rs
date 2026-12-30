@@ -15,7 +15,7 @@ use crate::traffic::{CARS_LAYER, DcTraffic, player_body, vector};
 
 /// Further than this from the camera a racer is one more car of the street, in its
 /// own paint, m.
-const WHOLE_M: f32 = 85.0;
+const WHOLE_M: f32 = 60.0;
 /// A driver who races looks this far around, m.
 const SIGHT_M: f32 = 80.0;
 /// The size of a `DcCar` for the others, half of it, m.

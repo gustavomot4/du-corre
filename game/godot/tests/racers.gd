@@ -91,6 +91,8 @@ func _check_race(in_career: bool) -> void:
 		if now["who"] == who:
 			var gap := car.global_position.distance_to((now["at"] as Transform3D).origin)
 			_expect(gap < 1.5, "%s is %.1f m from where the traffic says" % [one["name"], gap])
+	var harm: Dictionary = car.call("damage_report")
+	_expect(harm["bodywork"] == 0.0, "%s came in a bent car" % one["name"])
 	_expect(float(car.call("rpm")) > 500.0, "the engine of %s is off" % one["name"])
 	_street.call("_call_out")
 	if not await _until(func() -> bool: return _marker().visible, 20.0):
