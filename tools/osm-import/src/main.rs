@@ -12,6 +12,7 @@ mod boards;
 mod border;
 mod build;
 mod buildings;
+mod college;
 mod decks;
 mod dem;
 mod dressing;

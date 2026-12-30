@@ -5,6 +5,7 @@
 //! (docs/mapa.md).
 
 use crate::buildings::{Body, Kind};
+use crate::college;
 use crate::geo::{P2, Region, add, dist, dot, inside, lerp, mul, project, sub, unit};
 use crate::landmarks::Landmark;
 use crate::poly;
@@ -88,12 +89,17 @@ pub fn taken(p: P2) -> bool {
     let long = dist(RAMOS_WALL[0], RAMOS_WALL[1]);
     let paving = (RAMOS_PAVED_M..RAMOS_WALK_M + 2.0).contains(&z);
     let pool = (41.0..85.0).contains(&x) && (0.0..18.5).contains(&z);
-    (-1.0..long + 1.0).contains(&x) && (paving || pool) || se_square::taken(p)
+    (-1.0..long + 1.0).contains(&x) && (paving || pool) || se_square::taken(p) || college::taken(p)
 }
 
 /// Lawns people walk up to: no rail round them.
 pub fn is_open_lawn(p: P2) -> bool {
-    inside(p, &[ramos()]) || se_square::holds(p)
+    inside(p, &[ramos()]) || se_square::holds(p) || college::holds(p)
+}
+
+/// Squares the map draws in a way of its own, all paved.
+pub fn squares() -> Vec<Vec<P2>> {
+    vec![college::outline()]
 }
 
 /// The solid heart of each monument, which draws the rest round it.
@@ -114,11 +120,26 @@ pub fn monuments(region: Region, terrain: &Terrain) -> Vec<Body> {
         ));
     }
     // The square is drawn from one of its beds, in the lighter of its two blocks.
-    for (landmark, q, r, tall) in [
-        (Landmark::ZeroMark, se_square::ZERO, 0.42, 1.3),
-        (Landmark::SeSquare, [85.0, 133.0], 0.4, 0.5),
+    for (landmark, at, r, tall) in [
+        (
+            Landmark::ZeroMark,
+            se_square::on_map(se_square::ZERO),
+            0.42,
+            1.3,
+        ),
+        (
+            Landmark::SeSquare,
+            se_square::on_map([85.0, 133.0]),
+            0.4,
+            0.5,
+        ),
+        (
+            Landmark::Founders,
+            college::on_map(college::COLUMN),
+            2.9,
+            8.0,
+        ),
     ] {
-        let at = se_square::on_map(q);
         if region.holds(at, 0.0) {
             let c = |a: f64, b: f64| add(at, [a * r, b * r]);
             let ring = [c(-1.0, -1.0), c(1.0, -1.0), c(1.0, 1.0), c(-1.0, 1.0)];
@@ -150,7 +171,7 @@ fn solid(landmark: Landmark, ring: &[P2], [foot, street]: P2, tall: f64) -> Body
 }
 
 /// Streets and squares lit by posts of black iron with one globe.
-const OLD_LAMPS: [&str; 24] = [
+const OLD_LAMPS: [&str; 27] = [
     "Rua Barão de Itapetininga",
     "Rua Conselheiro Crispiniano",
     "Rua Vinte e Quatro de Maio",
@@ -173,11 +194,14 @@ const OLD_LAMPS: [&str; 24] = [
     "Largo da Misericórdia",
     "Praça Antônio Prado",
     "Praça do Patriarca",
-    "Pátio do Colégio",
-    "Rua Roberto Símonsen",
+    "Rua Roberto Simonsen",
+    "Rua 15 de Novembro",
+    "Rua do Tesouro",
+    "Largo do Café",
+    "Beco do Pinto",
 ];
 /// And with three, where cars go too.
-const TRIPLE_LAMPS: [&str; 9] = [
+const TRIPLE_LAMPS: [&str; 12] = [
     "Praça Ramos de Azevedo",
     "Viaduto do Chá",
     "Rua Coronel Xavier de Toledo",
@@ -186,7 +210,10 @@ const TRIPLE_LAMPS: [&str; 9] = [
     "Rua Líbero Badaró",
     "Praça Doutor João Mendes",
     "Viaduto Santa Ifigênia",
-    "Praça Manuel da Nóbrega",
+    "Praça Padre Manoel da Nóbrega",
+    "Largo Pátio do Colégio",
+    "Viaduto Boa Vista",
+    "Rua Floriano Peixoto",
 ];
 
 /// The post a street of the old centre has instead of the usual one.
@@ -197,6 +224,22 @@ pub fn lamp_of(street: &str) -> Option<dc_world::PropKind> {
     TRIPLE_LAMPS
         .contains(&street)
         .then_some(dc_world::PropKind::TripleLamp)
+}
+
+/// Streets of the old centre with the cables below the pavement and other posts.
+const BURIED: [&str; 7] = [
+    "Praça Clóvis Beviláqua",
+    "Rua Benjamim Constant",
+    "Rua Quintino Bocaiuva",
+    "Rua Venceslau Brás",
+    "Rua General Carneiro",
+    "Rua Anita Garibaldi",
+    "Largo São Francisco",
+];
+
+/// Whether the cables of a street run below it: all over the old centre.
+pub fn is_buried(street: &str) -> bool {
+    lamp_of(street).is_some() || BURIED.contains(&street)
 }
 
 /// What is planted in a row: from one point to another, every so many metres.
@@ -279,6 +322,7 @@ pub fn planted() -> Vec<Planted> {
         put(PropKind::Bush, at, 1.1 + 0.2 * (k % 3) as f64);
     }
     out.extend(se_square::planted());
+    out.extend(college::planted());
     out
 }
 
@@ -288,6 +332,11 @@ pub fn pavement(p: P2) -> Option<u8> {
     const FANS: u8 = 8 + 7;
     /// The square of the cathedral, by `se_floor.gdshaderinc`.
     const SE: u8 = 8 + 8;
+    /// And where the city began, by `college_floor.gdshaderinc`.
+    const COLLEGE: u8 = 8 + 9;
+    if college::holds(p) {
+        return Some(COLLEGE);
+    }
     if se_square::holds(p) {
         return Some(SE);
     }
@@ -311,7 +360,7 @@ mod tests {
         assert!(!taken([1785.0, -1765.0]) && !taken(middle));
         assert!(taken([1806.0, -1741.0]));
         for thing in planted() {
-            let square = se_square::holds(thing.at);
+            let square = se_square::holds(thing.at) || college::holds(thing.at);
             assert!(square || !taken(thing.at), "{:?}", thing.at);
         }
     }

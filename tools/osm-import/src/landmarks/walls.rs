@@ -13,6 +13,8 @@ use crate::mesh::quad;
 
 /// How much narrower a window is at each step in.
 pub(super) const JAMB: f64 = 0.27;
+/// From this `detail` of `Trim::Ashlar` on it is a coat over the wall, not a stone.
+const FIRST_COAT: u8 = 21;
 
 /// `detail` of `Trim::Tracery`: what is drawn between the stones of a window. UV
 /// counts halves of its width, from the middle of where its arch springs.
@@ -50,6 +52,14 @@ pub(super) enum Lace {
     Eye = 14,
     /// A shield in a wreath, all of stone.
     Crest = 15,
+    /// White bars and small panes, as the colony had them, under a straight lintel.
+    Sashes = 16,
+    /// A door of blue planks.
+    Planks = 17,
+    /// A door of dark wood, carved in panels.
+    Panels = 18,
+    /// Blue shutters under a round arch.
+    Shutters = 19,
 }
 
 impl Lace {
@@ -57,8 +67,8 @@ impl Lace {
     /// width: 1 for a pointed arch and 0 for a round one. None under a lintel.
     fn arch(self) -> Option<f64> {
         match self {
-            Self::Salon | Self::Gate | Self::Porch => Some(0.0),
-            Self::Sash => None,
+            Self::Salon | Self::Gate | Self::Porch | Self::Shutters => Some(0.0),
+            Self::Sash | Self::Sashes | Self::Planks | Self::Panels => None,
             _ => Some(1.0),
         }
     }
@@ -182,6 +192,10 @@ impl Model<'_> {
 
     /// Stone in the shade of a hole, 1 a little and 2 deep in it.
     pub(super) fn shade(&self, deep: u8) -> [u8; 4] {
+        // Lime and render are the same all through.
+        if self.finish >= FIRST_COAT {
+            return self.stone();
+        }
         self.trim(Trim::Ashlar, if deep == 0 { 0 } else { deep + 1 })
     }
 

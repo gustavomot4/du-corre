@@ -9,6 +9,7 @@ mod bandeiras;
 mod cathedral;
 mod centre;
 mod civic;
+mod college;
 mod copan;
 mod figures;
 mod glass;
@@ -131,12 +132,21 @@ pub enum Landmark {
     Bahia = 87,
     SquareCream = 88,
     SquareBrown = 89,
+    /// And at the Pátio do Colégio.
+    OfficeNorth = 90,
+    OfficeEast = 91,
+    OldCourt = 92,
+    DarkCorner = 93,
+    HouseOne = 94,
     /// Monuments of the centre, from 96 on: the garden of Praça Ramos de Azevedo, in
     /// `ramos.rs`.
     RamosGarden = 96,
     /// Praça da Sé, in `se.rs`.
     ZeroMark = 97,
     SeSquare = 98,
+    /// The church and college of the Jesuits, and the column before them.
+    College = 99,
+    Founders = 100,
     /// The offices of the Avenida Faria Lima and the Marginal, in `offices.rs`; 113
     /// is a wall of the last one.
     GateOfGlass = 110,
@@ -147,6 +157,7 @@ pub enum Landmark {
 }
 
 const PLACES: &[(i64, Landmark)] = &[
+    (205_784_140, Landmark::College),
     (258_418_502, Landmark::Podium),
     (1_218_038_200, Landmark::Slab),
     (300_541_049, Landmark::Bank),
@@ -289,6 +300,7 @@ impl Landmark {
             Self::MetroTotem => Some(3.5),
             Self::Cathedral => Some(17.0),
             Self::Opera => Some(17.5),
+            Self::College => Some(7.7),
             Self::WhiteTower => Some(96.0),
             Self::PinkTower => Some(87.2),
             Self::Wave => Some(115.0),
@@ -375,6 +387,8 @@ impl Landmark {
                 | Self::Industrias
                 | Self::ZeroMark
                 | Self::SeSquare
+                | Self::College
+                | Self::Founders
                 | Self::Bandeiras
                 | Self::Obelisco
                 | Self::Marquise
@@ -1403,6 +1417,12 @@ pub fn dress(
         Landmark::PalaceteSaoPaulo => m.palacete_tower(body),
         Landmark::RolimTower => m.rolim_lantern(body),
         Landmark::Justice => m.palace_of_justice(body),
+        Landmark::College => m.college(body),
+        Landmark::Founders => m.founders(terrain),
+        Landmark::OfficeNorth => m.office(body, [[2358.9, -1433.5], [2334.6, -1424.1]], 7.2),
+        Landmark::OfficeEast => m.office(body, [[2386.1, -1446.4], [2373.7, -1441.4]], 6.4),
+        Landmark::DarkCorner => m.dark_corner(body, [2314.6, -1430.3]),
+        Landmark::OldCourt => m.old_court(body, [[2310.7, -1447.3], [2300.8, -1471.5]]),
         Landmark::GateOfGlass => m.gate_of_glass(),
         Landmark::Crystal => m.crystal(),
         Landmark::SteelTower => m.steel_tower(body),

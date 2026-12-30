@@ -18,7 +18,7 @@ pub(super) struct Neighbour {
     pub(super) ledges: &'static [Ledge],
 }
 
-pub(super) const NEIGHBOURS: [Neighbour; 26] = [
+pub(super) const NEIGHBOURS: [Neighbour; 31] = [
     // Edifício Alexandre Mackenzie, of the Light, 1929.
     Neighbour {
         id: 421_318_705,
@@ -252,6 +252,55 @@ pub(super) const NEIGHBOURS: [Neighbour; 26] = [
         height: None,
         bay: 3.0,
         ledges: &[(4.8, 0.4, 0.6), (-0.6, 0.4, 0.35)],
+    },
+    // The two offices of Justice, by Ramos de Azevedo, 1891 and 1896.
+    Neighbour {
+        id: 75_531_453,
+        landmark: Landmark::OfficeNorth,
+        height: None,
+        bay: 3.25,
+        ledges: &[(5.9, 0.5, 0.35), (14.9, 0.4, 0.5), (15.3, 0.3, 0.8)],
+    },
+    Neighbour {
+        id: 75_531_452,
+        landmark: Landmark::OfficeEast,
+        height: None,
+        bay: 3.25,
+        ledges: &[(5.9, 0.5, 0.35), (14.9, 0.4, 0.5), (15.3, 0.3, 0.8)],
+    },
+    // The first civil court of appeal.
+    Neighbour {
+        id: 96_124_509,
+        landmark: Landmark::OldCourt,
+        height: None,
+        bay: 3.4,
+        ledges: &[
+            (7.0, 0.7, 0.55),
+            (11.0, 0.4, 0.3),
+            (-6.2, 0.8, 1.0),
+            (-0.6, 0.6, 0.6),
+        ],
+    },
+    // The dark one with the round corner, at the Rua Anchieta.
+    Neighbour {
+        id: 425_691_898,
+        landmark: Landmark::DarkCorner,
+        height: None,
+        bay: 3.0,
+        ledges: &[
+            (4.9, 0.4, 0.4),
+            (8.4, 0.4, 0.5),
+            (-4.0, 0.4, 0.5),
+            (-0.6, 0.6, 0.8),
+        ],
+    },
+    // Casa Número Um, 1880s.
+    Neighbour {
+        id: 205_784_137,
+        landmark: Landmark::HouseOne,
+        height: None,
+        bay: 2.6,
+        ledges: &[(4.3, 0.3, 0.2), (8.4, 0.3, 0.2), (-0.8, 0.5, 0.5)],
     },
 ];
 

@@ -275,7 +275,7 @@ impl Model<'_> {
     }
 
     /// A round corner with a dome, over the roof of the house: `at` on the map.
-    fn over_the_roof(&mut self, body: &Body, at: P2) -> f64 {
+    pub(super) fn over_the_roof(&mut self, body: &Body, at: P2) -> f64 {
         self.f = Frame {
             corner: at,
             x: [1.0, 0.0],

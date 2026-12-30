@@ -12,6 +12,7 @@ use crate::geo::{
 };
 use crate::marginal;
 use crate::mesh::{BlockBuilder, Vertex, WHITE, Wall};
+use crate::old_town;
 use crate::osm::{Area, Osm};
 use crate::paving::{CycleLanes, LITTER, Laid, PLAIN, Pavement, Paving};
 use crate::poly::{self, Pt, Shape, Shapes, pt};
@@ -480,7 +481,8 @@ pub fn partition(
                     let beds = matching(osm, |a| {
                         is_green(a) && !a.tags.is("leisure", "park") && !is_paved_square(a)
                     });
-                    let squares = poly::subtract(&squares, &beds);
+                    let ours = old_town::squares().iter().map(|r| poly::piece(r)).collect();
+                    let squares = poly::join(&poly::subtract(&squares, &beds), &ours);
                     let walks = poly::join(&poly::join(&bands, &squares), &malls(net));
                     poly::close(&walks, 1.0)
                 },

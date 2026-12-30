@@ -23,6 +23,10 @@ const int LACE_PORCH = 12;
 const int LACE_SASH = 13;
 const int LACE_EYE = 14;
 const int LACE_CREST = 15;
+const int LACE_SASHES = 16;
+const int LACE_PLANKS = 17;
+const int LACE_PANELS = 18;
+const int LACE_SHUTTERS = 19;
 
 /// What `Trim::Ashlar` is made of, above the shades of plain stone.
 const int FINISH_RENDER = 4;
@@ -42,8 +46,15 @@ const int FINISH_STEEL = 17;
 const int FINISH_TRAVERTINE = 18;
 const int FINISH_SLATE = 19;
 const int FINISH_BRASS = 20;
-/// Statues and fountains, from here on.
-const int FIRST_MONUMENT = 96;
+const int FINISH_LIME = 21;
+const int FINISH_TILE = 22;
+const int FINISH_BLUE = 23;
+const int FINISH_PINK = 24;
+const int FINISH_RUBBLE = 25;
+const int FINISH_ROSE = 26;
+const int FINISH_SOOT = 27;
+/// The houses of Pátio do Colégio, statues and fountains, from here on.
+const int FIRST_MONUMENT = 90;
 
 /// Where the towers become eight-sided and the lamps of the terraces stand, m.
 const float CHURCH_LEDGE_M = 31.9;
@@ -215,7 +226,15 @@ vec3 theatre_skin(int finish, vec2 m, vec3 at, float up, float stain, float pixe
 		const float DARK[4] = {1.0, 0.80, 0.62, 0.42};
 		return base * mix(stain, 1.0, 0.25) * (1.0 - (deep ? 0.52 : 0.35) * joint) * (finish <= 3 ? DARK[finish] : 1.0);
 	}
-	if (finish == FINISH_ROUGH) {
+	if (finish == FINISH_ROSE) {
+		shine = 0.22;
+		float speck = mix(0.5, hash(floor(m * 110.0)), 1.0 - smoothstep(0.004, 0.02, pixel));
+		return vec3(0.300, 0.172, 0.135) * (0.78 + 0.44 * speck) * (0.86 + 0.28 * noise(m * vec2(1.7, 0.9)));
+	}
+	if (finish == FINISH_SOOT) {
+		return vec3(0.092, 0.088, 0.080) * (0.85 + 0.3 * noise(m * vec2(0.9, 0.4)));
+	}
+	if (finish == FINISH_ROUGH || finish == FINISH_RUBBLE) {
 		// Dark stones of any shape, with the mortar standing out.
 		vec2 q = m / 0.42 + 0.35 * vec2(noise(m * 1.9), noise(m * 1.9 + 7.0));
 		vec2 cell = floor(q);
@@ -239,11 +258,39 @@ vec3 theatre_skin(int finish, vec2 m, vec3 at, float up, float stain, float pixe
 		float joint = within(sqrt(second) - sqrt(first), 0.07, pixel / 0.42);
 		sunk = 0.02 * (1.0 - joint) * hash(owner + 2.0);
 		vec3 rock = mix(vec3(0.120, 0.116, 0.105), vec3(0.245, 0.225, 0.190), hash(owner));
+		rock *= finish == FINISH_RUBBLE ? vec3(0.95, 0.62, 0.42) : vec3(1.0);
 		return mix(rock * (0.8 + 0.4 * noise(m * 9.0)), vec3(0.30, 0.285, 0.25), joint * 0.75) * mix(stain, 1.0, 0.3);
 	}
 	if (finish == FINISH_MARBLE) {
 		shine = 0.42;
 		return vec3(0.640, 0.625, 0.590) * (0.90 + 0.14 * noise(at.xz * 3.0 + at.y * 2.0));
+	}
+	if (finish == FINISH_LIME) {
+		// Whitewash over thick walls: grey where rain runs, brown near the ground.
+		float damp = smoothstep(1.7, 0.2, m.y + 0.8 * noise(m * vec2(0.7, 0.3)));
+		vec3 white = vec3(0.610, 0.602, 0.575) * (0.95 + 0.07 * noise(m * vec2(0.6, 1.3)));
+		sunk = 0.004 * noise(m * 5.0) * near;
+		return mix(white, white * vec3(0.80, 0.74, 0.65), 0.55 * damp) * mix(stain, 1.0, 0.45);
+	}
+	if (finish == FINISH_TILE) {
+		// Half-round tiles in rows down the slope, each its own shade.
+		float row = m.y / 0.17;
+		float turn = abs(fract(m.x / 0.21) - 0.5) * 2.0;
+		float seen = near * (1.0 - smoothstep(0.03, 0.10, pixel));
+		float lip = smoothstep(0.82, 1.0, fract(row));
+		vec2 one = vec2(floor(m.x / 0.21), floor(row));
+		sunk = 0.045 * turn * turn * seen + 0.012 * lip * seen;
+		vec3 clay = mix(vec3(0.215, 0.088, 0.046), vec3(0.330, 0.165, 0.092), mix(hash(one), 0.5, 1.0 - seen));
+		clay = mix(clay, vec3(0.120, 0.090, 0.066), 0.55 * smoothstep(0.55, 0.85, noise(m * vec2(0.8, 0.5))));
+		return clay * mix(0.72, 1.12 - 0.75 * turn * turn, seen) * (1.0 - 0.35 * lip * seen);
+	}
+	if (finish == FINISH_BLUE) {
+		shine = 0.45;
+		return vec3(0.018, 0.068, 0.225) * (0.86 + 0.24 * noise(m * vec2(2.0, 9.0)));
+	}
+	if (finish == FINISH_PINK) {
+		vec3 pink = vec3(0.560, 0.385, 0.272) * (0.94 + 0.10 * noise(m * 0.8));
+		return pink * mix(stain, 1.0, 0.35);
 	}
 	if (finish == FINISH_BRASS) {
 		// Bronze that hands keep clean.
@@ -313,7 +360,7 @@ vec3 theatre_skin(int finish, vec2 m, vec3 at, float up, float stain, float pixe
 // glass round the hall.
 vec3 monument_lamps(int finish, float up) {
 	// A lamp in the grass for each of them.
-	float strong = finish == FINISH_BRONZE || finish == FINISH_FIGURE ? 1.6 : (finish == FINISH_MARBLE ? 0.55 : 0.22);
+	float strong = finish == FINISH_BRONZE || finish == FINISH_FIGURE ? 1.6 : (finish == FINISH_MARBLE ? 0.55 : (finish >= FINISH_LIME ? 0.10 : 0.22));
 	return vec3(1.0, 0.80, 0.52) * strong * clamp(0.8 - up, 0.05, 1.5);
 }
 
@@ -415,6 +462,37 @@ vec3 theatre_lace(int what, vec2 q, float soft, float night, out vec4 solid, out
 		glass = vec3(0.026, 0.028, 0.030);
 		light = vec3(1.0, 0.72, 0.38);
 		strong = 0.28;
+	} else if (what == LACE_SASHES || what == LACE_SHUTTERS) {
+		if (what == LACE_SHUTTERS) {
+			// Blue boards, open a hand wide.
+			frame = vec3(0.020, 0.075, 0.240) * (0.75 + 0.35 * smoothstep(0.2, 0.8, abs(fract(q.y * 5.0) - 0.5) * 2.0));
+			open = abs(q.x) < 0.14 ? 1.0 : -1.0;
+			glass = vec3(0.014, 0.016, 0.020);
+			strong = 0.0;
+		} else {
+			// Three panes across, two sashes one over the other.
+			frame = vec3(0.620, 0.620, 0.590);
+			float bar = min(abs(abs(q.x) - 0.33) - 0.030, abs(abs(q.x) - 0.96) - 0.05);
+			bar = min(bar, abs(fract(q.y / 0.52 + 0.5) - 0.5) * 0.52 - 0.032);
+			bar = min(bar, abs(q.y) - 0.07);
+			open = bar;
+			glass = mix(vec3(0.020, 0.030, 0.055), vec3(0.050, 0.085, 0.150), smoothstep(-2.6, 0.0, q.y));
+			light = vec3(1.0, 0.74, 0.42);
+			strong = 0.22;
+		}
+	} else if (what == LACE_PLANKS) {
+		float plank = abs(fract(q.x * 3.0) - 0.5) * 2.0;
+		frame = vec3(0.018, 0.066, 0.215) * mix(1.0, 0.45, smoothstep(0.86, 0.98, plank) * seen);
+		frame *= 0.9 + 0.2 * noise(q * vec2(3.0, 0.8));
+		open = -1.0;
+	} else if (what == LACE_PANELS) {
+		// Two leaves of dark wood in raised squares.
+		vec2 leaf = vec2(fract(abs(q.x) * 1.0) - 0.5, fract(q.y / 0.68) - 0.5);
+		float square = max(abs(leaf.x), abs(leaf.y));
+		float raised = smoothstep(0.42, 0.34, square) + smoothstep(0.16, 0.10, abs(length(leaf) - 0.12));
+		frame = mix(vec3(0.030, 0.015, 0.009), vec3(0.088, 0.044, 0.025), clamp(raised, 0.0, 1.0));
+		frame *= abs(q.x) < 0.02 ? 0.4 : 1.0;
+		open = -1.0;
 	} else if (what == LACE_EYE) {
 		open = min(min(abs(q.x), abs(q.y)) - 0.03, abs(length(q) - 0.95) - 0.05);
 		glass = vec3(0.035, 0.036, 0.034);

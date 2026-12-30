@@ -98,7 +98,7 @@ impl Model<'_> {
     }
 
     /// `pierced` with one straight step under a lintel: there are hundreds of them.
-    fn plain_window(&mut self, p: Place, [from, to]: P2, y: P2, w: Window) {
+    pub(super) fn plain_window(&mut self, p: Place, [from, to]: P2, y: P2, w: Window) {
         let (l, r) = (w.u - w.half, w.u + w.half);
         for (u, y) in [
             ([from, l], y),
@@ -109,7 +109,7 @@ impl Model<'_> {
             self.sheet(p, u, y, 0.0);
         }
         self.lace(p, w, -w.deep);
-        let shade = self.trim(Trim::Ashlar, SHADE);
+        let shade = self.shade(SHADE - 1);
         let side = [p.u[0], 0.0, p.u[1]];
         for (a, b, toward) in [
             ([l, w.y[0]], [l, w.y[1]], side),
@@ -174,7 +174,7 @@ impl Model<'_> {
     }
 
     /// A ledge with a row of brackets under it. `u` is the wall, `out` how far it goes.
-    fn cornice(&mut self, p: Place, u: P2, y: P2, out: f64) {
+    pub(super) fn cornice(&mut self, p: Place, u: P2, y: P2, out: f64) {
         self.bracketed(p, u, y, out, 0.72);
     }
 

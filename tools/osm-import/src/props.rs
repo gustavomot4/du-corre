@@ -670,7 +670,7 @@ fn poles(
     placed: &mut Placed,
 ) {
     let wired = !matches!(e.class, StreetClass::Trunk | StreetClass::Service);
-    if !wired || e.link || BURIED.contains(&e.name.as_str()) {
+    if !wired || e.link || BURIED.contains(&e.name.as_str()) || old_town::is_buried(&e.name) {
         return;
     }
     let mut row = Vec::new();
