@@ -45,6 +45,8 @@ func _initialize() -> void:
 	_traffic = _city.get_node("Traffic")
 	_car = _city.get_node("Car")
 	_car.set("player_controlled", false)
+	# Those who race use the same way, and two do not fit.
+	_city.get_node("StreetRacers").set("enabled", false)
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("map="):
 			_world.set("folder", argument.substr(4))

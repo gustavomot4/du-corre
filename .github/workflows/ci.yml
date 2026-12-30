@@ -266,6 +266,14 @@ jobs:
           grep -q '^OK: ' meet.log || { echo "meeting point test did not print OK"; exit 1; }
           exit "$status"
 
+      - name: Street racers test
+        run: |
+          status=0
+          "$GODOT_BIN" --headless --path godot --fixed-fps 120 --log-file "$PWD/racers.log" --script res://tests/racers.gd -- "map=res://../../generated/world/toy" || status=$?
+          cat racers.log
+          grep -q '^OK: ' racers.log || { echo "street racers test did not print OK"; exit 1; }
+          exit "$status"
+
       - name: City map test
         run: |
           status=0

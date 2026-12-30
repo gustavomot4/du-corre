@@ -225,7 +225,7 @@ func _check_file() -> void:
 func _check_race() -> void:
 	while not bool(_status("night")):
 		_life.call("wait")
-	_career.call("_follow_clock")
+	_career.call("follow_clock")
 	await _uncovered()
 	_expect(bool(_city.get("night")), "it should be night in the streets")
 	var ahead := -_car.global_basis.z
