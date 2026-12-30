@@ -9,6 +9,7 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+dc-core.workspace = true
 dc-world.workspace = true
 
 [lints]

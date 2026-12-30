@@ -13,7 +13,12 @@ pub enum Manner {
     Quick,
     /// Sews through the lanes: any gap will do, and no turn signal.
     Weaver,
+    /// Out to race, in a car made for it: see `racer.rs`.
+    Racer,
 }
+
+/// Usual braking, m/s².
+pub(crate) const BRAKE: f32 = 2.3;
 
 /// How somebody drives.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -21,8 +26,9 @@ pub struct Temper {
     pub manner: Manner,
     /// Part of the usual speed they go at.
     pub pace: f32,
-    /// Picking up speed, m/s².
+    /// Picking up speed, and slowing down for what is ahead, m/s².
     pub pull: f32,
+    pub brake: f32,
     /// Kept to whoever is ahead, s and m.
     pub headway_s: f32,
     pub gap_m: f32,
@@ -72,13 +78,14 @@ impl Temper {
             Manner::Careful => chance.between(0.0, 0.22),
             Manner::Usual => chance.between(0.32, 0.68),
             Manner::Quick => chance.between(0.85, 1.0),
-            Manner::Weaver => 1.0,
+            Manner::Weaver | Manner::Racer => 1.0,
         };
         let mix = |calm: f32, rushed: f32| calm + (rushed - calm) * hurry;
         let usual = Self {
             manner,
             pace: mix(0.80, 1.34) * kind.pace,
             pull: mix(1.8, 2.8),
+            brake: BRAKE,
             headway_s: mix(1.55, 0.75),
             gap_m: mix(2.8, 1.15),
             react_s: mix(0.8, 0.15) * chance.between(0.7, 1.3),
@@ -100,6 +107,19 @@ impl Temper {
                 squeeze: 0.42,
                 ..usual
             },
+            Manner::Racer => Self {
+                pace: chance.between(1.45, 1.6),
+                brake: 4.6,
+                headway_s: 0.6,
+                react_s: 0.06,
+                nerve: 1.3,
+                itch: 0.01,
+                rude: 3.2,
+                swerve: 2.6,
+                squeeze: 0.42,
+                patience: 0.3,
+                ..usual
+            },
             // Stays in lane unless it makes a real difference.
             Manner::Careful => Self {
                 itch: 1.2,
@@ -112,7 +132,7 @@ impl Temper {
 
     /// Whether others are told about the next move.
     pub fn signals(&self) -> bool {
-        self.manner != Manner::Weaver
+        !matches!(self.manner, Manner::Weaver | Manner::Racer)
     }
 }
 

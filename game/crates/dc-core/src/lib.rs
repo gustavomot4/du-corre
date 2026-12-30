@@ -6,3 +6,4 @@
 
 pub mod frame;
 pub mod test_drive;
+pub mod weave;
