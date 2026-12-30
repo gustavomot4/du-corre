@@ -350,7 +350,7 @@ pub fn place(scene: &Scene, station: Option<&Station>) -> Set {
     mapped_trees(osm, &site, &ground, &mut placed);
     for (i, e) in net.edges.iter().enumerate().filter(|(_, e)| !e.bridge) {
         poles(i, e, plan, &site, &ground, &mut placed);
-        street_trees(i, e, plan, &site, &ground, &mut placed);
+        street_trees(net, i, e, plan, &site, &ground, &mut placed);
     }
     park_furniture(woods, &site, &ground, &mut placed);
     forest(woods, &site, &ground, &mut placed);
@@ -796,6 +796,7 @@ fn mapped_trees(osm: &Osm, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mu
 }
 
 fn street_trees(
+    net: &Network,
     i: usize,
     e: &Edge,
     plan: &Plan,
@@ -812,6 +813,7 @@ fn street_trees(
     if e.link || sidewalk_width(e) < 2.5 {
         return;
     }
+    let bars = is_nightlife(net, e);
     for (n, side) in [1.0, -1.0].into_iter().enumerate() {
         for (k, s) in stations(e, 14.0, 6.0).into_iter().enumerate() {
             let seed = (e.way as u64) ^ ((i as u64) << 36) ^ ((k * 2 + n) as u64) << 52;
@@ -827,14 +829,18 @@ fn street_trees(
             let Some(kerb) = site.kerb(p, outward, half) else {
                 continue;
             };
-            tree(
-                add(p, mul(outward, kerb + TRUNK_M)),
-                seed,
-                8.0,
-                site,
-                ground,
-                placed,
-            );
+            let q = add(p, mul(outward, kerb + TRUNK_M));
+            // Among the bars of the Augusta the city planted thin palms.
+            if bars && draw(seed, 25) < 0.6 {
+                if site.free(q, 0.5, 0.5) && !placed.crowded(q, &AWAY_FROM_POSTS) {
+                    let turn = draw(seed, 21) * std::f64::consts::TAU;
+                    let scale = 0.36 + 0.14 * draw(seed, 22);
+                    let facing = [turn.cos(), turn.sin()];
+                    placed.put(PropKind::Palm, q, ground(q), facing, scale);
+                }
+                continue;
+            }
+            tree(q, seed, 8.0, site, ground, placed);
         }
     }
 }
