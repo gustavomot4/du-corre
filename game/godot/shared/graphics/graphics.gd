@@ -136,6 +136,9 @@ const MIRROR_DEPTH_M := 1.8
 const SHADOW_GAP := 0.1
 const GAP_SHRINK := 1.4
 
+# In force since the game opened: the sun's and the lamps'.
+static var _soft := -Vector2i.ONE
+
 ## Empty for a place that lights its own air whatever the level.
 @export var environment_path := NodePath("../WorldEnvironment")
 @export var sun_path: NodePath
@@ -185,18 +188,31 @@ func _process(delta: float) -> void:
 			apply()
 
 
+## What the shaders are built for. Whoever brings a scene in calls this before the first
+## one is asked for: when the softness of the shadows is set, even to what it was, the
+## engine waits for the last shader on its way and throws all of them away.
+static func prepare(all: Array[Viewport]) -> void:
+	var wanted := chosen()
+	for view in all:
+		view.msaa_3d = wanted["msaa"]
+		view.scaling_3d_scale = wanted["pixels"]
+		view.mesh_lod_threshold = wanted["mesh_px"]
+	RenderingServer.directional_shadow_atlas_set_size(wanted["sun_px"], true)
+	var soft := Vector2i(wanted["sun_soft"], wanted["soft"])
+	if soft != _soft:
+		_soft = soft
+		RenderingServer.directional_soft_shadow_filter_set_quality(soft.x)
+		RenderingServer.positional_soft_shadow_filter_set_quality(soft.y)
+	var cells: int = wanted["mist_cells"]
+	RenderingServer.environment_set_volumetric_fog_volume_size(cells, cells)
+	RenderingServer.environment_set_ssr_half_size(not wanted["ssr_whole"])
+
+
 func apply() -> void:
 	look = chosen()
-	for view: Viewport in [get_viewport()] + views:
-		view.msaa_3d = look["msaa"]
-		view.scaling_3d_scale = look["pixels"]
-		view.mesh_lod_threshold = look["mesh_px"]
-	RenderingServer.directional_shadow_atlas_set_size(look["sun_px"], true)
-	RenderingServer.directional_soft_shadow_filter_set_quality(look["sun_soft"])
-	RenderingServer.positional_soft_shadow_filter_set_quality(look["soft"])
-	var cells: int = look["mist_cells"]
-	RenderingServer.environment_set_volumetric_fog_volume_size(cells, cells)
-	RenderingServer.environment_set_ssr_half_size(not look["ssr_whole"])
+	var all: Array[Viewport] = [get_viewport()]
+	all.append_array(views)
+	prepare(all)
 	Puffs.refine(look["smoke_stops"])
 	MotionBlur.samples = look["blur"]
 	var air := get_node_or_null(environment_path) as WorldEnvironment

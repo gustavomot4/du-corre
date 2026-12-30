@@ -56,6 +56,8 @@ var _sharp := 1.0
 var _tries := 0
 var _shaders := ShaderQueue.new()
 var _is_building := false
+## The cars and the ways to see them that were already glanced at.
+var _met := {}
 
 
 func _init() -> void:
@@ -165,6 +167,12 @@ func _process(_delta: float) -> void:
 		set_process(not _queue.is_empty())
 		return
 	if not _pose(order):
+		return
+	var subject := "%s %s" % [order.look["car"], Shots.kind_of(order.shot)]
+	if not _met.has(subject) and DisplayServer.get_name() != "headless":
+		_met[subject] = true
+		_stage_of(order).glance()
+		_is_building = true
 		return
 	_queue.erase(order)
 	_on_film = order

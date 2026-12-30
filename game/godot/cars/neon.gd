@@ -19,7 +19,7 @@ const REHEARSAL_S := 0.8
 var _material := ShaderMaterial.new()
 var _lamp := OmniLight3D.new()
 var _style := 0
-var _rehearsing := true
+var _rehearsal_s := REHEARSAL_S
 
 
 func _init() -> void:
@@ -44,11 +44,14 @@ func _init() -> void:
 	wear("", Color.BLACK)
 
 
-func _ready() -> void:
-	create_tween().tween_callback(_end_rehearsal).set_delay(REHEARSAL_S)
-
-
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	# Behind the curtain the street is not always drawn (light_rehearsal.gd).
+	if _rehearsal_s > 0.0 and not get_viewport().disable_3d:
+		_rehearsal_s -= delta
+		if _rehearsal_s <= 0.0:
+			_settle()
+	if _style != PULSE:
+		return
 	var beat := pow(0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.0026), 1.6)
 	_lamp.light_energy = LAMP_ENERGY * (0.22 + 0.95 * beat)
 
@@ -66,10 +69,9 @@ func wear(style: String, color: Color) -> void:
 	_lamp.light_color = color
 	_lamp.light_energy = LAMP_ENERGY
 	_lamp.visible = _style > 0
-	visible = _style > 0 or _rehearsing
-	set_process(_style == PULSE)
+	_settle()
 
 
-func _end_rehearsal() -> void:
-	_rehearsing = false
-	visible = _style > 0
+func _settle() -> void:
+	visible = _style > 0 or _rehearsal_s > 0.0
+	set_process(_style == PULSE or _rehearsal_s > 0.0)

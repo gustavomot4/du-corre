@@ -47,8 +47,10 @@ static func around(
 
 
 func _process(_delta: float) -> void:
-	_count += 1
-	if _waiting.is_empty() or _count % APART != 0:
+	# The street is still being got ready behind the curtain (light_rehearsal.gd): a picture
+	# now would hold the game until its shaders are built.
+	_count = 0 if get_viewport().disable_3d else _count + 1
+	if _waiting.is_empty() or _count == 0 or _count % APART != 0:
 		return
 	var view := _views[_waiting.pop_front()]
 	# The same as the window, so that what it needs to draw is already there.

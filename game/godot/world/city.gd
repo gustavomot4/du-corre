@@ -43,8 +43,6 @@ const LIFT_M := 0.15
 ## Main thread time for new blocks per frame, on the road and behind the curtain, ms.
 const BUDGET_MS := 1.5
 const HIDDEN_BUDGET_MS := 6.0
-## How long a cable hangs in front of the camera, behind the curtain.
-const REHEARSAL_S := 0.6
 ## Below the last ground its wheels touched by this much, the car fell off the map.
 const FALL_M := 25.0
 
@@ -269,6 +267,9 @@ func cover(title: String, film := false) -> Node:
 	curtain.credits = world.call("attribution")
 	var rehearsal := LightRehearsal.new()
 	rehearsal.others = [_lights, _beams]
+	var mirror := car.get_node_or_null("Mirror") as CarMirror
+	if mirror != null and mirror.visible:
+		rehearsal.mirrors = [mirror]
 	rehearsal.is_early = func() -> bool:
 		return bool(world.call("busy")) or not bool(_patrol.call("is_ready"))
 	world.set("budget_ms", HIDDEN_BUDGET_MS)
@@ -306,7 +307,11 @@ func _rehearse_wires() -> void:
 	cable.material_override = materials.all[CityMaterials.WIRES]
 	cable.position = Vector3(0, 0, -4)
 	camera.add_child(cable)
-	get_tree().create_timer(REHEARSAL_S).timeout.connect(cable.queue_free)
+	var rehearsal: Node = curtain.rehearsal
+	if is_instance_valid(rehearsal):
+		rehearsal.tree_exited.connect(cable.queue_free)
+	else:
+		cable.queue_free()
 
 
 func _on_uncovered() -> void:

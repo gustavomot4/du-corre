@@ -62,7 +62,9 @@ func _init(car: Node3D) -> void:
 
 
 func _process(delta: float) -> void:
-	_rehearsal_s -= delta
+	# Behind the curtain the street is not always drawn (light_rehearsal.gd).
+	if not get_viewport().disable_3d:
+		_rehearsal_s -= delta
 	_heat = maxf(_heat - delta * _dying, 0.0)
 	var gas := float(_car.call("nitro_flow"))
 	if gas > OPENING_FLOW and not _flowing:

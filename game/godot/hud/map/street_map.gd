@@ -2,6 +2,7 @@
 # on the ground. Shows only streets the current track really has.
 extends Control
 
+const SideWork := preload("res://shared/side_work.gd")
 const Vao := preload("res://shared/ui/vao.gd")
 const StreetMesh := preload("res://hud/map/street_mesh.gd")
 const StreetLines := preload("res://hud/map/street_lines.gd")
@@ -55,6 +56,15 @@ const LEAST := Vector2(9.0, 6.0)
 ## A mark comes in and goes away over these last pixels before the edge.
 const CHIP_FADE := 22.0
 
+
+## The streets as lines, and with their real width for who asks for that. Drawn on another
+## thread, and good even if the map is gone by then.
+class Sheet:
+	extends RefCounted
+	var lines: Mesh
+	var whole: Mesh
+
+
 var style := "cup"
 ## Frame pixels to rise so the gauge below stays clear.
 var lift := 0.0
@@ -70,8 +80,8 @@ var _material: ShaderMaterial
 var _line_look: ShaderMaterial
 ## The mesh for `streets_mesh`, made in another thread: it is long work for
 ## something that is looked at only when the pager opens.
-var _sheet: Mesh
-var _sheet_task := -1
+var _sheet: Sheet
+var _drawing: SideWork.Work
 var _way: MeshInstance2D
 var _way_material: ShaderMaterial
 ## The way the player traced on the big map.
@@ -110,7 +120,7 @@ var _clock := 0.0
 
 
 func setup(id: String, streets: Array, blocks: Array, raise: float) -> void:
-	_wait_for_sheet()
+	_drawing = null
 	style = id
 	lift = raise
 	# The shader puts the streets where the car is this frame, and the marks have
@@ -131,13 +141,8 @@ func setup(id: String, streets: Array, blocks: Array, raise: float) -> void:
 	if style in ["cup", "blade"] and blocks.is_empty():
 		_line_look = _look_of_lines()
 		_roads.material = _line_look
-		_sheet_task = WorkerThreadPool.add_task(
-			func() -> void:
-				var lines := StreetLines.new()
-				lines.add_streets(streets)
-				_roads.set_deferred("mesh", lines.build())
-				_sheet = StreetMesh.build(streets, blocks)
-		)
+		_sheet = Sheet.new()
+		_drawing = SideWork.begin(_draw_sheet.bind(_sheet, streets, blocks))
 	else:
 		_roads.mesh = StreetMesh.build(streets, blocks)
 		_roads.material = _material
@@ -342,24 +347,31 @@ func _never_cull(piece: MeshInstance2D) -> void:
 func streets_mesh() -> Mesh:
 	if _line_look == null:
 		return _roads.mesh
-	_wait_for_sheet()
-	return _sheet
+	if _drawing != null:
+		SideWork.wait(_drawing)
+		_hang_sheet()
+	return _sheet.whole
 
 
-func _wait_for_sheet() -> void:
-	if _sheet_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_sheet_task)
-		_sheet_task = -1
+# A callable does not keep its object, but it keeps what is bound to it.
+static func _draw_sheet(sheet: Sheet, streets: Array, blocks: Array) -> void:
+	var thin := StreetLines.new()
+	thin.add_streets(streets)
+	sheet.lines = thin.build()
+	sheet.whole = StreetMesh.build(streets, blocks)
 
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE:
-		_wait_for_sheet()
+# Whoever is thrown away before its streets are drawn does not wait for them.
+func _hang_sheet() -> void:
+	if _drawing != null and _drawing.is_done():
+		_drawing = null
+		_roads.mesh = _sheet.lines
 
 
 func follow(car: Node3D) -> void:
 	if _material == null:
 		return
+	_hang_sheet()
 	var pose := car.get_global_transform_interpolated()
 	var at := Vector2(pose.origin.x, pose.origin.z)
 	var ahead := -pose.basis.z

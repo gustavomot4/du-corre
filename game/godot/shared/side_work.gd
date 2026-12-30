@@ -47,7 +47,7 @@ static func begin(what: Callable) -> Work:
 
 ## Holds the main thread until a work is done.
 static func wait(work: Work) -> void:
-	while not work.is_done():
+	while not work.is_done() and not _closing:
 		RenderingServer.force_sync()
 		OS.delay_usec(NAP_USEC)
 

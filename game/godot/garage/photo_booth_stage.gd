@@ -264,6 +264,17 @@ func shoot() -> void:
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
+## Draws an empty picture. With the subject in the world, that is enough for the engine to
+## ask for its shaders, without making the game wait for them.
+func glance() -> void:
+	var seen := camera.cull_mask
+	camera.cull_mask = 0
+	shoot()
+	RenderingServer.frame_post_draw.connect(
+		func() -> void: camera.cull_mask = seen, CONNECT_ONE_SHOT
+	)
+
+
 ## Whether the last picture is whole. What is still without its shader comes out torn or
 ## not at all (D-069): wait for ShaderQueue and take it again. The first one of a place
 ## has nothing to reflect yet.

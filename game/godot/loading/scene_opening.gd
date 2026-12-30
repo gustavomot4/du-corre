@@ -7,6 +7,8 @@ extends Node
 signal built(scene: Node3D)
 
 const OpeningCurtain := preload("res://world/opening_curtain.gd")
+const Graphics := preload("res://shared/graphics/graphics.gd")
+const ShaderQueue := preload("res://shared/graphics/shader_queue.gd")
 const LoadingFilm := preload("res://loading/loading_film.gd")
 ## The film has to be on the screen before the work begins.
 const SHOWN_FRAMES := 2
@@ -19,6 +21,7 @@ const LET_GO_MS := 100
 var title := ""
 
 var _path := ""
+var _shaders := ShaderQueue.new()
 var _reading := false
 # Until somebody takes it.
 var _scene: Node3D
@@ -45,12 +48,14 @@ func _ready() -> void:
 	if LoadingFilm.is_here():
 		_curtain.film = LoadingFilm.new()
 	add_child(_curtain)
+	Graphics.prepare([get_viewport()])
 	_build()
 
 
 # Leaving in the middle: the reading ends first, or the engine closes under it, and a
 # scene that nobody got yet goes away here.
 func _exit_tree() -> void:
+	_shaders.leave()
 	while _reading and _is_on_its_way():
 		RenderingServer.force_sync()
 		OS.delay_msec(NAP_MS)
@@ -78,6 +83,10 @@ func _build() -> void:
 	if _scene.has_method("warm_up"):
 		while not bool(_scene.call("warm_up", BUDGET_MS)):
 			await get_tree().process_frame
+	# Coming in asks the threads that build shaders for a few small things: they come once
+	# the big ones are done.
+	while not _shaders.is_empty():
+		await get_tree().process_frame
 	if "curtain" in _scene:
 		_scene.set("curtain", _curtain)
 	else:

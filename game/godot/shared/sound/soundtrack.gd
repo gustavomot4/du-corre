@@ -11,6 +11,7 @@ signal started(song: Dictionary)
 
 const Buses := preload("res://shared/sound/buses.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
+const SideWork := preload("res://shared/side_work.gd")
 const SongCard := preload("res://shared/sound/song_card.gd")
 
 const NAME := "Soundtrack"
@@ -113,8 +114,6 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if _loading.has("task"):
-		WorkerThreadPool.wait_for_task_completion(_loading["task"])
 	if _settings != null and _settings.is_connected("changed", _on_setting_changed):
 		_settings.disconnect("changed", _on_setting_changed)
 
@@ -312,9 +311,8 @@ func _load_ahead() -> void:
 	if silent or _songs.is_empty():
 		return
 	if _loading.has("song"):
-		if not WorkerThreadPool.is_task_completed(_loading["task"]):
+		if not (_loading["task"] as SideWork.Work).is_done():
 			return
-		WorkerThreadPool.wait_for_task_completion(_loading["task"])
 		var stream: AudioStream = (_loading["box"] as Array)[0]
 		if stream == null:
 			push_warning("soundtrack: could not read %s" % _loading["song"]["id"])
@@ -346,7 +344,7 @@ func _load(mood_now: String) -> void:
 	_loading["song"] = next
 	var box := []
 	_loading["box"] = box
-	_loading["task"] = WorkerThreadPool.add_task(func() -> void: box.append(read_song(next)))
+	_loading["task"] = SideWork.begin(func() -> void: box.append(read_song(next)))
 
 
 ## A song ready to play, which takes a moment. Null when it is not there.

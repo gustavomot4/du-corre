@@ -10,7 +10,6 @@ const COUNTERS := [
 	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW,
 	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION,
 ]
-## Frames without a new request before the queue is worth looking at.
 const QUIET_FRAMES := 12
 ## The longest a thread is held waiting for the others, ms.
 const HELD_MS := 400
@@ -20,6 +19,9 @@ const UNHURRIED := "threading/worker_pool/low_priority_thread_ratio"
 
 # Places of whoever left before their turn.
 static var _left: Array[int] = []
+
+## Frames without a new request before the queue is worth looking at.
+var quiet_frames := QUIET_FRAMES
 
 var _asked := -1
 var _quiet := 0
@@ -49,11 +51,17 @@ class Round:
 		_lock.unlock()
 
 
-## Call once per frame until it answers true.
-func is_empty() -> bool:
+## How many shaders the engine asked for since the game opened.
+static func asked_so_far() -> int:
 	var asked := 0
 	for counter: RenderingServer.RenderingInfo in COUNTERS:
 		asked += RenderingServer.get_rendering_info(counter)
+	return asked
+
+
+## Call once per frame until it answers true.
+func is_empty() -> bool:
+	var asked := asked_so_far()
 	_quiet = _quiet + 1 if asked == _asked else 0
 	_asked = asked
 	_sweep()
@@ -62,9 +70,9 @@ func is_empty() -> bool:
 			return false
 		var free := _round.full
 		leave()
-		if free and _quiet >= QUIET_FRAMES:
+		if free and _quiet >= quiet_frames:
 			return true
-	if _quiet >= QUIET_FRAMES and _left.is_empty():
+	if _quiet >= quiet_frames and _left.is_empty():
 		_round = Round.new()
 		_round.wanted = _unhurried_threads()
 		for i in _round.wanted:

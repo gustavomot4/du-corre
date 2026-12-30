@@ -5,6 +5,7 @@
 # lines are moved by their shader. Everything here is in window pixels.
 extends Control
 
+const SideWork := preload("res://shared/side_work.gd")
 const Vao := preload("res://shared/ui/vao.gd")
 const Kinds := preload("res://hud/map/map_kinds.gd")
 const StreetLines := preload("res://hud/map/street_lines.gd")
@@ -75,7 +76,7 @@ var ui := 1.0:
 	set(value):
 		if value != ui:
 			ui = value
-			if _task < 0:
+			if _task == null:
 				_forget_paint()
 ## The closest look there will be, frame pixels per metre.
 var closest := 2.6
@@ -105,7 +106,7 @@ var _district_font: FontVariation
 
 ## Ways that came while nobody looked: `[line, tone]`.
 var _due := {}
-var _task := -1
+var _task: SideWork.Work
 var _plan: NamePlan
 var _lines := {}
 ## What goes with each line of the plan: `{kind, name, size, tone, point}`, its
@@ -136,9 +137,9 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
-		if _task >= 0:
-			WorkerThreadPool.wait_for_task_completion(_task)
-			_task = -1
+		if _task != null:
+			SideWork.wait(_task)
+			_task = null
 		_forget_paint()
 
 
@@ -172,7 +173,7 @@ func setup(world: Node3D) -> void:
 	var labels: Array = world.call("map_labels")
 	var places: Array = world.call("map_places")
 	var streets: Array = world.call("map_streets")
-	_task = WorkerThreadPool.add_task(_prepare.bind(rims, streets, labels, places))
+	_task = SideWork.begin(_prepare.bind(rims, streets, labels, places))
 
 
 func set_car(car: Node3D) -> void:
@@ -505,10 +506,10 @@ func _cut(count: int) -> void:
 ## Has to come before anything is shown. Waits for the other thread, which at
 ## the start of the game takes a moment.
 func wake() -> void:
-	if _task < 0:
+	if _task == null:
 		return
-	WorkerThreadPool.wait_for_task_completion(_task)
-	_task = -1
+	SideWork.wait(_task)
+	_task = null
 	_fixed = _things.size()
 	_add_lines("shore", SHORE, SHORE, 1.6)
 	for kind: String in TINTS:
