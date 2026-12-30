@@ -1,4 +1,4 @@
-# The trains that run beside the avenue. `trains.json`, next to the map of an area,
+# The trains that run beside the avenue. `trains.json`, in the folder of each area,
 # has the tracks they follow and where they stop (tools/osm-import/src/trains.rs);
 # each track has a train every few minutes, on a timetable that never ends. Only the
 # ones near the camera are drawn.
@@ -8,6 +8,9 @@ const TrainMesh := preload("res://world/train_mesh.gd")
 const Buses := preload("res://shared/sound/buses.gd")
 const SHADER := preload("res://world/train.gdshader")
 const FILE := "trains.json"
+const CITY := "city.toml"
+## Farther apart than this, m, two tracks are not one that crosses a border.
+const GAP_M := 14.0
 const KINDS := ["metro", "train"]
 ## Cars of a train, top speed in m/s, pull in m/s², seconds in a station and seconds
 ## from one train to the next.
@@ -151,20 +154,92 @@ func _ready() -> void:
 
 
 func _read(folder: String) -> void:
-	var root := ProjectSettings.globalize_path(folder)
-	var places := [root]
-	for area in DirAccess.get_directories_at(root):
-		places.append(root.path_join(area))
-	for place: String in places:
+	var all: Array[Dictionary] = []
+	for place in _places(folder):
 		var path := place.path_join(FILE)
 		if not FileAccess.file_exists(path):
 			continue
 		var facts: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if facts is Dictionary:
 			for one: Dictionary in facts["runs"]:
-				var run := Run.new()
-				run.open(one)
-				_runs.append(run)
+				all.append(one)
+	for one in joined(all):
+		var run := Run.new()
+		run.open(one)
+		_runs.append(run)
+
+
+# The folder of the map and the ones beside it that `city.toml` puts in the same city,
+# as dc-world does.
+func _places(folder: String) -> PackedStringArray:
+	var own := ProjectSettings.globalize_path(folder).simplify_path()
+	var beside := own.get_base_dir()
+	var list := ConfigFile.new()
+	var names: Array = []
+	if list.load(beside.path_join(CITY)) == OK:
+		names = list.get_value("", "areas", [])
+	var out := PackedStringArray([own])
+	if own.get_file() in names:
+		for area: String in names:
+			if area != own.get_file():
+				out.append(beside.path_join(area))
+	return out
+
+
+## The tracks that go on from one area to the next, as one: a train does not change at
+## the border.
+static func joined(runs: Array[Dictionary]) -> Array[Dictionary]:
+	var out := runs.duplicate()
+	var i := 0
+	while i < out.size():
+		var next := _follower(out, i)
+		if next < 0:
+			i += 1
+			continue
+		out[i] = _one_of(out[i], out[next])
+		out.remove_at(next)
+		if next < i:
+			i -= 1
+	return out
+
+
+# Which run starts where this one ends, and goes the same way; -1 if none does.
+static func _follower(runs: Array[Dictionary], index: int) -> int:
+	var line: Array = runs[index]["points"]
+	var end := _point(line, -1)
+	var way := (end - _point(line, -2)).normalized()
+	var best := -1
+	var least := GAP_M
+	for k in runs.size():
+		if k == index or runs[k]["kind"] != runs[index]["kind"]:
+			continue
+		var other: Array = runs[k]["points"]
+		var start := _point(other, 0)
+		var goes := (_point(other, 1) - start).normalized()
+		var gap := start - end
+		# On the same track, not on the one beside it.
+		if gap.length() < least and goes.dot(way) > 0.9 and gap.dot(way) > 0.9 * gap.length():
+			least = gap.length()
+			best = k
+	return best
+
+
+static func _one_of(a: Dictionary, b: Dictionary) -> Dictionary:
+	var long := 0.0
+	var line: Array = a["points"].duplicate()
+	for i in range(1, line.size() / 3):
+		long += _point(line, i).distance_to(_point(line, i - 1))
+	long += _point(line, -1).distance_to(_point(b["points"], 0))
+	line.append_array(b["points"])
+	var stops: Array = a["stops"].duplicate()
+	for stop: float in b["stops"]:
+		stops.append(stop + long)
+	return {"kind": a["kind"], "points": line, "stops": stops}
+
+
+static func _point(line: Array, index: int) -> Vector3:
+	var i := index * 3 if index >= 0 else line.size() + index * 3
+	return Vector3(line[i], line[i + 1], line[i + 2])
 
 
 func _process(delta: float) -> void:

@@ -25,12 +25,17 @@ const PLATFORM_M: f64 = 13.0;
 const STATION_M: f64 = 160.0;
 /// The other track of the pair.
 const PAIR_M: f64 = 7.0;
+/// From here on the map is of one mind about the way of a track.
+const SURE: f64 = 0.7;
 
 pub struct Run {
     pub line: Line,
     pub points: Vec<[f64; 3]>,
     /// Where the middle of the train stops, m from the first point.
     pub stops: Vec<f64>,
+    /// How much of it whoever drew the map followed from its first point on, from
+    /// -1 to 1.
+    drawn: f64,
 }
 
 fn plan(p: [f64; 3]) -> P2 {
@@ -49,8 +54,11 @@ pub fn runs(
     for line in [Line::Metro, Line::Train] {
         for chain in chains(tracks, line) {
             let mut points: Vec<[f64; 3]> = Vec::new();
+            let (mut along, mut whole) = (0.0, 0.0);
             for (e, forward) in chain {
                 let long = tracks.land.edges[e].length();
+                along += if forward { long } else { -long };
+                whole += long;
                 let n = (long / STEP_M).round().max(1.0) as usize;
                 for k in usize::from(!points.is_empty())..=n {
                     let s = long * k as f64 / n as f64;
@@ -62,6 +70,7 @@ pub fn runs(
                 line,
                 points,
                 stops: Vec::new(),
+                drawn: along / whole.max(1.0),
             }));
         }
     }
@@ -70,7 +79,7 @@ pub fn runs(
         smooth(&mut run.points);
         run.stops = stops(&run.points, &middles);
     }
-    keep_right(&mut out);
+    set_ways(&mut out);
     out
 }
 
@@ -201,10 +210,15 @@ fn stops(points: &[[f64; 3]], middles: &[P2]) -> Vec<f64> {
     out
 }
 
-/// The two tracks of a pair go opposite ways, each with the other on its left.
-fn keep_right(runs: &mut [Run]) {
+/// The survey draws a track the way its trains go: the metro keeps to the right and the
+/// old railway to the left. Where it is not of one mind, the two tracks of a pair go
+/// opposite ways, each with the other on its left.
+fn set_ways(runs: &mut [Run]) {
     let turned: Vec<bool> = (0..runs.len())
         .map(|i| {
+            if runs[i].drawn.abs() > SURE {
+                return runs[i].drawn < 0.0;
+            }
             let mut side = 0.0;
             for w in runs[i].points.windows(2).step_by(12) {
                 let (p, way) = (plan(w[0]), sub(plan(w[1]), plan(w[0])));
