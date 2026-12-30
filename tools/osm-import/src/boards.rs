@@ -17,7 +17,7 @@ use crate::terrain::Terrain;
 /// The list the letters are drawn from.
 const SHEET: &str = include_str!("../../../game/godot/world/road_boards.gd");
 /// Other spellings of the survey, small letters, and what the boards write.
-const SPELLINGS: [(&str, &str); 120] = [
+const SPELLINGS: &[(&str, &str)] = &[
     ("itaim", "Itaim Bibi"),
     ("sto. amaro", "Santo Amaro"),
     ("interlagos e morumbi", "Interlagos"),
@@ -141,6 +141,43 @@ const SPELLINGS: [(&str, &str); 120] = [
     ("jardim analia franco", "Vila Formosa"),
     ("presidente dutra", "Dutra"),
     ("via dutra", "Dutra"),
+    ("rodovia ayrton senna", "Ayrton Senna"),
+    ("rodovia dutra", "Dutra"),
+    ("rodovia presidente dutra", "Dutra"),
+    ("rodovia anhanguera", "Anhanguera"),
+    ("via anhanguera", "Anhanguera"),
+    ("rodovia bandeirantes", "Bandeirantes"),
+    ("rodovia dos bandeirantes", "Bandeirantes"),
+    ("via bandeirantes", "Bandeirantes"),
+    ("rodovia castelo branco", "C. Branco"),
+    ("via castelo branco", "C. Branco"),
+    ("via fernão dias", "Fernão Dias"),
+    ("via raposo tavares", "R. Tavares"),
+    ("marg. tiete", "Marg. Tietê"),
+    ("ceasa", "CEAGESP"),
+    ("aeroporto guarulhos", "Guarulhos"),
+    ("aeroporto de guarulhos", "Guarulhos"),
+    ("avenida pacaembu", "Av. Pacaembu"),
+    ("avenida inajar de souza", "Av. I. de Souza"),
+    ("avenida ermano marchetti", "Av. E. Marchetti"),
+    ("avenida cruzeiro do sul", "Av. Cruz. do Sul"),
+    ("avenida braz leme", "Av. Braz Leme"),
+    ("avenida pompeia", "Av. Pompeia"),
+    ("avenida pompéia", "Av. Pompeia"),
+    ("avenida sumaré", "Sumaré"),
+    ("ponte piqueri", "Pte. do Piqueri"),
+    ("ponte do piqueri", "Pte. do Piqueri"),
+    ("ponte vila guilherme", "Pte. V. Guilherme"),
+    ("ponte vila maria", "Pte. Vila Maria"),
+    ("parque anhembi", "Pq. Anhembi"),
+    ("anhembi", "Pq. Anhembi"),
+    ("parque novo mundo", "Pq. Novo Mundo"),
+    ("parque são domingos", "Pq. São Domingos"),
+    ("vila nova cachoeirinha", "V. N. Cachoeirinha"),
+    ("freguesia do o", "Freguesia do Ó"),
+    ("são miguel paulista", "São Miguel"),
+    ("viaduto elevado", "Elevado"),
+    ("vila maria alta", "Vila Maria"),
 ];
 
 /// Lines on a board, and the size of it, m.
@@ -479,8 +516,8 @@ mod tests {
         let known = labels();
         assert!(known.len() > 60 && known.len() < usize::from(STEEL));
         for (from, to) in SPELLINGS {
-            assert!(known.contains(&to), "{to}");
-            assert_eq!(from, from.to_lowercase());
+            assert!(known.contains(to), "{to}");
+            assert_eq!(*from, from.to_lowercase());
             assert!(number(&known, from).is_some());
         }
         assert_eq!(number(&known, " Interlagos "), Some(0));

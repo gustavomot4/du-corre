@@ -12,7 +12,7 @@ use crate::osm::{Area, Osm};
 use crate::poly::{self, Shapes};
 
 /// Written over the streets, so they stand where there is room for them.
-const DISTRICTS: [(&str, P2); 47] = [
+const DISTRICTS: &[(&str, P2)] = &[
     ("Paulista", [300.0, 330.0]),
     ("Baixo Augusta", [330.0, -640.0]),
     ("Consolação", [560.0, -1210.0]),
@@ -64,12 +64,33 @@ const DISTRICTS: [(&str, P2); 47] = [
     ("Real Parque", [-4620.0, 5000.0]),
     ("Morumbi", [-5250.0, 6150.0]),
     ("Vila Cordeiro", [-4150.0, 6250.0]),
+    // Marginal Tietê.
+    ("Barra Funda", [-1000.0, -3560.0]),
+    ("Bom Retiro", [1500.0, -3900.0]),
+    ("Canindé", [3560.0, -4150.0]),
+    ("Anhembi", [1150.0, -5350.0]),
+    ("Casa Verde", [-900.0, -5700.0]),
+    ("Santana", [3000.0, -5800.0]),
+    ("Limão", [-2200.0, -5900.0]),
+    ("Freguesia do Ó", [-4150.0, -6000.0]),
+    ("Água Branca", [-2600.0, -4200.0]),
+    ("Lapa", [-4900.0, -4350.0]),
+    ("Piqueri", [-5900.0, -5950.0]),
+    ("Vila Leopoldina", [-7300.0, -3900.0]),
+    ("Vila dos Remédios", [-9300.0, -5300.0]),
+    ("Vila Jaguara", [-7900.0, -5750.0]),
+    ("Cebolão", [-9700.0, -4350.0]),
+    ("Jaguaré", [-8600.0, -1700.0]),
+    ("Alto de Pinheiros", [-6300.0, -1500.0]),
+    ("Vila Guilherme", [4900.0, -5000.0]),
+    ("Vila Maria", [6700.0, -4400.0]),
+    ("Belenzinho", [5700.0, -3050.0]),
 ];
 
 /// Outlines of the survey by their number, negative for a relation, with the
 /// name people use. Whatever belongs to a company has the name it goes by in the
 /// game (docs/mapa.md).
-const NAMED: [(i64, PlaceKind, &str); 63] = [
+const NAMED: &[(i64, PlaceKind, &str)] = &[
     (1_370_081_491, PlaceKind::Landmark, "Museu do Vão"),
     (1_218_038_200, PlaceKind::Landmark, "Conjunto Nacional"),
     (407_403_382, PlaceKind::Landmark, "Pirâmide da Indústria"),
@@ -147,6 +168,23 @@ const NAMED: [(i64, PlaceKind, &str); 63] = [
     (75_196_540, PlaceKind::Park, "Parque Alfredo Volpi"),
     (1_055_191_647, PlaceKind::Park, "Parque Bruno Covas"),
     (423_876_509, PlaceKind::Park, "Largo da Batata"),
+    // Marginal Tietê.
+    (318_729_277, PlaceKind::Landmark, "Estádio do Canindé"),
+    (317_517_550, PlaceKind::Landmark, "Estádio Nicolau Alayon"),
+    (203_621_978, PlaceKind::Landmark, "Pavilhão do Anhembi"),
+    (520_679_189, PlaceKind::Landmark, "Mercado da Lapa"),
+    (157_905_662, PlaceKind::Landmark, "CEAGESP"),
+    (104_410_401, PlaceKind::Landmark, "Museu de Arte Sacra"),
+    (1_191_543_516, PlaceKind::Park, "Memorial da América Latina"),
+    (158_296_140, PlaceKind::Park, "Campo de Bagatelle"),
+    (299_735_683, PlaceKind::Park, "Praça Armênia"),
+    (555_270_239, PlaceKind::Park, "Parque Jardim das Perdizes"),
+    (320_142_567, PlaceKind::Park, "Parque Orlando Villas-Bôas"),
+    (320_142_569, PlaceKind::Park, "Parque Cândido Portinari"),
+    (23_268_044, PlaceKind::Park, "Parque Villa-Lobos"),
+    (172_870_063, PlaceKind::Park, "Praça Panamericana"),
+    (16_150_374, PlaceKind::Park, "Parque Piqueri"),
+    (186_523_219, PlaceKind::Park, "Parque do Belém"),
 ];
 
 /// Streets that are a place by themselves.
@@ -155,18 +193,34 @@ const STREETS: [(&str, &str); 2] = [
     ("Avenida Duque de Caxias", "Rua do Som"),
 ];
 
-/// Train stations along the river, by the part of their name that is a place.
-const TRAINS: [(&str, P2); 6] = [
+/// Train stations along the rivers, by the part of their name that is a place.
+const TRAINS: &[(&str, P2)] = &[
     ("Pinheiros", [-4814.0, 557.0]),
     ("Hebraica-Rebouças", [-4364.0, 1348.0]),
     ("Cidade Jardim", [-3602.0, 2640.0]),
     ("Vila Olímpia", [-3760.0, 3541.0]),
     ("Berrini", [-4174.0, 4797.0]),
     ("Morumbi", [-4670.0, 6667.0]),
+    ("Barra Funda", [-1173.0, -3975.0]),
+    ("Tiradentes", [2385.0, -3377.0]),
+    ("Armênia", [2722.0, -3987.0]),
+    ("Portuguesa-Tietê", [3129.0, -5012.0]),
+    ("Carandiru", [3158.0, -5777.0]),
+    ("Água Branca", [-3308.0, -4440.0]),
+    ("Santa Marina", [-3653.0, -5239.0]),
+    ("Lapa", [-4902.0, -4845.0]),
+    ("Domingos de Moraes", [-6715.0, -4720.0]),
+    ("Imperatriz Leopoldina", [-8341.0, -4173.0]),
+    ("Ceasa", [-8848.0, -2672.0]),
+    ("Villa-Lobos - Jaguaré", [-7835.0, -1741.0]),
+    ("Cidade Universitária", [-5711.0, -424.0]),
 ];
-const BRIDGES: [(&str, P2); 2] = [
+const BRIDGES: &[(&str, P2)] = &[
     ("Ponte Estaiada", [-4401.0, 5692.0]),
     ("Usina de Traição", [-3890.0, 3790.0]),
+    ("Sambódromo do Anhembi", [1040.0, -5012.0]),
+    ("Estaiadinha", [1924.0, -4646.0]),
+    ("Torres da Ponte das Bandeiras", [2625.0, -4637.0]),
 ];
 
 /// Patches smaller than this are not drawn, m².

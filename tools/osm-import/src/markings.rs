@@ -23,6 +23,8 @@ pub const YELLOW_PAINT: [u8; 4] = [230, 170, 40, 255];
 const RED_PAINT: [u8; 4] = [122, 34, 24, 255];
 /// Lights closer than this never let two streets go at once, m.
 const ONE_PLAN_M: f64 = 40.0;
+/// Crossings with lights this near to each other are of one corner, m.
+const ONE_CORNER_M: f64 = 30.0;
 /// Above the road: enough against z-fighting, too little to be seen as a step.
 const RAISE_M: f64 = 0.02;
 const LINE_M: f64 = 0.12;
@@ -290,6 +292,25 @@ fn lane_turns(e: &Edge, forward: bool, ways: &BTreeMap<i64, Vec<&Way>>) -> Optio
     })
 }
 
+fn ends(net: &Network, edge: usize) -> [usize; 2] {
+    let e = &net.edges[edge];
+    [e.start, e.end]
+}
+
+/// Whoever has a place within `reach` of another's follows the same first one.
+fn join(leads: &mut BTreeMap<usize, usize>, places: &[(usize, P2)], reach: f64) {
+    for (k, (a, p)) in places.iter().enumerate() {
+        for (b, _) in places[k + 1..].iter().filter(|(_, q)| dist(*p, *q) < reach) {
+            let (a, b) = (leads[a], leads[b]);
+            if a != b {
+                for led in leads.values_mut().filter(|led| **led == a.max(b)) {
+                    *led = a.min(b);
+                }
+            }
+        }
+    }
+}
+
 impl Plan {
     pub fn new(net: &Network, osm: &Osm, rights: &Rights) -> Self {
         let group = groups(net);
@@ -341,27 +362,39 @@ impl Plan {
             .zip(timings.iter().copied())
             .collect();
         // Lights this near follow one plan, whatever street they are on: that of
-        // the first junction around.
-        let leader = |p: P2| {
-            let mut near = junctions.iter().filter(|(_, s)| dist(s.at, p) < ONE_PLAN_M);
-            near.next().map(|(g, _)| *g)
-        };
+        // the first junction around, which may follow another in its turn.
+        let slot_of = |i: usize, z: &Zebra| z.slot.map(|slot| group[ends(net, i)[slot]]);
+        let mut near: Vec<(usize, P2)> = junctions.iter().map(|(g, s)| (*g, s.at)).collect();
+        let mut leads: BTreeMap<usize, usize> = junctions.keys().map(|g| (*g, *g)).collect();
+        join(&mut leads, &near, ONE_PLAN_M);
+        near.clear();
+        for (i, z) in zebras.iter().filter(|(_, z)| z.signal) {
+            if let Some(g) = slot_of(*i, z).filter(|g| junctions.contains_key(g)) {
+                near.push((g, net.edges[*i].at(z.at).0));
+            }
+        }
+        join(&mut leads, &near, ONE_CORNER_M);
         let shown = |g: usize, d: P2| {
-            let g = junctions.get(&g).and_then(|s| leader(s.at)).unwrap_or(g);
+            let g = leads.get(&g).copied().unwrap_or(g);
             by_group.get(&g).map(|t| {
                 let way = first[g].map(|(_, d)| d);
                 (*t, way.is_some_and(|w| dot(w, d).abs() < 0.707))
             })
         };
+        let around = |p: P2| {
+            let corner = near.iter().find(|(_, q)| dist(*q, p) < ONE_CORNER_M);
+            let site = || junctions.iter().find(|(_, s)| dist(s.at, p) < ONE_PLAN_M);
+            corner.map(|(g, _)| *g).or_else(|| site().map(|(g, _)| *g))
+        };
         let mut own = timings.iter().skip(junctions.len());
         for (i, z) in &zebras {
             let e = &net.edges[*i];
-            let phase = match z.slot.map(|slot| group[[e.start, e.end][slot]]) {
+            let phase = match slot_of(*i, z) {
                 _ if !z.signal => None,
                 None => {
                     let alone = own.next().map(|t| (*t, false));
                     let (p, d, _) = e.at(z.at);
-                    leader(p).and_then(|g| shown(g, d)).or(alone)
+                    around(p).and_then(|g| shown(g, d)).or(alone)
                 }
                 Some(g) => shown(g, e.at(z.at).1),
             };

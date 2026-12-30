@@ -1,8 +1,11 @@
 name = "Vila Maria e Tatuapé"
-# Só as linhas estão certas: o mapa ainda não veio.
-ready = false
+ready = true
+# From the bus station of Tietê to the bridge of Tatuapé, the beginning of the
+# Dutra, and Avenida Salim Farah Maluf down to the Radial.
 works = true
 lined = true
+boards = true
+mix = "leste"
 rows = [
     [-20, 15, 17],
     [-19, 15, 21],
@@ -15,3 +18,24 @@ rows = [
     [-12, 26, 31],
     [-11, 27, 31],
 ]
+
+# Pari and Belém, south of the river.
+[[quarter]]
+mix = "fabrica"
+x = [3800.0, 6400.0]
+z = [-4600.0, -2500.0]
+
+[[spawn]]
+name = "Marginal Tietê, na Vila Maria"
+street = "Marginal Tietê (Expressa)"
+near = [5000.0, -4300.0]
+toward = [1.0, 0.2]
+
+[[spawn]]
+name = "Av. Salim Farah Maluf"
+street = "Avenida Salim Farah Maluf"
+near = [7450.0, -2800.0]
+toward = [0.2, 1.0]
+
+[rails]
+halls = []

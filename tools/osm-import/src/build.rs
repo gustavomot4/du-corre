@@ -11,6 +11,7 @@ use dc_world::{
 use rayon::prelude::*;
 
 use crate::adverts;
+use crate::anhembi::{self, Anhembi};
 use crate::area::{Area as CityArea, Railways};
 use crate::atlas;
 use crate::avenue::{self, Median};
@@ -54,6 +55,7 @@ use crate::trades::{Markets, Stock};
 use crate::trains;
 use crate::typology::Quarters;
 use crate::venue;
+use crate::watch_towers::{self, Towers};
 use crate::woods::Woods;
 use crate::yards::{self, Yards};
 use crate::{
@@ -367,6 +369,8 @@ fn assemble(
     let stayed = Stayed::build(&net, &decks, &terrain);
     let quercia = Quercia::build(&net, &decks, &terrain);
     let masts = landmarks::sumare::Masts::find(osm, &terrain);
+    let towers = Towers::build(region, &terrain);
+    let anhembi = Anhembi::build(osm, region, &terrain);
     let power = if ask.plan.works {
         Power::find(osm, &net, &terrain)
     } else {
@@ -528,7 +532,9 @@ fn assemble(
                 || power.stands_on(at)
                 || masts.stands_on(at)
                 || stayed::stands_on(at)
-                || quercia::stands_on(at))
+                || quercia::stands_on(at)
+                || watch_towers::stands_on(at)
+                || anhembi::stands_on(at))
         });
     }
     clock.lap("crossings and props");
@@ -615,6 +621,12 @@ fn assemble(
             if let Some(quercia) = &quercia {
                 quercia.emit(*id, true, &mut full);
             }
+            if let Some(towers) = &towers {
+                towers.emit(*id, true, &mut full);
+            }
+            if let Some(anhembi) = &anhembi {
+                anhembi.emit(*id, true, &mut full);
+            }
             markings::paint(
                 &mut full,
                 &plan.within(&bounds, Bed::Road),
@@ -687,6 +699,12 @@ fn assemble(
             }
             if let Some(quercia) = &quercia {
                 quercia.emit(*id, false, &mut distant);
+            }
+            if let Some(towers) = &towers {
+                towers.emit(*id, false, &mut distant);
+            }
+            if let Some(anhembi) = &anhembi {
+                anhembi.emit(*id, false, &mut distant);
             }
             railway.emit_far(*id, &terrain, &mut distant);
             stations.emit(*id, &tracks, &terrain, &decks, false, &mut distant);

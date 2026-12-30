@@ -1,8 +1,10 @@
 name = "Freguesia do Ó"
-# Só as linhas estão certas: o mapa ainda não veio.
-ready = false
+ready = true
+# The expressway from the bridge of Limão to the one of Freguesia, with Água Branca.
 works = true
 lined = true
+boards = true
+mix = "leste"
 rows = [
     [-24, -17, -8],
     [-23, -17, -8],
@@ -13,3 +15,18 @@ rows = [
     [-18, -17, -8],
     [-17, -17, -8],
 ]
+
+# Água Branca, between the river and the railways: factories and depots.
+[[quarter]]
+mix = "fabrica"
+x = [-4400.0, -1700.0]
+z = [-5700.0, -3900.0]
+
+[[spawn]]
+name = "Marginal Tietê, na Freguesia do Ó"
+street = "Marginal Tietê (Expressa)"
+near = [-3000.0, -5700.0]
+toward = [1.0, 0.2]
+
+[rails]
+halls = []

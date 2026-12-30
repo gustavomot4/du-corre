@@ -2,6 +2,7 @@
 
 mod adverts;
 mod airport;
+mod anhembi;
 mod area;
 mod arena;
 mod atlas;
@@ -85,6 +86,7 @@ mod typology_tests;
 mod venue;
 mod verify;
 mod walks;
+mod watch_towers;
 mod wires;
 mod woods;
 mod yards;

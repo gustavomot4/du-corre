@@ -45,8 +45,8 @@ impl Tier {
     /// The rows themselves, without what holds them.
     pub fn seat(&self, site: &mut Site) {
         let count = ((self.u[1] - self.u[0]) / PIECE_M).ceil().max(1.0);
-        let bare = look(Part::Steps, 0, Tone::Grey);
-        let seats = look(Part::Seats, 0, Tone::White);
+        let bare = look(Part::Steps, 1, Tone::Grey);
+        let seats = look(Part::Seats, 1, Tone::White);
         for k in 0..count as usize {
             let u =
                 [k, k + 1].map(|k| lerp([self.u[0], 0.0], [self.u[1], 0.0], k as f64 / count)[0]);
@@ -252,7 +252,7 @@ fn bend(site: &mut Site) {
     ];
     const BACK: f64 = -52.2;
     const ROWS: usize = 22;
-    let grey = look(Part::Steps, 0, Tone::Grey);
+    let grey = look(Part::Steps, 1, Tone::Grey);
     let beige = look(Part::Concrete, 0, Tone::Beige);
     let first = 2.4;
     let top = first + ROWS as f64 * 0.38;
@@ -264,9 +264,10 @@ fn bend(site: &mut Site) {
                 [p[0], p[1], w]
             };
             let q = [at(k, a), at(k + 1, a), at(k + 1, b), at(k, b)].map(|p| site.p(p));
-            let m = |t: f64| 24.0 * t;
+            // Up the risers as well, or the grain has no direction to lean in.
+            let m = |(t, w): (f64, f64)| 24.0 * t + w;
             let (x, y) = (FRONT[k][0], FRONT[k + 1][0]);
-            let uv = [[x, m(a.0)], [y, m(a.0)], [y, m(b.0)], [x, m(b.0)]];
+            let uv = [[x, m(a)], [y, m(a)], [y, m(b)], [x, m(b)]];
             let below = site.p([x, -140.0, -60.0]);
             site.kit.face(&q, &uv, Some(below), grey);
         };

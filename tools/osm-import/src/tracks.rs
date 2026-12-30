@@ -158,7 +158,9 @@ impl Tracks {
                     .to_owned(),
                 ),
             ];
-            if way.tags.yes("bridge") && !way.tags.has("service") {
+            // A yard has no bridges; a siding beside the main line goes over with it.
+            let siding = way.tags.is("service", "siding") && way.tags.layer() > 0;
+            if way.tags.yes("bridge") && (siding || !way.tags.has("service")) {
                 tags.push(("bridge", "yes".to_owned()));
                 tags.push(("layer", way.tags.layer().max(1).to_string()));
             }

@@ -1,8 +1,11 @@
 name = "Jaguaré e Villa-Lobos"
-# Só as linhas estão certas: o mapa ainda não veio.
-ready = false
+ready = true
+# The Marginal Pinheiros from the Cebolão to the bridge of Cidade Universitária,
+# with the CEAGESP and the park Villa-Lobos.
 works = true
 lined = true
+boards = true
+mix = "oficinas"
 rows = [
     [-12, -39, -29],
     [-11, -38, -28],
@@ -16,3 +19,19 @@ rows = [
     [-3, -29, -20],
     [-2, -27, -20],
 ]
+
+# Alto de Pinheiros and City Lapa: houses among trees.
+[[quarter]]
+mix = "jardins"
+x = [-7000.0, -4300.0]
+z = [-2600.0, -200.0]
+
+[[spawn]]
+name = "Marginal Pinheiros, no Villa-Lobos"
+street = "Marginal Pinheiros (Expressa)"
+near = [-7600.0, -1400.0]
+toward = [-0.8, -0.6]
+
+# Ceasa and Cidade Universitária.
+[rails]
+halls = [163637466, 163637468]

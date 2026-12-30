@@ -6,6 +6,7 @@ use dc_world::{BlockId, Shops, StreetClass, Surface};
 use rayon::prelude::*;
 
 use crate::adverts::Advert;
+use crate::anhembi;
 use crate::avenue;
 use crate::dressing::{self, Shelf, Trim};
 use crate::geo::{
@@ -131,6 +132,7 @@ pub fn tagged(osm: &Osm) -> Vec<Tagged<'_>> {
                 || (t.layer() < 0 && !t.has("height"))
                 || t.is("parking", "underground")
                 || landmarks::is_repeated(area.id)
+                || anhembi::is_drawn(area.id)
             {
                 return None;
             }

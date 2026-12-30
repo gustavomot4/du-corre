@@ -18,7 +18,7 @@ O gerador já faz isso (`shrink.rs`): [plan.rs](../tools/osm-import/src/plan.rs)
 | Paulista e Augusta | 9,4 km² | pronta |
 | Centro e Liberdade | 3,8 km² | pronta, falta o dono avaliar |
 | Ibirapuera e Moema | 5,8 km² | pronta, falta o dono avaliar |
-| Marginal Tietê e sambódromo | 2,5 km² | proposta |
+| Marginal Tietê, sambódromo e Cebolão | 46 km² | pronta, falta o dono avaliar |
 | Marginal Pinheiros e ponte estaiada | 2 km² | proposta |
 | Interlagos | 2 km² | proposta |
 | Brás e Mooca | 1,5 km² | proposta |
@@ -500,6 +500,10 @@ A área fica no lugar e no tamanho reais, sem encolher. Na divisa, os dois lados
 - Viaduto com dobra ou rampa muito forte: o mapa costuma marcar a ponte só em cima da rua. Diga em `[[raised]]` de que nó até que nó o acesso já é rampa. O `verify` lista as piores dobras e rampas no fim.
 - Com `greens`, que toda área nova tem, o canteiro entre duas pistas de avenida é grama, e lote a mais de 25 m de qualquer prédio também.
 - As contas do jogo perdem precisão longe da origem. A 16 km, em Interlagos, um passo é de uns 2 mm, e a vista de dentro do carro treme 0,1 pixel em 720p: medido, não se vê.
+- `lined = true` reveste as margens do rio com placas de concreto. Sem isso a margem é mato, como no Pinheiros.
+- `[slide]` estica o chão entre um lugar encolhido e um no tamanho real: em `z` ele vai do pedaço que andou ao que está no lugar, e `by` diz quanto anda cada `[x, x andado, z andado]`. Meça com ruas que cruzam a divisa antes de escolher os números.
+- `[[canal]]` com nome de rio e `deep` faz um córrego entre paredes, que desce até o rio na foz.
+- **Publique o gerador antes do `area.toml` que usa um campo novo.** Um campo que o gerador da `main` não conhece quebra o mapa de todo mundo.
 - Tela dividida: `DcWorld` carrega em volta de vários carros ao mesmo tempo (`follow` e `follow_too`), mesmo longe um do outro. Os circuitos de teste ainda não usam a cidade.
 
 **Divisas de hoje**
@@ -514,10 +518,15 @@ A área fica no lugar e no tamanho reais, sem encolher. Na divisa, os dois lados
 | `ibirapuera` | z de 6 a 16, x de −6 a 4 no norte e de −3 a 0 no sul | `paulista`, em z = 1536 m e x = 1280 m |
 | `congonhas` | z de 16 a 33, x de −12 a 4, com as linhas em `area.toml` | `ibirapuera`, em z = 4096 m e em volta do bloco (1, 16); `marginal`, na escada de blocos a oeste |
 | `interlagos` | z de 28 a 63, da Marginal ao autódromo | `marginal`, em z = 7168 m |
+| `tiete` | z de −24 a −12, x de −7 a 14, com as linhas em `area.toml` | `paulista`, em z = −2816 m e −2560 m |
+| `freguesia` | z de −24 a −17, x de −17 a −8 | `tiete`, em x = −1792 m |
+| `cebolao` | z de −24 a −13, x de −41 a −18 | `freguesia`, em x = −4352 m; `jaguare`, em z = −3072 m |
+| `jaguare` | z de −12 a −2, x de −39 a −20 | `marginal`, em z = −256 m; `madalena`, em x = −4864 m |
+| `tiete-leste` | z de −20 a −11, x de 15 a 32 | `tiete`, em x = 3840 m; `radial`, em z = −2560 m |
 
 O autódromo tem as suas em [interlagos.md](interlagos.md).
 
-A Radial Leste tem notas próprias, com a divisa e os viadutos: [radial-leste.md](radial-leste.md). A continuação dela até o estádio também: [itaquera.md](itaquera.md). A Marginal Pinheiros, a Faria Lima e a Berrini também, com as divisas, as medidas e as fontes: [marginal-pinheiros.md](marginal-pinheiros.md). Congonhas e o aeroporto estão em [congonhas.md](congonhas.md). A Vila Madalena e a Rebouças, com o beco dos grafites, em [vila-madalena.md](vila-madalena.md).
+A Radial Leste tem notas próprias, com a divisa e os viadutos: [radial-leste.md](radial-leste.md). A continuação dela até o estádio também: [itaquera.md](itaquera.md). A Marginal Pinheiros, a Faria Lima e a Berrini também, com as divisas, as medidas e as fontes: [marginal-pinheiros.md](marginal-pinheiros.md). Congonhas e o aeroporto estão em [congonhas.md](congonhas.md). A Vila Madalena e a Rebouças, com o beco dos grafites, em [vila-madalena.md](vila-madalena.md). E a Marginal Tietê, com o sambódromo e o Cebolão: [marginal-tiete.md](marginal-tiete.md).
 
 ## Prédios comuns: escolher a mistura
 

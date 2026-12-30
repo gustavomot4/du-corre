@@ -27,6 +27,8 @@ const int LED = 13;
 const int FLOOR = 14;
 const int BARS = 15;
 
+const vec3 FLOOD = vec3(1.0, 0.96, 0.86);
+
 uniform float night = 1.0;
 uniform float wetness = 0.0;
 
@@ -35,11 +37,12 @@ varying vec3 out_dir;
 varying flat vec4 data;
 
 // In the order of `Tone` in tools/osm-import/src/autodrome/build.rs.
-const vec3 PALETTE[16] = {
+const vec3 PALETTE[17] = {
 	vec3(0.62, 0.62, 0.60), vec3(0.030, 0.030, 0.033), vec3(0.40, 0.37, 0.30), vec3(0.24, 0.24, 0.24),
 	vec3(0.70, 0.48, 0.03), vec3(0.015, 0.075, 0.30), vec3(0.012, 0.115, 0.15), vec3(0.42, 0.018, 0.016),
 	vec3(0.018, 0.16, 0.045), vec3(0.34, 0.35, 0.36), vec3(0.62, 0.20, 0.02), vec3(0.10, 0.105, 0.11),
-	vec3(0.30, 0.24, 0.17), vec3(0.48, 0.52, 0.55), vec3(0.05, 0.05, 0.12), vec3(0.75, 0.75, 0.73)
+	vec3(0.30, 0.24, 0.17), vec3(0.48, 0.52, 0.55), vec3(0.05, 0.05, 0.12), vec3(0.75, 0.75, 0.73),
+	vec3(0.135, 0.052, 0.026)
 };
 
 void vertex() {
@@ -56,7 +59,7 @@ void fragment() {
 	int part = int(data.g * 255.0 + 0.5);
 	int detail = int(data.b * 255.0 + 0.5);
 	float s = floor(data.r * 255.0 + 0.5);
-	vec3 paint = PALETTE[int(data.a * 255.0 + 0.5) % 16];
+	vec3 paint = PALETTE[int(data.a * 255.0 + 0.5) % 17];
 	vec2 m = UV;
 	vec2 dx = dFdx(m);
 	vec2 dy = dFdy(m);
@@ -186,7 +189,9 @@ void fragment() {
 		float wave = sin(m.x / 0.2 * 6.2832);
 		tone = paint * (0.86 + 0.12 * wave * near) * (0.80 + 0.28 * dirt);
 		relief.lean.x += cos(m.x / 0.2 * 6.2832) * 0.5 * near;
-		tone *= 1.0 - 0.3 * smoothstep(0.62, 0.9, noise(vec2(m.x * 1.1 + s, m.y * 0.2)));
+		// 1: new, so nothing has run down it yet.
+		float runs = detail == 1 ? 0.05 : 0.3;
+		tone *= 1.0 - runs * smoothstep(0.62, 0.9, noise(vec2(m.x * 1.1 + s, m.y * 0.2)));
 		shine = 0.5;
 		metal = 0.2;
 	} else if (part == TRUSS) {
@@ -252,6 +257,14 @@ void fragment() {
 	BACKLIGHT = tone * through;
 	vec3 lean = leaning(relief, at, m, pixel);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(lean, 0.0)).xyz);
+	// The arches of the sambadrome light its runway and who sits beside it.
+	if (detail == 1 && (part == STEPS || part == SEATS)) {
+		glow += tone * FLOOD * night * 0.34;
+	} else if (part == FLOOR && detail > 0) {
+		float away = max(abs(m.y) - 8.0, 0.0);
+		float along = max(abs(m.x - 260.0) - 270.0, 0.0);
+		glow += tone * FLOOD * night * 0.62 * exp(-(away * away) / 90.0 - (along * along) / 700.0);
+	}
 	EMISSION = glow;
 	if (lamp_power > 0.0) {
 		EMISSION += tone * street_glow(at, out_dir, max(m.y, 0.0), length(VERTEX));

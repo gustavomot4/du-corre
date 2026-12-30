@@ -66,7 +66,8 @@ pub fn stands_on(p: P2) -> bool {
     })
 }
 
-struct Open;
+/// No fence around it, and nothing is raised.
+pub struct Open;
 
 impl Floor for Open {
     fn holds(&self, _: P2) -> bool {

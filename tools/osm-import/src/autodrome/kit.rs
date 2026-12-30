@@ -25,6 +25,7 @@ pub enum Part {
     /// 1: lit from below at night, 2: of its own colour.
     Cloth = 4,
     Steel = 5,
+    /// 1: under floodlights, like the steps.
     Seats = 6,
     Steps = 7,
     Shutter = 8,
@@ -63,6 +64,7 @@ pub enum Tone {
     Ice = 13,
     Night = 14,
     Bright = 15,
+    Copper = 16,
 }
 
 pub fn look(part: Part, detail: u8, tone: Tone) -> [u8; 4] {
