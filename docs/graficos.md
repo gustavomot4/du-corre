@@ -106,6 +106,8 @@ O que aprendemos ao montar os níveis:
 
 **Raios de sol e névoa da tarde (D-145), medidos em 27/12 numa placa simulada na nuvem:** somam cerca de 11 % ao quadro no alto, em 720p. Falta medir na RX 6600.
 
+**Reflexo da rua (D-149), medido em 27/12 numa placa simulada na nuvem:** soma cerca de 20 % ao quadro no alto, na noite com chuva em 720p, já descontado o SSR que ele desliga. É metade dos pontos da tela por lado e vai até 90 m. Na primeira vez que liga, a cortina espera os shaders. Fora da tela dividida, que não tem rua molhada. Falta medir na RX 6600.
+
 **Sombra macia do sol (D-146), medida em 27/12 numa placa simulada na nuvem:** de 0 a 2 % a mais no alto, dentro do ruído da medida. Falta medir na RX 6600.
 
 **Desfoque de movimento, medido em 27/12 numa placa simulada na nuvem:** soma cerca de 4 % ao quadro no alto, na noite com chuva em 720p. Falta medir na RX 6600.

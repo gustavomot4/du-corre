@@ -10,6 +10,8 @@ const DAMAGE := "game/damage"
 const POLICE := "game/police"
 ## How much work the picture gets (shared/graphics/graphics.gd).
 const GRAPHICS := "video/graphics"
+## Whether the wet street mirrors the whole city (world/street_mirror.gd).
+const REFLECTION := "video/reflection"
 ## Whether the game takes the whole screen (game_window.gd).
 const WINDOW := "video/window"
 const SPEEDOMETER := "hud/speedometer"
@@ -25,6 +27,7 @@ const OPTIONS := {
 	DAMAGE: ["full", "looks", "off"],
 	POLICE: ["on", "off"],
 	GRAPHICS: ["light", "normal", "high", "top"],
+	REFLECTION: ["off", "on"],
 	WINDOW: ["full", "framed"],
 	SPEEDOMETER: ["cup", "blade", "closing"],
 	MAP: ["cup", "blade", "closing"],

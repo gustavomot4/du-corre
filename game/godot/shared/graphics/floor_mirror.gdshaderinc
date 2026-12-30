@@ -2,6 +2,8 @@
 // reflection probe, looks from elsewhere and gets nothing: they do not see the layer of
 // the player's car (car_mirror.gd).
 const uint PLAYER_CAR_LAYER = 2u;
+// The mirror itself does not see this one: LAYER in floor_mirror.gd.
+const uint FLOOR_LAYER = 8u;
 const int FLOOR_TAPS = 12;
 // How far the relief of the floor pushes the picture, and how wide a rough floor
 // spreads it, in screens.

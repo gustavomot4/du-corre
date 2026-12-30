@@ -13,6 +13,7 @@
 shader_type spatial;
 
 #include "res://world/grain.gdshaderinc"
+#include "res://shared/graphics/floor_mirror.gdshaderinc"
 
 const int ASPHALT = 0;
 const int COBBLE = 1;
@@ -33,6 +34,11 @@ uniform float wetness = 0.0;
 uniform float drops = 0.0;
 /// 1 when the screen itself is mirrored: standing water can be as smooth as it is.
 uniform float mirrors = 0.0;
+/// The street seen from below its plane (street_mirror.gd), and whether there is one.
+uniform sampler2D mirror_map : filter_linear, repeat_disable, hint_default_black;
+uniform float mirror_on = 0.0;
+/// xyz = up from the road under the car, w = how high the plane is.
+uniform vec4 mirror_plane = vec4(0.0, 1.0, 0.0, 0.0);
 #include "res://world/lamp_map.gdshaderinc"
 uniform vec3 led_color : source_color = vec3(0.86, 0.93, 1.0);
 uniform vec3 sodium_color : source_color = vec3(1.0, 0.69, 0.35);
@@ -58,6 +64,10 @@ varying vec3 at;
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (mirror_on > 0.0 && (CAMERA_VISIBLE_LAYERS & FLOOR_LAYER) == 0u) {
+		// The mirror looks through the ground.
+		VERTEX = vec3(0.0);
+	}
 }
 
 float hash(vec2 p) {
@@ -797,6 +807,16 @@ void fragment() {
 			beam *= 1.0 - smoothstep(beam_way.w * 0.55, beam_way.w, ahead_m);
 			beam *= 1.0 - smoothstep(free, free + 1.5, ahead_m);
 			glow += color * beam_color * beam * beam_at.w * mix(1.0, 0.6, film);
+		}
+	}
+	if (mirror_on > 0.0 && film > 0.05 && (CAMERA_VISIBLE_LAYERS & PLAYER_CAR_LAYER) != 0u) {
+		// Where the ground leaves the plane of the road, the picture would not fit it.
+		float off = abs(dot(mirror_plane.xyz, at) - mirror_plane.w);
+		float fits = (1.0 - smoothstep(0.35, 1.1, off)) * (1.0 - smoothstep(60.0, 85.0, range));
+		if (fits > 0.0) {
+			vec2 lean = NORMAL.xy - (VIEW_MATRIX * vec4(mirror_plane.xyz, 0.0)).xy;
+			vec3 picture = floor_picture(mirror_map, SCREEN_UV, lean, ROUGHNESS, FRAGCOORD.xy);
+			glow += picture * floor_shine(SPECULAR, ROUGHNESS, dot(NORMAL, VIEW)) * film * fits;
 		}
 	}
 	EMISSION = glow;

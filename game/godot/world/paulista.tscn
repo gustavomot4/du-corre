@@ -20,6 +20,7 @@
 [ext_resource type="Script" path="res://city_map/city_map.gd" id="19_map"]
 [ext_resource type="Script" path="res://shared/graphics/graphics.gd" id="20_graphics"]
 [ext_resource type="Script" path="res://world/splashes.gd" id="21_splashes"]
+[ext_resource type="Script" path="res://world/street_mirror.gd" id="22_mirror"]
 
 [sub_resource type="ShaderMaterial" id="Mat_sky"]
 shader = ExtResource("9_sky")
@@ -99,6 +100,9 @@ script = ExtResource("8_rain")
 [node name="Splashes" type="GPUParticles3D" parent="."]
 emitting = false
 script = ExtResource("21_splashes")
+
+[node name="StreetMirror" type="SubViewport" parent="."]
+script = ExtResource("22_mirror")
 
 [node name="RainSound" type="DcRainSound" parent="."]
 

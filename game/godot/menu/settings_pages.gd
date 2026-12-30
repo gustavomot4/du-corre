@@ -12,7 +12,7 @@ const TABS := {
 	"image": "IMAGEM", "sound": "SOM", "panel": "PAINEL", "game": "JOGO", COMMANDS: "COMANDOS"
 }
 const KEYS := {
-	"image": [GameSettings.GRAPHICS, GameSettings.WINDOW],
+	"image": [GameSettings.GRAPHICS, GameSettings.WINDOW, GameSettings.REFLECTION],
 	"sound": [GameSettings.VOLUME, GameSettings.MUSIC],
 	"panel": [GameSettings.SPEEDOMETER, GameSettings.MAP, GameSettings.SIZE, GameSettings.WANTED],
 	"game": [GameSettings.DAMAGE, GameSettings.POLICE],
@@ -22,6 +22,7 @@ const LEVELS := {
 }
 const TITLES := {
 	GameSettings.GRAPHICS: "GRÁFICOS",
+	GameSettings.REFLECTION: "REFLEXO DA RUA",
 	GameSettings.WINDOW: "TELA",
 	GameSettings.SPEEDOMETER: "VELOCÍMETRO",
 	GameSettings.MAP: "MAPA",
@@ -34,6 +35,7 @@ const TITLES := {
 }
 const NAMES := {
 	GameSettings.GRAPHICS: {"light": "LEVE", "normal": "NORMAL", "high": "ALTO", "top": "MÁXIMO"},
+	GameSettings.REFLECTION: {"off": "DESLIGADO", "on": "LIGADO"},
 	GameSettings.WINDOW: {"full": "CHEIA", "framed": "EM JANELA"},
 	GameSettings.SPEEDOMETER: {"cup": "COPO", "blade": "LÂMINA", "closing": "CERCO"},
 	GameSettings.MAP: {"cup": "COPO", "blade": "LÂMINA", "closing": "CERCO"},
@@ -72,6 +74,8 @@ static func fill(
 			GameSettings.MAP:
 				card.picture = dials.map()
 				card.glows = true
+			GameSettings.REFLECTION:
+				card.picture = _paint_mirror.bind(scene)
 			GameSettings.WINDOW:
 				card.picture = _paint_window.bind(scene)
 			GameSettings.VOLUME:
@@ -108,6 +112,22 @@ static func _paint_window(on: CanvasItem, area: Rect2, scene: Texture2D) -> void
 		on.draw_texture_rect_region(scene, game, Rect2(0, 24, 720, 405))
 	if not full:
 		on.draw_rect(Rect2(game.position - Vector2(0, 9), Vector2(game.size.x, 9)), Vao.INK)
+
+
+# The street above and, on the wet road below it, the same street upside down.
+static func _paint_mirror(on: CanvasItem, area: Rect2, scene: Texture2D) -> void:
+	var screen := _screen_in(area)
+	on.draw_rect(screen.grow(4.0), Vao.BESIDE)
+	on.draw_rect(screen, Vao.NIGHT)
+	if scene == null:
+		return
+	var half := Vector2(screen.size.x, screen.size.y * 0.5)
+	var part := Rect2(0, 24, 720, 202)
+	on.draw_texture_rect_region(scene, Rect2(screen.position, half), part)
+	var lit := 0.6 if _value(GameSettings.REFLECTION) == "on" else 0.14
+	var turned := Rect2(part.position + Vector2(0, part.size.y), part.size * Vector2(1, -1))
+	var below := Rect2(screen.position + Vector2(0, half.y), half)
+	on.draw_texture_rect_region(scene, below, turned, Color(lit, lit, lit * 1.1))
 
 
 # How far a knob is turned: one bar more for each tenth, taller and taller.

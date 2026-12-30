@@ -9,6 +9,7 @@ const BrandSigns := preload("res://world/brand_signs.gd")
 const ShopSigns := preload("res://world/shop_signs.gd")
 const OpeningCurtain := preload("res://world/opening_curtain.gd")
 const LoadingFilm := preload("res://loading/loading_film.gd")
+const GameSettings := preload("res://shared/settings/game_settings.gd")
 const LightRehearsal := preload("res://world/light_rehearsal.gd")
 const RoadPlane := preload("res://world/road_plane.gd")
 const TrafficCars := preload("res://world/traffic_cars.gd")
@@ -90,6 +91,7 @@ var _drift := 1.0
 @onready var _street_sound: Node3D = $StreetSound
 @onready var _rain: GPUParticles3D = $Rain
 @onready var _splashes: GPUParticles3D = $Splashes
+@onready var _mirror: SubViewport = $StreetMirror
 @onready var _rain_sound: Node = $RainSound
 @onready var _sun: DirectionalLight3D = $Sun
 @onready var _graphics: Node = $Graphics
@@ -105,6 +107,9 @@ func _ready() -> void:
 		return
 	Soundtrack.of(get_tree()).call("arrive", "street")
 	_splashes.set("road", _road)
+	_mirror.set("road", _road)
+	_mirror.set("materials", materials)
+	_mirror.set("air", _environment)
 	_read_arguments()
 	cover(curtain_title if not curtain_title.is_empty() else start_name, true)
 	props = PropMeshes.new()
@@ -123,6 +128,7 @@ func _ready() -> void:
 	_beams.set("materials", materials)
 	_open_traffic()
 	_graphics.connect("applied", _on_new_graphics)
+	GameSettings.shared().connect("changed", _on_setting)
 	_on_graphics(_graphics.get("look"))
 	_start = _spawn(start_name)
 	apply_look()
@@ -149,7 +155,7 @@ func _draw_once(sheet: Node, uniform: StringName) -> void:
 func _on_graphics(look: Dictionary) -> void:
 	_lights.set("shadows_m", look["lamp_shadows_m"])
 	_lights.set("shops", look["shop_lights"])
-	materials.put_road(&"mirrors", 1.0 if look["ssr"] else 0.0)
+	_mirror.call("refresh")
 	var shade := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if look["crowd_shadows"]:
 		shade = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -164,6 +170,12 @@ func _on_new_graphics(look: Dictionary) -> void:
 	_on_graphics(look)
 	if not is_covered():
 		cover("GRÁFICOS").set("least_s", 0.0)
+
+
+# So does the mirror of the street, when the player turns it on.
+func _on_setting(key: String) -> void:
+	if key == GameSettings.REFLECTION and bool(_mirror.call("is_chosen")) and not is_covered():
+		cover("REFLEXO DA RUA").set("least_s", 0.0)
 
 
 func _on_crash(crash: bool) -> void:
@@ -209,6 +221,8 @@ func cover(title: String, film := false) -> Node:
 	curtain.rehearsal = rehearsal
 	add_child(curtain)
 	_curtain = curtain
+	_mirror.set("rehearsing", true)
+	curtain.tree_exited.connect(_on_uncovered)
 	return curtain
 
 
@@ -237,6 +251,11 @@ func _rehearse_wires() -> void:
 	cable.position = Vector3(0, 0, -4)
 	camera.add_child(cable)
 	get_tree().create_timer(REHEARSAL_S).timeout.connect(cable.queue_free)
+
+
+func _on_uncovered() -> void:
+	if is_inside_tree() and not is_covered():
+		_mirror.set("rehearsing", false)
 
 
 ## Whether a curtain is still up.
@@ -430,6 +449,7 @@ func _show_sky(sky: Dictionary) -> void:
 	_splashes.visible = _rain.emitting
 	_splashes.amount_ratio = sky["rain"]
 	materials.put_road(&"drops", sky["rain"])
+	_mirror.set("wetness", wet)
 	_rain_sound.set("rain", sky["rain"])
 	if props != null:
 		(props.get("glass") as ShaderMaterial).set_shader_parameter("power", 9.0 * lamps)

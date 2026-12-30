@@ -129,6 +129,7 @@ func _settled() -> void:
 	_check_hours()
 	_check_headlights()
 	_check_graphics()
+	_check_mirror()
 	_stood = _car.global_position
 	_car.global_position += Vector3.DOWN * UNDER_M
 	_phase = "fall"
@@ -222,6 +223,32 @@ func _check_graphics() -> void:
 		for part: String in there:
 			if there[part] != look[part]:
 				_failures.append("graphics %s: %s is %s" % [level, part, there[part]])
+
+
+# The street only becomes a mirror in the rain and for whoever asks for it, and then the
+# screen stops mirroring it too. It lies flat on the road.
+func _check_mirror() -> void:
+	var settings := GameSettings.shared()
+	var mirror := _city.get_node("StreetMirror")
+	var air: Environment = (_city.get_node("WorldEnvironment") as WorldEnvironment).environment
+	settings.call("choose", GameSettings.GRAPHICS, "high")
+	_city.get_node("Graphics").call("apply")
+	for wet: bool in [false, true]:
+		_city.set("weather", "wet" if wet else "dry")
+		_city.call("apply_look")
+		if float(mirror.get("share")) > 0.0:
+			_failures.append("the street mirrors the city before anyone asked")
+		settings.call("choose", GameSettings.REFLECTION, "on")
+		if not bool(_city.call("is_covered")) or float(mirror.get("share")) == 0.0:
+			_failures.append("the mirror of the street should get ready behind the curtain")
+		mirror.set("rehearsing", false)
+		if (float(mirror.get("share")) > 0.0) != wet or air.ssr_enabled == wet:
+			_failures.append("the mirror of the street is wrong with wet %s" % wet)
+		settings.call("choose", GameSettings.REFLECTION, "off")
+		if not air.ssr_enabled:
+			_failures.append("without the mirror, the screen should mirror the street")
+	settings.call("choose", GameSettings.GRAPHICS, "normal")
+	_city.get_node("Graphics").call("apply")
 
 
 func _road_grip() -> float:

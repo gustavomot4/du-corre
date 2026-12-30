@@ -2,6 +2,7 @@
 # from follows the view.
 extends GPUParticles3D
 
+const FloorMirror := preload("res://shared/graphics/floor_mirror.gd")
 const AREA := Vector3(15, 0.1, 15)
 const HEIGHT := 9.0
 
@@ -26,6 +27,8 @@ func _ready() -> void:
 	lifetime = 0.8
 	preprocess = 0.8
 	local_coords = false
+	# Water does not mirror the drops in front of it.
+	layers = FloorMirror.LAYER
 	transform_align = TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 	visibility_aabb = AABB(Vector3(-24, -16, -24), Vector3(48, 24, 48))
 

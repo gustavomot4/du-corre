@@ -25,8 +25,8 @@ var share := 0.0:
 		_wake()
 ## The floor, in world space.
 var floor_plane := Plane(Vector3.UP, 0.0)
-## The layers that the reflection leaves out besides the floor.
-var unseen := 0
+## Nothing further than this is drawn in it, m.
+var reach_m := INF
 
 var _eye := Camera3D.new()
 
@@ -77,8 +77,8 @@ func _process(_delta: float) -> void:
 	_eye.global_transform = reflect(camera.get_camera_transform(), floor_plane)
 	_eye.fov = camera.fov
 	_eye.near = camera.near
-	_eye.far = camera.far
-	_eye.cull_mask = camera.cull_mask & ~(LAYER | unseen)
+	_eye.far = minf(camera.far, reach_m)
+	_eye.cull_mask = camera.cull_mask & ~LAYER
 
 
 ## Where a camera at `from` goes in the mirror. Turned over sideways as well, because a

@@ -26,6 +26,7 @@ Esta frente mexe em `shared/graphics/`, `world/daylight.gd`, `world/sky.gdshader
 - **Etapa 2 pronta (D-141):** cor de filme e gotas no chão. Material novo de chão responde a `drops`.
 - **Etapa 3 pronta (D-145):** raios de sol, névoa dourada e nuvens da tarde, em `daylight.gd` e `sky.gdshader`.
 - **Sombra macia pronta (D-146):** `sun_blur` e `sun_soft` em `graphics.gd`. Não ligue `light_angular_distance` no sol.
+- **Etapa 5 pronta (D-149):** reflexo da rua como opção, desligado de fábrica. Material novo de chão da cidade precisa de `ground.gdshader`, ou tapa a câmera que olha de baixo.
 - **Todo `DcCar` entra no grupo `cars`, e o `DcTraffic` no grupo `traffic`.** O desfoque procura por eles.
 - **A camada de desenho 4** (`FloorMirror.LAYER`) é de piso com reflexo. As 9 a 20 continuam da tela dividida.
 - **Quem cria uma câmera de dirigir** chama `watch` e `frame` de `motion_blur.gd`. Quem usa `chase_camera.gd` já tem.

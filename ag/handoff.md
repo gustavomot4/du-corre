@@ -30,6 +30,12 @@
 
 ## Última sessão
 
+- **Claude · Reflexo da rua, 30/12.** Última etapa dos gráficos (D-149). Publicado na `main`. Só arquivos do Godot. **Vem desligado: AJUSTES > IMAGEM > REFLEXO DA RUA.**
+  - **Onde está:** [street_mirror.gd](../game/godot/world/street_mirror.gd), sobre o [floor_mirror.gd](../game/godot/shared/graphics/floor_mirror.gd) da garagem, e o fim do [ground.gdshader](../game/godot/world/ground.gdshader).
+  - **Referências (D-042):** código próprio. Nada copiado.
+  - **Testes:** fotos na Paulista e na ladeira da Augusta, e os testes do Godot em Linux. O `city.gd` liga e desliga a opção, com chuva e no seco.
+  - **Limites:** placa simulada. Falta o dono ligar no computador dele e dizer se os quadros por segundo aguentam.
+  - **Próximo passo:** o dono testar. A foto de céu (HDRI) ficou para depois, a pedido dele.
 - **Claude · Sombra macia do sol, 27/12.** Quarta parte dos gráficos (D-146). Publicado na `main`. Só arquivos do Godot.
   - **O que mudou:** `sun_blur`, `sun_soft` e `SHADOW_GAP` em [graphics.gd](../game/godot/shared/graphics/graphics.gd). Com o céu fechado, o sol também deixou de brilhar no asfalto molhado (`GLINT`, em [daylight.gd](../game/godot/world/daylight.gd)).
   - **Referências (D-042):** código próprio. Nada copiado.
