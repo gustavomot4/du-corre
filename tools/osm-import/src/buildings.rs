@@ -720,9 +720,9 @@ impl Buildings {
 
     /// How far the door of a shop is, right ahead of someone on the sidewalk.
     pub fn door_ahead(&self, p: P2, way: P2) -> Option<f64> {
-        const REACH_M: f64 = 7.0;
+        const REACH_M: f64 = 9.5;
         /// Room beside the door.
-        const BESIDE_M: f64 = 0.8;
+        const BESIDE_M: f64 = 1.2;
         self.doors_near
             .near(p, REACH_M)
             .into_iter()
@@ -730,8 +730,10 @@ impl Buildings {
                 let [a, b] = self.doors[i];
                 let along = unit(sub(b, a));
                 let across = right(along);
-                let (s, away) = (dot(sub(p, a), along), dot(sub(a, p), across).abs());
-                let faces = dot(sub(a, p), way) > 0.0 && dot(across, way).abs() > 0.75;
+                let (s, ahead) = (dot(sub(p, a), along), dot(sub(a, p), across));
+                // A front may stand at an angle to the street.
+                let (faces, away) = (dot(across, way), ahead.abs());
+                let faces = faces.abs() > 0.6 && ahead * faces > 0.0;
                 let before = s > -BESIDE_M && s < dist(a, b) + BESIDE_M;
                 (faces && before && away < REACH_M).then_some(away)
             })

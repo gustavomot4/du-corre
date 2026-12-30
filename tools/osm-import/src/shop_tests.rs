@@ -13,7 +13,7 @@ use crate::build::{self, World};
 use crate::buildings::{BRAND, Kind, NIGHT_LIFE, SHOP};
 use crate::dem::Raster;
 use crate::dressing::{CROSS, Trim};
-use crate::geo::{P2, Projection, Region, add, dist, mul, right, sub, unit};
+use crate::geo::{P2, Projection, Region, add, dist, dot, mul, right, sub, unit};
 use crate::osm::Osm;
 use crate::tests::{AS_IS, facades, hillside, painted};
 use crate::trades::{SAME_ADVERT_M, SAME_BRAND_M};
@@ -440,4 +440,30 @@ fn what_shops_put_out_is_in_nobody_s_way() {
         }
     }
     assert!(sorts.len() > 4, "{sorts:?}");
+}
+
+/// Shop fronts with a wall as tall as a person between them and the street.
+fn shut_in(world: &World) -> Vec<P2> {
+    let built = [Trim::Blocks, Trim::Plaster, Trim::Brick, Trim::Hoarding];
+    let walls: Vec<_> = built
+        .into_iter()
+        .flat_map(|t| trims(&world.full, t))
+        .filter(|w| w.y[1] - w.y[0] > 1.8)
+        .collect();
+    let hides = |w: &Face, f: &Face| {
+        let ahead = sub(w.middle(), f.middle());
+        let away = dot(ahead, f.outward);
+        let beside = dist(ahead, mul(f.outward, away));
+        (0.1..9.0).contains(&away) && beside < dist(f.ends[0], f.ends[1]) / 2.0
+    };
+    fronts(&world.full)
+        .into_iter()
+        .filter(|f| walls.iter().any(|w| hides(w, f)))
+        .map(|f| f.middle())
+        .collect()
+}
+
+#[test]
+fn no_shop_is_shut_in_behind_a_wall() {
+    assert_eq!(shut_in(&WORLD), Vec::<P2>::new());
 }
