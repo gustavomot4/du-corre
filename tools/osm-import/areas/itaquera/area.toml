@@ -1,0 +1,39 @@
+name = "Radial Leste, do Tatuapé a Itaquera"
+ready = false
+mix = "leste"
+boards = true
+rows = [
+    [-16, 39, 41], [-16, 55, 59],
+    [-15, 39, 41], [-15, 52, 61],
+    [-14, 39, 63],
+    [-13, 39, 66],
+    [-12, 35, 67],
+    [-11, 35, 51], [-11, 62, 77],
+    [-10, 35, 44], [-10, 64, 78],
+    [-9, 35, 38], [-9, 42, 44], [-9, 67, 78],
+    [-8, 68, 78],
+    [-7, 68, 78],
+    [-6, 68, 77],
+    [-5, 69, 76],
+]
+
+[[spawn]]
+name = "Radial Leste, na Penha"
+street = "Avenida Conde de Frontin"
+near = [11700.0, -3000.0]
+toward = [1.0, 0.0]
+
+[[spawn]]
+name = "Estádio de Itaquera"
+street = "Avenida Radial Leste"
+near = [18600.0, -2000.0]
+toward = [1.0, 0.0]
+
+# Stations and workshops that stand on posts over the tracks: Carrão, Penha, Vila
+# Matilde, Guilhermina-Esperança, Patriarca, Artur Alvim, Itaquera and its yard.
+[rails]
+halls = [
+    715116701, 1010261525, 30033852, 716890197, 16808324, 715944291, 715933597,
+    716832846, 715944290, 715946408, 755018339, 16807901, 16807769, 623993733,
+    16807677, 1466497832, 979425620, 16807553, 155183439, 153945408,
+]
