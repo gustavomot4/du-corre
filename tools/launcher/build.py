@@ -133,7 +133,8 @@ def world(folder, data, active):
         # Uma área com defeito fica de fora, e as outras fecham a divisa com ela.
         run(program, "build", "--osm", ",".join(str(raw / name) for name in RAW[:2]),
             "--dem", raw / RAW[2], "--world", out,
-            *(["--without", ",".join(left_out)] if left_out else []))
+            *(["--without", ",".join(left_out)] if left_out else []),
+            timeout=2 * 3600)
         bad = failed_areas(program, out, active / "generated/world")
         if not bad:
             return
