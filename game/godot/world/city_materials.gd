@@ -39,7 +39,15 @@ var _road: Array[int] = []
 
 
 func _init() -> void:
-	for index in SURFACES.size():
+	# Drawn on other threads while the city opens, and handed over in `finish`.
+	Grain.begin()
+
+
+## Makes one more, and answers whether that was the last. The engine takes up to 70 ms to
+## read a big shader, so whoever can wait asks for one per frame.
+func make_next() -> bool:
+	var index := all.size()
+	if index < SURFACES.size():
 		var material := ShaderMaterial.new()
 		if SURFACES[index].size() == 1:
 			material.shader = SURFACES[index][0]
@@ -49,9 +57,9 @@ func _init() -> void:
 			material.set_shader_parameter("kind", SURFACES[index][0])
 			material.set_shader_parameter("tint", SURFACES[index][1])
 			material.set_shader_parameter("rough", SURFACES[index][2])
+		material.shader.get_rid()
 		all.append(material)
-	# Drawn on other threads while the city opens, and handed over in `finish`.
-	Grain.begin()
+	return all.size() >= SURFACES.size()
 
 
 ## Gives the relief to walls and streets. Waits for it if need be.

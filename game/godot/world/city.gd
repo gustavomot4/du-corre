@@ -151,6 +151,8 @@ func warm_up(budget_ms: float) -> bool:
 		CityStock.begin()
 		ground.call("begin")
 		var driven := _warm_car()
+		if not materials.make_next():
+			return false
 		if not (CityStock.is_ready() and bool(ground.call("is_read")) and driven):
 			return false
 		if not bool(ground.call("is_open")):
@@ -180,6 +182,8 @@ func _furnish() -> void:
 	_stock = CityStock.take()
 	props = _stock.props
 	var ground := get_node("World")
+	while not materials.make_next():
+		pass
 	ground.set("materials", materials.all)
 	ground.set("prop_meshes", _stock.things)
 	ground.set("prop_variants", PropMeshes.VARIANTS)

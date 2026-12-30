@@ -31,6 +31,8 @@ func _ready() -> void:
 	if not bool(world.call("is_open")) or not bool(track.call("read")):
 		get_tree().change_scene_to_file.call_deferred(FALLBACK)
 		return
+	while not materials.make_next():
+		pass
 	for key: String in STREET_MATERIALS:
 		materials.adopt(props.get(key))
 	var brands := BrandSigns.new()
