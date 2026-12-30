@@ -23,6 +23,10 @@ const FILE: &str = "area.toml";
 const MAP: &str = "map.osm.gz";
 /// Lawns, squares and trees that OpenStreetMap does not have, in its own format.
 const OWN: &str = "own.osm";
+/// The bare ground of an area that was surveyed from the air, finer than the
+/// elevation model the others share.
+const RELIEF: &str = "relief.tif";
+const CROWNS: &str = "crowns.png";
 /// Around an area everything keeps its real size too, m.
 const AROUND_M: f64 = 2000.0;
 
@@ -88,6 +92,9 @@ struct Told {
     /// The football pitches and the flights of steps are built.
     #[serde(default)]
     pitches: bool,
+    /// The stairs, footbridges, fuel stations and tolls of `roadside.rs`.
+    #[serde(default)]
+    roadside: bool,
     #[serde(default, rename = "spawn")]
     spawns: Vec<Wish>,
     /// Which ordinary buildings it has, one of `areas/mixes.toml`, and where it
@@ -133,6 +140,11 @@ pub struct Area {
     pub canals: Vec<canal::Ask>,
     pub boards: bool,
     pub pitches: bool,
+    pub roadside: bool,
+    /// Its own ground, if it was measured.
+    pub relief: Option<PathBuf>,
+    /// Its trees, if somebody measured them.
+    pub crowns: Option<PathBuf>,
     /// Where its extract is, if it has one in the repository.
     map: Option<PathBuf>,
 }
@@ -152,6 +164,9 @@ impl Area {
             canals: Vec::new(),
             boards: false,
             pitches: false,
+            roadside: false,
+            relief: None,
+            crowns: None,
             map: None,
         })
     }
@@ -211,6 +226,9 @@ impl Area {
             canals: told.canals,
             boards: told.boards || told.works,
             pitches: told.pitches,
+            roadside: told.roadside,
+            relief: Some(folder.join(id).join(RELIEF)).filter(|path| path.is_file()),
+            crowns: Some(folder.join(id).join(CROWNS)).filter(|path| path.is_file()),
             map: Some(folder.join(id).join(MAP)),
         })
     }

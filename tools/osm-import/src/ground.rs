@@ -400,6 +400,45 @@ pub struct Built<'a> {
     pub outlines: &'a [Vec<Vec<P2>>],
     pub index: &'a Buckets,
     pub lawns: &'a [crate::shrink::Lawn],
+    /// Where the ground is too steep for a yard, if it was measured.
+    pub banks: &'a Shapes,
+}
+
+/// Steeper than this nobody paves the ground, and grass covers it.
+const BANK: f64 = 0.30;
+/// Up to this near to a building it is held by walls and steps instead, m.
+const HELD_M: f64 = 4.5;
+
+/// The steep ground of a map.
+pub fn banks(map: &Rect, height: impl Fn(P2) -> f64) -> Shapes {
+    const STEP_M: f64 = 8.0;
+    let cells = |k: usize| ((map.max[k] - map.min[k]) / STEP_M).ceil() as usize;
+    let at = |i: usize, k: usize| {
+        let [i, k] = [i, k].map(|n| n as f64 * STEP_M);
+        [map.min[0] + i, map.min[1] + k]
+    };
+    let steep = |i: usize, k: usize| {
+        let c = [at(i, k), at(i + 1, k), at(i, k + 1), at(i + 1, k + 1)].map(&height);
+        let along = (c[1] + c[3] - c[0] - c[2]) / (2.0 * STEP_M);
+        let down = (c[2] + c[3] - c[0] - c[1]) / (2.0 * STEP_M);
+        along.hypot(down) > BANK
+    };
+    let mut strips = Shapes::new();
+    for k in 0..cells(1) {
+        let mut from = None;
+        for i in 0..=cells(0) {
+            match (from, i < cells(0) && steep(i, k)) {
+                (None, true) => from = Some(i),
+                (Some(a), false) => {
+                    let (min, max) = (at(a, k), at(i, k + 1));
+                    strips.extend(poly::rect(&Rect { min, max }));
+                    from = None;
+                }
+                _ => {}
+            }
+        }
+    }
+    poly::simplify(&poly::close(&poly::union(&strips), 4.0), 2.0)
 }
 
 impl Built<'_> {
@@ -448,8 +487,9 @@ pub fn is_green(a: &Area) -> bool {
 
 /// Squares of stone that the map calls parks: Praça da Sé, Pátio do Colégio, Largo
 /// São Bento, Praça da Liberdade and Praça Roosevelt, this one in two pieces. And the
-/// garden of roses, and the paths of Praça Ramos de Azevedo.
-const PAVED_SQUARES: [i64; 8] = [
+/// garden of roses, the paths of Praça Ramos de Azevedo and the Largo da Matriz of
+/// the Freguesia do Ó.
+const PAVED_SQUARES: [i64; 9] = [
     40_790_349,
     75_488_634,
     205_784_139,
@@ -457,6 +497,7 @@ const PAVED_SQUARES: [i64; 8] = [
     237_212_801,
     161_217_162,
     1_445_720_975,
+    430_506_972,
     ROSE_GARDEN,
 ];
 
@@ -564,7 +605,12 @@ pub fn partition(
         lot = still;
         grass = poly::join(&grass, &verge);
         // Far from every house nobody left a lot empty either.
-        let afar = poly::keep_larger_than(poly::subtract(&lot, &built.within(FAR_M)), 40.0);
+        let mut afar = poly::subtract(&lot, &built.within(FAR_M));
+        if !built.banks.is_empty() {
+            let bank = poly::subtract(built.banks, &built.within(HELD_M));
+            afar = poly::join(&afar, &poly::intersect(&lot, &bank));
+        }
+        let afar = poly::keep_larger_than(afar, 40.0);
         lot = poly::subtract(&lot, &afar);
         let whole: Shapes = built
             .lawns

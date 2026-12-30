@@ -51,6 +51,8 @@ pub struct Edge {
     pub cobble: bool,
     /// No crossings, no sidewalks, nobody on foot.
     pub express: bool,
+    /// Of the carriageway, the part on its right where nobody drives, m.
+    pub shoulder: f64,
     /// It has a surface of its own, above the ground or below it.
     pub bridge: bool,
     pub layer: i32,
@@ -85,6 +87,7 @@ impl Edge {
             lanes: 2,
             cobble: false,
             express: false,
+            shoulder: 0.0,
             bridge: false,
             layer: 0,
             sunk: None,
@@ -109,6 +112,15 @@ impl Edge {
 
     pub fn length(&self) -> f64 {
         self.along.last().copied().unwrap_or(0.0)
+    }
+
+    /// The shoulder there, which gives way first where the road gets narrow.
+    pub fn shoulder_at(&self, s: f64) -> f64 {
+        if self.shoulder <= 0.0 {
+            return 0.0;
+        }
+        let spare = 2.0 * self.at(s).2 - f64::from(self.lanes) * 3.1;
+        self.shoulder.min(spare.max(0.0))
     }
 
     pub fn width(&self) -> f64 {
@@ -324,6 +336,13 @@ fn width_of(tags: &Tags, kind: &Kind, one_way: bool) -> f64 {
     }
 }
 
+/// Only what the map measured: an expressway of the city has none.
+fn shoulder_of(tags: &Tags, kind: &Kind, one_way: bool) -> f64 {
+    tags.metres("shoulder:width")
+        .filter(|_| kind.express && one_way)
+        .map_or(0.0, |m| m.clamp(0.0, 3.5))
+}
+
 /// Kerb to kerb, for the ways that are streets.
 pub fn usual_width(tags: &Tags) -> Option<f64> {
     let one_way = tags.has("oneway") && !tags.is("oneway", "no");
@@ -339,6 +358,7 @@ struct Raw {
     lanes: u32,
     cobble: bool,
     express: bool,
+    shoulder: f64,
     bridge: bool,
     layer: i32,
     sunk: Option<Sunk>,
@@ -355,6 +375,7 @@ impl Raw {
             && self.lanes == other.lanes
             && self.cobble == other.cobble
             && self.express == other.express
+            && (self.shoulder - other.shoulder).abs() < 0.05
             && self.bridge == other.bridge
             && self.layer == other.layer
             && self.sunk == other.sunk
@@ -389,7 +410,8 @@ fn collect(osm: &Osm) -> Vec<Raw> {
         let one_way = reversed
             || tags.is_any("oneway", &["yes", "true", "1"])
             || tags.is_any("junction", &["roundabout", "circular"]);
-        let width = width_of(tags, &kind, one_way);
+        let shoulder = shoulder_of(tags, &kind, one_way);
+        let width = width_of(tags, &kind, one_way) + shoulder;
         let lanes = tags
             .number("lanes")
             .filter(|n| (1.0..=8.0).contains(n))
@@ -419,6 +441,7 @@ fn collect(osm: &Osm) -> Vec<Raw> {
                         &["cobblestone", "sett", "paving_stones", "unhewn_cobblestone"],
                     ),
                     express: kind.express,
+                    shoulder,
                     bridge: tags.yes("bridge"),
                     sunk,
                     layer: if sunk.is_some() {
@@ -562,6 +585,7 @@ impl Network {
                 lanes: r.lanes,
                 cobble: r.cobble,
                 express: r.express,
+                shoulder: r.shoulder,
                 bridge: r.bridge,
                 layer: r.layer,
                 rail: false,

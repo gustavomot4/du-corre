@@ -15,6 +15,8 @@ use crate::streets::Network;
 pub const CELL_M: f64 = 4.0;
 /// Cells computed beyond the map, so its border behaves like the inside.
 const MARGIN: usize = 10;
+/// How hard a node that has to stay is held, where 1 is any other.
+const PIN: f64 = 3e4;
 
 #[derive(Debug, Clone)]
 pub struct Terrain {
@@ -147,8 +149,8 @@ impl Terrain {
         zs.flat_map(move |j| xs.clone().map(move |i| (i, j)))
     }
 
-    /// Bends the terrain to carry the streets. `pins` override it locally.
-    pub fn fit_streets(&self, net: &Network) -> Self {
+    /// Bends the terrain to carry the streets. The nodes in `pins` stay.
+    pub fn fit_streets(&self, net: &Network, pins: &[usize]) -> Self {
         let n = self.nx * self.nz;
         // Off the streets the ground may bend within some 7 m.
         let mut bend = vec![7.0f64.powi(4); n];
@@ -249,6 +251,9 @@ impl Terrain {
                 };
                 field.term(&nodes, 0.0, 3000.0 * weight);
             }
+        }
+        for q in pins {
+            pull[*q] = PIN;
         }
         field.bend([CELL_M; 2], |i, j| bend[j * self.nx + i]);
         for (k, (t, w)) in self.heights.iter().zip(&pull).enumerate() {

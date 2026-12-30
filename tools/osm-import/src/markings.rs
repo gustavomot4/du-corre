@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use dc_world::{Phase, Right, StreetClass, Surface, Timing};
+use dc_world::{Phase, Right, Signal, StreetClass, Surface, Timing};
 
 use crate::avenue;
 use crate::geo::{P2, Rect, add, dist, dot, mul, right, unit};
@@ -233,12 +233,14 @@ fn lanes_each_way(e: &Edge) -> u32 {
 /// shares of half of the width, from the left one; and how wide they are.
 fn lane_middles(e: &Edge) -> (Vec<f64>, f64) {
     let n = f64::from(lanes_each_way(e));
+    // What is left of the carriageway beside the shoulder.
+    let lanes = 1.0 - e.shoulder / e.width();
     let middles = (0..lanes_each_way(e)).map(|k| {
         let t = (f64::from(k) + 0.5) / n;
-        if e.one_way { 2.0 * t - 1.0 } else { t }
+        if e.one_way { 2.0 * t * lanes - 1.0 } else { t }
     });
     let ways = if e.one_way { 1.0 } else { 2.0 };
-    (middles.collect(), e.width() / ways / n)
+    (middles.collect(), e.width() * lanes / ways / n)
 }
 
 /// Of those lanes, in metres from the centreline, the ones somebody drives in:
@@ -401,6 +403,7 @@ impl Plan {
             let phase = phase.map(|(timing, second)| Phase { timing, second });
             plan.zebra(net, *i, e, z, phase);
         }
+        plan.agree(net);
         for (i, e) in net.edges.iter().enumerate() {
             for (slot, right) in rights[i].into_iter().enumerate() {
                 if right != Right::First {
@@ -430,6 +433,94 @@ impl Plan {
             }
         }
         plan
+    }
+
+    /// Two lights across each other that would open together: where streets meet at an
+    /// angle, or at two junctions a few metres apart. The lesser street takes the
+    /// plan of the other and goes when that one stands, if fewer clash that way.
+    fn agree(&mut self, net: &Network) {
+        /// Lights this near are seen, and driven, as one junction.
+        const ACROSS_M: f64 = 38.0;
+        const JUNCTION_M: f64 = 45.0;
+        type Head = (P2, P2, StreetClass, Phase);
+        let place = |edge: usize, at: f64| {
+            let e = &net.edges[edge];
+            let (p, d, _) = e.at(at);
+            (
+                p,
+                d,
+                if avenue::is_avenue(e) {
+                    None
+                } else {
+                    Some(e.class)
+                },
+            )
+        };
+        let mut heads: Vec<Head> = self
+            .approaches
+            .iter()
+            .filter_map(|a| {
+                let (p, d, class) = place(a.edge, a.at);
+                Some((p, d, class?, a.phase?))
+            })
+            .collect();
+        let near: Vec<(usize, usize)> = (0..heads.len())
+            .flat_map(|i| (i + 1..heads.len()).map(move |j| (i, j)))
+            .filter(|(i, j)| {
+                let (a, b) = (&heads[*i], &heads[*j]);
+                dist(a.0, b.0) < ACROSS_M && dot(a.1, b.1).abs() < 0.5
+            })
+            .collect();
+        let clashes = |heads: &[Head]| -> Vec<(usize, usize)> {
+            let goes = |p: &Phase, t: u32| p.signal(f64::from(t), false) != Signal::Stop;
+            let both = |(i, j): &&(usize, usize)| {
+                (0..600).any(|t| goes(&heads[*i].3, t) && goes(&heads[*j].3, t))
+            };
+            near.iter().filter(both).copied().collect()
+        };
+        let mut left = clashes(&heads);
+        'again: while !left.is_empty() {
+            for (i, j) in left.clone() {
+                let lesser = if heads[i].2 > heads[j].2 {
+                    [i, j]
+                } else {
+                    [j, i]
+                };
+                for (own, other) in [(lesser[0], lesser[1]), (lesser[1], lesser[0])] {
+                    let (at, along, _, old) = heads[own];
+                    let new = Phase {
+                        second: !heads[other].3.second,
+                        ..heads[other].3
+                    };
+                    let turned = |(p, d): (P2, P2), phase: Phase| {
+                        phase == old && dist(p, at) < JUNCTION_M && dot(d, along).abs() > 0.5
+                    };
+                    let mut trial = heads.clone();
+                    for h in trial.iter_mut().filter(|h| turned((h.0, h.1), h.3)) {
+                        h.3 = new;
+                    }
+                    let then = clashes(&trial);
+                    if then.len() >= left.len() {
+                        continue;
+                    }
+                    for a in &mut self.approaches {
+                        let (p, d, class) = place(a.edge, a.at);
+                        if class.is_some() && a.phase.is_some_and(|phase| turned((p, d), phase)) {
+                            a.phase = Some(new);
+                        }
+                    }
+                    for z in &mut self.zebras {
+                        let (p, d, class) = place(z.edge, z.at);
+                        if class.is_some() && z.phase.is_some_and(|phase| turned((p, d), phase)) {
+                            z.phase = Some(new);
+                        }
+                    }
+                    (heads, left) = (trial, then);
+                    continue 'again;
+                }
+            }
+            break;
+        }
     }
 
     fn zebra(&mut self, net: &Network, i: usize, e: &Edge, z: &Zebra, phase: Option<Phase>) {
@@ -628,6 +719,10 @@ impl Plan {
                     self.dashes(e, [a, b], 0.0, true);
                 }
             }
+            if e.shoulder > 0.0 {
+                self.shoulder(e, [a, b]);
+                continue;
+            }
             let n = lanes_each_way(e);
             for k in 1..n {
                 let t = f64::from(k) / f64::from(n);
@@ -658,6 +753,24 @@ impl Plan {
         }
     }
 
+    /// A highway: whole lines at both ends of the lanes, the right one with the
+    /// shoulder behind it, and dashes between.
+    fn shoulder(&mut self, e: &Edge, [a, b]: [f64; 2]) {
+        const EDGE_M: f64 = 0.15;
+        /// From the left kerb to its line.
+        const LEFT_M: f64 = 0.45;
+        let aside = e.shoulder_at((a + b) / 2.0);
+        let n = lanes_each_way(e);
+        for k in 1..n {
+            let t = f64::from(k) / f64::from(n);
+            self.dashes_at(e, [a, b], [2.0 * t - 1.0, -t * aside], false);
+        }
+        self.strip(e, [a, b], [-1.0, LEFT_M], EDGE_M, false);
+        if aside > 1.0 {
+            self.strip(e, [a, b], [1.0, -aside], EDGE_M, false);
+        }
+    }
+
     /// The line of the bus lane of the avenue: thick, whole along the block and
     /// broken near the corners, where others may cross it.
     fn bus_line(&mut self, e: &Edge, [a, b]: [f64; 2], across: f64) {
@@ -674,12 +787,16 @@ impl Plan {
         }
     }
 
-    fn dashes(&mut self, e: &Edge, [a, b]: [f64; 2], across: f64, yellow: bool) {
+    fn dashes(&mut self, e: &Edge, ends: [f64; 2], across: f64, yellow: bool) {
+        self.dashes_at(e, ends, [across, 0.0], yellow);
+    }
+
+    fn dashes_at(&mut self, e: &Edge, [a, b]: [f64; 2], across: P2, yellow: bool) {
         let n = ((b - a + GAP_M) / (DASH_M + GAP_M)).floor().max(1.0);
         let period = (b - a + GAP_M) / n;
         for k in 0..n as usize {
             let s = a + k as f64 * period;
-            self.strip(e, [s, (s + DASH_M).min(b)], [across, 0.0], LINE_M, yellow);
+            self.strip(e, [s, (s + DASH_M).min(b)], across, LINE_M, yellow);
         }
     }
 

@@ -16,11 +16,24 @@ const WAYS := {
 	"Tietê, to the Luz": [2620, -5000, 2330, -2500],
 	"Tatuapé, to the Radial": [6500, -3450, 7550, -2300],
 	"Bandeirantes, to the Tietê": [-6771, -6040, -5000, -5930],
+	"Marginal, to the Rodoanel": [-4300, -5900, -10615, -14062],
+	"Bandeirantes, all the way back": [-10689, -14345, -5000, -5930],
+	"Marginal, to the top of the Jaraguá": [-4300, -5900, -11240, -11600],
+	"Marginal, to the Largo da Matriz": [-2500, -5760, -4318, -6652],
+	"Marginal, to the Brasilândia": [-2500, -5760, -2343, -10443],
 }
 ## A metre of any other street counts as this many of an expressway.
 const SLOW := 1.7
+## The driver has no hands for a corner sharper than this cosine, and goes around, m.
+const SHARP := 0.0
+const AROUND_M := 1500.0
 ## The way ends this near to where it should, m.
 const NEAR_M := 150.0
+## Where a road gets one more lane its middle jumps to the side by less than this, m.
+const SAME_M := 2.6
+
+## Crossings by the square of that size they are in.
+var _crossings := {}
 
 
 func _check() -> void:
@@ -73,6 +86,11 @@ func _longest_route(way: String) -> PackedVector3Array:
 				length += points[k].distance_to(points[k + 1])
 			if not str(streets[i]["name"]).contains("Marginal"):
 				length *= SLOW
+			if before.has(here):
+				var came: PackedVector2Array = streets[before[here][1]]["points"]
+				var ahead := came[-2].direction_to(came[-1])
+				if ahead.dot(points[0].direction_to(points[1])) < SHARP:
+					length += AROUND_M
 			var there := _key(points[-1])
 			var total: float = cost[here] + length
 			if done.has(there) or total >= float(cost.get(there, INF)):
@@ -109,4 +127,12 @@ func _longest_route(way: String) -> PackedVector3Array:
 
 
 func _key(point: Vector2) -> Vector2i:
-	return Vector2i((point * 2.0).round())
+	var cell := Vector2i((point / SAME_M).floor())
+	for x in range(cell.x - 1, cell.x + 2):
+		for y in range(cell.y - 1, cell.y + 2):
+			var there: Variant = _crossings.get(Vector2i(x, y))
+			if there != null and point.distance_to(Vector2(there) / 2.0) < SAME_M:
+				return there
+	var key := Vector2i((point * 2.0).round())
+	_crossings[cell] = key
+	return key

@@ -27,6 +27,8 @@ Testes e estilo, dentro de `tools/osm-import/`: `cargo test`, `cargo fmt --check
 
 As áreas de `areas/` trazem o próprio pedaço do OpenStreetMap, `map.osm.gz`, recortado por [extract.py](areas/extract.py). A Paulista usa `paulista.osm` e `centro.osm`. Eles e o relevo, que serve a todas, ficam em `generated/world/raw/`, fora do Git. Eles são grandes: baixe uma vez e guarde. O mapa muda todo dia, então um extrato novo gera uma saída diferente. A saída atual vem do extrato de 22/12/2026, 02:44 UTC.
 
+Uma área pode trazer o próprio chão, `relief.tif` (GeoTIFF de um canal em graus, WGS84, com a altitude em metros, como o do Copernicus), e as copas das árvores, `crowns.png` (um ponto a cada 4 m a partir do canto noroeste dos blocos, com um bloco de folga; valor em quartos de metro, mais 128 na mata fechada).
+
 ```sh
 mkdir -p generated/world/raw
 curl --fail --user-agent "osm-import" --output generated/world/raw/paulista.osm \

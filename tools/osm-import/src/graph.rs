@@ -71,6 +71,28 @@ fn clip(e: &Edge, region: Region) -> Vec<Vec<(P2, f64)>> {
 /// from the very streets the drivers get, so that they obey what is painted.
 pub type Rights = Vec<[Right; 2]>;
 
+/// Traffic keeps to the lanes: the middle of those is left of the middle of the
+/// road. Not at a junction with a street that has no shoulder.
+fn beside_the_shoulder(net: &Network, e: &Edge, s: f64) -> P2 {
+    const TAPER_M: f64 = 30.0;
+    if e.shoulder <= 0.0 {
+        return [0.0; 2];
+    }
+    let goes_on = |slot: usize| {
+        let next = e.onward[slot].map(|j| &net.edges[j]);
+        next.is_some_and(|o| o.shoulder > 0.0)
+    };
+    let left = |slot: usize, away: f64| {
+        if goes_on(slot) {
+            1.0
+        } else {
+            (away / TAPER_M).clamp(0.0, 1.0)
+        }
+    };
+    let share = left(0, s).min(left(1, e.length() - s));
+    mul(right(e.at(s).1), -0.5 * share * e.shoulder_at(s))
+}
+
 /// The graph the game reads and what it says about the edges of the network.
 pub fn streets(
     net: &Network,
@@ -112,7 +134,7 @@ pub fn streets(
             out.push(Street {
                 name: e.name.clone(),
                 class: e.class,
-                width_m: e.width() as f32,
+                width_m: (e.width() - e.shoulder) as f32,
                 one_way: e.one_way,
                 bus_lane: avenue::has_bus_lane(e),
                 start_node,
@@ -120,6 +142,7 @@ pub fn streets(
                 points: run
                     .iter()
                     .map(|(p, s)| {
+                        let p = add(*p, beside_the_shoulder(net, e, *s));
                         [
                             p[0] as f32,
                             decks.height(net, terrain, i, *s) as f32,

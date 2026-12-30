@@ -613,7 +613,12 @@ fn on_foot(map: &WalkMap, probe: &Probe, report: &mut Report) {
             let [a, b] = [w[0], w[1]].map(|p| [f64::from(p[0]), f64::from(p[2])]);
             let y = f64::from(w[0][1]);
             steps += 1;
-            walls += usize::from(probe.wall_between(a, b, y + 0.5));
+            if probe.wall_between(a, b, y + 0.5) {
+                walls += 1;
+                if walls <= 40 {
+                    println!("     on foot through a wall at ({:.0}, {:.0})", a[0], a[1]);
+                }
+            }
             off += usize::from(
                 probe
                     .floor(a, y)

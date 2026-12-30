@@ -100,16 +100,18 @@ impl Clutter {
     }
 }
 
+/// `taken` is where something large stands, like the legs of a pylon.
 pub fn build(
     scene: &Scene,
     road: &Shapes,
     props: &BTreeMap<(i32, i32), Vec<Prop>>,
     life: &LifeMap,
+    taken: &(impl Fn(P2) -> bool + Sync),
 ) -> WalkMap {
     let site = Site::new(scene);
     let clutter = Clutter::new(props, life);
     let region = scene.region;
-    let ok = |p: P2| clutter.clear(p) && site.walkable(region.on_this_side(p), BODY_M);
+    let ok = |p: P2| clutter.clear(p) && !taken(p) && site.walkable(region.on_this_side(p), BODY_M);
     // A line that goes on in the next area is cut on the border itself, where
     // the other half begins.
     let cut = |a: P2, b: P2| region.crossing(a, b);
@@ -130,7 +132,8 @@ pub fn build(
                 .collect::<Vec<_>>()
         })
         .collect();
-    let stroll = |p: P2| clutter.clear(p) && site.strollable(region.on_this_side(p), BODY_M);
+    let stroll =
+        |p: P2| clutter.clear(p) && !taken(p) && site.strollable(region.on_this_side(p), BODY_M);
     walks.extend(
         woods::strolls(scene.woods, &stroll)
             .iter()

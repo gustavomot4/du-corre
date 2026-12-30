@@ -46,6 +46,8 @@ pub struct Woods {
     /// The forests and the ground around them.
     reach: Shapes,
     pub bridges: Vec<Footbridge>,
+    /// Of an area whose roadside is drawn: the stairs are among the pieces.
+    pub stairs: bool,
 }
 
 /// Rings of each block, to ask what is under a point.
@@ -82,13 +84,15 @@ fn width(tags: &Tags) -> f64 {
 }
 
 impl Woods {
-    /// With `real`, only what the map calls a wood is a forest.
+    /// With `real`, only what the map calls a wood is a forest. With `stairs` those of
+    /// the streets are paths too, and with `clearings` a wood ends round its holes.
     pub fn find(
         osm: &Osm,
         parts: &[Partition],
         region: Region,
         terrain: &Terrain,
         real: bool,
+        [stairs, clearings]: [bool; 2],
     ) -> Self {
         let map = region.rect().grown(-4.0);
         let parks: Vec<(Rect, Vec<Vec<P2>>, f64)> = osm
@@ -149,12 +153,26 @@ impl Woods {
         };
         let whole: Shapes = forests
             .iter()
-            .flat_map(|(_, rings)| rings.iter().map(|r| poly::piece(r)))
+            .flat_map(|(_, rings)| {
+                if clearings {
+                    poly::from_rings(rings)
+                } else {
+                    rings.iter().map(|r| poly::piece(r)).collect()
+                }
+            })
             .collect();
-        let pieces: Vec<([P2; 2], f64)> = paths
+        let mut pieces: Vec<([P2; 2], f64)> = paths
             .iter()
             .flat_map(|p| p.line.windows(2).map(|w| ([w[0], w[1]], p.half)))
             .collect();
+        if stairs {
+            // Those between the lots, which no wall may close.
+            for way in osm.ways.iter().filter(|w| w.tags.is("highway", "steps")) {
+                let half = width(&way.tags) / 2.0;
+                let line = osm.points(way);
+                pieces.extend(line.windows(2).map(|w| ([w[0], w[1]], half)));
+            }
+        }
         let mut index = Buckets::default();
         for (i, (ends, half)) in pieces.iter().enumerate() {
             index.insert(i, &Rect::around(ends).grown(*half));
@@ -170,6 +188,7 @@ impl Woods {
             },
             forests,
             bridges,
+            stairs,
         }
     }
 

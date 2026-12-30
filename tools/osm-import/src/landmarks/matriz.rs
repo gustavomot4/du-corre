@@ -757,7 +757,7 @@ impl Model<'_> {
     }
 
     /// A clock with a round frame on any wall.
-    fn clock_on(&mut self, w: Wall, c: P2, r: f64) {
+    pub(super) fn clock_on(&mut self, w: Wall, c: P2, r: f64) {
         let light = self.dressed(Stone::MatrizMoulding);
         let steps = if self.near { 20 } else { 8 };
         let at = |k: u32, r: f64| {

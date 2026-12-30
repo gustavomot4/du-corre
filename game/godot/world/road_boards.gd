@@ -179,6 +179,16 @@ const LABELS: Array[String] = [
 	"Elevado",
 	"Pq. São Domingos",
 	"Vila Gustavo",
+	"Campinas",
+	"São Paulo",
+	"Jundiaí",
+	"Perus",
+	"Caieiras",
+	"Franco da Rocha",
+	"Alto da Lapa",
+	"Av. Edgar Facó",
+	"Av. R. P. Magalhães",
+	"Av. M. S. Vicente",
 ]
 
 

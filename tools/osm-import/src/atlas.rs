@@ -85,6 +85,21 @@ const DISTRICTS: &[(&str, P2)] = &[
     ("Vila Guilherme", [4900.0, -5000.0]),
     ("Vila Maria", [6700.0, -4400.0]),
     ("Belenzinho", [5700.0, -3050.0]),
+    // Bandeirantes and Jaraguá.
+    ("Pirituba", [-7300.0, -8300.0]),
+    ("Parque São Domingos", [-8430.0, -6570.0]),
+    ("Jardim Íris", [-7030.0, -6900.0]),
+    ("Jardim Regina", [-8580.0, -9400.0]),
+    ("Vila Clarice", [-9260.0, -10000.0]),
+    ("Jaraguá", [-9070.0, -11510.0]),
+    ("City Jaraguá", [-8230.0, -13740.0]),
+    // Brasilândia, and the ridge before it.
+    ("Vila Palmeiras", [-3150.0, -6960.0]),
+    ("Itaberaba", [-3950.0, -8150.0]),
+    ("Vila Nova Cachoeirinha", [-1700.0, -9300.0]),
+    ("Vila Penteado", [-2900.0, -9780.0]),
+    ("Brasilândia", [-3890.0, -10310.0]),
+    ("Jardim Damasceno", [-4270.0, -12110.0]),
 ];
 
 /// Outlines of the survey by their number, negative for a relation, with the
@@ -185,6 +200,23 @@ const NAMED: &[(i64, PlaceKind, &str)] = &[
     (172_870_063, PlaceKind::Park, "Praça Panamericana"),
     (16_150_374, PlaceKind::Park, "Parque Piqueri"),
     (186_523_219, PlaceKind::Park, "Parque do Belém"),
+    // Bandeirantes, Jaraguá and Brasilândia.
+    (684_896_665, PlaceKind::Park, "Pico do Jaraguá"),
+    (199_276_067, PlaceKind::Park, "Parque Anhanguera"),
+    (607_553_618, PlaceKind::Park, "Parque Antônio Inocêncio"),
+    (383_351_069, PlaceKind::Park, "Parque Cidade de Toronto"),
+    (243_738_993, PlaceKind::Park, "Parque Rodrigo de Gásperi"),
+    (79_437_680, PlaceKind::Park, "Parque Jacintho Alberto"),
+    (
+        174_698_036,
+        PlaceKind::Landmark,
+        "Matriz de Nossa Senhora do Ó",
+    ),
+    (543_894_559, PlaceKind::Park, "Parque Linear do Canivete"),
+    (248_648_344, PlaceKind::Park, "Praça Flávio Rangel"),
+    (529_088_751, PlaceKind::Metro, "Freguesia do Ó"),
+    (529_088_943, PlaceKind::Metro, "João Paulo I"),
+    (879_367_969, PlaceKind::Landmark, "Terminal Cachoeirinha"),
 ];
 
 /// Streets that are a place by themselves.
@@ -214,6 +246,9 @@ const TRAINS: &[(&str, P2)] = &[
     ("Ceasa", [-8848.0, -2672.0]),
     ("Villa-Lobos - Jaguaré", [-7835.0, -1741.0]),
     ("Cidade Universitária", [-5711.0, -424.0]),
+    ("Pirituba", [-7163.0, -8072.0]),
+    ("Jaraguá", [-8506.0, -11811.0]),
+    ("Vila Aurora", [-9343.0, -13614.0]),
 ];
 const BRIDGES: &[(&str, P2)] = &[
     ("Ponte Estaiada", [-4401.0, 5692.0]),

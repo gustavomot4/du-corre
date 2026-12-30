@@ -272,9 +272,13 @@ func _next_street() -> void:
 	if route.size() < 2:
 		_finish("no way to drive along '%s'" % _street)
 		return
+	_world.call("load_around", route[0])
+	# A street may start at that hoarding as well.
+	if not bool(_world.call("has_ground", route[0])):
+		route = _from(route, LAST_M)
+		_world.call("load_around", route[0])
 	var way := route[1] - route[0]
 	var start := Transform3D(Basis(Vector3.UP, atan2(-way.x, -way.z)), route[0])
-	_world.call("load_around", start.origin)
 	_city.call("place_car", start)
 	if not bool(_car.call("follow_route", route, false)):
 		_finish("the autopilot refused '%s'" % _street)
@@ -312,6 +316,14 @@ func _longest_route(name: String) -> PackedVector3Array:
 				length = total
 				best = route
 	return best
+
+
+func _from(route: PackedVector3Array, along: float) -> PackedVector3Array:
+	while route.size() > 2 and route[0].distance_to(route[1]) <= along:
+		along -= route[0].distance_to(route[1])
+		route.remove_at(0)
+	route[0] = route[0].move_toward(route[1], along)
+	return route
 
 
 func _watch() -> void:

@@ -21,6 +21,7 @@ mod copan;
 mod crespi;
 mod culture;
 mod figures;
+mod freguesia;
 mod glass;
 mod houses;
 mod hung;
@@ -230,6 +231,8 @@ pub enum Landmark {
     Platina = 166,
     /// The two on the sides of its station, and the one beside the station of Itaquera.
     TatuapeMall = 167,
+    /// Nossa Senhora do Ó, in `freguesia.rs`: 220 on is the northwest.
+    MatrizDoO = 220,
     /// Again who stands beside them, round Praça Antônio Prado.
     BankOfSaoPaulo = 176,
     RoundBalconies = 177,
@@ -358,6 +361,7 @@ const PLACES: &[(i64, Landmark)] = &[
     (155_185_740, Landmark::TatuapeMall),
     (17_925_935, Landmark::TatuapeMall),
     (124_518_853, Landmark::TatuapeMall),
+    (174_698_036, Landmark::MatrizDoO),
 ];
 
 /// Outlines drawn twice, and pieces of what is modelled here.
@@ -377,6 +381,8 @@ const REPEATED: &[i64] = &[
     519_805_652,
     // The whole block of the Cotonifício Crespi, and the aisles of São José do Belém.
     198_295_047,
+    // The tower of Nossa Senhora do Ó.
+    1_254_359_850,
     // The gates of the stadium of the Rua Javari.
     466_031_562,
     464_394_072,
@@ -514,9 +520,9 @@ impl Landmark {
             Self::Abbey => Some(abbey::TOP),
             Self::CloisterHouse => Some(11.5),
             Self::Industrias => Some(17.6),
-            Self::Matriz => Some(17.0),
             Self::Calvario => Some(17.6),
             Self::Medicina => Some(14.5),
+            Self::Matriz | Self::MatrizDoO => Some(17.0),
             Self::Imigrantes => Some(10.6),
             Self::Crespi => Some(18.4),
             Self::Javari => Some(8.2),
@@ -626,6 +632,7 @@ impl Landmark {
                 | Self::Matriz
                 | Self::Calvario
                 | Self::Medicina
+                | Self::MatrizDoO
                 | Self::Imigrantes
                 | Self::Crespi
                 | Self::Javari
@@ -695,6 +702,7 @@ impl Landmark {
             Self::Matriz => Some([0.545, 0.838]),
             Self::Calvario => Some([0.555, 0.832]),
             Self::Medicina => Some([0.409, -0.912]),
+            Self::MatrizDoO => Some([0.907, -0.422]),
             Self::Imigrantes => Some([-0.519, -0.855]),
             Self::Crespi => Some([-0.119, 0.993]),
             Self::Stadium => Some([0.0, 1.0]),
@@ -1703,6 +1711,7 @@ pub fn dress(
         Landmark::Matriz => m.matriz(terrain),
         Landmark::Calvario => m.calvario(terrain),
         Landmark::Medicina => m.medicina(terrain),
+        Landmark::MatrizDoO => m.matriz_do_o(),
         Landmark::Imigrantes => m.imigrantes(terrain),
         Landmark::Crespi => m.crespi(),
         Landmark::Javari => m.javari(terrain),

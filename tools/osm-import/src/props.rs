@@ -7,6 +7,7 @@ use dc_world::{BLANK, GATE_HALF_M, NO_LABEL, NameTable, Prop, PropKind, StreetCl
 
 use crate::avenue::{self, Median};
 use crate::buildings::{AUGUSTA, Buildings, is_nightlife};
+use crate::canopy::Canopy;
 use crate::decks::Decks;
 use crate::geo::{P2, Rect, Region, add, dist, draw, inside, mul, right, sub, unit, yaw_of};
 use crate::ground::{KERB_M, Partition, ROSE_GARDEN, is_green, is_paved_square, sidewalk_width};
@@ -300,6 +301,7 @@ pub struct Scene<'a> {
     pub yards: &'a Yards,
     pub woods: &'a Woods,
     pub greens: Option<Greens>,
+    pub canopy: Option<&'a Canopy>,
 }
 
 /// Props by block, positions relative to its corner.
@@ -347,14 +349,25 @@ pub fn place(scene: &Scene, station: Option<&Station>) -> Set {
     if let Some(greens) = scene.greens {
         palms(greens.palms, &site, &ground, &mut placed);
     }
+    if let Some(canopy) = scene.canopy {
+        measured_trees(canopy, region, &site, &ground, &mut placed);
+    }
     mapped_trees(osm, &site, &ground, &mut placed);
     for (i, e) in net.edges.iter().enumerate().filter(|(_, e)| !e.bridge) {
         poles(i, e, plan, &site, &ground, &mut placed);
-        street_trees(net, i, e, plan, &site, &ground, &mut placed);
+        // Where they were measured, a street without trees has none.
+        if scene.canopy.is_none() {
+            street_trees(net, i, e, plan, &site, &ground, &mut placed);
+        }
     }
     park_furniture(woods, &site, &ground, &mut placed);
-    forest(woods, &site, &ground, &mut placed);
-    park_trees(osm, scene.greens, &site, &ground, &mut placed);
+    match scene.canopy {
+        Some(canopy) => edge_of_the_wood(canopy, net, &site, &ground, &mut placed),
+        None => {
+            forest(woods, &site, &ground, &mut placed);
+            park_trees(osm, scene.greens, &site, &ground, &mut placed);
+        }
+    }
     // Last, so that what a car can knock over never takes a tree's place. What
     // is there to be read goes before the rest.
     let (names, plates) = plates::place(scene, &site, &ground, &mut placed, &columns);
@@ -1177,6 +1190,130 @@ fn forest(woods: &Woods, site: &Site, ground: &impl Fn(P2) -> f64, placed: &mut 
                 PropKind::Bush => 0.7 + 0.75 * tall,
                 // Many stay low; a few come out above all others.
                 _ => 0.72 + 0.35 * tall + 0.45 * tall.powi(4),
+            };
+            placed.put(kind, q, ground(q), [turn.cos(), turn.sin()], scale);
+        }
+    }
+}
+
+/// Height of what stands for a tree at scale 1, by the mesh `prop_meshes.gd` picks.
+const GROVE_M: f64 = 10.0;
+const TREE_M: f64 = 9.0;
+
+/// Each tree of the survey, as tall as it was.
+fn measured_trees(
+    canopy: &Canopy,
+    region: Region,
+    site: &Site,
+    ground: &impl Fn(P2) -> f64,
+    placed: &mut Placed,
+) {
+    let mut limits = AWAY_FROM_POSTS.to_vec();
+    limits.extend([(PropKind::Tree, 3.0), (PropKind::Grove, 3.0)]);
+    for (seed, top, tall) in canopy.apart(region) {
+        // Crowns lean over the street and the roofs; the trunk is beside them.
+        let steps = [0.0, 1.6, 3.2].into_iter().flat_map(|far| {
+            let turns = if far == 0.0 { 1 } else { 8 };
+            (0..turns).map(move |k| {
+                let turn = f64::from(k) * std::f64::consts::TAU / f64::from(turns);
+                mul([turn.cos(), turn.sin()], far)
+            })
+        });
+        let stands = |q: &P2| {
+            site.free(*q, 1.2, 1.2) && !site.woods.covers(*q, 1.6) && !placed.crowded(*q, &limits)
+        };
+        let Some(q) = steps.map(|by| add(top, by)).find(stands) else {
+            continue;
+        };
+        let turn = draw(seed, 21) * std::f64::consts::TAU;
+        let (kind, usual) = if site.walkable(q, 0.3) {
+            (PropKind::Tree, TREE_M)
+        } else {
+            (PropKind::Grove, GROVE_M)
+        };
+        let scale = (tall / usual).clamp(0.6, 1.9);
+        placed.put(kind, q, ground(q), [turn.cos(), turn.sin()], scale);
+    }
+}
+
+/// A closed wood is trees only where it meets a street or a house, with the bushes
+/// that hide its floor; `canopy.rs` does what is behind them.
+fn edge_of_the_wood(
+    canopy: &Canopy,
+    net: &Network,
+    site: &Site,
+    ground: &impl Fn(P2) -> f64,
+    placed: &mut Placed,
+) {
+    const BUSHES_M: f64 = 9.0;
+    /// Near a street trees come out above the others: every so many metres, and
+    /// up to where.
+    const ABOVE: [(f64, f64); 2] = [(8.5, 48.0), (17.0, 120.0)];
+    for (n, (step, reach)) in ABOVE.into_iter().enumerate() {
+        for (cell, corner) in site.grid(step) {
+            let seed = (0xab0e + n as u64) << 48 | cell;
+            let q = [
+                corner[0] + draw(seed, 1) * step,
+                corner[1] + draw(seed, 2) * step,
+            ];
+            let tall = canopy.crown(q).filter(|_| canopy.covers(q));
+            let Some(tall) = tall.filter(|_| nearest_edge(net, q, reach, |_| true).is_some())
+            else {
+                continue;
+            };
+            if site.region.holds(q, 2.0) {
+                let turn = draw(seed, 21) * std::f64::consts::TAU;
+                let scale = ((tall + 0.6 + 2.6 * draw(seed, 22)) / GROVE_M).clamp(0.8, 2.1);
+                placed.put(
+                    PropKind::Grove,
+                    q,
+                    ground(q),
+                    [turn.cos(), turn.sin()],
+                    scale,
+                );
+            }
+        }
+    }
+    // Cell, share, room to the others and to the walls.
+    let kinds: [(PropKind, f64, f64, f64, f64); 2] = [
+        (PropKind::Grove, 5.0, 0.94, 3.3, 1.2),
+        (PropKind::Bush, 2.4, 0.8, 1.4, 0.75),
+    ];
+    for (kind, step, share, apart, wall) in kinds {
+        let limits = [
+            (kind, apart),
+            (PropKind::Tree, apart.min(2.0)),
+            (
+                PropKind::Grove,
+                if kind == PropKind::Bush { 0.6 } else { apart },
+            ),
+        ];
+        for (cell, corner) in site.grid(step) {
+            let seed = (0xed9e + kind as u64) << 44 | cell;
+            let q = [
+                corner[0] + (0.1 + 0.8 * draw(seed, 1)) * step,
+                corner[1] + (0.1 + 0.8 * draw(seed, 2)) * step,
+            ];
+            if !canopy.is_closed(q)
+                || canopy.covers(q)
+                || draw(seed, 3) > share
+                || kind == PropKind::Bush
+                    && nearest_edge(net, q, 24.0, |_| true).is_none_or(|i| {
+                        let e = &net.edges[i];
+                        e.nearest(q).1 > e.width() / 2.0 + BUSHES_M
+                    })
+                || !site.free(q, 1.4, wall)
+                || site.woods.covers(q, 1.6)
+                || placed.crowded(q, &limits)
+            {
+                continue;
+            }
+            let turn = draw(seed, 21) * std::f64::consts::TAU;
+            let scale = match (kind, canopy.crown(q)) {
+                (PropKind::Grove, Some(tall)) => {
+                    (tall / GROVE_M * (0.8 + 0.35 * draw(seed, 22))).clamp(0.55, 1.9)
+                }
+                _ => 0.7 + 0.75 * draw(seed, 22),
             };
             placed.put(kind, q, ground(q), [turn.cos(), turn.sin()], scale);
         }

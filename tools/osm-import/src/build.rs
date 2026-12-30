@@ -21,6 +21,7 @@ use crate::boards::Boards;
 use crate::border::{self, Border};
 use crate::buildings::{self, Buildings, Tally};
 use crate::canal::Canals;
+use crate::canopy::Canopy;
 use crate::decks::Decks;
 use crate::error::{ImportError, Result};
 use crate::geo::{Buckets, Projection, Rect, Region};
@@ -41,6 +42,7 @@ use crate::power::Power;
 use crate::quercia::{self, Quercia};
 use crate::rails::Rails;
 use crate::river::River;
+use crate::roadside::{self, Roadside};
 use crate::sambadrome::Sambadrome;
 use crate::seam::{self, Seam};
 use crate::shrink::{self, Plan};
@@ -66,6 +68,8 @@ use crate::{
 pub const ORIGIN: (f64, f64) = (-23.5614, -46.6559);
 /// Of that place, m. Every area counts its heights from here.
 const ALTITUDE_M: f64 = 817.0;
+/// Of measured ground, around the blocks that are made from it.
+const RELIEF_ROOM_M: f64 = 80.0;
 
 pub struct Options<'a> {
     pub area: &'a CityArea,
@@ -98,6 +102,11 @@ struct Ask<'a> {
     canals: &'a [crate::canal::Ask],
     boards: bool,
     pitches: bool,
+    roadside: bool,
+    /// Bare ground that was measured, instead of what the surface model hides.
+    relief: Option<dem::Raster>,
+    /// The trees somebody measured, instead of the usual ones.
+    crowns: Option<Canopy>,
 }
 
 pub struct World {
@@ -157,6 +166,7 @@ pub struct Notes {
     pub paintings: usize,
     /// Pitches and flights of steps.
     pub pitches: [usize; 2],
+    pub roadside: roadside::Count,
     /// Who rents the shops, as a table, and streets of shops.toml that the map
     /// does not have.
     pub table: String,
@@ -210,7 +220,7 @@ fn make(options: Options, only_ground: bool) -> Result<Made> {
     let area = options.area;
     let source = area.plan.source(&options.region.beyond().rect());
     let surface = dem::read(&options.dem, projection, &source.grown(260.0))?;
-    let ask = Ask {
+    let mut ask = Ask {
         name: &area.name,
         region: options.region,
         plan: &area.plan,
@@ -223,8 +233,21 @@ fn make(options: Options, only_ground: bool) -> Result<Made> {
         canals: &area.canals,
         boards: area.boards,
         pitches: area.pitches,
+        roadside: area.roadside,
+        relief: match &area.relief {
+            Some(path) => {
+                // The terrain is sampled a little beyond the blocks it is for.
+                let rect = options.region.beyond().rect().grown(RELIEF_ROOM_M);
+                Some(dem::read(path, projection, &rect)?)
+            }
+            None => None,
+        },
+        crowns: match &area.crowns {
+            Some(path) => Some(Canopy::read(path, area.region)?),
+            None => None,
+        },
     };
-    let mut made = assemble(osm, &surface, projection, &ask, only_ground, &mut clock)?;
+    let mut made = assemble(osm, &surface, projection, &mut ask, only_ground, &mut clock)?;
     if let Made::World(world) = &mut made {
         world.notes.steps = clock.1;
     }
@@ -240,7 +263,7 @@ pub fn assemble_for_tests(
     plan: &Plan,
     quarters: &Quarters,
 ) -> Result<World> {
-    let ask = Ask {
+    let mut ask = Ask {
         name: "Test",
         region,
         plan,
@@ -253,9 +276,12 @@ pub fn assemble_for_tests(
         canals: &[],
         boards: false,
         pitches: false,
+        roadside: false,
+        relief: None,
+        crowns: None,
     };
     let mut clock = Clock(Instant::now(), Vec::new());
-    match assemble(osm, surface, projection, &ask, false, &mut clock)? {
+    match assemble(osm, surface, projection, &mut ask, false, &mut clock)? {
         Made::World(world) => Ok(*world),
         Made::Ground(_) => Err(ImportError::Osm("only the ground was made")),
     }
@@ -265,10 +291,11 @@ fn assemble(
     mut osm: Osm,
     surface: &dem::Raster,
     projection: Projection,
-    ask: &Ask,
+    ask: &mut Ask,
     only_ground: bool,
     clock: &mut Clock,
 ) -> Result<Made> {
+    let canopy = ask.crowns.take();
     let region = ask.region;
     // One more block around is only seen from inside, but it has to be there.
     let wide = region.beyond();
@@ -289,7 +316,13 @@ fn assemble(
         .iter()
         .filter(|a| a.tags.is("leisure", "park") || a.tags.is("natural", "wood"))
         .collect();
-    let recovery = dem::ground_under(surface, &heights, &trees);
+    let recovery = match &ask.relief {
+        Some(ground) => dem::Recovery {
+            gain: 0.0,
+            ground: ground.clone(),
+        },
+        None => dem::ground_under(surface, &heights, &trees),
+    };
     let origin = || recovery.ground.at([0.0, 0.0]).round();
     let base = ask.altitude.unwrap_or_else(origin);
     clock.lap("find the ground");
@@ -324,7 +357,11 @@ fn assemble(
 
     let mut bare = Terrain::sample(&map, |p| recovery.ground.at(shrunk.back(p)) - base);
     banks::raise(osm, &mut bare);
-    let mut terrain = bare.fit_streets(land);
+    let pins = match ask.relief {
+        Some(_) => banks::meet(land, &mut bare),
+        None => Vec::new(),
+    };
+    let mut terrain = bare.fit_streets(land, &pins);
     clock.lap("fit the terrain");
     // Neighbouring cuttings disturb each other a little; the second round
     // settles what is left.
@@ -384,6 +421,10 @@ fn assemble(
     let canals = Canals::find(osm, ask.canals, &terrain, river.as_ref().map(|r| (r, base)));
     let lanes = CycleLanes::new(osm);
     let mouths = decks.mouths(land, &terrain);
+    let banks = match &ask.relief {
+        Some(_) => ground::banks(&map, |p| terrain.height(p)),
+        None => Vec::new(),
+    };
     let partition = ground::partition(
         &net,
         osm,
@@ -394,6 +435,7 @@ fn assemble(
         river.as_ref(),
         ask.plan.greens.map(|greens| ground::Built {
             lawns: greens.lawns,
+            banks: &banks,
             outlines: &footprints,
             index: &index,
         }),
@@ -419,6 +461,22 @@ fn assemble(
 
     let mut houses = Buildings::build(&tagged, &net, &all_parts, &above, wide, &terrain, &shops);
     houses.settle(ask.quarters, &net, |p| shrunk.back(p));
+    let roadside = if ask.roadside {
+        let around = roadside::Around {
+            osm,
+            net: &net,
+            houses: &houses,
+            terrain: &terrain,
+            region,
+        };
+        Roadside::build(&around, &shops)
+    } else {
+        Roadside::default()
+    };
+    let canopy = canopy.map(|mut canopy| {
+        canopy.close(&net, &houses, &decks);
+        canopy
+    });
     let (inner, mut outer): (Vec<_>, Vec<_>) = wide
         .blocks()
         .zip(all_parts)
@@ -467,7 +525,14 @@ fn assemble(
     });
     let (at, station) = station.unzip();
     clock.lap("buildings");
-    let woods = Woods::find(osm, &parts, region, &terrain, ask.plan.greens.is_some());
+    let woods = Woods::find(
+        osm,
+        &parts,
+        region,
+        &terrain,
+        ask.plan.greens.is_some(),
+        [ask.roadside, canopy.is_some()],
+    );
     woods.widen(&mut parts, region);
     let yards = Yards::build(
         &parts,
@@ -509,6 +574,7 @@ fn assemble(
         yards: &yards,
         woods: &woods,
         greens: ask.plan.greens,
+        canopy: canopy.as_ref(),
     };
     let set = props::place(&scene, station.as_ref());
     let (mut props, wires) = (set.props, set.wires);
@@ -531,12 +597,14 @@ fn assemble(
                 || past_the_wall
                 || power.stands_on(at)
                 || masts.stands_on(at)
+                || roadside.stands_on(at, if green { 1.0 } else { 0.3 })
                 || stayed::stands_on(at)
                 || quercia::stands_on(at)
                 || watch_towers::stands_on(at)
                 || anhembi::stands_on(at))
         });
     }
+    roadside.furnish(&mut props);
     clock.lap("crossings and props");
     let life = life::build(&scene, station.as_ref(), &mut props);
     clock.lap("who stays in the streets");
@@ -549,7 +617,9 @@ fn assemble(
     border.warn(&terrain, &mut props);
     clock.lap("where the map ends");
     let guides = Guides::find(&scene, &props);
-    let walks = walks::build(&scene, &partition.road, &props, &life);
+    let walks = walks::build(&scene, &partition.road, &props, &life, &|p| {
+        power.stands_on(p)
+    });
     let mut places = atlas::build(&atlas::Scene {
         osm,
         region,
@@ -601,6 +671,9 @@ fn assemble(
             graves.emit(*id, &mut full);
             pitches.emit(*id, &terrain, &mut full);
             woods.emit(*id, &mut full);
+            if let Some(canopy) = &canopy {
+                canopy.emit(*id, &terrain, true, &mut full);
+            }
             let station = station.as_ref().filter(|_| at == Some(*id));
             if let Some(station) = station {
                 station.emit(&terrain, true, &mut full);
@@ -614,6 +687,7 @@ fn assemble(
             power.emit(*id, true, &mut full);
             masts.emit(*id, &shops, true, &mut full);
             boards.emit(*id, &mut full);
+            roadside.emit(*id, true, &mut full);
             guides.emit(*id, &mut full);
             if let Some(stayed) = &stayed {
                 stayed.emit(*id, true, &mut full);
@@ -680,6 +754,9 @@ fn assemble(
                 },
             }
             canals.emit(water, &bounds, &terrain, &decks, false, &mut distant);
+            if let Some(canopy) = &canopy {
+                canopy.emit(*id, &terrain, false, &mut distant);
+            }
             for deck in &decks.list {
                 deck.emit(land, &paving, &mut distant, &bounds, &terrain, false);
             }
@@ -694,6 +771,7 @@ fn assemble(
             rails.emit(*id, &net, false, &mut distant);
             power.emit(*id, false, &mut distant);
             masts.emit(*id, &shops, false, &mut distant);
+            roadside.emit(*id, false, &mut distant);
             if let Some(stayed) = &stayed {
                 stayed.emit(*id, false, &mut distant);
             }
@@ -722,6 +800,9 @@ fn assemble(
             let bounds = Region::one(*id).rect();
             let mut distant = BlockBuilder::new(*id);
             far::ground(&mut distant, part, &Vec::new(), &bounds, &terrain);
+            if let Some(canopy) = &canopy {
+                canopy.emit(*id, &terrain, false, &mut distant);
+            }
             for deck in &decks.list {
                 deck.emit(land, &paving, &mut distant, &bounds, &terrain, false);
             }
@@ -747,6 +828,9 @@ fn assemble(
     ];
     if let Some(venue) = &venue {
         credits.extend(venue.credits().iter().map(|c| (*c).to_owned()));
+    }
+    if ask.relief.is_some() {
+        credits.push("Chão, copas e alturas: levantamento a laser da Prefeitura de São Paulo, 2017 (GeoSampa, GPL-3.0)".to_owned());
     }
     let mut others: Vec<_> = venue.iter().flat_map(|v| v.files(&terrain)).collect();
     let runs = trains::runs(&tracks, osm, region, &terrain, &decks);
@@ -807,6 +891,7 @@ fn assemble(
             graves: graves.count(),
             paintings: art.count(),
             pitches: pitches.count(),
+            roadside: roadside.count,
             table: stock.tally.table(&shops),
             missing: markets.missing,
             stands,
@@ -1109,6 +1194,12 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
         s,
         "bumps in the streets: {} before the ironing, {} after; {:.2} m made up for at the borders",
         n.bumps.0, n.bumps.1, n.step
+    );
+    let r = &n.roadside;
+    let _ = writeln!(
+        s,
+        "beside the roads: {} flights of stairs, {} footbridges, {} roofs, {} tolls, {} masts",
+        r.stairs, r.footbridges, r.roofs, r.tolls, r.masts
     );
     let areas: Vec<String> = n
         .areas

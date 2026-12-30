@@ -54,7 +54,7 @@ void fragment() {
 			// The tower of a power line: bare steel, and dark at night.
 			tone = vec3(0.30, 0.31, 0.32);
 		}
-		glow = (seed == 7 ? vec3(0.0) : tone) * mix(vec3(0.45, 0.62, 1.0), vec3(1.0, 0.8, 0.5), step(0.5, float(seed == 3))) * night * 1.3;
+		glow = (seed == 7 || seed == 8 ? vec3(0.0) : tone) * mix(vec3(0.45, 0.62, 1.0), vec3(1.0, 0.8, 0.5), step(0.5, float(seed == 3))) * night * 1.3;
 	} else if (style == 6) {
 		// Hangs from both ends of each span, 3 m or so apart.
 		float t = fract(UV.x) * 2.0 - 1.0;

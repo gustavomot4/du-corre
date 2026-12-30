@@ -91,6 +91,13 @@ pub enum Stone {
     /// Faculdade de Medicina: pale blocks, and what is cut in them.
     MedicinaPale = 61,
     MedicinaCut = 62,
+    /// Matriz de Nossa Senhora do Ó: yellow render, its mouldings, the stone it stands
+    /// on, the copper of the spire and the dome.
+    FreguesiaYellow = 120,
+    FreguesiaCream = 121,
+    FreguesiaFoot = 122,
+    FreguesiaSpire = 123,
+    FreguesiaDome = 124,
 }
 
 /// `detail` of `Trim::Joinery`: what closes an opening. UV is metres from the middle

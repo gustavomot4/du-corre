@@ -137,6 +137,10 @@ pub enum Trim {
     /// A painting on a wall by the pavement: which picture plus 16 times its luck, how
     /// tall in 1/16 m in the seed and how wide in 1/16 m in the kind.
     StreetArt = 96,
+    /// The crowns of a closed wood, one surface: see `canopy.rs`. UV is how far a
+    /// corner stands out of the others, 0 to 1, and metres over the ground; 1 is
+    /// the side of the wood.
+    Forest = 120,
 }
 
 /// How `Trim::Fascia` shows a name.

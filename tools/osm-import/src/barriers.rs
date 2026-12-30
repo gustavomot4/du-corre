@@ -3,6 +3,8 @@
 
 use dc_world::{BlockId, Surface};
 
+use crate::buildings::Kind;
+use crate::dressing::{BACK, ENDS, FRONT, Shelf, TOP, Trim, paint};
 use crate::geo::{P2, add, dist, mul, right, sub, unit};
 use crate::mesh::{BlockBuilder, Vertex, WHITE, quad};
 use crate::streets::{Edge, Network};
@@ -29,7 +31,11 @@ const LEAST_M: f64 = 16.0;
 
 /// A piece of wall: a line on the ground.
 #[derive(Debug)]
-struct Run(Vec<P2>);
+struct Run {
+    line: Vec<P2>,
+    /// A rail of steel on posts, as beside a highway, instead of concrete.
+    steel: bool,
+}
 
 #[derive(Debug, Default)]
 pub struct Barriers {
@@ -72,24 +78,25 @@ impl Barriers {
             if free && !shared {
                 run.push(at);
             } else {
-                self.close(std::mem::take(&mut run));
+                self.close(std::mem::take(&mut run), e.shoulder > 0.0);
             }
         }
-        self.close(run);
+        self.close(run, e.shoulder > 0.0);
     }
 
     fn taken(&self, p: P2) -> bool {
         self.runs.iter().any(|r| {
-            r.0.windows(2)
+            r.line
+                .windows(2)
                 .any(|w| crate::geo::project(p, w[0], w[1]).1 < 0.9)
         })
     }
 
-    fn close(&mut self, run: Vec<P2>) {
-        let long: f64 = run.windows(2).map(|w| dist(w[0], w[1])).sum();
+    fn close(&mut self, line: Vec<P2>, steel: bool) {
+        let long: f64 = line.windows(2).map(|w| dist(w[0], w[1])).sum();
         if long > LEAST_M {
             self.length += long;
-            self.runs.push(Run(run));
+            self.runs.push(Run { line, steel });
         }
     }
 
@@ -102,7 +109,7 @@ impl Barriers {
 
 impl Run {
     fn emit(&self, id: BlockId, terrain: &Terrain, near: bool, block: &mut BlockBuilder) {
-        let p = &self.0;
+        let p = &self.line;
         let mut along = 0.0;
         // Square to the bend, so that two pieces share their ends.
         let square = |k: usize| {
@@ -130,7 +137,11 @@ impl Run {
         near: bool,
         block: &mut BlockBuilder,
     ) {
-        let p = &self.0;
+        if self.steel {
+            self.rail(ends, &square, terrain, near, block);
+            return;
+        }
+        let p = &self.line;
         let mut rim: Vec<P2> = PROFILE.to_vec();
         rim.push(LAST);
         if !near {
@@ -181,5 +192,79 @@ impl Run {
                 }
             }
         }
+    }
+
+    /// Two waves of galvanised steel at the height of a bumper, and their posts.
+    fn rail(
+        &self,
+        ends: [(usize, f64); 2],
+        square: &impl Fn(usize) -> P2,
+        terrain: &Terrain,
+        near: bool,
+        block: &mut BlockBuilder,
+    ) {
+        /// Across the rail and above the road, up one face.
+        const WAVES: [P2; 5] = [
+            [0.045, 0.45],
+            [0.095, 0.53],
+            [0.045, 0.61],
+            [0.095, 0.69],
+            [0.045, 0.77],
+        ];
+        const POST_M: f64 = 0.05;
+        let p = &self.line;
+        let steel = paint(0, Trim::Rail, 2, Kind::Public);
+        let corner = |(k, u): (usize, f64), q: P2, n: P2| {
+            let side = square(k);
+            let at = add(p[k], mul(side, q[0]));
+            Vertex {
+                at: [at[0], terrain.height(p[k]) + q[1], at[1]],
+                normal: [side[0] * n[0], n[1], side[1] * n[0]],
+                uv: [u, q[1]],
+                color: steel,
+            }
+        };
+        let waves: &[P2] = if near { &WAVES } else { &[WAVES[0], WAVES[4]] };
+        for hand in [-1.0, 1.0] {
+            for w in waves.windows(2) {
+                let [a, b] = [w[0], w[1]].map(|q| [q[0] * hand, q[1]]);
+                let d = unit(sub(b, a));
+                let n = [d[1] * hand, -d[0] * hand];
+                for t in quad([
+                    corner(ends[0], a, n),
+                    corner(ends[1], a, n),
+                    corner(ends[1], b, n),
+                    corner(ends[0], b, n),
+                ]) {
+                    block.draw(Surface::Trim, t);
+                }
+            }
+            if !near {
+                continue;
+            }
+            let n = [hand, 0.0];
+            let face = [0.0, 0.8].map(|y| [hand * 0.07, y]);
+            for t in quad([
+                corner(ends[0], face[0], n),
+                corner(ends[1], face[0], n),
+                corner(ends[1], face[1], n),
+                corner(ends[0], face[1], n),
+            ]) {
+                block.collide(Surface::Concrete, t);
+            }
+        }
+        if !near {
+            return;
+        }
+        let k = ends[0].0;
+        let post = Shelf {
+            a: add(p[k], mul(right(square(k)), -POST_M)),
+            b: add(p[k], mul(right(square(k)), POST_M)),
+            outward: square(k),
+            out: [-0.045, 0.045],
+            y: [-0.3, 0.74].map(|y| y + terrain.height(p[k])),
+            v0: terrain.height(p[k]),
+        };
+        post.emit(block, Surface::Trim, FRONT | BACK | ENDS | TOP, steel);
     }
 }

@@ -141,6 +141,8 @@ struct Place<'a> {
     squares: Vec<(Rect, &'a Vec<Vec<P2>>)>,
     /// The garden whose fence comes with its house.
     fenced: Vec<Vec<P2>>,
+    /// Fuel stations, which cars go through.
+    pumps: Vec<Rect>,
 }
 
 /// Bare ground this close to a paved square belongs to it.
@@ -223,6 +225,9 @@ impl Place<'_> {
             .station
             .is_some_and(|s| s.holds(add(middle, inward), 0.6))
         {
+            return Edge::Open(0.0);
+        }
+        if self.pumps.iter().any(|b| b.contains(middle)) {
             return Edge::Open(0.0);
         }
         if self.houses.blocked(add(middle, mul(inward, 0.35)), 0.45) {
@@ -503,6 +508,16 @@ impl Yards {
                 .filter(|a| a.id == ROSE_GARDEN)
                 .flat_map(|a| a.rings.clone())
                 .collect(),
+            pumps: osm
+                .areas
+                .iter()
+                .filter(|a| woods.stairs && a.tags.is("amenity", "fuel"))
+                .map(|a| {
+                    // The roof alone, or all of the station.
+                    let room = if a.tags.has("building") { 11.0 } else { 1.5 };
+                    Rect::around(a.rings.iter().flatten()).grown(room)
+                })
+                .collect(),
         };
         let blocks: Vec<((i32, i32), &Partition)> =
             region.blocks().map(|id| (id.x, id.z)).zip(parts).collect();
@@ -678,7 +693,7 @@ fn fronts_of(ring: &[P2], place: &Place, green: bool, open: &mut Shapes) -> Vec<
                 ],
                 place,
             ));
-            if green {
+            if green || place.woods.stairs {
                 for run in &mut out[first..] {
                     run.open_for(place.woods);
                 }

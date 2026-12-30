@@ -178,6 +178,26 @@ const SPELLINGS: &[(&str, &str)] = &[
     ("são miguel paulista", "São Miguel"),
     ("viaduto elevado", "Elevado"),
     ("vila maria alta", "Vila Maria"),
+    ("parque sao domingos", "Pq. São Domingos"),
+    ("são paolo", "São Paulo"),
+    ("rodoanel mário covas", "Rodoanel"),
+    ("avenida marginal tietê central", "Marg. Tietê"),
+    ("rodovias dutra", "Dutra"),
+    ("via presidente dutra", "Dutra"),
+    ("marg. pinheiros", "Marg. Pinheiros"),
+    ("c. branco", "C. Branco"),
+    ("avenida edgar facó", "Av. Edgar Facó"),
+    ("avenida edgar faco", "Av. Edgar Facó"),
+    ("avenida general edgar faco", "Av. Edgar Facó"),
+    ("avenida e. marchetti", "Av. E. Marchetti"),
+    (
+        "avenida raimundo pereira de magalhães",
+        "Av. R. P. Magalhães",
+    ),
+    ("avenida marquês de são vicente", "Av. M. S. Vicente"),
+    ("avenida marques de são vicente", "Av. M. S. Vicente"),
+    ("ponte da freguesia do ó", "Freguesia do Ó"),
+    ("ponte freguesia do ó", "Freguesia do Ó"),
 ];
 
 /// Lines on a board, and the size of it, m.

@@ -27,6 +27,7 @@ shader_type spatial;
 #include "res://world/street_art.gdshaderinc"
 #include "res://world/railway_looks.gdshaderinc"
 #include "res://world/canal_looks.gdshaderinc"
+#include "res://world/forest_looks.gdshaderinc"
 
 const int WALL = 0;
 const int MOULDING = 1;
@@ -84,6 +85,7 @@ const int MURAL_WALL = 83;
 const int GABLE = 84;
 const int LINING = 85;
 const int STREET_WALL = 96;
+const int FOREST = 120;
 const int RACK = 27;
 const int FRIDGE = 28;
 const int SHUTTER = 29;
@@ -1010,7 +1012,14 @@ void fragment() {
 	if (seed == CATHEDRAL && kind == LANDMARK && (part == ASHLAR || part == COPPER)) {
 		glow = tone * church_lamps(m.y, up) * night;
 	}
-	if (up > 0.5 && part != HEDGE && (part < TRACK || part > BALLAST) && part != LINING) {
+	if (part == FOREST) {
+		vec3 lean;
+		tone = forest_skin(at, m, detail == 1, max(max(fwidth(at.x), fwidth(at.z)), fwidth(at.y)), lean);
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(lean, 0.0)).xyz);
+		shine = 1.0;
+		SPECULAR = 0.08;
+	}
+	if (up > 0.5 && part != HEDGE && part != FOREST && (part < TRACK || part > BALLAST) && part != LINING) {
 		// Whatever lies flat collects dust and moss.
 		tone *= 0.82;
 	}

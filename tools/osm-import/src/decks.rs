@@ -24,6 +24,9 @@ const RAIL_M: f64 = 0.95;
 const RAIL_WIDTH_M: f64 = 0.25;
 /// Steepest ramp a deck may use to climb over a street.
 const RAMP: f64 = 0.06;
+/// A highway keeps its line over whatever it crosses: this much of the ramp for
+/// each metre of the bridge. The street below goes down instead.
+const HIGHWAY_RAMP: f64 = 1e-4;
 /// The ground is open below the deck for this long after a landing.
 const MOUTH_M: f64 = 12.0;
 /// Ground left under the edge of a deck, below its railing, m.
@@ -218,17 +221,26 @@ fn parapets(e: &Edge, other: &Edge) -> f64 {
     side_strip(e) + side_strip(other) + CELL_M
 }
 
+/// Steepest ramp of a deck where it climbs over a street.
+fn ramp(e: &Edge) -> f64 {
+    if e.shoulder > 0.0 && !e.link {
+        (e.length() * HIGHWAY_RAMP).min(RAMP)
+    } else {
+        RAMP
+    }
+}
+
 /// Passes on how far two points of a deck are from the ground and how high they
 /// may be, if one knows better than the other.
-fn closer(a: usize, b: usize, d: f64, landing: &mut [f64], allowed: &mut [f64]) -> bool {
+fn closer(a: usize, b: usize, d: f64, ramp: f64, landing: &mut [f64], allowed: &mut [f64]) -> bool {
     let mut changed = false;
     for (a, b) in [(a, b), (b, a)] {
         if landing[a] + d < landing[b] - 1e-9 {
             landing[b] = landing[a] + d;
             changed = true;
         }
-        if allowed[a] < f64::MAX && allowed[a] + d * RAMP < allowed[b] - 1e-9 {
-            allowed[b] = allowed[a] + d * RAMP;
+        if allowed[a] < f64::MAX && allowed[a] + d * ramp < allowed[b] - 1e-9 {
+            allowed[b] = allowed[a] + d * ramp;
             changed = true;
         }
     }
@@ -677,11 +689,11 @@ impl Decks {
                 let along =
                     (1..list.len()).map(|k| (list[k - 1], list[k], e.along[k] - e.along[k - 1]));
                 for (a, b, d) in along {
-                    changed |= closer(a, b, d, &mut landing, &mut allowed);
+                    changed |= closer(a, b, d, ramp(e), &mut landing, &mut allowed);
                 }
             }
             for (a, b, d) in &level {
-                changed |= closer(*a, *b, *d, &mut landing, &mut allowed);
+                changed |= closer(*a, *b, *d, RAMP, &mut landing, &mut allowed);
             }
             if !changed {
                 break;
@@ -836,6 +848,9 @@ impl Decks {
                 }
             }
         }
+        // And so does what lies clear of the underside, where the bridge is short.
+        let decks = || self.list.iter().filter(|d| d.tube.is_none());
+        streets.extend(decks().flat_map(|d| d.clear(&out, terrain)));
         let open = poly::subtract(&poly::union(&out), &poly::union(&streets));
         let through: Vec<Shapes> = self.list.iter().map(|d| d.pierced(terrain)).collect();
         poly::join(&open, &through.into_iter().flatten().collect())
@@ -1217,23 +1232,44 @@ impl Deck {
     fn pierced(&self, terrain: &Terrain) -> Shapes {
         let whole = self.in_the_open(&poly::join(&self.road, &self.walk));
         let inner = poly::offset(&whole, -RIM_M);
+        self.parts(&inner, |p| {
+            terrain.height(p) + KERB_M + LAP_M - self.surface.height(p)
+        })
+    }
+
+    /// Of these mouths, the ground that stays below the underside.
+    fn clear(&self, mouths: &Shapes, terrain: &Terrain) -> Shapes {
+        let near: Shapes = mouths
+            .iter()
+            .filter(|m| poly::bounds(m).overlaps(&self.bounds))
+            .cloned()
+            .collect();
+        let whole = self.in_the_open(&poly::join(&self.road, &self.walk));
+        let below = poly::intersect(&poly::union(&near), &whole);
+        self.parts(&below, |p| {
+            self.surface.height(p) - THICKNESS_M - LAP_M - terrain.height(p)
+        })
+    }
+
+    /// The part of a shape where something above zero is, straight between the
+    /// lines of the height grid.
+    fn parts(&self, shape: &Shapes, over: impl Fn(P2) -> f64) -> Shapes {
         let grid = on_grid(&self.bounds);
-        let room = |p: P2| self.surface.height(p) - terrain.height(p) - KERB_M - LAP_M;
         let mut out = Shapes::new();
         // Both surfaces are flat inside a piece, so the border is a straight cut.
-        drape(&inner, &grid, CELL_M, |t| {
-            let rooms = t.map(room);
-            if rooms.iter().all(|r| *r >= 0.0) {
+        drape(shape, &grid, CELL_M, |t| {
+            let over = t.map(&over);
+            if over.iter().all(|r| *r <= 0.0) {
                 return;
             }
             let mut ring: Vec<P2> = Vec::new();
             for i in 0..3 {
                 let j = (i + 1) % 3;
-                if rooms[i] < 0.0 {
+                if over[i] > 0.0 {
                     ring.push(t[i]);
                 }
-                if (rooms[i] < 0.0) != (rooms[j] < 0.0) {
-                    ring.push(lerp(t[i], t[j], rooms[i] / (rooms[i] - rooms[j])));
+                if (over[i] > 0.0) != (over[j] > 0.0) {
+                    ring.push(lerp(t[i], t[j], over[i] / (over[i] - over[j])));
                 }
             }
             out.push(poly::piece(&ring));
