@@ -43,7 +43,7 @@ A área `interlagos` ([area.toml](../tools/osm-import/areas/interlagos/area.toml
 - **Entrada na pista:** pelo portão da praça da rua, em (−4634, 15480), e depois pelas vias internas até a reta dos boxes. O mesmo teste percorre esse caminho. Os outros portões ficam fechados, e o muro fecha o resto da volta.
 - **Contornos de prédio que faltavam:** Google Open Buildings e Microsoft, pela Overture. As alturas são do Open Buildings 2.5D.
 - **Longe da origem:** a vista de dentro do carro treme 0,1 pixel em 720p, medido na pista. Não dá para ver, então a origem fica onde está.
-- **Divisa com a Marginal:** as alturas ainda não foram casadas. Isso acontece quando a área dela entrar na `main`.
+- **Divisa com a Marginal:** em z = 7168. As alturas estão em `areas/seams/interlagos-marginal.txt`, e os dois lados as seguem.
 
 ## Onde o jogo se afasta da realidade
 
