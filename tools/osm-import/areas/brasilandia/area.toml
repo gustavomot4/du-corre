@@ -1,7 +1,8 @@
 name = "Brasilândia"
-ready = false
+ready = true
 mix = "quebrada"
-boards = true
+works = true
+roadside = true
 rows = [
     [-49, -18, -9],
     [-48, -19, -8],

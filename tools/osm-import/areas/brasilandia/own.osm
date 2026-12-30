@@ -1,0 +1,28 @@
+<osm>
+<node id="9225000001" lat="-23.5014236" lon="-46.6982875"><tag k="man_made" v="planter"/><tag k="length" v="3.4"/><tag k="width" v="2.6"/><tag k="height" v="0.6"/><tag k="direction" v="56"/><tag k="tree_height" v="7"/></node>
+<node id="9225000002" lat="-23.5013902" lon="-46.6982268"><tag k="man_made" v="planter"/><tag k="length" v="3.4"/><tag k="width" v="2.6"/><tag k="height" v="0.6"/><tag k="direction" v="56"/><tag k="tree_height" v="8"/></node>
+<node id="9225000003" lat="-23.5013595" lon="-46.6981769"><tag k="man_made" v="planter"/><tag k="length" v="3.4"/><tag k="width" v="2.6"/><tag k="height" v="0.6"/><tag k="direction" v="56"/><tag k="tree_height" v="8"/></node>
+<node id="9225000004" lat="-23.5013324" lon="-46.6981338"><tag k="man_made" v="planter"/><tag k="length" v="3.4"/><tag k="width" v="2.6"/><tag k="height" v="0.6"/><tag k="direction" v="56"/><tag k="tree_height" v="9"/></node>
+<node id="9225000005" lat="-23.5013071" lon="-46.6980926"><tag k="man_made" v="planter"/><tag k="length" v="3.4"/><tag k="width" v="2.6"/><tag k="height" v="0.6"/><tag k="direction" v="56"/><tag k="tree_height" v="8.5"/></node>
+<node id="9225000006" lat="-23.5012782" lon="-46.6980534"><tag k="man_made" v="planter"/><tag k="length" v="3.4"/><tag k="width" v="2.6"/><tag k="height" v="0.6"/><tag k="direction" v="56"/><tag k="tree_height" v="7.5"/></node>
+<node id="9225000007" lat="-23.5014877" lon="-46.6983845"><tag k="man_made" v="planter"/><tag k="length" v="3.4"/><tag k="width" v="2.6"/><tag k="height" v="0.6"/><tag k="direction" v="56"/><tag k="tree_height" v="6.5"/></node>
+<node id="9225000008" lat="-23.5015401" lon="-46.6984785"><tag k="man_made" v="planter"/><tag k="length" v="3.4"/><tag k="width" v="2.6"/><tag k="height" v="0.6"/><tag k="direction" v="56"/><tag k="tree_height" v="7.5"/></node>
+<node id="9225000009" lat="-23.5015907" lon="-46.6992719"></node>
+<node id="9225000010" lat="-23.5014679" lon="-46.6989781"></node>
+<node id="9225000011" lat="-23.5015636" lon="-46.6989193"></node>
+<node id="9225000012" lat="-23.5016846" lon="-46.6992034"></node>
+<node id="9225000014" lat="-23.5014498" lon="-46.6989350"></node>
+<node id="9225000015" lat="-23.5013035" lon="-46.6986098"></node>
+<node id="9225000016" lat="-23.5013974" lon="-46.6985530"></node>
+<node id="9225000017" lat="-23.5015455" lon="-46.6988841"></node>
+<node id="9225000019" lat="-23.5012873" lon="-46.6985667"></node>
+<node id="9225000020" lat="-23.5011970" lon="-46.6983512"></node>
+<node id="9225000021" lat="-23.5011879" lon="-46.6982631"></node>
+<node id="9225000022" lat="-23.5012060" lon="-46.6981651"></node>
+<node id="9225000023" lat="-23.5012602" lon="-46.6981455"></node>
+<node id="9225000024" lat="-23.5012927" lon="-46.6983120"></node>
+<node id="9225000025" lat="-23.5013794" lon="-46.6985079"></node>
+<way id="9225000013"><nd ref="9225000009"/><nd ref="9225000010"/><nd ref="9225000011"/><nd ref="9225000012"/><nd ref="9225000009"/><tag k="leisure" v="garden"/></way>
+<way id="9225000018"><nd ref="9225000014"/><nd ref="9225000015"/><nd ref="9225000016"/><nd ref="9225000017"/><nd ref="9225000014"/><tag k="leisure" v="garden"/></way>
+<way id="9225000026"><nd ref="9225000019"/><nd ref="9225000020"/><nd ref="9225000021"/><nd ref="9225000022"/><nd ref="9225000023"/><nd ref="9225000024"/><nd ref="9225000025"/><nd ref="9225000019"/><tag k="leisure" v="garden"/></way>
+</osm>

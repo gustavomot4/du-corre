@@ -1,7 +1,8 @@
 name = "Jaraguá e Bandeirantes"
-ready = false
+ready = true
 mix = "leste"
-boards = true
+works = true
+roadside = true
 rows = [
     [-58, -43, -40],
     [-57, -43, -38],
