@@ -84,7 +84,7 @@ uniform float window_power = 1.0;
 /// Hour of the day, for the clock of the avenue and the shutters of the newsstands.
 uniform float hour = 21.0;
 /// Drawn by shop_signs.gd: r = letters, g = trim.
-/// Drawn by road_boards.gd: four words in a row, 32 rows.
+/// Drawn by road_boards.gd: four words in a row, 48 rows.
 uniform sampler2D board_map : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_black;
 uniform sampler2D sign_map : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_black;
 
@@ -577,7 +577,7 @@ void fragment() {
 				discard;
 			}
 		} else {
-			vec2 cell = (vec2(float(detail % 4), float(detail / 4)) + vec2(m.x, 1.0 - m.y)) / vec2(4.0, 32.0);
+			vec2 cell = (vec2(float(detail % 4), float(detail / 4)) + vec2(m.x, 1.0 - m.y)) / vec2(4.0, 48.0);
 			ink = texture(board_map, cell).r;
 			if (ink < 0.45) {
 				discard;

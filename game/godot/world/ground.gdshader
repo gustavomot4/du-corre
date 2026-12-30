@@ -741,6 +741,12 @@ void fragment() {
 		soak = 0.0;
 		vec2 wave = vec2(noise(p * 1.7 + TIME * 0.4), noise(p * 1.9 - TIME * 0.3)) - 0.5;
 		relief.lean = wave * 0.24;
+		// Shallow, over the mud of a bed of concrete.
+		if (COLOR.r > 0.5) {
+			float bank = smoothstep(0.35, 0.75, layers(p * 0.09) * 0.7 + 0.3 * noise(p * 0.6));
+			color = mix(vec3(0.050, 0.046, 0.030), vec3(0.105, 0.092, 0.062), bank);
+			shine = mix(0.10, 0.45, bank);
+		}
 	} else if (kind == MARKING) {
 		// Paint that traffic has been wearing off for years, first from the stones that
 		// stand out, over the same road that is beside it.

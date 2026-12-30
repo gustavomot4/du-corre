@@ -7,7 +7,7 @@ signal drawn(texture: Texture2D)
 
 ## Cells of 8:1, as in trim.gdshader.
 const COLUMNS := 4
-const ROWS := 32
+const ROWS := 48
 const CELL := Vector2(512, 64)
 const LABELS: Array[String] = [
 	"Interlagos",
@@ -98,6 +98,42 @@ const LABELS: Array[String] = [
 	"R. Sena Madureira",
 	"R. Tutóia",
 	"Túnel A. Senna",
+	"Mooca",
+	"Brás",
+	"Pari",
+	"Penha",
+	"Tatuapé",
+	"Belém",
+	"Belenzinho",
+	"Água Rasa",
+	"Vila Prudente",
+	"Vila Formosa",
+	"Vila Carrão",
+	"Vila Matilde",
+	"Vila Maria",
+	"Itaquera",
+	"Canindé",
+	"Santana",
+	"Luz",
+	"Bom Retiro",
+	"Glicério",
+	"Liberdade",
+	"Zona Norte",
+	"Zona Sul",
+	"Zona Oeste",
+	"Pq. Dom Pedro II",
+	"Lgo. da Concórdia",
+	"Mercado Municipal",
+	"Radial Leste",
+	"Av. do Estado",
+	"Av. Salim F. Maluf",
+	"Av. Celso Garcia",
+	"Av. Aricanduva",
+	"Av. Pres. Wilson",
+	"Fernão Dias",
+	"Viaduto Bresser",
+	"R. da Mooca",
+	"R. dos Trilhos",
 ]
 
 var _canvas := Node2D.new()

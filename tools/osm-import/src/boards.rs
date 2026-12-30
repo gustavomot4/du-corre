@@ -17,7 +17,7 @@ use crate::terrain::Terrain;
 /// The list the letters are drawn from.
 const SHEET: &str = include_str!("../../../game/godot/world/road_boards.gd");
 /// Other spellings of the survey, small letters, and what the boards write.
-const SPELLINGS: [(&str, &str); 87] = [
+const SPELLINGS: [(&str, &str); 120] = [
     ("itaim", "Itaim Bibi"),
     ("sto. amaro", "Santo Amaro"),
     ("interlagos e morumbi", "Interlagos"),
@@ -108,6 +108,39 @@ const SPELLINGS: [(&str, &str); 87] = [
     ("viia mariana", "Vila Mariana"),
     ("zone leste", "Zona Leste"),
     ("avenida jucelino kubitschek", "Av. J. Kubitschek"),
+    ("moóca", "Mooca"),
+    ("moôca", "Mooca"),
+    ("zona leste mooca", "Mooca"),
+    ("tatuape", "Tatuapé"),
+    ("belem", "Belém"),
+    ("aqua rasa", "Água Rasa"),
+    ("agua rasa", "Água Rasa"),
+    ("parque dom pedro", "Pq. Dom Pedro II"),
+    ("pq. d. pedro", "Pq. Dom Pedro II"),
+    ("rua dom pedro ii", "Pq. Dom Pedro II"),
+    ("largo da concordia", "Lgo. da Concórdia"),
+    ("largo da concórdia", "Lgo. da Concórdia"),
+    ("mercardo municipal", "Mercado Municipal"),
+    ("mercado municipal cantareira", "Mercado Municipal"),
+    ("avenida radial leste", "Radial Leste"),
+    ("avenida do estado", "Av. do Estado"),
+    ("avenida salim farah maluf", "Av. Salim F. Maluf"),
+    ("avenida celso garcia", "Av. Celso Garcia"),
+    ("avenida aricanduva", "Av. Aricanduva"),
+    ("avenida presidente wilson", "Av. Pres. Wilson"),
+    ("vd. bresser", "Viaduto Bresser"),
+    ("rodovia fernão dias", "Fernão Dias"),
+    ("marginal tiête", "Marg. Tietê"),
+    ("marginal tiete", "Marg. Tietê"),
+    ("via anchieta", "Anchieta"),
+    ("via imigrantes", "Imigrantes"),
+    ("praça da liberdade", "Liberdade"),
+    ("largo são josé do belem", "Belém"),
+    ("largo são jose do belem", "Belém"),
+    ("metro belem", "Belém"),
+    ("jardim analia franco", "Vila Formosa"),
+    ("presidente dutra", "Dutra"),
+    ("via dutra", "Dutra"),
 ];
 
 /// Lines on a board, and the size of it, m.

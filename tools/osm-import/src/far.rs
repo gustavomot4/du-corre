@@ -5,15 +5,22 @@ use dc_world::Surface;
 use crate::geo::{P2, Rect};
 use crate::ground::{KERB_M, Partition, drape, vertex};
 use crate::mesh::{BlockBuilder, WHITE, Wall};
-use crate::poly;
+use crate::poly::{self, Shapes};
 use crate::terrain::Terrain;
 
 const CELL_M: f64 = 32.0;
 /// Hides the cracks against a neighbour with other detail.
 const SKIRT_M: f64 = 4.0;
 
-pub fn ground(block: &mut BlockBuilder, part: &Partition, bounds: &Rect, terrain: &Terrain) {
-    ground_by(CELL_M, block, part, bounds, terrain);
+/// `hole` is made by somebody else.
+pub fn ground(
+    block: &mut BlockBuilder,
+    part: &Partition,
+    hole: &Shapes,
+    bounds: &Rect,
+    terrain: &Terrain,
+) {
+    ground_by(CELL_M, block, part, hole, bounds, terrain);
 }
 
 /// The same with triangles of another size.
@@ -21,11 +28,12 @@ pub fn ground_by(
     cell: f64,
     block: &mut BlockBuilder,
     part: &Partition,
+    hole: &Shapes,
     bounds: &Rect,
     terrain: &Terrain,
 ) {
     let road = poly::simplify(&part.road, 0.7);
-    let rest = poly::subtract(&poly::rect(bounds), &road);
+    let rest = poly::subtract(&poly::subtract(&poly::rect(bounds), &road), hole);
     let green = if part.wood.is_empty() {
         part.grass.clone()
     } else {

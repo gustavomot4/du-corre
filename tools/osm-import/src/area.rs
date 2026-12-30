@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
+use crate::canal;
 use crate::error::{ImportError, Result};
 use crate::geo::{P2, Rect, Region};
 use crate::graph::{self, Wish};
@@ -72,6 +73,12 @@ struct Told {
     shut: Vec<[f64; 4]>,
     /// Its railways, if they are built.
     rails: Option<Railways>,
+    /// Rivers between walls of concrete, below the streets on their banks.
+    #[serde(default, rename = "canal")]
+    canals: Vec<canal::Ask>,
+    /// The green boards alone, where `works` is not asked for.
+    #[serde(default)]
+    boards: bool,
     #[serde(default, rename = "spawn")]
     spawns: Vec<Wish>,
     /// Which ordinary buildings it has, one of `areas/mixes.toml`, and where it
@@ -103,6 +110,8 @@ pub struct Area {
     pub quarters: Quarters,
     pub shut: Vec<Rect>,
     pub rails: Option<Railways>,
+    pub canals: Vec<canal::Ask>,
+    pub boards: bool,
     /// Where its extract is, if it has one in the repository.
     map: Option<PathBuf>,
 }
@@ -119,6 +128,8 @@ impl Area {
             quarters: Quarters::first()?,
             shut: Vec::new(),
             rails: None,
+            canals: Vec::new(),
+            boards: false,
             map: None,
         })
     }
@@ -170,6 +181,8 @@ impl Area {
                 })
                 .collect(),
             rails: told.rails,
+            canals: told.canals,
+            boards: told.boards || told.works,
             map: Some(folder.join(id).join(MAP)),
         })
     }

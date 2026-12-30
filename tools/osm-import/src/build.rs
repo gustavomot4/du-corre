@@ -20,6 +20,7 @@ use crate::beds::Beds;
 use crate::boards::Boards;
 use crate::border::{self, Border};
 use crate::buildings::{self, Buildings, Tally};
+use crate::canal::Canals;
 use crate::decks::Decks;
 use crate::error::{ImportError, Result};
 use crate::geo::{Buckets, Projection, Rect, Region};
@@ -84,6 +85,8 @@ struct Ask<'a> {
     /// Which ordinary buildings stand where.
     quarters: &'a Quarters,
     rails: Option<&'a Railways>,
+    canals: &'a [crate::canal::Ask],
+    boards: bool,
 }
 
 pub struct World {
@@ -199,6 +202,8 @@ fn make(options: Options, only_ground: bool) -> Result<Made> {
         altitude: Some(ALTITUDE_M),
         quarters: &area.quarters,
         rails: area.rails.as_ref(),
+        canals: &area.canals,
+        boards: area.boards,
     };
     let mut made = assemble(osm, &surface, projection, &ask, only_ground, &mut clock)?;
     if let Made::World(world) = &mut made {
@@ -226,6 +231,8 @@ pub fn assemble_for_tests(
         altitude: None,
         quarters,
         rails: None,
+        canals: &[],
+        boards: false,
     };
     let mut clock = Clock(Instant::now(), Vec::new());
     match assemble(osm, surface, projection, &ask, false, &mut clock)? {
@@ -327,14 +334,17 @@ fn assemble(
 
     let barriers = Barriers::build(&net);
     let stayed = Stayed::build(&net, &decks, &terrain);
-    let (power, boards) = if ask.plan.works {
-        (
-            Power::find(osm, &net, &terrain),
-            Boards::find(osm, &net, &decks, &terrain),
-        )
+    let power = if ask.plan.works {
+        Power::find(osm, &net, &terrain)
     } else {
-        (Power::default(), Boards::default())
+        Power::default()
     };
+    let boards = if ask.boards {
+        Boards::find(osm, &net, &decks, &terrain)
+    } else {
+        Boards::default()
+    };
+    let canals = Canals::find(osm, ask.canals, &terrain);
     let lanes = CycleLanes::new(osm);
     let mouths = decks.mouths(land, &terrain);
     let partition = ground::partition(
@@ -427,6 +437,12 @@ fn assemble(
     yards.plant(&mut parts);
     woods.lay(&mut parts, region);
     ground::pave_fronts(&net, osm, &mut parts);
+    let mut squares: Vec<_> = region
+        .blocks()
+        .map(|id| Region::one(id).rect())
+        .zip(&mut parts)
+        .collect();
+    let waters = canals.take(&mut squares, &mouths);
     let beds = Beds::find(osm, region);
     clock.lap("yards and parks");
 
@@ -488,11 +504,13 @@ fn assemble(
     let made: Vec<(Block, Block)> = blocks
         .par_iter()
         .zip(&parts)
-        .map(|(id, part)| {
+        .zip(&waters)
+        .map(|((id, part), water)| {
             let bounds = Region::one(*id).rect();
             let mine = by_block.get(&(id.x, id.z)).map_or(&[][..], Vec::as_slice);
             let mut full = BlockBuilder::new(*id);
             ground::build(&mut full, part, &paving, &mouths, &bounds, &terrain);
+            canals.emit(water, &bounds, &terrain, &decks, true, &mut full);
             for deck in &decks.list {
                 deck.emit(land, &paving, &mut full, &bounds, &terrain, true);
             }
@@ -555,8 +573,9 @@ fn assemble(
                     venue.emit_far(*id, part, &terrain, &mut distant);
                     built.emit_far(*id, &mut distant);
                 }
-                _ => far::ground(&mut distant, part, &bounds, &terrain),
+                _ => far::ground(&mut distant, part, water, &bounds, &terrain),
             }
+            canals.emit(water, &bounds, &terrain, &decks, false, &mut distant);
             for deck in &decks.list {
                 deck.emit(land, &paving, &mut distant, &bounds, &terrain, false);
             }
@@ -588,7 +607,7 @@ fn assemble(
         .map(|(id, part)| {
             let bounds = Region::one(*id).rect();
             let mut distant = BlockBuilder::new(*id);
-            far::ground(&mut distant, part, &bounds, &terrain);
+            far::ground(&mut distant, part, &Vec::new(), &bounds, &terrain);
             for deck in &decks.list {
                 deck.emit(land, &paving, &mut distant, &bounds, &terrain, false);
             }

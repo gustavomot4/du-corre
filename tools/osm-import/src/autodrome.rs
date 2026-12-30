@@ -153,7 +153,7 @@ impl Autodrome {
             grass: crate::poly::join(&around.grass, &mine(&grass)),
             ..around.clone()
         };
-        crate::far::ground_by(FAR_CELL_M, block, &part, &bounds, terrain);
+        crate::far::ground_by(FAR_CELL_M, block, &part, &Vec::new(), &bounds, terrain);
     }
 
     /// Its name and the track, on the big map.
