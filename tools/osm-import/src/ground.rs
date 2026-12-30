@@ -5,6 +5,8 @@ use dc_world::{BlockId, StreetClass, Surface};
 use rayon::prelude::*;
 
 use crate::avenue;
+use crate::buildings::Kind;
+use crate::dressing::{Trim, paint};
 use crate::geo::{
     Buckets, P2, Rect, Region, add, cross, dist, dot, lerp, mul, project, right, sub, unit,
 };
@@ -52,6 +54,8 @@ pub struct Partition {
     pub path: Shapes,
     pub water: Shapes,
     pub lot: Shapes,
+    /// The ballast of the railways, see tracks.rs.
+    pub bed: Shapes,
     /// Asphalt, cobble and gutter together, whose outline is the kerb.
     pub road: Shapes,
     /// The sidewalks along the city blocks: medians and refuges left out.
@@ -60,7 +64,7 @@ pub struct Partition {
 
 impl Partition {
     /// Everything that covers the ground, without gaps or overlaps.
-    pub fn layers(&self) -> [(Layer, &Shapes); 12] {
+    pub fn layers(&self) -> [(Layer, &Shapes); 13] {
         [
             (Layer::Road(Surface::Asphalt), &self.asphalt),
             (Layer::Road(Surface::Cobble), &self.cobble),
@@ -74,6 +78,7 @@ impl Partition {
             (Layer::Walk(Some(Pavement::Path)), &self.path),
             (Layer::Bare(Surface::Water), &self.water),
             (Layer::Bare(Surface::Lot), &self.lot),
+            (Layer::Ballast, &self.bed),
         ]
     }
 
@@ -92,6 +97,7 @@ impl Partition {
             path: f(&self.path),
             water: f(&self.water),
             lot: f(&self.lot),
+            bed: f(&self.bed),
             road: f(&self.road),
             pavement: f(&self.pavement),
         }
@@ -137,6 +143,7 @@ pub enum Layer {
     Kerb(u8),
     Bare(Surface),
     Litter,
+    Ballast,
 }
 
 impl Layer {
@@ -146,6 +153,7 @@ impl Layer {
             Self::Walk(_) => Surface::Sidewalk,
             Self::Kerb(_) => Surface::Kerb,
             Self::Litter => Surface::Grass,
+            Self::Ballast => Surface::Trim,
         }
     }
 
@@ -154,6 +162,7 @@ impl Layer {
         match self {
             Self::Kerb(GUTTER) => Surface::Asphalt,
             Self::Kerb(_) => Surface::Sidewalk,
+            Self::Ballast => Surface::Lot,
             other => other.surface(),
         }
     }
@@ -177,6 +186,7 @@ impl Layer {
             }),
             Self::Bare(_) => t.map(|p| (p, PLAIN)),
             Self::Litter => t.map(|p| (p, LITTER)),
+            Self::Ballast => t.map(|p| (p, paint(0, Trim::Ballast, 0, Kind::Industrial))),
         }
     }
 }
@@ -184,6 +194,9 @@ impl Layer {
 pub fn sidewalk_width(e: &Edge) -> f64 {
     if let Some(wide) = marginal::sidewalk(e) {
         return wide;
+    }
+    if e.rail {
+        return 1.0;
     }
     if e.link {
         return 1.6;
@@ -424,13 +437,15 @@ pub fn is_paved_square(a: &Area) -> bool {
     PAVED_SQUARES.contains(&a.id)
 }
 
-/// `mouths` is ground left out, where a bridge takes off.
+/// `mouths` is ground left out, where a bridge takes off, and `bed` the ground of
+/// the railways, which gives way to the streets alone.
 pub fn partition(
     net: &Network,
     osm: &Osm,
     lanes: &CycleLanes,
     area: &Rect,
     mouths: &Shapes,
+    bed: &Shapes,
     verges: Option<Built<'_>>,
 ) -> Partition {
     let bounds = poly::subtract(&poly::rect(area), mouths);
@@ -504,7 +519,8 @@ pub fn partition(
     let water = poly::intersect(&rest, &water);
     let rest = poly::subtract(&rest, &water);
     let grass = poly::intersect(&rest, &poly::join(&green, &island_green));
-    let mut lot = poly::subtract(&rest, &grass);
+    let bed = poly::subtract(&poly::intersect(bed, &off_road), &stones);
+    let mut lot = poly::subtract(&poly::subtract(&rest, &grass), &bed);
     let mut grass = grass;
     if let Some(built) = verges {
         let (verge, still): (Shapes, Shapes) = lot.into_iter().partition(|s| built.is_verge(s));
@@ -514,7 +530,8 @@ pub fn partition(
     let cycle_road = poly::intersect(&road, &lanes.band(false));
     let raised = poly::intersect(&off_road, &lanes.band(true));
     let cycle = poly::subtract(&raised, &stones);
-    let taken = poly::join(&stones, &cycle);
+    let cycle = poly::subtract(&cycle, &bed);
+    let taken = poly::join(&poly::join(&stones, &cycle), &bed);
     let left = |s: &Shapes| poly::subtract(s, &taken);
     Partition {
         asphalt,
@@ -527,11 +544,12 @@ pub fn partition(
         path: Shapes::new(),
         water: left(&water),
         lot: left(&lot),
+        pavement: poly::subtract(&pavement, &bed),
+        bed,
         stones,
         cycle,
         cycle_road,
         road,
-        pavement,
     }
 }
 

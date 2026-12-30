@@ -404,7 +404,7 @@ pub fn draw(seed: u64, n: u64) -> f64 {
 }
 
 /// Items by 32 m cell, for "what is near here" questions.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct Buckets {
     cells: std::collections::HashMap<(i32, i32), Vec<u32>>,
 }

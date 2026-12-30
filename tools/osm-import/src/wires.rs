@@ -79,11 +79,11 @@ const PIECES: usize = 8;
 
 /// One cable between two points.
 #[derive(Debug, Clone, Copy)]
-struct Cable {
-    a: [f64; 3],
-    b: [f64; 3],
-    radius: f64,
-    sag: f64,
+pub struct Cable {
+    pub a: [f64; 3],
+    pub b: [f64; 3],
+    pub radius: f64,
+    pub sag: f64,
 }
 
 #[derive(Default)]
@@ -210,7 +210,7 @@ impl Cable {
 
     /// Both edges of the ribbon in the same place: `wire.gdshader` opens it. The
     /// corners differ only in `uv`, so they are not wound like walls are.
-    fn emit(&self, block: &mut BlockBuilder) {
+    pub fn emit(&self, block: &mut BlockBuilder) {
         let way = |t: f64| {
             let (p, q) = (self.at((t - 0.02).max(0.0)), self.at((t + 0.02).min(1.0)));
             let d: [f64; 3] = std::array::from_fn(|k| q[k] - p[k]);

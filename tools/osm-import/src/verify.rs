@@ -960,6 +960,7 @@ pub fn run(out: &Path) -> Result<()> {
     let map = |p: P2| ids.contains(&BlockId::containing(p[0] as f32, p[1] as f32));
     let size = f64::from(BLOCK_SIZE_M);
     let (mut asked, mut holes, mut doubled) = (0, 0, 0);
+    let mut hole_at = Vec::new();
     for (n, id) in ids.iter().enumerate() {
         let (ox, oz) = id.origin();
         for k in 0..400 {
@@ -970,7 +971,10 @@ pub fn run(out: &Path) -> Result<()> {
             ];
             let f = probe.floors(p);
             asked += 1;
-            holes += usize::from(f.is_empty());
+            if f.is_empty() {
+                holes += 1;
+                hole_at.push(p);
+            }
             // Two floors at the same level would fight; a deck above is fine.
             doubled += usize::from(
                 f.windows(2)
@@ -982,6 +986,9 @@ pub fn run(out: &Path) -> Result<()> {
         holes == 0,
         &format!("{asked} random points: {holes} without ground"),
     );
+    for p in hole_at.iter().take(6) {
+        println!("     no ground at ({:.0}, {:.0})", p[0], p[1]);
+    }
     println!("     {doubled} of them have two floors less than 2 m apart (bridge landings)");
 
     let probes: HashMap<BlockId, Probe> = blocks

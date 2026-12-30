@@ -34,6 +34,7 @@ mod osm;
 mod paving;
 mod plan;
 mod plates;
+mod platforms;
 mod poly;
 mod power;
 mod preview;
@@ -56,6 +57,7 @@ mod terrain;
 #[cfg(test)]
 mod tests;
 mod tidy;
+mod tracks;
 mod trades;
 mod trench;
 mod typology;

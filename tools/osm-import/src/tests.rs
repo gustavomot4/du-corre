@@ -289,7 +289,15 @@ fn the_ground_is_divided_without_gaps_or_overlaps() {
     let (osm, _, _) = map();
     let net = Network::build(&osm, &[], &Buckets::default());
     let area = REGION.rect();
-    let part = ground::partition(&net, &osm, &Default::default(), &area, &Vec::new(), None);
+    let part = ground::partition(
+        &net,
+        &osm,
+        &Default::default(),
+        &area,
+        &Vec::new(),
+        &Vec::new(),
+        None,
+    );
     let layers = part.layers();
     let sum: f64 = layers.iter().map(|(_, s)| poly::area(s)).sum();
     let all: poly::Shapes = layers.iter().flat_map(|(_, s)| s.iter().cloned()).collect();

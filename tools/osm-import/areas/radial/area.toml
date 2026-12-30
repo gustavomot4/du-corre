@@ -1,6 +1,8 @@
 name = "Radial Leste"
 ready = true
 mix = "leste"
+# The yard of the barracks, right where the metro leaves its tunnel.
+gone = [968052809, 968052810]
 rows = [
     [-10, 29, 34],
     [-9, 15, 15],
@@ -47,3 +49,12 @@ z = [-2700.0, -300.0]
 mix = "fabrica"
 x = [3080.0, 7100.0]
 z = [-2700.0, -300.0]
+
+# Stations and workshops that stand on posts over the tracks: Tatuapé, Belém,
+# Bresser-Mooca, Brás, Pedro II, Juventus-Mooca and the yards of the metro.
+[rails]
+halls = [
+    16945487, 16945503, 16973657, 215628693, 230397723, 409875802, 417915553,
+    438639559, 438640100, 438840741, 438936348, 450269858, 450269859, 466026357,
+    466032550, 466032774, 466032780, 682941127, 682941143,
+]

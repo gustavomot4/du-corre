@@ -53,6 +53,8 @@ struct Told {
     /// centre is shrunk: x0, z0, x1, z1. Nobody passes there.
     #[serde(default)]
     shut: Vec<[f64; 4]>,
+    /// Its railways, if they are built.
+    rails: Option<Railways>,
     #[serde(default, rename = "spawn")]
     spawns: Vec<Wish>,
     /// Which ordinary buildings it has, one of `areas/mixes.toml`, and where it
@@ -60,6 +62,15 @@ struct Told {
     mix: Option<String>,
     #[serde(default, rename = "quarter")]
     quarters: Vec<Quarter>,
+}
+
+/// What the map does not say about the railways of an area.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Railways {
+    /// Buildings of OpenStreetMap that are a roof over the tracks.
+    #[serde(default)]
+    pub halls: Vec<i64>,
 }
 
 pub struct Area {
@@ -71,6 +82,7 @@ pub struct Area {
     pub spawns: Vec<Wish>,
     pub quarters: Quarters,
     pub shut: Vec<Rect>,
+    pub rails: Option<Railways>,
     /// Where its extract is, if it has one in the repository.
     map: Option<PathBuf>,
 }
@@ -86,6 +98,7 @@ impl Area {
             spawns: graph::first_spawns(),
             quarters: Quarters::first()?,
             shut: Vec::new(),
+            rails: None,
             map: None,
         })
     }
@@ -131,6 +144,7 @@ impl Area {
                     max: [*x1, *z1],
                 })
                 .collect(),
+            rails: told.rails,
             map: Some(folder.join(id).join(MAP)),
         })
     }

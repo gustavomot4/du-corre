@@ -11,7 +11,7 @@ use dc_world::{
 use rayon::prelude::*;
 
 use crate::adverts;
-use crate::area::Area as CityArea;
+use crate::area::{Area as CityArea, Railways};
 use crate::atlas;
 use crate::autodrome::{self, Autodrome};
 use crate::avenue::{self, Median};
@@ -31,6 +31,7 @@ use crate::mesh::BlockBuilder;
 use crate::old_town;
 use crate::osm::{Area, Osm};
 use crate::paving::{CycleLanes, Paving};
+use crate::platforms::Stations;
 use crate::power::Power;
 use crate::rails::Rails;
 use crate::river::River;
@@ -41,6 +42,7 @@ use crate::stayed::{self, Stayed};
 use crate::streets::Network;
 use crate::terrain::Terrain;
 use crate::tidy::{Tidied, tidy};
+use crate::tracks::{self, Tracks};
 use crate::trades::{Markets, Stock};
 use crate::typology::Quarters;
 use crate::woods::Woods;
@@ -81,6 +83,7 @@ struct Ask<'a> {
     altitude: Option<f64>,
     /// Which ordinary buildings stand where.
     quarters: &'a Quarters,
+    rails: Option<&'a Railways>,
 }
 
 pub struct World {
@@ -130,6 +133,11 @@ pub struct Notes {
     /// Stretches between two poles with cables.
     pub spans: usize,
     pub tidied: Tidied,
+    /// Metres of track on the ground and in the air, and portals for the wires.
+    pub tracks: [f64; 2],
+    pub gantries: usize,
+    /// Platforms and the roofs over them and over the tracks.
+    pub stations: [usize; 2],
     /// Who rents the shops, as a table, and streets of shops.toml that the map
     /// does not have.
     pub table: String,
@@ -190,6 +198,7 @@ fn make(options: Options, only_ground: bool) -> Result<Made> {
         own: options.own.as_ref(),
         altitude: Some(ALTITUDE_M),
         quarters: &area.quarters,
+        rails: area.rails.as_ref(),
     };
     let mut made = assemble(osm, &surface, projection, &ask, only_ground, &mut clock)?;
     if let Made::World(world) = &mut made {
@@ -216,6 +225,7 @@ pub fn assemble_for_tests(
         own: None,
         altitude: None,
         quarters,
+        rails: None,
     };
     let mut clock = Clock(Instant::now(), Vec::new());
     match assemble(osm, surface, projection, &ask, false, &mut clock)? {
@@ -237,6 +247,9 @@ fn assemble(
     let wide = region.beyond();
     let map = wide.rect();
     let shops = Shops::shipped()?;
+    if let Some(railways) = ask.rails {
+        tracks::open_halls(&mut osm, &railways.halls);
+    }
     let tagged = buildings::tagged(&osm);
     let heights: Vec<(&Area, f64)> = tagged
         .iter()
@@ -272,25 +285,29 @@ fn assemble(
         index.insert(i, &Rect::around(rings.iter().flatten()));
     }
     let net = Network::build(osm, &footprints, &index);
+    let tracks = Tracks::new(osm, &net, ask.rails.is_some());
+    // Whoever shapes the ground knows the tracks as well.
+    let land = &tracks.land;
     clock.lap("streets");
 
     let mut bare = Terrain::sample(&map, |p| recovery.ground.at(shrunk.back(p)) - base);
     banks::raise(osm, &mut bare);
-    let mut terrain = bare.fit_streets(&net);
+    let mut terrain = bare.fit_streets(land);
     clock.lap("fit the terrain");
     // Neighbouring cuttings disturb each other a little; the second round
     // settles what is left.
     let mut dug = 0;
     for _ in 0..2 {
-        let needs = Decks::build(&net, &terrain).needs;
-        dug = dug.max(trench::dig(&net, &mut terrain, &needs));
+        let needs = Decks::build(land, &terrain).needs;
+        dug = dug.max(trench::dig(land, &mut terrain, &needs));
     }
-    let bumps = iron::press(&net, &mut terrain);
+    let bumps = iron::press(land, &mut terrain);
     old_town::sink(&mut terrain);
     if let Some(river) = River::find(osm).filter(|_| ask.plan.works) {
         river.dig(&net, &mut terrain, base);
     }
-    let mut rails = if ask.plan.works {
+    // Where `tracks` has them, these are left out.
+    let mut rails = if ask.plan.works && ask.rails.is_none() {
         Rails::find(osm, &terrain)
     } else {
         Rails::default()
@@ -298,8 +315,8 @@ fn assemble(
     rails.level(&net, &mut terrain);
     rails.stand(&net);
     let step = seam::settle(&mut terrain, ask.seams);
-    let decks = Decks::build(&net, &terrain);
-    decks.press(&net, &mut terrain);
+    let decks = Decks::build(land, &terrain);
+    decks.press(land, &mut terrain);
     if let Some(venue) = &venue {
         venue.shape(&mut terrain);
     }
@@ -319,13 +336,14 @@ fn assemble(
         (Power::default(), Boards::default())
     };
     let lanes = CycleLanes::new(osm);
-    let mouths = decks.mouths(&net, &terrain);
+    let mouths = decks.mouths(land, &terrain);
     let partition = ground::partition(
         &net,
         osm,
         &lanes,
         &map,
         &mouths,
+        &tracks.bed,
         ask.plan.greens.map(|_| ground::Built {
             outlines: &footprints,
             index: &index,
@@ -458,6 +476,9 @@ fn assemble(
     if let Some(venue) = &venue {
         venue.mark(region, &mut places);
     }
+    let railway = tracks.lay(region, &terrain, &decks, &houses);
+    let halls = ask.rails.map_or(&[][..], |r| r.halls.as_slice());
+    let stations = Stations::build(osm, &tracks, halls, region, &terrain, &decks);
     clock.lap("walks");
 
     let built = venue.as_ref().map(|v| (v, v.build(&terrain)));
@@ -471,7 +492,7 @@ fn assemble(
             let mut full = BlockBuilder::new(*id);
             ground::build(&mut full, part, &paving, &mouths, &bounds, &terrain);
             for deck in &decks.list {
-                deck.emit(&net, &paving, &mut full, &bounds, &terrain, true);
+                deck.emit(land, &paving, &mut full, &bounds, &terrain, true);
             }
             for i in mine {
                 houses.emit(*i, &net, &terrain, &mut full);
@@ -485,6 +506,8 @@ fn assemble(
                 station.emit(&terrain, true, &mut full);
             }
             wires.emit(*id, &mut full);
+            railway.emit(*id, &terrain, &mut full);
+            stations.emit(*id, &tracks, &terrain, &decks, true, &mut full);
             border.emit(*id, &terrain, &decks, &mut full);
             barriers.emit(*id, &terrain, true, &mut full);
             rails.emit(*id, &net, true, &mut full);
@@ -533,7 +556,7 @@ fn assemble(
                 _ => far::ground(&mut distant, part, &bounds, &terrain),
             }
             for deck in &decks.list {
-                deck.emit(&net, &paving, &mut distant, &bounds, &terrain, false);
+                deck.emit(land, &paving, &mut distant, &bounds, &terrain, false);
             }
             for i in mine {
                 houses.emit_far(*i, &net, &terrain, &mut distant);
@@ -548,6 +571,8 @@ fn assemble(
             if let Some(stayed) = &stayed {
                 stayed.emit(*id, false, &mut distant);
             }
+            railway.emit_far(*id, &terrain, &mut distant);
+            stations.emit(*id, &tracks, &terrain, &decks, false, &mut distant);
             let (mut full, mut distant) = (full.finish(), distant.finish());
             full.snap();
             distant.snap();
@@ -563,7 +588,7 @@ fn assemble(
             let mut distant = BlockBuilder::new(*id);
             far::ground(&mut distant, part, &bounds, &terrain);
             for deck in &decks.list {
-                deck.emit(&net, &paving, &mut distant, &bounds, &terrain, false);
+                deck.emit(land, &paving, &mut distant, &bounds, &terrain, false);
             }
             for i in by_block.get(&(id.x, id.z)).into_iter().flatten() {
                 houses.emit_far(*i, &net, &terrain, &mut distant);
@@ -637,6 +662,9 @@ fn assemble(
             painted: [plan.words, plan.arrows],
             spans: wires.spans,
             tidied,
+            tracks: railway.length,
+            gantries: railway.gantries,
+            stations: stations.count(),
             table: stock.tally.table(&shops),
             missing: markets.missing,
             stands,
@@ -919,6 +947,15 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
         n.decks,
         n.dug,
         n.flattened.join(", ")
+    );
+    let _ = writeln!(
+        s,
+        "railways: {:.1} km on the ground, {:.1} km on viaducts, {} portals, {} platforms, {} roofs",
+        km(n.tracks[0]),
+        km(n.tracks[1]),
+        n.gantries,
+        n.stations[0],
+        n.stations[1]
     );
     let _ = writeln!(
         s,

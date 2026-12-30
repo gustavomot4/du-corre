@@ -54,6 +54,8 @@ pub struct Deck {
     /// Where a ramp leaves it, or the viaduct it leaves from: no railing there.
     forks: Shapes,
     pub bounds: Rect,
+    /// Carries tracks instead of lanes.
+    rail: bool,
 }
 
 fn side_strip(e: &Edge) -> f64 {
@@ -225,7 +227,12 @@ fn closer(a: usize, b: usize, d: f64, landing: &mut [f64], allowed: &mut [f64]) 
 
 /// The two carriageways of one viaduct, though they share no node.
 fn are_twins(e: &Edge, other: &Edge) -> bool {
-    if e.link || other.link || e.layer != other.layer || e.class != other.class {
+    if e.link
+        || other.link
+        || e.rail != other.rail
+        || e.layer != other.layer
+        || e.class != other.class
+    {
         return false;
     }
     let room = parapets(e, other);
@@ -979,6 +986,7 @@ impl Deck {
             }
         });
         Self {
+            rail: edges.iter().any(|i| net.edges[*i].rail),
             edges,
             surface,
             road,
@@ -1121,21 +1129,28 @@ impl Deck {
             }
         };
         for (surface, shapes, raise) in [
-            (Surface::Asphalt, &road, 0.0),
+            (
+                Surface::Asphalt,
+                &road,
+                if self.rail { KERB_M } else { 0.0 },
+            ),
             (Surface::Sidewalk, &walk, KERB_M),
         ] {
             drape(shapes, cell, step, |t| {
-                let laid = if surface == Surface::Asphalt {
-                    paving.road(t, true)
+                let (surface, laid) = if self.rail {
+                    (Surface::Concrete, t.map(|p| (p, WHITE)))
+                } else if surface == Surface::Asphalt {
+                    (surface, paving.road(t, true))
                 } else {
-                    paving.walk(t, None, true)
+                    (surface, paving.walk(t, None, true))
                 };
                 let corner = |k: usize| Vertex {
                     uv: laid[k].0,
                     color: laid[k].1,
                     ..vertex(&self.surface, t[k], raise)
                 };
-                put(block, surface, surface, [corner(0), corner(1), corner(2)]);
+                let solid = if self.rail { Surface::Lot } else { surface };
+                put(block, surface, solid, [corner(0), corner(1), corner(2)]);
                 let below = t.map(|p| Vertex {
                     normal: [0.0, -1.0, 0.0],
                     ..vertex(&self.surface, p, -THICKNESS_M)
@@ -1143,7 +1158,7 @@ impl Deck {
                 block.draw(Surface::Concrete, below);
             });
         }
-        if detail {
+        if detail && !self.rail {
             kerbs(&self.in_pieces(&road), cell, &self.surface, true, |wall| {
                 // The road of the landing goes on; a kerb there would be a step.
                 if !self.on_seam(lerp(wall.a, wall.b, 0.5)) {
@@ -1266,7 +1281,7 @@ impl Deck {
 
     /// Road paint on the part of the deck inside one block.
     pub fn paint(&self, block: &mut BlockBuilder, marks: &[Shapes; 2], cell: &Rect) {
-        if self.bounds.overlaps(cell) && marks.iter().any(|m| !m.is_empty()) {
+        if !self.rail && self.bounds.overlaps(cell) && marks.iter().any(|m| !m.is_empty()) {
             let road = poly::intersect(&self.road, &poly::rect(cell));
             let red = Shapes::new();
             crate::markings::paint(block, marks, &red, &road, cell, &self.surface);

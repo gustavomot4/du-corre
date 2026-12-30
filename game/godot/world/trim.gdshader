@@ -16,6 +16,7 @@ shader_type spatial;
 #include "res://world/park_looks.gdshaderinc"
 #include "res://world/stayed_looks.gdshaderinc"
 #include "res://world/rail_looks.gdshaderinc"
+#include "res://world/railway_looks.gdshaderinc"
 
 const int WALL = 0;
 const int MOULDING = 1;
@@ -64,6 +65,10 @@ const int CROSS = 255;
 const int HELIPAD = 70;
 const int FASCIA = 71;
 const int CLADDING = 72;
+const int TRACK = 80;
+const int STEELWORK = 81;
+const int BALLAST = 82;
+const int MURAL_WALL = 83;
 const int RACK = 27;
 const int FRIDGE = 28;
 const int SHUTTER = 29;
@@ -557,6 +562,21 @@ void fragment() {
 		tone = mix(board, LETTERS[colors] * 0.6, marks);
 		glow = (board * 0.9 + LETTERS[colors] * marks * (colors > 3 && colors < 8 ? 2.6 : 1.7)) * mix(0.12, 1.0, night);
 		shine = 0.4;
+	} else if (part == TRACK) {
+		tone = track_bed(m, detail, at, pixel);
+	} else if (part == BALLAST) {
+		tone = track_stones(at.xz, 0.0, pixel);
+	} else if (part == STEELWORK && detail == 0) {
+		// The wheels polish the top, the rest rusts.
+		tone = up > 0.5 ? vec3(0.42, 0.41, 0.40) : vec3(0.095, 0.050, 0.030);
+		shine = up > 0.5 ? 0.28 : 0.85;
+		metal = up > 0.5 ? 0.85 : 0.1;
+	} else if (part == STEELWORK) {
+		tone = (detail == 1 ? vec3(0.560, 0.330, 0.020) : vec3(0.215, 0.220, 0.215)) * mix(stain, 1.0, 0.4);
+		shine = 0.6;
+	} else if (part == MURAL_WALL) {
+		tone = track_mural(detail % 8, m, pixel);
+		shine = 0.8;
 	} else if (part == HELIPAD) {
 		// A ring with a letter in it, lamps along the edge.
 		float r = length(m);
@@ -899,7 +919,7 @@ void fragment() {
 	if (seed == CATHEDRAL && kind == LANDMARK && (part == ASHLAR || part == COPPER)) {
 		glow = tone * church_lamps(m.y, up) * night;
 	}
-	if (up > 0.5 && part != HEDGE) {
+	if (up > 0.5 && part != HEDGE && (part < TRACK || part > BALLAST)) {
 		// Whatever lies flat collects dust and moss.
 		tone *= 0.82;
 	}
@@ -913,7 +933,7 @@ void fragment() {
 	METALLIC = metal;
 	EMISSION = glow * window_power;
 	if (lamp_power > 0.0) {
-		float above = part == CANOPY || part == AWNING ? 3.5 : (part == SIGN || part == CLOCK || part == LAMP || part >= BARBER_POLE ? 12.0 : max(m.y, 0.0));
+		float above = part == CANOPY || part == AWNING ? 3.5 : (part == SIGN || part == CLOCK || part == LAMP || part >= BARBER_POLE && part < TRACK ? 12.0 : max(m.y, 0.0));
 		EMISSION += ALBEDO * street_glow(at, out_dir, above, distance_m);
 	}
 }

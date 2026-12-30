@@ -9,6 +9,15 @@ use crate::geo::{P2, Projection, area2};
 pub struct Tags(BTreeMap<String, String>);
 
 impl Tags {
+    pub fn of(pairs: &[(&str, String)]) -> Self {
+        let own = |(k, v): &(&str, String)| ((*k).to_owned(), v.clone());
+        Self(pairs.iter().map(own).collect())
+    }
+
+    pub fn set(&mut self, key: &str, value: &str) {
+        self.0.insert(key.to_owned(), value.to_owned());
+    }
+
     pub fn get(&self, key: &str) -> Option<&str> {
         self.0.get(key).map(String::as_str)
     }
@@ -97,6 +106,23 @@ pub struct Osm {
 impl Osm {
     pub fn node(&self, id: i64) -> Option<&Node> {
         self.by_id.get(&id).map(|i| &self.nodes[*i])
+    }
+
+    /// The same places with other lines between them.
+    pub fn with_ways(&self, ways: Vec<Way>) -> Self {
+        let used: HashSet<i64> = ways.iter().flat_map(|w| w.nodes.clone()).collect();
+        let mut out = Self {
+            nodes: self
+                .nodes
+                .iter()
+                .filter(|n| used.contains(&n.id))
+                .cloned()
+                .collect(),
+            ways,
+            ..Self::default()
+        };
+        out.retain_nodes(|_| true);
+        out
     }
 
     pub fn points(&self, way: &Way) -> Vec<P2> {

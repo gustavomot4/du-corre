@@ -111,6 +111,16 @@ pub enum Trim {
     Fascia = 71,
     /// The metal faces of old shops, by a number that chooses their pattern.
     Cladding = 72,
+    // From here on, the railways: see `tracks.rs`.
+    /// Between the rails. UV is metres from the middle of the track and along it;
+    /// 1 on a slab of concrete, plus 2 for the metro.
+    Track = 80,
+    /// 0 a rail, 1 the cover of the one with the power, 2 the steel of a gantry.
+    Steelwork = 81,
+    /// Crushed stone, UV in metres of the map.
+    Ballast = 82,
+    /// A wall painted by an artist: which picture, 24 m of it.
+    Mural = 83,
 }
 
 /// How `Trim::Fascia` shows a name.

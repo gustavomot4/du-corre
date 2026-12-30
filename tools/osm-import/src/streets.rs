@@ -45,6 +45,8 @@ pub struct Edge {
     pub express: bool,
     pub bridge: bool,
     pub layer: i32,
+    /// A track and no street (tracks.rs).
+    pub rail: bool,
     pub start: usize,
     pub end: usize,
     pub points: Vec<P2>,
@@ -84,6 +86,7 @@ impl Edge {
             onward: [None; 2],
             trim: [0.0; 2],
             landing: [0.0; 2],
+            rail: false,
         }
     }
 
@@ -216,7 +219,7 @@ fn malls_of(osm: &Osm) -> Vec<Mall> {
         .collect()
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct Network {
     pub edges: Vec<Edge>,
     pub nodes: Vec<Junction>,
@@ -534,6 +537,7 @@ impl Network {
                 express: r.express,
                 bridge: r.bridge,
                 layer: r.layer,
+                rail: false,
                 start,
                 end,
                 points,
@@ -581,6 +585,28 @@ impl Network {
             }
         }
         network
+    }
+
+    /// Streets and tracks in one, for the ground both lie on. The streets keep
+    /// their numbers; nothing joins the two.
+    pub fn with_rails(&self, rails: Self) -> Self {
+        let mut out = self.clone();
+        let (edges, nodes) = (self.edges.len(), self.nodes.len());
+        for node in rails.nodes {
+            out.nodes.push(Junction {
+                at: node.at,
+                ends: node.ends.iter().map(|(i, s)| (i + edges, *s)).collect(),
+            });
+        }
+        for mut e in rails.edges {
+            e.rail = true;
+            e.start += nodes;
+            e.end += nodes;
+            e.onward = e.onward.map(|o| o.map(|i| i + edges));
+            out.edges.push(e);
+        }
+        out.reindex();
+        out
     }
 
     /// The nearest mall within `reach`, with its nearest point.
