@@ -86,12 +86,12 @@
   - **Limites:** fotos com placa simulada. Quadros por segundo no computador do dono não medidos.
   - **Próximo passo:** Praça da Sé inteira, com o Marco Zero, e o Pátio do Colégio.
   - **Referências (D-042):** código próprio. Fotos só consultadas, nada copiado.
-- **Claude · Interlagos na cidade, 30/12.** A área `interlagos` está aberta (`ready = true`): da Marginal, em z = 7168, ao autódromo, com 211 blocos e 112 MB. **Gere o mapa de novo e recompile a ponte.**
-  - **Ver:** pontos de partida "Marginal Pinheiros", "Av. Interlagos" e "Autódromo de Interlagos". Dá para entrar da rua na pista. Só a pista: cena `tracks/interlagos.tscn`. Fontes, medidas e limites em [interlagos.md](../docs/interlagos.md).
+- **Claude · Interlagos na cidade, 30/12.** A área `interlagos` está aberta (`ready = true`): da Marginal, em z = 7168, ao autódromo, com 216 blocos e uns 120 MB. **Gere o mapa de novo e recompile a ponte.**
+  - **Ver:** pontos de partida "Marginal, Granja Julieta", "Av. Interlagos" e "Autódromo de Interlagos". Dá para entrar da rua na pista. Só a pista: cena `tracks/interlagos.tscn`. Fontes, medidas e limites em [interlagos.md](../docs/interlagos.md).
   - **Referências (D-042):** código próprio. Dados do OpenStreetMap, Overture, Google Open Buildings, Microsoft, TUM e TracingInsights.
-  - **Testes:** Rust, `verify` em 0 nas quatro áreas, `gdformat`, `gdlint`, `smoke`, `lap`, `party`, `map` e `traffic`. `interlagos.gd` dá a volta e entra pela rua, e `city.gd` percorre a Av. Interlagos, a Nações Unidas e a Expressa inteiras. Em Linux sem janela.
-  - **Limites:** quadros por segundo no computador do dono não medidos. Ainda não encosta em nenhuma área da `main`, porque a da Marginal não entrou.
-  - **Próximo passo:** divisa com a Marginal, as pontes João Dias e Transamérica, e a conferência curva a curva.
+  - **Testes:** Rust, `verify` em 0 nas cinco áreas, `gdformat`, `gdlint`, `smoke`, `lap`, `party`, `map` e `traffic`. `interlagos.gd` dá a volta e entra pela rua, e `city.gd` percorre a Av. Interlagos, a Nações Unidas e a Expressa inteiras. Em Linux sem janela.
+  - **Limites:** quadros por segundo no computador do dono não medidos. O arquivo da divisa com a Marginal foi refeito, porque a área ganhou cinco blocos a oeste do rio: gere as duas de novo.
+  - **Próximo passo:** as estações da Linha 9 e a conferência curva a curva.
 - **Claude · Luz da tarde, 27/12.** Terceira etapa dos gráficos (D-145). Publicado na `main`. Só arquivos do Godot: não precisa recompilar nem gerar o mapa por causa dela.
   - **O que mudou:** tabelas novas por altura do sol em [daylight.gd](../game/godot/world/daylight.gd) (densidade, alcance e direção da névoa, cor do ar de longe), nuvens em [sky.gdshader](../game/godot/world/sky.gdshader) e `mist_cells` por nível em [graphics.gd](../game/godot/shared/graphics/graphics.gd).
   - **Referências (D-042):** código próprio. Nada copiado.

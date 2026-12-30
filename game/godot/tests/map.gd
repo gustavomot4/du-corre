@@ -69,7 +69,7 @@ func _run() -> void:
 		return (
 			bool(_city.get_node("Traffic").call("is_open")) and not bool(_city.call("is_covered"))
 		)
-	for _i in 200:
+	for _i in 600:
 		if is_ready.call():
 			break
 		await _wait(0.1)

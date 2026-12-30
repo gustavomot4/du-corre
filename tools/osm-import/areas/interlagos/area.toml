@@ -1,12 +1,13 @@
 name = "Interlagos"
 ready = true
 mix = "oficinas"
+works = true
 rows = [
-    [28, -23, -19],
-    [29, -24, -20],
-    [30, -25, -21],
-    [31, -26, -22],
-    [32, -27, -22],
+    [28, -24, -19],
+    [29, -25, -20],
+    [30, -26, -21],
+    [31, -27, -22],
+    [32, -28, -22],
     [33, -28, -23],
     [34, -29, -24],
     [35, -30, -25],
@@ -43,7 +44,7 @@ rows = [
 gone = [122735181]
 
 [[spawn]]
-name = "Marginal Pinheiros"
+name = "Marginal, Granja Julieta"
 street = "Marginal Pinheiros (Expressa)"
 near = [-6000.0, 7600.0]
 toward = [-0.7, 0.7]

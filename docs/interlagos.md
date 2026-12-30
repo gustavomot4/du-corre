@@ -37,21 +37,20 @@ O gerador escreve `race.json` ao lado do mapa. [interlagos_track.gd](../game/god
 
 ## A cidade em volta
 
-A área `interlagos` ([area.toml](../tools/osm-import/areas/interlagos/area.toml)) vai da divisa com a Marginal, em z = 7168, até o sul do autódromo: 211 blocos e 112 MB. São as pistas da Marginal, a Av. das Nações Unidas, a Av. Interlagos, a Sen. Teotônio Vilela e os bairros em volta.
+A área `interlagos` ([area.toml](../tools/osm-import/areas/interlagos/area.toml)) vai da divisa com a Marginal, em z = 7168, até o sul do autódromo: 216 blocos e uns 120 MB. São as pistas da Marginal dos dois lados do rio, a Linha 9 com fios e trilhos, a Av. das Nações Unidas, a Av. Interlagos, a Sen. Teotônio Vilela e os bairros em volta.
 
-- **Pontos de partida:** Marginal Pinheiros, Av. Interlagos e Autódromo de Interlagos (na pole).
+- **Pontos de partida:** Marginal na Granja Julieta, Av. Interlagos e Autódromo de Interlagos (na pole).
 - **Entrada na pista:** pelo portão da praça da rua, em (−4634, 15480), e depois pelas vias internas até a reta dos boxes. O mesmo teste percorre esse caminho. Os outros portões ficam fechados, e o muro fecha o resto da volta.
 - **Contornos de prédio que faltavam:** Google Open Buildings e Microsoft, pela Overture. As alturas são do Open Buildings 2.5D.
 - **Longe da origem:** a vista de dentro do carro treme 0,1 pixel em 720p, medido na pista. Não dá para ver, então a origem fica onde está.
-- **Divisa com a Marginal:** em z = 7168. As alturas estão em `areas/seams/interlagos-marginal.txt`, e os dois lados as seguem.
+- **Divisa com a Marginal:** z = 7168, com as alturas casadas em `areas/seams/interlagos-marginal.txt`. O rio está em −97 m dos dois lados, então dá para vir da Berrini ao autódromo sem parar.
 
 ## Onde o jogo se afasta da realidade
 
 - Anunciantes, equipes e nomes de setor da arquibancada são inventados. Curvas e retas usam o nome real.
 - A inclinação de cada curva é estimada, porque nenhuma fonte aberta publica a medida. A altura de cada muro e telhado foi tirada de fotos.
 - O fim dos setores 1 e 2 é aproximado.
-- A Ponte João Dias e a ligação da Ponte Transamérica têm rampa e curva mais fechadas do que as reais, à espera do aterro de ponte que vem com a área da Marginal.
-- As estações da Linha 9 ainda não existem, só o trilho.
+- As estações da Linha 9 ainda não existem, só os trilhos e os fios.
 - Os túneis de acesso por baixo da pista não existem.
 - De noite só há luz nas vias internas e nas arquibancadas, como na vida real, onde não se corre à noite.
 
