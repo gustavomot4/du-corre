@@ -8,6 +8,11 @@ use crate::career::CareerError;
 use crate::dispatch::Course;
 
 const SHEET: &str = include_str!("../../../data/career/rivals.toml");
+const STREET: &str = include_str!("../../../data/career/racers.toml");
+
+/// What beating a street racer is worth goes up this much with each level, as if so
+/// much respect had been needed.
+const LEVEL_RESPECT: u32 = 40;
 
 /// From "ready" to "go", s.
 pub(crate) const COUNTDOWN_S: f32 = 3.0;
@@ -46,6 +51,70 @@ pub struct Rival {
     /// The one everybody else answers to.
     #[serde(default)]
     pub boss: bool,
+}
+
+/// A line of `game/data/career/racers.toml`: who drives around the city and takes a
+/// race right there.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StreetRacer {
+    pub id: String,
+    pub name: String,
+    /// How much car it is, 1..=5.
+    pub level: u32,
+    /// The bet, whole reais.
+    pub stake: u32,
+    pub pace: f32,
+    /// What the style of the car is called.
+    pub look: String,
+    pub car: String,
+    pub paint: String,
+    pub parts: Vec<String>,
+    #[serde(default)]
+    pub tints: BTreeMap<String, String>,
+    pub talk: String,
+    pub lost: String,
+}
+
+impl StreetRacer {
+    pub const LEVELS: u32 = 5;
+    /// The most rating of the garage (`dc_tuning::Figures::rating`) of each level but
+    /// the last.
+    const MOST_RATING: [u32; 4] = [270, 420, 560, 700];
+
+    pub fn shipped() -> Result<Vec<Self>, CareerError> {
+        #[derive(Deserialize)]
+        struct Sheet {
+            racer: Vec<StreetRacer>,
+        }
+        let sheet: Sheet =
+            toml::from_str(STREET).map_err(|e| CareerError(format!("racers.toml: {e}")))?;
+        Ok(sheet.racer)
+    }
+
+    /// The level of a car with this rating.
+    pub fn level_of(rating: u32) -> u32 {
+        1 + Self::MOST_RATING.iter().filter(|m| rating > **m).count() as u32
+    }
+
+    /// The same as somebody to bet against. They ask for no respect: it only says how
+    /// much there is to win. For nothing but the fun without a `bet`.
+    pub fn as_rival(&self, bet: bool) -> Rival {
+        Rival {
+            id: self.id.clone(),
+            name: self.name.clone(),
+            respect: (self.level - 1) * LEVEL_RESPECT,
+            stake: if bet { self.stake } else { 0 },
+            pace: self.pace,
+            car: self.car.clone(),
+            paint: self.paint.clone(),
+            parts: self.parts.clone(),
+            tints: self.tints.clone(),
+            talk: self.talk.clone(),
+            lost: self.lost.clone(),
+            boss: false,
+        }
+    }
 }
 
 impl Rival {

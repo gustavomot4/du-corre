@@ -1,0 +1,230 @@
+# Os rachadores: quem roda pela cidade no meio do trânsito e aceita racha na hora,
+# sem marcar e sem pedir respeito. Os carros são montagens prontas e não estão à venda.
+#   level    de 1 a 5, o quanto o carro anda. Vem da nota da garagem (rating):
+#            até 270, 420, 560, 700 e daí para cima. O teste `racers` confere
+#   stake    aposta, em reais. Quem ganha leva
+#   pace     1.0 anda no limite do que o piloto automático conhece
+#   car      carro (game/data/cars)
+#   parts    peças do carro (game/data/parts)
+#   tints    outras cores: second, wheels, calipers, neon e dash (dc-tuning, paint.rs)
+#   look     o nome do estilo do carro, como em docs/customizacao.md
+
+# --- Nível 1
+
+[[racer]]
+id = "juninho"
+name = "Juninho da Firma"
+level = 1
+stake = 100
+pace = 0.86
+look = "Firma na estrada"
+car = "unico"
+paint = "geladinho"
+tints = { second = "cone", wheels = "cone", neon = "ambar" }
+parts = ["exhaust/mall-tip", "suspension/cut-springs", "roof/rack", "wrap/side-stripe", "wheels/steelies", "headlights/yellow", "neon/under"]
+talk = "A escada fica. É ela que dá pressão."
+lost = "Segunda eu bato o ponto. Hoje eu bati a cara."
+
+[[racer]]
+id = "tide"
+name = "Tide"
+level = 1
+stake = 100
+pace = 0.88
+look = "Praia de domingo"
+car = "fuzue"
+paint = "piscina"
+tints = { second = "geladinho", wheels = "ipe", neon = "aquario" }
+parts = ["exhaust/center", "engine/hot-cam", "suspension/cut-springs", "roof/rack", "wrap/two-tone", "wheels/snowflake", "headlights/yellow", "neon/under"]
+talk = "Tem areia no banco. Repara não."
+lost = "Ele esquentou. Fusca é igual a gente."
+
+[[racer]]
+id = "manolo"
+name = "Manolo"
+level = 1
+stake = 120
+pace = 0.88
+look = "De trabalho"
+car = "saideira"
+paint = "milico"
+tints = { second = "asfalto", wheels = "tolo", neon = "farmacia" }
+parts = ["suspension/dirt-kit", "front/bullbar", "skirts/step", "roof/lamps", "wheels/mesh", "wrap/camo", "headlights/yellow", "neon/under"]
+talk = "Tô com cinco sacos de cimento. Quer desconto?"
+lost = "Descarrego e volto. Me espera."
+
+# --- Nível 2
+
+[[racer]]
+id = "nanico"
+name = "Nanico"
+level = 2
+stake = 250
+pace = 0.92
+look = "Rebaixado de bairro"
+car = "seta"
+paint = "balada"
+tints = { second = "geladinho", wheels = "geladinho", neon = "motel" }
+parts = ["engine/hot-cam", "intake/sport-filter", "exhaust/mall-tip", "ecu/chip", "suspension/cut-springs", "tires/sport", "front/lip", "skirts/street", "film/limo", "wheels/hubcap", "taillights/smoked", "trunk/boot", "neon/pulse", "wrap/tribal"]
+talk = "Lombada eu passo de lado. Você eu passo reto."
+lost = "Raspou no asfalto. Perdi por amor ao chão."
+
+[[racer]]
+id = "tiao"
+name = "Tio Tião"
+level = 2
+stake = 250
+pace = 0.92
+look = "Do tio"
+car = "charrete"
+paint = "mostarda"
+tints = { second = "padaria", neon = "ambar" }
+parts = ["engine/two-liter", "intake/sport-filter", "exhaust/sport-muffler", "suspension/sport-springs", "front/chrome", "rear/chrome", "fitment/white-wall", "wheels/wire", "wrap/two-tone", "louver/slats", "steering/wood", "seats/plaid", "headlights/yellow", "neon/under"]
+talk = "Limpa o pé antes de encostar no meu carro."
+lost = "Eu deixei. Você é visita."
+
+[[racer]]
+id = "lelo"
+name = "Lelo Paredão"
+level = 2
+stake = 300
+pace = 0.93
+look = "Praia com som"
+car = "saideira"
+paint = "cone"
+tints = { second = "asfalto", wheels = "geladinho", neon = "farmacia" }
+parts = ["engine/two-liter", "intake/sport-filter", "exhaust/mall-tip", "suspension/bed-drop", "trunk/wall", "roof/lamps", "wheels/deep-dish", "wrap/flames", "headlights/halo", "taillights/led", "film/dark", "neon/pulse"]
+talk = "Não te ouvi. O som tá no três ainda."
+lost = "Era o peso do grave. Sem ele eu te levava."
+
+# --- Nível 3
+
+[[racer]]
+id = "rapha"
+name = "Rapha Neon"
+level = 3
+stake = 500
+pace = 0.97
+look = "Tuning anos 2000"
+car = "hatch"
+paint = "limao"
+tints = { second = "asfalto", wheels = "geladinho", neon = "sinal" }
+parts = ["engine/two-liter", "intake/big-throttle", "exhaust/quad", "ecu/chip", "suspension/coilovers", "tires/sport", "front/sport", "rear/sport", "skirts/sport", "wing/hatch", "hood/vented", "wrap/tribal", "wheels/twin-spoke", "headlights/black", "taillights/crystal", "film/mirror", "trunk/boot", "neon/wheels"]
+talk = "Dois mil e três ligou. Mandou eu acelerar."
+lost = "Foi a tomada de ar. Ela é adesivo."
+
+[[racer]]
+id = "keila"
+name = "Keila Bolota"
+level = 3
+stake = 500
+pace = 0.98
+look = "Encontro de sábado"
+car = "bolota"
+paint = "augusta"
+tints = { second = "geladinho", wheels = "geladinho", neon = "motel" }
+parts = ["engine/two-liter", "intake/sport-filter", "exhaust/sport-muffler", "suspension/cut-springs", "tires/sport", "brakes/pads", "front/sport", "skirts/street", "film/limo", "wheels/turbine", "wrap/drip", "taillights/smoked", "wing/street", "neon/under"]
+talk = "Rosa é a cor de quem chega primeiro."
+lost = "Você ganhou. Mas olha o meu carro e olha o seu."
+
+[[racer]]
+id = "aurelio"
+name = "Aurélio GTI"
+level = 3
+stake = 600
+pace = 1.0
+look = "GTI de colecionador"
+car = "gole"
+paint = "pimenta"
+tints = { second = "asfalto", wheels = "garoa", neon = "abajur" }
+parts = ["engine/skimmed-head", "exhaust/sport-muffler", "suspension/sport-springs", "tires/sport", "wheels/droplets", "wrap/side-stripe", "headlights/yellow", "seats/plaid", "finish/candy", "neon/under"]
+talk = "Tudo original. Menos eu, que troquei o joelho."
+lost = "Vou anotar no manual do proprietário."
+
+# --- Nível 4
+
+[[racer]]
+id = "silene"
+name = "Silene SS"
+level = 4
+stake = 900
+pace = 1.02
+look = "SS discreto"
+car = "hatch"
+paint = "chumbo"
+tints = { second = "farol", wheels = "asfalto", calipers = "farol", neon = "abajur" }
+parts = ["engine/junkyard-swap", "intake/individual-throttles", "exhaust/center", "ecu/race", "suspension/coilovers", "tires/semi-slick", "brakes/vented-discs", "gearbox/close-ratio", "front/lip", "skirts/blade", "wing/ducktail", "wheels/ten-spoke", "finish/satin", "wrap/racer", "headlights/xenon", "film/dark", "neon/under"]
+talk = "Achou discreto? Que bom. Era a ideia."
+lost = "Boa. Agora apaga esse sorriso."
+
+[[racer]]
+id = "derso"
+name = "Derso de Lado"
+level = 4
+stake = 900
+pace = 1.02
+look = "Anda de lado"
+car = "charrete"
+paint = "sodio"
+tints = { second = "asfalto", wheels = "tolo", calipers = "ipe", neon = "ambar" }
+parts = ["engine/forged", "turbo/backyard", "exhaust/bazooka", "suspension/coilovers", "tires/semi-slick", "brakes/vented-discs", "gearbox/close-ratio", "differential/welded", "diet/bones", "fitment/wide-rear", "flares/bolt-on", "front/lip", "wing/ducktail", "wheels/deep-dish", "wrap/shards", "headlights/yellow", "neon/wheels"]
+talk = "Se eu passar de lado, é educação."
+lost = "Reto é chato. Vem fazer curva."
+
+[[racer]]
+id = "natan"
+name = "Natan Chiclete"
+level = 4
+stake = 1000
+pace = 1.03
+look = "Xênon e chiclete"
+car = "firula"
+paint = "giroflex"
+tints = { second = "geladinho", wheels = "geladinho", calipers = "chiclete", neon = "lan" }
+parts = ["engine/skimmed-head", "turbo/backyard", "intake/individual-throttles", "exhaust/titanium", "suspension/coilovers", "tires/sport", "brakes/vented-discs", "front/race", "rear/sport", "skirts/sport", "wing/hatch", "wheels/five-star", "finish/pearl", "wrap/stripes", "headlights/xenon", "taillights/led", "neon/pulse"]
+talk = "Importado, sim. A dívida também."
+lost = "Acendeu uma luz no painel. Mais uma."
+
+# --- Nível 5
+
+[[racer]]
+id = "marreta"
+name = "Marreta"
+level = 5
+stake = 1600
+pace = 1.06
+look = "Turbo de arrancada"
+car = "gole"
+paint = "asfalto"
+tints = { second = "farol", wheels = "garoa", calipers = "farol", neon = "abajur" }
+parts = ["engine/forged", "turbo/truck", "intake/big-throttle", "exhaust/straight-pipe", "ecu/popcorn", "suspension/coilovers", "tires/slick", "brakes/race-kit", "gearbox/close-ratio", "differential/limited", "diet/bones", "fitment/drag-front", "front/drag", "hood/cowl", "wheels/droplets", "wrap/flames", "finish/matte", "neon/under", "nitro/street"]
+talk = "Ouviu a turbina? É ela te chamando."
+lost = "Quebrou alguma coisa. Achei no retrovisor."
+
+[[racer]]
+id = "opalao"
+name = "Seis Bocas"
+level = 5
+stake = 1800
+pace = 1.06
+look = "Arrancada"
+car = "topazio"
+paint = "acai"
+tints = { second = "tolo", wheels = "tolo", calipers = "tolo", neon = "inferninho" }
+parts = ["engine/forged", "exhaust/side", "ecu/race", "suspension/nose-up", "tires/slick", "brakes/race-kit", "gearbox/close-ratio", "differential/limited", "diet/bones", "fitment/wide-rear", "hood/stacks", "wheels/muscle", "wrap/recolour", "finish/metallic", "headlights/yellow", "neon/wheels", "nitro/double"]
+talk = "Bebe um litro por quarteirão. Paga você."
+lost = "Acabou a gasolina. Não é desculpa, é estatística."
+
+[[racer]]
+id = "vlad"
+name = "Vlad do Rali"
+level = 5
+stake = 2000
+pace = 1.08
+look = "Rali de fim de semana"
+car = "firula"
+paint = "marca-texto"
+tints = { second = "asfalto", wheels = "geladinho", calipers = "farol", neon = "sinal" }
+parts = ["engine/forged", "turbo/kit", "intake/individual-throttles", "exhaust/straight-pipe", "ecu/popcorn", "suspension/track", "tires/slick", "brakes/race-kit", "gearbox/six-speed", "differential/race", "diet/strip", "front/race", "flares/box", "skirts/blade", "wing/gt", "roof/lamps", "wheels/rally", "wrap/checkers", "headlights/black", "neon/pulse", "nitro/double"]
+talk = "O mapa está na cabeça. Você está no caminho."
+lost = "Anota a placa. Quero ver de novo."

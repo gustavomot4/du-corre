@@ -33,6 +33,9 @@ const TRIES: usize = 24;
 /// begins in a corner. Checked along the drive, m.
 const STRAIGHT_START_M: f32 = 45.0;
 
+/// Room for the cars of a race that starts anywhere, m.
+const STREET_M: f32 = 7.0;
+
 /// The streets of a race.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Course {
@@ -52,6 +55,39 @@ pub struct Grid {
 }
 
 impl Course {
+    /// A race along `points`, with the finish `length_m` after the first one. `name`
+    /// gives the street at a place, (x, z).
+    pub fn along(
+        points: &[[f32; 3]],
+        length_m: f32,
+        name: impl Fn([f32; 2]) -> String,
+    ) -> Option<Self> {
+        let mut gone = 0.0;
+        let last = points.windows(2).position(|pair| {
+            gone += (pair[1][0] - pair[0][0]).hypot(pair[1][2] - pair[0][2]);
+            gone >= length_m
+        })? + 1;
+        let (raced, run_off) = (&points[..=last], &points[last..]);
+        let stop = |at: [f32; 3], heading: [f32; 2]| Stop {
+            street: name([at[0], at[2]]),
+            at,
+            heading,
+            width_m: STREET_M,
+            stretch: 0,
+            backwards: false,
+        };
+        Some(Self {
+            start: stop(raced[0], way(raced[0], raced[1])),
+            finish: stop(raced[last], way(raced[last - 1], raced[last])),
+            drive: Drive {
+                points: raced.to_vec(),
+                length_m: gone,
+                width_m: STREET_M,
+            },
+            run_off: run_off.to_vec(),
+        })
+    }
+
     /// Side by side, the rival on the left.
     pub fn grid(&self) -> Grid {
         let start = self.drive.points.first().copied().unwrap_or(self.start.at);
@@ -415,5 +451,19 @@ mod tests {
                 .deliveries(&graph, &career, &[], [0.0; 2], [1.0, 0.0])
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_race_on_the_spot_ends_where_it_was_told_to() {
+        let points: Vec<_> = (0..40).map(|i| [i as f32 * 50.0, 0.0, 0.0]).collect();
+        let Some(course) = Course::along(&points, 920.0, |at| format!("Rua {}", at[0])) else {
+            panic!("there is street enough");
+        };
+        assert_eq!(course.finish.at, [950.0, 0.0, 0.0]);
+        assert_eq!(course.finish.street, "Rua 950");
+        assert_eq!(course.start.heading, [1.0, 0.0]);
+        assert_eq!(course.drive.length_m, 950.0);
+        assert_eq!(course.run_off.first(), course.drive.points.last());
+        assert!(Course::along(&points, 5000.0, |_| String::new()).is_none());
     }
 }

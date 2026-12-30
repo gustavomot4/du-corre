@@ -22,5 +22,5 @@ pub use delivery::{
 pub use dispatch::{Course, Dispatch, Grid};
 pub use law::{Arrest, LICENCE_LIMIT, Sentence};
 pub use money::reais;
-pub use race::{RaceEvent, RaceOffer, RaceRun, Rival};
+pub use race::{RaceEvent, RaceOffer, RaceRun, Rival, StreetRacer};
 pub use track_day::{Medal, TrackDay, TrackEvent};

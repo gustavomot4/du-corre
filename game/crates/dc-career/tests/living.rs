@@ -2,9 +2,9 @@
 
 use dc_career::{
     CarState, Career, Cargo, CargoKind, Course, DeliveryEvent, DeliveryOffer, DeliveryRun, Medal,
-    Period, Purchase, RaceEvent, RaceRun, Receipt, Rival, TrackDay, TrackEvent, Trip,
+    Period, Purchase, RaceEvent, RaceRun, Receipt, Rival, StreetRacer, TrackDay, TrackEvent, Trip,
 };
-use dc_tuning::{CarModel, Catalog, Fleet, Paint, Setup};
+use dc_tuning::{CarModel, Catalog, Fleet, Garage, Paint, Part, Setup, Tint};
 use dc_world::{Drive, Stop};
 
 const DT_S: f32 = 1.0 / 120.0;
@@ -129,6 +129,49 @@ fn the_sheets_are_whole() {
         }
     }
     assert_eq!(rivals[0].respect, 0, "somebody has to race a nobody");
+}
+
+#[test]
+fn every_level_has_racers_whose_cars_are_worth_it() {
+    let catalog = Catalog::shipped().unwrap_or_else(|e| panic!("{e:?}"));
+    let cars = CarModel::shipped().unwrap_or_else(|e| panic!("{e}"));
+    let racers = StreetRacer::shipped().unwrap_or_else(|e| panic!("{e}"));
+    let rivals = rivals();
+    let mut wrong = Vec::new();
+    for racer in &racers {
+        let id = &racer.id;
+        assert!(rivals.iter().all(|r| r.id != *id), "{id} is a rival too");
+        assert_eq!(Paint::find(&racer.paint).id, racer.paint, "{id}");
+        let Some(mut garage) = Garage::new(catalog.clone(), cars.clone(), &racer.car) else {
+            panic!("{id}: no car {}", racer.car);
+        };
+        for part in &racer.parts {
+            let Some(slot) = catalog.get(part).and_then(Part::slot) else {
+                panic!("{id}: no part {part}");
+            };
+            assert!(garage.suits(part), "{id}: {part} is not for this car");
+            assert!(garage.installed(slot).is_none(), "{id}: two of {part}");
+            garage
+                .install(slot, Some(part))
+                .unwrap_or_else(|e| panic!("{id}: {part}: {e}"));
+        }
+        for (key, color) in &racer.tints {
+            let found = Tint::from_key(key).and_then(|t| t.find(color));
+            assert!(found.is_some(), "{id}: no {key} in {color}");
+        }
+        let figures = garage.figures().unwrap_or_else(|e| panic!("{id}: {e}"));
+        let rating = figures.rating();
+        if StreetRacer::level_of(rating) != racer.level {
+            wrong.push(format!("{id}: level {} with {rating}", racer.level));
+        }
+        // They stand out from everybody else in the street.
+        assert!(racer.tints.contains_key("neon"), "{id} goes without neon");
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    for level in 1..=StreetRacer::LEVELS {
+        let of = racers.iter().filter(|r| r.level == level);
+        assert!(of.count() >= 3, "level {level} is short of racers");
+    }
 }
 
 #[test]
