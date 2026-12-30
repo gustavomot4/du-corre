@@ -359,7 +359,13 @@ vec3 theatre_skin(int finish, vec2 m, vec3 at, float up, float stain, float pixe
 
 // The golden lamps at the foot of every storey, and the light that comes through the
 // glass round the hall.
+// The tombs of east_looks.gdshaderinc begin here: nobody lights a cemetery.
+const int FIRST_TOMB = 86;
+
 vec3 monument_lamps(int finish, float up) {
+	if (finish >= FIRST_TOMB) {
+		return vec3(0.0);
+	}
 	// A lamp in the grass for each of them.
 	float strong = finish == FINISH_BRONZE || finish == FINISH_FIGURE ? 1.6 : (finish == FINISH_MARBLE ? 0.55 : (finish >= FINISH_LIME ? 0.10 : 0.22));
 	return vec3(1.0, 0.80, 0.52) * strong * clamp(0.8 - up, 0.05, 1.5);
