@@ -17,7 +17,7 @@ use crate::terrain::Terrain;
 /// The list the letters are drawn from.
 const SHEET: &str = include_str!("../../../game/godot/world/road_boards.gd");
 /// Other spellings of the survey, small letters, and what the boards write.
-const SPELLINGS: [(&str, &str); 62] = [
+const SPELLINGS: [(&str, &str); 87] = [
     ("itaim", "Itaim Bibi"),
     ("sto. amaro", "Santo Amaro"),
     ("interlagos e morumbi", "Interlagos"),
@@ -83,6 +83,31 @@ const SPELLINGS: [(&str, &str); 62] = [
     ("avenida morumbi", "Morumbi"),
     ("pte. morumbi", "Pte. Morumbi"),
     ("brooklim", "Brooklin"),
+    ("parque do ibirapuera", "Pq. Ibirapuera"),
+    ("parque ibirapuera", "Pq. Ibirapuera"),
+    ("avenida ibirapuera", "Av. Ibirapuera"),
+    ("av. ibirapuera", "Av. Ibirapuera"),
+    ("avenida 23 de maio", "Av. 23 de Maio"),
+    ("avnida 23 de maio", "Av. 23 de Maio"),
+    ("avenida vinte e três de maio", "Av. 23 de Maio"),
+    ("avenida vinte e tres de maio", "Av. 23 de Maio"),
+    ("avenida rubem berta", "Av. Rubem Berta"),
+    ("avenida ruben berta", "Av. Rubem Berta"),
+    ("avenida brazil", "Av. Brasil"),
+    ("avenida pedro álvares cabral", "Av. P. Á. Cabral"),
+    ("avenida paulista", "Av. Paulista"),
+    ("rua sena madureira", "R. Sena Madureira"),
+    ("r. sena madureira", "R. Sena Madureira"),
+    ("rua tutóia", "R. Tutóia"),
+    ("rua tutoia", "R. Tutóia"),
+    ("aeroporto congonhas", "Congonhas"),
+    ("túnel ayrton senna", "Túnel A. Senna"),
+    ("tunel airton senna", "Túnel A. Senna"),
+    ("italm", "Itaim"),
+    ("paraiso", "Paraíso"),
+    ("viia mariana", "Vila Mariana"),
+    ("zone leste", "Zona Leste"),
+    ("avenida jucelino kubitschek", "Av. J. Kubitschek"),
 ];
 
 /// Lines on a board, and the size of it, m.

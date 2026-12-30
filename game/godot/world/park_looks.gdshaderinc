@@ -37,6 +37,7 @@ const int PARK_TUBE_ROAD = 30;
 const int PARK_TUBE_SIDE = 31;
 const int PARK_TUBE_WALL = 32;
 const int PARK_TUBE_TOP = 33;
+const int PARK_SCREEN = 34;
 
 const int BANDEIRAS = 23;
 const int OBELISCO = 24;
@@ -204,6 +205,15 @@ vec3 park_skin(int finish, vec2 m, vec3 at, vec3 out_dir, float stain, float pix
 		shine = mix(0.9, 0.35, painted);
 		return own * (1.0 - soot) * (1.0 - 0.35 * joint);
 	}
+	if (finish == PARK_SCREEN) {
+		// Blocks of concrete with a hole each, set in bays as high as a floor.
+		vec2 cell = abs(fract(m / 0.42) - 0.5);
+		float seen = 1.0 - smoothstep(0.08, 0.24, pixel);
+		float hole = mix(0.42, step(max(cell.x, cell.y), 0.33), seen);
+		float bay = max(lines(m.x, 3.36, 0.07, pixel), lines(m.y - 1.6, 3.36, 0.06, pixel));
+		vec3 own = vec3(0.250, 0.248, 0.240) * mix(stain, 1.0, 0.4);
+		return mix(mix(own, vec3(0.030, 0.032, 0.034), hole), own * 1.15, bay);
+	}
 	if (finish == PARK_WOOD) {
 		shine = 0.7;
 		return vec3(0.115, 0.062, 0.032) * (0.75 + 0.5 * noise(vec2(m.x * 14.0, m.y * 1.5))) * (1.0 - 0.35 * lines(m.x, 0.24, 0.006, pixel));
@@ -275,6 +285,9 @@ vec3 park_lamps(int seed, int finish, vec2 m, float height, float up) {
 	if (finish == PARK_CURTAIN || finish == PARK_PANE) {
 		float lit = finish == PARK_PANE ? 0.8 : step(0.35, hash(vec2(floor(m.x / 10.0), floor(height / 5.4))));
 		return vec3(1.0, 0.84, 0.60) * 7.0 * lit;
+	}
+	if (finish == PARK_SCREEN) {
+		return vec3(1.0, 0.86, 0.62) * 1.1 * step(0.55, hash(floor(vec2(m.x, m.y - 1.6) / 3.36)));
 	}
 	if (finish == PARK_LID || finish == PARK_FLOOR) {
 		return vec3(0.0);

@@ -344,7 +344,8 @@ fn assemble(
         &map,
         &mouths,
         &tracks.bed,
-        ask.plan.greens.map(|_| ground::Built {
+        ask.plan.greens.map(|greens| ground::Built {
+            lawns: greens.lawns,
             outlines: &footprints,
             index: &index,
         }),

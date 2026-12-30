@@ -1,6 +1,8 @@
 name = "Ibirapuera"
 ready = true
 mix = "moema"
+# The green boards of the avenues.
+works = true
 rows = [
     [6, -6, 4],
     [7, -6, 4],
@@ -69,6 +71,29 @@ trees = 0.05
 at = [-526.0, 3020.0]
 reach = 95.0
 trees = 0.06
+
+# Round the state assembly.
+[[lawn]]
+at = [-223.0, 2106.0]
+reach = 104.0
+trees = 0.12
+whole = true
+
+# The rest of the park is a wood with paths in it: from above one sees only crowns.
+[[lawn]]
+at = [-560.0, 2560.0]
+reach = 330.0
+trees = 0.72
+
+[[lawn]]
+at = [-250.0, 2950.0]
+reach = 260.0
+trees = 0.72
+
+[[lawn]]
+at = [-700.0, 2860.0]
+reach = 240.0
+trees = 0.72
 
 [[spawn]]
 name = "Av. República do Líbano"

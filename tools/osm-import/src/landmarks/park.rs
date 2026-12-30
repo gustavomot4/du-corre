@@ -69,6 +69,8 @@ pub enum Finish {
     TubeSide = 31,
     TubeWall = 32,
     TubeTop = 33,
+    /// Of the state assembly: small openings, one beside the other.
+    Screen = 34,
 }
 
 /// Where one of them stands: x along it, y up from the ground and z to its side.

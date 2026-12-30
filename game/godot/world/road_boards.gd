@@ -82,6 +82,22 @@ const LABELS: Array[String] = [
 	"Instituto Butantã",
 	"Cerqueira César",
 	"Bela Vista",
+	"Paraíso",
+	"Aclimação",
+	"Cambuci",
+	"Ipiranga",
+	"Aeroporto",
+	"Itaim",
+	"Paulista",
+	"Zona Leste",
+	"Pq. Ibirapuera",
+	"Av. 23 de Maio",
+	"Av. Rubem Berta",
+	"Av. P. Á. Cabral",
+	"Av. Paulista",
+	"R. Sena Madureira",
+	"R. Tutóia",
+	"Túnel A. Senna",
 ]
 
 var _canvas := Node2D.new()

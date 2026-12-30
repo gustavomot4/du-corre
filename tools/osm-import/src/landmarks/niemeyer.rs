@@ -490,6 +490,126 @@ fn face(
     }
 }
 
+// ---- the state assembly across the avenue
+
+/// The Palácio Nove de Julho: a box of grey screens round a courtyard, with the
+/// way in cut out of its northern end. After Adolpho Rubio Morales.
+pub fn assembly(body: &Body, terrain: &Terrain, near: bool, block: &mut BlockBuilder) {
+    const TOP: f64 = 21.2;
+    const BAND: f64 = 1.1;
+    let mut s = Stage::new(
+        Landmark::Assembly,
+        ([0.0; 2], [1.0, 0.0]),
+        body.street,
+        near,
+        block,
+    );
+    let shape: Shapes = vec![body.shape.clone()];
+    s.sheet(&shape, TOP - 0.7, UP, Finish::Lid);
+    for (n, ring) in poly::to_rings(&body.shape).iter().enumerate() {
+        let mut ring = round(ring);
+        if n > 0 {
+            ring.reverse();
+        }
+        for (a, b, out) in sides_of(&ring) {
+            let long = dist(a, b);
+            let way = unit(sub(b, a));
+            let foot = terrain.height(a).min(terrain.height(b)) - body.street - 0.4;
+            let wall = |from: f64, to: f64, y: [f64; 2], deep: f64| -> [P3; 4] {
+                let p = |t: f64| sub(add(a, mul(way, t)), mul(out, deep));
+                [
+                    stand(p(from), y[0]),
+                    stand(p(to), y[0]),
+                    stand(p(to), y[1]),
+                    stand(p(from), y[1]),
+                ]
+            };
+            let toward = flat(out);
+            s.barrier([a, b], [foot, 6.0]);
+            s.quad(
+                wall(0.0, long, [TOP - BAND, TOP], -0.25),
+                toward,
+                Finish::White,
+            );
+            let (p, q) = (
+                wall(0.0, long, [TOP - BAND, TOP - BAND], -0.25),
+                wall(0.0, long, [TOP - BAND, TOP - BAND], 0.0),
+            );
+            s.quad([p[0], p[1], q[1], q[0]], DOWN, Finish::White);
+            if n > 0 {
+                // Offices round the courtyard: piers of stone and bands of glass.
+                s.quad(
+                    wall(0.0, long, [foot, TOP - BAND], 0.35),
+                    toward,
+                    Finish::Curtain,
+                );
+                for k in 0..=(long / 6.0) as usize {
+                    let t = 6.0 * k as f64;
+                    let to = (t + 0.9).min(long);
+                    s.quad(
+                        wall(t, to, [foot, TOP - BAND], 0.0),
+                        toward,
+                        Finish::Plaster,
+                    );
+                }
+                for k in 1..6 {
+                    let y = 3.4 * f64::from(k);
+                    s.quad(wall(0.0, long, [y - 0.9, y], 0.12), toward, Finish::Plaster);
+                }
+                continue;
+            }
+            s.quad(wall(0.0, long, [foot, 1.6], 0.5), toward, Finish::Dark);
+            // The way in, seen from the street a little left of the middle.
+            let entry = if out[1] < -0.7 && long > 50.0 {
+                [long * 0.19, long * 0.32]
+            } else {
+                [long, long]
+            };
+            for [from, to] in [[0.0, entry[0]], [entry[1], long]] {
+                if to - from > 0.5 {
+                    s.quad(
+                        wall(from, to, [1.6, TOP - BAND], 0.0),
+                        toward,
+                        Finish::Screen,
+                    );
+                    let (p, q) = (
+                        wall(from, to, [1.6, 1.6], 0.0),
+                        wall(from, to, [1.6, 1.6], 0.5),
+                    );
+                    s.quad([p[0], p[1], q[1], q[0]], DOWN, Finish::Plaster);
+                }
+            }
+            if entry[1] < long {
+                let [from, to] = entry;
+                s.quad(
+                    wall(from, to, [foot, TOP - BAND], 3.0),
+                    toward,
+                    Finish::Curtain,
+                );
+                for (t, side) in [(from, way), (to, mul(way, -1.0))] {
+                    let (p, q) = (
+                        wall(t, t, [foot, TOP - BAND], 0.0),
+                        wall(t, t, [foot, TOP - BAND], 3.0),
+                    );
+                    s.quad([p[0], q[0], q[3], p[3]], flat(side), Finish::Plaster);
+                }
+                // A flight of stairs that comes far out over the lawn.
+                let steps = if s.near { 16 } else { 4 };
+                for k in 0..steps {
+                    let t = f64::from(k) / f64::from(steps);
+                    let reach = 13.0 * (1.0 - t);
+                    let y = 2.9 * (t + 1.0 / f64::from(steps));
+                    let ring = |y: f64| {
+                        let p = |t: f64, r: f64| stand(add(add(a, mul(way, t)), mul(out, r)), y);
+                        [p(from, -3.0), p(to, -3.0), p(to, reach), p(from, reach)]
+                    };
+                    s.tower(ring(foot), ring(y), Finish::White);
+                }
+            }
+        }
+    }
+}
+
 // ---- the planetarium, the Japanese pavilion and the navigator
 
 /// A white dome on a round wall, with a yellow rim and a porch of metal. After

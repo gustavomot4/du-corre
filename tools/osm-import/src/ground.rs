@@ -387,6 +387,7 @@ fn matching(osm: &Osm, test: impl Fn(&Area) -> bool) -> Shapes {
 pub struct Built<'a> {
     pub outlines: &'a [Vec<Vec<P2>>],
     pub index: &'a Buckets,
+    pub lawns: &'a [crate::shrink::Lawn],
 }
 
 impl Built<'_> {
@@ -548,6 +549,15 @@ pub fn partition(
         // Far from every house nobody left a lot empty either.
         let afar = poly::keep_larger_than(poly::subtract(&lot, &built.within(FAR_M)), 40.0);
         lot = poly::subtract(&lot, &afar);
+        let whole: Shapes = built
+            .lawns
+            .iter()
+            .filter(|l| l.whole)
+            .map(|l| disc(l.at, l.reach))
+            .collect();
+        let garden = poly::intersect(&lot, &poly::union(&whole));
+        lot = poly::subtract(&lot, &garden);
+        let afar = poly::join(&afar, &garden);
         // Between two carriageways of an avenue there is a lawn, not a pavement.
         let avenue = |e: &Edge| match e.class {
             StreetClass::Trunk => true,

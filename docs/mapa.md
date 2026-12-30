@@ -348,6 +348,8 @@ Cada peça foi conferida em fotos de 2015 a 2025 da Wikimedia Commons, só para 
 | Túneis Ayrton Senna | Os dois túneis de verdade, um em cada sentido, por baixo do parque: 1,5 e 1,7 km, com rampa entre muros, boca, paredes e luz própria de dia e de noite | Traçado, faixas e altura máxima de 4 m do OpenStreetMap. A profundidade (6,4 m) e o acabamento são do jogo |
 | Complexo João Jorge Saad | Os viadutos da 23 de Maio, com rampas compridas o bastante para passar por cima sem dobra | OpenStreetMap, com o começo das rampas em `raised` |
 | Passarela Ciccillo Matarazzo | O caminho inteiro, do museu ao parque, com pilares só nos canteiros | Traçado do OpenStreetMap. Sem foto livre dela: pilares e guarda-corpo são do jogo |
+| Palácio 9 de Julho | A caixa de elementos vazados da Assembleia, a entrada recortada com a escadaria, o pátio interno e o gramado em volta | Contorno e altura de 21,2 m do OpenStreetMap. Fachada por [fotos](https://commons.wikimedia.org/wiki/Category:Pal%C3%A1cio_9_de_Julho) |
+| Placas verdes | Os destinos de verdade, antes de cada saída da 23 de Maio e das avenidas em volta | `destination` do OpenStreetMap |
 | Ponte de metal do lago | O arco baixo com guarda-corpo, que dá para atravessar | Traçado do OpenStreetMap. Altura do arco estimada |
 
 Onde o jogo se afasta do real:
@@ -373,7 +375,7 @@ A cidade é feita de áreas (D-142). Cada uma é gerada e guardada sozinha, e o 
 
 | Arquivo | O que tem | Quem mexe |
 |---|---|---|
-| `tools/osm-import/areas/<área>/area.toml` | nome, blocos, pontos de partida, `gone` (caminhos do OpenStreetMap a ignorar), `shut` (pedaços da divisa onde ninguém passa), `[[raised]]` e `[[sunk]]` (rampa de viaduto e de túnel), `tunnels` (túneis para dirigir), `[rails]` (metrô e trem, com os prédios que são só telhado), `works` (constrói rio, trilhos, linha de alta tensão e placas verdes), `railed` (parques com grade), `[[lawn]]` (gramado com árvores contadas), `[[palms]]` (fila de palmeiras) e `ready` | a sessão da área |
+| `tools/osm-import/areas/<área>/area.toml` | nome, blocos, pontos de partida, `gone` (caminhos do OpenStreetMap a ignorar), `shut` (pedaços da divisa onde ninguém passa), `[[raised]]` e `[[sunk]]` (rampa de viaduto e de túnel), `tunnels` (túneis para dirigir), `[rails]` (metrô e trem, com os prédios que são só telhado), `works` (constrói rio, trilhos, linha de alta tensão e placas verdes), `railed` (parques com grade), `[[lawn]]` (gramado com árvores contadas; com `whole = true`, os lotes vazios dentro dele também viram gramado), `[[palms]]` (fila de palmeiras) e `ready` | a sessão da área |
 | `tools/osm-import/areas/<área>/map.osm.gz` | o pedaço do OpenStreetMap, com 700 m em volta | a sessão da área |
 | `tools/osm-import/areas/<área>/own.osm` | se existir, gramados, praças e árvores que o mapa aberto não tem; a Radial o escreve com `own.py` | a sessão da área |
 | `tools/osm-import/src/landmarks/<área>.rs` | monumentos e prédios famosos dela. O `landmarks.rs` só ganha a chamada | a sessão da área |

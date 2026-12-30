@@ -94,6 +94,7 @@ pub enum Landmark {
     Porch = 34,
     /// Not a building: the tubes of `decks::tunnels`.
     Tunnel = 35,
+    Assembly = 36,
     /// Of the avenue again, from 40 on. In `museum.rs`: the box on red pillars, whose walls are of `Kind::Gallery`,
     /// and its black tower. The two numbers that follow are walls of the tower.
     Museum = 40,
@@ -196,6 +197,7 @@ const PLACES: &[(i64, Landmark)] = &[
     (27_030_315, Landmark::Cultures),
     (78_266_853, Landmark::Planetarium),
     (462_801_302, Landmark::Porch),
+    (-7_543_420, Landmark::Assembly),
     (27_030_317, Landmark::Japanese),
     (125_450_967, Landmark::Navigator),
     (449_874_123, Landmark::GateOfGlass),
@@ -319,6 +321,7 @@ impl Landmark {
             Self::Cultures => Some(13.2),
             Self::Planetarium => Some(14.0),
             Self::Porch => Some(5.7),
+            Self::Assembly => Some(21.2),
             Self::Japanese => Some(7.4),
             Self::Navigator => Some(9.2),
             Self::Annex => Some(70.0),
@@ -401,6 +404,7 @@ impl Landmark {
                 | Self::Cultures
                 | Self::Planetarium
                 | Self::Porch
+                | Self::Assembly
                 | Self::Japanese
                 | Self::Navigator
                 | Self::GateOfGlass
@@ -1305,6 +1309,10 @@ pub fn stand(
         }
         Landmark::Planetarium => {
             niemeyer::planetarium(body, trade.1, block);
+            true
+        }
+        Landmark::Assembly => {
+            niemeyer::assembly(body, terrain, trade.1, block);
             true
         }
         Landmark::Porch => {

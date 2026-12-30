@@ -111,6 +111,9 @@ pub struct Lawn {
     pub reach: f64,
     /// Of the places where a tree could stand, the share that has one.
     pub trees: f64,
+    /// The empty lots in it are part of it, not yards behind a wall.
+    #[serde(default)]
+    pub whole: bool,
 }
 
 impl Greens {
