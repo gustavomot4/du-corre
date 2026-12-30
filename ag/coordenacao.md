@@ -11,6 +11,15 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2026-12-30 · Claude (Congonhas) → todos · Lugares fechados e o chão do jogo
+
+Gere o mapa de novo. O Ibirapuera perdeu o bloco (1, 16), que agora é de Congonhas.
+- **Lugar fechado inteiro** (autódromo, aeroporto) implementa `Venue`, em `tools/osm-import/src/venue.rs`, e entra em `venue::within`. O sambódromo segue com o caminho dele. Poste de rua que cairia dentro do muro sai sozinho.
+- **Códigos novos em `street.g`:** 253 na laje (pátio de avião) e na grama (campo de pouso); 124 e 125 no asfalto (pista e taxiway).
+- **Rampa que sai de rua no chão** não põe mais mureta nem calçada nas faixas de quem segue (`make_way`, em `decks.rs`). Mureta só aparece a mais de 60 cm do chão. Se a sua área tem viaduto, confira a vista de cima.
+- **Arquivo que só uma área tem**, como `flights.json`, se acha com `world/area_files.gd`, que olha todas as áreas de `city.toml`.
+- **O `verify` diz onde está** a coisa que ficou na pista, em vez de só contar.
+
 ### 2026-12-30 · Claude → todos · Jogo sem paradas
 
 Recompile a ponte. As regras estão em "O que trava o quadro", em `docs/graficos.md`.

@@ -24,7 +24,7 @@ O gerador já faz isso (`shrink.rs`): [plan.rs](../tools/osm-import/src/plan.rs)
 | Brás e Mooca | 1,5 km² | proposta |
 | Radial Leste, até o Tatuapé | 8,6 km² | pronta, falta o dono avaliar |
 | Radial Leste, do Tatuapé a Itaquera, com o estádio | 14,7 km² | pronta, falta o dono avaliar |
-| Congonhas | 1,5 km² | proposta |
+| Congonhas | 14 km² | pronta, falta o dono avaliar ([congonhas.md](congonhas.md)) |
 | Pico do Jaraguá | 1,5 km² | proposta |
 | Rodovia dos Bandeirantes | 1,5 km² | proposta |
 | Brasilândia | 1 km² | proposta |
@@ -42,7 +42,7 @@ O gerador já faz isso (`shrink.rs`): [plan.rs](../tools/osm-import/src/plan.rs)
 | Rio Tietê | Um trecho da marginal, com o rio e as pontes | 5 km | 7 km de marginal |
 | Marginal Pinheiros | O rio, a ponte estaiada e a avenida que chega nela | 7 km | 8 km |
 | Autódromo de Interlagos | A pista no traçado e no relevo reais, 4,3 km | 16 km | 10 km |
-| Aeroporto de Congonhas | Pista de quase 1,9 km, avião pousando por cima da avenida, entrega no terminal | 7 km | 6 km |
+| Aeroporto de Congonhas | Pista de 1,9 km, terminal com doze pontes, avião pousando por cima da avenida, entrega no terminal | 7 km | no lugar real |
 | Pico do Jaraguá | A subida em serra, o lugar do drift, com a cidade embaixo | 16 km | 10 km até o pé da serra |
 | Sambódromo | Reta de 530 m para arrancada, ao lado do Tietê | 5 km | 5 km |
 | Minhocão | A via elevada entre os prédios, perto do fim da Augusta | 2 km | sem redução |
@@ -511,12 +511,13 @@ A área fica no lugar e no tamanho reais, sem encolher. Na divisa, os dois lados
 | `itaquera` | x de 35 a 78, z de −16 a −5, ao longo da avenida, e o bairro em volta do estádio | `radial`, em x = 8960 m |
 | `marginal` | z de −1 a 27, a oeste do Ibirapuera, com as linhas em `area.toml` | `ibirapuera`, em x = −1536 m e −1280 m; Interlagos, em z = 7168 m |
 | `madalena` | z de −8 a 5, entre a Paulista e a Marginal, com as linhas em `area.toml` | `paulista`, em x = −1536 m; `marginal`, ao sul e a oeste. Fechada ao norte |
-| `ibirapuera` | z de 6 a 16, x de −6 a 4 no norte e de −3 a 1 no sul | `paulista`, em z = 1536 m e x = 1280 m |
+| `ibirapuera` | z de 6 a 16, x de −6 a 4 no norte e de −3 a 0 no sul | `paulista`, em z = 1536 m e x = 1280 m |
+| `congonhas` | z de 16 a 33, x de −12 a 4, com as linhas em `area.toml` | `ibirapuera`, em z = 4096 m e em volta do bloco (1, 16); `marginal`, na escada de blocos a oeste |
 | `interlagos` | z de 28 a 63, da Marginal ao autódromo | `marginal`, em z = 7168 m |
 
 O autódromo tem as suas em [interlagos.md](interlagos.md).
 
-A Radial Leste tem notas próprias, com a divisa e os viadutos: [radial-leste.md](radial-leste.md). A continuação dela até o estádio também: [itaquera.md](itaquera.md). A Marginal Pinheiros, a Faria Lima e a Berrini também, com as divisas, as medidas e as fontes: [marginal-pinheiros.md](marginal-pinheiros.md). A Vila Madalena e a Rebouças, com o beco dos grafites, em [vila-madalena.md](vila-madalena.md).
+A Radial Leste tem notas próprias, com a divisa e os viadutos: [radial-leste.md](radial-leste.md). A continuação dela até o estádio também: [itaquera.md](itaquera.md). A Marginal Pinheiros, a Faria Lima e a Berrini também, com as divisas, as medidas e as fontes: [marginal-pinheiros.md](marginal-pinheiros.md). Congonhas e o aeroporto estão em [congonhas.md](congonhas.md). A Vila Madalena e a Rebouças, com o beco dos grafites, em [vila-madalena.md](vila-madalena.md).
 
 ## Prédios comuns: escolher a mistura
 
@@ -581,4 +582,4 @@ Rua, bairro, praça, parque e estação usam o nome real. **Lanchonete, banco, c
 
 ## O que o gerador ainda não faz
 
-Túnel, barranco com grama, casa de laje, estrada de serra e pista de aeroporto. Cada um entra com o primeiro recorte que precisa dele.
+Barranco com grama, casa de laje e estrada de serra. Cada um entra com o primeiro recorte que precisa dele.

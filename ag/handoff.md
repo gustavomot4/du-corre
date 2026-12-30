@@ -4,6 +4,13 @@
 
 ## Estado atual (2026-12-27)
 
+- **Claude · Congonhas, 30/12.** A área do sul do Ibirapuera até o aeroporto, com as duas pistas, o terminal, os hangares e aviões que pousam e decolam (D-157). Feito na nuvem e publicado na `main`. **Gere o mapa de novo:** o Ibirapuera perdeu o bloco (1, 16) para Congonhas. O iniciador do Windows faz isso sozinho.
+  - **Onde está:** `airport.rs` e `airport/`, `venue.rs`, `areas/congonhas/`, `flights.gd`, `plane_mesh.gd`, `plane.gdshader` e `plane_names.gd`. Notas em [congonhas.md](../docs/congonhas.md).
+  - **Para quem faz outro lugar fechado (estádio, sambódromo):** implemente `Venue`. `Kit` desenha paredes, tubos, treliças e letras em qualquer lugar que diga onde é o chão dele (`Floor`).
+  - **Referências (D-042):** código próprio, fotos só consultadas. Companhias aéreas inventadas.
+  - **Testes:** `fmt`, `clippy`, os do gerador, `gdlint`, e [airport.gd](../game/godot/tests/airport.gd), novo: dirige do Ibirapuera ao terminal, volta, vem da Marginal e confere o rodízio dos aviões. O `verify` passou nas áreas prontas e nas divisas.
+  - **Peso:** 160 MB em disco, 57 mil triângulos por bloco na mediana (78 mil no pior). Os aviões custam 0,04 ms de script por quadro.
+  - **Limites:** quadros por segundo no computador do dono não medidos. Alturas do terminal e da torre estimadas por foto.
 - **Claude · Radial Leste até Itaquera, 30/12.** A avenida continua do Tatuapé ao estádio, com metrô e trem do lado, três túneis, a estação, a passarela, o shopping, o estádio inteiro e o bairro em volta (D-156). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
   - **Onde está:** `areas/itaquera`, `arena.rs`, `landmarks/arena.rs`, `pitches.rs`, `arena_looks.gdshaderinc` e `arena_floor.gdshaderinc`. Notas em [itaquera.md](../docs/itaquera.md).
   - **Mudou para todas as áreas:** `gone` aceita pontos do mapa; `red` em `[rails]`; `pitches = true` faz campinhos e escadões; rua principal com `covered=yes` agora existe; os trens leem todas as áreas de `city.toml` (antes não apareciam com o jogo aberto pela Paulista) e seguem o sentido do mapa.
