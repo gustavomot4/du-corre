@@ -241,7 +241,9 @@ fn is_bed(q: P2) -> bool {
 pub fn taken(p: P2) -> bool {
     let q = on_plan(p);
     let near_wall = |d: P2| !is_bed(add(q, d));
-    inside(q, &[OUTLINE.to_vec()])
+    // Nothing between the mark and the doors: that is the picture people take.
+    let view = (-1.0..24.0).contains(&q[0]) && (-28.0..28.0).contains(&q[1]);
+    view || inside(q, &[OUTLINE.to_vec()])
         && [[0.7, 0.0], [-0.7, 0.0], [0.0, 0.7], [0.0, -0.7]]
             .into_iter()
             .any(near_wall)

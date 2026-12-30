@@ -216,11 +216,11 @@ Cada prédio é refeito a partir de medidas e de fotos só consultadas (D-137). 
 | Jardins | Nove canteiros de concreto frisado em degraus, dois espelhos d'água e a passarela | Contorno do OpenStreetMap e fotos |
 | Árvores e luz | Duas fileiras de treze palmeiras imperiais, postes pretos de três globos, dois mastros de refletores e três de bandeira | Fotos |
 | Estátuas | Anchieta e o apóstolo Paulo | Fotos |
-| Vizinhos | Palacete São Paulo, Bahia, o prédio ocre dos arcos, Gazeau, Santa Henriqueta, Caixa, Rolim com o lanternim, Palácio da Justiça e mais seis | Contorno e altura do OpenStreetMap, desenho das fotos |
+| Vizinhos | Palacete São Paulo, Bahia, o prédio ocre dos arcos, Gazeau, Santa Henriqueta, Caixa, Rolim com o lanternim, Palácio da Justiça e mais oito | Contorno e altura do OpenStreetMap, desenho das fotos |
 
 **Simplificado ou estimado:** os desenhos do Marco Zero mostram as mesmas coisas do original (lampião e picareta, bateia, gibão, araucária, navio, Pão de Açúcar), refeitos por nós. As esculturas de 1979 têm autor, então no lugar delas há formas nossas. As árvores são menos fechadas que as de verdade. A cascata do espelho d'água não corre, e a estação do metrô é só a entrada.
 
-**Peso:** o bloco da praça tem uns 130 mil triângulos, e 5.814 de longe.
+**Peso:** o bloco da praça tem uns 131 mil triângulos, e uns 5.700 de longe.
 
 ## Prédios históricos da Paulista
 

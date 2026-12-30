@@ -122,6 +122,8 @@ pub enum Landmark {
     SaoFrederico = 85,
     HotelCurve = 86,
     Bahia = 87,
+    SquareCream = 88,
+    SquareBrown = 89,
     /// Monuments of the centre, from 96 on: the garden of Praça Ramos de Azevedo, in
     /// `ramos.rs`.
     RamosGarden = 96,

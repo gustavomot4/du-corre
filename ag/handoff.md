@@ -30,7 +30,7 @@
 
 ## Última sessão
 
-- **Claude · Praça da Sé e Marco Zero, 30/12.** A praça inteira, com o piso, os jardins, as palmeiras, as estátuas e quatorze vizinhos (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
+- **Claude · Praça da Sé e Marco Zero, 30/12.** A praça inteira, com o piso, os jardins, as palmeiras, as estátuas e dezesseis vizinhos (D-137). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
   - **O que mudou:** medidas, fontes e o que ficou de fora estão em [mapa.md](../docs/mapa.md#prédios-históricos-do-centro).
   - **Próximo passo:** Pátio do Colégio, depois o quarteirão do Copan.
 - **Claude · Marginal Pinheiros, Faria Lima e Berrini, 30/12.** Primeira versão da área `marginal`, em tamanho real (D-150). Notas em [marginal-pinheiros.md](../docs/marginal-pinheiros.md).

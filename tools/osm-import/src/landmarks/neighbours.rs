@@ -18,7 +18,7 @@ pub(super) struct Neighbour {
     pub(super) ledges: &'static [Ledge],
 }
 
-pub(super) const NEIGHBOURS: [Neighbour; 24] = [
+pub(super) const NEIGHBOURS: [Neighbour; 26] = [
     // Edifício Alexandre Mackenzie, of the Light, 1929.
     Neighbour {
         id: 421_318_705,
@@ -237,6 +237,21 @@ pub(super) const NEIGHBOURS: [Neighbour; 24] = [
         height: None,
         bay: 3.2,
         ledges: &[(4.7, 0.4, 0.4), (-0.7, 0.4, 0.4)],
+    },
+    // The two after the Palacete, towards the Rua Direita.
+    Neighbour {
+        id: 425_456_178,
+        landmark: Landmark::SquareCream,
+        height: None,
+        bay: 2.9,
+        ledges: &[(4.8, 0.4, 0.6), (-0.6, 0.4, 0.35)],
+    },
+    Neighbour {
+        id: 425_456_136,
+        landmark: Landmark::SquareBrown,
+        height: None,
+        bay: 3.0,
+        ledges: &[(4.8, 0.4, 0.6), (-0.6, 0.4, 0.35)],
     },
 ];
 
