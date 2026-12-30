@@ -91,8 +91,9 @@ Elas têm traçado, faixas e mão do OpenStreetMap, com altura e pilares calcula
 | Cebolão até a Marginal Pinheiros, e a volta | 15,2 e 7,6 km |
 | Cebolão até o Tatuapé | 19,9 km |
 | Tatuapé até a Radial | 8,4 km |
+| Bandeirantes até a Tietê | 2,6 km |
 
-Trazer um bloco custou no pior caso 28 ms num quadro, medido na nuvem com outros quatro programas rodando.
+Trazer um bloco custou no pior caso 11 ms num quadro, da Tietê até o Cebolão, medido na nuvem. Com outros quatro programas rodando na mesma máquina, foram 28 ms.
 
 ## Onde o jogo se afasta da realidade
 
