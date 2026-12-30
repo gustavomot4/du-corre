@@ -383,9 +383,13 @@ impl<'a> Kit<'a> {
     }
 
     pub fn prop(&mut self, kind: PropKind, at: P2, y: f64, yaw: f32, scale: f32) {
-        if !self.floor.holds(at) || self.floor.is_driven(at) {
-            return;
+        if self.floor.holds(at) && !self.floor.is_driven(at) {
+            self.set(kind, at, y, yaw, scale);
         }
+    }
+
+    /// The same wherever it is.
+    pub fn set(&mut self, kind: PropKind, at: P2, y: f64, yaw: f32, scale: f32) {
         let id = BlockId::containing(at[0] as f32, at[1] as f32);
         let corner = id.origin();
         let prop = Prop {
@@ -401,6 +405,11 @@ impl<'a> Kit<'a> {
             phase: None,
         };
         self.piles.entry((id.x, id.z)).or_default().props.push(prop);
+    }
+
+    /// A lamp in a ceiling, wherever it hangs.
+    pub fn light(&mut self, at: P2, y: f64) {
+        self.set(PropKind::Downlight, at, y, 0.0, 1.0);
     }
 
     pub fn finish(self) -> Built {

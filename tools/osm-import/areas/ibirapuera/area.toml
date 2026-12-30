@@ -14,7 +14,7 @@ rows = [
     [13, -5, 2],
     [14, -5, 2],
     [15, -4, 2],
-    [16, -3, 1],
+    [16, -3, 0],
 ]
 
 # The ways up to the Obelisco, which are drawn with its mound, the round below the

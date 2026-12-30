@@ -7,7 +7,7 @@ mod barriers;
 mod gates;
 mod ground;
 pub mod kit;
-mod letters;
+pub mod letters;
 mod pits;
 mod race;
 mod relief;
@@ -33,6 +33,7 @@ use crate::mesh::BlockBuilder;
 use crate::osm::{Osm, Way};
 use crate::poly::Shapes;
 use crate::terrain::Terrain;
+use crate::venue::Venue;
 use ground::Ground;
 use kit::{Built, Floor, Kit};
 use survey::Survey;
@@ -66,14 +67,20 @@ impl Autodrome {
         let it = Self::new();
         it.blocks.iter().all(|id| region.has(*id)).then_some(it)
     }
+}
 
-    pub fn has(&self, id: BlockId) -> bool {
+impl Venue for Autodrome {
+    fn has(&self, id: BlockId) -> bool {
         self.blocks.contains(&id)
+    }
+
+    fn holds(&self, p: P2) -> bool {
+        self.ground.holds(p)
     }
 
     /// Takes away what the map of the city says of the place: here it is drawn
     /// from better measures. Streets that go in end at the wall.
-    pub fn clear(&self, osm: &mut Osm) {
+    fn clear(&self, osm: &mut Osm) {
         let gone: HashSet<i64> = osm
             .nodes
             .iter()
@@ -105,22 +112,27 @@ impl Autodrome {
     }
 
     /// The ground of the city stops at the wall.
-    pub fn cut(&self, part: &Partition) -> Partition {
+    fn cut(&self, part: &Partition) -> Partition {
         part.without(&self.ground.shape())
     }
 
-    pub fn race(&self, terrain: &Terrain) -> (String, Vec<u8>) {
+    /// The race.
+    fn files(&self, terrain: &Terrain) -> Vec<(String, Vec<u8>)> {
         let text = race::json(&self.survey, terrain);
-        (race::FILE.to_owned(), text.into_bytes())
+        vec![(race::FILE.to_owned(), text.into_bytes())]
+    }
+
+    fn credits(&self) -> &[&str] {
+        &CREDITS[2..]
     }
 
     /// Bends the ground of the map to the heights of the track.
-    pub fn shape(&self, terrain: &mut Terrain) {
+    fn shape(&self, terrain: &mut Terrain) {
         relief::shape(&self.survey, terrain);
     }
 
     /// Everything that stands on the ground, once `terrain` has its shape.
-    pub fn build(&self, terrain: &Terrain) -> Built {
+    fn build(&self, terrain: &Terrain) -> Built {
         let mut kit = Kit::new(terrain, &self.ground);
         barriers::build(&mut kit, &self.survey);
         gates::build(&mut kit, &self.survey);
@@ -131,13 +143,13 @@ impl Autodrome {
         kit.finish()
     }
 
-    pub fn emit(&self, id: BlockId, terrain: &Terrain, block: &mut BlockBuilder) {
+    fn emit(&self, id: BlockId, terrain: &Terrain, block: &mut BlockBuilder) {
         let bounds = Region::one(id).rect();
         self.ground.emit(&self.survey, terrain, &bounds, block);
     }
 
     /// The ground from afar, with what the city has around it.
-    pub fn emit_far(
+    fn emit_far(
         &self,
         id: BlockId,
         around: &Partition,
@@ -157,7 +169,7 @@ impl Autodrome {
     }
 
     /// Its name and the track, on the big map.
-    pub fn mark(&self, region: Region, map: &mut PlaceMap) {
+    fn mark(&self, region: Region, map: &mut PlaceMap) {
         let track = &self.survey.track;
         let rings = track.band(0.0, track.length, 12.0, |p| [-p.half, p.half]);
         let road: Shapes = rings.iter().map(|r| crate::poly::piece(r)).collect();
@@ -176,15 +188,15 @@ impl Autodrome {
     }
 
     /// On the pole.
-    pub fn spawn(&self) -> Spawn {
+    fn spawn(&self) -> Option<Spawn> {
         let track = &self.survey.track;
         let (s, lat) = ground::grid(&self.survey)[0];
         let [x, z] = track.point(s, lat);
-        Spawn {
+        Some(Spawn {
             name: NAME.to_owned(),
             position: [x as f32, relief::on_track(track, s, lat) as f32, z as f32],
             yaw: yaw_of(track.at(s).ahead),
-        }
+        })
     }
 }
 
@@ -230,7 +242,7 @@ pub fn alone(dem: &std::path::Path) -> Result<World> {
             kerbs: Kerbs::Centre,
             blocks: ids.iter().map(|b| [b.x, b.z]).collect(),
             beyond: Vec::new(),
-            spawns: vec![autodrome.spawn()],
+            spawns: autodrome.spawn().into_iter().collect(),
         },
         streets: dc_world::StreetGraph::default(),
         walks: dc_world::WalkMap::default(),
@@ -241,7 +253,7 @@ pub fn alone(dem: &std::path::Path) -> Result<World> {
         far,
         beyond: Vec::new(),
         notes: Notes::default(),
-        others: vec![autodrome.race(&terrain)],
+        others: autodrome.files(&terrain),
     })
 }
 

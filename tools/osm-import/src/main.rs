@@ -1,6 +1,7 @@
 //! `osm-import`: OpenStreetMap and an elevation model in, map blocks out.
 
 mod adverts;
+mod airport;
 mod area;
 mod arena;
 mod atlas;
@@ -81,6 +82,7 @@ mod typology;
 mod typology_dress;
 #[cfg(test)]
 mod typology_tests;
+mod venue;
 mod verify;
 mod walks;
 mod wires;

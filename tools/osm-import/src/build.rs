@@ -13,7 +13,6 @@ use rayon::prelude::*;
 use crate::adverts;
 use crate::area::{Area as CityArea, Railways};
 use crate::atlas;
-use crate::autodrome::{self, Autodrome};
 use crate::avenue::{self, Median};
 use crate::barriers::Barriers;
 use crate::beds::Beds;
@@ -54,6 +53,7 @@ use crate::tracks::{self, Tracks};
 use crate::trades::{Markets, Stock};
 use crate::trains;
 use crate::typology::Quarters;
+use crate::venue;
 use crate::woods::Woods;
 use crate::yards::{self, Yards};
 use crate::{
@@ -291,7 +291,7 @@ fn assemble(
     let origin = || recovery.ground.at([0.0, 0.0]).round();
     let base = ask.altitude.unwrap_or_else(origin);
     clock.lap("find the ground");
-    let venue = Autodrome::within(region);
+    let venue = venue::within(region, &osm);
     if let Some(venue) = &venue {
         venue.clear(&mut osm);
     }
@@ -423,7 +423,10 @@ fn assemble(
     outer.retain(|(id, _)| !region.is_open(*id));
     let mut parts: Vec<_> = inner.into_iter().map(|(_, part)| part).collect();
     // First of all, since who goes first is painted on the asphalt.
-    let (streets, rights) = graph::streets(&net, region, &terrain, &decks);
+    let (mut streets, rights) = graph::streets(&net, region, &terrain, &decks);
+    if let Some(venue) = &venue {
+        venue.guide(&mut streets);
+    }
     let mut plan = markings::Plan::new(&net, osm, &rights);
     let median = Median::build(&net, osm, &mut plan);
     let kiosks = kiosks::place(&kiosks::Scene {
@@ -515,9 +518,13 @@ fn assemble(
         list.retain(|prop| {
             let at = [x + prop.position[0], z + prop.position[2]].map(f64::from);
             let green = matches!(prop.kind, PropKind::Tree | PropKind::Grove | PropKind::Bush);
+            // The wall of the airport can take the sidewalk of a street.
+            let past_the_wall =
+                prop.kind == PropKind::StreetLight && venue.as_ref().is_some_and(|v| v.holds(at));
             !(canals.holds(at) && !decks.covers(at, 0.6)
                 || green && rails.on_bed(at, 1.6)
                 || green && roofed.iter().any(|r| crate::geo::inside(at, r))
+                || past_the_wall
                 || power.stands_on(at)
                 || masts.stands_on(at)
                 || stayed::stands_on(at)
@@ -709,7 +716,7 @@ fn assemble(
     clock.lap("blocks");
 
     let mut spawns = graph::spawns(ask.spawns, &net, &terrain)?;
-    spawns.extend(venue.iter().map(Autodrome::spawn));
+    spawns.extend(venue.iter().filter_map(|v| v.spawn()));
     clock.lap("street graph");
 
     let mut areas: BTreeMap<&'static str, f64> = BTreeMap::new();
@@ -720,10 +727,10 @@ fn assemble(
         "© colaboradores do OpenStreetMap (ODbL)".to_owned(),
         "Relevo: Copernicus DEM GLO-30. © DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, fornecido no âmbito do Copernicus pela União Europeia e pela ESA; todos os direitos reservados".to_owned(),
     ];
-    if venue.is_some() {
-        credits.extend(autodrome::CREDITS[2..].iter().map(|c| (*c).to_owned()));
+    if let Some(venue) = &venue {
+        credits.extend(venue.credits().iter().map(|c| (*c).to_owned()));
     }
-    let mut others: Vec<_> = venue.iter().map(|v| v.race(&terrain)).collect();
+    let mut others: Vec<_> = venue.iter().flat_map(|v| v.files(&terrain)).collect();
     let runs = trains::runs(&tracks, osm, region, &terrain, &decks);
     if !runs.is_empty() {
         others.push(trains::file(&runs));
