@@ -13,6 +13,11 @@ const int BENTO_GOLD = 105;
 const int BENTO_LEADED = 106;
 const int BENTO_FLOOR = 107;
 const int BENTO_PANES = 108;
+// The dial and the iron of the clock of the Edifício João Brícola, in
+// `landmarks/bricola.rs`, and the number of that house.
+const int BRICOLA_ENAMEL = 109;
+const int BRICOLA_IRON = 110;
+const int BRICOLA_FOOT = 66;
 
 vec3 bento_skin(int finish, vec2 m, float stain, float pixel, out float shine, out float sunk, out vec3 lit) {
 	shine = 0.86;
@@ -73,6 +78,16 @@ vec3 bento_skin(int finish, vec2 m, float stain, float pixel, out float shine, o
 		vec3 gold = vec3(0.560, 0.385, 0.120) * (0.75 + 0.45 * noise(m * 6.0));
 		lit = gold * FLOOD * 0.6;
 		return gold;
+	}
+	if (finish == BRICOLA_IRON) {
+		shine = 0.5;
+		return vec3(0.022, 0.022, 0.024);
+	}
+	if (finish == BRICOLA_ENAMEL) {
+		shine = 0.35;
+		vec3 white = vec3(0.780, 0.790, 0.780) * mix(soot, 1.0, 0.6);
+		lit = white * vec3(1.0, 0.95, 0.84) * 0.8;
+		return white;
 	}
 	if (finish == BENTO_LEADED || finish == BENTO_PANES) {
 		vec2 cell = vec2(0.24, 0.30);

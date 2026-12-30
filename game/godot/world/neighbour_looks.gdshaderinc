@@ -193,7 +193,8 @@ Wall neighbour_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outs
 			// Glass from pier to pier under a canopy, and a band of windows over it.
 			bool shops = m.y < 4.6;
 			half_wide = bay * 0.47;
-			low = vec2(middle - half_wide, shops ? 0.0 : 5.6);
+			// Where the street falls the glass goes down with it.
+			low = vec2(middle - half_wide, shops ? -20.0 : 5.6);
 			high = vec2(middle + half_wide, shops ? 4.0 : 7.4);
 			stone *= shops ? 0.72 : 1.0;
 			float canopy = within(abs(m.y - 4.4), 0.24, pixel);
@@ -237,7 +238,8 @@ Wall neighbour_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outs
 	Wall glass = pane_of(ray, outside, q - vec2(low.x, 0.0), vec2(high.x - low.x, shop ? n.foot : n.storey), room, m.y, n.built == PANES ? n.cloth : vec3(0.2), n.built == PANES ? 0.45 : 0.0, lit, shop ? warm : mix(cool, warm, step(0.5, hash(room + 5.0))), !shop, blur);
 	float bar;
 	if (n.built == STREAMLINED) {
-		bar = max(lines(q.x - low.x, 0.62, 0.022, pixel), within(abs(q.y - mix(low.y, high.y, 0.5)), 0.02, pixel));
+		bar = max(lines(q.x - low.x, 0.62, 0.022, pixel), within(abs(q.y - mix(max(low.y, 0.0), high.y, 0.5)), 0.02, pixel));
+		bar = max(bar, shop ? within(abs(q.y), 0.04, pixel) : 0.0);
 	} else if (n.built == LATTICE_WALL) {
 		bar = max(within(abs(q.x - middle), 0.03, pixel), within(abs(q.y - 1.15), 0.035, pixel));
 	} else if (shop) {

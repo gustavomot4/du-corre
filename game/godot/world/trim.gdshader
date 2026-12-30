@@ -478,7 +478,7 @@ void fragment() {
 		float seam = lines(m.x, detail == 0 ? 0.5 : 1.4, 0.02, pixel);
 		tone = skin * (0.82 + 0.25 * stain) * (1.0 - 0.3 * seam);
 		shine = 0.45;
-	} else if (part == ASHLAR && (seed == THEATRE || seed >= FIRST_MONUMENT)) {
+	} else if (part == ASHLAR && (seed == THEATRE || seed == BRICOLA_FOOT || seed >= FIRST_MONUMENT)) {
 		float sunk;
 		vec3 lit = vec3(0.0);
 		if (detail >= FIRST_TOWER) {

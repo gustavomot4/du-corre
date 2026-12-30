@@ -10,6 +10,7 @@ mod altino;
 mod bandeiras;
 mod belem;
 mod bento;
+mod bricola;
 mod cathedral;
 mod centre;
 mod civic;
@@ -1655,6 +1656,7 @@ pub fn dress(
         Landmark::RedOffices => m.red_offices(body),
         Landmark::Market => m.market(body),
         Landmark::MarketOffice => m.market_office(body),
+        Landmark::BricolaFoot => m.bricola_clock(body),
         Landmark::Monastery => m.monastery(body, terrain),
         Landmark::Abbey => m.abbey(body, terrain),
         Landmark::CloisterHouse => m.cloister_house(body, terrain),
@@ -1705,9 +1707,21 @@ pub fn dress(
     let ledges = neighbours::of(landmark).map_or(&[][..], |n| n.ledges);
     for side in sides {
         let d = unit(sub(side.q, side.p));
+        // To where it meets the one round the corner: no farther than on a square one.
+        let bend = |at: P2| {
+            let next = |s: &&Side| {
+                (s.p != side.p || s.q != side.q) && (dist(s.p, at) < 0.05 || dist(s.q, at) < 0.05)
+            };
+            sides.iter().find(next).map_or(1.0, |s| {
+                let n = unit(add(side.outward, s.outward));
+                let c = dot(n, side.outward).max(0.1);
+                ((1.0 - c * c).max(0.0).sqrt() / c).min(1.0)
+            })
+        };
+        let bends = [bend(side.p), bend(side.q)];
         let shelf = |out: f64, y: [f64; 2]| Shelf {
-            a: sub(side.p, mul(d, out)),
-            b: add(side.q, mul(d, out)),
+            a: sub(side.p, mul(d, out * bends[0])),
+            b: add(side.q, mul(d, out * bends[1])),
             outward: side.outward,
             out: [0.0, out],
             y,
