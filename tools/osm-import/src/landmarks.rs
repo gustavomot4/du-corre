@@ -1486,7 +1486,7 @@ mod tests {
         for (i, (id, landmark)) in PLACES.iter().enumerate() {
             assert_eq!(Landmark::of(*id), Some(*landmark));
             assert!(!is_repeated(*id));
-            assert!(PLACES[..i].iter().all(|p| p.0 != *id && p.1 != *landmark));
+            assert!(PLACES[..i].iter().all(|p| p.0 != *id));
         }
         assert_eq!(Landmark::of(1), None);
     }

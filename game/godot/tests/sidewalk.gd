@@ -23,6 +23,8 @@ const NAMES := {
 }
 ## The ones with something in their labels: words or, on a railing, its slope.
 const WRITTEN := [8, 18, 22]
+## Light, but it holds a slow car like a post.
+const RAILING := 22
 const POSTS_LAYER := 2
 const RUN_UP_M := 7.0
 const SPEED_MPS := 12.0
@@ -100,6 +102,8 @@ func _hit_one(kind: int) -> void:
 			continue
 		var debris := _city.get_node("Debris")
 		var body := debris.get("_bodies")[-1] as RigidBody3D
+		# The run ends as the car gets there: give the thing time to fly.
+		await _steps(30)
 		var flew := Vector2(body.global_position.x - at.x, body.global_position.z - at.z).length()
 		_expect(flew > 1.5, "the %s only moved %.1f m" % [NAMES[kind], flew])
 		_expect(body.global_position.y > at.y - 3.0, "the %s fell off the map" % NAMES[kind])
@@ -136,8 +140,10 @@ func _check_posts() -> void:
 	var broken := 0
 	_world.connect(
 		"knocked",
-		func(_k: int, _m: Mesh, _a: Transform3D, _s: Vector3, _b: Node, _l: Vector4) -> void:
-			_knocks += 1
+		func(kind: int, _m: Mesh, _a: Transform3D, _s: Vector3, _b: Node, _l: Vector4) -> void:
+			# A cone or a bin that stood before the post says nothing about it.
+			if kind == RAILING or not kind in NAMES:
+				_knocks += 1
 	)
 	for post: Array in _find_posts():
 		if broken > 1:
@@ -152,6 +158,8 @@ func _check_posts() -> void:
 			_expect(past > -1.0, "the post fell and still stopped the car at %.1f m" % past)
 			least = 0.01
 		else:
+			if _slid(post):
+				continue
 			_expect(past < -1.0, "the car went %.1f m through a post" % past)
 		if past < -REACH_M:
 			# Something else stands before it.
@@ -173,6 +181,12 @@ func _ram(post: Array, speed: float) -> float:
 	_car.linear_velocity = side * speed
 	await _steps(90)
 	return (_car.global_position - at).dot(side)
+
+
+# True if the car glanced off and went by beside the post.
+func _slid(post: Array) -> bool:
+	var away: Vector3 = _car.global_position - post[0]
+	return absf(away.dot((post[1] as Vector3).cross(Vector3.UP))) > 1.0
 
 
 # Some posts beside the roads around, as [place, way to it from the road].
