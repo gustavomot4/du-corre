@@ -71,6 +71,13 @@ pub enum Stone {
     /// Hospedaria dos Imigrantes.
     HostelCream = 45,
     HostelWhite = 46,
+    /// Cotonifício Crespi, and the stadium behind it.
+    MillBrick = 47,
+    MillPale = 48,
+    Maroon = 49,
+    /// São José do Belém.
+    BelemCream = 50,
+    BelemRed = 51,
 }
 
 /// `detail` of `Trim::Joinery`: what closes an opening. UV is metres from the middle

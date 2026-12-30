@@ -30,6 +30,7 @@ const int PALACE_ROSE = 32;
 const int PALACE_STONE = 33;
 const int PALACE_BRICK = 35;
 const int PALACE_IRON = 37;
+const int MILL_BRICK = 47;
 
 const int LEAF_LOUVRES = 0;
 const int LEAF_CASEMENT = 1;
@@ -61,9 +62,9 @@ struct Joinery {
 
 vec3 masonry_tone(int look) {
 	const vec3 TONES[22] = {vec3(0.400, 0.340, 0.255), vec3(0.480, 0.425, 0.335), vec3(0.235, 0.215, 0.185), vec3(0.560, 0.545, 0.510), vec3(0.430, 0.375, 0.280), vec3(0.450, 0.395, 0.300), vec3(0.520, 0.475, 0.390), vec3(0.690, 0.505, 0.215), vec3(0.640, 0.470, 0.230), vec3(0.105, 0.108, 0.112), vec3(0.740, 0.570, 0.275), vec3(0.590, 0.425, 0.210), vec3(0.620, 0.610, 0.580), vec3(0.370, 0.262, 0.190), vec3(0.420, 0.305, 0.225), vec3(0.330, 0.215, 0.060), vec3(0.580, 0.575, 0.555), vec3(0.130, 0.072, 0.046), vec3(0.262, 0.248, 0.215), vec3(0.330, 0.312, 0.270), vec3(0.150, 0.185, 0.225), vec3(0.290, 0.270, 0.240)};
-	const vec3 RADIAL[15] = {vec3(0.430, 0.170, 0.135), vec3(0.455, 0.395, 0.315), vec3(0.490, 0.430, 0.345), vec3(0.330, 0.165, 0.100), vec3(0.300, 0.265, 0.215), vec3(0.215, 0.030, 0.022), vec3(0.262, 0.246, 0.200), vec3(0.350, 0.330, 0.272), vec3(0.290, 0.180, 0.150), vec3(0.400, 0.325, 0.215), vec3(0.215, 0.210, 0.200), vec3(0.430, 0.300, 0.190), vec3(0.200, 0.135, 0.095), vec3(0.500, 0.445, 0.325), vec3(0.530, 0.505, 0.435)};
+	const vec3 RADIAL[20] = {vec3(0.430, 0.170, 0.135), vec3(0.455, 0.395, 0.315), vec3(0.490, 0.430, 0.345), vec3(0.330, 0.165, 0.100), vec3(0.300, 0.265, 0.215), vec3(0.215, 0.030, 0.022), vec3(0.262, 0.246, 0.200), vec3(0.350, 0.330, 0.272), vec3(0.290, 0.180, 0.150), vec3(0.400, 0.325, 0.215), vec3(0.215, 0.210, 0.200), vec3(0.430, 0.300, 0.190), vec3(0.200, 0.135, 0.095), vec3(0.500, 0.445, 0.325), vec3(0.530, 0.505, 0.435), vec3(0.365, 0.165, 0.085), vec3(0.345, 0.250, 0.165), vec3(0.130, 0.018, 0.026), vec3(0.530, 0.455, 0.315), vec3(0.360, 0.150, 0.105)};
 	if (look >= RADIAL_STONES) {
-		return RADIAL[clamp(look - RADIAL_STONES, 0, 14)];
+		return RADIAL[clamp(look - RADIAL_STONES, 0, 19)];
 	}
 	return TONES[clamp(look, 0, 21)];
 }
@@ -83,7 +84,7 @@ int carved_stone(int house) {
 }
 
 Coat masonry_coat(int look) {
-	if (look == PALACE_ROSE || look == PALACE_BRICK) {
+	if (look == PALACE_ROSE || look == PALACE_BRICK || look == MILL_BRICK) {
 		return coat_of(GRAIN_BRICK, masonry_tone(look));
 	}
 	if (look == LEAD || look == STEEL_SLAT || look == PALACE_IRON) {

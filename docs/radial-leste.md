@@ -45,7 +45,12 @@ O terreno é moldado para rua e trilho juntos, então a rua que passa por baixo 
 Os números de `Landmark` desta frente vão de 160 em diante, e os de `Stone`, de 32 em diante.
 
 - **Palácio das Indústrias** ([industrias.rs](../tools/osm-import/src/landmarks/industrias.rs)): torre com o dragão e o mastro, torre oeste com o beiral, cinco arcos na entrada, salão com friso e relógio, casa leste com os bois e a galeria, alas baixas de tijolo com ameias, claustro e o borboletário. Contorno e lugar do OpenStreetMap; alturas estimadas por fotos (a torre com 38 m, o salão com 22 m).
-- **Em volta:** a praça de pedra, os gramados, as árvores e o caminho de tijolo vêm de [own.py](../tools/osm-import/areas/radial/own.py), porque o mapa aberto não os tem. Ele escreve `own.osm`, que o gerador lê junto com o `map.osm.gz` de qualquer área.
+- **Bom Jesus do Brás** ([matriz.rs](../tools/osm-import/src/landmarks/matriz.rs)): as duas torres com relógio (43 m até a cruz), o pórtico de colunas pareadas, os nichos e o Cristo no alto. O contorno do mapa junta a casa de telhado vermelho da esquerda, feita no mesmo arquivo, e o ponto de táxi do largo.
+- **Hospedaria dos Imigrantes** ([imigrantes.rs](../tools/osm-import/src/landmarks/imigrantes.rs)): o U com a arcada, o corpo do meio com a janela em leque, a fonte, as estátuas, as palmeiras e a grade da Rua Visconde de Parnaíba.
+- **Cotonifício Crespi e estádio da Rua Javari** ([crespi.rs](../tools/osm-import/src/landmarks/crespi.rs)): o bloco de tijolo da esquina da Taquari e a arquibancada coberta com o campo. O mercado que funciona no cotonifício não aparece com o nome, e o escudo do clube também não.
+- **São José do Belém** ([belem.rs](../tools/osm-import/src/landmarks/belem.rs)): as torres com agulha, os arcos listrados, as naves baixas e o São José na pedra, no meio do largo.
+- **Vizinhos conhecidos:** `[[building]]` no `area.toml` diz o tipo e a cor (`variant`, de 0 a 31) de um prédio comum pelo número dele no mapa. Serve para acertar o que fica ao lado de um monumento.
+- **Em volta do palácio:** a praça de pedra, os gramados, as árvores e o caminho de tijolo vêm de [own.py](../tools/osm-import/areas/radial/own.py), porque o mapa aberto não os tem. Ele escreve `own.osm`, que o gerador lê junto com o `map.osm.gz` de qualquer área.
 - **Estimado:** as esculturas são volumes simplificados, e o friso tem figuras nossas.
 
 ## Onde o jogo se afasta da realidade

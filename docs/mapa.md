@@ -461,6 +461,15 @@ x = [-3200.0, -2400.0]   # metros da cidade real, os mesmos das `rows` vezes 256
 z = [5200.0, 7000.0]
 ```
 
+Um prédio comum que alguém conferiu sai do sorteio, em qualquer área:
+
+```toml
+[[building]]
+id = 437066596     # o número no OpenStreetMap
+type = "band"      # um dos 24 tipos
+variant = 8        # de 0 a 31: a cor e os detalhes
+```
+
 | Mistura | Onde serve | O que mais aparece |
 |---|---|---|
 | `bairro` | qualquer bairro que não escolheu | um pouco de tudo |

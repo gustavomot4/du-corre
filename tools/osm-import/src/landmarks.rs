@@ -6,12 +6,14 @@
 //! avenue, y up from its sidewalk, z away from the avenue.
 
 mod bandeiras;
+mod belem;
 mod cathedral;
 mod centre;
 mod civic;
 mod college;
 mod copan;
 mod culture;
+mod crespi;
 mod figures;
 mod glass;
 mod houses;
@@ -180,6 +182,9 @@ pub enum Landmark {
     Industrias = 160,
     Matriz = 161,
     Imigrantes = 162,
+    Crespi = 163,
+    Javari = 164,
+    Belem = 165,
 }
 
 const PLACES: &[(i64, Landmark)] = &[
@@ -245,6 +250,9 @@ const PLACES: &[(i64, Landmark)] = &[
     (409_182_250, Landmark::GlassTower),
     (345_613_921, Landmark::Matriz),
     (466_032_785, Landmark::Imigrantes),
+    (466_031_700, Landmark::Crespi),
+    (466_031_561, Landmark::Javari),
+    (50_226_583, Landmark::Belem),
 ];
 
 /// Outlines drawn twice, and pieces of what is modelled here.
@@ -257,6 +265,13 @@ const REPEATED: &[i64] = &[
     457_506_930,
     457_506_931,
     457_506_932,
+    // The whole block of the Cotonifício Crespi, and the aisles of São José do Belém.
+    198_295_047,
+    // The gates of the stadium of the Rua Javari.
+    466_031_562,
+    464_394_072,
+    464_394_073,
+    464_394_074,
     // The middle of the Palácio das Indústrias.
     424_630_727,
     // The courts of the Edifício Alexandre Mackenzie.
@@ -361,6 +376,9 @@ impl Landmark {
             Self::Industrias => Some(17.6),
             Self::Matriz => Some(17.0),
             Self::Imigrantes => Some(10.6),
+            Self::Crespi => Some(18.4),
+            Self::Javari => Some(8.2),
+            Self::Belem => Some(16.0),
             Self::Bandeiras => Some(8.2),
             Self::Obelisco => Some(76.7),
             Self::Marquise => Some(5.3),
@@ -462,6 +480,9 @@ impl Landmark {
                 | Self::Industrias
                 | Self::Matriz
                 | Self::Imigrantes
+                | Self::Crespi
+                | Self::Javari
+                | Self::Belem
                 | Self::ZeroMark
                 | Self::SeSquare
                 | Self::College
@@ -511,6 +532,9 @@ impl Landmark {
             Self::Industrias => Some([0.12, 0.99]),
             Self::Matriz => Some([0.545, 0.838]),
             Self::Imigrantes => Some([-0.519, -0.855]),
+            Self::Crespi => Some([-0.119, 0.993]),
+            Self::Javari => Some([-0.096, 0.995]),
+            Self::Belem => Some([-0.388, -0.922]),
             _ => None,
         }
     }
@@ -1511,6 +1535,9 @@ pub fn dress(
         Landmark::Industrias => m.industrias(terrain),
         Landmark::Matriz => m.matriz(terrain),
         Landmark::Imigrantes => m.imigrantes(terrain),
+        Landmark::Crespi => m.crespi(),
+        Landmark::Javari => m.javari(terrain),
+        Landmark::Belem => m.belem(terrain),
         Landmark::PalaceteSaoPaulo => m.palacete_tower(body),
         Landmark::RolimTower => m.rolim_lantern(body),
         Landmark::Justice => m.palace_of_justice(body),
