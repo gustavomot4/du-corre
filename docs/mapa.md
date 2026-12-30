@@ -22,8 +22,8 @@ O gerador já faz isso (`shrink.rs`): [plan.rs](../tools/osm-import/src/plan.rs)
 | Marginal Pinheiros e ponte estaiada | 2 km² | proposta |
 | Interlagos | 2 km² | proposta |
 | Brás e Mooca | 1,5 km² | proposta |
-| Radial Leste | 1,5 km² | proposta |
-| Itaquera | 1,5 km² | proposta |
+| Radial Leste, até o Tatuapé | 8,6 km² | pronta, falta o dono avaliar |
+| Radial Leste, do Tatuapé a Itaquera, com o estádio | 14,7 km² | pronta, falta o dono avaliar |
 | Congonhas | 1,5 km² | proposta |
 | Pico do Jaraguá | 1,5 km² | proposta |
 | Rodovia dos Bandeirantes | 1,5 km² | proposta |
@@ -469,7 +469,7 @@ A cidade é feita de áreas (D-142). Cada uma é gerada e guardada sozinha, e o 
 
 | Arquivo | O que tem | Quem mexe |
 |---|---|---|
-| `tools/osm-import/areas/<área>/area.toml` | nome, blocos, pontos de partida, `gone` (caminhos do OpenStreetMap a ignorar), `shut` (pedaços da divisa onde ninguém passa), `[[raised]]` e `[[sunk]]` (rampa de viaduto e de túnel), `tunnels` (túneis para dirigir), `paved` (caminhos fechados que são o piso de uma praça), `[rails]` (metrô e trem, com os prédios que são só telhado), `works` (constrói rio, trilhos, linha de alta tensão e placas verdes), `boards` (só as placas verdes), `[[canal]]` (rio entre muros de concreto, pelo nome e pela profundidade), `railed` (parques com grade), `[[lawn]]` (gramado com árvores contadas; com `whole = true`, os lotes vazios dentro dele também viram gramado), `[[palms]]` (fila de palmeiras) e `ready` | a sessão da área |
+| `tools/osm-import/areas/<área>/area.toml` | nome, blocos, pontos de partida, `gone` (caminhos e pontos do OpenStreetMap a ignorar, como um semáforo repetido), `shut` (pedaços da divisa onde ninguém passa), `[[raised]]` e `[[sunk]]` (rampa de viaduto e de túnel), `tunnels` (túneis para dirigir), `paved` (caminhos fechados que são o piso de uma praça), `[rails]` (metrô e trem, com os prédios que são só telhado, em `halls`, e os de telha vermelha, em `red`), `works` (constrói rio, trilhos, linha de alta tensão e placas verdes), `boards` (só as placas verdes), `pitches` (campinhos e escadões), `[[canal]]` (rio entre muros de concreto, pelo nome e pela profundidade), `railed` (parques com grade), `[[lawn]]` (gramado com árvores contadas; com `whole = true`, os lotes vazios dentro dele também viram gramado), `[[palms]]` (fila de palmeiras) e `ready` | a sessão da área |
 | `tools/osm-import/areas/<área>/map.osm.gz` | o pedaço do OpenStreetMap, com 700 m em volta | a sessão da área |
 | `tools/osm-import/areas/<área>/own.osm` | se existir, gramados, praças e árvores que o mapa aberto não tem; a Radial o escreve com `own.py` | a sessão da área |
 | `tools/osm-import/src/landmarks/<área>.rs` | monumentos e prédios famosos dela. O `landmarks.rs` só ganha a chamada | a sessão da área |
@@ -507,7 +507,8 @@ A área fica no lugar e no tamanho reais, sem encolher. Na divisa, os dois lados
 | Área | Blocos | Vizinha e divisa |
 |---|---|---|
 | `paulista` | x de −6 a 9, z de −11 a 5, com os vazios de [plan.rs](../tools/osm-import/src/plan.rs), e mais o bloco (5, 6), dos viadutos do Paraíso | |
-| `radial` | x de 9 a 34, z de −10 a −2, ao longo da avenida e do trem | `paulista`, em x = 2560 m, e em volta do bloco (9, −3). Fechada ao norte de z = −1302 m |
+| `radial` | x de 9 a 34, z de −11 a −2, ao longo da avenida e do trem | `paulista`, em x = 2560 m, e em volta do bloco (9, −3). Fechada ao norte de z = −1302 m |
+| `itaquera` | x de 35 a 78, z de −16 a −5, ao longo da avenida, e o bairro em volta do estádio | `radial`, em x = 8960 m |
 | `marginal` | z de −1 a 27, a oeste do Ibirapuera, com as linhas em `area.toml` | `ibirapuera`, em x = −1536 m e −1280 m; Interlagos, em z = 7168 m |
 | `madalena` | z de −8 a 5, entre a Paulista e a Marginal, com as linhas em `area.toml` | `paulista`, em x = −1536 m; `marginal`, ao sul e a oeste. Fechada ao norte |
 | `ibirapuera` | z de 6 a 16, x de −6 a 4 no norte e de −3 a 1 no sul | `paulista`, em z = 1536 m e x = 1280 m |
@@ -515,7 +516,7 @@ A área fica no lugar e no tamanho reais, sem encolher. Na divisa, os dois lados
 
 O autódromo tem as suas em [interlagos.md](interlagos.md).
 
-A Radial Leste tem notas próprias, com a divisa e os viadutos: [radial-leste.md](radial-leste.md). A Marginal Pinheiros, a Faria Lima e a Berrini também, com as divisas, as medidas e as fontes: [marginal-pinheiros.md](marginal-pinheiros.md). A Vila Madalena e a Rebouças, com o beco dos grafites, em [vila-madalena.md](vila-madalena.md).
+A Radial Leste tem notas próprias, com a divisa e os viadutos: [radial-leste.md](radial-leste.md). A continuação dela até o estádio também: [itaquera.md](itaquera.md). A Marginal Pinheiros, a Faria Lima e a Berrini também, com as divisas, as medidas e as fontes: [marginal-pinheiros.md](marginal-pinheiros.md). A Vila Madalena e a Rebouças, com o beco dos grafites, em [vila-madalena.md](vila-madalena.md).
 
 ## Prédios comuns: escolher a mistura
 

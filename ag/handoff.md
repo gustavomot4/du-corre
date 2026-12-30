@@ -4,9 +4,16 @@
 
 ## Estado atual (2026-12-27)
 
+- **Claude · Radial Leste até Itaquera, 30/12.** A avenida continua do Tatuapé ao estádio, com metrô e trem do lado, três túneis, a estação, a passarela, o shopping, o estádio inteiro e o bairro em volta (D-156). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
+  - **Onde está:** `areas/itaquera`, `arena.rs`, `landmarks/arena.rs`, `pitches.rs`, `arena_looks.gdshaderinc` e `arena_floor.gdshaderinc`. Notas em [itaquera.md](../docs/itaquera.md).
+  - **Mudou para todas as áreas:** `gone` aceita pontos do mapa; `red` em `[rails]`; `pitches = true` faz campinhos e escadões; rua principal com `covered=yes` agora existe; os trens leem todas as áreas de `city.toml` (antes não apareciam com o jogo aberto pela Paulista) e seguem o sentido do mapa.
+  - **Para quem faz marco novo:** `Landmark` 200 a 209, `detail` de `Trim::Ashlar` 120 a 138 e piso 22 são desta área.
+  - **Teste novo:** `tests/avenue.gd` dirige do Centro ao estádio e volta.
+  - **Referências (D-042):** código próprio, fotos só consultadas. Nada copiado. Sem escudo nem patrocinador.
+  - **Limites:** quadros por segundo no computador do dono não medidos. Estádio sem torcida nem interior.
 - **Claude · Vila Madalena, Pinheiros e Rebouças, 30/12.** Área nova `madalena`, em tamanho real, que liga a Paulista à Marginal (D-155). Notas em [vila-madalena.md](../docs/vila-madalena.md). Feita na nuvem e publicada na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
   - **Onde está:** `tools/osm-import/areas/madalena/`, `madalena.rs` (ruas pintadas, noite, jardim da faculdade), `street_art.rs`, `street_art.gdshaderinc` e, em `landmarks/`, `calvario.rs`, `medicina.rs` e `sumare.rs`.
-  - **Mudou para todas as áreas:** parede pintada (`Trim::StreetArt`, 96) em `buildings.rs` e `yards.rs`, só nas ruas listadas; `Osm::lay`, para pôr uma área que o mapa não tem; as lojas dos Jardins param na Rebouças (`trades.rs`). Monumentos 190 a 209 e pedras 56 em diante são desta área.
+  - **Mudou para todas as áreas:** parede pintada (`Trim::StreetArt`, 96) em `buildings.rs` e `yards.rs`, só nas ruas listadas; `Osm::lay`, para pôr uma área que o mapa não tem; as lojas dos Jardins param na Rebouças (`trades.rs`). Monumentos 190 a 199 e pedras 56 em diante são desta área.
   - **Atenção:** o recorte da Marginal traz as mesmas ruas. Retoque num `map.osm.gz` vai também no outro.
   - **Referências (D-042):** código próprio, fotos só consultadas. Nenhum mural ou painel de artista foi copiado.
   - **Testes:** `verify` em 0 na área, na Marginal, na Paulista e nas divisas, 160 testes do gerador, e os testes do Godot em Linux sem janela. `reboucas.gd` passa em sete trajetos, sem carros estacionados e a 26 km/h nas três curvas em grampo da Vila; a 60 o piloto automático abre e bate na casa da esquina.

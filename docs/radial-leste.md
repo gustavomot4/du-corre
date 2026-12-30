@@ -4,7 +4,7 @@ Notas da área que vai do Parque Dom Pedro ao Tatuapé, começadas em 27/12/2026
 
 ## O que tem
 
-129 blocos, 8,5 km², 88 MB. A avenida muda de nome no caminho: Viaduto do Glicério, Viaduto e Avenida Alcântara Machado, Rua Melo Freire. O recorte acompanha a avenida e a linha do trem, com Brás, Mooca e Belém dos dois lados. Templo de Salomão e Vila Maria Zélia ficaram de fora, ao norte.
+131 blocos, 8,6 km², 90 MB. A avenida muda de nome no caminho: Viaduto do Glicério, Viaduto e Avenida Alcântara Machado, Rua Melo Freire. O recorte acompanha a avenida e a linha do trem, com Brás, Mooca e Belém dos dois lados. A avenida continua até o estádio na área seguinte: [itaquera.md](itaquera.md). Templo de Salomão e Vila Maria Zélia ficaram de fora, ao norte.
 
 ## Divisa com o Centro
 
@@ -66,7 +66,7 @@ Os acabamentos desta frente (`detail` de `Trim::Ashlar`) vão de 80 a 90, em [ea
 
 ## Trens andando
 
-O gerador junta as vias principais de ponta a ponta e escreve `trains.json` ao lado do mapa ([trains.rs](../tools/osm-import/src/trains.rs)): o caminho, o sentido (mão direita) e onde cada trem para, pelo meio das plataformas. No jogo, [trains.gd](../game/godot/world/trains.gd) põe os trens num horário que se repete: metrô a cada 98 s com seis carros, trem a cada 170 s com oito. Eles aceleram, freiam, abrem as portas e somem onde a via entra no túnel. Só os que estão a menos de 1.100 m são desenhados, em quatro desenhos por quadro. A mão e o intervalo são escolha nossa. As cores lembram as reais; não há logotipo.
+O gerador junta as vias principais de ponta a ponta e escreve `trains.json` ao lado do mapa ([trains.rs](../tools/osm-import/src/trains.rs)): o caminho, o sentido (o do mapa: metrô pela direita, trem pela esquerda) e onde cada trem para, pelo meio das plataformas. No jogo, [trains.gd](../game/godot/world/trains.gd) põe os trens num horário que se repete: metrô a cada 98 s com seis carros, trem a cada 170 s com oito. Eles aceleram, freiam, abrem as portas e somem onde a via entra no túnel. Só os que estão a menos de 1.100 m são desenhados, em quatro desenhos por quadro. A mão e o intervalo são escolha nossa. As cores lembram as reais; não há logotipo.
 
 ## Onde o jogo se afasta da realidade
 
