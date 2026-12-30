@@ -9,7 +9,7 @@ use crate::avenue;
 use crate::geo::{P2, add, dist, dot, hash, inside, mul, right, sub};
 use crate::ground::{ROSE_GARDEN, sidewalk_width};
 use crate::old_town;
-use crate::osm::Osm;
+use crate::osm::{Area, Osm};
 use crate::poly::{self, Shapes};
 use crate::streets::{Edge, Network};
 
@@ -79,7 +79,8 @@ fn frame(e: &Edge, p: P2) -> (f64, f64) {
 
 impl<'a> Paving<'a> {
     pub fn new(net: &'a Network, osm: &Osm) -> Self {
-        let gardens = osm.areas.iter().filter(|a| a.id == ROSE_GARDEN);
+        let laid = |a: &&Area| a.id == ROSE_GARDEN || a.tags.is("paving", "slabs");
+        let gardens = osm.areas.iter().filter(laid);
         let slabs = gardens.flat_map(|a| a.rings.clone()).collect();
         let corner = net
             .edges

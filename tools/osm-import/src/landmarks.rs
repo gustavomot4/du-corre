@@ -15,6 +15,7 @@ mod culture;
 mod figures;
 mod glass;
 mod houses;
+mod imigrantes;
 mod industrias;
 mod italia;
 mod masonry;
@@ -178,6 +179,7 @@ pub enum Landmark {
     /// do Brás.
     Industrias = 160,
     Matriz = 161,
+    Imigrantes = 162,
 }
 
 const PLACES: &[(i64, Landmark)] = &[
@@ -242,6 +244,7 @@ const PLACES: &[(i64, Landmark)] = &[
     (409_182_321, Landmark::DrumFoot),
     (409_182_250, Landmark::GlassTower),
     (345_613_921, Landmark::Matriz),
+    (466_032_785, Landmark::Imigrantes),
 ];
 
 /// Outlines drawn twice, and pieces of what is modelled here.
@@ -357,6 +360,7 @@ impl Landmark {
             Self::Station => Some(14.5),
             Self::Industrias => Some(17.6),
             Self::Matriz => Some(17.0),
+            Self::Imigrantes => Some(10.6),
             Self::Bandeiras => Some(8.2),
             Self::Obelisco => Some(76.7),
             Self::Marquise => Some(5.3),
@@ -457,6 +461,7 @@ impl Landmark {
                 | Self::RamosGarden
                 | Self::Industrias
                 | Self::Matriz
+                | Self::Imigrantes
                 | Self::ZeroMark
                 | Self::SeSquare
                 | Self::College
@@ -505,6 +510,7 @@ impl Landmark {
             Self::SteelTower => Some([-0.49, 0.87]),
             Self::Industrias => Some([0.12, 0.99]),
             Self::Matriz => Some([0.545, 0.838]),
+            Self::Imigrantes => Some([-0.519, -0.855]),
             _ => None,
         }
     }
@@ -1504,6 +1510,7 @@ pub fn dress(
         Landmark::SeSquare => m.se_square(terrain),
         Landmark::Industrias => m.industrias(terrain),
         Landmark::Matriz => m.matriz(terrain),
+        Landmark::Imigrantes => m.imigrantes(terrain),
         Landmark::PalaceteSaoPaulo => m.palacete_tower(body),
         Landmark::RolimTower => m.rolim_lantern(body),
         Landmark::Justice => m.palace_of_justice(body),

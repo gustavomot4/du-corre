@@ -68,6 +68,9 @@ pub enum Stone {
     MatrizSaint = 42,
     MatrizChrist = 43,
     MatrizDome = 44,
+    /// Hospedaria dos Imigrantes.
+    HostelCream = 45,
+    HostelWhite = 46,
 }
 
 /// `detail` of `Trim::Joinery`: what closes an opening. UV is metres from the middle

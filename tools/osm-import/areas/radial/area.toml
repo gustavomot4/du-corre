@@ -50,6 +50,38 @@ mix = "fabrica"
 x = [3080.0, 7100.0]
 z = [-2700.0, -300.0]
 
+# The two palms on each side of the fountain of the Hospedaria dos Imigrantes.
+[[palms]]
+from = [4406.9, -1355.0]
+to = [4402.3, -1362.7]
+every = 9.0
+
+[[palms]]
+from = [4369.0, -1331.9]
+to = [4364.3, -1339.6]
+every = 9.0
+
+[[lawn]]
+at = [4387.9, -1347.7]
+reach = 15.0
+trees = 0.0
+
+# The two houses at its gate and the porter's.
+[[building]]
+id = 466033116
+type = "palacete"
+variant = 0
+
+[[building]]
+id = 466033117
+type = "palacete"
+variant = 0
+
+[[building]]
+id = 466033122
+type = "palacete"
+variant = 0
+
 # Beside the Bom Jesus do Brás: the office behind blue panels and the tall block of
 # flats with small windows.
 [[building]]

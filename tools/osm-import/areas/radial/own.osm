@@ -75,11 +75,97 @@
 <node id="9160000081" lat="-23.5434254" lon="-46.6280060"><tag k="natural" v="tree"/></node>
 <node id="9160000082" lat="-23.5434980" lon="-46.6279272"><tag k="natural" v="tree"/></node>
 <node id="9160000083" lat="-23.5434738" lon="-46.6280979"><tag k="natural" v="tree"/></node>
-<way id="9160000008"><nd ref="9160000001"/><nd ref="9160000002"/><nd ref="9160000003"/><nd ref="9160000004"/><nd ref="9160000005"/><nd ref="9160000006"/><nd ref="9160000007"/><nd ref="9160000001"/><tag k="place" v="square"/></way>
+<node id="9160000084" lat="-23.5493170" lon="-46.6136146"></node>
+<node id="9160000085" lat="-23.5490883" lon="-46.6130269"></node>
+<node id="9160000086" lat="-23.5488114" lon="-46.6126090"></node>
+<node id="9160000087" lat="-23.5491123" lon="-46.6122172"></node>
+<node id="9160000088" lat="-23.5491533" lon="-46.6124366"></node>
+<node id="9160000089" lat="-23.5493531" lon="-46.6128179"></node>
+<node id="9160000090" lat="-23.5495819" lon="-46.6132750"></node>
+<node id="9160000091" lat="-23.5493531" lon="-46.6133795"></node>
+<node id="9160000093" lat="-23.5493315" lon="-46.6127856"></node>
+<node id="9160000094" lat="-23.5493639" lon="-46.6127918"></node>
+<node id="9160000095" lat="-23.5493924" lon="-46.6128097"></node>
+<node id="9160000096" lat="-23.5494136" lon="-46.6128370"></node>
+<node id="9160000097" lat="-23.5494248" lon="-46.6128706"></node>
+<node id="9160000098" lat="-23.5494248" lon="-46.6129063"></node>
+<node id="9160000099" lat="-23.5494136" lon="-46.6129399"></node>
+<node id="9160000100" lat="-23.5493924" lon="-46.6129672"></node>
+<node id="9160000101" lat="-23.5493639" lon="-46.6129851"></node>
+<node id="9160000102" lat="-23.5493315" lon="-46.6129913"></node>
+<node id="9160000103" lat="-23.5492990" lon="-46.6129851"></node>
+<node id="9160000104" lat="-23.5492705" lon="-46.6129672"></node>
+<node id="9160000105" lat="-23.5492494" lon="-46.6129399"></node>
+<node id="9160000106" lat="-23.5492381" lon="-46.6129063"></node>
+<node id="9160000107" lat="-23.5492381" lon="-46.6128706"></node>
+<node id="9160000108" lat="-23.5492494" lon="-46.6128370"></node>
+<node id="9160000109" lat="-23.5492705" lon="-46.6128097"></node>
+<node id="9160000110" lat="-23.5492990" lon="-46.6127918"></node>
+<node id="9160000112" lat="-23.5493531" lon="-46.6133011"></node>
+<node id="9160000113" lat="-23.5492881" lon="-46.6131575"></node>
+<node id="9160000114" lat="-23.5493411" lon="-46.6130399"></node>
+<node id="9160000115" lat="-23.5494374" lon="-46.6130217"></node>
+<node id="9160000116" lat="-23.5494976" lon="-46.6131575"></node>
+<node id="9160000117" lat="-23.5494856" lon="-46.6132620"></node>
+<node id="9160000119" lat="-23.5490642" lon="-46.6129746"></node>
+<node id="9160000120" lat="-23.5489197" lon="-46.6127396"></node>
+<node id="9160000121" lat="-23.5489799" lon="-46.6124914"></node>
+<node id="9160000122" lat="-23.5490883" lon="-46.6124522"></node>
+<node id="9160000123" lat="-23.5491533" lon="-46.6125828"></node>
+<node id="9160000124" lat="-23.5491966" lon="-46.6127134"></node>
+<node id="9160000125" lat="-23.5491533" lon="-46.6128179"></node>
+<node id="9160000127" lat="-23.5493290" lon="-46.6122563"></node>
+<node id="9160000128" lat="-23.5493170" lon="-46.6121910"></node>
+<node id="9160000129" lat="-23.5497263" lon="-46.6119298"></node>
+<node id="9160000130" lat="-23.5498708" lon="-46.6119821"></node>
+<node id="9160000131" lat="-23.5496782" lon="-46.6120604"></node>
+<node id="9160000133" lat="-23.5500875" lon="-46.6127134"></node>
+<node id="9160000134" lat="-23.5499671" lon="-46.6124784"></node>
+<node id="9160000135" lat="-23.5499430" lon="-46.6123608"></node>
+<node id="9160000136" lat="-23.5500634" lon="-46.6124000"></node>
+<node id="9160000137" lat="-23.5502560" lon="-46.6126090"></node>
+<node id="9160000138" lat="-23.5504005" lon="-46.6127134"></node>
+<node id="9160000140" lat="-23.5490160" lon="-46.6128179"><tag k="natural" v="tree"/></node>
+<node id="9160000141" lat="-23.5489799" lon="-46.6127396"><tag k="natural" v="tree"/></node>
+<node id="9160000142" lat="-23.5489558" lon="-46.6126612"><tag k="natural" v="tree"/></node>
+<node id="9160000143" lat="-23.5489920" lon="-46.6125828"><tag k="natural" v="tree"/></node>
+<node id="9160000144" lat="-23.5490401" lon="-46.6125175"><tag k="natural" v="tree"/></node>
+<node id="9160000145" lat="-23.5490762" lon="-46.6126090"><tag k="natural" v="tree"/></node>
+<node id="9160000146" lat="-23.5490883" lon="-46.6127004"><tag k="natural" v="tree"/></node>
+<node id="9160000147" lat="-23.5491003" lon="-46.6127918"><tag k="natural" v="tree"/></node>
+<node id="9160000148" lat="-23.5490883" lon="-46.6128963"><tag k="natural" v="tree"/></node>
+<node id="9160000149" lat="-23.5491244" lon="-46.6125698"><tag k="natural" v="tree"/></node>
+<node id="9160000150" lat="-23.5490883" lon="-46.6124784"><tag k="natural" v="tree"/></node>
+<node id="9160000151" lat="-23.5493290" lon="-46.6132358"><tag k="natural" v="tree"/></node>
+<node id="9160000152" lat="-23.5493050" lon="-46.6131052"><tag k="natural" v="tree"/></node>
+<node id="9160000153" lat="-23.5494856" lon="-46.6131314"><tag k="natural" v="tree"/></node>
+<node id="9160000154" lat="-23.5494494" lon="-46.6132489"><tag k="natural" v="tree"/></node>
+<node id="9160000155" lat="-23.5493652" lon="-46.6122172"><tag k="natural" v="tree"/></node>
+<node id="9160000156" lat="-23.5494494" lon="-46.6121519"><tag k="natural" v="tree"/></node>
+<node id="9160000157" lat="-23.5495578" lon="-46.6120866"><tag k="natural" v="tree"/></node>
+<node id="9160000158" lat="-23.5496541" lon="-46.6120343"><tag k="natural" v="tree"/></node>
+<node id="9160000159" lat="-23.5497745" lon="-46.6119821"><tag k="natural" v="tree"/></node>
+<node id="9160000160" lat="-23.5498828" lon="-46.6120082"><tag k="natural" v="tree"/></node>
+<node id="9160000161" lat="-23.5496180" lon="-46.6123347"><tag k="natural" v="tree"/></node>
+<node id="9160000162" lat="-23.5497023" lon="-46.6122694"><tag k="natural" v="tree"/></node>
+<node id="9160000163" lat="-23.5501357" lon="-46.6126612"><tag k="natural" v="tree"/></node>
+<node id="9160000164" lat="-23.5500273" lon="-46.6125567"><tag k="natural" v="tree"/></node>
+<node id="9160000165" lat="-23.5499912" lon="-46.6124784"><tag k="natural" v="tree"/></node>
+<node id="9160000166" lat="-23.5502079" lon="-46.6126090"><tag k="natural" v="tree"/></node>
+<node id="9160000167" lat="-23.5503042" lon="-46.6126873"><tag k="natural" v="tree"/></node>
+<node id="9160000168" lat="-23.5499912" lon="-46.6119298"><tag k="natural" v="tree"/></node>
+<node id="9160000169" lat="-23.5500875" lon="-46.6118907"><tag k="natural" v="tree"/></node>
+<way id="9160000008"><nd ref="9160000001"/><nd ref="9160000002"/><nd ref="9160000003"/><nd ref="9160000004"/><nd ref="9160000005"/><nd ref="9160000006"/><nd ref="9160000007"/><nd ref="9160000001"/><tag k="place" v="square"/><tag k="paving" v="slabs"/></way>
 <way id="9160000015"><nd ref="9160000009"/><nd ref="9160000010"/><nd ref="9160000011"/><nd ref="9160000012"/><nd ref="9160000013"/><nd ref="9160000014"/><nd ref="9160000009"/><tag k="leisure" v="garden"/></way>
 <way id="9160000030"><nd ref="9160000016"/><nd ref="9160000017"/><nd ref="9160000018"/><nd ref="9160000019"/><nd ref="9160000020"/><nd ref="9160000021"/><nd ref="9160000022"/><nd ref="9160000023"/><nd ref="9160000024"/><nd ref="9160000025"/><nd ref="9160000026"/><nd ref="9160000027"/><nd ref="9160000028"/><nd ref="9160000029"/><nd ref="9160000016"/><tag k="leisure" v="garden"/></way>
 <way id="9160000036"><nd ref="9160000031"/><nd ref="9160000032"/><nd ref="9160000033"/><nd ref="9160000034"/><nd ref="9160000035"/><nd ref="9160000031"/><tag k="leisure" v="garden"/></way>
 <way id="9160000041"><nd ref="9160000037"/><nd ref="9160000038"/><nd ref="9160000039"/><nd ref="9160000040"/><nd ref="9160000037"/><tag k="leisure" v="garden"/></way>
 <way id="9160000047"><nd ref="9160000042"/><nd ref="9160000043"/><nd ref="9160000044"/><nd ref="9160000045"/><nd ref="9160000046"/><nd ref="9160000042"/><tag k="leisure" v="garden"/></way>
 <way id="9160000052"><nd ref="9160000048"/><nd ref="9160000049"/><nd ref="9160000050"/><nd ref="9160000051"/><nd ref="9160000048"/><tag k="leisure" v="garden"/></way>
+<way id="9160000092"><nd ref="9160000084"/><nd ref="9160000085"/><nd ref="9160000086"/><nd ref="9160000087"/><nd ref="9160000088"/><nd ref="9160000089"/><nd ref="9160000090"/><nd ref="9160000091"/><nd ref="9160000084"/><tag k="place" v="square"/><tag k="paving" v="slabs"/></way>
+<way id="9160000111"><nd ref="9160000093"/><nd ref="9160000094"/><nd ref="9160000095"/><nd ref="9160000096"/><nd ref="9160000097"/><nd ref="9160000098"/><nd ref="9160000099"/><nd ref="9160000100"/><nd ref="9160000101"/><nd ref="9160000102"/><nd ref="9160000103"/><nd ref="9160000104"/><nd ref="9160000105"/><nd ref="9160000106"/><nd ref="9160000107"/><nd ref="9160000108"/><nd ref="9160000109"/><nd ref="9160000110"/><nd ref="9160000093"/><tag k="leisure" v="garden"/></way>
+<way id="9160000118"><nd ref="9160000112"/><nd ref="9160000113"/><nd ref="9160000114"/><nd ref="9160000115"/><nd ref="9160000116"/><nd ref="9160000117"/><nd ref="9160000112"/><tag k="leisure" v="garden"/></way>
+<way id="9160000126"><nd ref="9160000119"/><nd ref="9160000120"/><nd ref="9160000121"/><nd ref="9160000122"/><nd ref="9160000123"/><nd ref="9160000124"/><nd ref="9160000125"/><nd ref="9160000119"/><tag k="leisure" v="garden"/></way>
+<way id="9160000132"><nd ref="9160000127"/><nd ref="9160000128"/><nd ref="9160000129"/><nd ref="9160000130"/><nd ref="9160000131"/><nd ref="9160000127"/><tag k="leisure" v="garden"/></way>
+<way id="9160000139"><nd ref="9160000133"/><nd ref="9160000134"/><nd ref="9160000135"/><nd ref="9160000136"/><nd ref="9160000137"/><nd ref="9160000138"/><nd ref="9160000133"/><tag k="leisure" v="garden"/></way>
 </osm>

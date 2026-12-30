@@ -42,7 +42,7 @@ class Drawing:
         self.area(points, leisure="garden")
 
     def square(self, *points):
-        self.area(points, place="square")
+        self.area(points, place="square", paving="slabs")
 
     def trees(self, *points):
         for p in points:
@@ -78,7 +78,34 @@ def palace(d):
     ]])
 
 
+def photo(middle, metre):
+    """Metres of the world from a satellite picture 1440 wide, 813 high, seen from above."""
+    lat, lon = middle
+    north, east = scale()
+    c = ((lon - LON) * east, (LAT - lat) * north)
+    return lambda x, y: (c[0] + (x - 720) / metre, c[1] + (y - 406) / metre)
+
+
+def hostel(d):
+    """Hospedaria dos Imigrantes: the round garden, the wood by the gate and the yard."""
+    at = photo((-23.5495, -46.6124), 3.75)
+    many = lambda *points: [at(*p) for p in points]  # noqa: E731
+    d.square(*many((255, 330), (480, 235), (640, 120), (790, 245), (706, 262), (560, 345), (385, 440), (345, 345)))
+    d.lawn(*round_lawn(at(533, 336), 10.5, sides=18))
+    d.lawn(*many((375, 345), (430, 318), (475, 340), (482, 380), (430, 405), (390, 400)))
+    d.lawn(*many((500, 225), (590, 165), (685, 190), (700, 235), (650, 262), (600, 280), (560, 262)))
+    d.lawn(*many((775, 335), (800, 330), (900, 500), (880, 560), (850, 480)))
+    d.lawn(*many((600, 650), (690, 600), (735, 590), (720, 640), (640, 720), (600, 780)))
+    d.trees(*many(
+        (560, 205), (590, 190), (620, 180), (650, 195), (675, 215), (640, 230), (605, 235), (570, 240), (530, 235),
+        (655, 250), (690, 235), (400, 335), (450, 325), (440, 400), (395, 385),
+        (790, 350), (815, 385), (840, 430), (860, 470), (880, 520), (870, 565), (745, 455), (770, 490),
+        (620, 670), (660, 625), (690, 610), (640, 700), (610, 740), (900, 610), (915, 650),
+    ))
+
+
 if __name__ == "__main__":
     drawing = Drawing()
     palace(drawing)
+    hostel(drawing)
     (HERE / "own.osm").write_text(drawing.text(), encoding="utf-8")
