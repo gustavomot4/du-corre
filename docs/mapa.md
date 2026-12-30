@@ -136,7 +136,7 @@ Em 23/12/2026 as duas ruas ganharam vida: ciclistas na ciclovia, fila e mesa nos
 
 Prontos em 23/12/2026, no mesmo mapa da Paulista. Ficam em tamanho real o miolo da Sé e da Liberdade e a faixa do Minhocão ao São Bento. A Luz chegou 400 m mais perto, e o Mercadão, 230 m.
 
-- **Prédios com desenho próprio:** Catedral da Sé, Theatro Municipal, Copan, Edifício Itália, Altino Arantes, Martinelli, Pinacoteca, Estação Júlio Prestes, Estação Pinacoteca e Estação da Luz, com o relógio.
+- **Prédios com desenho próprio:** Catedral da Sé, Theatro Municipal, Copan, Edifício Itália, Altino Arantes, Martinelli, Pinacoteca, Mercado Municipal, Estação Júlio Prestes, Estação Pinacoteca e Estação da Luz, com o relógio.
 - **Praças de pedra:** Sé, Pátio do Colégio, São Bento, Roosevelt e Liberdade. A da República é jardim, com os lagos.
 - **Liberdade:** o portal vermelho no começo do viaduto, lanternas de papel em poste vermelho em cinco ruas e lojas orientais.
 - **Minhocão** por cima da Amaral Gurgel, com o mundo de baixo na sombra, e as lojas de som e peça da Duque de Caxias.
@@ -288,6 +288,17 @@ Cada prédio é refeito a partir de medidas e de fotos só consultadas (D-137). 
 | Entorno | Piso de placas avermelhadas com faixas cinza, postes de três globos, pátio dos carros com as ruas de serviço | Ruas do OpenStreetMap, piso e postes das fotos |
 
 **Simplificado ou estimado:** a torre deu 61 m até a lanterna pela conta das fotos, não por medida publicada. O telhado da sala de concertos, os fundos e o galpão das plataformas seguem um desenho comum, porque não há foto deles aqui. Os brasões e as urnas são formas simples no lugar das esculturas. A parede branca que o museu montou na frente da Estação Pinacoteca e as faixas de propaganda ficaram de fora.
+
+**Mercado Municipal, pronto em 30/12/2026.** O prédio e as duas casas ao lado estão em [market.rs](../tools/osm-import/src/landmarks/market.rs), o terreno em [market.rs](../tools/osm-import/src/market.rs) e os materiais em [market_looks.gdshaderinc](../game/godot/world/market_looks.gdshaderinc).
+
+| Parte | No jogo | De onde vem |
+|---|---|---|
+| Fachada da Rua da Cantareira | Arcos de pedra em cunha entre pilares em faixas, vidro em caixilho pequeno, porta com frontão, consolos, dentes sob a cornija e platibanda com blocos | Contorno do OpenStreetMap, vãos das fotos |
+| Pavilhões e cúpulas | Dois pavilhões de janela alta sob uma cornija em curva, e atrás de cada um a cúpula de ardósia com nervuras de cobre verde, lanterna e bandeira | Altura de 30 m do OpenStreetMap, lugar tirado das fotos |
+| Vitrais | De dia o vidro é escuro. À noite acende em cores, sem copiar os desenhos dos vitrais | Desenho próprio |
+| Casas ao lado | Dois andares, arcos com grade em cima e janelas largas embaixo | Contorno do OpenStreetMap, fachada das fotos |
+
+**Simplificado ou estimado:** a altura da cornija (15,4 m) saiu das fotos. Os lados e os fundos repetem os arcos da frente, porque não há foto deles aqui. O telhado segue um desenho comum de galpões com vidro na cumeeira. Não há interior. Os relevos de frutas e folhas viraram rosetas simples.
 
 ## Prédios históricos da Paulista
 

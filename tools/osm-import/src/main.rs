@@ -32,6 +32,7 @@ mod lettering;
 mod life;
 mod luz;
 mod marginal;
+mod market;
 mod markings;
 mod mesh;
 mod old_town;

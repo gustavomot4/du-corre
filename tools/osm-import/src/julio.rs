@@ -96,7 +96,7 @@ pub fn planted() -> Vec<Planted> {
     {
         put(PropKind::Grove, at, 0.75 + 0.08 * (k % 3) as f64);
     }
-    for at in [[32.0, 66.0], [84.0, 72.0], [116.0, 72.0], [160.0, 100.0]] {
+    for at in [[32.0, 64.0], [68.0, 64.0], [104.0, 64.5], [150.0, 92.0]] {
         put(PropKind::OldLamp, at, 1.0);
     }
     put(PropKind::TripleLamp, [134.0, 8.0], 1.0);

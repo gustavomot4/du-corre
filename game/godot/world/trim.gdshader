@@ -14,6 +14,7 @@ shader_type spatial;
 #include "res://world/church_looks.gdshaderinc"
 #include "res://world/station_looks.gdshaderinc"
 #include "res://world/julio_looks.gdshaderinc"
+#include "res://world/market_looks.gdshaderinc"
 #include "res://world/tower_looks.gdshaderinc"
 #include "res://world/masonry_looks.gdshaderinc"
 #include "res://world/park_looks.gdshaderinc"

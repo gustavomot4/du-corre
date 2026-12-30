@@ -11,7 +11,7 @@ use crate::landmarks::Landmark;
 use crate::poly;
 use crate::se_square;
 use crate::terrain::Terrain;
-use crate::{julio, luz};
+use crate::{julio, luz, market};
 
 /// A garden with a street above it on one side: Praça Ramos de Azevedo. From the
 /// lower end of the wall to the upper one, as seen from the street with the
@@ -185,6 +185,7 @@ pub fn is_open_ground(p: P2) -> bool {
         || luz::is_open(p)
         || julio::holds(p)
         || inside(p, &[julio::yard()])
+        || market::holds(p)
 }
 
 pub fn squares() -> Vec<Vec<P2>> {
@@ -198,6 +199,7 @@ pub fn squares() -> Vec<Vec<P2>> {
     ];
     all.extend(luz::outlines());
     all.extend(julio::outlines());
+    all.push(market::yard());
     all
 }
 
@@ -441,6 +443,7 @@ pub fn planted() -> Vec<Planted> {
     out.extend(college::planted());
     out.extend(luz::planted());
     out.extend(julio::planted());
+    out.extend(market::planted());
     out
 }
 
@@ -472,7 +475,7 @@ pub fn pavement(p: P2) -> Option<u8> {
     if julio::holds(p) {
         return Some(BANDS);
     }
-    if inside(p, &[julio::yard()]) {
+    if inside(p, &[julio::yard()]) || market::holds(p) {
         return Some(CONCRETE);
     }
     if let Some(floor) = luz::floor(p) {
@@ -516,7 +519,8 @@ mod tests {
             let square = se_square::holds(thing.at)
                 || college::holds(thing.at)
                 || luz::holds(thing.at)
-                || julio::holds(thing.at);
+                || julio::holds(thing.at)
+                || market::holds(thing.at);
             assert!(square || !taken(thing.at), "{:?}", thing.at);
         }
     }

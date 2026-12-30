@@ -24,6 +24,7 @@ mod industrias;
 mod italia;
 mod julio;
 mod luz;
+mod market;
 mod martinelli;
 mod masonry;
 mod matriz;
@@ -202,6 +203,9 @@ pub enum Landmark {
     JulioSheds = 125,
     /// The red offices of the Sorocabana beside it, in `osorio.rs`.
     RedOffices = 126,
+    /// The Mercado Municipal and the two houses beside it, in `market.rs`.
+    Market = 127,
+    MarketOffice = 128,
     /// Along the Radial Leste, from 160 on: Palácio das Indústrias and the Bom Jesus
     /// do Brás.
     Industrias = 160,
@@ -281,6 +285,9 @@ const PLACES: &[(i64, Landmark)] = &[
     (51_414_740, Landmark::JulioPrestes),
     (173_544_445, Landmark::JulioSheds),
     (191_591_077, Landmark::RedOffices),
+    (-4_602_996, Landmark::Market),
+    (305_138_600, Landmark::MarketOffice),
+    (424_587_187, Landmark::MarketOffice),
     // A relation: its number goes with a minus.
     (-18_874_084, Landmark::Annex),
     (265_727_475, Landmark::School),
@@ -466,6 +473,8 @@ impl Landmark {
             Self::JulioPrestes => Some(julio::TOP),
             Self::JulioSheds => Some(14.4),
             Self::RedOffices => Some(osorio::TOP),
+            Self::Market => Some(market::TOP),
+            Self::MarketOffice => Some(8.6),
             Self::Industrias => Some(17.6),
             Self::Matriz => Some(17.0),
             Self::Imigrantes => Some(10.6),
@@ -599,6 +608,8 @@ impl Landmark {
                 | Self::JulioPrestes
                 | Self::JulioSheds
                 | Self::RedOffices
+                | Self::Market
+                | Self::MarketOffice
                 | Self::Founders
                 | Self::Bandeiras
                 | Self::Obelisco
@@ -1625,6 +1636,8 @@ pub fn dress(
         Landmark::JulioPrestes => m.julio_prestes(body),
         Landmark::JulioSheds => m.julio_sheds(body),
         Landmark::RedOffices => m.red_offices(body),
+        Landmark::Market => m.market(body),
+        Landmark::MarketOffice => m.market_office(body),
         Landmark::Annex => m.annex(body),
         Landmark::MilkGlass => m.photo_house(foot),
         Landmark::GlassTower | Landmark::PyramidFoot | Landmark::Wave | Landmark::Museum => {}
