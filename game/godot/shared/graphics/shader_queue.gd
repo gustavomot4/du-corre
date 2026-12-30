@@ -18,6 +18,9 @@ const NAP_MS := 2
 const THREADS := "threading/worker_pool/max_threads"
 const UNHURRIED := "threading/worker_pool/low_priority_thread_ratio"
 
+# Places of whoever left before their turn.
+static var _left: Array[int] = []
+
 var _asked := -1
 var _quiet := 0
 var _tasks: Array[int] = []
@@ -53,6 +56,7 @@ func is_empty() -> bool:
 		asked += RenderingServer.get_rendering_info(counter)
 	_quiet = _quiet + 1 if asked == _asked else 0
 	_asked = asked
+	_sweep()
 	if not _tasks.is_empty():
 		if not _tasks.all(WorkerThreadPool.is_task_completed):
 			return false
@@ -60,7 +64,7 @@ func is_empty() -> bool:
 		leave()
 		if free and _quiet >= QUIET_FRAMES:
 			return true
-	if _quiet >= QUIET_FRAMES:
+	if _quiet >= QUIET_FRAMES and _left.is_empty():
 		_round = Round.new()
 		_round.wanted = _unhurried_threads()
 		for i in _round.wanted:
@@ -68,11 +72,25 @@ func is_empty() -> bool:
 	return false
 
 
-## Gives the threads back. Whoever stops asking before the end has to call it.
+## Gives the threads back. Whoever stops asking before the end has to call it. The places
+## still behind some shader are let go when their turn comes: waiting for them here would
+## freeze the game until every shader is ready.
 func leave() -> void:
-	for task in _tasks:
-		WorkerThreadPool.wait_for_task_completion(task)
+	if _round != null:
+		_round.full = true
+	_left.append_array(_tasks)
 	_tasks.clear()
+	_sweep()
+
+
+static func _sweep() -> void:
+	var still: Array[int] = []
+	for task in _left:
+		if WorkerThreadPool.is_task_completed(task):
+			WorkerThreadPool.wait_for_task_completion(task)
+		else:
+			still.append(task)
+	_left = still
 
 
 # As the engine counts them.
