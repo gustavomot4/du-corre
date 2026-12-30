@@ -29,6 +29,12 @@ impl DcSurfaces {
         self.begin(side, dc_surfaces::leaves::cutouts);
     }
 
+    /// Whether `take` would answer without waiting.
+    #[func]
+    fn is_drawn(&self) -> bool {
+        self.pending.as_ref().is_none_or(JoinHandle::is_finished)
+    }
+
     /// The pictures in their order, each with its smaller copies.
     /// Waits for what is still being drawn; empty when nothing was started.
     #[func]

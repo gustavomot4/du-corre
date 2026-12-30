@@ -14,7 +14,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
+use dc_core::frame::Vec3;
 use dc_vehicle::{BodySpec, Coarse, Damage, Panel, Shape};
 use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::{ArrayMesh, Engine, Material, Mesh, MeshInstance3D, RenderingServer};
@@ -36,12 +38,18 @@ const COLOR_BYTES: usize = 4;
 /// On a mesh, what car_model.gd worked out for far away: `{error in m: indices}`,
 /// as `ArrayMesh` takes it but does not give back.
 const COARSE_META: &str = "coarse";
+/// The same for its corners, normals and triangles, as `surface_get_arrays` gives them.
+const ARRAYS_META: &str = "arrays";
 /// The pieces of the generated car that are the shell itself; the others lie on it.
 const SHELL: [&str; 2] = ["pintura", "caixaRoda"];
 
 struct Held {
     node: Gd<MeshInstance3D>,
     panel: Arc<Panel>,
+    /// The panel without a scratch.
+    whole: Arc<Shape>,
+    /// The mesh is only of this car. Until then it is the one every car like it wears.
+    own: bool,
     /// Still shows an older damage than `shown`.
     late: bool,
     /// Triangle corners of the mesh as it is now, and the box around it.
@@ -59,9 +67,89 @@ struct Fresh {
     colors: Vec<u8>,
 }
 
+/// A mesh as it left the factory, worked out once in a thread. It stays with the mesh it
+/// was read from, for every car that comes with that one.
+#[derive(GodotClass)]
+#[class(no_init, base = RefCounted)]
+pub struct DcWhole {
+    making: Option<JoinHandle<Option<(Panel, Shape)>>>,
+    made: Option<Whole>,
+}
+
+#[derive(Clone)]
+struct Whole {
+    panel: Arc<Panel>,
+    shape: Arc<Shape>,
+    around: Aabb,
+    /// None when nothing is left of it, and whether the engine lays it out as `Bytes`.
+    mesh: Option<Gd<ArrayMesh>>,
+    plain: bool,
+}
+
+impl DcWhole {
+    /// The one that a mesh carries, which starts to be worked out if it is the first time.
+    fn of(
+        node: &Gd<MeshInstance3D>,
+        body: &BodySpec,
+        car: &str,
+        simple_m: f32,
+    ) -> Option<Gd<Self>> {
+        let mut mesh = node.get_mesh()?;
+        let shell = SHELL.contains(&node.get_name().to_string().as_str());
+        let kind = if shell { "shell" } else { "over" };
+        let fine = (simple_m * 1e4).round() as i32;
+        let key = format!(
+            "whole_{}_{kind}_{fine}",
+            car.replace(|c: char| !c.is_ascii_alphanumeric(), "_")
+        );
+        if mesh.has_meta(&key) {
+            return mesh.get_meta(&key).try_to::<Gd<Self>>().ok();
+        }
+        let raw = Raw::read(&mesh)?;
+        let body = *body;
+        let making = std::thread::spawn(move || {
+            let panel = Panel::new(raw.points, raw.normals, raw.indices, &body)?;
+            let panel = panel.with_coarse(raw.coarse).simplified(simple_m);
+            let panel = if shell { panel } else { panel.laid_over() };
+            let shape = panel.shaped(&Damage::default());
+            Some((panel, shape))
+        });
+        let new = Gd::from_object(Self {
+            making: Some(making),
+            made: None,
+        });
+        mesh.set_meta(&key, &new.to_variant());
+        Some(new)
+    }
+
+    fn is_worked_out(&self) -> bool {
+        self.making.as_ref().is_none_or(JoinHandle::is_finished)
+    }
+
+    /// Waits for the thread. None for a mesh that is not made of plain triangles.
+    fn take(&mut self) -> Option<Whole> {
+        if let Some((panel, shape)) = self.making.take().and_then(|m| m.join().ok()).flatten() {
+            let mesh = (!shape.indices.is_empty()).then(|| {
+                let mut mesh = ArrayMesh::new_gd();
+                add_surface(&mut mesh, &shape);
+                mesh
+            });
+            self.made = Some(Whole {
+                panel: Arc::new(panel),
+                around: around(&shape),
+                shape: Arc::new(shape),
+                plain: mesh.as_ref().is_some_and(is_plain),
+                mesh,
+            });
+        }
+        self.made.clone()
+    }
+}
+
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
 pub struct DcBodywork {
+    car: String,
     /// Where the loose things of this car are.
     body: Option<BodySpec>,
     /// Detail finer than this stays out, m.
@@ -78,8 +166,9 @@ impl DcBodywork {
     /// `adopt`.
     #[func]
     fn of_car(&mut self, car: GString) {
-        let car = car.to_string();
-        let model = models().iter().find(|model| model.id == car);
+        self.car = car.to_string();
+        let car = &self.car;
+        let model = models().iter().find(|model| model.id == *car);
         self.body = model.map(|model| model.chassis.body);
         if self.body.is_none() {
             godot_error!("DcBodywork: there is no car called {car}");
@@ -101,38 +190,61 @@ impl DcBodywork {
     /// not be in the middle of a crash.
     #[func]
     fn adopt(&mut self, node: Gd<MeshInstance3D>) -> bool {
-        let Some(panel) = self.body.and_then(|body| read(&node, &body)) else {
-            return false;
+        let whole = self
+            .body
+            .and_then(|body| DcWhole::of(&node, &body, &self.car, self.simple_m))
+            .and_then(|mut whole| whole.bind_mut().take());
+        whole.is_some_and(|whole| self.hold(node, whole))
+    }
+
+    /// The same for a copy of a piece this car already has, which stands for it
+    /// somewhere else.
+    #[func]
+    fn adopt_copy(&mut self, node: Gd<MeshInstance3D>, of: Gd<MeshInstance3D>) -> bool {
+        let same = |held: &&Held| held.node.is_instance_valid() && held.node == of;
+        let Some(held) = self.held.iter().find(same) else {
+            return self.adopt(node);
         };
-        // Bumpers and wings of the workshop come and go. The thread counts on the
-        // order, so nothing moves while it works.
-        if self.coming.is_none() {
-            self.held.retain(|held| held.node.is_instance_valid());
+        let mesh = (!held.whole.indices.is_empty()).then(|| {
+            let mut mesh = ArrayMesh::new_gd();
+            add_surface(&mut mesh, &held.whole);
+            mesh
+        });
+        let whole = Whole {
+            panel: Arc::clone(&held.panel),
+            shape: Arc::clone(&held.whole),
+            around: around(&held.whole),
+            plain: mesh.as_ref().is_some_and(is_plain),
+            mesh,
+        };
+        self.hold(node, whole)
+    }
+
+    /// Works out ahead, in threads, what `adopt` will want of these meshes. Call it
+    /// once per frame until it answers true: each time it finishes a few of them.
+    #[func]
+    fn prepare(&self, nodes: Array<Gd<MeshInstance3D>>) -> bool {
+        const EACH: Duration = Duration::from_micros(1_500);
+        let Some(body) = self.body else {
+            return true;
+        };
+        let start = Instant::now();
+        let mut done = true;
+        for node in nodes.iter_shared() {
+            if start.elapsed() > EACH {
+                return false;
+            }
+            let Some(mut whole) = DcWhole::of(&node, &body, &self.car, self.simple_m) else {
+                continue;
+            };
+            let mut whole = whole.bind_mut();
+            if whole.is_worked_out() {
+                whole.take();
+            } else {
+                done = false;
+            }
         }
-        let late = !self.shown.is_none();
-        let name = node.get_name().to_string();
-        let panel = panel.simplified(self.simple_m);
-        let panel = if SHELL.contains(&name.as_str()) {
-            panel
-        } else {
-            panel.laid_over()
-        };
-        let whole = panel.shaped(&Damage::default());
-        let mut held = Held {
-            node,
-            panel: Arc::new(panel),
-            late,
-            drawn: 0,
-            around: Aabb::default(),
-            plain: false,
-        };
-        held.write(&whole);
-        held.late = late;
-        self.held.push(held);
-        if late {
-            self.start();
-        }
-        true
+        done
     }
 
     /// Starts bringing the meshes up to the car's damage; `draw` shows them.
@@ -156,7 +268,7 @@ impl DcBodywork {
     #[func]
     fn draw(&mut self) -> bool {
         let Some(coming) = self.coming.as_ref() else {
-            return false;
+            return self.make_own();
         };
         while spend(0) < VERTICES_PER_FRAME {
             match coming.try_recv() {
@@ -169,7 +281,7 @@ impl DcBodywork {
                 Err(TryRecvError::Empty) => return true,
                 Err(TryRecvError::Disconnected) => {
                     self.coming = None;
-                    return false;
+                    return self.make_own();
                 }
             }
         }
@@ -227,6 +339,54 @@ impl DcBodywork {
 }
 
 impl DcBodywork {
+    fn hold(&mut self, mut node: Gd<MeshInstance3D>, whole: Whole) -> bool {
+        // Bumpers and wings of the workshop come and go. The thread counts on the
+        // order, so nothing moves while it works.
+        if self.coming.is_none() {
+            self.held.retain(|held| held.node.is_instance_valid());
+        }
+        node.set_visible(whole.mesh.is_some());
+        if let Some(mesh) = &whole.mesh {
+            // The material lives on the instance (car_finish.gd) and stays there.
+            let own = node.get_active_material(0);
+            node.set_mesh(mesh);
+            if let Some(material) = own {
+                node.set_surface_override_material(0, &material);
+            }
+        }
+        let late = !self.shown.is_none();
+        self.held.push(Held {
+            node,
+            drawn: whole.shape.indices.len(),
+            panel: whole.panel,
+            whole: whole.shape,
+            own: false,
+            late,
+            around: whole.around,
+            plain: whole.plain,
+        });
+        if late {
+            self.start();
+        }
+        true
+    }
+
+    /// Gives this car meshes of its own, a few per frame, so that a crash finds them
+    /// there and only has to move their corners. True while some are missing.
+    fn make_own(&mut self) -> bool {
+        for held in self.held.iter_mut().filter(|held| !held.own) {
+            if spend(0) >= VERTICES_PER_FRAME {
+                return true;
+            }
+            let whole = Arc::clone(&held.whole);
+            let late = held.late;
+            held.write(&whole);
+            held.late = late;
+            spend(whole.points.len() * MAKING_AGAIN);
+        }
+        false
+    }
+
     /// Works out every late mesh in a thread. One already running gives up when
     /// it finds nobody listening, and its work is done again.
     fn start(&mut self) {
@@ -353,7 +513,7 @@ fn is_plain(mesh: &Gd<ArrayMesh>) -> bool {
 impl Held {
     /// Puts the dents on the mesh. True if it had to be made again.
     fn update(&mut self, fresh: &Fresh) -> bool {
-        let same = self.plain && fresh.shape.indices.len() == self.drawn;
+        let same = self.own && self.plain && fresh.shape.indices.len() == self.drawn;
         let mesh = same
             .then(|| self.node.is_instance_valid().then(|| self.node.get_mesh()))
             .flatten()
@@ -374,6 +534,7 @@ impl Held {
 
     fn write(&mut self, shape: &Shape) {
         self.late = false;
+        self.own = true;
         self.drawn = shape.indices.len();
         self.around = around(shape);
         self.plain = false;
@@ -396,26 +557,40 @@ impl Held {
     }
 }
 
-fn read(node: &Gd<MeshInstance3D>, body: &BodySpec) -> Option<Panel> {
-    let mesh = node.get_mesh()?;
-    if mesh.get_surface_count() != 1 {
-        return None;
+/// What the engine has of a mesh, in the types of the game.
+struct Raw {
+    points: Vec<Vec3>,
+    normals: Vec<Vec3>,
+    indices: Vec<i32>,
+    coarse: Vec<Coarse>,
+}
+
+impl Raw {
+    fn read(mesh: &Gd<Mesh>) -> Option<Self> {
+        if mesh.get_surface_count() != 1 {
+            return None;
+        }
+        // The engine only has them on the graphics card, and asking for them there makes
+        // everything wait. The cars come with a copy (models.gd).
+        let kept = mesh
+            .has_meta(ARRAYS_META)
+            .then(|| mesh.get_meta(ARRAYS_META));
+        let kept = kept.and_then(|arrays| arrays.try_to::<VarArray>().ok());
+        let arrays = kept.unwrap_or_else(|| mesh.surface_get_arrays(0));
+        let vectors = |kind: ArrayType| {
+            let found = arrays.get(kind.ord() as usize)?;
+            let found = found.try_to::<PackedVector3Array>().ok()?;
+            Some(found.as_slice().iter().map(|v| to_core(*v)).collect())
+        };
+        let indices = arrays.get(ArrayType::INDEX.ord() as usize)?;
+        let indices = indices.try_to::<PackedInt32Array>().ok()?;
+        Some(Self {
+            points: vectors(ArrayType::VERTEX)?,
+            normals: vectors(ArrayType::NORMAL)?,
+            indices: indices.to_vec(),
+            coarse: coarse(mesh),
+        })
     }
-    let arrays = mesh.surface_get_arrays(0);
-    let vectors = |kind: ArrayType| {
-        let found = arrays.get(kind.ord() as usize)?;
-        let found = found.try_to::<PackedVector3Array>().ok()?;
-        Some(found.as_slice().iter().map(|v| to_core(*v)).collect())
-    };
-    let indices = arrays.get(ArrayType::INDEX.ord() as usize)?;
-    let indices = indices.try_to::<PackedInt32Array>().ok()?;
-    Panel::new(
-        vectors(ArrayType::VERTEX)?,
-        vectors(ArrayType::NORMAL)?,
-        indices.to_vec(),
-        body,
-    )
-    .map(|panel| panel.with_coarse(coarse(&mesh)))
 }
 
 fn coarse(mesh: &Gd<Mesh>) -> Vec<Coarse> {
@@ -435,9 +610,8 @@ fn coarse(mesh: &Gd<Mesh>) -> Vec<Coarse> {
 }
 
 fn add_surface(mesh: &mut Gd<ArrayMesh>, shape: &Shape) {
-    let vectors = |from: &[dc_core::frame::Vec3]| -> PackedVector3Array {
-        from.iter().map(|v| to_godot(*v)).collect()
-    };
+    let vectors =
+        |from: &[Vec3]| -> PackedVector3Array { from.iter().map(|v| to_godot(*v)).collect() };
     let colors: PackedColorArray = shape
         .scars
         .iter()

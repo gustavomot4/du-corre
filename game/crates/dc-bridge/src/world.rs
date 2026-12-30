@@ -6,14 +6,14 @@
 //! thread.
 
 use std::collections::{BTreeMap, VecDeque};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use dc_world::{
     BLANK, BLOCK_SIZE_M, Block, BlockId, Bustle, City, Collider, Detail, LampMap, Loader, Manifest,
-    Mesh, NameTable, PlaceMap, Prop, PropKind, Ring, Roads, Step, StreetClass, Surface, Watcher,
-    lamps,
+    Mesh, NameTable, PlaceMap, Prop, PropKind, Ring, Roads, Step, StreetClass, StreetLabel,
+    Surface, Watcher, lamps,
 };
 use godot::classes::image::Format;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
@@ -40,6 +40,8 @@ const NAME_REACH_M: f32 = 5.0;
 /// A jump longer than this between frames is a respawn, not driving, m.
 const JUMP_M: f32 = 60.0;
 
+/// Blocks this close to where the car will stand are ground under it, m.
+const UNDER_CAR_M: f32 = 12.0;
 /// Cars only meet things of blocks this close, m.
 const NEAR_BLOCK_M: f32 = 6.0;
 
@@ -107,6 +109,47 @@ struct Standing {
     posts: Option<Posts>,
 }
 
+/// What `DcWorld` keeps of the map's files, read and joined on a thread of its own.
+struct Atlas {
+    city: City,
+    loader: Loader,
+    bustle: Bustle,
+    streets: Roads,
+    names: NameTable,
+    places: PlaceMap,
+    labels: Vec<StreetLabel>,
+    /// What went wrong without closing the map.
+    complaints: Vec<String>,
+}
+
+impl Atlas {
+    fn read(folder: &Path) -> Result<Self, String> {
+        let city = City::open(folder)?;
+        let streets = city.streets()?;
+        let mut complaints = Vec::new();
+        // Without them the plates are only blue.
+        let names = city.names().unwrap_or_else(|why| {
+            complaints.push(why);
+            NameTable::default()
+        });
+        let places = city.places().unwrap_or_else(|why| {
+            complaints.push(why);
+            PlaceMap::default()
+        });
+        let loader = Loader::new(city.shelves(&names)?, READERS);
+        Ok(Self {
+            bustle: Bustle::new(&streets),
+            labels: streets.labels(),
+            streets: streets.into(),
+            city,
+            loader,
+            names,
+            places,
+            complaints,
+        })
+    }
+}
+
 /// Loads the map in blocks around the nodes it follows.
 #[derive(GodotClass)]
 #[class(init, base = Node3D)]
@@ -152,8 +195,18 @@ pub struct DcWorld {
     names: NameTable,
     /// What the big map writes and draws besides the streets.
     places: PlaceMap,
+    labels: Vec<StreetLabel>,
+    /// What `map_streets` gives, and how many streets it has gone through.
+    street_list: Array<VarDictionary>,
+    listed: usize,
     ring: Ring,
     loader: Option<Loader>,
+    /// The map, on its way since `begin`.
+    atlas: Option<JoinHandle<Result<Atlas, String>>>,
+    /// Pieces that stand ready to go into the tree, each with the block it belongs to.
+    outside: VecDeque<(Gd<Node3D>, Gd<Node>)>,
+    /// Where `load_some` is loading.
+    filling: Option<Vector3>,
     held: BTreeMap<BlockId, Vec<Detail>>,
     standing: BTreeMap<(BlockId, Detail), Standing>,
     jobs: VecDeque<(BlockId, Detail, Job)>,
@@ -180,7 +233,7 @@ impl INode3D for DcWorld {
         self.track(delta as f32);
         self.receive();
         let budget = Duration::from_secs_f64(self.budget_ms.max(0.1) / 1e3);
-        while start.elapsed() < budget && self.run_job() {}
+        while start.elapsed() < budget && (self.bring_in() || self.run_job()) {}
         self.worst_ms = self.worst_ms.max(start.elapsed().as_secs_f64() * 1e3);
     }
 
@@ -191,6 +244,12 @@ impl INode3D for DcWorld {
     fn exit_tree(&mut self) {
         // The readers live in this library; wait for them before it can go.
         self.loader = None;
+        for (_, piece) in self.outside.drain(..) {
+            piece.free();
+        }
+        if let Some(atlas) = self.atlas.take() {
+            let _ = atlas.join();
+        }
         if let Some(lamps) = self.lamp_map.take() {
             let _ = lamps.join();
         }
@@ -240,42 +299,96 @@ impl DcWorld {
         self.loader.is_some()
     }
 
-    fn open(&mut self) {
+    /// Starts to read the map on another thread. Whoever has time to spare calls this
+    /// before the node enters the tree, which otherwise waits for the whole of it.
+    #[func]
+    fn begin(&mut self) {
+        if self.loader.is_none() && self.atlas.is_none() {
+            let folder = self.map_folder();
+            self.atlas = Some(std::thread::spawn(move || Atlas::read(&folder)));
+        }
+    }
+
+    fn map_folder(&self) -> PathBuf {
         let folder = ProjectSettings::singleton().globalize_path(&self.folder);
-        let folder = folder.to_string();
-        let folder = Path::new(&folder);
-        let opened = City::open(folder).and_then(|city| {
-            let streets = city.streets()?;
-            // Without them the plates are only blue.
-            let names = city.names().unwrap_or_else(|why| {
-                godot_warn!("DcWorld: {why}");
-                NameTable::default()
-            });
-            let shelves = city.shelves(&names)?;
-            Ok((city, streets, names, shelves))
-        });
-        match opened {
-            Ok((city, streets, names, shelves)) => {
+        PathBuf::from(folder.to_string())
+    }
+
+    fn open(&mut self) {
+        if self.loader.is_some() {
+            return;
+        }
+        let atlas = match self.atlas.take() {
+            Some(reading) => reading
+                .join()
+                .unwrap_or_else(|_| Err("the thread that read it panicked".to_owned())),
+            None => Atlas::read(&self.map_folder()),
+        };
+        match atlas {
+            Ok(atlas) => {
+                for why in &atlas.complaints {
+                    godot_warn!("DcWorld: {why}");
+                }
+                let city = atlas.city;
                 self.ids = city.manifest.block_ids().collect();
                 self.beyond = city.manifest.beyond_ids().collect();
                 self.manifest = Some(city.manifest.clone());
-                self.bustle = Bustle::new(&streets);
-                self.streets = streets.into();
-                self.loader = Some(Loader::new(shelves, READERS));
-                self.names = names;
-                match city.places() {
-                    Ok(places) => self.places = places,
-                    Err(why) => godot_warn!("DcWorld: {why}"),
-                }
+                self.bustle = atlas.bustle;
+                self.streets = atlas.streets;
+                self.loader = Some(atlas.loader);
+                self.names = atlas.names;
+                self.places = atlas.places;
+                self.labels = atlas.labels;
                 // Dark ground is better than no city.
                 self.lamp_map = Some(std::thread::spawn(move || {
                     LampMap::new(&city.fixtures().unwrap_or_default().blocks)
                 }));
             }
             Err(why) => {
+                let folder = self.map_folder();
                 godot_warn!("DcWorld: no map in {}: {why}", folder.display());
             }
         }
+    }
+
+    /// Whether what `begin` started is over, for better or worse (`is_open`).
+    #[func]
+    fn is_read(&mut self) -> bool {
+        if self.atlas.as_ref().is_some_and(|a| !a.is_finished()) {
+            return false;
+        }
+        if self.atlas.is_some() {
+            self.open();
+        }
+        true
+    }
+
+    /// `load_around` in slices of about `budget_ms`, for whoever keeps a picture moving
+    /// meanwhile: call it once per frame until it answers true. It also works before the
+    /// node enters the tree, once it `is_read`.
+    #[func]
+    fn load_some(&mut self, position: Vector3, budget_ms: f64) -> bool {
+        let start = Instant::now();
+        if self.loader.is_none() {
+            return true;
+        }
+        if self.filling != Some(position) {
+            self.filling = Some(position);
+            self.replan_around(position);
+        }
+        let budget = Duration::from_secs_f64(budget_ms.max(0.1) / 1e3);
+        self.receive();
+        while start.elapsed() < budget && self.run_job() {}
+        while start.elapsed() < budget && !self.busy() && self.list_street() {}
+        if self.busy() || start.elapsed() >= budget {
+            return false;
+        }
+        if self.lamp_map.as_ref().is_some_and(|m| !m.is_finished()) {
+            return false;
+        }
+        self.light_ground();
+        self.filling = None;
+        true
     }
 
     /// The node the map loads around.
@@ -296,6 +409,18 @@ impl DcWorld {
     /// first frame and for a jump across the map.
     #[func]
     fn load_around(&mut self, position: Vector3) {
+        self.replan_around(position);
+        while !self.jobs.is_empty() || self.is_waiting() {
+            self.receive();
+            while self.run_job() {}
+            std::thread::yield_now();
+        }
+        self.light_ground();
+        self.worst_ms = 0.0;
+        self.worst_job_ms = 0.0;
+    }
+
+    fn replan_around(&mut self, position: Vector3) {
         let here = (position.x, position.z);
         let mut watchers = vec![Watcher { here, ahead: here }];
         // Nobody else loses the ground under them.
@@ -307,14 +432,26 @@ impl DcWorld {
                 .map(Player::watcher),
         );
         self.replan(watchers);
-        while self.busy() {
-            self.receive();
-            while self.run_job() {}
-            std::thread::yield_now();
+    }
+
+    /// Puts one more street in `street_list`. False when there is none left.
+    fn list_street(&mut self) -> bool {
+        let Some(street) = self.streets.streets.get(self.listed) else {
+            return false;
+        };
+        self.listed += 1;
+        if street.class < StreetClass::Service {
+            let points = street.points.iter().map(|p| Vector2::new(p[0], p[2]));
+            let points: PackedVector2Array = points.collect();
+            self.street_list.push(&vdict! {
+                "points" => &points,
+                "width" => street.width_m,
+                "main" => street.class <= StreetClass::Secondary,
+                "closed" => false,
+                "name" => street.name.as_str(),
+            });
         }
-        self.light_ground();
-        self.worst_ms = 0.0;
-        self.worst_job_ms = 0.0;
+        true
     }
 
     /// Whether there is ground to drive on at `position`.
@@ -328,15 +465,16 @@ impl DcWorld {
     #[func]
     fn set_weather_grip(&mut self, grip: f32) {
         self.grip = grip;
-        for node in self.standing.values().filter_map(|s| s.node.as_ref()) {
-            for child in node.get_children().iter_shared() {
-                // Posts have no grip to change: no wheel ever stands on them.
-                if let Ok(mut body) = child.try_cast::<StaticBody3D>()
-                    && body.has_meta(DRY_GRIP_META)
-                {
-                    let dry = body.get_meta(DRY_GRIP_META).try_to::<f32>().unwrap_or(1.0);
-                    body.set_meta(GRIP_META, &(dry * grip).to_variant());
-                }
+        let inside = self.standing.values().filter_map(|s| s.node.as_ref());
+        let inside = inside.flat_map(|node| node.get_children().iter_shared().collect::<Vec<_>>());
+        let outside = self.outside.iter().map(|(_, piece)| piece.clone());
+        for piece in inside.chain(outside) {
+            // Posts have no grip to change: no wheel ever stands on them.
+            if let Ok(mut body) = piece.try_cast::<StaticBody3D>()
+                && body.has_meta(DRY_GRIP_META)
+            {
+                let dry = body.get_meta(DRY_GRIP_META).try_to::<f32>().unwrap_or(1.0);
+                body.set_meta(GRIP_META, &(dry * grip).to_variant());
             }
         }
     }
@@ -344,12 +482,19 @@ impl DcWorld {
     /// Whether anything is still on its way in.
     #[func]
     fn busy(&self) -> bool {
-        !self.jobs.is_empty()
-            || self.held.iter().any(|(id, details)| {
-                details
-                    .iter()
-                    .any(|d| !self.standing.contains_key(&(*id, *d)))
-            })
+        !self.jobs.is_empty() || self.is_waiting() || self.is_moving_in()
+    }
+
+    /// Whether the readers still owe a block.
+    fn is_waiting(&self) -> bool {
+        self.held.iter().any(|(id, details)| {
+            let standing = |d| self.standing.contains_key(&(*id, d));
+            details.iter().any(|d| !standing(*d))
+        })
+    }
+
+    fn is_moving_in(&self) -> bool {
+        !self.outside.is_empty() && self.base().is_inside_tree()
     }
 
     /// Places to start: `{name: String, position: Vector3, yaw: float}`.
@@ -386,28 +531,11 @@ impl DcWorld {
         texts.map(|text| GString::from(text.as_str())).collect()
     }
 
-    /// Streets for the HUD's map, as `street_mesh.gd` takes them.
+    /// Streets for the HUD's map, as `street_mesh.gd` takes them. Always the same list.
     #[func]
-    fn map_streets(&self) -> Array<VarDictionary> {
-        self.streets
-            .streets
-            .iter()
-            .filter(|s| s.class < StreetClass::Service)
-            .map(|street| {
-                let points: PackedVector2Array = street
-                    .points
-                    .iter()
-                    .map(|p| Vector2::new(p[0], p[2]))
-                    .collect();
-                vdict! {
-                    "points" => &points,
-                    "width" => street.width_m,
-                    "main" => street.class <= StreetClass::Secondary,
-                    "closed" => false,
-                    "name" => street.name.as_str(),
-                }
-            })
-            .collect()
+    fn map_streets(&mut self) -> Array<VarDictionary> {
+        while self.list_street() {}
+        self.street_list.clone()
     }
 
     /// Empty: the city has too many buildings for the map's drawing.
@@ -462,8 +590,8 @@ impl DcWorld {
     /// first: `{name, at: Vector2, along: Vector2, length, main}`.
     #[func]
     fn map_labels(&self) -> Array<VarDictionary> {
-        let labels = self.streets.labels().into_iter();
-        labels
+        self.labels
+            .iter()
             .filter(|l| l.class < StreetClass::Service)
             .map(|l| {
                 vdict! {
@@ -643,6 +771,30 @@ impl DcWorld {
         }
     }
 
+    /// Gives a block one of its pieces. Before the world enters the tree only the ground
+    /// under the car gets them; the rest waits, or all of it would arrive in one frame.
+    fn put(&mut self, id: BlockId, mut block: Gd<Node3D>, piece: Gd<Node>) {
+        let under = |at: Vector3| id.distance(at.x, at.z) <= UNDER_CAR_M;
+        if self.base().is_inside_tree() || self.filling.is_some_and(under) {
+            block.add_child(&piece);
+        } else {
+            self.outside.push_back((block, piece));
+        }
+    }
+
+    /// Puts one of the pieces made ahead of time in the tree. False when there is none.
+    fn bring_in(&mut self) -> bool {
+        let Some((mut block, piece)) = self.outside.pop_front() else {
+            return false;
+        };
+        if block.is_instance_valid() {
+            block.add_child(&piece);
+        } else {
+            piece.free();
+        }
+        true
+    }
+
     /// Turns finished blocks into jobs.
     fn receive(&mut self) {
         while let Some((id, detail, result)) = self.loader.as_ref().and_then(Loader::poll) {
@@ -784,10 +936,13 @@ impl DcWorld {
         };
         let start = Instant::now();
         match job {
-            Job::Collide(collider) => node.add_child(&self.body(&collider)),
+            Job::Collide(collider) => {
+                let body = self.body(&collider);
+                self.put(id, node, body.upcast());
+            }
             Job::Posts(props) => {
                 if let Some((posts, body)) = Posts::new(props) {
-                    node.add_child(&body);
+                    self.put(id, node, body.upcast());
                     if let Some(standing) = self.standing.get_mut(&(id, detail)) {
                         standing.posts = Some(posts);
                     }
@@ -799,7 +954,7 @@ impl DcWorld {
                 if let Some(material) = self.material(mesh.surface) {
                     instance.set_material_override(&material);
                 }
-                node.add_child(&instance);
+                self.put(id, node, instance.upcast());
             }
             Job::Place(index, props) => {
                 if let Some(mesh) = self.prop_meshes.get(index).flatten() {
@@ -810,7 +965,7 @@ impl DcWorld {
                     } else {
                         self.prop_reach_m
                     });
-                    node.add_child(&many);
+                    self.put(id, node, many.clone().upcast());
                     let gives = props.first().is_some_and(|p| p.kind.breaks().is_some());
                     if (light || gives)
                         && let Some(standing) = self.standing.get_mut(&(id, detail))
