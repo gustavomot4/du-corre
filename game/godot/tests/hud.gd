@@ -6,6 +6,8 @@ extends SceneTree
 
 const TRACK := "res://tracks/circuit.tscn"
 const FILE := "user://hud_test_settings.cfg"
+const FrameLog := preload("res://shared/frame_log.gd")
+const LOG := "user://hud_test_log.txt"
 const GameSettings := preload("res://shared/settings/game_settings.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 
@@ -45,7 +47,24 @@ func _run() -> void:
 	await _check_menu()
 	_check_windows()
 	_check_file()
+	await _check_log()
 	_finish()
+
+
+# The report of F9 (frame_log.gd): a frame held on purpose shows up in it.
+func _check_log() -> void:
+	var watch := FrameLog.new()
+	root.add_child(watch)
+	for _i in 5:
+		await process_frame
+	OS.delay_msec(60)
+	await process_frame
+	await process_frame
+	_expect(watch.save(LOG), "the frame log should be written")
+	var text := FileAccess.get_file_as_string(LOG)
+	_expect(text.contains("video/graphics: "), "the frame log should name the settings")
+	_expect(text.contains("desenhos novos"), "the frame log should have the long frame")
+	watch.queue_free()
 
 
 func _check_pairs() -> void:

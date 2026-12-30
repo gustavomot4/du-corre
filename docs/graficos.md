@@ -126,6 +126,17 @@ Média boa não garante jogo liso: um quadro de 200 ms no meio de mil rápidos �
 - **Entrar na árvore custa.** Corpo com malha de colisão é montado nessa hora. O `DcWorld` põe as peças dos blocos aos poucos (`put` e `bring_in`).
 - **O tocador de vídeo do Godot trabalha na linha principal**, e cada pulo levava 0,25 s.
 
+### Medir no computador do dono
+
+F9 grava `du-corre-medicao.txt` na Área de Trabalho, com tudo desde que o jogo abriu ([frame_log.gd](../game/godot/shared/frame_log.gd)). Um quadro de mais de 25 ms entra na lista dos longos, dividido em quatro partes:
+
+- **jogo:** os scripts e a ponte;
+- **desenho:** preparar o quadro e entregar à placa de vídeo;
+- **espera e física:** o Jolt e a sincronia com a tela;
+- **placa:** o tempo da placa de vídeo no quadro 3D.
+
+`desenhos novos` conta o que a placa teve de compilar. Se um quadro longo no meio da rua tem esse número alto, falta esse desenho no ensaio da cortina ([light_rehearsal.gd](../game/godot/world/light_rehearsal.gd)).
+
 ## Requisito mínimo
 
 Só se descobre medindo: rodar o benchmark no preset "baixo" em máquinas mais fracas (amigos, testadores da comunidade quando o jogo for público) e anotar onde ainda dá 30 e 60 fps.

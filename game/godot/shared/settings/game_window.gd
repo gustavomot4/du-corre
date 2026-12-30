@@ -3,6 +3,7 @@
 extends Node
 
 const GameSettings := preload("res://shared/settings/game_settings.gd")
+const FrameLog := preload("res://shared/frame_log.gd")
 const NAME := "GameWindow"
 
 var _settings: RefCounted
@@ -35,6 +36,9 @@ func _ready() -> void:
 	_settings = GameSettings.shared()
 	_settings.connect("changed", _on_setting_changed)
 	_apply()
+	# Follows the game through every scene too. Tests and photos have their own measures.
+	if is_ours():
+		add_child(FrameLog.new())
 
 
 func _exit_tree() -> void:
