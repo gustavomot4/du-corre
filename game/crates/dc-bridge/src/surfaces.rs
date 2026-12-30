@@ -57,6 +57,15 @@ impl DcSurfaces {
     }
 }
 
+impl Drop for DcSurfaces {
+    fn drop(&mut self) {
+        // Quitting unloads this library: see DcCarSound.
+        if let Some(pending) = self.pending.take() {
+            let _ = pending.join();
+        }
+    }
+}
+
 /// The colours of the finished picture (`dc_surfaces::film`).
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]

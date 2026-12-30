@@ -2,12 +2,12 @@
 # thread may have to wait for the main one, the only that talks to the graphics card. In
 # the WorkerThreadPool that can lock the game for good: the physics runs there too, and the
 # main thread waits for it. Here nobody waits but whoever asked, with `wait`.
-extends Node
+extends RefCounted
 
 const MOST_THREADS := 3
 const NAP_USEC := 200
 
-static var _keeper: Node
+static var _has_end := false
 static var _threads: Array[Thread] = []
 static var _waiting: Array[Work] = []
 static var _lock := Mutex.new()
@@ -31,10 +31,9 @@ static func begin(what: Callable) -> Work:
 	work._what = what
 	if _closing:
 		return work
-	if not is_instance_valid(_keeper):
-		_keeper = new()
-		_keeper.name = "SideWork"
-		(Engine.get_main_loop() as SceneTree).root.add_child.call_deferred(_keeper)
+	if not _has_end:
+		_has_end = true
+		(Engine.get_main_loop() as SceneTree).root.tree_exiting.connect(_end)
 	_lock.lock()
 	_waiting.append(work)
 	_lock.unlock()
@@ -69,7 +68,7 @@ static func _labour() -> void:
 
 
 # The game is leaving: whoever is in the middle of something ends it, and the rest is off.
-func _exit_tree() -> void:
+static func _end() -> void:
 	_lock.lock()
 	_closing = true
 	_waiting.clear()

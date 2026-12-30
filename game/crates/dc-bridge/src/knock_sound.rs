@@ -50,6 +50,15 @@ impl DcKnockSound {
     }
 }
 
+impl Drop for DcKnockSound {
+    fn drop(&mut self) {
+        // Quitting unloads this library: see DcCarSound.
+        if let Some(pending) = self.making.take() {
+            let _ = pending.join();
+        }
+    }
+}
+
 fn sound_of(kind: PropKind) -> Option<Knock> {
     match kind {
         PropKind::Bin => Some(Knock::Bin),

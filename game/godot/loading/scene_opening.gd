@@ -12,11 +12,16 @@ const LoadingFilm := preload("res://loading/loading_film.gd")
 const SHOWN_FRAMES := 2
 ## Main thread time per frame while the film plays, ms.
 const BUDGET_MS := 6.0
+const NAP_MS := 2
+const LET_GO_MS := 100
 
 ## What the curtain says from the start; the scene may change it.
 var title := ""
 
 var _path := ""
+var _reading := false
+# Until somebody takes it.
+var _scene: Node3D
 var _curtain := OpeningCurtain.new()
 
 
@@ -43,22 +48,43 @@ func _ready() -> void:
 	_build()
 
 
+# Leaving in the middle: the reading ends first, or the engine closes under it, and a
+# scene that nobody got yet goes away here.
+func _exit_tree() -> void:
+	while _reading and _is_on_its_way():
+		RenderingServer.force_sync()
+		OS.delay_msec(NAP_MS)
+	if _reading:
+		# It counts as read a moment before its thread lets go of it.
+		OS.delay_msec(LET_GO_MS)
+		ResourceLoader.load_threaded_get(_path)
+	if _scene != null:
+		_scene.free()
+
+
+func _is_on_its_way() -> bool:
+	return ResourceLoader.load_threaded_get_status(_path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS
+
+
 func _build() -> void:
 	for i in SHOWN_FRAMES:
 		await get_tree().process_frame
-	ResourceLoader.load_threaded_request(_path, "", true)
-	while ResourceLoader.load_threaded_get_status(_path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	_reading = ResourceLoader.load_threaded_request(_path, "", true) == OK
+	while _is_on_its_way():
 		await get_tree().process_frame
-	var scene := (ResourceLoader.load_threaded_get(_path) as PackedScene).instantiate() as Node3D
+	_reading = false
+	_scene = (ResourceLoader.load_threaded_get(_path) as PackedScene).instantiate() as Node3D
 	await get_tree().process_frame
-	if scene.has_method("warm_up"):
-		while not bool(scene.call("warm_up", BUDGET_MS)):
+	if _scene.has_method("warm_up"):
+		while not bool(_scene.call("warm_up", BUDGET_MS)):
 			await get_tree().process_frame
-	if "curtain" in scene:
-		scene.set("curtain", _curtain)
+	if "curtain" in _scene:
+		_scene.set("curtain", _curtain)
 	else:
 		_curtain.waiting = false
-	built.emit(scene)
+	var ready := _scene
+	_scene = null
+	built.emit(ready)
 
 
 func _change_to(scene: Node3D) -> void:
