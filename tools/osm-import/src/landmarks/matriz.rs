@@ -60,7 +60,7 @@ impl Model<'_> {
         ] {
             self.clock_tower([x, FACE + 4.0], tile);
         }
-        self.nave();
+        self.nave_of_1896();
         self.house_of_the_square();
         self.taxi_rank(&lie);
     }
@@ -140,7 +140,7 @@ impl Model<'_> {
                     render,
                 );
                 self.lump(across, [u - 0.4, u + 0.4], [1.9, 12.7], [0.0, 0.26], light);
-                self.capital(across.at(u, 0.0, 0.0), 0.44, [12.6, 13.9], gold);
+                self.leafed_head(across.at(u, 0.0, 0.0), 0.44, [12.6, 13.9], gold);
             }
         }
         // Along the sides of the towers.
@@ -201,7 +201,10 @@ impl Model<'_> {
     }
 
     /// Leaves of stone round the head of a column.
-    fn capital(&mut self, c: P3, r: f64, y: P2, color: [u8; 4]) {
+    fn leafed_head(&mut self, c: P3, r: f64, y: P2, color: [u8; 4]) {
+        if !self.near {
+            return;
+        }
         let c = [c[0], c[2]];
         let tall = y[1] - y[0];
         let at = |k: f64, h: f64| [r * k, y[0] + tall * h];
@@ -250,6 +253,9 @@ impl Model<'_> {
 
     /// The rosy pediment over a door: a shelf and an arc on it.
     fn hood_of_pink(&mut self, w: Wall, u: f64, y: f64, half: f64) {
+        if !self.near {
+            return;
+        }
         let pink = self.dressed(Stone::MatrizPink);
         let k = half / 1.12;
         self.lump(
@@ -284,6 +290,9 @@ impl Model<'_> {
 
     /// Something between a vase and a pine cone, on a small block.
     fn pine_cone(&mut self, c: P2, y: f64, tall: f64, color: [u8; 4]) {
+        if !self.near {
+            return;
+        }
         let at = |r: f64, h: f64| [r * tall, y + h * tall];
         let around = |k: usize| [c[k] - 0.26 * tall, c[k] + 0.26 * tall];
         self.cuboid(around(0), [y, y + 0.3 * tall], around(1), color);
@@ -365,7 +374,7 @@ impl Model<'_> {
                 self.cuboid(around(x, 0.74), [-1.5, 2.1], around(1.0, 0.74), render);
                 self.cuboid(around(x, 0.82), [2.1, 2.3], around(1.0, 0.82), light);
                 self.shaft([x, 1.0], 0.55, [2.3, 12.4], render);
-                self.capital([x, 0.0, 1.0], 0.5, [12.4, 13.9], gold);
+                self.leafed_head([x, 0.0, 1.0], 0.5, [12.4, 13.9], gold);
             }
             // The entablature comes forward over each pair.
             self.great_cornice(ends, [0.3, FACE]);
@@ -563,8 +572,11 @@ impl Model<'_> {
             self.cuboid(around(c, 1.15), [CORNICE, 20.4], [z[0] - 0.7, z[1]], render);
             self.cuboid(around(c, 0.7), [20.4, 23.0], [z[0] + 0.1, z[1]], render);
             for x in [c - 0.72, c + 0.72] {
+                if !self.near {
+                    break;
+                }
                 self.shaft([x, z[0] - 0.25], 0.26, [20.4, 22.5], render);
-                self.capital([x, 0.0, z[0] - 0.25], 0.24, [22.5, 23.0], gold);
+                self.leafed_head([x, 0.0, z[0] - 0.25], 0.24, [22.5, 23.0], gold);
                 self.pine_cone([x, z[0]], 24.0, 1.5, light);
             }
             self.cuboid(around(c, 1.2), [23.0, 23.6], [z[0] - 0.65, z[1]], render);
@@ -656,6 +668,9 @@ impl Model<'_> {
         }
         self.mouldings(x, z, &cornice(30.6), light);
         for w in Wall::round(x, z) {
+            if !self.near {
+                break;
+            }
             // A low gable over each clock.
             let at = |u: f64| w.long / 2.0 + u;
             self.plate(
@@ -765,7 +780,7 @@ impl Model<'_> {
     }
 
     /// The body of the church behind its front.
-    fn nave(&mut self) {
+    fn nave_of_1896(&mut self) {
         let light = self.dressed(Stone::MatrizMoulding);
         for (x, z, tall, rise, windows) in [
             ([19.7, 34.7], [10.4, 35.0], 14.6, 4.2, [0, 5, 0, 5]),
