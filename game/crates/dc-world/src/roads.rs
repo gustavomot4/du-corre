@@ -3,6 +3,7 @@
 
 use std::ops::Deref;
 
+use crate::grid::Grid;
 use crate::path::Leg;
 use crate::reach::{at, length, project};
 use crate::streets::StreetGraph;
@@ -17,8 +18,9 @@ pub struct Roads {
     first: Vec<usize>,
     /// Length of each street, m.
     long: Vec<f32>,
-    /// The box around each street: least x and z, most x and z.
-    boxes: Vec<[f32; 4]>,
+    /// The streets by where they run, and the width of the widest, m.
+    grid: Grid,
+    widest_m: f32,
     /// See `Roads::leads_round`.
     rounds: Vec<bool>,
 }
@@ -42,27 +44,18 @@ impl From<StreetGraph> for Roads {
             first.push(next.len());
         }
         let long = graph.streets.iter().map(|s| length(&s.points)).collect();
-        let boxes = graph
-            .streets
-            .iter()
-            .map(|s| {
-                let empty = [f32::INFINITY, f32::INFINITY, -f32::INFINITY, -f32::INFINITY];
-                s.points.iter().fold(empty, |b, p| {
-                    [
-                        b[0].min(p[0]),
-                        b[1].min(p[2]),
-                        b[2].max(p[0]),
-                        b[3].max(p[2]),
-                    ]
-                })
-            })
-            .collect();
+        let mut grid = Grid::default();
+        for (index, street) in graph.streets.iter().enumerate() {
+            grid.add_line(index as u32, street.points.iter().map(|p| [p[0], p[2]]));
+        }
+        let widest_m = graph.streets.iter().map(|s| s.width_m).fold(0.0, f32::max);
         let mut roads = Self {
             graph,
             next,
             first,
             long,
-            boxes,
+            grid,
+            widest_m,
             rounds: Vec::new(),
         };
         roads.rounds = roads.find_rounds();
@@ -90,27 +83,35 @@ impl Roads {
 
     /// The street nearest to a point (x, z), or the nearest one that leads round.
     pub(crate) fn nearest_street(&self, to: [f32; 2], round: bool) -> Option<usize> {
-        let mut best: Option<(f32, usize)> = None;
-        for (index, street) in self.streets.iter().enumerate() {
+        self.grid.nearest(to, |index| {
+            let index = index as usize;
+            let street = &self.streets[index];
             let fits = !round || self.rounds[index * 2] || self.rounds[index * 2 + 1];
             if street.points.len() < 2 || !fits {
-                continue;
-            }
-            // Most streets are out of the running by their box alone.
-            let [west, north, east, south] = self.boxes[index];
-            let x = (west - to[0]).max(to[0] - east).max(0.0);
-            let z = (north - to[1]).max(to[1] - south).max(0.0);
-            if best.is_some_and(|(away, _)| x.hypot(z) > away) {
-                continue;
+                return None;
             }
             let (along, _) = project(&street.points, to);
             let (p, _) = at(&street.points, along);
-            let away = (p[0] - to[0]).hypot(p[2] - to[1]);
-            if best.is_none_or(|(least, _)| away < least) {
-                best = Some((away, index));
-            }
-        }
-        best.map(|(_, index)| index)
+            Some(((p[0] - to[0]).hypot(p[2] - to[1]), index))
+        })
+    }
+
+    /// Streets that may run closer than `reach_m` to a point (x, z).
+    pub(crate) fn around(&self, at: [f32; 2], reach_m: f32) -> Vec<u32> {
+        self.grid.around(at, reach_m)
+    }
+
+    /// The least of `measure`, a distance to `at`, among the streets.
+    pub(crate) fn nearest<T: Copy>(
+        &self,
+        at: [f32; 2],
+        measure: impl FnMut(u32) -> Option<(f32, T)>,
+    ) -> Option<T> {
+        self.grid.nearest(at, measure)
+    }
+
+    pub(crate) fn widest_m(&self) -> f32 {
+        self.widest_m
     }
 
     fn find_rounds(&self) -> Vec<bool> {

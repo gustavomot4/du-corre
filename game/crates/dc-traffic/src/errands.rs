@@ -2,7 +2,7 @@
 //! out at the kerb with the hazard lights on, a car that parks and another that
 //! leaves its place.
 
-use dc_world::{Block, Prop, PropKind};
+use dc_world::{Block, Grid, Prop, PropKind};
 
 use crate::geometry::{Line, Point, dot, right};
 use crate::lanes::LaneNet;
@@ -38,9 +38,14 @@ impl Places {
     /// Tells the lanes what is beside them.
     pub(crate) fn settle(&self, net: &mut LaneNet) {
         let rides: Vec<Line> = self.rides.iter().map(|r| Line::new(r.clone())).collect();
+        let mut grid = Grid::default();
+        for (i, ride) in rides.iter().enumerate() {
+            grid.add_line(i as u32, ride.points.iter().map(|p| [p[0], p[2]]));
+        }
         for lane in net.lanes.iter_mut().filter(|l| !l.turn) {
             if lane.beside[1].is_none() {
-                lane.left_m = lane.left_m.min(room_beside(&lane.line, &rides));
+                let room = room_beside(&lane.line, lane.left_m, &rides, &grid);
+                lane.left_m = lane.left_m.min(room);
             }
             let (low, high) = lane.line.bounds();
             let within = |x: f32, z: f32, by: f32| {
@@ -82,13 +87,16 @@ impl Places {
 }
 
 /// From the middle of a lane to the cycle lane beside it, m: as little as it is
-/// along most of it.
-fn room_beside(line: &Line, rides: &[Line]) -> f32 {
+/// along most of it. Only told when it is less than `most`.
+fn room_beside(line: &Line, most: f32, rides: &[Line], grid: &Grid) -> f32 {
     let count = (line.length() / RIDE_EVERY_M).ceil().max(1.0) as usize;
     let mut rooms: Vec<f32> = (0..=count)
         .map(|k| {
             let p = line.at(line.length() * k as f32 / count as f32);
-            let near = rides.iter().filter_map(|r| r.nearest(p, 0.0));
+            let near = grid.around([p[0], p[2]], most.max(0.0) + RIDE_HALF_M);
+            let near = near
+                .iter()
+                .filter_map(|r| rides[*r as usize].nearest(p, 0.0));
             near.map(|n| n.distance).fold(f32::INFINITY, f32::min) - RIDE_HALF_M
         })
         .collect();

@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use dc_world::{Block, Phase, Right, RightOfWay, Street, StreetClass, StreetGraph};
+use dc_world::{Block, Grid, Phase, Right, RightOfWay, Street, StreetClass, StreetGraph};
 
 use crate::geometry::{Line, Point, curve, direction, distance, dot};
 
@@ -89,6 +89,7 @@ pub struct Lane {
 #[derive(Debug, Clone, Default)]
 pub struct LaneNet {
     pub lanes: Vec<Lane>,
+    grid: Grid,
 }
 
 /// One direction of a stretch, cut short of its junctions.
@@ -161,7 +162,18 @@ impl LaneNet {
         net.add_turns(graph, &ways);
         net.place_lights(lights);
         net.give_rights(graph, &ways);
+        for (i, lane) in net.lanes.iter().enumerate() {
+            let line = lane.line.points.iter().map(|p| [p[0], p[2]]);
+            net.grid.add_line(i as u32, line);
+        }
         net
+    }
+
+    /// The lanes that may run closer than `reach_m` to `p`, in order: whoever asks
+    /// still has to measure, but not the whole city.
+    pub fn around(&self, p: Point, reach_m: f32) -> impl Iterator<Item = (u32, &Lane)> {
+        let near = self.grid.around([p[0], p[2]], reach_m);
+        near.into_iter().map(|i| (i, &self.lanes[i as usize]))
     }
 
     /// Who goes first at the junctions without lights, as the signs have it.
@@ -410,9 +422,14 @@ impl LaneNet {
     fn place_lights(&mut self, lights: &[Light]) {
         /// From a light on the kerb to the furthest lane it is for, m.
         const REACH: f32 = 16.0;
+        let mut grid = Grid::default();
+        for (i, light) in lights.iter().enumerate() {
+            grid.add_line(i as u32, [[light.at[0], light.at[2]]]);
+        }
         for lane in self.lanes.iter_mut().filter(|l| !l.turn) {
             let (low, high) = lane.line.bounds();
-            for light in lights {
+            let near = grid.within(low.map(|v| v - REACH), high.map(|v| v + REACH));
+            for light in near.into_iter().map(|i| &lights[i as usize]) {
                 let (x, z) = (light.at[0], light.at[2]);
                 if x < low[0] - REACH
                     || x > high[0] + REACH
@@ -605,6 +622,22 @@ pub(crate) mod tests {
             // Between the middle line and the parked cars.
             let x = lane.line.at(50.0)[0].abs();
             assert!((0.85..=2.0).contains(&x), "{x}");
+        }
+    }
+
+    #[test]
+    fn whoever_asks_around_a_place_hears_of_every_lane_there() {
+        let net = LaneNet::build(&cross(), &[]);
+        for k in 0..60 {
+            let p = [k as f32 * 7.0 - 210.0, 0.0, k as f32 * -3.0 + 90.0];
+            let told: Vec<u32> = net.around(p, 12.0).map(|(i, _)| i).collect();
+            assert!(told.is_sorted());
+            for (i, lane) in net.lanes.iter().enumerate() {
+                let near = lane.line.nearest(p, 0.0);
+                if near.is_some_and(|n| n.distance < 12.0) {
+                    assert!(told.contains(&(i as u32)), "{i} at {p:?}");
+                }
+            }
         }
     }
 

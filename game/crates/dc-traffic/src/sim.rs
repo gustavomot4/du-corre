@@ -556,7 +556,7 @@ impl Traffic {
         let car = &self.cars[i];
         let facing = car.pose().heading();
         let mut best: Option<(u32, f32, f32)> = None;
-        for (index, lane) in self.net.lanes.iter().enumerate() {
+        for (index, lane) in self.net.around(car.front, REJOIN_M) {
             let Some(near) = lane.line.nearest(car.front, 0.0) else {
                 continue;
             };
@@ -564,7 +564,7 @@ impl Traffic {
             let level = (lane.line.at(near.along)[1] - car.front[1]).abs() < 1.5;
             let closer = best.is_none_or(|(_, _, d)| near.distance < d);
             if level && along > REJOIN_ALONG && near.distance < REJOIN_M && closer {
-                best = Some((index as u32, near.along, near.distance));
+                best = Some((index, near.along, near.distance));
             }
         }
         let (lane, s, _) = best?;
@@ -645,7 +645,7 @@ impl Traffic {
         self.around_at = Some(player.at);
         self.around.clear();
         let mut total = 0.0;
-        for (i, lane) in self.net.lanes.iter().enumerate() {
+        for (i, lane) in self.net.around(player.at, self.settings.reach_m) {
             if lane.turn || lane.line.length() < STUB_M || lane.next.is_empty() {
                 continue;
             }
@@ -653,18 +653,13 @@ impl Traffic {
             if near.is_none_or(|n| n.distance > self.settings.reach_m) {
                 continue;
             }
-            let flow = match self.crawls(i as u32) {
+            let flow = match self.crawls(i) {
                 true => flow(lane.class).max(CRAWL_FLOW),
                 false => flow(lane.class),
             };
-            let flow = flow
-                * if self.reserved(i as u32) {
-                    BUS_FLOW
-                } else {
-                    1.0
-                };
+            let flow = flow * if self.reserved(i) { BUS_FLOW } else { 1.0 };
             total += lane.line.length() * flow;
-            self.around.push((i as u32, total));
+            self.around.push((i, total));
         }
     }
 
@@ -1636,23 +1631,18 @@ impl Traffic {
     /// and how far to the right.
     fn lane_beside(&self, pose: &Pose) -> Option<(u32, f32, f32)> {
         let facing = pose.heading();
-        let lanes = self.net.lanes.iter().enumerate();
-        lanes
+        self.net
+            .around(pose.front, 4.0)
             .filter(|(_, l)| !l.turn && l.beside[0].is_none())
             .filter_map(|(i, lane)| {
-                let (low, high) = lane.line.bounds();
                 let p = pose.front;
-                let far = p[0] < low[0] - 4.0
-                    || p[0] > high[0] + 4.0
-                    || p[2] < low[1] - 4.0
-                    || p[2] > high[1] + 4.0;
-                let near = if far { None } else { lane.line.nearest(p, 0.0) }?;
+                let near = lane.line.nearest(p, 0.0)?;
                 let at = lane.line.at(near.along);
                 let way = lane.line.heading(near.along);
                 let aside = dot([p[0] - at[0], p[2] - at[2]], right(way));
                 let fits = dot(way, facing) > 0.95 && (1.2..3.2).contains(&aside);
                 let inside = near.along > 7.0 && near.along < lane.line.length() - 14.0;
-                (fits && inside).then_some((i as u32, near.along, aside))
+                (fits && inside).then_some((i, near.along, aside))
             })
             .min_by(|a, b| a.2.total_cmp(&b.2))
     }

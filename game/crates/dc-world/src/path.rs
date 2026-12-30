@@ -1,5 +1,6 @@
 //! Finding a way along a street by its name, from the street graph.
 
+use crate::roads::Roads;
 use crate::streets::{Street, StreetGraph};
 
 type Point = [f32; 3];
@@ -21,6 +22,44 @@ impl Leg {
             street: index / 2,
             backwards: index % 2 == 1,
         }
+    }
+}
+
+impl Roads {
+    /// Name of the street under (`x`, `z`), or beside it within `margin`.
+    pub fn street_at(&self, at: [f32; 2], margin: f32) -> Option<&str> {
+        let mut best: Option<(f32, &str)> = None;
+        for index in self.around(at, self.widest_m() * 0.5 + margin) {
+            let street = &self.streets[index as usize];
+            if street.name.is_empty() {
+                continue;
+            }
+            let reach = street.width_m * 0.5 + margin;
+            for pair in street.points.windows(2) {
+                let distance = segment_distance(at, pair[0], pair[1]);
+                if distance <= reach && best.is_none_or(|(d, _)| distance < d) {
+                    best = Some((distance, &street.name));
+                }
+            }
+        }
+        best.map(|(_, name)| name)
+    }
+
+    /// The closest spot on a road and the way traffic runs there, (x, z).
+    pub fn nearest_road(&self, at: [f32; 2]) -> Option<(Point, [f32; 2])> {
+        self.nearest(at, |index| {
+            let mut best: Option<(f32, (Point, [f32; 2]))> = None;
+            for pair in self.streets[index as usize].points.windows(2) {
+                let (a, b) = (pair[0], pair[1]);
+                let t = closest_share(at, a, b);
+                let spot = [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t);
+                let distance = (spot[0] - at[0]).hypot(spot[2] - at[1]);
+                if best.is_none_or(|(d, _)| distance < d) {
+                    best = Some((distance, (spot, direction(a, b))));
+                }
+            }
+            best
+        })
     }
 }
 
@@ -51,38 +90,6 @@ impl StreetGraph {
             };
             leg = next;
         }
-    }
-
-    /// Name of the street under (`x`, `z`), or beside it within `margin`.
-    pub fn street_at(&self, at: [f32; 2], margin: f32) -> Option<&str> {
-        let mut best: Option<(f32, &str)> = None;
-        for street in self.streets.iter().filter(|s| !s.name.is_empty()) {
-            let reach = street.width_m * 0.5 + margin;
-            for pair in street.points.windows(2) {
-                let distance = segment_distance(at, pair[0], pair[1]);
-                if distance <= reach && best.is_none_or(|(d, _)| distance < d) {
-                    best = Some((distance, &street.name));
-                }
-            }
-        }
-        best.map(|(_, name)| name)
-    }
-
-    /// The closest spot on a road and the way traffic runs there, (x, z).
-    pub fn nearest_road(&self, at: [f32; 2]) -> Option<(Point, [f32; 2])> {
-        let mut best: Option<(f32, Point, [f32; 2])> = None;
-        for street in &self.streets {
-            for pair in street.points.windows(2) {
-                let (a, b) = (pair[0], pair[1]);
-                let t = closest_share(at, a, b);
-                let spot = [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t);
-                let distance = (spot[0] - at[0]).hypot(spot[2] - at[1]);
-                if best.is_none_or(|(d, ..)| distance < d) {
-                    best = Some((distance, spot, direction(a, b)));
-                }
-            }
-        }
-        best.map(|(_, spot, way)| (spot, way))
     }
 
     fn named(&self, name: &str) -> impl Iterator<Item = (usize, &Street)> {
@@ -253,12 +260,12 @@ mod tests {
 
     #[test]
     fn the_street_and_the_road_under_a_point_are_found() {
-        let graph = StreetGraph {
+        let graph = Roads::from(StreetGraph {
             streets: vec![
                 street("Augusta", false, [1, 2], &[[0.0, 0.0], [0.0, 90.0]]),
                 street("", false, [2, 3], &[[0.0, 90.0], [50.0, 90.0]]),
             ],
-        };
+        });
         assert_eq!(graph.street_at([5.0, 30.0], 2.0), Some("Augusta"));
         assert_eq!(graph.street_at([9.0, 30.0], 2.0), None);
         let Some((spot, way)) = graph.nearest_road([30.0, 80.0]) else {

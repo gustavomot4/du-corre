@@ -35,15 +35,7 @@ pub fn judge(
 ) -> Verdict {
     let mut verdict = Verdict::default();
     let (mut along, mut against, mut crossing) = (false, false, false);
-    for lane in &net.lanes {
-        let (low, high) = lane.line.bounds();
-        let outside = now[0] < low[0] - ON_STREET_M
-            || now[0] > high[0] + ON_STREET_M
-            || now[2] < low[1] - ON_STREET_M
-            || now[2] > high[1] + ON_STREET_M;
-        if outside {
-            continue;
-        }
+    for (_, lane) in net.around(now, ON_STREET_M) {
         let Some(near) = lane.line.nearest(now, 0.0) else {
             continue;
         };
