@@ -320,6 +320,14 @@ Mesmo método do Centro (D-137): medida do OpenStreetMap, fotos só consultadas,
 | Itaú Cultural | Vidro azul, trama de hexágonos de aço branco na frente e numa faixa de cada lado, base com escoras, tambor preto e laranja sobre pernas e antena | Planta e 58 m do OpenStreetMap, o resto de fotos |
 | Japan House | Cortina de ripas de cedro de tamanhos diferentes em 36 m de frente, vidro iluminado em dois andares atrás dela e parede de peças brancas vazadas do lado da praça | Planta do OpenStreetMap; 36 m e três andares de [Kengo Kuma](https://kkaa.co.jp/en/project/japan-house-sao-paulo/); a altura de 14,4 m é estimada em foto, porque os 24 m do mapa não combinam com três andares |
 
+**Banco Central, Sesc e o banco da esquina da Augusta.** Código em [hung.rs](../tools/osm-import/src/landmarks/hung.rs).
+
+| Prédio | No jogo | De onde vem |
+|---|---|---|
+| Banco Central | Quatro lâminas de metal escuro em volta de um miolo, cortadas no nono andar, com quatro torres de concreto entre elas, lâminas verticais nas janelas e coroa aberta no topo | Planta e 82 m do OpenStreetMap, o resto de fotos |
+| Sesc | Chapas cinza com rasgos escuros de tamanhos diferentes, lado de vidro com as escadas, dois tubos redondos de concreto, varandas na quina e bandeira | Planta e 58,9 m do OpenStreetMap, o resto de fotos. O lugar de cada rasgo é sorteado |
+| Banco da esquina | Pilares de granito marrom da largura dos vidros, galeria no térreo, jardim com guarda-corpo de vidro e a ala baixa descendo a Augusta | Planta e 90 m do OpenStreetMap, o resto de fotos. A marca é inventada |
+
 **Terreno em ladeira:** a Gazeta e o Conjunto Nacional têm os fundos numa rua até 7,5 m mais baixa. `above_the_avenue`, em [landmarks.rs](../tools/osm-import/src/landmarks.rs), diz a altura a partir da calçada da Paulista. **Chão da frente:** o que sobra dos lotes a até 24 m da calçada da avenida é piso de placas (`pave_fronts` em [ground.rs](../tools/osm-import/src/ground.rs)); só o terreno do casarão de 1905 continua de terra.
 
 **Simplificado ou estimado:** as alturas saíram de fotos, com erro de até meio metro. O brasão da Casa das Rosas virou uma concha, os relevos são desenho no shader e as pichações do casarão ficaram de fora. O lugar dos portões é estimado. Não há interior.

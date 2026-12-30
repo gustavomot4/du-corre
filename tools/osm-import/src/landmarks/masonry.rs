@@ -51,6 +51,8 @@ pub enum Stone {
     BluePost = 20,
     /// The steel louvres of the mall.
     Slat = 21,
+    /// The piers of the bank at the corner of the Rua Augusta.
+    RosyGranite = 22,
     /// From 32 on, the Radial Leste. Palácio das Indústrias: rosy brick, pale stone in
     /// courses, its mouldings, brown brick, what is carved, and iron painted red.
     PalaceRose = 32,

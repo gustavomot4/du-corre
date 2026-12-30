@@ -18,6 +18,7 @@ mod culture;
 mod figures;
 mod glass;
 mod houses;
+mod hung;
 mod imigrantes;
 mod industrias;
 mod italia;
@@ -118,6 +119,9 @@ pub enum Landmark {
     DrumTower = 52,
     CedarHouse = 53,
     DrumFoot = 54,
+    /// In `hung.rs`, with the bank, `Treasury`.
+    ArtsTower = 55,
+    BankWing = 56,
     /// Who stands beside them, in `neighbours.rs`.
     Mackenzie = 64,
     Bricola = 65,
@@ -208,11 +212,15 @@ const PLACES: &[(i64, Landmark)] = &[
     (258_418_502, Landmark::Podium),
     (1_218_038_200, Landmark::Slab),
     (300_541_049, Landmark::Bank),
+    (405_782_251, Landmark::BankWing),
     (407_403_382, Landmark::Pyramid),
     (1_460_250_380, Landmark::Broadcaster),
     (115_800_685, Landmark::Treasury),
     (315_938_639, Landmark::MilkGlass),
-    (301_601_821, Landmark::GlassTower),
+    (301_601_821, Landmark::ArtsTower),
+    // The low houses at its feet.
+    (409_182_265, Landmark::GlassTower),
+    (409_182_255, Landmark::GlassTower),
     (406_888_708, Landmark::OldMansion),
     (301_601_819, Landmark::RoseHouse),
     (406_706_669, Landmark::Diner),
@@ -381,6 +389,10 @@ impl Landmark {
             Self::DrumTower => Some(58.0),
             Self::CedarHouse => Some(14.4),
             Self::DrumFoot => Some(5.0),
+            Self::ArtsTower => Some(58.9),
+            Self::Bank => Some(90.2),
+            Self::BankWing => Some(21.6),
+            Self::Treasury => Some(82.0),
             Self::Pyramid => Some(99.5),
             Self::OldMansion => Some(6.6),
             Self::RoseHouse => Some(9.0),
@@ -449,8 +461,6 @@ impl Landmark {
     pub fn bay(self) -> f64 {
         match self {
             Self::Slab => 3.3,
-            Self::Bank => 0.95,
-            Self::Treasury => 3.0,
             Self::MilkGlass => 1.2,
             Self::GlassTower => 1.25,
             Self::Church => 3.4,
@@ -463,7 +473,7 @@ impl Landmark {
 
     pub fn parapet(self) -> f64 {
         match self {
-            Self::Treasury | Self::Wave => 1.0,
+            Self::Wave => 1.0,
             _ => 0.0,
         }
     }
@@ -494,6 +504,10 @@ impl Landmark {
                 | Self::DrumTower
                 | Self::CedarHouse
                 | Self::DrumFoot
+                | Self::ArtsTower
+                | Self::Bank
+                | Self::BankWing
+                | Self::Treasury
                 | Self::Cathedral
                 | Self::Opera
                 | Self::Annex
@@ -1403,14 +1417,6 @@ impl Model<'_> {
         }
         self.metro_board(0.11);
     }
-
-    fn bank(&mut self) {
-        let w = self.f.size[0];
-        // Upright beside the corner, on both sides of it.
-        let y = [5.0, 17.0];
-        self.advert([[w - 4.4, -0.75], [w - 1.4, -0.75]], y, BRAND_BANK, true);
-        self.advert([[w + 0.75, 1.4], [w + 0.75, 4.4]], y, BRAND_BANK, true);
-    }
 }
 
 /// Draws the whole of those that do not stand on the walls of their outline, and
@@ -1528,7 +1534,8 @@ pub fn dress(
     match landmark {
         Landmark::Podium => m.podium(),
         Landmark::Slab => m.slab(),
-        Landmark::Bank => m.bank(),
+        Landmark::Bank => m.bank(foot),
+        Landmark::BankWing => m.bank_wing(foot),
         Landmark::Pyramid => m.pyramid(foot),
         Landmark::Broadcaster => m.broadcaster(foot),
         Landmark::OldMansion => m.old_mansion(),
@@ -1544,6 +1551,8 @@ pub fn dress(
         Landmark::DrumTower => m.drum_tower(foot),
         Landmark::CedarHouse => m.cedar_house(foot),
         Landmark::DrumFoot => m.drum_foot(foot),
+        Landmark::ArtsTower => m.arts_tower(foot),
+        Landmark::Treasury => m.central_bank(foot),
         Landmark::Newsstand => m.newsstand(body, net),
         Landmark::MetroStairs => m.metro_stairs(),
         Landmark::MetroTotem => m.metro_totem(),
@@ -1553,8 +1562,7 @@ pub fn dress(
         Landmark::PinkTower => m.martinelli(body, terrain),
         Landmark::Station => m.station(body.top - body.street),
         Landmark::Annex => m.annex(body),
-        Landmark::Treasury
-        | Landmark::MilkGlass
+        Landmark::MilkGlass
         | Landmark::GlassTower
         | Landmark::PyramidFoot
         | Landmark::Wave

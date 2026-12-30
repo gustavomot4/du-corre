@@ -1139,12 +1139,7 @@ impl Buildings {
             (&self.shops, near),
             block,
         );
-        if near
-            && matches!(
-                landmark,
-                Landmark::Bank | Landmark::Treasury | Landmark::GlassTower
-            )
-        {
+        if near && landmark == Landmark::GlassTower {
             dressing::rooftop(b, b.style(), block);
         }
     }

@@ -834,7 +834,7 @@ impl Model<'_> {
     }
 
     /// Green, yellow and blue, on a pole.
-    fn flag(&mut self, [x, z]: P2, foot: f64) {
+    pub(super) fn flag(&mut self, [x, z]: P2, foot: f64) {
         let steel = self.trim(Trim::Paint, PAINT_STEEL);
         self.lathe([x, z], &[[0.07, foot], [0.04, foot + 11.0]], 6, steel);
         if !self.near {

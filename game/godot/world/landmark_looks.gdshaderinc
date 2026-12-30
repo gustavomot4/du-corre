@@ -25,6 +25,7 @@ const int ROWS = 48;
 const int BLUE_TOWER = 50;
 const int NATIONS = 51;
 const int CEDAR_HOUSE = 53;
+const int ARTS_TOWER = 55;
 
 struct Wall {
 	vec3 tone;
@@ -160,26 +161,19 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		return w;
 	}
 	if (which == BANK) {
-		float deep = 0.55;
-		vec3 fin = fins(m, slope, bay, 0.24, deep, pixel);
-		float shown = mix(fin.x, 0.50, blur);
-		float storey = 3.45;
-		float level = floor(fin.z / storey);
-		vec2 q = vec2(mod(fin.y, bay * 6.0), fin.z - level * storey);
-		vec2 room = vec2(floor(fin.y / (bay * 6.0)), level);
-		bool lobby = m.y < 6.4;
-		float lit = night * (lobby ? 1.0 : 0.75 * step(hash(room + s), hash(vec2(level, s)) < 0.3 ? 0.7 : 0.08));
-		Wall glass = pane_of(ray, outside, q, vec2(bay * 6.0, storey), room, m.y, vec3(0.16, 0.10, 0.07), 0.45, lit, lobby ? warm : cool, true, blur);
-		float slab = within(abs(q.y), 0.42, pixel);
-		glass.tone = mix(glass.tone, vec3(0.045, 0.026, 0.017), slab);
-		glass.glow *= 1.0 - slab;
-		vec3 copper = wall_tone(LANDMARK, which) * (0.75 + 0.35 * stain) * mix(1.0, 0.5 + 0.8 * fin.x, 1.0 - blur);
-		w.tone = mix(glass.tone, copper, smoothstep(0.0, 0.1, shown) * mix(1.0, 0.55, blur));
-		w.shine = mix(glass.shine, 0.42, step(0.05, shown));
-		w.metal = glass.metal * (1.0 - step(0.05, shown));
-		w.glow = glass.glow * (1.0 - smoothstep(0.0, 0.1, shown));
-		// Lamps at the foot wash the fins with gold.
-		w.glow += copper * vec3(1.0, 0.72, 0.38) * night * (1.5 * exp(-m.y * 0.075) + 0.10) * step(0.05, shown);
+		// Dark bronze glass, floor after floor, behind the piers of hung.rs.
+		const float STOREY = 3.45;
+		float level = floor(m.y / STOREY);
+		vec2 q = vec2(mod(m.x, 5.4), m.y - level * STOREY);
+		vec2 room = vec2(floor(m.x / 5.4), level);
+		float lit = night * 0.75 * step(hash(room + s), hash(vec2(level, s)) < 0.3 ? 0.7 : 0.08);
+		Wall glass = pane_of(ray, outside, q, vec2(5.4, STOREY), room, m.y, vec3(0.13, 0.10, 0.09), 0.45, lit, cool, true, blur);
+		float slab = within(q.y, 0.75, pixel);
+		float joint = lines(m.y, STOREY * 0.5, 0.03, pixel);
+		w.tone = mix(glass.tone, vec3(0.020, 0.017, 0.016), max(slab * 0.7, joint));
+		w.shine = mix(glass.shine, 0.25, joint);
+		w.glow = glass.glow * (1.0 - slab) * (1.0 - joint);
+		w.metal = glass.metal * (1.0 - joint);
 		return w;
 	}
 	if (which == PYRAMID) {
@@ -212,29 +206,52 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		return w;
 	}
 	if (which == TREASURY) {
-		float foot = 5.5;
-		float storey = 3.6;
-		vec3 fin = fins(m, slope, bay, 0.46, 0.7, pixel);
-		float level = floor((fin.z - foot) / storey);
-		vec2 q = vec2(mod(fin.y, bay), fin.z - foot - level * storey);
-		vec2 room = vec2(floor(fin.y / (bay * 4.0)), level);
-		bool lobby = m.y < foot;
-		if (lobby) {
-			q = vec2(mod(fin.y, bay * 2.0), fin.z);
-			level = -1.0;
-		}
-		float lit = night * (lobby ? 1.0 : 0.8 * step(hash(room + s), hash(vec2(level, s)) < 0.35 ? 0.65 : 0.12));
-		Wall glass = pane_of(ray, outside, q, vec2(bay * (lobby ? 2.0 : 1.0), lobby ? foot - 1.0 : storey), room, m.y, vec3(0.16, 0.15, 0.13), 0.25, lit, lobby ? warm : cool, true, blur);
-		float sill = lobby ? step(foot - 1.4, m.y) : within(q.y, 0.8, pixel);
-		vec3 concrete = skin * (0.62 + 0.5 * stain);
-		vec3 behind = mix(glass.tone, concrete * 0.8, sill);
-		float shown = mix(fin.x, 0.42, blur);
-		w.tone = mix(behind, concrete * mix(0.45 + 0.6 * fin.x, 0.8, blur), smoothstep(0.0, 0.1, shown) * mix(1.0, 0.5, blur));
-		float solid = max(sill, step(0.05, fin.x));
-		w.shine = mix(0.08, 0.88, solid);
-		relief.lean *= solid;
-		w.metal = glass.metal * (1.0 - solid);
-		w.glow = glass.glow * (1.0 - solid);
+		// Between the fins of dark metal, which are modelled: a pale beam at the foot of
+		// each floor, a sash and a fixed sheet over it. As FIRST and STOREY in hung.rs.
+		const float STOREY = 3.25;
+		const float BAY = 1.74;
+		float level = floor((m.y - 4.6) / STOREY);
+		vec2 q = vec2(mod(m.x, BAY), m.y - 4.6 - level * STOREY);
+		vec2 room = vec2(floor(m.x / (BAY * 3.0)), level);
+		float beam = step(q.y, 0.78);
+		float frame = max(within(abs(q.y - 1.75), 0.04, pixel), max(lines(m.x, BAY, 0.06, pixel), within(STOREY - q.y, 0.1, pixel)));
+		float lit = night * step(hash(room + s), hash(vec2(level, s)) < 0.3 ? 0.7 : 0.14) * 0.8;
+		Wall glass = pane_of(ray, outside, q - vec2(0.0, 0.78), vec2(BAY, STOREY - 0.78), room, m.y, vec3(0.13, 0.17, 0.19), 0.35, lit, cool, true, blur);
+		float blind = step(STOREY - 1.6 * hash(room + 4.0), q.y) * step(0.45, hash(room + 2.0));
+		glass.tone = mix(glass.tone, vec3(0.20, 0.20, 0.19), blind * 0.6);
+		vec3 pale = vec3(0.40, 0.385, 0.35) * stain * (0.8 + 0.25 * noise(vec2(m.x * 1.3, m.y * 0.3)));
+		w.tone = mix(mix(glass.tone, vec3(0.035, 0.037, 0.04), frame), pale, beam);
+		w.shine = mix(mix(glass.shine, 0.4, frame), 0.85, beam);
+		w.glow = glass.glow * (1.0 - frame) * (1.0 - beam) * mix(1.0, 0.5, blind);
+		w.metal = glass.metal * (1.0 - frame) * (1.0 - beam);
+		return w;
+	}
+	if (which == ARTS_TOWER) {
+		// Sheets of grey metal in long rows, and slots between them of all lengths:
+		// some thin, some a window high, at the end of a row a glass that turns the
+		// corner.
+		const float ROW = 1.715;
+		// UV grows to the left here: facade.gdshader turns it round.
+		float right = -m.x;
+		float row = floor((m.y - 7.4) / ROW);
+		float up = m.y - 7.4 - row * ROW;
+		float from = 13.0 * hash(vec2(row, s + 1.0));
+		float slot_long = 2.0 + 8.0 * hash(vec2(row, s + 2.0));
+		float tall = hash(vec2(row, s + 3.0)) < 0.28 ? 0.86 : 0.34;
+		float slot = box(vec2(right, up), vec2(from, 0.08), vec2(from + slot_long, 0.08 + tall), aa);
+		float second = from > 6.0 ? 0.0 : 9.0 + 9.0 * hash(vec2(row, s + 5.0));
+		slot = max(slot, box(vec2(right, up), vec2(second, 0.55), vec2(second + 1.0 + 3.0 * hash(vec2(row, s + 6.0)), 0.89), aa) * step(hash(vec2(row, s + 7.0)), 0.7));
+		slot *= step(8.6, m.y) * step(m.y, top - 1.4);
+		float lit = night * step(hash(vec2(row, floor(m.x / 5.0))), 0.45) * 0.8;
+		Wall glass = pane_of(ray, outside, vec2(mod(m.x, 5.0), up), vec2(5.0, ROW), vec2(floor(m.x / 5.0), row), m.y, vec3(0.10), 0.1, lit, warm, true, blur);
+		float joint = max(lines(m.y - 7.4, ROW * 0.5, 0.022, pixel), lines(m.x + 1.7 * mod(row, 3.0), 3.4, 0.018, pixel));
+		vec3 metal = vec3(0.250, 0.260, 0.285) * (0.86 + 0.18 * hash(vec2(floor((m.y - 7.4) / (ROW * 0.5)), floor((m.x + 1.7 * mod(row, 3.0)) / 3.4)))) * (0.75 + 0.3 * stain);
+		// The slots are deep: what they show is shade, not the sky.
+		w.tone = mix(metal * (1.0 - 0.55 * joint), vec3(0.010) + glass.tone * 0.12, slot);
+		w.shine = mix(0.42, 0.7, slot);
+		w.metal = 0.35 * (1.0 - slot);
+		w.glow = glass.glow * slot;
+		relief.height -= 0.05 * slot + 0.012 * joint;
 		return w;
 	}
 	if (which == GREY_CURTAIN) {
