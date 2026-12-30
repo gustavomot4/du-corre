@@ -1,11 +1,12 @@
 //! The big outdoors of São Paulo before the law of 2007: panels on the roofs of
-//! low buildings and on the blind walls of tall ones, where a driver sees them.
+//! low buildings and on the blind walls of tall ones, where a driver sees them. The
+//! bars of the Rua Augusta have pictures painted from side to side of those walls.
 
 use rayon::prelude::*;
 
 use dc_world::{StreetClass, Surface};
 
-use crate::buildings::{Before, Body, Buildings, Kind, Side, looks_at};
+use crate::buildings::{Before, Body, Buildings, Kind, Side, is_nightlife, looks_at};
 use crate::dressing::{self, BACK, BOTTOM, ENDS, FRONT, Shelf, TOP, Trim};
 use crate::geo::{P2, add, dist, dot, draw, hash, inside, lerp, mul, sub, unit};
 use crate::mesh::BlockBuilder;
@@ -27,11 +28,20 @@ const EYES_M: f64 = 1.4;
 const SEEN_M: [f64; 2] = [18.0, 80.0];
 const STEEL: u8 = 0;
 
+/// The widest wall that is painted, the least height of a picture, how much taller
+/// than wide it may be, and the least between two, m.
+const PAINTED_M: f64 = 20.0;
+const PAINTED_TALL_M: f64 = 8.5;
+const PAINTED_RISE: f64 = 2.4;
+const PAINTED_APART_M: f64 = 90.0;
+
 /// A panel in its place, with what it shows.
 #[derive(Debug, Clone)]
 pub struct Advert {
-    /// Of `Shops::brands`.
+    /// Of `Shops::brands`, or the number of a picture.
     pub brand: u8,
+    /// Paint on the wall and not a panel.
+    painted: bool,
     /// The lower corners, from left to right as it is read.
     pub ends: [P2; 2],
     pub outward: P2,
@@ -61,6 +71,11 @@ impl Advert {
             v0: y[0],
         };
         let face = mul(self.outward, self.out[1]);
+        if self.painted {
+            let ends = [add(a, face), add(b, face)];
+            dressing::gable(block, ends, self.y, self.brand);
+            return;
+        }
         dressing::advert(
             block,
             [add(a, face), add(b, face)],
@@ -126,6 +141,14 @@ pub fn place(scene: &Scene, stock: &mut Stock) -> Vec<Vec<Advert>> {
     });
     let mut out: Vec<Vec<Advert>> = vec![Vec::new(); bodies.len()];
     let mut spots: Vec<P2> = Vec::new();
+    for (i, mut picture) in scene.pictures() {
+        let at = picture.middle();
+        if out[i].is_empty() && spots.iter().all(|p| dist(*p, at) > PAINTED_APART_M) {
+            picture.brand = (spots.len() % usize::from(dressing::GABLES)) as u8;
+            spots.push(at);
+            out[i].push(picture);
+        }
+    }
     for mut place in places {
         let rare = usize::from(!place.busy);
         let at = place.panel.middle();
@@ -190,6 +213,68 @@ impl Scene<'_> {
         out
     }
 
+    /// Walls to paint along the bars of the Augusta, those seen for longer first.
+    fn pictures(&self) -> Vec<(usize, Advert)> {
+        let mut found: Vec<(usize, usize, Advert)> = (0..self.houses.bodies.len())
+            .into_par_iter()
+            .flat_map_iter(|i| {
+                let body = &self.houses.bodies[i];
+                let good = body.floors > 3 && !body.floating && body.landmark.is_none();
+                let near = |e: &usize| is_nightlife(self.net, &self.net.edges[*e]);
+                let middle = lerp(body.bounds.min, body.bounds.max, 0.5);
+                if !good || body.pitched() || !self.net.near(middle, SEEN_M[1]).iter().any(near) {
+                    return Vec::new();
+                }
+                let sides = self.houses.sides(i, self.net);
+                let walls = sides.iter().enumerate().filter(|(_, side)| !side.front);
+                walls
+                    .filter_map(|(k, side)| self.to_paint(i, body, k, side))
+                    .map(|(picture, seen)| (seen, i, picture))
+                    .collect()
+            })
+            .collect();
+        found.sort_by_key(|(seen, i, _)| (std::cmp::Reverse(*seen), *i));
+        found.into_iter().map(|(_, i, p)| (i, p)).collect()
+    }
+
+    fn to_paint(&self, own: usize, body: &Body, k: usize, side: &Side) -> Option<(Advert, usize)> {
+        let wide = (dist(side.p, side.q) - 0.5).min(PAINTED_M);
+        if wide < 8.0 {
+            return None;
+        }
+        let along = mul(unit(sub(side.p, side.q)), wide / 2.0);
+        let middle = lerp(side.p, side.q, 0.5);
+        let ends = [sub(middle, along), add(middle, along)];
+        let mut roof = body.street + 3.0;
+        for s in 0..=8 {
+            let p = lerp(ends[0], ends[1], f64::from(s) / 8.0);
+            for out in [0.4, 1.5, 4.0] {
+                let q = add(p, mul(side.outward, out));
+                roof = roof.max(self.houses.roof_at(q, own));
+            }
+        }
+        let high = body.top - 0.8;
+        let low = (roof + 0.6)
+            .max(high - wide * PAINTED_RISE)
+            .max(high - 60.0);
+        if high - low < PAINTED_TALL_M {
+            return None;
+        }
+        let picture = Advert {
+            brand: 0,
+            painted: true,
+            ends,
+            outward: side.outward,
+            out: [0.0, 0.03],
+            y: [low, high],
+            roof: None,
+            wall: Some(k),
+        };
+        let (before, seen) = self.seen_from(own, &picture)?;
+        let bars = matches!(before, Before::Edge(i) if is_nightlife(self.net, &self.net.edges[i]));
+        bars.then_some((picture, seen))
+    }
+
     /// Right behind the parapet, looking over the street.
     fn on_roof(&self, own: usize, body: &Body, side: &Side) -> Option<(Advert, Before, usize)> {
         let length = dist(side.p, side.q);
@@ -215,6 +300,7 @@ impl Scene<'_> {
         let low = body.top + 1.9;
         let panel = Advert {
             brand: 0,
+            painted: false,
             ends,
             outward: side.outward,
             out: [-0.16, 0.0],
@@ -260,6 +346,7 @@ impl Scene<'_> {
                 }
                 let panel = Advert {
                     brand: 0,
+                    painted: false,
                     ends,
                     outward: side.outward,
                     out: [0.08, 0.3],

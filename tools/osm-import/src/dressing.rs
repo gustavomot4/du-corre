@@ -128,6 +128,9 @@ pub enum Trim {
     Ballast = 82,
     /// A wall painted by an artist: which picture, 24 m of it.
     Mural = 83,
+    /// The blind wall of a building painted from side to side: which picture, how
+    /// tall in 1/4 m in the seed and how wide in 1/8 m in the kind.
+    Gable = 84,
 }
 
 /// How `Trim::Fascia` shows a name.
@@ -304,6 +307,22 @@ pub fn advert(block: &mut BlockBuilder, ends: [P2; 2], y: [f64; 2], brand: u8, t
             [s * across, t * rise]
         }
     });
+}
+
+/// How many pictures there are for a whole wall: `GABLES` of gable_looks.gdshaderinc.
+pub const GABLES: u8 = 5;
+
+/// A picture that fills a wall, read from `ends[0]`.
+pub fn gable(block: &mut BlockBuilder, ends: [P2; 2], y: [f64; 2], picture: u8) {
+    let across = dist(ends[0], ends[1]);
+    let rise = y[1] - y[0];
+    let color = [
+        (rise * 4.0).round().clamp(1.0, 255.0) as u8,
+        Trim::Gable as u8,
+        picture,
+        (across * 8.0).round().clamp(1.0, 255.0) as u8,
+    ];
+    upright(block, ends, y, color, |s, t| [s * across, t * rise]);
 }
 
 /// What a shop is called over a face, seen from `outward`: its name, in the

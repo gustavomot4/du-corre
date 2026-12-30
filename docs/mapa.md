@@ -128,7 +128,7 @@ A Paulista já está inteira, 2,7 km da Consolação ao Paraíso, com 240 prédi
 
 Entraram também o museu de vidro leitoso, o centro cultural de vidro, o banco central e a igreja de colunas, as entradas das três estações do metrô, as bancas de jornal e a ciclovia do canteiro central.
 
-A Augusta à noite é a rua mais acesa do mapa, só na descida para o Centro: três em cada quatro lojas viram bar, com neon, mesa na calçada e mais gente em volta. Do lado dos Jardins ela é de dia, com galerias, moda, salão e café (`galerias` em [shops.toml](../game/data/shops.toml)).
+A Augusta à noite é a rua mais acesa do mapa, só na descida para o Centro: três em cada quatro lojas viram bar, com neon, mesa na calçada e mais gente em volta. Do lado dos Jardins ela é de dia, com galerias, moda, salão e café (`galerias` em [shops.toml](../game/data/shops.toml)). Nas paredes cegas dos prédios da descida há doze murais de cima a baixo, com cinco desenhos originais do jogo, em [gable_looks.gdshaderinc](../game/godot/world/gable_looks.gdshaderinc). Os murais de verdade são obra de artistas e não foram copiados. `pictures`, em [adverts.rs](../tools/osm-import/src/adverts.rs), escolhe as paredes que mais se veem da rua, e as calçadas têm palmeiras finas.
 
 Em 23/12/2026 as duas ruas ganharam vida: ciclistas na ciclovia, fila e mesa nos bares, músico, vendedor e segurança na calçada, gente no vão do museu, o posto da Augusta com os carros dos rivais (D-083 e D-085) e o **Parque Trianon como mata fechada**, com portões, caminhos e a passarela sobre a Alameda Santos (D-088).
 
