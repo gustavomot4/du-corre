@@ -22,7 +22,7 @@ A distância `s` começa perto da linha de largada e cresce no sentido da corrid
 - **Dados:** [autodrome/data](../tools/osm-import/src/autodrome/data) tem a pista a cada 3 m, os boxes, a pintura e o terreno em volta. São texto e vão no Git.
 - **Gerador:** [autodrome.rs](../tools/osm-import/src/autodrome.rs). O relevo da cidade é dobrado até as alturas da pista, com 1 cm de diferença no pior ponto, e tudo é apoiado nele.
 - **Aparência:** [track_looks.gdshaderinc](../game/godot/world/track_looks.gdshaderinc) desenha a borracha na linha dos pilotos, e [venue.gdshader](../game/godot/world/venue.gdshader) faz concreto, metal, lona, alambrado, pneus e assentos.
-- **Ver rápido:** `osm-import autodrome` faz só o autódromo, em uns 6 segundos, em `generated/world/interlagos`. Depois abra [interlagos.tscn](../game/godot/tracks/interlagos.tscn).
+- **Ver rápido:** `osm-import autodrome` faz só o autódromo, em uns 6 segundos, em `generated/world/autodrome`. A pista de corrida, [interlagos.tscn](../game/godot/tracks/interlagos.tscn), usa a área inteira, feita por `osm-import build --area interlagos` em uns 3 minutos.
 
 ## Pronto para corrida
 
@@ -35,14 +35,26 @@ O gerador escreve `race.json` ao lado do mapa. [interlagos_track.gd](../game/god
 
 [interlagos.tscn](../game/godot/tracks/interlagos.tscn) é a pista fechada: sem trânsito nem gente, com hora e tempo à escolha. O teste [interlagos.gd](../game/godot/tests/interlagos.gd) confere o grid e o chão, e o piloto automático dá uma volta inteira.
 
+## A cidade em volta
+
+A área `interlagos` ([area.toml](../tools/osm-import/areas/interlagos/area.toml)) vai da divisa com a Marginal, em z = 7168, até o sul do autódromo: 211 blocos e 112 MB. São as pistas da Marginal, a Av. das Nações Unidas, a Av. Interlagos, a Sen. Teotônio Vilela e os bairros em volta.
+
+- **Pontos de partida:** Marginal Pinheiros, Av. Interlagos e Autódromo de Interlagos (na pole).
+- **Entrada na pista:** pelo portão da praça da rua, em (−4634, 15480), e depois pelas vias internas até a reta dos boxes. O mesmo teste percorre esse caminho. Os outros portões ficam fechados, e o muro fecha o resto da volta.
+- **Contornos de prédio que faltavam:** Google Open Buildings e Microsoft, pela Overture. As alturas são do Open Buildings 2.5D.
+- **Longe da origem:** a vista de dentro do carro treme 0,1 pixel em 720p, medido na pista. Não dá para ver, então a origem fica onde está.
+- **Divisa com a Marginal:** as alturas ainda não foram casadas. Isso acontece quando a área dela entrar na `main`.
+
 ## Onde o jogo se afasta da realidade
 
 - Anunciantes, equipes e nomes de setor da arquibancada são inventados. Curvas e retas usam o nome real.
 - A inclinação de cada curva é estimada, porque nenhuma fonte aberta publica a medida. A altura de cada muro e telhado foi tirada de fotos.
 - O fim dos setores 1 e 2 é aproximado.
+- A Ponte João Dias e a ligação da Ponte Transamérica têm rampa e curva mais fechadas do que as reais, à espera do aterro de ponte que vem com a área da Marginal.
+- As estações da Linha 9 ainda não existem, só o trilho.
 - Os túneis de acesso por baixo da pista não existem.
 - De noite só há luz nas vias internas e nas arquibancadas, como na vida real, onde não se corre à noite.
 
 ## Fontes
 
-OpenStreetMap (ODbL), Copernicus GLO-30, [TracingInsights](https://github.com/TracingInsights) (Apache-2.0) e [racetrack-database](https://github.com/TUMFTM/racetrack-database) (LGPL-3.0). Fotos aéreas e de rua serviram só para conferir. Nenhuma entra no jogo nem no repositório.
+OpenStreetMap (ODbL), Overture Maps, Google Open Buildings (CC BY 4.0), Copernicus GLO-30, [TracingInsights](https://github.com/TracingInsights) (Apache-2.0) e [racetrack-database](https://github.com/TUMFTM/racetrack-database) (LGPL-3.0). Fotos aéreas e de rua serviram só para conferir. Nenhuma entra no jogo nem no repositório.

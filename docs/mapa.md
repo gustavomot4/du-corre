@@ -335,7 +335,7 @@ A área fica no lugar e no tamanho reais, sem encolher. Na divisa, os dois lados
 - [tidy.rs](../tools/osm-import/src/tidy.rs) abre as paredes que atravessam a pista e tira o que ficou encostado em parede ou guia.
 - Prédio famoso sem altura no mapa entra em `HEIGHTS`, em [buildings.rs](../tools/osm-import/src/buildings.rs). Altura com dois valores (`70;3.006`) usa o primeiro.
 - Túnel some do mapa, por enquanto.
-- As contas do jogo perdem precisão longe da origem. A 16 km, em Interlagos, um passo é de uns 2 mm, e a vista de dentro do carro pode tremer. Quem abrir essa área confere primeiro e, se tremer, a origem acompanha o carro.
+- As contas do jogo perdem precisão longe da origem. A 16 km, em Interlagos, um passo é de uns 2 mm, e a vista de dentro do carro treme 0,1 pixel em 720p: medido, não se vê.
 - Tela dividida: `DcWorld` carrega em volta de vários carros ao mesmo tempo (`follow` e `follow_too`), mesmo longe um do outro. Os circuitos de teste ainda não usam a cidade.
 
 **Divisas de hoje**
@@ -345,6 +345,7 @@ A área fica no lugar e no tamanho reais, sem encolher. Na divisa, os dois lados
 | `paulista` | x de −6 a 9, z de −11 a 5, com os vazios de [plan.rs](../tools/osm-import/src/plan.rs), e mais o bloco (5, 6), dos viadutos do Paraíso | |
 | `radial` | x de 9 a 34, z de −10 a −2, ao longo da avenida e do trem | `paulista`, em x = 2560 m, e em volta do bloco (9, −3). Fechada ao norte de z = −1302 m |
 | `ibirapuera` | z de 6 a 16, x de −6 a 4 no norte e de −3 a 1 no sul | `paulista`, em z = 1536 m e x = 1280 m |
+| `interlagos` | z de 28 a 63, da Marginal ao autódromo | nenhuma na `main`. Ao norte, a da Marginal Pinheiros, em z = 7168 m |
 
 O autódromo tem as suas em [interlagos.md](interlagos.md).
 
