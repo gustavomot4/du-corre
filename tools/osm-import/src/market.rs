@@ -51,7 +51,6 @@ pub fn planted() -> Vec<Planted> {
         put(PropKind::Grove, at, 0.72 + 0.07 * (k % 3) as f64);
     }
     for at in [
-        [-6.0, 42.0],
         [-6.0, 80.0],
         [158.0, 48.0],
         [158.0, 84.0],
