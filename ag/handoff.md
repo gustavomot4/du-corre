@@ -97,6 +97,7 @@
   - **Testes:** Rust, `clippy`, `gdformat`, `gdlint` e os testes do Godot sem janela.
   - **Limites:** quadros por segundo no computador do dono não medidos. Os amassados foram conferidos só em foto.
   - **Próximo passo:** os rachadores que andam pela cidade.
+- **Claude · Radial Leste: lugares históricos, rio, placas e trens andando, 30/12.** Na `main`: Palácio das Indústrias, Bom Jesus do Brás, Hospedaria, Crespi, Rua Javari, São José do Belém, Platina 220 e os shoppings do Tatuapé (`Landmark` 160 a 167; próximo 168. `Stone` até 51; próximo 52. `Trim::Ashlar` 60 a 65 em `tower_looks.gdshaderinc`). Tamanduateí em canal (`[[canal]]`), placas verdes sem o resto de `works` (`boards = true`), folha de placas com 48 linhas. Trens no nó `Trains` de `paulista.tscn`, lidos de `trains.json`. **Gere o mapa de novo.** A ponte não muda.
 - **Claude · Metrô e trem da Radial Leste, 30/12.** 58 km de trilhos, viaduto do metrô, seis estações e o muro pintado ([radial-leste.md](../docs/radial-leste.md#metrô-e-trem)). Publicado na `main`. **Gere o mapa de novo.** A ponte não muda.
   - **Mudou para todo mundo:** nada no resultado das outras áreas. `Trim` 80 a 83 são destes trilhos.
   - **Referências (D-042):** código próprio. Os painéis do muro são formas simples desenhadas no shader.
