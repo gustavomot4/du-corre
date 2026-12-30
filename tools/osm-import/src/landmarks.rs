@@ -421,6 +421,7 @@ impl Landmark {
             Self::CedarHouse => Some(14.4),
             Self::DrumFoot => Some(5.0),
             Self::ArtsTower => Some(58.9),
+            Self::MilkGlass => Some(44.8),
             Self::Bank => Some(90.2),
             Self::BankWing => Some(21.6),
             Self::Treasury => Some(82.0),
@@ -494,7 +495,6 @@ impl Landmark {
     pub fn bay(self) -> f64 {
         match self {
             Self::Slab => 3.3,
-            Self::MilkGlass => 1.2,
             Self::GlassTower => 1.25,
             Self::Church => 3.4,
             Self::Cathedral => 5.6,
@@ -538,6 +538,7 @@ impl Landmark {
                 | Self::CedarHouse
                 | Self::DrumFoot
                 | Self::ArtsTower
+                | Self::MilkGlass
                 | Self::Bank
                 | Self::BankWing
                 | Self::Treasury
@@ -1600,11 +1601,8 @@ pub fn dress(
         Landmark::Station => m.luz(body, terrain),
         Landmark::Pinacoteca => m.pinacoteca(body),
         Landmark::Annex => m.annex(body),
-        Landmark::MilkGlass
-        | Landmark::GlassTower
-        | Landmark::PyramidFoot
-        | Landmark::Wave
-        | Landmark::Museum => {}
+        Landmark::MilkGlass => m.photo_house(foot),
+        Landmark::GlassTower | Landmark::PyramidFoot | Landmark::Wave | Landmark::Museum => {}
         Landmark::RamosGarden => m.ramos_garden(terrain),
         Landmark::ZeroMark => m.zero_mark(terrain),
         Landmark::SeSquare => m.se_square(terrain),

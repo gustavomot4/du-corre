@@ -25,6 +25,9 @@ const int BLUE_TOWER = 50;
 const int NATIONS = 51;
 const int CEDAR_HOUSE = 53;
 const int ARTS_TOWER = 55;
+// The other sides of MILK_GLASS and the rooms open to the air in it.
+const int MILK_SIDES = 57;
+const int MILK_HALL = 58;
 
 struct Wall {
 	vec3 tone;
@@ -67,6 +70,91 @@ vec3 fins(vec2 m, vec2 slope, float step_m, float wide, float deep, float pixel)
 	float reach = room / max(abs(slope.x), 0.001);
 	float side = step(reach, deep) * (1.0 - clamp(reach / deep, 0.0, 1.0) * 0.6);
 	return vec3(max(face, side * 0.62 * (1.0 - face)), m + slope * min(reach, deep));
+}
+
+// How far `p` is from the line between two points.
+float off_line(vec2 p, vec2 a, vec2 b) {
+	vec2 way = b - a;
+	return length(p - a - way * clamp(dot(p - a, way) / dot(way, way), 0.0, 1.0));
+}
+
+// The house of photographs (photo_house in hung.rs): milky glass from floor to floor,
+// and behind it, out of focus, the stairs, the red room and the library. `q` is metres
+// from the left end and from the street, `slope` where the look goes behind the glass.
+Wall photo_house(bool front, vec2 q, vec2 slope, vec3 ray, vec3 outside, float pixel, float stain) {
+	Wall w;
+	const float SHEET = 1.186;
+	const float LEVELS[11] = {8.0, 11.16, 14.1, 17.3, 20.0, 22.65, 25.1, 27.5, 30.0, 32.35, 35.2};
+	slope = clamp(slope, vec2(-3.0), vec2(3.0));
+	vec2 near = q + slope * 0.9;
+	vec2 far = q + slope * 2.2;
+	float soft = max(0.16, pixel);
+	float y = q.y;
+
+	// What is lit in there, from the street up.
+	vec3 room = vec3(0.86, 0.66, 0.40);
+	float blobs = noise(far * vec2(0.55, 0.9) + 3.0);
+	room = mix(room, vec3(1.0, 0.80, 0.50), smoothstep(0.35, 0.8, blobs));
+	// The library: dark, with yellow chairs low in it.
+	vec3 library = mix(vec3(0.05, 0.10, 0.16), vec3(0.16, 0.34, 0.52), smoothstep(0.55, 0.85, noise(vec2(far.x * 0.5, 2.0))));
+	library = mix(library, vec3(0.62, 0.36, 0.12), smoothstep(13.6, 12.6, far.y) * smoothstep(0.40, 0.62, blobs));
+	room = mix(room, library, smoothstep(11.0, 11.5, y) * smoothstep(17.3, 17.0, y));
+	// Shelves at the reception.
+	room *= 1.0 - 0.35 * smoothstep(0.35, 0.5, abs(fract(far.y / 0.75) - 0.5)) * step(y, 8.4);
+	vec3 pale = vec3(0.80, 0.68, 0.52);
+	room = mix(room, pale * (0.75 + 0.4 * blobs), smoothstep(17.3, 17.6, y));
+	float ends = front ? smoothstep(4.0 - soft, 4.0 + soft, far.x) * smoothstep(12.9 + soft, 12.9 - soft, far.x) : smoothstep(3.6 - soft, 3.6 + soft, far.x) * smoothstep(36.0 + soft, 36.0 - soft, far.x);
+	// Its underside leans, higher at the back.
+	float red = ends * smoothstep(22.3 - soft, 22.3 + soft, far.y) * smoothstep(36.8 + soft, 36.8 - soft, far.y);
+	float folds = 0.82 + 0.18 * smoothstep(0.42, 0.5, abs(fract(far.x / 0.62) - 0.5));
+	float level_lamps = smoothstep(0.22, 0.05, abs(mod(y - 22.75, 4.87) - 0.1)) * smoothstep(0.30, 0.42, abs(fract(near.x / 1.8) - 0.5)) * step(22.0, y);
+	room = mix(room, vec3(0.84, 0.27, 0.15) * folds * (0.75 + 0.5 * noise(far * 0.35)), red);
+	room = mix(room, vec3(1.25, 1.05, 0.85), level_lamps * ends * step(y, 36.0));
+
+	if (front) {
+		// The stairs on the left: a landing every metre and a half and a flight behind it.
+		float in_stairs = smoothstep(0.75, 1.0, near.x) * smoothstep(4.0, 3.75, near.x) * step(y, 36.8);
+		float up = mod(near.y - 5.6, 1.53);
+		float slab = smoothstep(0.10 + soft * 0.4, 0.05, abs(up - 0.16));
+		float bright = smoothstep(0.5, 0.05, abs(up + 0.10)) * step(0.25, hash(vec2(floor((near.y - 5.6) / 1.53), 8.0)));
+		float flight = smoothstep(0.32, 0.12, abs(near.x - 1.0 - fract((near.y - 5.6) / 3.06) * 2.9));
+		vec3 well = mix(vec3(0.92, 0.78, 0.56), vec3(1.2, 1.08, 0.84), bright);
+		well = mix(well, vec3(0.60, 0.54, 0.44), flight * 0.55);
+		room = mix(room, mix(well, vec3(0.13, 0.13, 0.12), slab), in_stairs);
+		float posts = smoothstep(0.20, 0.10, min(abs(near.x - 4.05), abs(near.x - 12.95)));
+		room = mix(room, vec3(0.40, 0.42, 0.40), posts * 0.8);
+	}
+	float wide = front ? 13.6 : 40.0;
+	float brace = min(off_line(near, vec2(0.9, 17.2), vec2(4.0, 11.4)), off_line(near, vec2(wide - 0.9, 17.2), vec2(wide - 4.0, 11.4)));
+	brace = min(brace, min(off_line(near, vec2(0.9, 36.6), vec2(4.0, 32.4)), off_line(near, vec2(wide - 0.9, 36.6), vec2(wide - 4.0, 32.4))));
+	room = mix(room, vec3(0.45, 0.48, 0.47), smoothstep(0.20, 0.08, brace) * 0.75);
+	// The top is only glass, and the ends of the box are empty.
+	float crown = smoothstep(37.6, 38.0, y);
+	float edge = max(crown, 1.0 - smoothstep(0.5, 1.0, min(near.x, wide - near.x)));
+	room = mix(room, vec3(0.26, 0.40, 0.46), edge * 0.75);
+
+	// The sheets: thin posts, a heavier beam at each floor.
+	float along = q.x - 0.87;
+	float post = lines(along, SHEET, 0.045, pixel);
+	float beam = 0.0;
+	for (int k = 0; k < 11; k++) {
+		beam = max(beam, within(abs(y - LEVELS[k]), 0.035, pixel));
+	}
+	beam = max(beam, within(abs(y - 37.9), 0.07, pixel));
+	float bars = max(post, beam);
+	vec2 sheet = vec2(floor(along / SHEET), floor(y / 2.7));
+	vec3 bent = outside + 0.012 * vec3(hash(sheet) - 0.5, hash(sheet + 4.0) - 0.5, hash(sheet + 9.0) - 0.5);
+	vec4 sky = mirrored_city(reflect(ray, normalize(bent)), y);
+	float facing = 1.0 - clamp(dot(-ray, outside), 0.0, 1.0);
+	float day = 1.0 - night;
+	// Frost in the glass: some of the light of the day stays in it.
+	vec3 frost = vec3(0.034, 0.047, 0.055) * stain;
+	w.tone = room * room * mix(0.17, 0.15, night) + frost + sky.rgb * sky.a * day * (0.20 + 0.55 * pow(facing, 3.0));
+	w.tone = mix(w.tone, vec3(0.40, 0.43, 0.43), bars);
+	w.glow = room * room * mix(0.03, 0.34, night) * (1.0 - bars) * (1.0 - 0.7 * crown);
+	w.shine = mix(0.16, 0.4, bars);
+	w.metal = 0.0;
+	return w;
 }
 
 // The show on the pyramid: slow waves, bars and rain of coloured dots.
@@ -403,10 +491,26 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		w.glow = vec3(1.0, 0.93, 0.82) * night * 0.10 * seen * (0.4 + 0.6 * hash(room + 3.0)) * mix(1.0, 0.35, shown) * (1.0 - joint);
 		return w;
 	}
-	if (which == MILK_GLASS || which == GLASS_TOWER) {
-		bool milk = which == MILK_GLASS;
-		float foot = milk ? 8.5 : 5.0;
-		float storey = milk ? 4.6 : 3.7;
+	if (which == MILK_GLASS || which == MILK_SIDES) {
+		return photo_house(which == MILK_GLASS, vec2(-m.x, m.y), vec2(-slope.x, slope.y), ray, outside, pixel, stain);
+	}
+	if (which == MILK_HALL) {
+		// Shelves of books and pale wood, with someone passing in front of them.
+		vec2 q = vec2(mod(-m.x, 1.3), mod(m.y - 0.35, 0.46));
+		float board = max(within(q.x, 0.05, pixel), within(q.y, 0.05, pixel));
+		vec2 book = vec2(floor(-m.x / 0.09), floor((m.y - 0.35) / 0.46));
+		vec3 spine = mix(vec3(0.34, 0.26, 0.18), vec3(0.30, 0.07, 0.04) + 0.25 * vec3(hash(book), hash(book + 3.0), hash(book + 7.0)), 0.7);
+		spine = mix(spine, vec3(0.27, 0.19, 0.12), smoothstep(0.02, 0.10, pixel));
+		vec3 wood = vec3(0.42, 0.31, 0.21);
+		float wall = step(0.62, hash(vec2(floor(-m.x / 2.6), 5.0)));
+		w.tone = mix(mix(spine, wood, board), wood * 1.1, wall);
+		w.shine = 0.6;
+		w.glow = w.tone * vec3(1.0, 0.84, 0.62) * mix(0.10, 1.05, night);
+		return w;
+	}
+	if (which == GLASS_TOWER) {
+		float foot = 5.0;
+		float storey = 3.7;
 		float level = floor((m.y - foot) / storey);
 		vec2 q = vec2(mod(m.x, bay * 4.0), m.y - foot - level * storey);
 		vec2 room = vec2(floor(m.x / (bay * 4.0)), level);
@@ -414,16 +518,7 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 		if (lobby) {
 			q.y = m.y;
 		}
-		float joints = max(lines(m.x, bay, 0.03, pixel), lines(m.y - foot, milk ? storey * 0.5 : storey, 0.05, pixel));
-		if (milk && !lobby) {
-			// Sheets of glass that let light through and nothing else.
-			float sheet = hash(floor(vec2(m.x / bay, (m.y - foot) / (storey * 0.5))));
-			w.tone = vec3(0.42, 0.435, 0.44) * (0.93 + 0.1 * sheet) * mix(1.0, 0.55, joints);
-			w.shine = 0.16;
-			float floors = 0.72 + 0.28 * smoothstep(0.2, 1.4, q.y);
-			w.glow = vec3(1.0, 0.95, 0.88) * night * 0.27 * floors * (0.86 + 0.2 * sheet) * (1.0 - 0.6 * joints);
-			return w;
-		}
+		float joints = max(lines(m.x, bay, 0.03, pixel), lines(m.y - foot, storey, 0.05, pixel));
 		float lit = night * (lobby ? 1.1 : step(hash(vec2(level, s)), 0.62) * mix(0.25, 0.6, hash(room + s)));
 		Wall glass = pane_of(ray, outside, q, vec2(bay * 4.0, lobby ? foot : storey), room, m.y, vec3(0.22, 0.27, 0.30), lobby ? 0.0 : 0.42, lit, lobby ? warm : vec3(1.0, 0.90, 0.74), true, blur);
 		float slab = lobby ? step(foot - 0.6, m.y) : within(q.y, 0.55, pixel);

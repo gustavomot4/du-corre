@@ -9,8 +9,10 @@ use crate::geo::P2;
 
 /// `detail` of `Trim::Paint`, as in `modern.rs`.
 const PAINT_GRAPHITE: u8 = 1;
+const PAINT_BLUE: u8 = 6;
 const PAINT_WHITE: u8 = 7;
 const PAINT_DARK: u8 = 8;
+const PAINT_ORANGE: u8 = 9;
 
 /// The floors of the bank: `CENTRAL_BANK` of `landmark_looks.gdshaderinc` counts them
 /// from the first one.
@@ -336,6 +338,137 @@ impl Model<'_> {
                     leaf,
                 );
             }
+        }
+    }
+
+    /// The house of photographs: a box of milky glass held over an open square, a red
+    /// room inside it and a floor cut open to the avenue. The rooms behind the glass
+    /// are painted by `landmark_looks.gdshaderinc`, which has the same heights.
+    pub(super) fn photo_house(&mut self, foot: f64) {
+        const LOW: f64 = 5.0;
+        const TOP: f64 = 40.7;
+        /// The floor open to the air, and how far in it goes.
+        const OPEN: P2 = [17.4, 19.9];
+        const DEEP: f64 = 4.2;
+        /// The stairs are on the left of this.
+        const STAIRS: f64 = 4.0;
+        /// Looks of the shader, besides the one of the front.
+        const SIDES: u8 = 57;
+        const HALL: u8 = 58;
+        let [w, d] = self.f.size;
+        let front = Landmark::MilkGlass as u8;
+        let steel = self.trim(Trim::Paint, PAINT_WHITE);
+        let dark = self.trim(Trim::Paint, PAINT_GRAPHITE);
+        let black = self.trim(Trim::Paint, PAINT_DARK);
+        let cast = self.dressed(Stone::Boards);
+        let glass = self.trim(Trim::Glass, 0);
+        let lamp = self.trim(Trim::Lamp, 1);
+
+        // The skin, round the open floor.
+        let (left, right) = ([0.0, 0.0], [w, 0.0]);
+        let toward = [0.0, -1.0];
+        self.pane([left, right], toward, [LOW, OPEN[0]], front);
+        self.pane([left, [STAIRS, 0.0]], toward, OPEN, front);
+        self.pane([left, right], toward, [OPEN[1], TOP], front);
+        let east = ([w, 0.0], [w, DEEP], [w, d]);
+        self.pane([east.0, east.2], [1.0, 0.0], [LOW, OPEN[0]], SIDES);
+        self.pane([east.1, east.2], [1.0, 0.0], OPEN, SIDES);
+        self.pane([east.0, east.2], [1.0, 0.0], [OPEN[1], TOP], SIDES);
+        self.pane([[w, d], [0.0, d]], [0.0, 1.0], [LOW, TOP], SIDES);
+        self.pane([[0.0, d], left], [-1.0, 0.0], [LOW, TOP], SIDES);
+
+        // The floor over the avenue: what is behind it, its rail and its lamps.
+        self.pane([[STAIRS, DEEP], [w, DEEP]], toward, OPEN, HALL);
+        self.pane([[STAIRS, 0.0], [STAIRS, DEEP]], [1.0, 0.0], OPEN, HALL);
+        self.flat([STAIRS, w], [0.0, DEEP], OPEN[0], 1.0, cast);
+        self.flat([STAIRS, w], [0.0, DEEP], OPEN[1], -1.0, steel);
+        self.cuboid(
+            [STAIRS, w + 0.05],
+            [OPEN[0] - 0.2, OPEN[0] + 0.12],
+            [-0.08, 0.3],
+            steel,
+        );
+        self.cuboid(
+            [STAIRS, w + 0.05],
+            [OPEN[1] - 0.05, OPEN[1] + 0.2],
+            [-0.08, 0.3],
+            steel,
+        );
+        if self.near {
+            self.cuboid(
+                [STAIRS, w],
+                [OPEN[0] + 0.12, OPEN[0] + 1.1],
+                [0.36, 0.39],
+                glass,
+            );
+            self.cuboid(
+                [STAIRS, w],
+                [OPEN[0] + 1.1, OPEN[0] + 1.15],
+                [0.33, 0.42],
+                steel,
+            );
+            self.cuboid(
+                [w - 0.42, w - 0.36],
+                [OPEN[0], OPEN[0] + 1.15],
+                [0.4, DEEP],
+                glass,
+            );
+            for z in [1.3, 2.7] {
+                let x = [STAIRS + 0.8, w - 0.8];
+                self.cuboid(x, [OPEN[1] - 0.06, OPEN[1] - 0.02], [z, z + 0.1], lamp);
+            }
+        }
+
+        // The rim of the box, the lid and what stands on the roof.
+        for y in [[LOW - 0.35, LOW + 0.05], [TOP - 0.1, TOP + 0.12]] {
+            for wall in Wall::round([0.0, w], [0.0, d]) {
+                self.lump(wall, [0.0, wall.long], y, [-0.3, 0.06], steel);
+            }
+        }
+        for corner in [[0.0, 0.0], [w, 0.0], [w, d], [0.0, d]] {
+            for y in [[LOW, OPEN[0]], [OPEN[0], OPEN[1]], [OPEN[1], TOP]] {
+                if y == OPEN && corner == [w, 0.0] {
+                    continue;
+                }
+                self.pillar(corner, 0.07, y, steel);
+            }
+        }
+        self.flat([0.0, w], [0.0, d], TOP, 1.0, self.trim(Trim::Concrete, 0));
+        self.cuboid([1.2, w - 1.2], [TOP, TOP + 1.9], [2.4, d - 2.4], black);
+        self.cuboid([0.8, w - 0.8], [TOP + 1.9, TOP + 2.9], [1.8, d - 2.0], dark);
+        self.cuboid([1.2, 4.4], [TOP + 2.9, TOP + 4.1], [5.0, 12.0], cast);
+
+        // The square under it, open from the avenue to the café.
+        self.flat([0.0, w], [0.0, d], LOW - 0.35, -1.0, black);
+        let back = 24.0;
+        self.pane([[0.0, back], [w, back]], toward, [foot, LOW - 0.35], HALL);
+        self.cuboid([0.0, 3.2], [foot, LOW - 0.35], [6.0, back], cast);
+        for z in [7.6, 17.0] {
+            self.cuboid([w - 1.6, w - 0.9], [foot, LOW - 0.35], [z, z + 1.2], cast);
+        }
+        self.cuboid([-0.2, 0.0], [foot, LOW - 0.35], [6.0, d], dark);
+        self.cuboid([w, w + 0.2], [foot, LOW - 0.35], [back, d], dark);
+        if self.near {
+            for k in 0..9 {
+                let z = 0.9 + 2.4 * f64::from(k);
+                let x = [0.8, w - 0.8];
+                self.cuboid(x, [LOW - 0.42, LOW - 0.36], [z, z + 0.09], lamp);
+            }
+            // Posters by the entrance, and the escalators that go up behind.
+            for (x, paint) in [(0.35, PAINT_ORANGE), (1.75, PAINT_BLUE)] {
+                let poster = self.trim(Trim::Paint, paint);
+                self.cuboid([x, x + 1.1], [0.5, 2.6], [5.9, 6.0], poster);
+            }
+        }
+        for x in [6.2, 8.0] {
+            for (side, half) in [(x, 0.06), (x + 1.2, 0.06)] {
+                self.bar([side, 0.7, 14.0], [side, LOW, 21.5], half, black);
+                self.bar([side, 0.2, 14.0], [side, LOW - 0.5, 21.5], 0.16, black);
+            }
+        }
+        // The dark walls of the lot.
+        for x in [[-3.4, -3.1], [w + 0.22, w + 0.45]] {
+            self.cuboid(x, [foot, 3.7], [0.3, d - 2.0], dark);
         }
     }
 }
