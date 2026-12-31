@@ -20,4 +20,12 @@ As pastas `A` e `B` se alternam. O arquivo `current.txt` só muda depois da impo
 
 Se a atualização falhar, consulte `update.log` e os arquivos `.log` da pasta em preparo. O importador abre as paredes que atravessam a pista e tira o que ficou encostado em parede ou guia ([tidy.rs](../osm-import/src/tidy.rs)), e o mapa de dezembro passa no verificador. Quando a verificação falha, só se admite o conteúdo já instalado e conferido byte a byte. Um mapa alterado precisa passar no verificador. O mapa é conferido área por área: uma área nova com defeito fica de fora, o mapa é refeito sem ela e o jogo abre. A Paulista não pode faltar.
 
+Uma falha não se repete a cada abertura (D-160). O iniciador a guarda em `failed.json`, na pasta da instalação, e abre logo a versão instalada até a main trazer algo novo:
+
+- **Mapa reprovado:** espera um gerador, um formato, dados ou um `build.py` diferentes. Com os mesmos, o mapa sairia igual.
+- **Qualquer outra falha:** tenta mais uma vez e depois espera a próxima versão. Fechar o Windows no meio do preparo não conta.
+- **Mapa pronto fica guardado** na pasta em preparo (`map.json`). Se algo falhar depois dele, a tentativa seguinte o aproveita.
+
+Para forçar outra tentativa, apague `failed.json`. Só há um preparo por vez: se um anterior ainda estiver rodando, a versão instalada abre.
+
 Para testar a lógica sem rede, rode `python tools/launcher/test_launcher.py`. Para verificar o fluxo instalado, execute `Du Corre.exe --smoke` pelo iniciador. A janela mostra o andamento e o jogo usa um perfil de teste sem abrir a cena na tela. Uma segunda abertura é bloqueada enquanto o iniciador acompanha a partida.

@@ -15,6 +15,16 @@ GAME = Path("game")
 EXE = Path("runtime/bin/Du Corre.exe")
 RAW = ("paulista.osm", "centro.osm", "copernicus_s24_w047.tif")
 TOOLS = Path("lab/tools")
+FAILED = "failed.json"
+MAP_READY = "map.json"
+# Vezes que a mesma versão pode falhar antes de o iniciador desistir dela.
+TRIES = 2
+# O Windows encerrou o programa: sessão fechada, computador desligado ou Ctrl+C.
+STOPPED = (0x40010004, 0xC000013A)
+
+
+class MapRejected(Exception):
+    """O mapa não passou no verificador. Refazer com os mesmos dados dá o mesmo mapa."""
 
 
 def say(message):
@@ -135,7 +145,12 @@ def world(folder, data, active):
             "--dem", raw / RAW[2], "--world", out,
             *(["--without", ",".join(left_out)] if left_out else []),
             timeout=2 * 3600)
-        bad = failed_areas(program, out, active / "generated/world")
+        try:
+            bad = failed_areas(program, out, active / "generated/world")
+        except subprocess.CalledProcessError as error:
+            if error.returncode in STOPPED:
+                raise
+            raise MapRejected("A primeira área não passou no verificador.") from error
         if not bad:
             return
         say("Ficou de fora por um defeito no mapa: " + ", ".join(bad))
@@ -222,15 +237,54 @@ def export(folder, data, film):
     return recorded
 
 
-def read_info(folder):
-    path = folder / "version.json"
+def read_info(folder, name="version.json"):
+    path = folder / name
     return json.loads(path.read_text("utf8")) if path.exists() else {}
 
 
-def write_info(folder, info):
+def write_info(folder, info, name="version.json"):
     temp = folder / "version.tmp"
     temp.write_text(json.dumps(info, indent=2), "utf8")
-    temp.replace(folder / "version.json")
+    temp.replace(folder / name)
+
+
+def alone(home):
+    """Um preparo por vez: fechar o iniciador não encerra o que ele já começou."""
+    lock = (home / "build.lock").open("a")
+    if os.name == "nt":
+        import msvcrt
+        try:
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            lock.close()
+            raise SystemExit("Outra atualização está em andamento.") from None
+    return lock
+
+
+def clear(target, map_key):
+    """Esvazia a pasta do preparo e diz se o mapa de uma tentativa anterior ainda serve."""
+    kept = (read_info(target, MAP_READY) == {"map": map_key}
+            and (target / "generated/world").is_dir())
+    stays = {".du-corre"} | ({MAP_READY, "generated"} if kept else set())
+    paths = [p for p in target.iterdir() if p.name not in stays]
+    if kept:
+        paths += [p for p in (target / "generated").iterdir() if p.name != "world"]
+    for path in paths:
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink()
+    return kept
+
+
+def remember(home, error, key, map_recipe):
+    """Guarda a falha, para a próxima abertura não repetir um preparo que dá no mesmo."""
+    if isinstance(error, MapRejected):
+        write_info(home, {"map": map_recipe}, FAILED)
+    elif getattr(error, "returncode", None) not in STOPPED:
+        failed = read_info(home, FAILED)
+        times = failed["times"] if failed.get("inputs") == key else 0
+        write_info(home, {"inputs": key, "times": times + 1}, FAILED)
 
 
 def build(home, data):
@@ -248,23 +302,45 @@ def build(home, data):
             write_info(active, dict(previous, revision=revision))
         say("Tudo em dia · " + revision[:7])
         return
+    map_key = [git("rev-parse", "HEAD:tools/osm-import", "HEAD:game/crates/dc-world"),
+               [key["local"]["world/raw/" + name] for name in RAW]]
+    # Um conserto no próprio preparo também merece outra tentativa.
+    map_recipe = [map_key, key["recipe"]]
+    failed = read_info(home, FAILED)
+    if healthy and (failed.get("map") == map_recipe
+                    or failed.get("inputs") == key and failed["times"] >= TRIES):
+        raise SystemExit(f"A versão {revision[:7]} já falhou e nada mudou desde então. "
+                         f"Para tentar de novo, apague {home / FAILED}")
+    try:
+        prepare(home, data, current, previous if healthy else {}, revision, key, map_key)
+    except Exception as error:
+        remember(home, error, key, map_recipe)
+        raise
+    (home / FAILED).unlink(missing_ok=True)
+    say("Versão instalada · " + revision[:7])
+
+
+def prepare(home, data, current, previous, revision, key, map_key):
+    """Monta a versão nova na pasta livre e só no fim aponta para ela."""
+    active = home / current
     slot = "B" if current == "A" else "A"
     # Nunca apagar uma pasta que não foi criada pelo atualizador.
     target = home / slot
     if target.exists():
         if not (target / ".du-corre").is_file() or target.resolve() != target:
             raise ValueError(target)
-        shutil.rmtree(target)
-    target.mkdir()
-    (target / ".du-corre").touch()
-    map_key = [git("rev-parse", "HEAD:tools/osm-import", "HEAD:game/crates/dc-world"),
-               [key["local"]["world/raw/" + name] for name in RAW]]
-    if healthy and previous.get("map") == map_key:
+    else:
+        target.mkdir()
+        (target / ".du-corre").touch()
+    if clear(target, map_key):
+        say("Aproveitando o mapa que já estava pronto…")
+    elif previous.get("map") == map_key:
         shutil.copytree(active / "generated/world", target / "generated/world")
     else:
         world(target, data, active)
+        write_info(target, {"map": map_key}, MAP_READY)
     car_key = git("rev-parse", "HEAD:art/cars", "HEAD:game/data/cars")
-    if healthy and previous.get("cars") == car_key:
+    if previous.get("cars") == car_key:
         lab = target / "generated/lab"
         lab.mkdir(parents=True)
         for mesh in (active / "generated/lab").glob("*.glb"):
@@ -275,7 +351,7 @@ def build(home, data):
     # Uma peça ou um carro novo não pede outra gravação, que leva alguns minutos.
     film_key = git("rev-parse", "HEAD:tools/loading", "HEAD:game/godot/loading",
                    "HEAD:game/crates/dc-audio")
-    kept = healthy and previous.get("film") == film_key
+    kept = previous.get("film") == film_key
     if kept:
         shutil.copytree(active / "generated/loading", target / "generated/loading")
     recorded = export(target, data, kept)
@@ -286,12 +362,14 @@ def build(home, data):
                 film=film_key if recorded else "", sizes=sizes)
     if not valid(target, info) or fingerprint(data) != key:
         raise RuntimeError("Os arquivos mudaram durante a atualização.")
+    (target / MAP_READY).unlink(missing_ok=True)
     write_info(target, info)
     temp = home / "current.tmp"
     temp.write_text(slot, "utf8")
-    temp.replace(pointer)
-    say("Versão instalada · " + revision[:7])
+    temp.replace(home / "current.txt")
 
 
 if __name__ == "__main__":
-    build(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
+    HOME = Path(sys.argv[1]).resolve()
+    LOCK = alone(HOME)
+    build(HOME, Path(sys.argv[2]).resolve())

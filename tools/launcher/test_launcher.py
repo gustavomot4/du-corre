@@ -47,7 +47,7 @@ class LauncherTest(unittest.TestCase):
 
     def test_failed_build_keeps_active_version_and_next_open_retries(self):
         pointer = self.home / "current.txt"
-        key = {"local": {"world/raw/" + name: [1, 1] for name in build.RAW}}
+        key = {"local": {"world/raw/" + name: [1, 1] for name in build.RAW}, "recipe": "build 1"}
 
         def fake_export(folder, data, film):
             (folder / build.EXE).parent.mkdir(parents=True)
@@ -86,6 +86,80 @@ class LauncherTest(unittest.TestCase):
             (self.home / "A" / build.EXE).unlink()
             build.build(self.home, self.home)
             self.assertEqual(pointer.read_text(), "B")
+
+    def test_a_version_that_cannot_work_is_not_built_at_every_opening(self):
+        key = {"local": {"world/raw/" + name: [1, 1] for name in build.RAW}, "trees": ["old"],
+               "recipe": "build 1"}
+
+        def fake_world(folder, data, active):
+            (folder / "generated/world").mkdir(parents=True)
+            (folder / "generated/world/city.toml").write_text("map")
+
+        def fake_export(folder, data, film):
+            (folder / build.EXE).parent.mkdir(parents=True)
+            (folder / build.EXE).write_bytes(b"ok")
+            (folder / "generated/loading").mkdir(exist_ok=True)
+            return True
+
+        def tree(*args):
+            return git.map if "HEAD:tools/osm-import" in args else "same"
+
+        def opening(error=None):
+            if error is None:
+                return build.build(self.home, self.home)
+            with self.assertRaises(error):
+                build.build(self.home, self.home)
+
+        with (patch.object(build, "git", side_effect=tree) as git,
+              patch.object(build, "fingerprint", return_value=key) as fingerprint,
+              patch.object(build, "world", side_effect=fake_world) as world,
+              patch.object(build, "cars"), patch.object(build, "assets"),
+              patch.object(build, "export", side_effect=fake_export) as export):
+            git.map = "map 1"
+            opening()
+            # O mapa reprova uma vez. Nem outra versão do jogo o refaz igual.
+            git.map = "map 2"
+            fingerprint.return_value = dict(key, trees=["new map"])
+            world.side_effect = build.MapRejected
+            opening(build.MapRejected)
+            opening(SystemExit)
+            fingerprint.return_value = dict(key, trees=["new map and car"])
+            opening(SystemExit)
+            self.assertEqual((world.call_count, export.call_count), (2, 1))
+            fingerprint.return_value = dict(key, recipe="build 2")
+            opening(build.MapRejected)
+            opening(SystemExit)
+            self.assertEqual((world.call_count, export.call_count), (3, 1))
+            self.assertEqual((self.home / "current.txt").read_text(), "A")
+            # O conserto do mapa entra. O que falha depois dele não o refaz.
+            git.map = "map 3"
+            world.side_effect = fake_world
+            export.side_effect = subprocess.CalledProcessError(build.STOPPED[0], "godot")
+            opening(subprocess.CalledProcessError)
+            export.side_effect = RuntimeError
+            opening(RuntimeError)
+            opening(RuntimeError)
+            opening(SystemExit)
+            self.assertEqual((world.call_count, export.call_count), (4, 4))
+            fingerprint.return_value = dict(key, trees=["fixed"])
+            export.side_effect = fake_export
+            opening()
+            self.assertEqual((world.call_count, export.call_count), (4, 5))
+            self.assertEqual((self.home / "B/generated/world/city.toml").read_text(), "map")
+            self.assertEqual((self.home / "current.txt").read_text(), "B")
+            self.assertFalse((self.home / build.FAILED).exists())
+            self.assertFalse((self.home / "B" / build.MAP_READY).exists())
+            # Uma instalação estragada se conserta mesmo com uma falha guardada.
+            build.write_info(self.home, {"map": [[git.map, [[1, 1]] * 3], "build 1"]}, build.FAILED)
+            (self.home / "B" / build.EXE).unlink()
+            opening()
+            self.assertEqual((self.home / "current.txt").read_text(), "A")
+
+    @unittest.skipUnless(os.name == "nt", "o iniciador é do Windows")
+    def test_two_openings_do_not_build_in_the_same_folder(self):
+        with build.alone(self.home), self.assertRaisesRegex(SystemExit, "andamento"):
+            build.alone(self.home)
+        build.alone(self.home).close()
 
     def test_game_installs_without_the_loading_film(self):
         out = self.home / "generated/loading"
@@ -129,7 +203,7 @@ class LauncherTest(unittest.TestCase):
             self.assertEqual(built, [["paulista", "ibirapuera", "radial"], ["paulista", "ibirapuera"]])
             self.assertFalse((out / "radial").exists())
             broken.add("paulista")
-            with self.assertRaises(subprocess.CalledProcessError):
+            with self.assertRaises(build.MapRejected):
                 build.world(self.home, self.home, self.home / "old")
 
     def test_offline_keeps_pointer(self):
