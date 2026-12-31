@@ -2,8 +2,16 @@
 
 > Atualize ao fim de cada sessão. O próximo agente começa por aqui.
 
-## Estado atual (2026-12-27)
+## Estado atual (2026-12-31)
 
+- **Claude · Atalho que refazia o mapa em toda abertura, 31/12.** Desde 30/12 o mapa da `main` reprovava no computador do dono, e o iniciador recomeçava do zero a cada abertura. Agora o mapa passa e uma falha não se repete (D-160).
+  - **Iniciador:** `build.py` guarda a falha em `failed.json`, guarda o mapa pronto e só faz um preparo por vez. Detalhes no [README](../tools/launcher/README.md).
+  - **Divisa do Centro com o Tietê:** doze pontas de rua. O `[slide]` do `tiete` começa 8 m antes, e três pedaços estão em `shut`, porque o Centro encolhido não tem aquelas ruas.
+  - **Divisa do Jaguaré:** o recorte da Marginal usava, no que foi desenhado à mão, os mesmos números das áreas do Tietê. A Eusébio Matoso aparecia no meio do Jaguaré. Os da Marginal agora começam com 2, e um teste acusa repetição.
+  - **Gente na parede:** `tidy.rs` tira quem ficou dentro de uma parede ou sem chão.
+  - **Teste que só falhava aqui:** o das ruas de comércio (`trades.rs`) não lia o recorte da Vila. Ele só roda onde há os dados brutos, então a nuvem não via.
+  - **Testes:** 171 do gerador, 8 do iniciador, `fmt` e `clippy`. O `verify` passou nas quinze áreas, nas divisas (468 ruas, nenhuma ponta solta) e na Paulista sozinha, que é a reserva do iniciador.
+  - **Limite:** uma mudança no gerador ainda refaz as quinze áreas na abertura seguinte. Refazer só as que mudaram fica para depois.
 - **Claude · Marginal Tietê, sambódromo e Cebolão, 30/12.** Cinco áreas novas (`tiete`, `freguesia`, `cebolao`, `jaguare`, `tiete-leste`) fecham a volta Centro, Tietê, Cebolão, Marginal Pinheiros (D-158). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
   - **Onde está:** medidas, fontes e o que é estimado em [marginal-tiete.md](../docs/marginal-tiete.md). Código em `sambadrome.rs`, `quercia.rs`, `watch_towers.rs`, `anhembi.rs`, e `Slide` em `shrink.rs`.
   - **Mudou para as outras áreas:** a água dos dois rios ficou marrom, os rios aparecem de longe, o bloco (9, −11) passou para `paulista`, e semáforos vizinhos seguem o mesmo plano até o fim da corrente. As listas de `atlas.rs` e de `boards.rs` são fatias: não têm mais número para acertar.
