@@ -108,7 +108,9 @@ use seam::Seam;
 const USAGE: &str = "\
 osm-import areas
 osm-import build   [--area ID,ID...] [--osm FILE,FILE...] [--dem FILE] [--world FOLDER]
-                   [--without ID,ID...] [--check] [--blocks X0,X1,Z0,Z1 --out FOLDER]
+                   [--without ID,ID...] [--missing] [--check]
+                   [--blocks X0,X1,Z0,Z1 --out FOLDER]
+osm-import inputs  [--osm FILE,FILE...] [--dem FILE] [--without ID,ID...]
 osm-import seam    --area ID --with ID [--osm FILE,FILE...] [--dem FILE]
 osm-import autodrome [--dem FILE] [--out FOLDER]
 osm-import preview [--out FOLDER] [--png FILE] [--kind top|height|eye] [--far]
@@ -116,7 +118,9 @@ osm-import preview [--out FOLDER] [--png FILE] [--kind top|height|eye] [--far]
 osm-import verify  [--world FOLDER [--borders] | --out FOLDER]
 
 The areas are those of tools/osm-import/areas (--areas FOLDER), and `paulista`.
-Without --area, `build` makes the ones that are ready, but for those of --without.";
+Without --area, `build` makes the ones that are ready, but for those of --without.
+With --missing it leaves alone those the world already has. `inputs` tells what each
+of them is made from, for whoever wants to know which ones a change concerns.";
 
 /// `--name value` pairs; a flag without a value is empty.
 struct Arguments(BTreeMap<String, String>);
@@ -192,7 +196,15 @@ pub fn manifest(out: &Path) -> Result<Manifest> {
     Ok(Manifest::from_toml(&text)?)
 }
 
-/// Everything the build of an area reads.
+/// OpenStreetMap for the first area.
+fn pieces(a: &Arguments) -> Vec<PathBuf> {
+    a.0.get("osm").map_or_else(
+        || PIECES.map(PathBuf::from).to_vec(),
+        |list| list.split(',').map(PathBuf::from).collect(),
+    )
+}
+
+/// Everything the build of an area reads. `Inputs` tells the same.
 fn sources<'a>(
     a: &Arguments,
     atlas: &Atlas,
@@ -202,12 +214,8 @@ fn sources<'a>(
     let mut osm = atlas.maps(area, beside)?;
     let mut own = None;
     if area.id == area::FIRST {
-        let pieces = a.0.get("osm").map_or_else(
-            || PIECES.map(PathBuf::from).to_vec(),
-            |list| list.split(',').map(PathBuf::from).collect(),
-        );
         let mut ids = HashSet::new();
-        for path in pieces {
+        for path in pieces(a) {
             let text = area::unpacked(&path)?;
             ids.extend(Osm::ways_in(&text));
             osm.push(text);
@@ -228,6 +236,55 @@ fn sources<'a>(
     })
 }
 
+/// What an area is made from, beside the program itself.
+#[derive(serde::Serialize)]
+struct Inputs {
+    files: Vec<String>,
+    /// All that it takes from the neighbours but their files: where they are and
+    /// what is shut between the two. The rest of their `area.toml` is their own.
+    beside: String,
+}
+
+impl Inputs {
+    fn of(a: &Arguments, atlas: &Atlas, area: &Area) -> Self {
+        let beside = atlas.neighbours(area);
+        let mut files = atlas.files(area, &beside);
+        files.push(a.path("dem", DEM));
+        if area.id == area::FIRST {
+            files.extend(pieces(a));
+        }
+        let about = |b: &&Area| format!("{} {:?} {:?}", b.id, b.region, b.shut);
+        Self {
+            files: files
+                .iter()
+                .map(|path| path.to_string_lossy().replace('\\', "/"))
+                .collect(),
+            beside: beside.iter().map(about).collect::<Vec<_>>().join("; "),
+        }
+    }
+}
+
+fn inputs_command(words: &[String]) -> Result<()> {
+    let a = Arguments::parse(words, &["areas", "without", "osm", "dem"], &[])?;
+    let atlas = atlas(&a)?;
+    let all: BTreeMap<&str, Inputs> = atlas
+        .ready()
+        .map(|area| (area.id.as_str(), Inputs::of(&a, &atlas, area)))
+        .collect();
+    let text = toml::to_string(&all).map_err(|e| ImportError::City(e.to_string()))?;
+    print!("{text}");
+    Ok(())
+}
+
+/// The areas, as if those of `--without` were not ready.
+fn atlas(a: &Arguments) -> Result<Atlas> {
+    let mut atlas = Atlas::read(&a.path("areas", AREAS))?;
+    for id in a.0.get("without").iter().flat_map(|list| list.split(',')) {
+        atlas.leave_out(id)?;
+    }
+    Ok(atlas)
+}
+
 /// Says which areas are there, for the game.
 fn write_city(atlas: &Atlas, world: &Path) -> Result<()> {
     let there = atlas
@@ -245,13 +302,10 @@ fn build_command(words: &[String]) -> Result<()> {
     let known = [
         "area", "areas", "without", "osm", "dem", "world", "out", "blocks",
     ];
-    let a = Arguments::parse(words, &known, &["check"])?;
-    let mut atlas = Atlas::read(&a.path("areas", AREAS))?;
-    for id in a.0.get("without").iter().flat_map(|list| list.split(',')) {
-        atlas.leave_out(id)?;
-    }
+    let a = Arguments::parse(words, &known, &["check", "missing"])?;
+    let atlas = atlas(&a)?;
     let world = a.path("world", WORLD);
-    let areas: Vec<&Area> = match a.0.get("area") {
+    let mut areas: Vec<&Area> = match a.0.get("area") {
         Some(list) => list
             .split(',')
             .map(|id| atlas.find(id))
@@ -261,6 +315,9 @@ fn build_command(words: &[String]) -> Result<()> {
     };
     if a.has("out") && areas.len() > 1 {
         return Err(ImportError::Usage("--out is for one area".to_owned()));
+    }
+    if a.has("missing") {
+        areas.retain(|area| !world.join(&area.id).join("world.toml").is_file());
     }
     let mut differ = 0;
     for area in areas {
@@ -493,6 +550,7 @@ fn run() -> Result<()> {
         Some((c, rest)) if c == "verify" => verify_command(rest),
         Some((c, rest)) if c == "seam" => seam_command(rest),
         Some((c, rest)) if c == "areas" => areas_command(rest),
+        Some((c, rest)) if c == "inputs" => inputs_command(rest),
         _ => Err(ImportError::Usage(USAGE.to_owned())),
     }
 }

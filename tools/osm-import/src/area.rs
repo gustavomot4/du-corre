@@ -312,20 +312,36 @@ impl Atlas {
     /// too, always in the same order, so that both sides of a border are made
     /// from the same streets even if one of them was brought up to date.
     pub fn maps(&self, area: &Area, beside: &[&Area]) -> Result<Vec<String>> {
+        let files = self.map_files(area, beside);
+        files.iter().map(|path| unpacked(path)).collect()
+    }
+
+    fn map_files(&self, area: &Area, beside: &[&Area]) -> Vec<PathBuf> {
         let mut out = Vec::new();
         for a in &self.areas {
             if a.id != area.id && !beside.iter().any(|b| b.id == a.id) {
                 continue;
             }
             if let Some(path) = &a.map {
-                out.push(unpacked(path)?);
                 let own = path.with_file_name(OWN);
-                if own.is_file() {
-                    out.push(unpacked(&own)?);
-                }
+                out.push(path.clone());
+                out.extend(Some(own).filter(|path| path.is_file()));
             }
         }
-        Ok(out)
+        out
+    }
+
+    /// Every file of the repository that this area is made from. Whoever keeps an
+    /// area while none of them changes counts on this list: a new kind of file
+    /// belongs here too.
+    pub fn files(&self, area: &Area, beside: &[&Area]) -> Vec<PathBuf> {
+        let told = area.map.iter().map(|path| path.with_file_name(FILE));
+        let measured = area.relief.iter().chain(&area.crowns).cloned();
+        let seams = beside.iter().map(|b| self.seam(area, b));
+        let mut out: Vec<PathBuf> = told.chain(measured).collect();
+        out.extend(self.map_files(area, beside));
+        out.extend(seams);
+        out
     }
 
     /// The heights both sides of a border keep to.
@@ -385,6 +401,38 @@ mod tests {
             }
         }
         assert!(atlas.find("atlantida").is_err());
+    }
+
+    /// An area that is not made again when one of its files changes would stay as
+    /// it was in the game.
+    #[test]
+    fn an_area_knows_every_file_it_is_made_from() {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("areas");
+        let atlas = Atlas::read(&folder).unwrap();
+        for area in &atlas.areas {
+            let beside = atlas.neighbours(area);
+            let files = atlas.files(area, &beside);
+            assert!(files.iter().all(|path| path.is_file()), "{files:?}");
+            assert_eq!(
+                files
+                    .iter()
+                    .filter(|p| p.starts_with(folder.join("seams")))
+                    .count(),
+                beside.len()
+            );
+            if area.id == FIRST {
+                continue;
+            }
+            for entry in std::fs::read_dir(folder.join(&area.id)).unwrap() {
+                let path = entry.unwrap().path();
+                // The scripts that wrote the others.
+                let script = path.extension().is_some_and(|end| end == "py");
+                assert!(script || files.contains(&path), "{}", path.display());
+            }
+            for b in beside.iter().filter_map(|b| b.map.as_ref()) {
+                assert!(files.contains(b), "{} without {}", area.id, b.display());
+            }
+        }
     }
 
     /// Extracts are read together, and what is in more than one counts once. What
