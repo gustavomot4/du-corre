@@ -606,7 +606,7 @@ fn assemble(
     }
     roadside.furnish(&mut props);
     clock.lap("crossings and props");
-    let life = life::build(&scene, station.as_ref(), &mut props);
+    let mut life = life::build(&scene, station.as_ref(), &mut props);
     clock.lap("who stays in the streets");
     let border = Border::find(&border::Around {
         region,
@@ -793,7 +793,7 @@ fn assemble(
         })
         .collect();
     let (mut full, mut far): (Vec<_>, Vec<_>) = made.into_iter().unzip();
-    let tidied = tidy(&streets, &mut full, &mut far);
+    let tidied = tidy(&streets, &mut full, &mut far, &mut life);
     let beyond: Vec<Block> = outer
         .par_iter()
         .map(|(id, part)| {
@@ -1164,11 +1164,12 @@ pub fn summary(world: &World, files: &[(String, Vec<u8>)]) -> String {
     );
     let _ = writeln!(
         s,
-        "yards: {:.1} km of walls and railings; {} spans of cables; {} pieces of wall opened over the streets and {} misplaced things removed",
+        "yards: {:.1} km of walls and railings; {} spans of cables; {} pieces of wall opened over the streets, {} misplaced things and {} people removed",
         km(n.fences_m),
         n.spans,
         n.tidied.triangles,
-        n.tidied.props
+        n.tidied.props,
+        n.tidied.people
     );
     let _ = writeln!(
         s,

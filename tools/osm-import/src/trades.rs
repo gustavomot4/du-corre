@@ -832,8 +832,8 @@ mod tests {
         assert!(seen.iter().any(|s| only(s.0)));
     }
 
-    /// The raw data is not in the repository: without it there is nothing to
-    /// compare the list with.
+    /// The raw data of the Paulista is not in the repository: without it there is
+    /// nothing to compare the list with. The Vila brings its own.
     #[test]
     fn every_street_of_the_list_that_the_plan_keeps_is_a_street_of_the_map() {
         let raw = concat!(env!("CARGO_MANIFEST_DIR"), "/../../generated/world/raw/");
@@ -846,8 +846,10 @@ mod tests {
             // Minutes without the optimizer.
             return;
         }
+        let vila = concat!(env!("CARGO_MANIFEST_DIR"), "/areas/madalena/map.osm.gz");
+        let vila = crate::area::unpacked(vila.as_ref()).unwrap();
         let projection = Projection::new(crate::build::ORIGIN.0, crate::build::ORIGIN.1);
-        let mut osm = Osm::join(&[a, b], projection).unwrap();
+        let mut osm = Osm::join(&[a, b, vila], projection).unwrap();
         let missing = |osm: &Osm| {
             let net = Network::build(osm, &[], &Buckets::default());
             Markets::new(&SHOPS, &net, |p| p).unwrap().missing

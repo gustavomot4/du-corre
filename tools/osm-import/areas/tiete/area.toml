@@ -27,6 +27,14 @@ rows = [
 # guesses under the copper roofs of `anhembi.rs`.
 gone = [285514972, 157618014, 1451237398, 453407068, 618148529, 27146505018929, 22019693671976]
 
+# The small streets of Campos Elíseos and the second roadway of Rua Prates, which
+# the shrunk centre does not have. Rio Branco passes between the first two.
+shut = [
+    [1024.0, -2860.0, 1156.0, -2806.0],
+    [1205.0, -2860.0, 1500.0, -2806.0],
+    [1933.0, -2826.0, 1946.0, -2806.0],
+]
+
 # Factories beside the tracks, and the clothes of Bom Retiro.
 [[quarter]]
 mix = "fabrica"
@@ -40,9 +48,10 @@ z = [-4300.0, -3000.0]
 
 # The old centre came nearer to the Paulista when it was made smaller, and the
 # river did not: Avenida Rio Branco and Avenida Tiradentes are longer here. By x
-# of the real city, how far that centre moved at Rio Branco and at Luz.
+# of the real city, how far that centre moved at Rio Branco and at Luz. It starts
+# a little beyond the border, or the streets that run almost along it do not meet.
 [slide]
-z = [-3216.0, -4096.0]
+z = [-3224.0, -4096.0]
 by = [[1180.0, 39.5, 294.7], [1700.0, -20.0, 400.0]]
 
 [[spawn]]

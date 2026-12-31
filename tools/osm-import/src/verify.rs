@@ -208,6 +208,19 @@ impl Probe {
         ring(p, 0.2).any(|q| self.wall_between(p, q, y))
     }
 
+    /// Whether whoever stays there has firm ground under the feet, and whether a
+    /// wall within reach.
+    pub fn footing(&self, p: P2, y: f64) -> (bool, bool) {
+        let firm = self.floor(p, y).is_some_and(|f| {
+            (f.0 - y).abs() < 0.06 && !matches!(f.1, Surface::Asphalt | Surface::Cobble)
+        });
+        let reach = [[0.2, 0.0], [-0.2, 0.0], [0.0, 0.2], [0.0, -0.2]];
+        let walled = reach
+            .iter()
+            .any(|d| self.wall_between(p, crate::geo::add(p, *d), y + 0.2));
+        (firm, walled)
+    }
+
     pub fn on_road(&self, p: P2, y: f64) -> bool {
         self.floor(p, y).is_some_and(|f| {
             (f.0 - y).abs() < 1.5 && matches!(f.1, Surface::Asphalt | Surface::Cobble)
@@ -680,17 +693,11 @@ fn staying(map: &LifeMap, probe: &Probe, report: &mut Report) {
         for spot in g.spots.iter().skip(door) {
             let p = [f64::from(spot.at[0]), f64::from(spot.at[2])];
             let y = f64::from(spot.at[1]);
-            let floor = probe.floor(p, y);
-            let firm = floor.is_some_and(|f| {
-                (f.0 - y).abs() < 0.06 && !matches!(f.1, Surface::Asphalt | Surface::Cobble)
-            });
-            let reach = [[0.2, 0.0], [-0.2, 0.0], [0.0, 0.2], [0.0, -0.2]];
-            let walled = reach
-                .iter()
-                .any(|d| probe.wall_between(p, crate::geo::add(p, *d), y + 0.2));
+            let (firm, walled) = probe.footing(p, y);
             all += 1;
             if !firm || walled {
                 wrong += 1;
+                let floor = probe.floor(p, y);
                 println!(
                     "     {:?} at ({:.1}, {:.1}): floor {floor:?} for {y:.2}, wall {walled}",
                     g.company, p[0], p[1]

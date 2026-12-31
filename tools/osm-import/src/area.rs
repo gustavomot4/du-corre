@@ -363,6 +363,10 @@ pub fn wish(name: &str, street: &str, near: P2, toward: P2) -> Wish {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
+    use std::collections::HashMap;
+
+    use rayon::prelude::*;
+
     use super::*;
     use crate::seam::Seam;
 
@@ -381,5 +385,53 @@ mod tests {
             }
         }
         assert!(atlas.find("atlantida").is_err());
+    }
+
+    /// Extracts are read together, and what is in more than one counts once. What
+    /// somebody drew by hand needs a number that no neighbour uses for something
+    /// else, or the streets of one area turn up in the middle of another.
+    #[test]
+    fn a_number_means_the_same_in_every_extract() {
+        /// Below this the numbers are given out by OpenStreetMap.
+        const DRAWN: i64 = 100_000_000_000;
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("areas");
+        let atlas = Atlas::read(&folder).unwrap();
+        let maps: Vec<_> = atlas.areas.iter().filter(|a| a.map.is_some()).collect();
+        let drawn: Vec<Vec<(String, String)>> = maps
+            .par_iter()
+            .map(|area| {
+                let text = unpacked(area.map.as_ref().unwrap()).unwrap();
+                let one = |kind: &str| -> Vec<(String, String)> {
+                    let start = format!("<{kind} id=\"");
+                    let ends = if kind == "node" {
+                        [">", ">"]
+                    } else {
+                        ["<tag", "</"]
+                    };
+                    let read = |rest: &str| {
+                        let (id, rest) = rest.split_once('"')?;
+                        let what = ends
+                            .iter()
+                            .try_fold(rest, |rest, end| rest.split(end).next())?;
+                        let drawn = id.parse::<i64>().ok()? >= DRAWN;
+                        drawn.then(|| {
+                            (
+                                format!("{kind} {id}"),
+                                what.trim_end_matches('/').to_owned(),
+                            )
+                        })
+                    };
+                    text.split(&start).skip(1).filter_map(read).collect()
+                };
+                [one("node"), one("way"), one("relation")].concat()
+            })
+            .collect();
+        let mut known: HashMap<&str, (&str, &str)> = HashMap::new();
+        for (area, list) in maps.iter().zip(&drawn) {
+            for (id, what) in list {
+                let (first, there) = known.entry(id).or_insert((&area.id, what));
+                assert!(*there == what, "{id} in {first} and in {}", area.id);
+            }
+        }
     }
 }

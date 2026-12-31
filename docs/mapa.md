@@ -482,7 +482,7 @@ O resto do gerador é de todos. Mudança ali vale para a cidade inteira, então 
 **Passo a passo**
 
 1. Escreva o `area.toml` com `ready = false`. Uma linha de `rows` é `[z, primeiro x, último x]`, em blocos de 256 m. Um bloco só pode ser de uma área. **Ponha a divisa longe de viaduto, túnel e trevo**, pelo menos 40 m, e nunca ao longo de uma avenida. Se for preciso, dê um bloco a mais para um dos lados.
-2. Baixe o OpenStreetMap da área com folga e rode `python3 tools/osm-import/areas/extract.py <área> arquivo.osm`. O arquivo recortado entra no Git: o computador do dono não tem outro jeito de recebê-lo.
+2. Baixe o OpenStreetMap da área com folga e rode `python3 tools/osm-import/areas/extract.py <área> arquivo.osm`. O arquivo recortado entra no Git: o computador do dono não tem outro jeito de recebê-lo. **O que você desenhar à mão precisa de números que nenhum outro recorte use.** Os recortes são lidos juntos, e um número repetido põe a rua de uma área no meio da outra. O teste `a_number_means_the_same_in_every_extract` confere.
 3. `osm-import seam --area <vizinha pronta> --with <área>` para cada vizinha pronta. A vizinha manda na altura, e a área nova se ajeita em uns 110 m.
 4. `osm-import build --area <área>` até ficar bom. A área já nasce aberta para as vizinhas prontas, e elas seguem fechadas para ela.
 5. Mude para `ready = true`, rode `osm-import build` e `osm-import verify`. **Só publique com o `verify` em 0.** O atalho do Windows deixa de fora a área que não passar e abre as outras.
@@ -494,7 +494,7 @@ A área fica no lugar e no tamanho reais, sem encolher. Na divisa, os dois lados
 **Bom saber**
 
 - O formato dos blocos está em [block.rs](../game/crates/dc-world/src/block.rs) (versão 9). Tipo novo de objeto muda o que o jogo antigo consegue abrir. A faixa de ônibus é o bit 1 do byte de mão única em `streets.bin`.
-- [tidy.rs](../tools/osm-import/src/tidy.rs) abre as paredes que atravessam a pista e tira o que ficou encostado em parede ou guia.
+- [tidy.rs](../tools/osm-import/src/tidy.rs) abre as paredes que atravessam a pista e tira o que ficou encostado em parede ou guia, e quem ficou dentro de uma parede.
 - Prédio famoso sem altura no mapa entra em `HEIGHTS`, em [buildings.rs](../tools/osm-import/src/buildings.rs). Altura com dois valores (`70;3.006`) usa o primeiro.
 - Túnel só existe se o `area.toml` pedir. Ponha o número dele em `tunnels` e, em `[[sunk]]`, o pedaço de rua que desce até a boca, com uns 130 m ou mais ([tunnels.rs](../tools/osm-import/src/decks/tunnels.rs)). Os outros somem.
 - Rampa curta demais no mapa: em vez de `nodes`, use `metres = [de, até]` num `[[sunk]]` do próprio túnel, e ele fica a céu aberto por mais esses metros (número negativo conta do fim). Se a rampa encosta na rua de cima, `room = true` afasta as duas ([ramps.rs](../tools/osm-import/src/ramps.rs)). Dois tubos que se separam viram um só até o desvio.
