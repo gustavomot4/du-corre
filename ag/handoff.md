@@ -4,6 +4,12 @@
 
 ## Estado atual (2026-12-31)
 
+- **Claude · O atalho refaz só as áreas do mapa que mudaram, 31/12.** Cada área tem uma marca feita de tudo o que entra nela, e o que não mudou é copiado da versão instalada (D-161). A tabela do que refaz o quê está no [README do iniciador](../tools/launcher/README.md#atualização-e-recuperação).
+  - **Onde está:** `osm-import inputs` diz o que cada área lê (`Atlas::files`, em `area.rs`), `build --missing` faz só as que faltam, e `world`, em `build.py`, junta os dois.
+  - **Para quem faz área nova:** se ela passar a ler um tipo novo de arquivo, ponha-o em `Atlas::files`. O teste `an_area_knows_every_file_it_is_made_from` acusa. Sem isso, o arquivo conta para todas as áreas.
+  - **Consertado junto:** fechar a janela do iniciador quebrava o preparo na mensagem seguinte. E `shops.toml` e `road_boards.gd` agora refazem o mapa: o gerador os embute, e antes uma mudança só neles deixava o mapa velho.
+  - **Prova:** com dados de Itaquera e de Interlagos alterados, o iniciador refez 3 de 15 áreas, e a cidade saiu idêntica, byte a byte, à gerada do zero. 172 testes do gerador e 11 do iniciador.
+  - **Limite:** mudança no código do gerador refaz as quinze, uns 37 minutos no computador do dono.
 - **Claude · Atalho que refazia o mapa em toda abertura, 31/12.** Desde 30/12 o mapa da `main` reprovava no computador do dono, e o iniciador recomeçava do zero a cada abertura. Agora o mapa passa e uma falha não se repete (D-160).
   - **Iniciador:** `build.py` guarda a falha em `failed.json`, guarda o mapa pronto e só faz um preparo por vez. Detalhes no [README](../tools/launcher/README.md).
   - **Divisa do Centro com o Tietê:** doze pontas de rua. O `[slide]` do `tiete` começa 8 m antes, e três pedaços estão em `shut`, porque o Centro encolhido não tem aquelas ruas.
@@ -11,7 +17,6 @@
   - **Gente na parede:** `tidy.rs` tira quem ficou dentro de uma parede ou sem chão.
   - **Teste que só falhava aqui:** o das ruas de comércio (`trades.rs`) não lia o recorte da Vila. Ele só roda onde há os dados brutos, então a nuvem não via.
   - **Testes:** 171 do gerador, 8 do iniciador, `fmt` e `clippy`. O `verify` passou nas quinze áreas, nas divisas (468 ruas, nenhuma ponta solta) e na Paulista sozinha, que é a reserva do iniciador.
-  - **Limite:** uma mudança no gerador ainda refaz as quinze áreas na abertura seguinte. Refazer só as que mudaram fica para depois.
 - **Claude · Marginal Tietê, sambódromo e Cebolão, 30/12.** Cinco áreas novas (`tiete`, `freguesia`, `cebolao`, `jaguare`, `tiete-leste`) fecham a volta Centro, Tietê, Cebolão, Marginal Pinheiros (D-158). Feito na nuvem e publicado na `main`. **Gere o mapa de novo.** O iniciador do Windows faz isso sozinho.
   - **Onde está:** medidas, fontes e o que é estimado em [marginal-tiete.md](../docs/marginal-tiete.md). Código em `sambadrome.rs`, `quercia.rs`, `watch_towers.rs`, `anhembi.rs`, e `Slide` em `shrink.rs`.
   - **Mudou para as outras áreas:** a água dos dois rios ficou marrom, os rios aparecem de longe, o bloco (9, −11) passou para `paulista`, e semáforos vizinhos seguem o mesmo plano até o fim da corrente. As listas de `atlas.rs` e de `boards.rs` são fatias: não têm mais número para acertar.
