@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -15,6 +16,11 @@ GAME = Path("game")
 EXE = Path("runtime/bin/Du Corre.exe")
 RAW = ("paulista.osm", "centro.osm", "copernicus_s24_w047.tif")
 TOOLS = Path("lab/tools")
+# O gerador do mapa e o que ele embute ao compilar.
+MAP_CODE = ("tools/osm-import", "game/crates/dc-world", "game/data/shops.toml",
+            "game/godot/world/road_boards.gd")
+# O que está nessas pastas e não entra no programa.
+NOT_BUILT = re.compile(r"\.(md|py)$|/examples/|[/_]tests\.rs$")
 FAILED = "failed.json"
 MAP_READY = "map.json"
 # Vezes que a mesma versão pode falhar antes de o iniciador desistir dela.
@@ -28,7 +34,11 @@ class MapRejected(Exception):
 
 
 def say(message):
-    print(message, flush=True)
+    try:
+        print(message, flush=True)
+    except OSError:
+        # Fecharam a janela do iniciador. O preparo termina sem ela.
+        sys.stdout = open(os.devnull, "w", encoding="utf8")
 
 
 def git(*args):
@@ -55,12 +65,13 @@ def inputs(data):
 
 
 def fingerprint(data):
-    paths = ["game", "art/cars", "art/brand", "tools/osm-import", "tools/loading"]
+    paths = ["game", "art/cars", "art/brand", "tools/loading"]
     trees = git("rev-parse", *["HEAD:" + p for p in paths]).splitlines()
     recipe = hashlib.sha256()
     for name in ("build.py", "windows.cfg"):
         recipe.update((HERE / name).read_bytes().replace(b"\r\n", b"\n"))
-    return {"trees": trees, "local": inputs(data), "recipe": recipe.hexdigest()}
+    return {"trees": trees, "map": digest(map_files()), "local": inputs(data),
+            "recipe": recipe.hexdigest()}
 
 
 def valid(folder, info):
@@ -131,20 +142,62 @@ def failed_areas(program, out, previous):
     return bad
 
 
-def world(folder, data, active):
-    say("Construindo e verificando a cidade. Leva alguns minutos…")
+def map_files():
+    """O que entra no mapa: o caminho e o conteúdo, como o Git os guarda."""
+    lines = git("ls-tree", "-r", "HEAD", "--", *MAP_CODE).splitlines()
+    files = {path: about for about, path in (line.split("\t") for line in lines)}
+    return {path: about for path, about in files.items() if not NOT_BUILT.search(path)}
+
+
+def digest(*parts):
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
+
+
+def content(path):
+    with open(path, "rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def map_areas(told):
+    """A marca de cada área, que só muda quando muda algo de que ela é feita.
+
+    `told` é a resposta de `osm-import inputs`. O que nenhuma área diz que lê conta
+    para todas: na dúvida, o mapa é refeito.
+    """
+    contents = {path: content(path) for path in {p for area in told.values() for p in area["files"]}}
+    common = {path: about for path, about in map_files().items() if path not in contents}
+    return {name: digest(common, area["beside"], [[p, contents[p]] for p in area["files"]])
+            for name, area in told.items()}
+
+
+def world(folder, data, active, ready, installed):
+    """Refaz só as áreas que mudaram. As outras vêm de `ready`, o mapa que uma
+    tentativa anterior terminou nesta pasta, ou de `installed`, o da versão ativa."""
+    say("Vendo o que mudou no mapa…")
     importer = Path("tools/osm-import")
     run("cargo", "build", "--locked", "--release", cwd=importer)
     program = importer / "target/release/osm-import.exe"
     raw = data / "world/raw"
     out = folder / "generated/world"
+    out.mkdir(parents=True, exist_ok=True)
     left_out = []
     while True:
         # Uma área com defeito fica de fora, e as outras fecham a divisa com ela.
-        run(program, "build", "--osm", ",".join(str(raw / name) for name in RAW[:2]),
-            "--dem", raw / RAW[2], "--world", out,
-            *(["--without", ",".join(left_out)] if left_out else []),
-            timeout=2 * 3600)
+        options = ["--osm", ",".join(str(raw / name) for name in RAW[:2]), "--dem", raw / RAW[2],
+                   *(["--without", ",".join(left_out)] if left_out else [])]
+        areas = map_areas(tomllib.loads(
+            subprocess.check_output([program, "inputs", *options], encoding="utf8")))
+        for path in [p for p in out.iterdir() if p.is_dir()]:
+            if path.name not in areas or ready.get(path.name) != areas[path.name]:
+                shutil.rmtree(path)
+        for name, mark in areas.items():
+            if installed.get(name) == mark and not (out / name).exists():
+                shutil.copytree(active / "generated/world" / name, out / name)
+        missing = [name for name in areas if not (out / name).exists()]
+        say(f"Refazendo {len(missing)} de {len(areas)} áreas do mapa. "
+            "São uns 2 a 3 minutos por área…" if missing else "Conferindo o mapa…")
+        run(program, "build", *options, "--world", out, "--missing", timeout=2 * 3600)
+        ready = areas
         try:
             bad = failed_areas(program, out, active / "generated/world")
         except subprocess.CalledProcessError as error:
@@ -152,7 +205,7 @@ def world(folder, data, active):
                 raise
             raise MapRejected("A primeira área não passou no verificador.") from error
         if not bad:
-            return
+            return areas
         say("Ficou de fora por um defeito no mapa: " + ", ".join(bad))
         left_out += bad
         for area in bad:
@@ -261,10 +314,9 @@ def alone(home):
     return lock
 
 
-def clear(target, map_key):
-    """Esvazia a pasta do preparo e diz se o mapa de uma tentativa anterior ainda serve."""
-    kept = (read_info(target, MAP_READY) == {"map": map_key}
-            and (target / "generated/world").is_dir())
+def clear(target):
+    """Esvazia a pasta do preparo, menos o mapa que uma tentativa anterior terminou."""
+    kept = (target / "generated/world").is_dir() and read_info(target, MAP_READY)
     stays = {".du-corre"} | ({MAP_READY, "generated"} if kept else set())
     paths = [p for p in target.iterdir() if p.name not in stays]
     if kept:
@@ -274,7 +326,7 @@ def clear(target, map_key):
             shutil.rmtree(path)
         else:
             path.unlink()
-    return kept
+    return kept or {}
 
 
 def remember(home, error, key, map_recipe):
@@ -302,8 +354,7 @@ def build(home, data):
             write_info(active, dict(previous, revision=revision))
         say("Tudo em dia · " + revision[:7])
         return
-    map_key = [git("rev-parse", "HEAD:tools/osm-import", "HEAD:game/crates/dc-world"),
-               [key["local"]["world/raw/" + name] for name in RAW]]
+    map_key = [key["map"], [key["local"]["world/raw/" + name] for name in RAW]]
     # Um conserto no próprio preparo também merece outra tentativa.
     map_recipe = [map_key, key["recipe"]]
     failed = read_info(home, FAILED)
@@ -332,13 +383,21 @@ def prepare(home, data, current, previous, revision, key, map_key):
     else:
         target.mkdir()
         (target / ".du-corre").touch()
-    if clear(target, map_key):
+    ready = clear(target)
+    installed = previous.get("areas", {})
+    if ready.get("map") == map_key:
         say("Aproveitando o mapa que já estava pronto…")
+        areas = ready["areas"]
     elif previous.get("map") == map_key:
+        if ready:
+            shutil.rmtree(target / "generated/world")
         shutil.copytree(active / "generated/world", target / "generated/world")
+        areas = installed
     else:
-        world(target, data, active)
-        write_info(target, {"map": map_key}, MAP_READY)
+        # Daqui até o fim da verificação, o que está na pasta não é um mapa pronto.
+        (target / MAP_READY).unlink(missing_ok=True)
+        areas = world(target, data, active, ready.get("areas", {}), installed)
+        write_info(target, {"map": map_key, "areas": areas}, MAP_READY)
     car_key = git("rev-parse", "HEAD:art/cars", "HEAD:game/data/cars")
     if previous.get("cars") == car_key:
         lab = target / "generated/lab"
@@ -358,7 +417,7 @@ def prepare(home, data, current, previous, revision, key, map_key):
     sizes = {p.relative_to(target).as_posix(): p.stat().st_size
              for root in ("runtime", "generated", "art")
              for p in (target / root).rglob("*") if p.is_file()}
-    info = dict(revision=revision, inputs=key, map=map_key, cars=car_key,
+    info = dict(revision=revision, inputs=key, map=map_key, areas=areas, cars=car_key,
                 film=film_key if recorded else "", sizes=sizes)
     if not valid(target, info) or fingerprint(data) != key:
         raise RuntimeError("Os arquivos mudaram durante a atualização.")
