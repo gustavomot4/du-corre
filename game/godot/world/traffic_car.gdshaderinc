@@ -141,10 +141,25 @@ float lean(float d, float wide) {
 }
 
 // Three by five dots each, the first at the top left.
-const int GLYPHS[16] = {
-	31599, 11415, 29671, 29647, 23497, 31183, 31215, 29257, 31727, 31695,
-	11245, 31015, 23533, 23469, 31716, 23407
-};
+int traffic_car_glyphs(int i) {
+	int found = 31599;
+	found = i == 1 ? 11415 : found;
+	found = i == 2 ? 29671 : found;
+	found = i == 3 ? 29647 : found;
+	found = i == 4 ? 23497 : found;
+	found = i == 5 ? 31183 : found;
+	found = i == 6 ? 31215 : found;
+	found = i == 7 ? 29257 : found;
+	found = i == 8 ? 31727 : found;
+	found = i == 9 ? 31695 : found;
+	found = i == 10 ? 11245 : found;
+	found = i == 11 ? 31015 : found;
+	found = i == 12 ? 23533 : found;
+	found = i == 13 ? 23469 : found;
+	found = i == 14 ? 31716 : found;
+	found = i == 15 ? 23407 : found;
+	return found;
+}
 
 // The three letters and four numbers of a plate, `p` from its middle in metres.
 float plate_text(vec2 p) {
@@ -157,7 +172,7 @@ float plate_text(vec2 p) {
 		return step(abs(q.y - 0.5), 0.06) * step(abs(q.x - 0.5), 0.3);
 	}
 	float luck = hash(vec2(slot, floor(chance * 4095.0 + 0.5)));
-	int glyph = GLYPHS[slot < 3.0 ? 10 + int(luck * 5.99) : int(luck * 9.99)];
+	int glyph = traffic_car_glyphs(slot < 3.0 ? 10 + int(luck * 5.99) : int(luck * 9.99));
 	int dot_at = int(q.y * 5.0) * 3 + int(q.x * 3.0);
 	return float((glyph >> (14 - dot_at)) & 1);
 }

@@ -16,16 +16,40 @@ uniform sampler2D names : filter_linear_mipmap, repeat_disable, hint_default_bla
 
 const int NAMES = 6;
 /// Radius and middle of the fuselage, nose and tail, as in plane_mesh.gd.
-const vec2 TUBE[3] = {vec2(1.98, 3.72), vec2(1.43, 2.15), vec2(0.92, 1.75)};
-const vec2 ENDS[3] = {vec2(-17.7, 19.9), vec2(-11.0, 14.6), vec2(-8.2, 7.4)};
-const vec3 MAIN[8] = {
-	vec3(0.030, 0.090, 0.300), vec3(0.520, 0.060, 0.020), vec3(0.010, 0.230, 0.150), vec3(0.600, 0.260, 0.010),
-	vec3(0.230, 0.020, 0.230), vec3(0.030, 0.260, 0.420), vec3(0.060, 0.065, 0.075), vec3(0.300, 0.020, 0.040)
-};
-const vec3 SECOND[8] = {
-	vec3(0.050, 0.420, 0.620), vec3(0.640, 0.380, 0.020), vec3(0.520, 0.560, 0.060), vec3(0.120, 0.050, 0.020),
-	vec3(0.620, 0.160, 0.240), vec3(0.650, 0.560, 0.080), vec3(0.420, 0.300, 0.080), vec3(0.500, 0.480, 0.440)
-};
+vec2 plane_tube(int i) {
+	vec2 found = vec2(1.98, 3.72);
+	found = i == 1 ? vec2(1.43, 2.15) : found;
+	found = i == 2 ? vec2(0.92, 1.75) : found;
+	return found;
+}
+vec2 plane_ends(int i) {
+	vec2 found = vec2(-17.7, 19.9);
+	found = i == 1 ? vec2(-11.0, 14.6) : found;
+	found = i == 2 ? vec2(-8.2, 7.4) : found;
+	return found;
+}
+vec3 plane_main(int i) {
+	vec3 found = vec3(0.030, 0.090, 0.300);
+	found = i == 1 ? vec3(0.520, 0.060, 0.020) : found;
+	found = i == 2 ? vec3(0.010, 0.230, 0.150) : found;
+	found = i == 3 ? vec3(0.600, 0.260, 0.010) : found;
+	found = i == 4 ? vec3(0.230, 0.020, 0.230) : found;
+	found = i == 5 ? vec3(0.030, 0.260, 0.420) : found;
+	found = i == 6 ? vec3(0.060, 0.065, 0.075) : found;
+	found = i == 7 ? vec3(0.300, 0.020, 0.040) : found;
+	return found;
+}
+vec3 plane_second(int i) {
+	vec3 found = vec3(0.050, 0.420, 0.620);
+	found = i == 1 ? vec3(0.640, 0.380, 0.020) : found;
+	found = i == 2 ? vec3(0.520, 0.560, 0.060) : found;
+	found = i == 3 ? vec3(0.120, 0.050, 0.020) : found;
+	found = i == 4 ? vec3(0.620, 0.160, 0.240) : found;
+	found = i == 5 ? vec3(0.650, 0.560, 0.080) : found;
+	found = i == 6 ? vec3(0.420, 0.300, 0.080) : found;
+	found = i == 7 ? vec3(0.500, 0.480, 0.440) : found;
+	return found;
+}
 
 varying vec3 at;
 varying vec2 lens;
@@ -43,7 +67,7 @@ void vertex() {
 	int what = int(part.x * 10.0 + 0.5);
 	if (what == 4) {
 		// The wheels fold into the belly.
-		VERTEX = mix(vec3(VERTEX.x * 0.5, TUBE[kind].y, VERTEX.z), VERTEX, smoothstep(0.0, 1.0, ride.z));
+		VERTEX = mix(vec3(VERTEX.x * 0.5, plane_tube(kind).y, VERTEX.z), VERTEX, smoothstep(0.0, 1.0, ride.z));
 	} else if (what == 5) {
 		// A lamp looks at whoever sees it, and never gets smaller than a point.
 		vec4 seen = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
@@ -72,8 +96,8 @@ float hash(vec2 p) {
 void fragment() {
 	int what = int(part.x * 10.0 + 0.5);
 	int livery = int(ride.x * 16.0 + 0.5) % 8;
-	vec3 main = MAIN[livery];
-	vec3 second = SECOND[livery];
+	vec3 main = plane_main(livery);
+	vec3 second = plane_second(livery);
 	float pixel = max(length(fwidth(at)), 0.002);
 	vec3 white = vec3(0.62, 0.625, 0.62);
 	vec3 color = white;
@@ -82,8 +106,8 @@ void fragment() {
 	vec3 lit = vec3(0.0);
 	float y = at.y;
 	float z = at.z;
-	vec2 tube = TUBE[kind];
-	vec2 ends = ENDS[kind];
+	vec2 tube = plane_tube(kind);
+	vec2 ends = plane_ends(kind);
 	float side = sign(at.x);
 	if (what == 0) {
 		float r = tube.x;

@@ -24,48 +24,123 @@ struct Neighbour {
 	vec3 cloth;
 };
 
+Neighbour neighbour_of_all(int i) {
+	if (i == 0) {
+		return Neighbour(CLASSIC, 10.6, 25.4, 3.2, 4.75, vec4(1.05, 0.75, 3.55, 0.35), 1.0, vec3(0.42, 0.030, 0.028));
+	}
+	if (i == 1) {
+		return Neighbour(STREAMLINED, 8.2, 8.2, 2.2, 3.55, vec4(0.95, 1.05, 2.55, 0.28), 1.0, vec3(0.0));
+	}
+	if (i == 2) {
+		return Neighbour(STREAMLINED, 8.2, 8.2, 1.2, 4.0, vec4(2.05, 1.15, 2.55, 0.35), 1.0, vec3(0.0));
+	}
+	if (i == 3) {
+		return Neighbour(CLASSIC, 5.4, 5.4, 1.4, 3.65, vec4(0.68, 0.45, 2.75, 0.26), 1.0, vec3(0.0));
+	}
+	if (i == 4) {
+		return Neighbour(CLASSIC, 5.4, 5.4, 1.2, 3.65, vec4(0.68, 0.45, 2.75, 0.26), 1.0, vec3(0.0));
+	}
+	if (i == 5) {
+		return Neighbour(LATTICE_WALL, 6.0, 6.0, 3.0, 3.02, vec4(1.02, 0.55, 2.80, 0.62), 1.0, vec3(0.0));
+	}
+	if (i == 6) {
+		return Neighbour(PANES, 5.2, 5.2, 3.6, 3.05, vec4(0.70, 0.95, 2.75, 0.10), 1.0, vec3(0.050, 0.062, 0.080));
+	}
+	if (i == 7) {
+		return Neighbour(CLASSIC, 6.2, 6.2, 6.4, 3.45, vec4(0.56, 0.75, 2.55, 0.24), 2.0, vec3(0.0));
+	}
+	if (i == 8) {
+		return Neighbour(PANES, 6.4, 6.4, 2.6, 3.50, vec4(0.66, 0.90, 3.00, 0.16), 1.0, vec3(0.075, 0.120, 0.118));
+	}
+	if (i == 9) {
+		return Neighbour(PANES, 6.4, 6.4, 0.8, 3.50, vec4(0.66, 0.90, 3.00, 0.16), 1.0, vec3(0.075, 0.120, 0.118));
+	}
+	if (i == 10) {
+		return Neighbour(CLASSIC, 6.4, 6.4, 1.0, 3.05, vec4(0.60, 0.70, 2.35, 0.24), 1.0, vec3(0.0));
+	}
+	if (i == 11) {
+		return Neighbour(CLASSIC, 7.2, 7.2, 5.8, 4.10, vec4(0.68, 0.70, 3.05, 0.30), 2.0, vec3(0.0));
+	}
+	if (i == 12) {
+		return Neighbour(CLASSIC, 5.6, 5.6, 1.2, 3.40, vec4(0.72, 0.85, 2.50, 0.22), 1.0, vec3(0.0));
+	}
+	if (i == 13) {
+		return Neighbour(CLASSIC, 5.8, 5.8, 1.0, 3.35, vec4(0.70, 0.85, 2.45, 0.22), 1.0, vec3(0.0));
+	}
+	if (i == 14) {
+		return Neighbour(CLASSIC, 4.9, 4.9, 1.4, 3.30, vec4(0.62, 0.45, 2.60, 0.24), 1.0, vec3(0.0));
+	}
+	if (i == 15) {
+		return Neighbour(STREAMLINED, 5.1, 5.1, 1.0, 3.40, vec4(1.15, 1.00, 2.55, 0.22), 1.0, vec3(0.0));
+	}
+	if (i == 16) {
+		return Neighbour(STREAMLINED, 5.3, 5.3, 1.0, 3.30, vec4(1.10, 1.05, 2.45, 0.24), 1.0, vec3(0.0));
+	}
+	if (i == 17) {
+		return Neighbour(LATTICE_WALL, 9.0, 9.0, 1.8, 3.80, vec4(1.35, 0.85, 3.05, 0.42), 1.0, vec3(0.0));
+	}
+	if (i == 18) {
+		return Neighbour(CLASSIC, 8.1, 8.1, 2.2, 3.20, vec4(0.56, 0.70, 2.45, 0.26), 1.0, vec3(0.0));
+	}
+	if (i == 19) {
+		return Neighbour(CLASSIC, 8.1, 8.1, 0.6, 3.20, vec4(0.50, 0.70, 2.45, 0.26), 1.0, vec3(0.0));
+	}
+	if (i == 20) {
+		return Neighbour(CLASSIC, 7.6, 19.6, 3.2, 4.10, vec4(0.85, 0.75, 3.20, 0.32), 1.0, vec3(0.0));
+	}
+	if (i == 21) {
+		return Neighbour(CLASSIC, 5.0, 5.0, 1.2, 3.30, vec4(0.66, 0.75, 2.45, 0.22), 1.0, vec3(0.0));
+	}
+	if (i == 22) {
+		return Neighbour(STREAMLINED, 5.2, 5.2, 0.9, 3.35, vec4(1.15, 1.00, 2.50, 0.26), 1.0, vec3(0.0));
+	}
+	if (i == 23) {
+		return Neighbour(CLASSIC, 4.9, 4.9, 1.0, 3.55, vec4(0.95, 0.80, 2.55, 0.22), 1.0, vec3(0.0));
+	}
+	if (i == 24) {
+		return Neighbour(STREAMLINED, 5.2, 5.2, 0.9, 3.15, vec4(1.05, 0.95, 2.40, 0.22), 1.0, vec3(0.0));
+	}
+	if (i == 25) {
+		return Neighbour(STREAMLINED, 5.2, 5.2, 0.9, 3.10, vec4(1.10, 1.00, 2.35, 0.24), 1.0, vec3(0.0));
+	}
+	if (i == 26) {
+		return Neighbour(CLASSIC, 6.4, 6.4, 1.2, 4.30, vec4(0.62, 0.95, 3.30, 0.26), 1.0, vec3(0.0));
+	}
+	if (i == 27) {
+		return Neighbour(CLASSIC, 6.4, 6.4, 1.2, 4.30, vec4(0.62, 0.95, 3.30, 0.26), 1.0, vec3(0.0));
+	}
+	if (i == 28) {
+		return Neighbour(CLASSIC, 7.4, 7.4, 1.2, 3.75, vec4(0.62, 0.75, 2.85, 0.30), 2.0, vec3(0.0));
+	}
+	if (i == 29) {
+		return Neighbour(CLASSIC, 5.2, 5.2, 1.0, 3.45, vec4(0.60, 0.80, 2.60, 0.26), 1.0, vec3(0.0));
+	}
+	if (i == 30) {
+		return Neighbour(CLASSIC, 4.4, 4.4, 0.8, 4.05, vec4(0.52, 0.55, 2.90, 0.24), 1.0, vec3(0.0));
+	}
+	if (i == 31) {
+		return Neighbour(LATTICE_WALL, 5.2, 5.2, 0.9, 3.30, vec4(1.28, 0.70, 2.95, 0.55), 1.0, vec3(0.0));
+	}
+	if (i == 32) {
+		return Neighbour(CLASSIC, 7.6, 7.6, 1.4, 3.55, vec4(0.62, 0.70, 2.75, 0.30), 2.0, vec3(0.0));
+	}
+	if (i == 33) {
+		return Neighbour(STREAMLINED, 5.4, 5.4, 1.0, 3.35, vec4(1.20, 0.95, 2.60, 0.34), 1.0, vec3(0.0));
+	}
+	if (i == 34) {
+		return Neighbour(STREAMLINED, 5.2, 5.2, 1.0, 3.45, vec4(1.10, 0.95, 2.55, 0.26), 1.0, vec3(0.0));
+	}
+	if (i == 35) {
+		return Neighbour(CLASSIC, 8.2, 19.4, 1.6, 4.10, vec4(0.80, 0.75, 3.20, 0.32), 1.0, vec3(0.0));
+	}
+	if (i == 36) {
+		return Neighbour(CLASSIC, 5.2, 5.2, 1.0, 3.80, vec4(0.60, 0.70, 2.80, 0.26), 1.0, vec3(0.0));
+	}
+	return Neighbour(CLASSIC, 6.0, 6.0, 1.3, 5.00, vec4(0.70, 0.85, 3.60, 0.30), 1.0, vec3(0.0));
+}
+
 Neighbour neighbour_of(int which) {
-	const Neighbour ALL[NEIGHBOURS] = {
-		Neighbour(CLASSIC, 10.6, 25.4, 3.2, 4.75, vec4(1.05, 0.75, 3.55, 0.35), 1.0, vec3(0.42, 0.030, 0.028)),
-		Neighbour(STREAMLINED, 8.2, 8.2, 2.2, 3.55, vec4(0.95, 1.05, 2.55, 0.28), 1.0, vec3(0.0)),
-		Neighbour(STREAMLINED, 8.2, 8.2, 1.2, 4.0, vec4(2.05, 1.15, 2.55, 0.35), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 5.4, 5.4, 1.4, 3.65, vec4(0.68, 0.45, 2.75, 0.26), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 5.4, 5.4, 1.2, 3.65, vec4(0.68, 0.45, 2.75, 0.26), 1.0, vec3(0.0)),
-		Neighbour(LATTICE_WALL, 6.0, 6.0, 3.0, 3.02, vec4(1.02, 0.55, 2.80, 0.62), 1.0, vec3(0.0)),
-		Neighbour(PANES, 5.2, 5.2, 3.6, 3.05, vec4(0.70, 0.95, 2.75, 0.10), 1.0, vec3(0.050, 0.062, 0.080)),
-		Neighbour(CLASSIC, 6.2, 6.2, 6.4, 3.45, vec4(0.56, 0.75, 2.55, 0.24), 2.0, vec3(0.0)),
-		Neighbour(PANES, 6.4, 6.4, 2.6, 3.50, vec4(0.66, 0.90, 3.00, 0.16), 1.0, vec3(0.075, 0.120, 0.118)),
-		Neighbour(PANES, 6.4, 6.4, 0.8, 3.50, vec4(0.66, 0.90, 3.00, 0.16), 1.0, vec3(0.075, 0.120, 0.118)),
-		Neighbour(CLASSIC, 6.4, 6.4, 1.0, 3.05, vec4(0.60, 0.70, 2.35, 0.24), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 7.2, 7.2, 5.8, 4.10, vec4(0.68, 0.70, 3.05, 0.30), 2.0, vec3(0.0)),
-		Neighbour(CLASSIC, 5.6, 5.6, 1.2, 3.40, vec4(0.72, 0.85, 2.50, 0.22), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 5.8, 5.8, 1.0, 3.35, vec4(0.70, 0.85, 2.45, 0.22), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 4.9, 4.9, 1.4, 3.30, vec4(0.62, 0.45, 2.60, 0.24), 1.0, vec3(0.0)),
-		Neighbour(STREAMLINED, 5.1, 5.1, 1.0, 3.40, vec4(1.15, 1.00, 2.55, 0.22), 1.0, vec3(0.0)),
-		Neighbour(STREAMLINED, 5.3, 5.3, 1.0, 3.30, vec4(1.10, 1.05, 2.45, 0.24), 1.0, vec3(0.0)),
-		Neighbour(LATTICE_WALL, 9.0, 9.0, 1.8, 3.80, vec4(1.35, 0.85, 3.05, 0.42), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 8.1, 8.1, 2.2, 3.20, vec4(0.56, 0.70, 2.45, 0.26), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 8.1, 8.1, 0.6, 3.20, vec4(0.50, 0.70, 2.45, 0.26), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 7.6, 19.6, 3.2, 4.10, vec4(0.85, 0.75, 3.20, 0.32), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 5.0, 5.0, 1.2, 3.30, vec4(0.66, 0.75, 2.45, 0.22), 1.0, vec3(0.0)),
-		Neighbour(STREAMLINED, 5.2, 5.2, 0.9, 3.35, vec4(1.15, 1.00, 2.50, 0.26), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 4.9, 4.9, 1.0, 3.55, vec4(0.95, 0.80, 2.55, 0.22), 1.0, vec3(0.0)),
-		Neighbour(STREAMLINED, 5.2, 5.2, 0.9, 3.15, vec4(1.05, 0.95, 2.40, 0.22), 1.0, vec3(0.0)),
-		Neighbour(STREAMLINED, 5.2, 5.2, 0.9, 3.10, vec4(1.10, 1.00, 2.35, 0.24), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 6.4, 6.4, 1.2, 4.30, vec4(0.62, 0.95, 3.30, 0.26), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 6.4, 6.4, 1.2, 4.30, vec4(0.62, 0.95, 3.30, 0.26), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 7.4, 7.4, 1.2, 3.75, vec4(0.62, 0.75, 2.85, 0.30), 2.0, vec3(0.0)),
-		Neighbour(CLASSIC, 5.2, 5.2, 1.0, 3.45, vec4(0.60, 0.80, 2.60, 0.26), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 4.4, 4.4, 0.8, 4.05, vec4(0.52, 0.55, 2.90, 0.24), 1.0, vec3(0.0)),
-		Neighbour(LATTICE_WALL, 5.2, 5.2, 0.9, 3.30, vec4(1.28, 0.70, 2.95, 0.55), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 7.6, 7.6, 1.4, 3.55, vec4(0.62, 0.70, 2.75, 0.30), 2.0, vec3(0.0)),
-		Neighbour(STREAMLINED, 5.4, 5.4, 1.0, 3.35, vec4(1.20, 0.95, 2.60, 0.34), 1.0, vec3(0.0)),
-		Neighbour(STREAMLINED, 5.2, 5.2, 1.0, 3.45, vec4(1.10, 0.95, 2.55, 0.26), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 8.2, 19.4, 1.6, 4.10, vec4(0.80, 0.75, 3.20, 0.32), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 5.2, 5.2, 1.0, 3.80, vec4(0.60, 0.70, 2.80, 0.26), 1.0, vec3(0.0)),
-		Neighbour(CLASSIC, 6.0, 6.0, 1.3, 5.00, vec4(0.70, 0.85, 3.60, 0.30), 1.0, vec3(0.0))
-	};
-	return ALL[neighbour_row(which)];
+	return neighbour_of_all(neighbour_row(which));
 }
 
 Coat neighbour_coat(int which, vec2 m, inout Relief relief) {

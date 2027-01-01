@@ -709,6 +709,14 @@ Front shop_front(vec2 uv, float width, int code, int cell, float s, vec4 skin, f
 #include "res://world/copan_looks.gdshaderinc"
 #include "res://world/office_looks.gdshaderinc"
 
+vec3 facade_coats(int i) {
+	vec3 found = vec3(0.20, 0.27, 0.34);
+	found = i == 1 ? vec3(0.18, 0.255, 0.235) : found;
+	found = i == 2 ? vec3(0.27, 0.195, 0.125) : found;
+	found = i == 3 ? vec3(0.15, 0.155, 0.165) : found;
+	return found;
+}
+
 void fragment() {
 	int seed = int(data.r * 255.0 + 0.5);
 	int code = int(data.g * 255.0 + 0.5);
@@ -1001,8 +1009,7 @@ void fragment() {
 			float coat = 0.0;
 			vec3 tint = vec3(0.30);
 			if (type == CURTAIN_WALL && kind == OFFICE) {
-				const vec3 COATS[4] = {vec3(0.20, 0.27, 0.34), vec3(0.18, 0.255, 0.235), vec3(0.27, 0.195, 0.125), vec3(0.15, 0.155, 0.165)};
-				tint = COATS[pick(seed, 4)];
+				tint = facade_coats(pick(seed, 4));
 				coat = family == 0 ? 0.85 : 0.55;
 				if (typed) {
 					vec4 film = typed_glass(typology, variant);

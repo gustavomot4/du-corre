@@ -279,14 +279,14 @@ mod tests {
     fn the_shader_knows_the_same_layers() {
         let shader = include_str!("../../../godot/world/grain.gdshaderinc");
         let sizes: Vec<Vec<f32>> = shader
-            .split("GRAIN_SIZE[")
+            .split("vec2 grain_size(int i) {")
             .nth(1)
             .unwrap_or_default()
-            .split("};")
+            .split("return")
             .next()
             .unwrap_or_default()
-            .split("vec2(")
-            .skip(1)
+            .split("= ")
+            .filter_map(|line| line.split("vec2(").nth(1))
             .map(|one| {
                 let inside = one.split(')').next().unwrap_or_default();
                 inside

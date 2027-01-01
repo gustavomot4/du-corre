@@ -78,13 +78,27 @@ float off_line(vec2 p, vec2 a, vec2 b) {
 	return length(p - a - way * clamp(dot(p - a, way) / dot(way, way), 0.0, 1.0));
 }
 
+float photo_house_levels(int i) {
+	float found = 8.0;
+	found = i == 1 ? 11.16 : found;
+	found = i == 2 ? 14.1 : found;
+	found = i == 3 ? 17.3 : found;
+	found = i == 4 ? 20.0 : found;
+	found = i == 5 ? 22.65 : found;
+	found = i == 6 ? 25.1 : found;
+	found = i == 7 ? 27.5 : found;
+	found = i == 8 ? 30.0 : found;
+	found = i == 9 ? 32.35 : found;
+	found = i == 10 ? 35.2 : found;
+	return found;
+}
+
 // The house of photographs (photo_house in hung.rs): milky glass from floor to floor,
 // and behind it, out of focus, the stairs, the red room and the library. `q` is metres
 // from the left end and from the street, `slope` where the look goes behind the glass.
 Wall photo_house(bool front, vec2 q, vec2 slope, vec3 ray, vec3 outside, float pixel, float stain) {
 	Wall w;
 	const float SHEET = 1.186;
-	const float LEVELS[11] = {8.0, 11.16, 14.1, 17.3, 20.0, 22.65, 25.1, 27.5, 30.0, 32.35, 35.2};
 	slope = clamp(slope, vec2(-3.0), vec2(3.0));
 	vec2 near = q + slope * 0.9;
 	vec2 far = q + slope * 2.2;
@@ -138,7 +152,7 @@ Wall photo_house(bool front, vec2 q, vec2 slope, vec3 ray, vec3 outside, float p
 	float post = lines(along, SHEET, 0.045, pixel);
 	float beam = 0.0;
 	for (int k = 0; k < 11; k++) {
-		beam = max(beam, within(abs(y - LEVELS[k]), 0.035, pixel));
+		beam = max(beam, within(abs(y - photo_house_levels(k)), 0.035, pixel));
 	}
 	beam = max(beam, within(abs(y - 37.9), 0.07, pixel));
 	float bars = max(post, beam);
@@ -213,6 +227,15 @@ Coat landmark_coat(int which, vec2 m, inout Relief relief) {
 		return coat_of(worn > 0.5 ? GRAIN_BRICK : GRAIN_PAINT, mix(tone, vec3(0.215, 0.110, 0.072), step(0.5, worn)));
 	}
 	return coat_of(GRAIN_PAINT, tone);
+}
+
+vec3 landmark_wall_glass(int i) {
+	vec3 found = vec3(0.05, 0.13, 0.62);
+	found = i == 1 ? vec3(0.03, 0.07, 0.38) : found;
+	found = i == 2 ? vec3(0.62, 0.05, 0.04) : found;
+	found = i == 3 ? vec3(0.72, 0.36, 0.06) : found;
+	found = i == 4 ? vec3(0.05, 0.34, 0.14) : found;
+	return found;
 }
 
 // `skin` is that coat with its grain.
@@ -620,10 +643,7 @@ Wall landmark_wall(int which, vec2 m, float bay, float top, vec3 ray, vec3 outsi
 	if (holy) {
 		// Lead and coloured glass.
 		vec2 bit = floor(vec2(q.x / 0.32, q.y / 0.36));
-		const vec3 GLASS[5] = {
-			vec3(0.05, 0.13, 0.62), vec3(0.03, 0.07, 0.38), vec3(0.62, 0.05, 0.04), vec3(0.72, 0.36, 0.06), vec3(0.05, 0.34, 0.14)
-		};
-		vec3 stained = GLASS[int(hash(bit) * 4.99)] * (0.6 + 0.8 * hash(bit + 7.0));
+		vec3 stained = landmark_wall_glass(int(hash(bit) * 4.99)) * (0.6 + 0.8 * hash(bit + 7.0));
 		// From afar the pieces melt into the blue there is most of.
 		stained = mix(stained, vec3(0.16, 0.13, 0.42), smoothstep(0.05, 0.16, pixel) * 0.8);
 		glass.tone = stained * 0.12;

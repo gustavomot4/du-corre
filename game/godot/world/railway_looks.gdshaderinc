@@ -41,13 +41,23 @@ vec3 track_bed(vec2 m, int kind, vec3 at, float pixel) {
 	return tone * mix(1.0, 0.70, 1.0 - smoothstep(0.0, 0.45, side));
 }
 
+vec3 mural_paint_paints(int i) {
+	vec3 found = vec3(0.560, 0.060, 0.030);
+	found = i == 1 ? vec3(0.720, 0.260, 0.012) : found;
+	found = i == 2 ? vec3(0.760, 0.520, 0.020) : found;
+	found = i == 3 ? vec3(0.030, 0.260, 0.130) : found;
+	found = i == 4 ? vec3(0.010, 0.300, 0.330) : found;
+	found = i == 5 ? vec3(0.020, 0.080, 0.330) : found;
+	found = i == 6 ? vec3(0.190, 0.030, 0.270) : found;
+	found = i == 7 ? vec3(0.640, 0.120, 0.260) : found;
+	found = i == 8 ? vec3(0.720, 0.680, 0.570) : found;
+	found = i == 9 ? vec3(0.020, 0.020, 0.030) : found;
+	return found;
+}
+
 // One flat colour of the picture, a little worn.
 vec3 mural_paint(int number) {
-	const vec3 PAINTS[10] = {
-		vec3(0.560, 0.060, 0.030), vec3(0.720, 0.260, 0.012), vec3(0.760, 0.520, 0.020), vec3(0.030, 0.260, 0.130), vec3(0.010, 0.300, 0.330),
-		vec3(0.020, 0.080, 0.330), vec3(0.190, 0.030, 0.270), vec3(0.640, 0.120, 0.260), vec3(0.720, 0.680, 0.570), vec3(0.020, 0.020, 0.030)
-	};
-	return PAINTS[number % 10];
+	return mural_paint_paints(number % 10);
 }
 
 float mural_ring(vec2 p, float radius, float wide, float pixel) {

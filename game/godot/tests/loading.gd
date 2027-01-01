@@ -1,6 +1,7 @@
 # The loading screen: the shots of its film fit together and the cars take the parts they
 # show, every loading opens at another take, leaves on the beat without a longer wait, and
 # whoever skips it still finds the curtain. The film itself is not in the repository.
+# Nor may a shader of the city hold what once kept the game from ever opening.
 extends SceneTree
 
 const Curtain := preload("res://world/opening_curtain.gd")
@@ -12,6 +13,7 @@ const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 const PLAIN_S := Curtain.FADE_S
 const WAIT_S := 8.0
 const PICTURES := "user://loading_test.jpgs"
+const STREETS := "res://world/"
 
 var _failures := 0
 
@@ -24,6 +26,7 @@ func _run() -> void:
 	_check_shots()
 	_check_cars()
 	_check_takes()
+	_check_shaders()
 	await _check_pictures()
 	await _check_beat()
 	await _check_curtain()
@@ -59,6 +62,21 @@ func _check_takes() -> void:
 	for i in int(Reel.LENGTH / Reel.TAKE):
 		seen[Film.next_take()] = true
 	_expect(seen.size() == int(Reel.LENGTH / Reel.TAKE), "a take came back too early")
+
+
+# A table in a shader is copied wherever it is read. With a few dozen of them, the driver of
+# the graphics card took more memory than the computer has to build the walls of the city.
+func _check_shaders() -> void:
+	var table := RegEx.create_from_string("const\\s+\\w+\\s+(\\w+)\\s*\\[")
+	var read := 0
+	for file in DirAccess.get_files_at(STREETS):
+		if file.get_extension() not in ["gdshader", "gdshaderinc"]:
+			continue
+		read += 1
+		var found := table.search(FileAccess.get_file_as_string(STREETS + file))
+		var which := found.get_string(1) if found != null else ""
+		_expect(found == null, "%s has the table %s: choose with `i == 1 ? a : b`" % [file, which])
+	_expect(read > 0, "no shader of the streets was read")
 
 
 # A film of a few plain pictures, each of its own grey, in the shape of the real one.

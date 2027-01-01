@@ -75,83 +75,213 @@ bool typed_balcony(int typology, int variant, int column) {
 	return typology == T_STUDIO && (column + 1) % 3 == 0 && (variant & 8) != 0;
 }
 
+vec3 vivid_tone_paints(int i) {
+	vec3 found = vec3(0.045, 0.120, 0.235);
+	found = i == 1 ? vec3(0.330, 0.050, 0.030) : found;
+	found = i == 2 ? vec3(0.060, 0.190, 0.120) : found;
+	found = i == 3 ? vec3(0.430, 0.240, 0.030) : found;
+	found = i == 4 ? vec3(0.200, 0.090, 0.055) : found;
+	found = i == 5 ? vec3(0.090, 0.215, 0.250) : found;
+	found = i == 6 ? vec3(0.420, 0.150, 0.050) : found;
+	found = i == 7 ? vec3(0.150, 0.060, 0.130) : found;
+	return found;
+}
+
 /// A strong colour for bands, doors and painted ground floors.
 vec3 vivid_tone(int index) {
-	const vec3 PAINTS[8] = {
-		vec3(0.045, 0.120, 0.235), vec3(0.330, 0.050, 0.030), vec3(0.060, 0.190, 0.120), vec3(0.430, 0.240, 0.030),
-		vec3(0.200, 0.090, 0.055), vec3(0.090, 0.215, 0.250), vec3(0.420, 0.150, 0.050), vec3(0.150, 0.060, 0.130)
-	};
-	return PAINTS[index % 8];
+	return vivid_tone_paints(index % 8);
+}
+
+int typed_wall_homes(int i) {
+	int found = 15;
+	found = i == 1 ? 1 : found;
+	found = i == 2 ? 9 : found;
+	found = i == 3 ? 6 : found;
+	found = i == 4 ? 0 : found;
+	found = i == 5 ? 5 : found;
+	found = i == 6 ? 7 : found;
+	found = i == 7 ? 12 : found;
+	return found;
+}
+
+int typed_wall_stucco(int i) {
+	int found = 0;
+	found = i == 1 ? 5 : found;
+	found = i == 2 ? 9 : found;
+	found = i == 3 ? 12 : found;
+	found = i == 4 ? 6 : found;
+	found = i == 5 ? 1 : found;
+	found = i == 6 ? 14 : found;
+	found = i == 7 ? 3 : found;
+	return found;
+}
+
+vec3 typed_wall_boxes(int i) {
+	vec3 found = vec3(0.520, 0.512, 0.490);
+	found = i == 1 ? vec3(0.290, 0.280, 0.262) : found;
+	found = i == 2 ? vec3(0.480, 0.460, 0.415) : found;
+	found = i == 3 ? vec3(0.120, 0.118, 0.115) : found;
+	return found;
+}
+
+int typed_wall_tired(int i) {
+	int found = 12;
+	found = i == 1 ? 0 : found;
+	found = i == 2 ? 2 : found;
+	found = i == 3 ? 1 : found;
+	found = i == 4 ? 11 : found;
+	found = i == 5 ? 9 : found;
+	found = i == 6 ? 13 : found;
+	found = i == 7 ? 15 : found;
+	return found;
+}
+
+int typed_wall_ices(int i) {
+	int found = 12;
+	found = i == 1 ? 9 : found;
+	found = i == 2 ? 6 : found;
+	found = i == 3 ? 1 : found;
+	found = i == 4 ? 0 : found;
+	found = i == 5 ? 7 : found;
+	found = i == 6 ? 14 : found;
+	found = i == 7 ? 15 : found;
+	return found;
+}
+
+int typed_wall_old(int i) {
+	int found = 5;
+	found = i == 1 ? 9 : found;
+	found = i == 2 ? 1 : found;
+	found = i == 3 ? 6 : found;
+	found = i == 4 ? 3 : found;
+	found = i == 5 ? 7 : found;
+	found = i == 6 ? 14 : found;
+	found = i == 7 ? 0 : found;
+	return found;
+}
+
+vec3 typed_wall_skins(int i) {
+	vec3 found = vec3(0.062, 0.062, 0.064);
+	found = i == 1 ? vec3(0.165, 0.088, 0.046) : found;
+	found = i == 2 ? vec3(0.270, 0.260, 0.242) : found;
+	found = i == 3 ? vec3(0.250, 0.108, 0.060) : found;
+	return found;
+}
+
+vec3 typed_wall_sheets(int i) {
+	vec3 found = vec3(0.330, 0.340, 0.345);
+	found = i == 1 ? vec3(0.400, 0.395, 0.370) : found;
+	found = i == 2 ? vec3(0.105, 0.175, 0.260) : found;
+	found = i == 3 ? vec3(0.215, 0.250, 0.215) : found;
+	return found;
+}
+
+int typed_wall_tiles(int i) {
+	int found = 12;
+	found = i == 1 ? 7 : found;
+	found = i == 2 ? 1 : found;
+	found = i == 3 ? 6 : found;
+	found = i == 4 ? 9 : found;
+	found = i == 5 ? 0 : found;
+	found = i == 6 ? 3 : found;
+	found = i == 7 ? 15 : found;
+	return found;
+}
+
+vec3 typed_wall_stone_dust(int i) {
+	vec3 found = vec3(0.300, 0.270, 0.215);
+	found = i == 1 ? vec3(0.265, 0.255, 0.235) : found;
+	found = i == 2 ? vec3(0.350, 0.325, 0.275) : found;
+	found = i == 3 ? vec3(0.305, 0.235, 0.190) : found;
+	return found;
+}
+
+vec3 typed_wall_creams(int i) {
+	vec3 found = vec3(0.445, 0.385, 0.290);
+	found = i == 1 ? vec3(0.430, 0.400, 0.345) : found;
+	found = i == 2 ? vec3(0.395, 0.320, 0.225) : found;
+	found = i == 3 ? vec3(0.465, 0.440, 0.390) : found;
+	return found;
+}
+
+vec3 typed_wall_new(int i) {
+	vec3 found = vec3(0.480, 0.470, 0.445);
+	found = i == 1 ? vec3(0.330, 0.325, 0.315) : found;
+	found = i == 2 ? vec3(0.420, 0.395, 0.350) : found;
+	found = i == 3 ? vec3(0.265, 0.262, 0.258) : found;
+	return found;
+}
+
+vec3 typed_wall_pairs(int i) {
+	vec3 found = vec3(0.262, 0.112, 0.062);
+	found = i == 1 ? vec3(0.330, 0.205, 0.120) : found;
+	found = i == 2 ? vec3(0.225, 0.090, 0.055) : found;
+	found = i == 3 ? vec3(0.200, 0.150, 0.110) : found;
+	return found;
+}
+
+int typed_wall_estate(int i) {
+	int found = 0;
+	found = i == 1 ? 12 : found;
+	found = i == 2 ? 9 : found;
+	found = i == 3 ? 15 : found;
+	return found;
 }
 
 vec3 typed_wall(int typology, int variant) {
 	if (typology == T_GABLE || typology == T_ROW) {
-		const int HOMES[8] = {15, 1, 9, 6, 0, 5, 7, 12};
-		return plaster_tone(HOMES[variant % 8]);
+		return plaster_tone(typed_wall_homes(variant % 8));
 	}
 	if (typology == T_PALACETE) {
-		const int STUCCO[8] = {0, 5, 9, 12, 6, 1, 14, 3};
-		return plaster_tone(STUCCO[variant % 8]);
+		return plaster_tone(typed_wall_stucco(variant % 8));
 	}
 	if (typology == T_SELF_BUILT || typology == T_BRICKWORKS) {
 		return BARE_BRICK * (0.82 + 0.09 * float(variant % 4));
 	}
 	if (typology == T_MODERN) {
-		const vec3 BOXES[4] = {vec3(0.520, 0.512, 0.490), vec3(0.290, 0.280, 0.262), vec3(0.480, 0.460, 0.415), vec3(0.120, 0.118, 0.115)};
-		return BOXES[variant % 4];
+		return typed_wall_boxes(variant % 4);
 	}
 	if (typology == T_SEVENTIES) {
-		const int TIRED[8] = {12, 0, 2, 1, 11, 9, 13, 15};
-		return plaster_tone(TIRED[variant % 8]);
+		return plaster_tone(typed_wall_tired(variant % 8));
 	}
 	if (typology == T_DECO) {
-		const int ICES[8] = {12, 9, 6, 1, 0, 7, 14, 15};
-		return plaster_tone(ICES[variant % 8]);
+		return plaster_tone(typed_wall_ices(variant % 8));
 	}
 	if (typology == T_ECLECTIC) {
-		const int OLD[8] = {5, 9, 1, 6, 3, 7, 14, 0};
-		return plaster_tone(OLD[variant % 8]);
+		return plaster_tone(typed_wall_old(variant % 8));
 	}
 	if (typology == T_CLAD) {
 		return plaster_tone(variant % 3 == 0 ? 8 : 0);
 	}
 	if (typology == T_STEEL) {
-		const vec3 SKINS[4] = {vec3(0.062, 0.062, 0.064), vec3(0.165, 0.088, 0.046), vec3(0.270, 0.260, 0.242), vec3(0.250, 0.108, 0.060)};
-		return SKINS[variant % 4];
+		return typed_wall_skins(variant % 4);
 	}
 	if (typology == T_SHED) {
-		const vec3 SHEETS[4] = {vec3(0.330, 0.340, 0.345), vec3(0.400, 0.395, 0.370), vec3(0.105, 0.175, 0.260), vec3(0.215, 0.250, 0.215)};
-		return SHEETS[variant % 4];
+		return typed_wall_sheets(variant % 4);
 	}
 	if (typology == T_WALK_UP) {
-		const int TILES[8] = {12, 7, 1, 6, 9, 0, 3, 15};
-		return plaster_tone(TILES[variant % 8]);
+		return plaster_tone(typed_wall_tiles(variant % 8));
 	}
 	if (typology == T_RIBBED) {
-		const vec3 STONE_DUST[4] = {vec3(0.300, 0.270, 0.215), vec3(0.265, 0.255, 0.235), vec3(0.350, 0.325, 0.275), vec3(0.305, 0.235, 0.190)};
-		return STONE_DUST[variant % 4];
+		return typed_wall_stone_dust(variant % 4);
 	}
 	if (typology == T_BAND) {
 		return vec3(0.430, 0.425, 0.400);
 	}
 	if (typology == T_NEOCLASSIC) {
-		const vec3 CREAMS[4] = {vec3(0.445, 0.385, 0.290), vec3(0.430, 0.400, 0.345), vec3(0.395, 0.320, 0.225), vec3(0.465, 0.440, 0.390)};
-		return CREAMS[variant % 4];
+		return typed_wall_creams(variant % 4);
 	}
 	if (typology == T_VERANDA) {
-		const vec3 NEW[4] = {vec3(0.480, 0.470, 0.445), vec3(0.330, 0.325, 0.315), vec3(0.420, 0.395, 0.350), vec3(0.265, 0.262, 0.258)};
-		return NEW[variant % 4];
+		return typed_wall_new(variant % 4);
 	}
 	if (typology == T_STUDIO) {
 		return variant % 3 == 0 ? vec3(0.075, 0.076, 0.080) : vec3(0.470, 0.465, 0.450);
 	}
 	if (typology == T_SHAFTED) {
-		const vec3 PAIRS[4] = {vec3(0.262, 0.112, 0.062), vec3(0.330, 0.205, 0.120), vec3(0.225, 0.090, 0.055), vec3(0.200, 0.150, 0.110)};
-		return PAIRS[variant % 4];
+		return typed_wall_pairs(variant % 4);
 	}
 	if (typology == T_HOUSING) {
-		const int ESTATE[4] = {0, 12, 9, 15};
-		return plaster_tone(ESTATE[variant % 4]);
+		return plaster_tone(typed_wall_estate(variant % 4));
 	}
 	if (typology == T_MIRROR) {
 		return variant % 2 == 0 ? vec3(0.062, 0.058, 0.058) : vec3(0.170, 0.115, 0.092);

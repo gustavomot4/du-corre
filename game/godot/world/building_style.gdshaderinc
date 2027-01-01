@@ -65,18 +65,159 @@ bool has_balcony(int kind, int seed, int column) {
 	return family == 4 || column % 3 == 1;
 }
 
+vec3 plaster_tone_tones(int i) {
+	vec3 found = vec3(0.450, 0.425, 0.370);
+	found = i == 1 ? vec3(0.420, 0.350, 0.235) : found;
+	found = i == 2 ? vec3(0.335, 0.262, 0.180) : found;
+	found = i == 3 ? vec3(0.385, 0.232, 0.155) : found;
+	found = i == 4 ? vec3(0.262, 0.112, 0.068) : found;
+	found = i == 5 ? vec3(0.390, 0.258, 0.098) : found;
+	found = i == 6 ? vec3(0.262, 0.330, 0.272) : found;
+	found = i == 7 ? vec3(0.215, 0.280, 0.345) : found;
+	found = i == 8 ? vec3(0.262, 0.258, 0.250) : found;
+	found = i == 9 ? vec3(0.390, 0.300, 0.262) : found;
+	found = i == 10 ? vec3(0.165, 0.112, 0.078) : found;
+	found = i == 11 ? vec3(0.350, 0.365, 0.360) : found;
+	found = i == 12 ? vec3(0.440, 0.402, 0.305) : found;
+	found = i == 13 ? vec3(0.185, 0.222, 0.170) : found;
+	found = i == 14 ? vec3(0.322, 0.198, 0.165) : found;
+	found = i == 15 ? vec3(0.480, 0.472, 0.445) : found;
+	return found;
+}
+
 // Plaster, tile and paint of São Paulo, as reflectance.
 vec3 plaster_tone(int index) {
-	const vec3 TONES[16] = {
-		vec3(0.450, 0.425, 0.370), vec3(0.420, 0.350, 0.235), vec3(0.335, 0.262, 0.180), vec3(0.385, 0.232, 0.155),
-		vec3(0.262, 0.112, 0.068), vec3(0.390, 0.258, 0.098), vec3(0.262, 0.330, 0.272), vec3(0.215, 0.280, 0.345),
-		vec3(0.262, 0.258, 0.250), vec3(0.390, 0.300, 0.262), vec3(0.165, 0.112, 0.078), vec3(0.350, 0.365, 0.360),
-		vec3(0.440, 0.402, 0.305), vec3(0.185, 0.222, 0.170), vec3(0.322, 0.198, 0.165), vec3(0.480, 0.472, 0.445)
-	};
-	return TONES[index % 16];
+	return plaster_tone_tones(index % 16);
 }
 
 #include "res://world/typology_style.gdshaderinc"
+
+vec3 wall_tone_of_the_avenue(int i) {
+	vec3 found = vec3(0.270, 0.260, 0.240);
+	found = i == 1 ? vec3(0.030, 0.031, 0.034) : found;
+	found = i == 2 ? vec3(0.092, 0.094, 0.098) : found;
+	found = i == 3 ? vec3(0.030, 0.031, 0.034) : found;
+	return found;
+}
+
+vec3 wall_tone_famous(int i) {
+	vec3 found = vec3(0.275, 0.265, 0.240);
+	found = i == 1 ? vec3(0.420, 0.405, 0.365) : found;
+	found = i == 2 ? vec3(0.300, 0.135, 0.062) : found;
+	found = i == 3 ? vec3(0.045, 0.047, 0.052) : found;
+	found = i == 4 ? vec3(0.270, 0.260, 0.240) : found;
+	found = i == 5 ? vec3(0.225, 0.212, 0.192) : found;
+	found = i == 6 ? vec3(0.460, 0.470, 0.470) : found;
+	found = i == 7 ? vec3(0.300, 0.310, 0.320) : found;
+	found = i == 8 ? vec3(0.430, 0.350, 0.225) : found;
+	found = i == 9 ? vec3(0.460, 0.430, 0.375) : found;
+	found = i == 10 ? vec3(0.500, 0.490, 0.460) : found;
+	found = i == 11 ? vec3(0.450, 0.405, 0.310) : found;
+	found = i == 12 ? vec3(0.060, 0.062, 0.066) : found;
+	found = i == 13 ? vec3(0.070, 0.115, 0.095) : found;
+	found = i == 14 ? vec3(0.240, 0.240, 0.235) : found;
+	found = i == 15 ? vec3(0.240, 0.240, 0.235) : found;
+	found = i == 16 ? vec3(0.300, 0.288, 0.262) : found;
+	found = i == 17 ? vec3(0.430, 0.350, 0.230) : found;
+	found = i == 18 ? vec3(0.500, 0.490, 0.460) : found;
+	found = i == 19 ? vec3(0.430, 0.255, 0.205) : found;
+	found = i == 20 ? vec3(0.350, 0.335, 0.305) : found;
+	found = i == 21 ? vec3(0.150, 0.136, 0.120) : found;
+	found = i == 22 ? vec3(0.290, 0.130, 0.075) : found;
+	return found;
+}
+
+int wall_tone_tiles(int i) {
+	int found = 15;
+	found = i == 1 ? 7 : found;
+	found = i == 2 ? 6 : found;
+	found = i == 3 ? 12 : found;
+	found = i == 4 ? 8 : found;
+	found = i == 5 ? 9 : found;
+	found = i == 6 ? 10 : found;
+	found = i == 7 ? 11 : found;
+	return found;
+}
+
+int wall_tone_texture(int i) {
+	int found = 1;
+	found = i == 1 ? 2 : found;
+	found = i == 2 ? 3 : found;
+	found = i == 3 ? 0 : found;
+	found = i == 4 ? 5 : found;
+	found = i == 5 ? 9 : found;
+	found = i == 6 ? 4 : found;
+	found = i == 7 ? 12 : found;
+	return found;
+}
+
+int wall_tone_classic(int i) {
+	int found = 12;
+	found = i == 1 ? 1 : found;
+	found = i == 2 ? 0 : found;
+	found = i == 3 ? 2 : found;
+	return found;
+}
+
+int wall_tone_whites(int i) {
+	int found = 15;
+	found = i == 1 ? 11 : found;
+	found = i == 2 ? 0 : found;
+	found = i == 3 ? 8 : found;
+	return found;
+}
+
+int wall_tone_panels(int i) {
+	int found = 15;
+	found = i == 1 ? 8 : found;
+	found = i == 2 ? 2 : found;
+	found = i == 3 ? 11 : found;
+	return found;
+}
+
+vec3 wall_tone_granite(int i) {
+	vec3 found = vec3(0.135, 0.085, 0.066);
+	found = i == 1 ? vec3(0.235, 0.230, 0.225) : found;
+	found = i == 2 ? vec3(0.270, 0.172, 0.145) : found;
+	found = i == 3 ? vec3(0.045, 0.045, 0.050) : found;
+	return found;
+}
+
+int wall_tone_homes(int i) {
+	int found = 0;
+	found = i == 1 ? 1 : found;
+	found = i == 2 ? 3 : found;
+	found = i == 3 ? 5 : found;
+	found = i == 4 ? 6 : found;
+	found = i == 5 ? 7 : found;
+	found = i == 6 ? 9 : found;
+	found = i == 7 ? 12 : found;
+	found = i == 8 ? 15 : found;
+	found = i == 9 ? 14 : found;
+	found = i == 10 ? 2 : found;
+	found = i == 11 ? 4 : found;
+	return found;
+}
+
+int wall_tone_civic(int i) {
+	int found = 15;
+	found = i == 1 ? 0 : found;
+	found = i == 2 ? 12 : found;
+	found = i == 3 ? 2 : found;
+	found = i == 4 ? 7 : found;
+	found = i == 5 ? 11 : found;
+	return found;
+}
+
+int wall_tone_sheds(int i) {
+	int found = 8;
+	found = i == 1 ? 0 : found;
+	found = i == 2 ? 2 : found;
+	found = i == 3 ? 15 : found;
+	found = i == 4 ? 4 : found;
+	found = i == 5 ? 7 : found;
+	return found;
+}
 
 // The main tone of a building.
 vec3 wall_tone(int kind, int seed) {
@@ -89,61 +230,41 @@ vec3 wall_tone(int kind, int seed) {
 	if (kind == LANDMARK) {
 		// In the order of tools/osm-import/src/landmarks.rs, the second list from 40 on.
 		if (seed >= 40) {
-			const vec3 OF_THE_AVENUE[4] = {
-				vec3(0.270, 0.260, 0.240), vec3(0.030, 0.031, 0.034), vec3(0.092, 0.094, 0.098), vec3(0.030, 0.031, 0.034)
-			};
-			return OF_THE_AVENUE[(seed - 40) % 4];
+			return wall_tone_of_the_avenue((seed - 40) % 4);
 		}
-		const vec3 FAMOUS[23] = {
-			vec3(0.275, 0.265, 0.240), vec3(0.420, 0.405, 0.365), vec3(0.300, 0.135, 0.062), vec3(0.045, 0.047, 0.052),
-			vec3(0.270, 0.260, 0.240), vec3(0.225, 0.212, 0.192), vec3(0.460, 0.470, 0.470), vec3(0.300, 0.310, 0.320),
-			vec3(0.430, 0.350, 0.225), vec3(0.460, 0.430, 0.375), vec3(0.500, 0.490, 0.460), vec3(0.450, 0.405, 0.310),
-			vec3(0.060, 0.062, 0.066), vec3(0.070, 0.115, 0.095), vec3(0.240, 0.240, 0.235), vec3(0.240, 0.240, 0.235),
-			vec3(0.300, 0.288, 0.262), vec3(0.430, 0.350, 0.230), vec3(0.500, 0.490, 0.460), vec3(0.430, 0.255, 0.205),
-			vec3(0.350, 0.335, 0.305), vec3(0.150, 0.136, 0.120), vec3(0.290, 0.130, 0.075)
-		};
-		return FAMOUS[seed % 23];
+		return wall_tone_famous(seed % 23);
 	}
 	int family = family_of(seed);
 	int n = seed / 5;
 	if (kind == APARTMENTS) {
-		const int TILES[8] = {15, 7, 6, 12, 8, 9, 10, 11};
-		const int TEXTURE[8] = {1, 2, 3, 0, 5, 9, 4, 12};
-		const int CLASSIC[4] = {12, 1, 0, 2};
-		const int WHITES[4] = {15, 11, 0, 8};
 		if (family == 0) {
-			return plaster_tone(TILES[n % 8]);
+			return plaster_tone(wall_tone_tiles(n % 8));
 		}
 		if (family == 1) {
 			return vec3(0.255, 0.245, 0.228);
 		}
 		if (family == 2) {
-			return plaster_tone(TEXTURE[n % 8]);
+			return plaster_tone(wall_tone_texture(n % 8));
 		}
-		return family == 3 ? plaster_tone(CLASSIC[n % 4]) : plaster_tone(WHITES[n % 4]);
+		return family == 3 ? plaster_tone(wall_tone_classic(n % 4)) : plaster_tone(wall_tone_whites(n % 4));
 	}
 	if (kind == OFFICE) {
-		const int PANELS[4] = {15, 8, 2, 11};
 		if (family == 0) {
 			return vec3(0.055, 0.058, 0.062);
 		}
 		if (family == 3) {
-			const vec3 GRANITE[4] = {vec3(0.135, 0.085, 0.066), vec3(0.235, 0.230, 0.225), vec3(0.270, 0.172, 0.145), vec3(0.045, 0.045, 0.050)};
-			return GRANITE[n % 4];
+			return wall_tone_granite(n % 4);
 		}
-		return plaster_tone(PANELS[(n + family) % 4]);
+		return plaster_tone(wall_tone_panels((n + family) % 4));
 	}
 	if (kind == HOUSE) {
-		const int HOMES[12] = {0, 1, 3, 5, 6, 7, 9, 12, 15, 14, 2, 4};
-		return plaster_tone(HOMES[n % 12]);
+		return plaster_tone(wall_tone_homes(n % 12));
 	}
 	if (kind == PUBLIC) {
-		const int CIVIC[6] = {15, 0, 12, 2, 7, 11};
-		return plaster_tone(CIVIC[n % 6]);
+		return plaster_tone(wall_tone_civic(n % 6));
 	}
 	if (kind == INDUSTRIAL) {
-		const int SHEDS[6] = {8, 0, 2, 15, 4, 7};
-		return plaster_tone(SHEDS[n % 6]);
+		return plaster_tone(wall_tone_sheds(n % 6));
 	}
 	return plaster_tone(n);
 }

@@ -88,10 +88,19 @@ float foils(vec2 p, float count, float reach, float r) {
 	return min(length(q - vec2(reach, 0.0)) - r, length(p) - reach * 0.9);
 }
 
+vec3 stained_panes(int i) {
+	vec3 found = vec3(0.05, 0.12, 0.50);
+	found = i == 1 ? vec3(0.42, 0.04, 0.05) : found;
+	found = i == 2 ? vec3(0.06, 0.20, 0.42) : found;
+	found = i == 3 ? vec3(0.62, 0.38, 0.06) : found;
+	found = i == 4 ? vec3(0.04, 0.26, 0.14) : found;
+	found = i == 5 ? vec3(0.30, 0.30, 0.34) : found;
+	return found;
+}
+
 // The colours of old glass: panes a hand wide, blue and red with some gold.
 vec3 stained(vec2 m, float seed) {
-	const vec3 PANES[6] = {vec3(0.05, 0.12, 0.50), vec3(0.42, 0.04, 0.05), vec3(0.06, 0.20, 0.42), vec3(0.62, 0.38, 0.06), vec3(0.04, 0.26, 0.14), vec3(0.30, 0.30, 0.34)};
-	return PANES[int(hash(floor(m) + seed) * 5.99)];
+	return stained_panes(int(hash(floor(m) + seed) * 5.99));
 }
 
 // `q` as `Lace` tells, `soft` the width of a pixel in it.
@@ -200,6 +209,14 @@ vec3 church_lamps(float height, float up) {
 	return vec3(1.0, 0.60, 0.24) * 1.15 * (ground + terrace + walk + 0.10) * clamp(0.85 - up * 1.3, 0.04, 1.4);
 }
 
+float theatre_skin_dark(int i) {
+	float found = 1.0;
+	found = i == 1 ? 0.80 : found;
+	found = i == 2 ? 0.62 : found;
+	found = i == 3 ? 0.42 : found;
+	return found;
+}
+
 // The sandstone, the render and the metals of the theatre. `lean` is the relief of a
 // joint or of an ornament.
 vec3 theatre_skin(int finish, vec2 m, vec3 at, float up, float stain, float pixel, out float shine, out float sunk) {
@@ -224,8 +241,7 @@ vec3 theatre_skin(int finish, vec2 m, vec3 at, float up, float stain, float pixe
 		// Render above the balcony, where the courses are only drawn.
 		vec3 base = deep && m.y > 9.0 ? vec3(0.500, 0.420, 0.295) : sand;
 		base *= 1.0 + 0.16 * near * (hash(floor(q)) - 0.5);
-		const float DARK[4] = {1.0, 0.80, 0.62, 0.42};
-		return base * mix(stain, 1.0, 0.25) * (1.0 - (deep ? 0.52 : 0.35) * joint) * (finish <= 3 ? DARK[finish] : 1.0);
+		return base * mix(stain, 1.0, 0.25) * (1.0 - (deep ? 0.52 : 0.35) * joint) * (finish <= 3 ? theatre_skin_dark(finish) : 1.0);
 	}
 	if (finish == FINISH_ROSE) {
 		shine = 0.22;

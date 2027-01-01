@@ -26,13 +26,70 @@ const int BAR = 20;
 const int CURTAIN = 21;
 
 /// How far into the room its counter stands, 0 for none, and how tall it is.
-const float COUNTER_AT[22] = {0.0, 3.5, 0.0, 2.6, 0.0, 2.7, 0.0, 0.0, 2.4, 3.6, 1.7, 1.0, 2.1, 2.9, 0.0, 0.0, 2.8, 3.4, 0.0, 2.9, 0.0, 0.0};
-const float COUNTER_UP[22] = {0.0, 1.05, 0.0, 1.05, 0.0, 1.0, 0.0, 0.0, 1.25, 1.05, 1.45, 0.95, 1.25, 1.1, 0.0, 0.0, 1.0, 1.05, 0.0, 1.1, 0.0, 0.0};
+float shop_rooms_counter_at(int i) {
+	float found = 0.0;
+	found = i == 1 ? 3.5 : found;
+	found = i == 2 ? 0.0 : found;
+	found = i == 3 ? 2.6 : found;
+	found = i == 4 ? 0.0 : found;
+	found = i == 5 ? 2.7 : found;
+	found = i == 6 ? 0.0 : found;
+	found = i == 7 ? 0.0 : found;
+	found = i == 8 ? 2.4 : found;
+	found = i == 9 ? 3.6 : found;
+	found = i == 10 ? 1.7 : found;
+	found = i == 11 ? 1.0 : found;
+	found = i == 12 ? 2.1 : found;
+	found = i == 13 ? 2.9 : found;
+	found = i == 14 ? 0.0 : found;
+	found = i == 15 ? 0.0 : found;
+	found = i == 16 ? 2.8 : found;
+	found = i == 17 ? 3.4 : found;
+	found = i == 18 ? 0.0 : found;
+	found = i == 19 ? 2.9 : found;
+	found = i == 20 ? 0.0 : found;
+	found = i == 21 ? 0.0 : found;
+	return found;
+}
+float shop_rooms_counter_up(int i) {
+	float found = 0.0;
+	found = i == 1 ? 1.05 : found;
+	found = i == 2 ? 0.0 : found;
+	found = i == 3 ? 1.05 : found;
+	found = i == 4 ? 0.0 : found;
+	found = i == 5 ? 1.0 : found;
+	found = i == 6 ? 0.0 : found;
+	found = i == 7 ? 0.0 : found;
+	found = i == 8 ? 1.25 : found;
+	found = i == 9 ? 1.05 : found;
+	found = i == 10 ? 1.45 : found;
+	found = i == 11 ? 0.95 : found;
+	found = i == 12 ? 1.25 : found;
+	found = i == 13 ? 1.1 : found;
+	found = i == 14 ? 0.0 : found;
+	found = i == 15 ? 0.0 : found;
+	found = i == 16 ? 1.0 : found;
+	found = i == 17 ? 1.05 : found;
+	found = i == 18 ? 0.0 : found;
+	found = i == 19 ? 1.1 : found;
+	found = i == 20 ? 0.0 : found;
+	found = i == 21 ? 0.0 : found;
+	return found;
+}
+
+vec3 neon_tone_tubes(int i) {
+	vec3 found = vec3(1.0, 0.06, 0.42);
+	found = i == 1 ? vec3(0.05, 0.75, 1.0) : found;
+	found = i == 2 ? vec3(1.0, 0.42, 0.04) : found;
+	found = i == 3 ? vec3(0.55, 0.12, 1.0) : found;
+	found = i == 4 ? vec3(1.0, 0.05, 0.05) : found;
+	found = i == 5 ? vec3(0.10, 1.0, 0.35) : found;
+	return found;
+}
 
 // The colours of neon tubes.
 vec3 neon_tone(float luck) {
-	const vec3 TUBES[6] = {vec3(1.0, 0.06, 0.42), vec3(0.05, 0.75, 1.0), vec3(1.0, 0.42, 0.04), vec3(0.55, 0.12, 1.0), vec3(1.0, 0.05, 0.05), vec3(0.10, 1.0, 0.35)};
-	return TUBES[int(luck * 5.99)];
+	return neon_tone_tubes(int(luck * 5.99));
 }
 
 // A picture on its own: a plain ground with two or three shapes over it.
@@ -393,11 +450,11 @@ vec3 shop_light(vec3 ray, vec3 out_world, vec3 p, vec3 size, float luck, int roo
 		}
 	}
 	// Whoever sells, in the colours of the house, behind the counter.
-	float at_counter = COUNTER_AT[room];
+	float at_counter = shop_rooms_counter_at(room);
 	if (at_counter > 0.0) {
 		vec2 h = p.xy + r.xy / r.z * at_counter;
-		if (at_counter / r.z < reach && h.y < COUNTER_UP[room] && h.x > 0.25 && h.x < size.x - (room == MARKET ? 0.9 : 0.5)) {
-			return on_counter(room, h, COUNTER_UP[room], luck, board, ink);
+		if (at_counter / r.z < reach && h.y < shop_rooms_counter_up(room) && h.x > 0.25 && h.x < size.x - (room == MARKET ? 0.9 : 0.5)) {
+			return on_counter(room, h, shop_rooms_counter_up(room), luck, board, ink);
 		}
 		float z = at_counter + 0.45;
 		h = p.xy + r.xy / r.z * z;

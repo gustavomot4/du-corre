@@ -256,7 +256,7 @@ Road worn_road(vec2 st, vec4 data, vec2 world, vec2 stones, float pixel, float r
 		float there = smoothstep(0.50 + 0.12 * express, 0.62 + 0.12 * express, noise(world * 0.13 + seed) + 0.10 * (old - 0.5)) * (1.0 - road.fresh);
 		if (there > 0.0 && pixel < 0.09) {
 			// The stones turn them aside.
-			vec2 way = (world + stones * 0.02) / GRAIN_SIZE[GRAIN_SPLITS] + seed;
+			vec2 way = (world + stones * 0.02) / grain_size(GRAIN_SPLITS) + seed;
 			vec3 split = textureLod(grain_map, vec3(way, float(GRAIN_SPLITS)), 0.0).rgb;
 			// Between two texels the line itself is never read.
 			float d = max(split.r * SPLIT_REACH - 0.003, 0.0);

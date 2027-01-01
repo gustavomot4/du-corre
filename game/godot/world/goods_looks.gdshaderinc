@@ -14,13 +14,35 @@ const int GOOD_TOYS = 10;
 const int GOOD_ROLLS = 11;
 const int GOOD_PLANTS = 12;
 
+vec3 candy_dyes(int i) {
+	vec3 found = vec3(0.330, 0.032, 0.026);
+	found = i == 1 ? vec3(0.030, 0.085, 0.240) : found;
+	found = i == 2 ? vec3(0.420, 0.270, 0.030) : found;
+	found = i == 3 ? vec3(0.040, 0.170, 0.075) : found;
+	found = i == 4 ? vec3(0.420, 0.410, 0.390) : found;
+	found = i == 5 ? vec3(0.035, 0.035, 0.040) : found;
+	found = i == 6 ? vec3(0.400, 0.120, 0.160) : found;
+	found = i == 7 ? vec3(0.060, 0.210, 0.260) : found;
+	found = i == 8 ? vec3(0.380, 0.130, 0.020) : found;
+	found = i == 9 ? vec3(0.150, 0.075, 0.190) : found;
+	return found;
+}
+
 /// A strong colour for whatever is made of plastic or cloth.
 vec3 candy(float luck) {
-	const vec3 DYES[10] = {
-		vec3(0.330, 0.032, 0.026), vec3(0.030, 0.085, 0.240), vec3(0.420, 0.270, 0.030), vec3(0.040, 0.170, 0.075), vec3(0.420, 0.410, 0.390),
-		vec3(0.035, 0.035, 0.040), vec3(0.400, 0.120, 0.160), vec3(0.060, 0.210, 0.260), vec3(0.380, 0.130, 0.020), vec3(0.150, 0.075, 0.190)
-	};
-	return DYES[int(fract(luck) * 9.99)];
+	return candy_dyes(int(fract(luck) * 9.99));
+}
+
+vec3 goods_look_fruit(int i) {
+	vec3 found = vec3(0.480, 0.185, 0.015);
+	found = i == 1 ? vec3(0.330, 0.025, 0.018) : found;
+	found = i == 2 ? vec3(0.110, 0.240, 0.030) : found;
+	found = i == 3 ? vec3(0.500, 0.360, 0.030) : found;
+	found = i == 4 ? vec3(0.060, 0.160, 0.030) : found;
+	found = i == 5 ? vec3(0.420, 0.250, 0.110) : found;
+	found = i == 6 ? vec3(0.150, 0.020, 0.055) : found;
+	found = i == 7 ? vec3(0.480, 0.420, 0.150) : found;
+	return found;
 }
 
 /// `m` is metres along and above the pavement, or down the slope of a crate; `dice`
@@ -31,9 +53,8 @@ vec3 goods_look(int what, int dice, vec2 m, float pixel, float up, inout vec3 gl
 	shine = 0.8;
 	if (what == GOOD_FRUIT) {
 		// Each crate has one kind, heaped: round and light on top.
-		const vec3 FRUIT[8] = {vec3(0.480, 0.185, 0.015), vec3(0.330, 0.025, 0.018), vec3(0.110, 0.240, 0.030), vec3(0.500, 0.360, 0.030), vec3(0.060, 0.160, 0.030), vec3(0.420, 0.250, 0.110), vec3(0.150, 0.020, 0.055), vec3(0.480, 0.420, 0.150)};
 		float crate = floor(m.x / 0.42);
-		vec3 kind = FRUIT[int(hash(vec2(crate, d)) * 7.99)];
+		vec3 kind = goods_look_fruit(int(hash(vec2(crate, d)) * 7.99));
 		vec2 q = m / 0.075;
 		q.x += 0.5 * mod(floor(q.y), 2.0);
 		float ball = length(fract(q) - 0.5);

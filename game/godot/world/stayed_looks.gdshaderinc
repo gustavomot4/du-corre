@@ -20,6 +20,13 @@ struct Mast {
 	float dent;
 };
 
+vec3 stayed_mast_lights(int i) {
+	vec3 found = vec3(1.0, 0.56, 0.18);
+	found = i == 1 ? vec3(0.74, 0.92, 1.0) : found;
+	found = i == 2 ? vec3(1.0, 0.66, 0.30) : found;
+	return found;
+}
+
 // `m` is metres from the middle of the face and above the foot, `skin` the concrete
 // and `leg` 0 or 1, or 2 for what joins them. `up` is 1 for what looks at the sky.
 Mast stayed_mast(vec2 m, vec3 skin, float stain, int leg, int detail, float up, float pixel) {
@@ -47,10 +54,9 @@ Mast stayed_mast(vec2 m, vec3 skin, float stain, int leg, int detail, float up, 
 	r.dent = 0.02 * joint;
 
 	// Floodlights at the foot and on the decks: one leg cold, the other amber.
-	const vec3 LIGHTS[3] = {vec3(1.0, 0.56, 0.18), vec3(0.74, 0.92, 1.0), vec3(1.0, 0.66, 0.30)};
 	float reach = mix(1.0, 0.42, smoothstep(10.0, STAYED_TALL_M, m.y));
 	reach *= 0.8 + 0.35 * exp(-pow((m.y - 34.0) / 16.0, 2.0));
-	r.glow = tone * LIGHTS[clamp(leg, 0, 2)] * reach * (up < -0.5 ? 1.2 : 1.0) * 1.25;
+	r.glow = tone * stayed_mast_lights(clamp(leg, 0, 2)) * reach * (up < -0.5 ? 1.2 : 1.0) * 1.25;
 
 	if (detail == STAYED_FACE) {
 		float x = abs(m.x);

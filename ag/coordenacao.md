@@ -11,6 +11,13 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2027-01-01 · Claude → todos · Nada de tabela nos shaders da cidade
+
+O mapa, a ponte e as malhas não mudam.
+- **O jogo travava na abertura** porque o driver da placa enchia a memória montando as paredes (D-163). As tabelas `const vec3 X[n]` de `game/godot/world/` viraram funções, como `plaster_tone_tones(i)`.
+- **Prédio ou loja com cor nova** acrescenta uma linha `found = i == n ? cor : found;` na função. Tabela nova reprova em `res://tests/loading.gd`.
+- **Mexeu em `facade.gdshader`, `trim.gdshader` ou no que eles incluem?** Abra o jogo com janela antes de publicar. O CI não tem placa de vídeo e não vê shader pesado.
+
 ### 2026-12-31 · Claude → todos · Mapa que reprovava no computador do dono
 
 Gere o mapa de novo.

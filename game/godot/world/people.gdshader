@@ -33,45 +33,92 @@ const float ANKLE = 0.085;
 const float SHOULDER = 1.395;
 const float ELBOW = 1.125;
 
-const vec3 TOPS[14] = {
-	vec3(0.035, 0.04, 0.055), vec3(0.02, 0.02, 0.022), vec3(0.42, 0.42, 0.40), vec3(0.13, 0.14, 0.15),
-	vec3(0.05, 0.085, 0.17), vec3(0.27, 0.05, 0.045), vec3(0.30, 0.25, 0.18), vec3(0.055, 0.10, 0.075),
-	vec3(0.55, 0.54, 0.50), vec3(0.11, 0.045, 0.07), vec3(0.36, 0.20, 0.05), vec3(0.09, 0.17, 0.24),
-	vec3(0.19, 0.13, 0.09), vec3(0.03, 0.03, 0.033)
-};
-const vec3 LEGS[7] = {
-	vec3(0.035, 0.05, 0.09), vec3(0.06, 0.085, 0.14), vec3(0.018, 0.018, 0.022), vec3(0.07, 0.07, 0.075),
-	vec3(0.19, 0.15, 0.10), vec3(0.022, 0.026, 0.04), vec3(0.11, 0.14, 0.19)
-};
-const vec3 SKINS[6] = {
-	vec3(0.52, 0.31, 0.21), vec3(0.42, 0.23, 0.14), vec3(0.29, 0.15, 0.085), vec3(0.18, 0.085, 0.05),
-	vec3(0.10, 0.048, 0.03), vec3(0.58, 0.37, 0.27)
-};
-const vec3 HAIRS[5] = {
-	vec3(0.012, 0.010, 0.009), vec3(0.03, 0.018, 0.012), vec3(0.012, 0.010, 0.009), vec3(0.08, 0.045, 0.022),
-	vec3(0.20, 0.19, 0.18)
-};
-const vec3 CANOPIES[6] = {
-	vec3(0.015), vec3(0.02, 0.025, 0.06), vec3(0.015), vec3(0.16, 0.02, 0.025), vec3(0.025, 0.06, 0.07),
-	vec3(0.02)
-};
+vec3 people_tops(int i) {
+	vec3 found = vec3(0.035, 0.04, 0.055);
+	found = i == 1 ? vec3(0.02, 0.02, 0.022) : found;
+	found = i == 2 ? vec3(0.42, 0.42, 0.40) : found;
+	found = i == 3 ? vec3(0.13, 0.14, 0.15) : found;
+	found = i == 4 ? vec3(0.05, 0.085, 0.17) : found;
+	found = i == 5 ? vec3(0.27, 0.05, 0.045) : found;
+	found = i == 6 ? vec3(0.30, 0.25, 0.18) : found;
+	found = i == 7 ? vec3(0.055, 0.10, 0.075) : found;
+	found = i == 8 ? vec3(0.55, 0.54, 0.50) : found;
+	found = i == 9 ? vec3(0.11, 0.045, 0.07) : found;
+	found = i == 10 ? vec3(0.36, 0.20, 0.05) : found;
+	found = i == 11 ? vec3(0.09, 0.17, 0.24) : found;
+	found = i == 12 ? vec3(0.19, 0.13, 0.09) : found;
+	found = i == 13 ? vec3(0.03, 0.03, 0.033) : found;
+	return found;
+}
+vec3 people_legs(int i) {
+	vec3 found = vec3(0.035, 0.05, 0.09);
+	found = i == 1 ? vec3(0.06, 0.085, 0.14) : found;
+	found = i == 2 ? vec3(0.018, 0.018, 0.022) : found;
+	found = i == 3 ? vec3(0.07, 0.07, 0.075) : found;
+	found = i == 4 ? vec3(0.19, 0.15, 0.10) : found;
+	found = i == 5 ? vec3(0.022, 0.026, 0.04) : found;
+	found = i == 6 ? vec3(0.11, 0.14, 0.19) : found;
+	return found;
+}
+vec3 people_skins(int i) {
+	vec3 found = vec3(0.52, 0.31, 0.21);
+	found = i == 1 ? vec3(0.42, 0.23, 0.14) : found;
+	found = i == 2 ? vec3(0.29, 0.15, 0.085) : found;
+	found = i == 3 ? vec3(0.18, 0.085, 0.05) : found;
+	found = i == 4 ? vec3(0.10, 0.048, 0.03) : found;
+	found = i == 5 ? vec3(0.58, 0.37, 0.27) : found;
+	return found;
+}
+vec3 people_hairs(int i) {
+	vec3 found = vec3(0.012, 0.010, 0.009);
+	found = i == 1 ? vec3(0.03, 0.018, 0.012) : found;
+	found = i == 2 ? vec3(0.012, 0.010, 0.009) : found;
+	found = i == 3 ? vec3(0.08, 0.045, 0.022) : found;
+	found = i == 4 ? vec3(0.20, 0.19, 0.18) : found;
+	return found;
+}
+vec3 people_canopies(int i) {
+	vec3 found = vec3(0.015);
+	found = i == 1 ? vec3(0.02, 0.025, 0.06) : found;
+	found = i == 2 ? vec3(0.015) : found;
+	found = i == 3 ? vec3(0.16, 0.02, 0.025) : found;
+	found = i == 4 ? vec3(0.025, 0.06, 0.07) : found;
+	found = i == 5 ? vec3(0.02) : found;
+	return found;
+}
 
 float pick(float seed, float n) {
 	return fract(sin(seed * 913.37 + n * 78.233) * 43758.5453);
 }
 
-const vec3 SUITS[5] = {
-	vec3(0.020, 0.028, 0.060), vec3(0.035, 0.036, 0.040), vec3(0.012, 0.012, 0.014), vec3(0.10, 0.105, 0.115),
-	vec3(0.24, 0.19, 0.13)
-};
-const vec3 BRIGHTS[6] = {
-	vec3(0.50, 0.68, 0.05), vec3(0.80, 0.20, 0.04), vec3(0.04, 0.42, 0.62), vec3(0.66, 0.04, 0.26),
-	vec3(0.30, 0.08, 0.50), vec3(0.72, 0.52, 0.04)
-};
-const vec3 NIGHTS[8] = {
-	vec3(0.45, 0.015, 0.03), vec3(0.012, 0.012, 0.014), vec3(0.42, 0.05, 0.24), vec3(0.03, 0.10, 0.28),
-	vec3(0.50, 0.49, 0.46), vec3(0.02, 0.16, 0.12), vec3(0.26, 0.05, 0.32), vec3(0.42, 0.30, 0.05)
-};
+vec3 people_suits(int i) {
+	vec3 found = vec3(0.020, 0.028, 0.060);
+	found = i == 1 ? vec3(0.035, 0.036, 0.040) : found;
+	found = i == 2 ? vec3(0.012, 0.012, 0.014) : found;
+	found = i == 3 ? vec3(0.10, 0.105, 0.115) : found;
+	found = i == 4 ? vec3(0.24, 0.19, 0.13) : found;
+	return found;
+}
+vec3 people_brights(int i) {
+	vec3 found = vec3(0.50, 0.68, 0.05);
+	found = i == 1 ? vec3(0.80, 0.20, 0.04) : found;
+	found = i == 2 ? vec3(0.04, 0.42, 0.62) : found;
+	found = i == 3 ? vec3(0.66, 0.04, 0.26) : found;
+	found = i == 4 ? vec3(0.30, 0.08, 0.50) : found;
+	found = i == 5 ? vec3(0.72, 0.52, 0.04) : found;
+	return found;
+}
+vec3 people_nights(int i) {
+	vec3 found = vec3(0.45, 0.015, 0.03);
+	found = i == 1 ? vec3(0.012, 0.012, 0.014) : found;
+	found = i == 2 ? vec3(0.42, 0.05, 0.24) : found;
+	found = i == 3 ? vec3(0.03, 0.10, 0.28) : found;
+	found = i == 4 ? vec3(0.50, 0.49, 0.46) : found;
+	found = i == 5 ? vec3(0.02, 0.16, 0.12) : found;
+	found = i == 6 ? vec3(0.26, 0.05, 0.32) : found;
+	found = i == 7 ? vec3(0.42, 0.30, 0.05) : found;
+	return found;
+}
 
 // Turns (y, z) about a joint; positive swings what hangs below it forward.
 vec2 swing(vec2 p, vec2 joint, float angle) {
@@ -168,18 +215,18 @@ void vertex() {
 
 	// Clothes. A rainy night brings out coats, a dry one leaves arms bare.
 	float shade = mix(0.75, 1.25, pick(seed, 6.0));
-	cloth_top = TOPS[int(pick(seed, 7.0) * 13.99)] * shade;
-	cloth_legs = LEGS[int(pick(seed, 8.0) * 6.99)] * mix(0.8, 1.2, pick(seed, 9.0));
-	skin = SKINS[int(pick(seed, 10.0) * 5.99)];
+	cloth_top = people_tops(int(pick(seed, 7.0) * 13.99)) * shade;
+	cloth_legs = people_legs(int(pick(seed, 8.0) * 6.99)) * mix(0.8, 1.2, pick(seed, 9.0));
+	skin = people_skins(int(pick(seed, 10.0) * 5.99));
 	// Grey hair is worn short here: long, it reads as a hood from the car.
-	hair = HAIRS[int(pick(seed, 11.0) * (long_hair || curls ? 3.99 : 4.99))];
-	cloth_bag = made == 6 ? CANOPIES[int(pick(seed, 12.0) * 5.99)] : TOPS[int(pick(seed, 13.0) * 13.99)] * 0.7;
+	hair = people_hairs(int(pick(seed, 11.0) * (long_hair || curls ? 3.99 : 4.99)));
+	cloth_bag = made == 6 ? people_canopies(int(pick(seed, 12.0) * 5.99)) : people_tops(int(pick(seed, 13.0) * 13.99)) * 0.7;
 	pattern = pick(seed, 14.0);
 	bool coat = pick(seed, 15.0) < 0.35 + 0.5 * wet;
 	bool shorts = !woman && !coat && pick(seed, 16.0) < 0.28;
 	if (office) {
-		cloth_top = SUITS[int(pick(seed, 7.0) * (woman ? 4.99 : 3.99))];
-		cloth_legs = woman && pick(seed, 8.0) < 0.5 ? SUITS[2] : cloth_top;
+		cloth_top = people_suits(int(pick(seed, 7.0) * (woman ? 4.99 : 3.99)));
+		cloth_legs = woman && pick(seed, 8.0) < 0.5 ? people_suits(2) : cloth_top;
 		coat = true;
 		shorts = false;
 	} else if (guard) {
@@ -192,17 +239,17 @@ void vertex() {
 		coat = !cap;
 		shorts = false;
 	} else if (runner) {
-		cloth_top = BRIGHTS[int(pick(seed, 7.0) * 5.99)];
+		cloth_top = people_brights(int(pick(seed, 7.0) * 5.99));
 		cloth_legs = vec3(0.015, 0.016, 0.02);
 		coat = false;
 		shorts = true;
 	} else if (party) {
-		cloth_top = NIGHTS[int(pick(seed, 7.0) * 7.99)];
+		cloth_top = people_nights(int(pick(seed, 7.0) * 7.99));
 		cloth_legs = skirt ? cloth_top : (pick(seed, 8.0) < 0.6 ? vec3(0.014, 0.014, 0.018) : cloth_legs);
 		coat = !woman && pick(seed, 15.0) < 0.35;
 		shorts = false;
 	} else if (courier) {
-		cloth_top = BRIGHTS[pick(seed, 7.0) < 0.6 ? 1 : 3] * 0.8;
+		cloth_top = people_brights(pick(seed, 7.0) < 0.6 ? 1 : 3) * 0.8;
 		cloth_bag = cloth_top;
 		coat = true;
 	} else if (sweeper) {
@@ -547,7 +594,7 @@ void fragment() {
 				color = mix(color, color * 0.35, cover(lapel) * step(1.10, at.y));
 				color = mix(color, shirt, cover(gap) * step(1.10, at.y));
 				float tie = abs(at.x) - mix(0.017, 0.010, smoothstep(1.15, 1.46, at.y));
-				vec3 silk = guard ? vec3(0.012) : NIGHTS[int(fract(luck * 77.0) * 7.99)] * 0.8;
+				vec3 silk = guard ? vec3(0.012) : people_nights(int(fract(luck * 77.0) * 7.99)) * 0.8;
 				color = mix(color, silk, cover(tie) * step(1.10, at.y) * float(!woman));
 				color = mix(color, vec3(0.01), cover(length(at.xy - vec2(0.0, 1.03)) - 0.007));
 			}

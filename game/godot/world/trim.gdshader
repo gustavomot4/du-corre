@@ -156,25 +156,56 @@ float box_edge(vec2 p, vec2 half_size, float pixel) {
 	return within(abs(p.x), half_size.x, pixel) * within(abs(p.y), half_size.y, pixel);
 }
 
+int figure_bars_on(int i) {
+	int found = 119;
+	found = i == 1 ? 36 : found;
+	found = i == 2 ? 93 : found;
+	found = i == 3 ? 109 : found;
+	found = i == 4 ? 46 : found;
+	found = i == 5 ? 107 : found;
+	found = i == 6 ? 123 : found;
+	found = i == 7 ? 37 : found;
+	found = i == 8 ? 127 : found;
+	found = i == 9 ? 111 : found;
+	return found;
+}
+
+vec2 figure_middle(int i) {
+	vec2 found = vec2(0.5, 0.94);
+	found = i == 1 ? vec2(0.1, 0.72) : found;
+	found = i == 2 ? vec2(0.9, 0.72) : found;
+	found = i == 3 ? vec2(0.5, 0.5) : found;
+	found = i == 4 ? vec2(0.1, 0.28) : found;
+	found = i == 5 ? vec2(0.9, 0.28) : found;
+	found = i == 6 ? vec2(0.5, 0.06) : found;
+	return found;
+}
+
 // One figure in seven bars, `p` in 0..1 on both axes.
 float figure(vec2 p, int number, vec2 aa) {
-	const int BARS_ON[10] = {119, 36, 93, 109, 46, 107, 123, 37, 127, 111};
-	int on = BARS_ON[clamp(number, 0, 9)];
-	const vec2 MIDDLE[7] = {vec2(0.5, 0.94), vec2(0.1, 0.72), vec2(0.9, 0.72), vec2(0.5, 0.5), vec2(0.1, 0.28), vec2(0.9, 0.28), vec2(0.5, 0.06)};
+	int on = figure_bars_on(clamp(number, 0, 9));
 	float lit = 0.0;
 	for (int k = 0; k < 7; k++) {
 		bool lying = k == 0 || k == 3 || k == 6;
 		vec2 half_size = lying ? vec2(0.40, 0.055) : vec2(0.10, 0.20);
-		vec2 d = abs(p - MIDDLE[k]) - half_size;
+		vec2 d = abs(p - figure_middle(k)) - half_size;
 		vec2 inside = 1.0 - smoothstep(-aa, aa, d);
 		lit = max(lit, inside.x * inside.y * float((on >> k) & 1));
 	}
 	return lit;
 }
 
+vec3 stand_tone_sheets(int i) {
+	vec3 found = vec3(0.014, 0.105, 0.042);
+	found = i == 1 ? vec3(0.012, 0.076, 0.250) : found;
+	found = i == 2 ? vec3(0.262, 0.283, 0.305) : found;
+	found = i == 3 ? vec3(0.156, 0.014, 0.023) : found;
+	found = i == 4 ? vec3(0.584, 0.310, 0.012) : found;
+	return found;
+}
+
 vec3 stand_tone(int seed) {
-	const vec3 SHEETS[5] = {vec3(0.014, 0.105, 0.042), vec3(0.012, 0.076, 0.250), vec3(0.262, 0.283, 0.305), vec3(0.156, 0.014, 0.023), vec3(0.584, 0.310, 0.012)};
-	return SHEETS[seed % 5];
+	return stand_tone_sheets(seed % 5);
 }
 
 // Stickers here and there on a wall, with how much of it they hide in `a`. `m` in
@@ -204,6 +235,14 @@ vec4 stuck_paper(vec2 m, vec2 dx, vec2 dy, float s, float share) {
 float reading_way(vec2 dx, vec2 dy) {
 	vec3 along = (dFdx(at) * dy.y - dFdy(at) * dx.y) * sign(dx.x * dy.y - dy.x * dx.y);
 	return dot(along, vec3(out_dir.z, 0.0, -out_dir.x)) < 0.0 ? -1.0 : 1.0;
+}
+
+vec3 part_coat_tesserae(int i) {
+	vec3 found = vec3(0.500, 0.485, 0.440);
+	found = i == 1 ? vec3(0.255, 0.245, 0.220) : found;
+	found = i == 2 ? vec3(0.092, 0.090, 0.086) : found;
+	found = i == 3 ? vec3(0.385, 0.362, 0.312) : found;
+	return found;
 }
 
 // What the parts of masonry are made of.
@@ -241,13 +280,129 @@ Coat part_coat(int part, int kind, int seed, int detail) {
 		return rendered(masonry_tone(carved_stone(seed)), false, 0.0);
 	}
 	if (part == MOSAIC) {
-		const vec3 TESSERAE[4] = {vec3(0.500, 0.485, 0.440), vec3(0.255, 0.245, 0.220), vec3(0.092, 0.090, 0.086), vec3(0.385, 0.362, 0.312)};
-		return detail == 3 ? rendered(TESSERAE[3], false, 0.0) : tiled(TESSERAE[detail % 4], 0.02);
+		return detail == 3 ? rendered(part_coat_tesserae(3), false, 0.0) : tiled(part_coat_tesserae(detail % 4), 0.02);
 	}
 	return coat_of(GRAIN_NONE, vec3(0.3));
 }
 
 #include "res://world/goods_looks.gdshaderinc"
+
+vec3 trim_cloths(int i) {
+	vec3 found = vec3(0.22, 0.030, 0.026);
+	found = i == 1 ? vec3(0.030, 0.105, 0.060) : found;
+	found = i == 2 ? vec3(0.026, 0.060, 0.170) : found;
+	found = i == 3 ? vec3(0.340, 0.180, 0.030) : found;
+	found = i == 4 ? vec3(0.055, 0.052, 0.050) : found;
+	found = i == 5 ? vec3(0.220, 0.150, 0.090) : found;
+	return found;
+}
+
+vec3 trim_paints(int i) {
+	vec3 found = vec3(0.030, 0.030, 0.032);
+	found = i == 1 ? vec3(0.34, 0.34, 0.33) : found;
+	found = i == 2 ? vec3(0.070, 0.045, 0.030) : found;
+	found = i == 3 ? vec3(0.040, 0.085, 0.060) : found;
+	return found;
+}
+
+vec3 trim_colours(int i) {
+	vec3 found = vec3(0.010, 0.014, 0.015);
+	found = i == 1 ? vec3(0.075, 0.077, 0.080) : found;
+	found = i == 2 ? vec3(0.360, 0.360, 0.350) : found;
+	found = i == 3 ? vec3(0.520, 0.525, 0.520) : found;
+	found = i == 4 ? vec3(0.008, 0.215, 0.050) : found;
+	found = i == 5 ? vec3(0.760, 0.560, 0.012) : found;
+	found = i == 6 ? vec3(0.010, 0.022, 0.190) : found;
+	found = i == 7 ? vec3(0.620, 0.612, 0.590) : found;
+	found = i == 8 ? vec3(0.035, 0.036, 0.038) : found;
+	found = i == 9 ? vec3(0.560, 0.125, 0.018) : found;
+	found = i == 10 ? vec3(0.560, 0.400, 0.355) : found;
+	found = i == 11 ? vec3(0.430, 0.265, 0.125) : found;
+	found = i == 12 ? vec3(0.150, 0.155, 0.160) : found;
+	return found;
+}
+
+vec3 trim_petals(int i) {
+	vec3 found = vec3(0.430, 0.012, 0.022);
+	found = i == 1 ? vec3(0.560, 0.120, 0.190) : found;
+	found = i == 2 ? vec3(0.600, 0.560, 0.470) : found;
+	found = i == 3 ? vec3(0.560, 0.300, 0.035) : found;
+	return found;
+}
+
+float trim_shade(int i) {
+	float found = 1.0;
+	found = i == 1 ? 0.86 : found;
+	found = i == 2 ? 0.66 : found;
+	found = i == 3 ? 0.43 : found;
+	return found;
+}
+
+vec3 trim_boards(int i) {
+	vec3 found = vec3(0.050, 0.022, 0.012);
+	found = i == 1 ? vec3(0.400, 0.012, 0.010) : found;
+	found = i == 2 ? vec3(0.012, 0.030, 0.110) : found;
+	found = i == 3 ? vec3(0.010, 0.050, 0.190) : found;
+	found = i == 4 ? vec3(0.020, 0.008, 0.016) : found;
+	found = i == 5 ? vec3(0.008, 0.014, 0.022) : found;
+	found = i == 6 ? vec3(0.022, 0.012, 0.006) : found;
+	found = i == 7 ? vec3(0.008, 0.018, 0.010) : found;
+	found = i == 8 ? vec3(0.520, 0.125, 0.008) : found;
+	return found;
+}
+
+vec3 trim_letters(int i) {
+	vec3 found = vec3(1.0, 0.62, 0.20);
+	found = i == 1 ? vec3(1.0, 0.62, 0.04) : found;
+	found = i == 2 ? vec3(0.85, 0.92, 1.0) : found;
+	found = i == 3 ? vec3(0.92, 0.95, 1.0) : found;
+	found = i == 4 ? vec3(1.0, 0.10, 0.48) : found;
+	found = i == 5 ? vec3(0.10, 0.78, 1.0) : found;
+	found = i == 6 ? vec3(1.0, 0.45, 0.06) : found;
+	found = i == 7 ? vec3(0.15, 1.0, 0.38) : found;
+	found = i == 8 ? vec3(1.0, 0.95, 0.86) : found;
+	return found;
+}
+
+vec3 trim_sheets(int i) {
+	vec3 found = vec3(0.360, 0.028, 0.024);
+	found = i == 1 ? vec3(0.030, 0.085, 0.260) : found;
+	found = i == 2 ? vec3(0.440, 0.290, 0.020) : found;
+	found = i == 3 ? vec3(0.420, 0.420, 0.410) : found;
+	found = i == 4 ? vec3(0.055, 0.056, 0.060) : found;
+	found = i == 5 ? vec3(0.030, 0.170, 0.075) : found;
+	found = i == 6 ? vec3(0.440, 0.135, 0.020) : found;
+	found = i == 7 ? vec3(0.260, 0.268, 0.275) : found;
+	return found;
+}
+
+vec3 trim_plastics(int i) {
+	vec3 found = vec3(0.115, 0.265, 0.165);
+	found = i == 1 ? vec3(0.420, 0.415, 0.390) : found;
+	found = i == 2 ? vec3(0.360, 0.220, 0.070) : found;
+	found = i == 3 ? vec3(0.130, 0.205, 0.285) : found;
+	return found;
+}
+
+vec3 trim_lamps(int i) {
+	vec3 found = vec3(1.0, 0.03, 0.02);
+	found = i == 1 ? vec3(1.0, 0.72, 0.38) : found;
+	found = i == 2 ? vec3(0.75, 0.90, 1.0) : found;
+	found = i == 3 ? vec3(1.0, 0.20, 0.55) : found;
+	return found;
+}
+
+vec3 trim_toys(int i) {
+	vec3 found = vec3(0.52, 0.030, 0.025);
+	found = i == 1 ? vec3(0.020, 0.130, 0.420) : found;
+	found = i == 2 ? vec3(0.620, 0.380, 0.020) : found;
+	found = i == 3 ? vec3(0.040, 0.300, 0.070) : found;
+	found = i == 4 ? vec3(0.520, 0.090, 0.280) : found;
+	found = i == 5 ? vec3(0.560, 0.170, 0.020) : found;
+	found = i == 6 ? vec3(0.160, 0.060, 0.350) : found;
+	found = i == 7 ? vec3(0.420, 0.430, 0.420) : found;
+	return found;
+}
 
 void fragment() {
 	int seed = int(data.r * 255.0 + 0.5);
@@ -310,8 +465,7 @@ void fragment() {
 		tone = body * (0.8 + 0.25 * stain) * (1.0 - 0.25 * lines(m.y, 0.27, 0.02, pixel));
 		shine = 0.55;
 	} else if (part == AWNING) {
-		const vec3 CLOTHS[6] = {vec3(0.22, 0.030, 0.026), vec3(0.030, 0.105, 0.060), vec3(0.026, 0.060, 0.170), vec3(0.340, 0.180, 0.030), vec3(0.055, 0.052, 0.050), vec3(0.220, 0.150, 0.090)};
-		vec3 cloth = CLOTHS[(seed + detail * 7) % 6];
+		vec3 cloth = trim_cloths((seed + detail * 7) % 6);
 		float stripes = step(0.5, fract(m.x / 0.5)) * step(0.5, hash(vec2(s, float(detail))));
 		tone = mix(cloth, vec3(0.42, 0.41, 0.38), stripes) * (0.82 + 0.25 * stain);
 		// Cloth lets a little of the shop through at night.
@@ -333,8 +487,7 @@ void fragment() {
 		tone *= mix(0.6, 1.0, smoothstep(0.0, 0.5, m.y + 0.2 * noise(m * 3.0)));
 	} else if (part == SLATS || part == SHEET) {
 		// Sliding gates: vertical bars close together, or folded sheet.
-		const vec3 PAINTS[4] = {vec3(0.030, 0.030, 0.032), vec3(0.34, 0.34, 0.33), vec3(0.070, 0.045, 0.030), vec3(0.040, 0.085, 0.060)};
-		tone = PAINTS[detail % 4];
+		tone = trim_paints(detail % 4);
 		float ribs = part == SLATS ? 0.35 + 0.8 * step(0.4, fract(m.x / 0.1)) : 0.72 + 0.4 * step(0.5, fract(m.x / 0.22));
 		tone *= mix(ribs, part == SLATS ? 0.83 : 0.92, smoothstep(0.02, 0.07, pixel));
 		tone *= 1.0 - 0.35 * max(within(abs(m.y - 0.12), 0.03, pixel), lines(m.y, 1.1, 0.02, pixel));
@@ -374,12 +527,7 @@ void fragment() {
 		glow = seed == HOUSE_OF_1905 ? vec3(0.0) : tone * vec3(1.0, 0.76, 0.48) * night * 0.12;
 	} else if (part == PAINT) {
 		// Plain colours of the landmarks, in the order of landmarks/museum.rs.
-		const vec3 COLOURS[13] = {
-			vec3(0.010, 0.014, 0.015), vec3(0.075, 0.077, 0.080), vec3(0.360, 0.360, 0.350), vec3(0.520, 0.525, 0.520),
-			vec3(0.008, 0.215, 0.050), vec3(0.760, 0.560, 0.012), vec3(0.010, 0.022, 0.190), vec3(0.620, 0.612, 0.590), vec3(0.035, 0.036, 0.038),
-			vec3(0.560, 0.125, 0.018), vec3(0.560, 0.400, 0.355), vec3(0.430, 0.265, 0.125), vec3(0.150, 0.155, 0.160)
-		};
-		tone = COLOURS[clamp(detail, 0, 12)] * (detail == 0 ? 1.0 : 0.8 + 0.25 * stain);
+		tone = trim_colours(clamp(detail, 0, 12)) * (detail == 0 ? 1.0 : 0.8 + 0.25 * stain);
 		if (detail == 2) {
 			// Red and white against the aeroplanes, as the thin masts in bars.gdshader.
 			tone = mix(tone, vec3(0.40, 0.045, 0.025), step(0.5, fract(at.y / 22.0)));
@@ -424,14 +572,13 @@ void fragment() {
 		tone *= mix(0.55, 1.05, smoothstep(0.0, 0.8, m.y)) * (0.8 + 0.4 * noise(at.xz * 0.7));
 		if (detail >= 2) {
 			// Roses among the leaves, a hand apart, darker in their heart.
-			const vec3 PETALS[4] = {vec3(0.430, 0.012, 0.022), vec3(0.560, 0.120, 0.190), vec3(0.600, 0.560, 0.470), vec3(0.560, 0.300, 0.035)};
 			vec2 cell = vec2(m.x, m.y) / vec2(0.115, 0.095);
 			vec2 id = floor(cell);
 			vec2 c = fract(cell) - 0.5 - 0.35 * (vec2(hash(id + 2.0), hash(id + 7.0)) - 0.5);
 			c += 0.10 * (vec2(noise(cell * 5.0), noise(cell * 5.0 + 9.0)) - 0.5);
 			float open = step(hash(id + floor(at.xz * 1.1)), 0.34) * smoothstep(0.12, 0.30, m.y);
 			float r = length(c);
-			vec3 petal = PETALS[(detail - 2) % 4] * (0.45 + 0.7 * smoothstep(0.0, 0.25, r)) * (0.7 + 0.5 * hash(id + 5.0));
+			vec3 petal = trim_petals((detail - 2) % 4) * (0.45 + 0.7 * smoothstep(0.0, 0.25, r)) * (0.7 + 0.5 * hash(id + 5.0));
 			tone = mix(tone, petal, open * mix(0.30, 1.0 - smoothstep(0.24, 0.32, r), near));
 		}
 		if (up < 0.5 && detail == 0) {
@@ -509,8 +656,7 @@ void fragment() {
 		float joint;
 		tone = church_stone(m, m.y, stain, pixel, joint) * mix(1.0, skin.r, 0.6);
 		relief.height -= 0.010 * joint;
-		const float SHADE[4] = {1.0, 0.86, 0.66, 0.43};
-		tone *= SHADE[clamp(detail, 0, 3)] * (up < -0.5 ? 0.6 : 1.0);
+		tone *= trim_shade(clamp(detail, 0, 3)) * (up < -0.5 ? 0.6 : 1.0);
 		if (detail == 1 && up < 0.5) {
 			// Seventeen steps up to the doors: each is dark at its foot.
 			tone *= mix(0.74, 0.45 + 0.65 * smoothstep(0.0, 0.8, fract(m.y / 0.17647)), 1.0 - smoothstep(0.03, 0.12, pixel));
@@ -606,14 +752,12 @@ void fragment() {
 		}
 	} else if (part == SIGN) {
 		// UV goes from 0 to 1 over a board whose name is in `detail`.
-		const vec3 BOARDS[9] = {vec3(0.050, 0.022, 0.012), vec3(0.400, 0.012, 0.010), vec3(0.012, 0.030, 0.110), vec3(0.010, 0.050, 0.190), vec3(0.020, 0.008, 0.016), vec3(0.008, 0.014, 0.022), vec3(0.022, 0.012, 0.006), vec3(0.008, 0.018, 0.010), vec3(0.520, 0.125, 0.008)};
-		const vec3 LETTERS[9] = {vec3(1.0, 0.62, 0.20), vec3(1.0, 0.62, 0.04), vec3(0.85, 0.92, 1.0), vec3(0.92, 0.95, 1.0), vec3(1.0, 0.10, 0.48), vec3(0.10, 0.78, 1.0), vec3(1.0, 0.45, 0.06), vec3(0.15, 1.0, 0.38), vec3(1.0, 0.95, 0.86)};
 		int colors = kind % 9;
 		vec2 ink = texture(sign_map, sign_place(detail, vec2(clamp(m.x, 0.004, 0.996), 1.0 - clamp(m.y, 0.02, 0.98)))).rg;
 		float marks = max(ink.r, ink.g * 0.5);
-		vec3 board = BOARDS[colors];
-		tone = mix(board, LETTERS[colors] * 0.6, marks);
-		glow = (board * 0.9 + LETTERS[colors] * marks * (colors > 3 && colors < 8 ? 2.6 : 1.7)) * mix(0.12, 1.0, night);
+		vec3 board = trim_boards(colors);
+		tone = mix(board, trim_letters(colors) * 0.6, marks);
+		glow = (board * 0.9 + trim_letters(colors) * marks * (colors > 3 && colors < 8 ? 2.6 : 1.7)) * mix(0.12, 1.0, night);
 		shine = 0.4;
 	} else if (part == TRACK) {
 		tone = track_bed(m, detail, at, pixel);
@@ -688,8 +832,7 @@ void fragment() {
 		shine = 0.45;
 	} else if (part == CLADDING) {
 		// Sheets of metal over an old front: `detail` is a colour and one of four ways.
-		const vec3 SHEETS[8] = {vec3(0.360, 0.028, 0.024), vec3(0.030, 0.085, 0.260), vec3(0.440, 0.290, 0.020), vec3(0.420, 0.420, 0.410), vec3(0.055, 0.056, 0.060), vec3(0.030, 0.170, 0.075), vec3(0.440, 0.135, 0.020), vec3(0.260, 0.268, 0.275)};
-		vec3 sheet = SHEETS[(detail >> 2) % 8];
+		vec3 sheet = trim_sheets((detail >> 2) % 8);
 		int way = detail % 4;
 		float seen = 1.0 - smoothstep(0.02, 0.09, pixel);
 		if (way == 0) {
@@ -715,8 +858,7 @@ void fragment() {
 		glow = tone * night * 0.05;
 	} else if (part == SHEETING) {
 		// Ribs of plastic, green, white or amber, with leaves and soot on top.
-		const vec3 PLASTICS[4] = {vec3(0.115, 0.265, 0.165), vec3(0.420, 0.415, 0.390), vec3(0.360, 0.220, 0.070), vec3(0.130, 0.205, 0.285)};
-		vec3 plastic = PLASTICS[(seed + detail * 5) % 4];
+		vec3 plastic = trim_plastics((seed + detail * 5) % 4);
 		float seen = 1.0 - smoothstep(0.02, 0.07, pixel);
 		float rib = fract(m.x / 0.076) - 0.5;
 		relief.lean.x = rib * 1.3 * seen;
@@ -792,7 +934,8 @@ void fragment() {
 		vec2 turn = -6.2832 * vec2(mod(hour, 12.0) / 12.0, fract(hour)) + 1.5708;
 		float ink = 0.0;
 		for (int k = 0; k < 2; k++) {
-			vec2 way = vec2(cos(turn[k]), sin(turn[k]));
+			float hand = k == 0 ? turn.x : turn.y;
+			vec2 way = vec2(cos(hand), sin(hand));
 			float along = dot(q, way);
 			float off = abs(dot(q, vec2(-way.y, way.x)));
 			ink = max(ink, (1.0 - smoothstep(0.045, 0.045 + soft, off)) * step(-0.12, along) * step(along, k == 0 ? 0.50 : 0.78));
@@ -820,9 +963,8 @@ void fragment() {
 		tone = mix(tone, vec3(0.5, 0.45, 0.35), lit * 0.5);
 		glow = vec3(1.0, 0.80, 0.48) * lit * mix(0.9, 2.4, night);
 	} else if (part == LAMP) {
-		const vec3 LAMPS[4] = {vec3(1.0, 0.03, 0.02), vec3(1.0, 0.72, 0.38), vec3(0.75, 0.90, 1.0), vec3(1.0, 0.20, 0.55)};
-		tone = LAMPS[detail % 4] * 0.4;
-		glow = LAMPS[detail % 4] * (detail == 0 ? 3.0 * night * step(0.35, fract(TIME * 0.4)) : 1.8 * night);
+		tone = trim_lamps(detail % 4) * 0.4;
+		glow = trim_lamps(detail % 4) * (detail == 0 ? 3.0 * night * step(0.35, fract(TIME * 0.4)) : 1.8 * night);
 	} else if (part == STAIRS) {
 		// A look into a box whose floor goes down half a metre a metre. The two
 		// ways of UV on the ground come from how it changes on the screen.
@@ -955,8 +1097,7 @@ void fragment() {
 			glow = tone * lamp * 0.8;
 		} else if (what == 2) {
 			// Balls, bags of sweets and plastic dinosaurs, in their net.
-			const vec3 TOYS[8] = {vec3(0.52, 0.030, 0.025), vec3(0.020, 0.130, 0.420), vec3(0.620, 0.380, 0.020), vec3(0.040, 0.300, 0.070), vec3(0.520, 0.090, 0.280), vec3(0.560, 0.170, 0.020), vec3(0.160, 0.060, 0.350), vec3(0.420, 0.430, 0.420)};
-			tone = TOYS[(detail >> 3) % 8];
+			tone = trim_toys((detail >> 3) % 8);
 			float net = max(lines(m.x + m.y, 0.05, 0.004, pixel), lines(m.x - m.y, 0.05, 0.004, pixel));
 			tone = mix(tone, vec3(0.55), net * 0.6) * (0.75 + 0.5 * noise(m * 16.0));
 			glow = tone * lamp;

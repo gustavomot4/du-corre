@@ -2,8 +2,13 @@
 
 > Atualize ao fim de cada sessão. O próximo agente começa por aqui.
 
-## Estado atual (2026-12-31)
+## Estado atual (2027-01-01)
 
+- **Claude · Jogo que travava na abertura, 01/01.** O jogo enchia a memória (19,7 GB no computador do dono) e congelava no filme. A causa era o driver da placa montando `facade.gdshader` e `trim.gdshader`: cada prédio conhecido trouxe mais uma tabela de cores escrita no shader, e o driver copia a tabela a cada leitura. Uma única versão passava de 9 GB e não terminava (D-163).
+  - **Conserto:** as 88 tabelas de `game/godot/world/` viraram funções que escolhem o valor. Os valores são os mesmos, conferidos um a um.
+  - **Medido na RX 6600, com a cidade inteira:** primeira abertura em menos de um minuto, as seguintes em 14 s. Memória parada perto de 5 GB.
+  - **Para quem faz prédio novo:** nada de `const vec3 X[n]` em shader da cidade. O `res://tests/loading.gd` reprova. A regra está em [graficos.md](../docs/graficos.md#o-que-trava-o-quadro).
+  - **Limite:** medido só nesta placa. Os testes do CI rodam sem placa de vídeo e não pegariam um shader pesado por outro motivo. Antes de publicar prédio novo, abra o jogo com janela.
 - **Claude · O atalho refaz só as áreas do mapa que mudaram, 31/12.** Cada área tem uma marca feita de tudo o que entra nela, e o que não mudou é copiado da versão instalada (D-161). A tabela do que refaz o quê está no [README do iniciador](../tools/launcher/README.md#atualização-e-recuperação).
   - **Onde está:** `osm-import inputs` diz o que cada área lê (`Atlas::files`, em `area.rs`), `build --missing` faz só as que faltam, e `world`, em `build.py`, junta os dois.
   - **Para quem faz área nova:** se ela passar a ler um tipo novo de arquivo, ponha-o em `Atlas::files`. O teste `an_area_knows_every_file_it_is_made_from` acusa. Sem isso, o arquivo conta para todas as áreas.

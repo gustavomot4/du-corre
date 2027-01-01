@@ -17,9 +17,21 @@ const int GRAIN_CEMENT = 10;
 const int GRAIN_SPLITS = 11;
 const float SPLIT_REACH = 0.25;
 /// Width and height of each, m; the tiles for one of 5 cm.
-const vec2 GRAIN_SIZE[12] = {
-	vec2(2.0), vec2(1.6), vec2(1.84, 1.80), vec2(1.6), vec2(0.8), vec2(2.4), vec2(1.0), vec2(1.4), vec2(1.4), vec2(4.0), vec2(2.0), vec2(12.0)
-};
+vec2 grain_size(int i) {
+	vec2 found = vec2(2.0);
+	found = i == 1 ? vec2(1.6) : found;
+	found = i == 2 ? vec2(1.84, 1.80) : found;
+	found = i == 3 ? vec2(1.6) : found;
+	found = i == 4 ? vec2(0.8) : found;
+	found = i == 5 ? vec2(2.4) : found;
+	found = i == 6 ? vec2(1.0) : found;
+	found = i == 7 ? vec2(1.4) : found;
+	found = i == 8 ? vec2(1.4) : found;
+	found = i == 9 ? vec2(4.0) : found;
+	found = i == 10 ? vec2(2.0) : found;
+	found = i == 11 ? vec2(12.0) : found;
+	return found;
+}
 
 uniform sampler2DArray grain_map : filter_linear_mipmap_anisotropic, repeat_enable;
 
@@ -33,7 +45,7 @@ struct Relief {
 // `p` is metres across and up the surface. Returns how light it is around 1, the
 // slope in yz and 1 on the material in a.
 vec4 grain(int layer, vec2 p, vec2 dx, vec2 dy) {
-	vec2 size = GRAIN_SIZE[layer];
+	vec2 size = grain_size(layer);
 	vec4 t = textureGrad(grain_map, vec3(p / size, float(layer)), dx / size, dy / size);
 	return vec4(t.r * 2.0, (t.gb - 0.502) * 2.0, t.a);
 }

@@ -69,11 +69,34 @@ float art_letter(int which, vec2 p) {
 	return bone;
 }
 
+int art_word_words(int i) {
+	int found = 2;
+	found = i == 1 ? 8 : found;
+	found = i == 2 ? 10 : found;
+	found = i == 3 ? 10 : found;
+	found = i == 4 ? 4 : found;
+	found = i == 5 ? 12 : found;
+	found = i == 6 ? 5 : found;
+	found = i == 7 ? 6 : found;
+	found = i == 8 ? 0 : found;
+	found = i == 9 ? -1 : found;
+	found = i == 10 ? 11 : found;
+	found = i == 11 ? 0 : found;
+	found = i == 12 ? 7 : found;
+	found = i == 13 ? 9 : found;
+	found = i == 14 ? 0 : found;
+	found = i == 15 ? 1 : found;
+	found = i == 16 ? 4 : found;
+	found = i == 17 ? 2 : found;
+	found = i == 18 ? 8 : found;
+	found = i == 19 ? -1 : found;
+	return found;
+}
+
 // A word in fat letters, with a shadow, over a cloud.
 vec3 art_word(vec2 p, float wide, float seed, float pixel) {
-	const int WORDS[20] = {2, 8, 10, 10, 4, 12, 5, 6, 0, -1, 11, 0, 7, 9, 0, 1, 4, 2, 8, -1};
 	int word = int(seed * 3.99) * 5;
-	int count = WORDS[word + 4] < 0 ? 4 : 5;
+	int count = art_word_words(word + 4) < 0 ? 4 : 5;
 	float hue = fract(seed * 7.3);
 	vec3 color = mix(gable_ink(hue + 0.45, 0.16), gable_ink(hue + 0.6, 0.30), smoothstep(-1.0, 1.0, p.y));
 	// Stripes that burst from behind.
@@ -88,7 +111,7 @@ vec3 art_word(vec2 p, float wide, float seed, float pixel) {
 		float k = float(n) - 0.5 * float(count - 1);
 		float lean = 0.16 * sin(float(n) * 2.3 + seed * 20.0);
 		vec2 at = vec2(k * step_m, 0.09 * sin(float(n) * 1.9 + seed * 9.0));
-		int which = WORDS[word + n];
+		int which = art_word_words(word + n);
 		vec2 scale = vec2(step_m * 1.18, tall);
 		float unit_m = min(scale.x, scale.y);
 		vec2 q = gable_turn(p - at, lean) / scale;

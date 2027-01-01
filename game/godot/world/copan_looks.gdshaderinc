@@ -9,14 +9,25 @@ Coat copan_coat(int look) {
 	return coat_of(GRAIN_NONE, vec3(0.44, 0.425, 0.385));
 }
 
+vec3 copan_cloth_cloths(int i) {
+	vec3 found = vec3(0.38, 0.37, 0.34);
+	found = i == 1 ? vec3(0.34, 0.30, 0.23) : found;
+	found = i == 2 ? vec3(0.31, 0.32, 0.32) : found;
+	found = i == 3 ? vec3(0.40, 0.39, 0.36) : found;
+	found = i == 4 ? vec3(0.29, 0.26, 0.21) : found;
+	found = i == 5 ? vec3(0.22, 0.12, 0.085) : found;
+	found = i == 6 ? vec3(0.11, 0.15, 0.19) : found;
+	found = i == 7 ? vec3(0.27, 0.21, 0.09) : found;
+	return found;
+}
+
 // Curtains, each household its own: colour, and how much of the pane in `a`.
 vec4 copan_cloth(vec2 q, vec2 size, vec2 room, bool bright) {
 	float drawn = hash(room + 31.0);
 	float kind = hash(room + 57.0);
-	const vec3 CLOTHS[8] = {vec3(0.38, 0.37, 0.34), vec3(0.34, 0.30, 0.23), vec3(0.31, 0.32, 0.32), vec3(0.40, 0.39, 0.36), vec3(0.29, 0.26, 0.21), vec3(0.22, 0.12, 0.085), vec3(0.11, 0.15, 0.19), vec3(0.27, 0.21, 0.09)};
 	// One in five likes a strong colour; behind the sunshades, hardly anyone.
 	int pick_one = kind < (bright ? 0.80 : 0.94) ? int(kind * 6.2) : 5 + int(fract(kind * 97.0) * 2.99);
-	vec3 cloth = CLOTHS[pick_one] * (0.82 + 0.18 * sin(q.x * 40.0 + drawn * 20.0));
+	vec3 cloth = copan_cloth_cloths(pick_one) * (0.82 + 0.18 * sin(q.x * 40.0 + drawn * 20.0));
 	float side = drawn < 0.3 ? 1.0 : step(size.x * (0.35 + 0.6 * fract(drawn * 5.0)), fract(drawn * 9.0) < 0.5 ? q.x : size.x - q.x);
 	// Blinds stop where someone let go of the string.
 	side *= step(size.y * 0.75 * step(0.6, fract(drawn * 3.0)) * fract(drawn * 13.0), q.y);

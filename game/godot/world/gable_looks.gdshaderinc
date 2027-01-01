@@ -30,13 +30,20 @@ vec2 gable_leaf(vec2 p, float long_m, float wide) {
 	return vec2(d, veins);
 }
 
+vec3 gable_garden_greens(int i) {
+	vec3 found = vec3(0.03, 0.20, 0.13);
+	found = i == 1 ? vec3(0.05, 0.34, 0.20) : found;
+	found = i == 2 ? vec3(0.02, 0.24, 0.27) : found;
+	found = i == 3 ? vec3(0.32, 0.42, 0.10) : found;
+	return found;
+}
+
 // Leaves in front of a low sun.
 vec3 gable_garden(vec2 p, float tall, float pixel) {
 	vec3 color = mix(vec3(0.80, 0.24, 0.10), vec3(0.86, 0.46, 0.14), clamp(p.y / tall * 0.5 + 0.5, 0.0, 1.0));
 	float ring = length(p - vec2(0.12, tall * 0.42));
 	color = mix(color, vec3(0.88, 0.60, 0.20), gable_in(abs(fract(ring * 3.0) - 0.5) / 3.0 - 0.05, pixel) * step(ring, 1.5) * 0.6);
 	color = mix(color, vec3(0.90, 0.78, 0.42), gable_in(ring - 0.42, pixel));
-	const vec3 GREENS[4] = {vec3(0.03, 0.20, 0.13), vec3(0.05, 0.34, 0.20), vec3(0.02, 0.24, 0.27), vec3(0.32, 0.42, 0.10)};
 	for (int k = 0; k < 11; k++) {
 		float f = float(k);
 		float foot = -tall - 0.2 + f * 0.11 * tall;
@@ -44,11 +51,20 @@ vec3 gable_garden(vec2 p, float tall, float pixel) {
 		vec2 q = gable_turn(p - vec2(-side * (0.55 + 0.3 * sin(f * 2.1)), foot), side * (0.35 + 0.35 * sin(f * 1.7 + 1.0)));
 		vec2 leaf = gable_leaf(q, 1.25 + 0.35 * sin(f * 3.1), 0.26 + 0.08 * cos(f * 1.3));
 		color = mix(color, vec3(0.010, 0.030, 0.030), gable_in(leaf.x - 0.022, pixel));
-		vec3 green = GREENS[k % 4] * (q.x > 0.0 ? 1.0 : 0.75);
+		vec3 green = gable_garden_greens(k % 4) * (q.x > 0.0 ? 1.0 : 0.75);
 		green = mix(green, green * 1.9 + 0.03, gable_in(leaf.y - 0.010, pixel));
 		color = mix(color, green, gable_in(leaf.x, pixel));
 	}
 	return color;
+}
+
+vec3 gable_sea_water(int i) {
+	vec3 found = vec3(0.02, 0.14, 0.34);
+	found = i == 1 ? vec3(0.02, 0.30, 0.44) : found;
+	found = i == 2 ? vec3(0.05, 0.46, 0.50) : found;
+	found = i == 3 ? vec3(0.42, 0.66, 0.58) : found;
+	found = i == 4 ? vec3(0.78, 0.78, 0.66) : found;
+	return found;
 }
 
 // A night sea, wave over wave, under a moon.
@@ -59,13 +75,12 @@ vec3 gable_sea(vec2 p, float tall, float pixel) {
 	color = mix(color, vec3(0.85, 0.80, 0.60), gable_in(abs(star.x) + abs(star.y) - 0.12, pixel * 5.0) * step(0.72, hash(cell + 9.0)));
 	vec2 moon = p - vec2(-0.25, tall * 0.60);
 	color = mix(color, vec3(0.88, 0.80, 0.58), gable_in(max(length(moon) - 0.40, 0.33 - length(moon - vec2(0.20, 0.10))), pixel));
-	const vec3 WATER[5] = {vec3(0.02, 0.14, 0.34), vec3(0.02, 0.30, 0.44), vec3(0.05, 0.46, 0.50), vec3(0.42, 0.66, 0.58), vec3(0.78, 0.78, 0.66)};
 	for (int k = 0; k < 9; k++) {
 		float f = float(k);
 		float crest = tall * 0.22 - f * 0.17 * tall + 0.13 * sin(p.x * (3.4 - f * 0.12) + f * 2.3) + 0.05 * sin(p.x * 9.0 + f);
 		float under = p.y - crest;
 		color = mix(color, vec3(0.80, 0.80, 0.72), gable_in(under - 0.03, pixel));
-		vec3 deep = mix(WATER[k % 4], WATER[(k + 1) % 4] * 0.6, clamp(-under * 1.4, 0.0, 1.0));
+		vec3 deep = mix(gable_sea_water(k % 4), gable_sea_water((k + 1) % 4) * 0.6, clamp(-under * 1.4, 0.0, 1.0));
 		float comb = abs(fract((under + 0.02 * sin(p.x * 14.0)) / 0.085) - 0.5) * 0.085;
 		deep = mix(deep, deep * 1.7, gable_in(comb - 0.010, pixel) * step(-0.32, under));
 		color = mix(color, deep, gable_in(under, pixel));
@@ -119,6 +134,16 @@ vec3 gable_cat(vec2 p, float tall, float pixel) {
 	return color;
 }
 
+vec3 gable_mosaic_paints(int i) {
+	vec3 found = vec3(0.82, 0.20, 0.16);
+	found = i == 1 ? vec3(0.86, 0.50, 0.12) : found;
+	found = i == 2 ? vec3(0.88, 0.76, 0.34) : found;
+	found = i == 3 ? vec3(0.05, 0.40, 0.46) : found;
+	found = i == 4 ? vec3(0.05, 0.16, 0.40) : found;
+	found = i == 5 ? vec3(0.50, 0.14, 0.42) : found;
+	return found;
+}
+
 // Triangles of many colours, darker on one side.
 vec3 gable_mosaic(vec2 p, float tall, float seed, float pixel) {
 	const float SIDE = 0.42;
@@ -128,9 +153,8 @@ vec3 gable_mosaic(vec2 p, float tall, float seed, float pixel) {
 	float upper = step(1.0, f.x + f.y);
 	vec2 id = cell + upper * 0.5;
 	float field = sin(id.x * 0.9 + seed) + cos(id.y * 0.7 + id.x * 0.35);
-	const vec3 PAINTS[6] = {vec3(0.82, 0.20, 0.16), vec3(0.86, 0.50, 0.12), vec3(0.88, 0.76, 0.34), vec3(0.05, 0.40, 0.46), vec3(0.05, 0.16, 0.40), vec3(0.50, 0.14, 0.42)};
 	int pick = int(mod(floor((field + 2.0) * 1.6 + hash(id + seed) * 1.8), 6.0));
-	vec3 color = PAINTS[pick] * (0.72 + 0.34 * hash(id + 5.0)) * mix(1.0, 0.80, upper);
+	vec3 color = gable_mosaic_paints(pick) * (0.72 + 0.34 * hash(id + 5.0)) * mix(1.0, 0.80, upper);
 	vec3 bary = upper > 0.5 ? vec3(1.0 - f.x, 1.0 - f.y, f.x + f.y - 1.0) : vec3(f.x, f.y, 1.0 - f.x - f.y);
 	float edge = min(bary.x, min(bary.y, bary.z)) * SIDE;
 	return mix(color, vec3(0.86, 0.84, 0.78), gable_in(edge - 0.012, pixel));

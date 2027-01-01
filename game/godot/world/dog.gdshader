@@ -13,10 +13,14 @@ const float HIP = 0.40;
 /// Of the hand above the ground, m.
 const float HAND_M = 0.80;
 /// The first is the one every street of Brazil has.
-const vec3 COATS[5] = {
-	vec3(0.42, 0.205, 0.060), vec3(0.62, 0.60, 0.55), vec3(0.016, 0.014, 0.013), vec3(0.11, 0.055, 0.025),
-	vec3(0.22, 0.21, 0.20)
-};
+vec3 dog_coats(int i) {
+	vec3 found = vec3(0.42, 0.205, 0.060);
+	found = i == 1 ? vec3(0.62, 0.60, 0.55) : found;
+	found = i == 2 ? vec3(0.016, 0.014, 0.013) : found;
+	found = i == 3 ? vec3(0.11, 0.055, 0.025) : found;
+	found = i == 4 ? vec3(0.22, 0.21, 0.20) : found;
+	return found;
+}
 
 vec2 swing(vec2 p, vec2 joint, float angle) {
 	vec2 q = p - joint;
@@ -73,7 +77,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 color = COATS[clamp(coat, 0, 4)];
+	vec3 color = dog_coats(clamp(coat, 0, 4));
 	float rough = 0.85;
 	if (stuff == 1) {
 		color = vec3(0.008);

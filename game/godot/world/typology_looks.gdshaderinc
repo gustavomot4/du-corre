@@ -400,22 +400,48 @@ vec3 typed_frames(int typology, int variant) {
 	return vec3(0.420, 0.415, 0.395);
 }
 
+vec3 typed_shutters_leaves(int i) {
+	vec3 found = vec3(0.050, 0.115, 0.080);
+	found = i == 1 ? vec3(0.125, 0.068, 0.038) : found;
+	found = i == 2 ? vec3(0.060, 0.110, 0.180) : found;
+	found = i == 3 ? vec3(0.400, 0.390, 0.365) : found;
+	found = i == 4 ? vec3(0.150, 0.050, 0.035) : found;
+	found = i == 5 ? vec3(0.110, 0.165, 0.155) : found;
+	return found;
+}
+
 /// Of the leaves of its shutters.
 vec3 typed_shutters(int variant) {
-	const vec3 LEAVES[6] = {vec3(0.050, 0.115, 0.080), vec3(0.125, 0.068, 0.038), vec3(0.060, 0.110, 0.180), vec3(0.400, 0.390, 0.365), vec3(0.150, 0.050, 0.035), vec3(0.110, 0.165, 0.155)};
-	return LEAVES[(variant / 2) % 6];
+	return typed_shutters_leaves((variant / 2) % 6);
+}
+
+vec3 typed_glass_coats(int i) {
+	vec3 found = vec3(0.170, 0.260, 0.340);
+	found = i == 1 ? vec3(0.300, 0.215, 0.125) : found;
+	found = i == 2 ? vec3(0.150, 0.255, 0.225) : found;
+	found = i == 3 ? vec3(0.160, 0.165, 0.178) : found;
+	return found;
 }
 
 /// What coats the glass, and how much of a mirror it is.
 vec4 typed_glass(int typology, int variant) {
 	if (typology == T_MIRROR) {
-		const vec3 COATS[4] = {vec3(0.170, 0.260, 0.340), vec3(0.300, 0.215, 0.125), vec3(0.150, 0.255, 0.225), vec3(0.160, 0.165, 0.178)};
-		return vec4(COATS[variant % 4], 0.88);
+		return vec4(typed_glass_coats(variant % 4), 0.88);
 	}
 	if (typology == T_FINNED) {
 		return vec4(variant % 2 == 0 ? vec3(0.170, 0.225, 0.250) : vec3(0.185, 0.215, 0.200), 0.62);
 	}
 	return vec4(vec3(0.16, 0.17, 0.18), typology == T_BRISE ? 0.25 : 0.10);
+}
+
+vec3 parked_floor_cars(int i) {
+	vec3 found = vec3(0.330);
+	found = i == 1 ? vec3(0.030) : found;
+	found = i == 2 ? vec3(0.420, 0.415, 0.400) : found;
+	found = i == 3 ? vec3(0.230, 0.022, 0.018) : found;
+	found = i == 4 ? vec3(0.110, 0.115, 0.120) : found;
+	found = i == 5 ? vec3(0.035, 0.060, 0.120) : found;
+	return found;
 }
 
 /// Behind the edge of a floor of a car park: tubes on the ceiling, and roofs of cars.
@@ -434,8 +460,7 @@ vec4 parked_floor(vec2 q, float bay, float storey, vec2 room, vec3 r, float pixe
 		vec2 c = (q - vec2(bay * (0.42 + 0.16 * fract(luck * 5.0)), 0.95)) / vec2(0.95, 0.52);
 		float body = 1.0 - smoothstep(0.92, 1.0, pow(abs(c.x), 4.0) + pow(max(c.y, 0.0), 2.4));
 		float glass = body * step(0.12, c.y) * step(abs(c.x), 0.78) * step(c.y, 0.82);
-		const vec3 CARS[6] = {vec3(0.330), vec3(0.030), vec3(0.420, 0.415, 0.400), vec3(0.230, 0.022, 0.018), vec3(0.110, 0.115, 0.120), vec3(0.035, 0.060, 0.120)};
-		tone = mix(tone, mix(CARS[int(luck * 53.0) % 6] * 0.7, vec3(0.012), glass), body);
+		tone = mix(tone, mix(parked_floor_cars(int(luck * 53.0) % 6) * 0.7, vec3(0.012), glass), body);
 		light = mix(light, 0.30, body);
 	}
 	return vec4(tone, light);

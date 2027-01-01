@@ -68,21 +68,88 @@ struct Joinery {
 	float height;
 };
 
+vec3 masonry_tone_tones(int i) {
+	vec3 found = vec3(0.400, 0.340, 0.255);
+	found = i == 1 ? vec3(0.480, 0.425, 0.335) : found;
+	found = i == 2 ? vec3(0.235, 0.215, 0.185) : found;
+	found = i == 3 ? vec3(0.560, 0.545, 0.510) : found;
+	found = i == 4 ? vec3(0.430, 0.375, 0.280) : found;
+	found = i == 5 ? vec3(0.450, 0.395, 0.300) : found;
+	found = i == 6 ? vec3(0.520, 0.475, 0.390) : found;
+	found = i == 7 ? vec3(0.690, 0.505, 0.215) : found;
+	found = i == 8 ? vec3(0.640, 0.470, 0.230) : found;
+	found = i == 9 ? vec3(0.105, 0.108, 0.112) : found;
+	found = i == 10 ? vec3(0.740, 0.570, 0.275) : found;
+	found = i == 11 ? vec3(0.590, 0.425, 0.210) : found;
+	found = i == 12 ? vec3(0.620, 0.610, 0.580) : found;
+	found = i == 13 ? vec3(0.370, 0.262, 0.190) : found;
+	found = i == 14 ? vec3(0.420, 0.305, 0.225) : found;
+	found = i == 15 ? vec3(0.330, 0.215, 0.060) : found;
+	found = i == 16 ? vec3(0.580, 0.575, 0.555) : found;
+	found = i == 17 ? vec3(0.130, 0.072, 0.046) : found;
+	found = i == 18 ? vec3(0.262, 0.248, 0.215) : found;
+	found = i == 19 ? vec3(0.330, 0.312, 0.270) : found;
+	found = i == 20 ? vec3(0.150, 0.185, 0.225) : found;
+	found = i == 21 ? vec3(0.290, 0.270, 0.240) : found;
+	found = i == 22 ? vec3(0.098, 0.054, 0.045) : found;
+	return found;
+}
+
+vec3 masonry_tone_radial(int i) {
+	vec3 found = vec3(0.430, 0.170, 0.135);
+	found = i == 1 ? vec3(0.455, 0.395, 0.315) : found;
+	found = i == 2 ? vec3(0.490, 0.430, 0.345) : found;
+	found = i == 3 ? vec3(0.330, 0.165, 0.100) : found;
+	found = i == 4 ? vec3(0.300, 0.265, 0.215) : found;
+	found = i == 5 ? vec3(0.215, 0.030, 0.022) : found;
+	found = i == 6 ? vec3(0.262, 0.246, 0.200) : found;
+	found = i == 7 ? vec3(0.350, 0.330, 0.272) : found;
+	found = i == 8 ? vec3(0.290, 0.180, 0.150) : found;
+	found = i == 9 ? vec3(0.400, 0.325, 0.215) : found;
+	found = i == 10 ? vec3(0.215, 0.210, 0.200) : found;
+	found = i == 11 ? vec3(0.430, 0.300, 0.190) : found;
+	found = i == 12 ? vec3(0.200, 0.135, 0.095) : found;
+	found = i == 13 ? vec3(0.500, 0.445, 0.325) : found;
+	found = i == 14 ? vec3(0.530, 0.505, 0.435) : found;
+	found = i == 15 ? vec3(0.365, 0.165, 0.085) : found;
+	found = i == 16 ? vec3(0.345, 0.250, 0.165) : found;
+	found = i == 17 ? vec3(0.130, 0.018, 0.026) : found;
+	found = i == 18 ? vec3(0.530, 0.455, 0.315) : found;
+	found = i == 19 ? vec3(0.360, 0.150, 0.105) : found;
+	return found;
+}
+
+vec3 masonry_tone_northwest(int i) {
+	vec3 found = vec3(0.600, 0.470, 0.215);
+	found = i == 1 ? vec3(0.680, 0.590, 0.380) : found;
+	found = i == 2 ? vec3(0.262, 0.212, 0.155) : found;
+	found = i == 3 ? vec3(0.135, 0.285, 0.255) : found;
+	found = i == 4 ? vec3(0.285, 0.330, 0.355) : found;
+	return found;
+}
+
+vec3 masonry_tone_vila(int i) {
+	vec3 found = vec3(0.575, 0.520, 0.375);
+	found = i == 1 ? vec3(0.655, 0.635, 0.580) : found;
+	found = i == 2 ? vec3(0.118, 0.050, 0.028) : found;
+	found = i == 3 ? vec3(0.215, 0.185, 0.145) : found;
+	found = i == 4 ? vec3(0.420, 0.150, 0.095) : found;
+	found = i == 5 ? vec3(0.455, 0.440, 0.375) : found;
+	found = i == 6 ? vec3(0.495, 0.480, 0.415) : found;
+	return found;
+}
+
 vec3 masonry_tone(int look) {
-	const vec3 TONES[23] = {vec3(0.400, 0.340, 0.255), vec3(0.480, 0.425, 0.335), vec3(0.235, 0.215, 0.185), vec3(0.560, 0.545, 0.510), vec3(0.430, 0.375, 0.280), vec3(0.450, 0.395, 0.300), vec3(0.520, 0.475, 0.390), vec3(0.690, 0.505, 0.215), vec3(0.640, 0.470, 0.230), vec3(0.105, 0.108, 0.112), vec3(0.740, 0.570, 0.275), vec3(0.590, 0.425, 0.210), vec3(0.620, 0.610, 0.580), vec3(0.370, 0.262, 0.190), vec3(0.420, 0.305, 0.225), vec3(0.330, 0.215, 0.060), vec3(0.580, 0.575, 0.555), vec3(0.130, 0.072, 0.046), vec3(0.262, 0.248, 0.215), vec3(0.330, 0.312, 0.270), vec3(0.150, 0.185, 0.225), vec3(0.290, 0.270, 0.240), vec3(0.098, 0.054, 0.045)};
-	const vec3 RADIAL[20] = {vec3(0.430, 0.170, 0.135), vec3(0.455, 0.395, 0.315), vec3(0.490, 0.430, 0.345), vec3(0.330, 0.165, 0.100), vec3(0.300, 0.265, 0.215), vec3(0.215, 0.030, 0.022), vec3(0.262, 0.246, 0.200), vec3(0.350, 0.330, 0.272), vec3(0.290, 0.180, 0.150), vec3(0.400, 0.325, 0.215), vec3(0.215, 0.210, 0.200), vec3(0.430, 0.300, 0.190), vec3(0.200, 0.135, 0.095), vec3(0.500, 0.445, 0.325), vec3(0.530, 0.505, 0.435), vec3(0.365, 0.165, 0.085), vec3(0.345, 0.250, 0.165), vec3(0.130, 0.018, 0.026), vec3(0.530, 0.455, 0.315), vec3(0.360, 0.150, 0.105)};
-	const vec3 NORTHWEST[5] = {vec3(0.600, 0.470, 0.215), vec3(0.680, 0.590, 0.380), vec3(0.262, 0.212, 0.155), vec3(0.135, 0.285, 0.255), vec3(0.285, 0.330, 0.355)};
 	if (look >= NORTHWEST_STONES) {
-		return NORTHWEST[clamp(look - NORTHWEST_STONES, 0, 4)];
+		return masonry_tone_northwest(clamp(look - NORTHWEST_STONES, 0, 4));
 	}
-	const vec3 VILA[7] = {vec3(0.575, 0.520, 0.375), vec3(0.655, 0.635, 0.580), vec3(0.118, 0.050, 0.028), vec3(0.215, 0.185, 0.145), vec3(0.420, 0.150, 0.095), vec3(0.455, 0.440, 0.375), vec3(0.495, 0.480, 0.415)};
 	if (look >= VILA_STONES) {
-		return VILA[clamp(look - VILA_STONES, 0, 6)];
+		return masonry_tone_vila(clamp(look - VILA_STONES, 0, 6));
 	}
 	if (look >= RADIAL_STONES) {
-		return RADIAL[clamp(look - RADIAL_STONES, 0, 19)];
+		return masonry_tone_radial(clamp(look - RADIAL_STONES, 0, 19));
 	}
-	return TONES[clamp(look, 0, 22)];
+	return masonry_tone_tones(clamp(look, 0, 22));
 }
 
 // What the carvings of a house are cut in.
@@ -148,6 +215,15 @@ float masonry_courses(int look, vec2 m, float stain, float pixel, out float heig
 	return shade;
 }
 
+vec3 joinery_colours(int i) {
+	vec3 found = vec3(0.05, 0.12, 0.42);
+	found = i == 1 ? vec3(0.40, 0.05, 0.05) : found;
+	found = i == 2 ? vec3(0.58, 0.36, 0.07) : found;
+	found = i == 3 ? vec3(0.06, 0.26, 0.15) : found;
+	found = i == 4 ? vec3(0.42, 0.42, 0.40) : found;
+	return found;
+}
+
 // `q` is metres from the middle of the foot of an opening `half_w` to each side.
 Joinery joinery(int look, vec2 q, float half_w, int house, float pixel) {
 	Joinery j = Joinery(vec3(0.03), vec3(0.0), 0.6, 0.0);
@@ -210,8 +286,7 @@ Joinery joinery(int look, vec2 q, float half_w, int house, float pixel) {
 	}
 	if (look == LEAF_STAINED) {
 		vec2 pane = floor(q / vec2(0.24, 0.30));
-		const vec3 COLOURS[5] = {vec3(0.05, 0.12, 0.42), vec3(0.40, 0.05, 0.05), vec3(0.58, 0.36, 0.07), vec3(0.06, 0.26, 0.15), vec3(0.42, 0.42, 0.40)};
-		vec3 colour = COLOURS[int(hash(pane + 3.0) * 4.99)];
+		vec3 colour = joinery_colours(int(hash(pane + 3.0) * 4.99));
 		float lead = max(lines(q.x, 0.24, 0.010, pixel), lines(q.y, 0.30, 0.010, pixel));
 		lead = max(lead, within(abs(side - half_w * 0.5), 0.03, pixel));
 		j.tone = mix(mix(glass, colour, 0.16), vec3(0.10, 0.09, 0.08), lead);

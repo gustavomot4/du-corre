@@ -37,13 +37,26 @@ varying vec3 out_dir;
 varying flat vec4 data;
 
 // In the order of `Tone` in tools/osm-import/src/autodrome/build.rs.
-const vec3 PALETTE[17] = {
-	vec3(0.62, 0.62, 0.60), vec3(0.030, 0.030, 0.033), vec3(0.40, 0.37, 0.30), vec3(0.24, 0.24, 0.24),
-	vec3(0.70, 0.48, 0.03), vec3(0.015, 0.075, 0.30), vec3(0.012, 0.115, 0.15), vec3(0.42, 0.018, 0.016),
-	vec3(0.018, 0.16, 0.045), vec3(0.34, 0.35, 0.36), vec3(0.62, 0.20, 0.02), vec3(0.10, 0.105, 0.11),
-	vec3(0.30, 0.24, 0.17), vec3(0.48, 0.52, 0.55), vec3(0.05, 0.05, 0.12), vec3(0.75, 0.75, 0.73),
-	vec3(0.135, 0.052, 0.026)
-};
+vec3 venue_palette(int i) {
+	vec3 found = vec3(0.62, 0.62, 0.60);
+	found = i == 1 ? vec3(0.030, 0.030, 0.033) : found;
+	found = i == 2 ? vec3(0.40, 0.37, 0.30) : found;
+	found = i == 3 ? vec3(0.24, 0.24, 0.24) : found;
+	found = i == 4 ? vec3(0.70, 0.48, 0.03) : found;
+	found = i == 5 ? vec3(0.015, 0.075, 0.30) : found;
+	found = i == 6 ? vec3(0.012, 0.115, 0.15) : found;
+	found = i == 7 ? vec3(0.42, 0.018, 0.016) : found;
+	found = i == 8 ? vec3(0.018, 0.16, 0.045) : found;
+	found = i == 9 ? vec3(0.34, 0.35, 0.36) : found;
+	found = i == 10 ? vec3(0.62, 0.20, 0.02) : found;
+	found = i == 11 ? vec3(0.10, 0.105, 0.11) : found;
+	found = i == 12 ? vec3(0.30, 0.24, 0.17) : found;
+	found = i == 13 ? vec3(0.48, 0.52, 0.55) : found;
+	found = i == 14 ? vec3(0.05, 0.05, 0.12) : found;
+	found = i == 15 ? vec3(0.75, 0.75, 0.73) : found;
+	found = i == 16 ? vec3(0.135, 0.052, 0.026) : found;
+	return found;
+}
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -59,7 +72,7 @@ void fragment() {
 	int part = int(data.g * 255.0 + 0.5);
 	int detail = int(data.b * 255.0 + 0.5);
 	float s = floor(data.r * 255.0 + 0.5);
-	vec3 paint = PALETTE[int(data.a * 255.0 + 0.5) % 17];
+	vec3 paint = venue_palette(int(data.a * 255.0 + 0.5) % 17);
 	vec2 m = UV;
 	vec2 dx = dFdx(m);
 	vec2 dy = dFdy(m);
@@ -117,7 +130,7 @@ void fragment() {
 		relief.lean.y += (v - 0.5) * 1.3 * (1.0 - smoothstep(0.02, 0.10, aa.y));
 		float gap = max(smoothstep(0.80, 1.0, abs(round_x)), smoothstep(0.36, 0.5, abs(v - 0.5)));
 		vec3 rubber = vec3(0.022, 0.022, 0.024) * (0.8 + 0.6 * hash(vec2(stack, floor(m.y / 0.21) + s)));
-		vec3 belt = mod(floor(m.x / 5.12), 2.0) < 0.5 ? paint : PALETTE[0];
+		vec3 belt = mod(floor(m.x / 5.12), 2.0) < 0.5 ? paint : venue_palette(0);
 		tone = detail == 0 ? rubber : mix(rubber, belt * (0.65 + 0.4 * dirt), 0.93);
 		tone *= 1.0 - 0.75 * gap;
 		shine = 0.85;
@@ -158,14 +171,14 @@ void fragment() {
 		tone = mix(step_tone, seat, mix(shape, 0.62, far_share));
 		tone *= mix(mix(0.45, 1.0, smoothstep(0.0, 0.35, q.y)), 0.8, far_share);
 		if (aisle) {
-			tone = mix(step_tone, PALETTE[4], step(0.86, fract(m.y / 0.4)) * (1.0 - far_share));
+			tone = mix(step_tone, venue_palette(4), step(0.86, fract(m.y / 0.4)) * (1.0 - far_share));
 		}
 		shine = 0.55;
 	} else if (part == STEPS) {
 		// Bare concrete to sit on, with yellow stairs up through it.
 		tone = skin.rgb * (0.78 + 0.35 * dirt);
 		if (fract(m.x / 24.0) < 0.075) {
-			tone = mix(tone, PALETTE[4] * 0.8, step(0.55, fract(m.y / 0.4)) * 0.85);
+			tone = mix(tone, venue_palette(4) * 0.8, step(0.55, fract(m.y / 0.4)) * 0.85);
 		}
 		shine = 0.92;
 	} else if (part == SHUTTER) {
