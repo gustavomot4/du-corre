@@ -9,6 +9,7 @@ Leia só o que a tarefa pede. Comece sempre pelo [handoff.md](handoff.md).
 | Evoluir a demo, medir ou dividir o trabalho | [Plano visual](plano-visual.md), [Claude](claude-demo.md) e [execução](../art/lab/README.md) |
 | Retomar o trabalho, saber o que fazer agora | [handoff.md](handoff.md) |
 | Entender o que é o jogo, o que o jogador faz, o tom | [visao.md](../docs/visao.md) |
+| História da carreira, personagens e cenas (proposta em conversa) | [historia.md](../docs/historia.md) |
 | Escrever ou mudar código, criar crate, decidir onde algo mora | [arquitetura.md](../docs/arquitetura.md) |
 | Saber se algo já foi decidido, ou registrar decisão nova | [decisoes.md](../docs/decisoes.md) |
 | Escolher a próxima fase ou ver o tamanho do trabalho | [roadmap.md](../docs/roadmap.md) |
