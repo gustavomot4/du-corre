@@ -7,6 +7,7 @@ extends SceneTree
 const TRACK := "res://tracks/circuit.tscn"
 const FILE := "user://hud_test_settings.cfg"
 const FrameLog := preload("res://shared/frame_log.gd")
+const FrameCounter := preload("res://shared/frame_counter.gd")
 const LOG := "user://hud_test_log.txt"
 const GameSettings := preload("res://shared/settings/game_settings.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
@@ -48,6 +49,7 @@ func _run() -> void:
 	_check_windows()
 	_check_file()
 	await _check_log()
+	await _check_counter()
 	_finish()
 
 
@@ -65,6 +67,25 @@ func _check_log() -> void:
 	_expect(text.contains("video/graphics: "), "the frame log should name the settings")
 	_expect(text.contains("desenhos novos"), "the frame log should have the long frame")
 	watch.queue_free()
+
+
+# The frames per second in the corner: nothing until the player asks, and it goes away again.
+func _check_counter() -> void:
+	var counter := FrameCounter.new()
+	root.add_child(counter)
+	_expect(not counter.visible, "the frames per second should start hidden")
+	for style: String in ["on", "full"]:
+		_settings.call("choose", GameSettings.FRAMES, style)
+		_expect(counter.visible, "'%s' should show the frames per second" % style)
+		var until := Time.get_ticks_msec() + 5000
+		while counter.words.is_empty() and Time.get_ticks_msec() < until:
+			await process_frame
+		_expect(counter.words.to_int() > 0, "'%s' says '%s'" % [style, counter.words])
+		var is_long := counter.words.contains("PLACA") and counter.words.contains("PIOR")
+		_expect(is_long == (style == "full"), "'%s' says '%s'" % [style, counter.words])
+	_settings.call("choose", GameSettings.FRAMES, "off")
+	_expect(not counter.visible, "the frames per second should go away")
+	counter.queue_free()
 
 
 func _check_pairs() -> void:
@@ -124,6 +145,12 @@ func _check_menu() -> void:
 	_expect(_settings.call("value", GameSettings.WINDOW) == "framed", "F11 should leave it")
 	await _press("ui_up")
 	_expect(_settings.call("value", GameSettings.WINDOW) == "full", "up should fill the screen")
+	await _press("ui_right")
+	await _press("ui_right")
+	await _press("ui_up")
+	_expect(_settings.call("value", GameSettings.FRAMES) == "on", "up should show the FPS")
+	await _press("ui_down")
+	_expect(_settings.call("value", GameSettings.FRAMES) == "off", "down should hide the FPS")
 	await _press_joypad(JOY_BUTTON_RIGHT_SHOULDER)
 	_expect(_menu.call("page") == "sound", "RB should open the page beside")
 	await _press("ui_down")

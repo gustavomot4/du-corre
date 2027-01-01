@@ -7,12 +7,14 @@ const PhotoStrip := preload("res://shared/ui/photo_strip.gd")
 const DialPhotos := preload("res://menu/dial_photos.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
 const Marks := preload("res://shared/ui/wanted_marks.gd")
+const FrameCounter := preload("res://shared/frame_counter.gd")
 const COMMANDS := "commands"
 const TABS := {
 	"image": "IMAGEM", "sound": "SOM", "panel": "PAINEL", "game": "JOGO", COMMANDS: "COMANDOS"
 }
 const KEYS := {
-	"image": [GameSettings.GRAPHICS, GameSettings.WINDOW, GameSettings.REFLECTION],
+	"image":
+	[GameSettings.GRAPHICS, GameSettings.WINDOW, GameSettings.REFLECTION, GameSettings.FRAMES],
 	"sound": [GameSettings.VOLUME, GameSettings.MUSIC],
 	"panel": [GameSettings.SPEEDOMETER, GameSettings.MAP, GameSettings.SIZE, GameSettings.WANTED],
 	"game": [GameSettings.DAMAGE, GameSettings.POLICE],
@@ -24,6 +26,7 @@ const TITLES := {
 	GameSettings.GRAPHICS: "GRÁFICOS",
 	GameSettings.REFLECTION: "REFLEXO DA RUA",
 	GameSettings.WINDOW: "TELA",
+	GameSettings.FRAMES: "MOSTRAR FPS",
 	GameSettings.SPEEDOMETER: "VELOCÍMETRO",
 	GameSettings.MAP: "MAPA",
 	GameSettings.SIZE: "TAMANHO",
@@ -37,6 +40,7 @@ const NAMES := {
 	GameSettings.GRAPHICS: {"light": "LEVE", "normal": "NORMAL", "high": "ALTO", "top": "MÁXIMO"},
 	GameSettings.REFLECTION: {"off": "DESLIGADO", "on": "LIGADO"},
 	GameSettings.WINDOW: {"full": "CHEIA", "framed": "EM JANELA"},
+	GameSettings.FRAMES: {"off": "DESLIGADO", "on": "LIGADO", "full": "DETALHADO"},
 	GameSettings.SPEEDOMETER: {"cup": "COPO", "blade": "LÂMINA", "closing": "CERCO"},
 	GameSettings.MAP: {"cup": "COPO", "blade": "LÂMINA", "closing": "CERCO"},
 	GameSettings.SIZE: {"normal": "NORMAL", "large": "GRANDE"},
@@ -78,6 +82,8 @@ static func fill(
 				card.picture = _paint_mirror.bind(scene)
 			GameSettings.WINDOW:
 				card.picture = _paint_window.bind(scene)
+			GameSettings.FRAMES:
+				card.picture = _paint_frames.bind(scene)
 			GameSettings.VOLUME:
 				card.picture = _paint_volume
 			GameSettings.MUSIC:
@@ -128,6 +134,22 @@ static func _paint_mirror(on: CanvasItem, area: Rect2, scene: Texture2D) -> void
 	var turned := Rect2(part.position, part.size * Vector2(1, -1))
 	var below := Rect2(screen.position + Vector2(0, half.y), half)
 	on.draw_texture_rect_region(scene, below, turned, Color(lit, lit, lit * 1.1))
+
+
+# The screen with the plate in its corner, big enough to be read on the card.
+static func _paint_frames(on: CanvasItem, area: Rect2, scene: Texture2D) -> void:
+	var screen := _screen_in(area)
+	on.draw_rect(screen.grow(4.0), Vao.BESIDE)
+	on.draw_rect(screen, Vao.NIGHT)
+	var style := _value(GameSettings.FRAMES)
+	if scene != null:
+		var dim := Color.WHITE if style == "off" else Color(0.7, 0.7, 0.7)
+		on.draw_texture_rect_region(scene, screen, Rect2(0, 24, 720, 405), dim)
+	if style == "off":
+		return
+	var said := "60 FPS" if style == "on" else "60 FPS   PLACA 9.4 MS"
+	var corner := Vector2(screen.end.x - 8.0, screen.position.y + 8.0)
+	FrameCounter.paint(on, said, corner, screen.size.y / 190.0)
 
 
 # How far a knob is turned: one bar more for each tenth, taller and taller.

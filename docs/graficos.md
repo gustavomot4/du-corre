@@ -134,6 +134,8 @@ Média boa não garante jogo liso: um quadro de 200 ms no meio de mil rápidos �
 
 ### Medir no computador do dono
 
+**IMAGEM, MOSTRAR FPS** põe os quadros por segundo no canto de cima ([frame_counter.gd](../game/godot/shared/frame_counter.gd)). No DETALHADO aparecem também o tempo da placa de vídeo e o pior quadro do último meio segundo. Se a placa leva quase o quadro inteiro, o peso é da imagem. Se ela está folgada, é do jogo.
+
 F9 grava `du-corre-medicao.txt` na Área de Trabalho, com tudo desde que o jogo abriu ([frame_log.gd](../game/godot/shared/frame_log.gd)). Um quadro de mais de 25 ms entra na lista dos longos, dividido em quatro partes:
 
 - **jogo:** os scripts e a ponte;

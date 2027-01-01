@@ -14,6 +14,8 @@ const GRAPHICS := "video/graphics"
 const REFLECTION := "video/reflection"
 ## Whether the game takes the whole screen (game_window.gd).
 const WINDOW := "video/window"
+## Frames per second in the corner of the screen (shared/frame_counter.gd).
+const FRAMES := "video/frames"
 const SPEEDOMETER := "hud/speedometer"
 const MAP := "hud/map"
 const SIZE := "hud/size"
@@ -29,6 +31,7 @@ const OPTIONS := {
 	GRAPHICS: ["light", "normal", "high", "top"],
 	REFLECTION: ["off", "on"],
 	WINDOW: ["full", "framed"],
+	FRAMES: ["off", "on", "full"],
 	SPEEDOMETER: ["cup", "blade", "closing"],
 	MAP: ["cup", "blade", "closing"],
 	SIZE: ["normal", "large"],
