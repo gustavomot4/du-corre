@@ -113,7 +113,7 @@ door_window = { at = [0.649, 1.1, -0.1], half_height = 0.14, half_width = 0.38 }
 # Caixas que contêm só o que se solta: o retrovisor e as placas.
 mirror = { low = [0.70, 0.88, -0.64], high = [0.93, 1.04, -0.47] }
 front_plate = { low = [-0.25, 0.25, -1.97], high = [0.25, 0.45, -1.92] }
-rear_plate = { low = [-0.25, 0.64, 2.03], high = [0.25, 0.84, 2.11] }
+rear_plate = { low = [-0.25, 0.64, 2.01], high = [0.25, 0.84, 2.11] }
 
 # O mesmo motor em pé do Gole com menos cilindrada: grave e um pouco mais seco.
 [sound]

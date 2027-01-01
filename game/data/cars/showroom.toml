@@ -92,6 +92,16 @@ without = ["front/bullbar", "hood/blower", "roof/rack"]
 about = "Quatro portas, cabe a família e ainda aguenta desaforo. O equilíbrio entre boleto e diversão."
 
 [[car]]
+id = "moleza"
+brand = "Rolê"
+name = "Moleza 2.0"
+year = 1988
+price = 5200
+paint = "formatura"
+without = ["wing/hatch"]
+about = "Anda macio, não pede giro e chega de terno. Já foi do gerente, hoje é de quem comprou do gerente."
+
+[[car]]
 id = "firula"
 brand = "Firula"
 name = "26 16V"
@@ -130,6 +140,16 @@ price = 19800
 paint = "pimenta"
 without = ["front/bullbar", "hood/blower", "roof/rack"]
 about = "Dorme até os seis mil giros e acorda brigando. Um painel mostra a velocidade, o outro ajuda a negar para o guarda."
+
+[[car]]
+id = "lanca"
+brand = "Treta"
+name = "Lança Dez"
+year = 2009
+price = 36000
+paint = "geladinho"
+without = ["front/bullbar", "rear/apron", "hood/blower", "roof/rack"]
+about = "Tração nas quatro, turbo e cara de poucos amigos. Comprou briga com a rua inteira e ainda cabe a compra do mês no porta-malas."
 
 [[car]]
 id = "giro"

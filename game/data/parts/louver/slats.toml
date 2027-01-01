@@ -3,6 +3,6 @@ brand = "Feira da Marginal"
 about = "Sombra pra quem vai atrás e estilo pra quem fica atrás. Ré, só de memória."
 price = 380
 order = 1
-cars = ["charrete", "topazio"]
+cars = ["charrete", "moleza", "topazio"]
 mass_kg = 3.0
 mass_at = [0.0, 1.1, 1.1]

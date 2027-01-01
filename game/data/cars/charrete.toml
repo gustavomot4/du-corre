@@ -110,9 +110,9 @@ windscreen = { at = [0.0, 1.15, -0.52], half_height = 0.15, half_width = 0.46 }
 rear_window = { at = [0.0, 1.136, 0.565], half_height = 0.12, half_width = 0.44 }
 door_window = { at = [0.649, 1.1, -0.1], half_height = 0.14, half_width = 0.38 }
 # Caixas que contêm só o que se solta: o retrovisor e as placas.
-mirror = { low = [0.70, 0.88, -0.64], high = [0.93, 1.04, -0.47] }
-front_plate = { low = [-0.25, 0.25, -1.97], high = [0.25, 0.45, -1.92] }
-rear_plate = { low = [-0.25, 0.64, 2.03], high = [0.25, 0.84, 2.11] }
+mirror = { low = [0.68, 0.86, -0.64], high = [0.93, 1.02, -0.43] }
+front_plate = { low = [-0.25, 0.36, -1.98], high = [0.25, 0.545, -1.92] }
+rear_plate = { low = [-0.25, 0.60, 2.08], high = [0.25, 0.78, 2.13] }
 
 # Quatro cilindros pequeno e áspero, entre o seco do Seta e o grave da Saideira.
 [sound]

@@ -51,7 +51,7 @@ Fechada em conversa com o dono em 25/12/2026 (D-106 e D-107). Os nomes reais sã
 | **Primeira leva** | Celta, Gol quadrado GTI, Corsa Hatch Maxx, Saveiro quadrada, Chevette, Opala SS seis cilindros | [os seis prontos](../art/cars/coachwork/README.md) (D-108, D-110, D-114, D-118 e D-119) |
 | **Primeira leva, polícia** | Spin, na viatura comum | [pronta](../art/cars/coachwork/README.md#rolê-giro) (D-120) |
 | **Populares, jogáveis** | Uno, Fusca, Gol bolinha, Palio, 206 | nesta ordem (D-123). [Uno](../art/cars/coachwork/README.md#xodó-único-mil) (D-125), [Fusca](../art/cars/coachwork/README.md#folga-fuzuê-1600) (D-128), [Gol bolinha](../art/cars/coachwork/README.md#folga-gole-bolota-16) (D-129), [Palio](../art/cars/coachwork/README.md#xodó-páreo-fogo-13) (D-130) e [206](../art/cars/coachwork/README.md#firula-26-16v) (D-133) prontos |
-| **Esportivos** | Golf GTI 1.8 turbo, Civic Si, Lancer Evo, Monza | em obras (D-164). [Civic Si](../art/cars/coachwork/README.md#marra-cívico-sim-20) pronto |
+| **Esportivos** | Golf GTI 1.8 turbo, Civic Si, Lancer Evo, Monza | em obras (D-164). [Civic Si](../art/cars/coachwork/README.md#marra-cívico-sim-20), [Monza](../art/cars/coachwork/README.md#rolê-moleza-20) e [Lancer Evo](../art/cars/coachwork/README.md#treta-lança-dez) prontos |
 | **Trabalho, família e utilitários** | Kombi, D20, Hilux, Doblò, Corolla, Toro, Nivus, Jeep, Dolphin Mini | todos jogáveis, e o Jeep é o Renegade (D-164). Nomes e ordem em [carros-novos.md](../ag/carros-novos.md) |
 | **Sugestões do Claude** | Omega 4.1, Marea Turbo, Escort XR3, Kadett GSi, Maverick V8, Santana, Blazer | aceitas, na mesma lista (D-164) |
 

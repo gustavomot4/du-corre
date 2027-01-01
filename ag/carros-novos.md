@@ -62,6 +62,7 @@ Na raiz do projeto, no Git Bash:
 ```sh
 node art/cars/coachwork/build.cjs <id>        # grava as quatro malhas em generated/lab
 node art/cars/coachwork/encaixe.cjs <id>      # nenhuma peça pode voar
+node art/cars/coachwork/soltas.cjs <id>       # retrovisor e placas caem inteiros na batida
 mkdir -p generated/carros/<id>
 generated/lab/tools/Godot_v4.8-stable_win64_console.exe --audio-driver Dummy --path game/godot \
   --script "$(cygpath -m "$PWD")/art/cars/coachwork/vistas.gd" -- car=<id> out="$(cygpath -m "$PWD")/generated/carros/<id>" views=side,front,front34,rear34 paint=c8102e
@@ -85,7 +86,7 @@ O computador é o do dono e há outros três especialistas trabalhando: nada de 
 
 ## Aceite
 
-- `build.cjs` e `encaixe.cjs` passam para o carro.
+- `build.cjs`, `encaixe.cjs` e `soltas.cjs` passam para o carro.
 - Peso da malha parecido com o dos carros prontos (o `build.cjs` imprime).
 - Fotos `side`, `front34`, `rear34`, `face`, `back`, `cabin` e `dash` em `generated/carros/<id>/`, sem buraco, sem chapa virada e sem peça atravessada.
 - Nenhum nome, emblema ou letra de marca real.

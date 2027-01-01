@@ -16,6 +16,8 @@ Carros novos do jogo, um arquivo por carro, desenhados com a mesma biblioteca. A
 | `pareo` | Xodó Páreo Fogo 1.3 | Palio de quatro portas, 2002 |
 | `firula` | Firula 26 16V | 206 de duas portas, 2004 |
 | `civico` | Marra Cívico Sim 2.0 | Civic Si sedã de quatro portas, oitava geração, 2007 |
+| `moleza` | Rolê Moleza 2.0 | Monza SL/E 2.0 de duas portas, com a frente de 1988 a 1990 |
+| `lanca` | Treta Lança Dez | Lancer Evolution X GSR, sedã de quatro portas, 2009 |
 | `giro` | Rolê Giro 1.8, a viatura comum. Não está à venda e só existe por fora | Spin LT 1.8, 2013 |
 
 ## Gerar
@@ -42,6 +44,7 @@ Cada carro grava quatro malhas em `generated/lab/`: `<carro>-road.glb` por fora,
 | `folga.cjs` | O que o Gole e a Saideira dividem: perfil do lado, cabine, para-brisa e emblema |
 | `xodo.cjs` | O emblema da Xodó: um coração dentro de um aro |
 | `marra.cjs` | O emblema da Marra: a crista do galo de briga dentro de um aro |
+| `treta.cjs` | O emblema da Treta: o estouro de briga de gibi, de nove pontas, dentro de um aro |
 | `<carro>.cjs` | O carro por fora |
 | `<carro>-cabin.cjs` | O interior dele |
 | `<carro>-kit.cjs` | As medidas para as [peças da oficina](../hatch-v3/kit.cjs) |
@@ -49,6 +52,7 @@ Cada carro grava quatro malhas em `generated/lab/`: `<carro>-road.glb` por fora,
 | `street.cjs` | O carro leve do trânsito, em três distâncias e um material só |
 | `thin.cjs` | Simplifica malha pelo erro quadrático (Garland e Heckbert, 1997), sem o que ninguém vê de fora |
 | `encaixe.cjs` | A régua: mede se as peças da oficina estão presas em cada carro e sai com erro se alguma voar (D-117) |
+| `soltas.cjs` | A régua do que cai na batida: cada retrovisor e cada placa precisa caber inteiro na caixa da ficha do carro, ou um pedaço fica preso no ar |
 | `pranchas.gd` | Fotografa as peças em cada carro, no Godot |
 | `vistas.gd` | Fotografa um carro de lugares fixos, por fora e por dentro, para comparar com o de verdade enquanto ele é desenhado. Não precisa que esteja na vitrine |
 | `cars.cjs` | Os carros prontos. Um que ainda não está aqui é gerado e medido pelo nome |
@@ -235,6 +239,46 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 - O emblema da Marra, uma crista de galo de briga, é invenção nossa. Não lembra o da marca de verdade. A versão se escreve SIM na grade, na tampa e na porta de trás.
 
 Peso por fora: 190 mil triângulos (189.518).
+
+### Rolê Moleza 2.0
+
+| | Medida | De onde |
+|---|---|---|
+| Comprimento, largura e altura | 4,371 × 1,669 × 1,358 m. O de verdade tem 4,366 × 1,668 × 1,358 m | ficha |
+| Entre-eixos | 2,574 m | ficha |
+| Bitolas | 1,406 m na frente e atrás | ficha |
+| Motor e peso | 2.0 de 110 cv a 5.600 rpm e 17,3 kgfm a 3.000 rpm, 1.100 kg, tração na frente | ficha |
+| Marchas | cinco, com relações estimadas | conta pela velocidade final e pelo 0 a 100 |
+| Pneu 185/70 R13 | raio de 0,290 m | conta, com a carga |
+| Curvas da chapa, vidros e interior | | medidos no desenho em vistas e nas fotos |
+
+- Fichas: [Ficha Completa, SL/E 2.0 1988 e SL/E 1.8 1988](https://www.fichacompleta.com.br/en/carros/comparativo/monza-sl-e-2-0-1988-vs-monza-sl-e-1-8-1988), [Carzin, Monza 1988](https://carzin.com.br/chevrolet/carros/monza/1988/ficha-tecnica/) e [JK Carros](https://jkcarros.com.br/?p=396), as duas últimas para pneu e câmbio.
+- História: [AutoPapo, Monza de 1986 a 1996](https://autopapo.com.br/noticia/chevrolet-monza-historia-do-modelo-entre-1986-e-1996/).
+- Vistas: [Chevrolet Monza SL/E de duas portas de 1984](https://getoutlines.com/blueprints/23575/1984-chevrolet-br-monza-sl-e-2-door-tag-blueprints), em getoutlines.com, com licença Creative Commons, usada só para medir. A frente do desenho é a antiga, e a de 1988 veio das fotos.
+- Fotos por fora, do painel e das portas: [Car.blog.br, Monza SL/E 1989](https://www.car.blog.br/2013/12/monza-sle-1989-18-alcool-fotos-consumo.html) e a categoria Chevrolet Monza (Brazil, sedan) no Wikimedia Commons ("Chevrolet Monza 2.0 SLE 2-dr", "Chevrolet Monza 2.0 SLE 2dr", "Chevrolet Monza 2dr side" e "Chevrolet Monza 1.8 rv").
+
+Tudo foi só olhado no navegador. Nenhum arquivo ou malha foi baixado.
+
+### Treta Lança Dez
+
+| | Medida | De onde |
+|---|---|---|
+| Comprimento, largura e altura | 4,495 a 4,505 × 1,810 × 1,480 m | fichas. A malha tem 4,50 × 1,81 × 1,475 m, sem retrovisores e antena |
+| Entre-eixos | 2,650 m | ficha |
+| Bitolas | 1,545 m nos dois eixos | ficha |
+| Motor e peso | 2.0 turbo, 295 cv a 6.500 rpm, 366 N·m a 3.500 rpm e 1.565 kg | ficha |
+| Marchas | cinco, com relações estimadas | as fichas lidas só dão o número de marchas. As relações são de memória e deram certo na conta da máxima |
+| Curva de torque | dois pontos da ficha, e o resto estimado | ficha |
+| Pneu 245/40 R18 | raio de 0,327 m | conta |
+| Curvas da chapa, faróis, vidros e interior | | medidos no desenho em vistas e nas fotos |
+
+- Ficha: [autoevolution](https://www.autoevolution.com/cars/mitsubishi-lancer-evolution-x-2008.html) e [Wikipedia](https://en.wikipedia.org/wiki/Mitsubishi_Lancer_Evolution).
+- Vistas, usadas só para medir: [Lancer Evo X](https://getoutlines.com/blueprints/car/mitsubishi/mitsubishi-lancer-evo-x.png), e os desenhos 27392, 13338, 7711 e 27394 do mesmo site, getoutlines.com.
+- Fotos por fora: [categoria do Evolution X no Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Mitsubishi_Lancer_Evolution_X). As mais usadas foram "Mitsubishi Lancer Evolution X front view (United States) (2).jpg", "Mitsubishi Evo X rear DSC08497 (cropped).jpg" e as duas "2011 Mitsubishi Lancer Evolution MR in Wicked White" (frente e traseira).
+- Detalhes e painel: [galeria da evo](https://www.evo.co.uk/mitsubishi/evo/19381/mitsubishi-lancer-evolution-x-pictures).
+- O emblema da Treta é invenção nossa e não lembra os três losangos da marca de verdade.
+
+Peso: 192 mil triângulos por fora (191.993) e 186 mil por dentro (185.738).
 
 ### Rolê Giro
 

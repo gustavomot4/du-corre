@@ -116,7 +116,7 @@ rear_window = { at = [0.0, 1.20, 1.33], half_height = 0.09, half_width = 0.38 }
 door_window = { at = [0.60, 1.12, 0.05], half_height = 0.14, half_width = 0.32 }
 # Caixas que contêm só o que se solta: o retrovisor e as placas.
 mirror = { low = [0.66, 0.93, -0.58], high = [0.92, 1.10, -0.36] }
-front_plate = { low = [-0.25, 0.21, -1.99], high = [0.25, 0.37, -1.90] }
+front_plate = { low = [-0.25, 0.20, -1.99], high = [0.25, 0.37, -1.89] }
 rear_plate = { low = [-0.25, 0.55, 1.80], high = [0.25, 0.75, 1.92] }
 
 # Boxer a ar: seco, com a tampa de válvula batendo e a ventoinha soprando.

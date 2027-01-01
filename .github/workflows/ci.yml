@@ -134,6 +134,10 @@ jobs:
         if: runner.os == 'Linux'
         run: node ../art/cars/coachwork/encaixe.cjs
 
+      - name: Check that mirrors and plates fall off whole
+        if: runner.os == 'Linux'
+        run: node ../art/cars/coachwork/soltas.cjs
+
       - name: Smoke test
         run: |
           status=0

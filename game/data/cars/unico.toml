@@ -111,8 +111,8 @@ windscreen = { at = [0.0, 1.165, -0.60], half_height = 0.15, half_width = 0.49 }
 rear_window = { at = [0.0, 1.155, 1.50], half_height = 0.17, half_width = 0.48 }
 door_window = { at = [0.65, 1.12, -0.05], half_height = 0.17, half_width = 0.38 }
 # Caixas que contêm só o que se solta: o retrovisor e as placas.
-mirror = { low = [0.70, 0.89, -0.66], high = [0.93, 1.03, -0.44] }
-front_plate = { low = [-0.25, 0.33, -1.96], high = [0.25, 0.51, -1.88] }
+mirror = { low = [0.70, 0.89, -0.66], high = [0.93, 1.05, -0.44] }
+front_plate = { low = [-0.25, 0.31, -1.90], high = [0.25, 0.475, -1.845] }
 rear_plate = { low = [-0.25, 0.575, 1.66], high = [0.25, 0.745, 1.74] }
 
 # Milzinho a carburador: fino, com as válvulas batendo e o filtro de ar puxando.
