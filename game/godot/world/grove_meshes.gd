@@ -70,7 +70,7 @@ func _palm() -> Mesh:
 		var shade := lerpf(1.15, 0.6, age) * rng.randf_range(0.9, 1.1)
 		var from := top + Vector3(0.05, 0.7 - 0.35 * age, 0)
 		Foliage.frond(crown, from, way, size, lerpf(0.7, 1.9, age), shade)
-	return _made(wood, crown)
+	return _made(wood, crown, true)
 
 
 func _philodendron() -> Mesh:
@@ -108,7 +108,7 @@ func _fern() -> Mesh:
 		var size := Vector2(0.42, rng.randf_range(0.95, 1.35))
 		var shade := lerpf(1.05, 0.6, age) * rng.randf_range(0.85, 1.15)
 		Foliage.frond(crown, Vector3(0, 0.02, 0), way, size, lerpf(0.25, 0.6, age), shade)
-	return _made(null, crown)
+	return _made(null, crown, true)
 
 
 func _shrub() -> Mesh:
@@ -127,8 +127,9 @@ func _shrub() -> Mesh:
 	return _made(null, crown)
 
 
-func _made(wood: SurfaceTool, crown: SurfaceTool) -> Mesh:
+func _made(wood: SurfaceTool, crown: SurfaceTool, long := false) -> Mesh:
 	var mesh := ArrayMesh.new()
+	MeshTools.shade(mesh, wood, crown, long)
 	if wood != null:
 		MeshTools.add(mesh, wood, _bark)
 	MeshTools.add(mesh, crown, _leaves)

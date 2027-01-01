@@ -42,6 +42,50 @@ static func add_layered(
 	mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 
 
+## Gives `mesh` what throws its shadow in its place, for dc-bridge/src/world.rs: `wood`,
+## if any, and the leaves of `crown` cut out of solid triangles instead of pictures. The
+## card of a sprig becomes three leaves; the piece of a long one, a narrower piece.
+## Both tools are used before they are indexed.
+static func shade(mesh: ArrayMesh, wood: SurfaceTool, crown: SurfaceTool, long := false) -> void:
+	const CARD := 6
+	const LEAVES: PackedVector2Array = [
+		Vector2(0.5, 1.0),
+		Vector2(0.0, 0.45),
+		Vector2(0.28, 0.12),
+		Vector2(0.5, 1.0),
+		Vector2(0.34, 0.0),
+		Vector2(0.66, 0.0),
+		Vector2(0.5, 1.0),
+		Vector2(0.72, 0.12),
+		Vector2(1.0, 0.45)
+	]
+	const LONG: PackedVector2Array = [
+		Vector2(0.2, 0.0),
+		Vector2(0.8, 0.0),
+		Vector2(0.8, 1.0),
+		Vector2(0.2, 0.0),
+		Vector2(0.8, 1.0),
+		Vector2(0.2, 1.0)
+	]
+	var at: PackedVector3Array = crown.commit_to_arrays()[Mesh.ARRAY_VERTEX]
+	var solid := PackedVector3Array()
+	if wood != null:
+		solid.append_array(wood.commit_to_arrays()[Mesh.ARRAY_VERTEX])
+	for i in range(0, at.size(), CARD):
+		for spot in LONG if long else LEAVES:
+			var near := at[i].lerp(at[i + 1], spot.x)
+			solid.append(near.lerp(at[i + 5].lerp(at[i + 2], spot.x), spot.y))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = solid
+	var shape := ArrayMesh.new()
+	shape.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var plain := StandardMaterial3D.new()
+	plain.cull_mode = BaseMaterial3D.CULL_DISABLED
+	shape.surface_set_material(0, plain)
+	mesh.set_meta("shade", shape)
+
+
 static func tube(
 	tool: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float, sides: int
 ) -> void:

@@ -48,6 +48,7 @@ static func grow(kind: Species, bark: Material, leaves: Material) -> ArrayMesh:
 		crown.append(MeshTools.begin())
 	_crown(crown, kind, _wood(wood, kind, rng), rng)
 	var mesh := ArrayMesh.new()
+	MeshTools.shade(mesh, wood[-1], crown[1])
 	MeshTools.add_layered(mesh, wood, FAR_M, bark)
 	MeshTools.add_layered(mesh, crown, FAR_M, leaves)
 	return mesh

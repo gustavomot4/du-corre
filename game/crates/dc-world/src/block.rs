@@ -326,6 +326,11 @@ impl PropKind {
         })
     }
 
+    /// Whether it is made of leaves, which the graphics card draws the slowest.
+    pub fn is_green(self) -> bool {
+        matches!(self, Self::Tree | Self::Grove | Self::Bush | Self::Palm)
+    }
+
     /// Steel posts give way to a car faster than [`BREAKS_MPS`]: they come off at
     /// the foot and fly like everything else.
     pub fn breaks(self) -> Option<Loose> {

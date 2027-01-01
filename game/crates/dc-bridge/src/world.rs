@@ -15,6 +15,7 @@ use dc_world::{
     Mesh, NameTable, PlaceMap, Prop, PropKind, Ring, Roads, Step, StreetClass, StreetLabel,
     Surface, Watcher, lamps,
 };
+use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::image::Format;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::multi_mesh::TransformFormat;
@@ -50,6 +51,14 @@ const DRY_GRIP_META: &str = "dc_dry_grip";
 
 /// Posts of a block that share a body.
 const POSTS_AT_ONCE: usize = 64;
+
+/// Trees and bushes are drawn a patch at a time, m: what is drawn together is all or
+/// nothing in each picture, the four of the sun's shadow too, and as fine as its
+/// nearest. A block of forest has thousands of them.
+const PATCH_M: f32 = 64.0;
+/// The mesh that throws the shadow of another, in its metadata: without the cut-out
+/// pictures of leaves, which cost the graphics card several times more.
+const SHADE_META: &str = "shade";
 
 /// Something still to be handed to the engine.
 enum Job {
@@ -865,20 +874,23 @@ impl DcWorld {
 
     fn prop_jobs(&self, props: &[Prop]) -> Vec<Job> {
         let variants = self.prop_variants.max(1) as usize;
-        let mut groups: BTreeMap<usize, Vec<Prop>> = BTreeMap::new();
+        let mut groups: BTreeMap<(usize, [i32; 2]), Vec<Prop>> = BTreeMap::new();
         for prop in props.iter().filter(|p| !p.kind.is_shapeless()) {
             let first = prop.kind as usize * variants;
             let index = first + prop.variant(variants);
             // Kinds that look all the same are drawn together.
             let same = self.prop_meshes.get(first) == self.prop_meshes.get(index);
-            groups
-                .entry(if same { first } else { index })
-                .or_default()
-                .push(*prop);
+            let [x, _, z] = prop.position;
+            let patch = match prop.kind.is_green() {
+                true => [x, z].map(|m| (m / PATCH_M).floor() as i32),
+                false => [0; 2],
+            };
+            let index = if same { first } else { index };
+            groups.entry((index, patch)).or_default().push(*prop);
         }
         groups
             .into_iter()
-            .map(|(index, props)| Job::Place(index, props))
+            .map(|((index, _), props)| Job::Place(index, props))
             .collect()
     }
 
@@ -970,6 +982,12 @@ impl DcWorld {
                     } else {
                         self.prop_reach_m
                     });
+                    if let Some(mut shade) = shade_of(&mesh, &many) {
+                        many.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+                        shade.set_cast_shadows_setting(ShadowCastingSetting::SHADOWS_ONLY);
+                        shade.set_visibility_range_end(self.prop_reach_m);
+                        self.put(id, node.clone(), shade.upcast());
+                    }
                     self.put(id, node, many.clone().upcast());
                     let gives = props.first().is_some_and(|p| p.kind.breaks().is_some());
                     if (light || gives)
@@ -1149,6 +1167,23 @@ fn draw(mesh: &Mesh) -> Gd<ArrayMesh> {
 /// r is random; g is 1 for sodium lamps; b, on the posts people stick paper on, is
 /// how busy the street is, and on a column the name it shows. When a traffic light turns goes in its
 /// custom values, and so does what is written on a sign.
+/// What throws the shadow of `many`, if `mesh` brings something simpler for that.
+fn shade_of(
+    mesh: &Gd<godot::classes::Mesh>,
+    many: &Gd<MultiMeshInstance3D>,
+) -> Option<Gd<MultiMeshInstance3D>> {
+    if !mesh.has_meta(SHADE_META) {
+        return None;
+    }
+    let shape = mesh.get_meta(SHADE_META);
+    let shape = shape.try_to::<Gd<godot::classes::Mesh>>().ok()?;
+    let mut same = many.get_multimesh()?.duplicate_resource();
+    same.set_mesh(&shape);
+    let mut shade = MultiMeshInstance3D::new_alloc();
+    shade.set_multimesh(&same);
+    Some(shade)
+}
+
 fn place(
     mesh: &Gd<godot::classes::Mesh>,
     props: &[Prop],
