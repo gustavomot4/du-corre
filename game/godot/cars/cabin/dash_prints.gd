@@ -17,7 +17,14 @@ const SWEEP := Vector2(-128.0, 128.0)
 const TOP_KMH := 220.0
 const TOP_RPM := 8000.0
 const RED_RPM := 6400.0
+## An engine that turns faster than this gets a longer scale, with the red where it cuts.
+const SINGS_RPM := 7500.0
+const LONG_RPM := 10000.0
 const STATION := "GAROA FM"
+
+## The end of the scale and the start of the red, rpm.
+var top_rpm := TOP_RPM
+var red_rpm := RED_RPM
 
 
 ## Turn of a needle for a share of the scale, radians, positive to the left.
@@ -35,7 +42,10 @@ static func radio_region() -> Vector4:
 	return Vector4(0, FACE.y / tall, RADIO.x / FACE.x, RADIO.y / tall)
 
 
-func _init() -> void:
+func _init(redline_rpm := 0.0) -> void:
+	if redline_rpm > SINGS_RPM:
+		top_rpm = LONG_RPM
+		red_rpm = snappedf(redline_rpm, 250.0)
 	_set_up(Vector2i(Vector2(FACE.x, FACE.y + RADIO.y) * DENSITY), Image.FORMAT_RGB8)
 	msaa_2d = Viewport.MSAA_4X
 
@@ -43,7 +53,7 @@ func _init() -> void:
 func _paint(_from: int, _to: int) -> void:
 	_canvas.draw_rect(Rect2(Vector2.ZERO, _whole), Color("0a0b0d"))
 	_dial(SPEED_AT, TOP_KMH, 20.0, 10.0, 1.0, INF)
-	_dial(RPM_AT, TOP_RPM, 1000.0, 250.0, 0.001, RED_RPM)
+	_dial(RPM_AT, top_rpm, 1000.0, 250.0, 0.001, red_rpm)
 	_text("KM/H", _pixel(SPEED_AT + Vector2(0, -0.021)), 34, Vao.MUTED)
 	_text("RPM X1000", _pixel(RPM_AT + Vector2(0, -0.021)), 30, Vao.MUTED)
 	_radio()

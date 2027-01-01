@@ -128,6 +128,7 @@ var _rear_view: RearView
 var _rests := {}
 var _speed_needle: Node3D
 var _rpm_needle: Node3D
+var _top_rpm := DashPrints.TOP_RPM
 var _gear_text: Label3D
 var _trip_text: Label3D
 var _brake_text: Label3D
@@ -424,7 +425,8 @@ func _fit_dials() -> void:
 	var face := print_face(cluster, DashPrints.FACE, DashPrints.face_region())
 	face.set_shader_parameter("print_arched", true)
 	var display := print_face(radio, DashPrints.RADIO, DashPrints.radio_region())
-	var prints := DashPrints.new()
+	var prints := DashPrints.new(float(_car.call("redline_rpm")))
+	_top_rpm = prints.top_rpm
 	prints.drawn.connect(
 		func(picture: Texture2D) -> void:
 			face.set_shader_parameter("print_map", picture)
@@ -551,7 +553,7 @@ func _move_controls(delta: float) -> void:
 func _move_dials(delta: float) -> void:
 	var k := 1.0 - exp(-NEEDLE_RATE * delta)
 	var speed := absf(float(_car.call("speed_kmh"))) / DashPrints.TOP_KMH
-	var rpm := maxf(float(_car.call("rpm")), 0.0) / DashPrints.TOP_RPM
+	var rpm := maxf(float(_car.call("rpm")), 0.0) / _top_rpm
 	for pair: Array in [[_speed_needle, speed], [_rpm_needle, rpm]]:
 		var needle: Node3D = pair[0]
 		needle.rotation.z = lerpf(needle.rotation.z, DashPrints.needle_turn(pair[1]), k)

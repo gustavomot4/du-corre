@@ -4,6 +4,11 @@
 
 ## Estado atual (2027-01-01)
 
+- **Claude · Os vinte carros, em andamento desde 01/01 (D-164).** Um especialista por carro, quatro por vez, com a ficha em [carros-novos.md](carros-novos.md). **Recompile a ponte e gere as malhas.** O mapa não muda.
+  - **Prontos e publicados:** Marra Cívico Sim 2.0 (Civic Si).
+  - **Em obras:** Galope, Lança, Moleza e Comboio. Os arquivos deles em `art/cars/coachwork/` e `game/data/cars/` ainda sem commit são dos especialistas.
+  - **Conta-giros:** quem corta acima de 7.500 rpm ganha uma escala até 10 mil (`dash_prints.gd`).
+  - **Para integrar um carro:** `cars.cjs`, `showroom.toml`, a tabela `REMEMBERED` de `garage.rs`, o README de `coachwork/` e a lista de `carros.md`.
 - **Claude · Jogo que travava na abertura, 01/01.** O jogo enchia a memória (19,7 GB no computador do dono) e congelava no filme. A causa era o driver da placa montando `facade.gdshader` e `trim.gdshader`: cada prédio conhecido trouxe mais uma tabela de cores escrita no shader, e o driver copia a tabela a cada leitura. Uma única versão passava de 9 GB e não terminava (D-163).
   - **Conserto:** as 88 tabelas de `game/godot/world/` viraram funções que escolhem o valor. Os valores são os mesmos, conferidos um a um.
   - **Medido na RX 6600, com a cidade inteira:** primeira abertura em menos de um minuto, as seguintes em 14 s. Memória parada perto de 5 GB.

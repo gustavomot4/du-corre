@@ -15,6 +15,7 @@ Carros novos do jogo, um arquivo por carro, desenhados com a mesma biblioteca. A
 | `bolota` | Folga Gole Bolota 1.6 | Gol de segunda geração, duas portas, 1997 |
 | `pareo` | Xodó Páreo Fogo 1.3 | Palio de quatro portas, 2002 |
 | `firula` | Firula 26 16V | 206 de duas portas, 2004 |
+| `civico` | Marra Cívico Sim 2.0 | Civic Si sedã de quatro portas, oitava geração, 2007 |
 | `giro` | Rolê Giro 1.8, a viatura comum. Não está à venda e só existe por fora | Spin LT 1.8, 2013 |
 
 ## Gerar
@@ -40,6 +41,7 @@ Cada carro grava quatro malhas em `generated/lab/`: `<carro>-road.glb` por fora,
 | `interior.cjs` | O que todo interior tem: forros, bancos, portas, painel, volante e os dados dos vidros |
 | `folga.cjs` | O que o Gole e a Saideira dividem: perfil do lado, cabine, para-brisa e emblema |
 | `xodo.cjs` | O emblema da Xodó: um coração dentro de um aro |
+| `marra.cjs` | O emblema da Marra: a crista do galo de briga dentro de um aro |
 | `<carro>.cjs` | O carro por fora |
 | `<carro>-cabin.cjs` | O interior dele |
 | `<carro>-kit.cjs` | As medidas para as [peças da oficina](../hatch-v3/kit.cjs) |
@@ -212,6 +214,27 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 - Vistas: [1998 Peugeot 206 Hatchback](https://getoutlines.com/blueprints/9129/1998-peugeot-206-hatchback-blueprints) e o desenho de medidas de número 1611, em getoutlines.com, com licença CC BY 4.0, usados só para medir. O teto sai uns 5 % baixo no desenho, e a altura foi corrigida pela ficha.
 - Fotos por fora e do painel: galeria do 206 de três portas em km77.com.
 - O emblema da Firula, um floreio, é invenção nossa. Não lembra o da marca de verdade.
+
+### Marra Cívico Sim 2.0
+
+| | Medida | De onde |
+|---|---|---|
+| Comprimento, largura e altura | 4,489 × 1,752 × 1,450 m | ficha. A malha tem 4,50 m, e o teto fica em 1,44 m |
+| Entre-eixos | 2,700 m | ficha |
+| Bitolas | 1,496 m na frente e 1,508 m atrás, na malha | a ficha traz 1,492 e 1,521 m |
+| Motor e peso | 2.0 de dezesseis válvulas, 192 cv a 7.800 rpm, 19,2 kgfm a 6.100 rpm e 1.322 kg | ficha |
+| Marchas | seis, com relações estimadas | a ficha traz só o número de marchas. As relações são de memória e deram certo na conta da máxima e do 0 a 100 |
+| Curva de torque | dois pontos da ficha, e o resto estimado | ficha e o texto do Chaves na Mão, que põe a segunda fase acima de 5.800 rpm |
+| Pneu 215/45 R17 | raio de 0,312 m | conta |
+| Curvas da chapa, faróis, vidros e interior | | medidos no desenho em vistas e nas fotos |
+
+- Ficha: [Ficha Completa, Civic Si 2.0 de 2007 e de 2008](https://www.fichacompleta.com.br/en/carros/comparativo/civic-si-2-0-2007-vs-civic-si-2-0-2008).
+- Vistas: [2008 Honda Civic VIII LXS Flex Sedan](https://getoutlines.com/blueprints/7520/2008-honda-civic-viii-lxs-flex-sedan-blueprints) e [2006 Honda Civic Sedan](https://getoutlines.com/blueprints/4976/2006-honda-civic-sedan-blueprints), em getoutlines.com, usadas só para medir.
+- Fotos por fora: [frente](https://commons.wikimedia.org/wiki/File:2007_Honda_Civic_Si_Sedan_in_Rallye_Red_Front.png) e [traseira](https://commons.wikimedia.org/wiki/File:2007_Honda_Civic_Si_Sedan_in_Rallye_Red_Rear.png) no Wikimedia Commons, [NaPista](https://napista.com.br/blog/honda-civic-si) e [Car Blog](https://www.car.blog.br/2010/07/teste-fotos-consumo-e-ficha-tecnica-do.html).
+- Painel e motor: as mesmas galerias e [Chaves na Mão](https://www.chavesnamao.com.br/blog/avaliacao/honda-civic-si-2008/).
+- O emblema da Marra, uma crista de galo de briga, é invenção nossa. Não lembra o da marca de verdade. A versão se escreve SIM na grade, na tampa e na porta de trás.
+
+Peso por fora: 190 mil triângulos (189.518).
 
 ### Rolê Giro
 
