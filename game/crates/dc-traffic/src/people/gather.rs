@@ -91,7 +91,7 @@ impl People {
         let mut closed = false;
         for g in 0..self.groups.len() {
             let away = distance(self.groups[g].at(), player.at);
-            let now = self.groups[g].gathering.when.is_now(self.night);
+            let now = self.groups[g].gathering.when.is_now(&self.now);
             match (self.groups[g].open, now) {
                 (true, _) if away > LET_GO_M => {
                     self.groups[g].close();

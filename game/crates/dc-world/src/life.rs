@@ -2,6 +2,7 @@
 //! and the cars people bring to be looked at.
 
 use crate::codec::{DecodeError, Reader, Writer};
+use crate::moment::Moment;
 use crate::signals::Phase;
 
 const MAGIC: &[u8; 4] = b"DCLF";
@@ -14,14 +15,20 @@ pub enum When {
     Always = 0,
     Day = 1,
     Night = 2,
+    /// Saturday and Sunday in the light.
+    DayOff = 3,
+    /// From Friday evening to Sunday night, when the bars are full.
+    Party = 4,
 }
 
 impl When {
-    pub fn is_now(self, night: bool) -> bool {
+    pub fn is_now(self, now: &Moment) -> bool {
         match self {
             Self::Always => true,
-            Self::Day => !night,
-            Self::Night => night,
+            Self::Day => !now.night,
+            Self::Night => now.night,
+            Self::DayOff => now.is_day_off(),
+            Self::Party => now.is_party(),
         }
     }
 
@@ -30,6 +37,8 @@ impl When {
             0 => Ok(Self::Always),
             1 => Ok(Self::Day),
             2 => Ok(Self::Night),
+            3 => Ok(Self::DayOff),
+            4 => Ok(Self::Party),
             _ => Err(DecodeError::Invalid("time of the day")),
         }
     }
@@ -267,6 +276,7 @@ fn pick<T: Copy>(all: &[T], byte: u8, what: &'static str) -> Result<T, DecodeErr
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::moment::Weekday;
     use crate::signals::Timing;
 
     #[test]
@@ -319,8 +329,11 @@ mod tests {
 
     #[test]
     fn the_night_people_go_home_by_day() {
-        assert!(When::Night.is_now(true) && !When::Night.is_now(false));
-        assert!(When::Day.is_now(false) && !When::Day.is_now(true));
-        assert!(When::Always.is_now(true) && When::Always.is_now(false));
+        let at = |hour, night| Moment::new(Weekday::Monday, hour, night);
+        let (day, night) = (at(14.0, false), at(21.0, true));
+        assert!(When::Night.is_now(&night) && !When::Night.is_now(&day));
+        assert!(When::Day.is_now(&day) && !When::Day.is_now(&night));
+        assert!(When::Always.is_now(&night) && When::Always.is_now(&day));
+        assert!(!When::Party.is_now(&night) && !When::DayOff.is_now(&day));
     }
 }

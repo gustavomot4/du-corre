@@ -3,6 +3,7 @@
 //! dog of those who walk one. Who is next to the camera gets a finer body.
 
 use dc_traffic::{Act, Body, CarView, Dog, People, PersonView, RiderView, Riders, Role};
+use dc_world::Moment;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::{Mesh, MultiMesh, MultiMeshInstance3D};
@@ -76,9 +77,9 @@ impl Crowd {
         self.riders.update(delta, clock, player, loose);
     }
 
-    pub fn set_hour(&mut self, hour: f32, night: bool) {
-        self.people.set_hour(hour, night);
-        self.riders.set_hour(hour, night);
+    pub fn set_moment(&mut self, now: Moment) {
+        self.people.set_moment(now);
+        self.riders.set_hour(now.hour, now.night);
     }
 
     pub fn clear(&mut self) {

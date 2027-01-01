@@ -15,7 +15,7 @@ use dc_traffic::{
     Settings, Spots, Traffic, Verdict, Wreck, parked_share,
 };
 use dc_world::signals::small_hours;
-use dc_world::{City, Kerbs, Source, Spot};
+use dc_world::{City, Kerbs, Moment, Source, Spot, Weekday};
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::node::PhysicsInterpolationMode;
 use godot::classes::rigid_body_3d::FreezeMode;
@@ -198,6 +198,9 @@ pub struct DcTraffic {
     #[export]
     #[init(val = 18.0)]
     hour: f32,
+    /// Day of the week, 0 for Monday to 6 for Sunday: who is out.
+    #[export]
+    day: u8,
     player: Option<Gd<RigidBody3D>>,
     /// Other cars with a driver of their own: the police in a hurry.
     sirens: Vec<Gd<RigidBody3D>>,
@@ -259,7 +262,8 @@ impl INode3D for DcTraffic {
             let mut loose = sliding(&self.solids);
             loose.extend(&sirens);
             loose.extend(&rivals);
-            crowd.set_hour(self.hour, self.lights_on);
+            let day = Weekday::after(u32::from(self.day));
+            crowd.set_moment(Moment::new(day, self.hour, self.lights_on));
             crowd.update(delta as f32, clock, &around, &loose, cars);
             let afoot = crowd.people.people().filter(|p| p.crossing);
             streets.traffic.watch_out_for(afoot.map(|p| p.at));

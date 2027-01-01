@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use dc_world::signals::small_hours;
-use dc_world::{Company, Crossing, LifeMap, WalkMap};
+use dc_world::{Company, Crossing, LifeMap, Moment, WalkMap};
 
 use crate::chance::Chance;
 use crate::geometry::{Line, Point, direction, distance, dot, lerp, right};
@@ -250,6 +250,7 @@ pub struct People {
     /// The small hours, when some traffic lights sleep.
     late: bool,
     night: bool,
+    now: Moment,
     groups: Vec<Group>,
     people: Vec<Person>,
     next_id: u32,
@@ -393,6 +394,7 @@ impl People {
             filled: false,
             late: false,
             night: false,
+            now: Moment::default(),
             groups: Vec::new(),
             people: Vec::new(),
             next_id: 0,
@@ -475,10 +477,16 @@ impl People {
         self.around_at = None;
     }
 
+    /// The day and the hour, for who is out.
+    pub fn set_moment(&mut self, now: Moment) {
+        self.late = small_hours(now.hour);
+        self.night = now.night;
+        self.now = now;
+    }
+
     /// Hour of the day, 0..24, and whether the lamps are on.
     pub fn set_hour(&mut self, hour: f32, night: bool) {
-        self.late = small_hours(hour);
-        self.night = night;
+        self.set_moment(Moment::new(self.now.day, hour, night));
     }
 
     /// Something crashed at `at`: those close to it freeze, others look, and
