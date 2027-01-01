@@ -190,6 +190,333 @@ fn called_one_stops_and_waits_and_then_goes_on() {
     panic!("it stayed there");
 }
 
+/// Calls everybody who barely has a way to race along and tells, of those who stopped, how
+/// many still had one there, and how many did not. The last ones never found a place.
+fn who_keeps_the_word(kind: &Kind, seed: u64, length_m: f32) -> [usize; 3] {
+    let mut traffic = open(kind, seed);
+    traffic.set_hour(22.0, true);
+    let body = bystander(STRETCH_M * STRETCHES as f32 * 0.5);
+    let mut kept = [0; 3];
+    let mut called: Option<(u32, usize, usize)> = None;
+    for tick in 0..60 * 60 * 12 {
+        traffic.update(TICK_S, &body);
+        let Some((id, since, still)) = called else {
+            let racers = traffic.cars().filter(|c| c.racer.is_some());
+            let fast: Vec<u32> = racers.filter(|c| c.speed > 9.0).map(|c| c.id).collect();
+            // The street is only just long enough.
+            let just = |id: &u32| {
+                let has = |length_m: f32| traffic.course(*id, length_m).is_some();
+                has(length_m) && !has(length_m + 50.0)
+            };
+            let one = fast.into_iter().find(just);
+            if let Some(id) = one {
+                assert!(traffic.call(id, true));
+                called = Some((id, tick, 0));
+            }
+            continue;
+        };
+        let car = traffic.cars().find(|c| c.id == id);
+        let waits = car.is_some_and(|c| c.racer.is_some_and(|r| r.waits));
+        let still = if waits { still + 1 } else { 0 };
+        called = Some((id, since, still));
+        // As long as the game gives it: see SETTLES_S, in street_race.gd.
+        if still > 30 || car.is_none() || tick - since > 60 * 75 {
+            let holds = traffic.course(id, length_m).is_some();
+            kept[if still <= 30 { 2 } else { usize::from(!holds) }] += 1;
+            traffic.take_out(id);
+            called = None;
+        }
+    }
+    kept
+}
+
+#[test]
+fn whoever_takes_a_race_has_room_for_it_where_they_stop() {
+    for kind in [AVENUE, TWO_LANES, TWO_WAY] {
+        for length_m in [250.0, 450.0] {
+            let mut all = [0; 3];
+            for seed in 1..5 {
+                let found = who_keeps_the_word(&kind, seed, length_m);
+                all = std::array::from_fn(|k| all[k] + found[k]);
+            }
+            println!("{} {length_m} m: {all:?}", kind.name);
+            assert!(all[0] > 8, "{}: too few called, {all:?}", kind.name);
+            assert_eq!(all[1], 0, "{} {length_m} m: {all:?}", kind.name);
+            assert!(all[2] * 30 <= all[0], "{} {length_m} m: {all:?}", kind.name);
+        }
+    }
+}
+
+#[test]
+fn called_in_a_queue_they_stay_until_the_road_opens() {
+    let (mut shut, mut opened) = (0, 0);
+    for seed in 1..4 {
+        let mut traffic = open(&AVENUE, seed);
+        let body = bystander(STRETCH_M * STRETCHES as f32 * 0.5);
+        let mut called: Option<(u32, usize)> = None;
+        for tick in 0..60 * 60 * 10 {
+            traffic.update(TICK_S, &body);
+            let Some((id, since)) = called else {
+                let waits =
+                    |c: &CarView| c.racer.is_some() && c.speed < 0.05 && is_within(&traffic, c);
+                let queues: Vec<u32> = traffic.cars().filter(waits).map(|c| c.id).collect();
+                let one = queues
+                    .into_iter()
+                    .find(|id| !traffic.is_open_ahead(*id, 3.0));
+                if let Some(id) = one {
+                    assert!(traffic.call(id, true));
+                    called = Some((id, tick));
+                    shut += 1;
+                }
+                continue;
+            };
+            let cars: Vec<CarView> = traffic.cars().collect();
+            let Some(car) = cars.iter().find(|c| c.id == id) else {
+                panic!("it went away");
+            };
+            assert!(car.speed < 0.3, "it did not stay: {} m/s", car.speed);
+            if !traffic.is_open_ahead(id, 3.0) {
+                assert!(tick - since < 60 * 75, "the road never opened");
+                continue;
+            }
+            // By the end of the count there is nobody a car length ahead of it.
+            for _ in 0..60 * 3 {
+                traffic.update(TICK_S, &body);
+            }
+            let cars: Vec<CarView> = traffic.cars().collect();
+            let Some(car) = cars.iter().find(|c| c.id == id) else {
+                panic!("it went away");
+            };
+            // The avenue is straight, even if the racer stopped a little askew.
+            let (way, [x, y, z]) = (car.pose.heading()[0].signum(), car.pose.front);
+            let ahead = |m: f32| CarView {
+                pose: dc_traffic::Pose {
+                    front: [x + way * m, y, z],
+                    rear: [x + way * (m - 2.6), y, z],
+                },
+                ..*car
+            };
+            for other in cars.iter().filter(|o| o.id != id) {
+                assert!(!overlap(&ahead(4.0), other), "{other:?} is in the way");
+            }
+            opened += 1;
+            traffic.take_out(id);
+            called = None;
+        }
+    }
+    println!("{shut} called in a queue, {opened} got an open road");
+    assert!(opened > 8 && shut - opened <= 3, "{shut} {opened}");
+}
+
+/// Whether a car on the avenue leaves room for who goes by in the lane beside.
+fn is_within(traffic: &Traffic, car: &CarView) -> bool {
+    let lanes = traffic.net().lanes.iter();
+    let avenue = lanes.filter(|l| !l.turn && l.class == AVENUE.class);
+    let away = avenue.filter_map(|l| Some((l.line.nearest(car.pose.front, 0.0)?.distance, l)));
+    let own = away.min_by(|a, b| a.0.total_cmp(&b.0));
+    own.is_some_and(|(m, lane)| m + KINDS[car.kind].half_width_m < lane.width_m * 0.5 + 0.2)
+}
+
+#[test]
+fn called_between_two_queues_they_stop_in_one_of_them() {
+    let (mut between, mut within) = (0, 0);
+    for seed in 1..6 {
+        let mut traffic = open(&AVENUE, seed);
+        let body = bystander(STRETCH_M * STRETCHES as f32 * 0.5);
+        let mut called: Option<(u32, usize, usize)> = None;
+        for tick in 0..60 * 60 * 8 {
+            traffic.update(TICK_S, &body);
+            let Some((id, since, still)) = called else {
+                let outside = |c: &CarView| {
+                    c.racer.is_some()
+                        && !is_within(&traffic, c)
+                        && traffic.course(c.id, 250.0).is_some()
+                };
+                let one = traffic.cars().find(outside).map(|c| c.id);
+                if let Some(id) = one {
+                    assert!(traffic.call(id, true));
+                    called = Some((id, tick, 0));
+                    between += 1;
+                }
+                continue;
+            };
+            let Some(car) = traffic.cars().find(|c| c.id == id) else {
+                called = None;
+                continue;
+            };
+            let still = if car.speed < 0.05 { still + 1 } else { 0 };
+            called = Some((id, since, still));
+            // A red light on the way is no place to wait in.
+            if still > 60 * 50 || still > 60 && is_within(&traffic, &car) {
+                within += usize::from(is_within(&traffic, &car));
+                traffic.take_out(id);
+                called = None;
+            }
+        }
+    }
+    println!("{between} called between two queues, {within} stopped in one");
+    assert!(within > 8 && between - within <= 5, "{between} {within}");
+}
+
+#[test]
+fn nobody_takes_the_place_beside_one_who_waits() {
+    let (mut all, mut stuck) = (0, 0);
+    for seed in 1..6 {
+        let mut traffic = open(&AVENUE, seed);
+        // The others who race squeeze in where nobody else would.
+        traffic.set_racers([0, 8, 14, 0, 8, 14].map(racer).to_vec(), 6);
+        traffic.set_hour(18.0, false);
+        let body = bystander(STRETCH_M * STRETCHES as f32 * 0.5);
+        let mut called = None;
+        for _ in 0..60 * 60 * 5 {
+            traffic.update(TICK_S, &body);
+            let Some(id) = called else {
+                called = traffic.cars().find(|c| c.racer.is_some()).map(|c| c.id);
+                called.map(|id| traffic.call(id, true));
+                continue;
+            };
+            let Some(car) = traffic.cars().find(|c| c.id == id) else {
+                called = None;
+                continue;
+            };
+            let waits = car.racer.is_some_and(|r| r.waits);
+            let Some(course) = traffic.course(id, 250.0).filter(|_| waits) else {
+                continue;
+            };
+            let side = if course.room_m[0][1] >= 2.4 {
+                2.9
+            } else {
+                -2.9
+            };
+            let (way, from) = (car.pose.heading(), car.pose.middle());
+            let place = [from[0] - way[1] * side, from[1], from[2] + way[0] * side];
+            traffic.save_place(Some(place));
+            // How far past the place, and how far off it to a side.
+            let off = |c: &CarView| {
+                let at = c.pose.middle();
+                let gap = [at[0] - place[0], at[2] - place[2]];
+                let along = gap[0] * way[0] + gap[1] * way[1];
+                [along, (gap[1] * way[0] - gap[0] * way[1]).abs()]
+            };
+            let is_there = |c: &CarView| off(c)[0].abs() < 5.0 && off(c)[1] < 1.9 && c.id != id;
+            // Whoever is there already, or too close to stop, goes on when it can.
+            let mut first: HashSet<u32> = HashSet::new();
+            let near = |c: &CarView| (-30.0..6.0).contains(&off(c)[0]) && off(c)[1] < 5.0;
+            first.extend(traffic.cars().filter(near).map(|c| c.id));
+            for _ in 0..60 * 45 {
+                traffic.update(TICK_S, &body);
+                if !traffic.cars().any(|c| c.id == id) {
+                    break;
+                }
+                for other in traffic.cars().filter(is_there) {
+                    let new = !first.contains(&other.id) && other.speed < 0.3;
+                    assert!(!new, "seed {seed}: {}", traffic.explain(other.id));
+                }
+            }
+            // Out here whoever is called may be too far from the player to be kept.
+            if traffic.cars().any(|c| c.id == id) {
+                all += 1;
+                stuck += usize::from(traffic.cars().any(|c| is_there(&c)));
+            }
+            traffic.save_place(None);
+            traffic.take_out(id);
+            called = None;
+        }
+    }
+    println!("{all} waited, {stuck} with somebody beside them for 45 s");
+    assert!(all > 8 && stuck * 8 <= all, "{all} {stuck}");
+}
+
+#[test]
+fn nobody_races_from_behind_a_wreck() {
+    let mut traffic = open(&AVENUE, 2);
+    let body = bystander(STRETCH_M * STRETCHES as f32 * 0.5);
+    let mut seen = 0;
+    for _ in 0..60 * 60 * 6 {
+        traffic.update(TICK_S, &body);
+        let racers: Vec<CarView> = traffic.cars().filter(|c| c.racer.is_some()).collect();
+        for racer in racers {
+            if traffic.course(racer.id, 250.0).is_none() || !is_within(&traffic, &racer) {
+                continue;
+            }
+            // The avenue is straight, even if the racer is changing lanes.
+            let (way, from) = ([racer.pose.heading()[0].signum(), 0.0], racer.pose.front);
+            let ahead = |c: &CarView| {
+                let middle = c.pose.middle();
+                let gap = [middle[0] - from[0], middle[2] - from[2]];
+                let along = gap[0] * way[0] + gap[1] * way[1];
+                let across = gap[1] * way[0] - gap[0] * way[1];
+                (8.0..50.0).contains(&along) && (across + racer.aside_m).abs() < 0.5
+            };
+            let Some(other) = traffic.cars().find(ahead) else {
+                continue;
+            };
+            traffic.loosen(other.id);
+            assert!(traffic.course(racer.id, 250.0).is_none(), "{racer:?}");
+            traffic.take_out(other.id);
+            assert!(traffic.course(racer.id, 250.0).is_some(), "{racer:?}");
+            seen += 1;
+        }
+    }
+    println!("{seen} wrecks ahead of a racer");
+    assert!(seen > 5, "{seen}");
+}
+
+/// The player shows up right ahead of a fast racer, too close even for the hardest
+/// braking, and calls or not. Whether it got hit, if there was anybody to call.
+fn is_hit(seed: u64, calls: bool) -> Option<bool> {
+    let mut traffic = open(&AVENUE, seed);
+    let aside = bystander(STRETCH_M * STRETCHES as f32 * 0.5);
+    for _ in 0..60 * 60 * 2 {
+        traffic.update(TICK_S, &aside);
+        let fast = |c: &CarView| c.racer.is_some() && c.speed > 19.0;
+        let Some(racer) = traffic.cars().find(fast) else {
+            continue;
+        };
+        if !traffic.is_open_ahead(racer.id, 0.0) {
+            continue;
+        }
+        let (way, from) = (racer.pose.heading(), racer.pose.front);
+        let away = 3.0 + racer.speed * 1.15;
+        let (x, z) = (from[0] + way[0] * away, from[2] + way[1] * away);
+        let body = Body {
+            at: [x, 0.0, z],
+            heading: way,
+            speed: 0.0,
+        };
+        if calls {
+            assert!(traffic.call(racer.id, true));
+        }
+        for _ in 0..60 * 6 {
+            traffic.update(TICK_S, &body);
+            let Some(car) = traffic.cars().find(|c| c.id == racer.id) else {
+                break;
+            };
+            let (way, k) = (car.pose.heading(), &KINDS[car.kind]);
+            let gap = [x - car.pose.front[0], z - car.pose.front[2]];
+            let along = gap[0] * way[0] + gap[1] * way[1];
+            let across = (gap[1] * way[0] - gap[0] * way[1]).abs();
+            if (-k.tail_m - 1.9..k.nose_m + 1.9).contains(&along) && across < k.half_width_m + 0.8 {
+                return Some(true);
+            }
+        }
+        return Some(false);
+    }
+    None
+}
+
+#[test]
+fn called_too_late_to_stop_they_go_around_as_ever() {
+    let hits = |calls: bool| {
+        let all: Vec<bool> = (1..25).filter_map(|seed| is_hit(seed, calls)).collect();
+        (all.iter().filter(|hit| **hit).count(), all.len())
+    };
+    let (called, left_alone) = (hits(true), hits(false));
+    println!("hit, of all: {called:?} called, {left_alone:?} left alone");
+    assert!(called.1 > 12, "{called:?}");
+    assert!(called.0 <= left_alone.0, "{called:?} {left_alone:?}");
+}
+
 #[test]
 fn there_is_a_way_to_race_along() {
     let mut traffic = open(&AVENUE, 2);

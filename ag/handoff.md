@@ -9,6 +9,17 @@
   - **Medido na RX 6600, com a cidade inteira:** primeira abertura em menos de um minuto, as seguintes em 14 s. Memória parada perto de 5 GB.
   - **Para quem faz prédio novo:** nada de `const vec3 X[n]` em shader da cidade. O `res://tests/loading.gd` reprova. A regra está em [graficos.md](../docs/graficos.md#o-que-trava-o-quadro).
   - **Limite:** medido só nesta placa. Os testes do CI rodam sem placa de vídeo e não pegariam um shader pesado por outro motivo. Antes de publicar prédio novo, abra o jogo com janela.
+- **Claude · Rachadores que não paravam e cruzamento travado, 01/01.** O `racers.gd` falhava de vez em quando no CI, e os erros eram do jogo (D-162). **Recompile a ponte.** As malhas e o mapa não mudam.
+  - **"Did not stop when called":** quem era chamado freava uns 80 m, e só então o jogo via que dali a rua ficava curta. Também desistia se o jogador ficasse longe durante a freada. Agora `course` conta a partir de onde a pessoa vai parar, e a espera só começa com o carro parado.
+  - **"Only got X m away":** o racha largava com o rival preso numa fila. Agora a marca só aparece quando `is_open_ahead` diz que a pista abriu. Até lá a tela diz "ESPERA A FILA ANDAR".
+  - **Achado no caminho, e vale para todo o trânsito:** um carro do meio da fila reservava o cruzamento, e duas filas ficavam travadas uma esperando a outra, às vezes para sempre. Agora só reserva quem não tem ninguém esperando na frente (`waits_ahead`, em `sim.rs`), e quem para no vermelho devolve a reserva.
+  - **Lugar ao lado:** enchia de novo a cada sinal verde. Agora `save_place` guarda a vaga, e quem vem atrás para antes dela ou não troca de faixa para lá.
+  - **Outro rachador na vaga:** quem costura entre as filas não via a vaga guardada e parava nela. Agora ela conta como um carro parado para ele (`keeps_out_of`, em `sim/crew.rs`).
+  - **Entre duas filas:** o chamado parava em cima da linha e fechava as duas. Agora segue até caber numa faixa, e só aí conta como parado (`waits`, em `RacerView`). Carro lado a lado com ele não fica mais esperando (`is_abreast`).
+  - **Cruzamento sem fim:** numa rua cheia, quem esperava na transversal podia ficar cinco minutos. Depois de 12 a 45 s, ganha a vez (`FED_UP_S`).
+  - **O teste também atrapalhava:** largava o carro do jogador no meio dos outros. Agora ele espera no ar até haver uma brecha. Também ficava minutos insistindo em quem estava preso atrás de uma batida da corrida anterior. Agora vai para outra rua.
+  - **Quando falhar de novo:** o teste diz quem estava em volta e o que cada um fazia (`DcTraffic.tell`).
+  - **Testes novos:** [junction.rs](../game/crates/dc-traffic/tests/junction.rs), três em [racers.rs](../game/crates/dc-traffic/tests/racers.rs) e um em `sim.rs`. O `racers.gd` passou 36 vezes seguidas no mapa inventado, com sete ao mesmo tempo. Antes deste conserto, falhava de 3 a 6 vezes a cada 24.
 - **Claude · O atalho refaz só as áreas do mapa que mudaram, 31/12.** Cada área tem uma marca feita de tudo o que entra nela, e o que não mudou é copiado da versão instalada (D-161). A tabela do que refaz o quê está no [README do iniciador](../tools/launcher/README.md#atualização-e-recuperação).
   - **Onde está:** `osm-import inputs` diz o que cada área lê (`Atlas::files`, em `area.rs`), `build --missing` faz só as que faltam, e `world`, em `build.py`, junta os dois.
   - **Para quem faz área nova:** se ela passar a ler um tipo novo de arquivo, ponha-o em `Atlas::files`. O teste `an_area_knows_every_file_it_is_made_from` acusa. Sem isso, o arquivo conta para todas as áreas.

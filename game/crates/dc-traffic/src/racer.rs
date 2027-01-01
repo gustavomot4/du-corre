@@ -56,6 +56,8 @@ pub struct RacerView {
     pub pops: u32,
     /// Somebody called it to race: it stops and waits.
     pub called: bool,
+    /// Called, and stands where it will stay.
+    pub waits: bool,
 }
 
 /// Rises to the limiter and falls back in neutral in about so long, s.

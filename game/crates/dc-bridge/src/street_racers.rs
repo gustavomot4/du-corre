@@ -118,7 +118,7 @@ impl DcTraffic {
         }
     }
 
-    /// Those driving around: `{id, who, at, speed, called, loose}`, `who` being the
+    /// Those driving around: `{id, who, at, speed, called, waits, loose}`, `who` being the
     /// place in the list and `at` where the car stands, front towards -Z.
     #[func]
     fn racers(&self) -> Array<VarDictionary> {
@@ -131,6 +131,7 @@ impl DcTraffic {
                     "at" => at,
                     "speed" => car.speed,
                     "called" => racer.called,
+                    "waits" => racer.waits,
                     "loose" => car.doing == Doing::Loose,
                 }
             })
@@ -158,10 +159,61 @@ impl DcTraffic {
             .is_some_and(|t| t.call(u32::try_from(id).unwrap_or(0), on))
     }
 
-    /// A way to race along from where a racer is, `{points, room, length}`, or empty
-    /// where the street ends too soon: the line on the ground, how far from it the
-    /// middle of a car may go to the left (x) and to the right (y) at each point, and
-    /// where along it the finish is, m.
+    /// Keeps this place in the street free for whoever is about to stop there.
+    #[func]
+    fn save_place(&mut self, at: Vector3) {
+        if let Some(traffic) = self.simulation() {
+            traffic.save_place(Some([at.x, at.y, at.z]));
+        }
+    }
+
+    #[func]
+    fn free_place(&mut self) {
+        if let Some(traffic) = self.simulation() {
+            traffic.save_place(None);
+        }
+    }
+
+    /// What a car is doing and who is around it, in words, for a test that fails.
+    #[func]
+    fn tell(&self, id: i64) -> GString {
+        let id = u32::try_from(id).unwrap_or(0);
+        let Some(traffic) = self.streets_open() else {
+            return GString::new();
+        };
+        let Some(car) = traffic.cars().find(|c| c.id == id) else {
+            return GString::from("gone");
+        };
+        let way = car.pose.heading();
+        let mut all = Vec::new();
+        for other in traffic.cars() {
+            let gap = [0, 2].map(|k| other.pose.front[k] - car.pose.front[k]);
+            let along = gap[0] * way[0] + gap[1] * way[1];
+            let across = gap[1] * way[0] - gap[0] * way[1];
+            if (-15.0..60.0).contains(&along) && across.abs() < 8.0 {
+                let (still, doing) = (other.still_s, other.doing);
+                let does = traffic.explain(other.id);
+                let line = format!("{along:.1} {across:.1} {doing:?}, still {still:.0} s: {does}");
+                all.push((along, line));
+            }
+        }
+        all.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let lines: Vec<String> = all.into_iter().map(|(_, line)| line).collect();
+        GString::from(lines.join("\n").as_str())
+    }
+
+    /// Whether a racer who stands has the road ahead to race from there in `in_s`.
+    #[func]
+    fn is_open_ahead(&self, id: i64, in_s: f64) -> bool {
+        let id = u32::try_from(id).unwrap_or(0);
+        self.streets_open()
+            .is_some_and(|t| t.is_open_ahead(id, in_s as f32))
+    }
+
+    /// A way to race along from where a racer stands, or would if called now,
+    /// `{points, room, length}`, or empty where the street ends too soon: the line on
+    /// the ground, how far from it the middle of a car may go to the left (x) and to the
+    /// right (y) at each point, and where along it the finish is, m.
     #[func]
     fn race_way(&self, id: i64, length_m: f64) -> VarDictionary {
         let id = u32::try_from(id).unwrap_or(0);

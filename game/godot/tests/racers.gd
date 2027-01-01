@@ -9,14 +9,23 @@ const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
 const Texts := preload("res://career/career_texts.gd")
+const StreetRace := preload("res://career/street_race.gd")
 const CITY := "res://world/paulista.tscn"
 const SETTINGS := "user://racers_test_settings.cfg"
 const CAREER := "user://racers_test_career.toml"
 const LEVELS := 5
 ## The invented town of the CI has short streets.
 const LENGTHS: Array[float] = [600.0, 300.0, 150.0]
+## Out of everybody's way until it is time to stand beside a racer, m above the street.
+const ABOVE_M := 8.0
+## Whoever comes up to the mark waits for a gap between the cars, so long at most, s.
+const GAP_S := 40.0
 ## A street with both ends far away, in the town and on the Paulista.
 const SOMEWHERE := Vector3(100.0, 0.0, 300.0)
+## Others like it: a race may end in a crash that closes the street for good.
+const ELSEWHERE: Array[Vector3] = [Vector3(-500.0, 0.0, 60.0), Vector3(100.0, 0.0, -500.0)]
+## A racer with nowhere to race from gets so long to come to a better place, s.
+const STUCK_S := 30.0
 const COMES_S := 240.0
 const RACE_S := 120.0
 
@@ -54,7 +63,7 @@ func _run() -> void:
 	_city.call("set_sky", 21.5, "dry")
 	_street.set("lengths", LENGTHS)
 	await _until(func() -> bool: return not bool(_city.call("is_covered")), 20.0)
-	_stand_at(_world.call("nearest_road", SOMEWHERE))
+	_hover_over(_world.call("nearest_road", SOMEWHERE))
 	# The police has a test of its own.
 	_city.get_node("Patrol").set("off_duty", true)
 	_check_cast()
@@ -81,7 +90,6 @@ func _check_race(in_career: bool) -> void:
 		_city.call("set_sky", 21.5, "dry")
 	var racer := await _find_one()
 	if racer.is_empty():
-		_expect(false, "nobody came to race")
 		return
 	var who: int = racer["who"]
 	var one: Dictionary = (_racers.call("cast") as Array)[who]
@@ -95,8 +103,11 @@ func _check_race(in_career: bool) -> void:
 	_expect(harm["bodywork"] == 0.0, "%s came in a bent car" % one["name"])
 	_expect(float(car.call("rpm")) > 500.0, "the engine of %s is off" % one["name"])
 	_street.call("_call_out")
-	if not await _until(func() -> bool: return _marker().visible, 20.0):
-		_expect(false, "%s did not stop when called" % one["name"])
+	if not await _until(func() -> bool: return _marker().visible, StreetRace.SETTLES_S):
+		_fail_by(racer["id"], "%s did not stop when called" % one["name"])
+		return
+	if not await _until(_is_free_beside, GAP_S):
+		_fail_by(racer["id"], "no gap to stand beside %s" % one["name"])
 		return
 	var before := int((life.call("status") as Dictionary)["balance_cents"]) if in_career else 0
 	_stand_at(_marker().global_transform.translated_local(Vector3(0.0, 0.0, 0.5)))
@@ -112,6 +123,7 @@ func _check_race(in_career: bool) -> void:
 	var over := await _until(func() -> bool: return not bool(_street.call("is_racing")), RACE_S)
 	_expect(over, "the race against %s never ended" % one["name"])
 	_car.call("stop_autopilot")
+	_hover_over(_car.global_transform)
 	_expect(_card_is_up(), "nothing said how it ended")
 	if in_career:
 		var after := int((life.call("status") as Dictionary)["balance_cents"])
@@ -127,6 +139,9 @@ func _check_race(in_career: bool) -> void:
 func _find_one() -> Dictionary:
 	var left := COMES_S
 	var alone := 0.0
+	var stuck := 0.0
+	var places := ELSEWHERE.duplicate()
+	var last := -1
 	while left > 0.0:
 		await _wait(0.5)
 		left -= 0.5
@@ -136,13 +151,20 @@ func _find_one() -> Dictionary:
 			alone += 0.5
 			if alone > 8.0:
 				alone = 0.0
-				_stand_at(_world.call("nearest_road", SOMEWHERE))
+				_hover_over(_world.call("nearest_road", SOMEWHERE))
 			continue
 		var racer: Dictionary = ready_ones[0]
-		_stand_at((racer["at"] as Transform3D).translated_local(Vector3(0.0, 0.0, 14.0)))
+		last = racer["id"]
+		_hover_over((racer["at"] as Transform3D).translated_local(Vector3(0.0, 0.0, 14.0)))
 		await _wait(0.3)
 		if not (_street.get("_way") as Dictionary).is_empty():
 			return _street.get("_racer")
+		stuck += 0.8
+		if stuck > STUCK_S and not places.is_empty():
+			stuck = 0.0
+			_hover_over(_world.call("nearest_road", places.pop_front()))
+			await _wait(2.0)
+	_fail_by(last, "nobody came to race")
 	return {}
 
 
@@ -159,8 +181,26 @@ func _card_is_up() -> bool:
 	return bool((_street.get("_card") as CanvasLayer).call("is_up"))
 
 
+# Nobody at the mark, nor about to come by.
+func _is_free_beside() -> bool:
+	var mark := _marker().global_transform.affine_inverse()
+	for car: Dictionary in _traffic.call("nearest", _marker().global_position, 12):
+		var gap := mark * (car["position"] as Vector3)
+		if absf(gap.x) < 1.9 and gap.z > -7.0 and gap.z < 7.0 + 3.0 * float(car["speed"]):
+			return false
+	return true
+
+
+# In the middle of the street the car would only make a crash, or a queue.
+func _hover_over(place: Transform3D) -> void:
+	_world.call("load_around", place.origin)
+	_car.freeze = true
+	_car.global_transform = place.translated(Vector3.UP * ABOVE_M)
+
+
 func _stand_at(place: Transform3D) -> void:
 	_world.call("load_around", place.origin)
+	_car.freeze = false
 	_car.global_transform = place.translated(Vector3.UP * -0.35)
 	_car.call("reset_car")
 
@@ -183,6 +223,12 @@ func _wait(seconds: float) -> void:
 func _expect(condition: bool, what: String) -> void:
 	if not condition:
 		_failures.append(what)
+
+
+# It only fails now and then, and far from here: what the street looked like is all there is.
+func _fail_by(id: int, what: String) -> void:
+	_expect(false, what)
+	print("%s. Around:\n%s" % [what, _traffic.call("tell", id)])
 
 
 func _finish(problem := "") -> void:

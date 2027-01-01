@@ -29,9 +29,16 @@ const ROOM_M := 2.4
 const PLACE_M := Vector2(4.0, 1.35)
 const STRAIGHT := 0.94
 const STOPPED_MPS := 0.6
-## The racer waits this long, s, and up to this far, m.
+## The racer has this long to be somewhere to race from, s: the longest red light, and the
+## queue to move off.
+const SETTLES_S := 75.0
+## From there on it waits this long, s, and up to this far, m. Whoever called one who
+## stopped further than that only has to not go any further.
 const WAITS_S := 45.0
 const WAITS_M := 95.0
+const FURTHER_M := 15.0
+## From side by side to the start, s, as DcCareer counts it.
+const COUNT_S := 3.0
 ## Side by side: nobody is ahead yet, m.
 const EVEN_M := 2.0
 const UNDER_POLICE := 178.0
@@ -67,6 +74,8 @@ var _flashed := false
 var _look := 0.0
 var _refresh := 0.0
 var _waited := 0.0
+# How far it waits for the player, m, once it stands.
+var _reach := INF
 var _still := 0.0
 var _free_until := -1.0
 var _clock := 0.0
@@ -251,6 +260,7 @@ func _call_out() -> void:
 	_card.dismiss()
 	_stage = Stage.CALLED
 	_waited = 0.0
+	_reach = INF
 	_cues.cue("pager")
 	_who.answer(_cast[_racer["who"]]["talk"], Texts.PULLS_OVER)
 
@@ -265,16 +275,21 @@ func _wait(delta: float) -> void:
 		if racer["id"] == _racer["id"]:
 			found = racer
 	var gone := found.is_empty() or bool(found.get("loose", true))
-	if gone or _waited > WAITS_S or not _may_race():
+	var patience := WAITS_S if _marker.visible else SETTLES_S
+	if gone or _waited > patience or not _may_race():
 		_leave(true)
 		return
 	_racer = found
-	var at: Transform3D = found["at"]
-	if at.origin.distance_to(_car.global_position) > WAITS_M:
-		_leave(true)
-		return
-	if float(found["speed"]) > STOPPED_MPS:
+	if not bool(found["waits"]):
 		_marker.visible = false
+		_traffic.call("free_place")
+		return
+	var at: Transform3D = found["at"]
+	var away := at.origin.distance_to(_car.global_position)
+	if is_inf(_reach):
+		_reach = maxf(WAITS_M, away + FURTHER_M)
+	if away > _reach:
+		_leave(true)
 		return
 	if _look <= 0.0 or _way.is_empty():
 		_look = LOOK_S
@@ -284,10 +299,19 @@ func _wait(delta: float) -> void:
 			return
 	var side: float = _way["side"]
 	var place := at.translated_local(Vector3(BESIDE_M * side, 0.0, 0.0))
+	# Otherwise it fills up again at every green light.
+	_traffic.call("save_place", place.origin)
+	# Nobody starts a race from the back of a queue.
+	var open: bool = _traffic.call("is_open_ahead", _racer["id"], COUNT_S)
+	var talk: String = _cast[_racer["who"]]["talk"]
 	if not _marker.visible:
+		if not open:
+			_who.answer(talk, Texts.QUEUE_AHEAD)
+			return
+		_waited = 0.0
 		_marker.show_at(place, Vao.DANGER, _city.get("night"))
-		_who.answer(_cast[_racer["who"]]["talk"], Texts.BESIDE % Texts.SIDES[side > 0.0])
-	if _stands_at(place):
+		_who.answer(talk, Texts.BESIDE % Texts.SIDES[side > 0.0])
+	if open and _stands_at(place):
 		_line_up()
 
 
@@ -374,6 +398,7 @@ func _warm_up() -> void:
 func _go() -> void:
 	_cues.cue("go")
 	_stage = Stage.RACE
+	_traffic.call("free_place")
 	_band.count(Texts.GO)
 	_car.call("hold", false)
 	_car_of_rival.call("hold", false)
@@ -494,6 +519,7 @@ func _end() -> void:
 
 # Nobody races after all.
 func _leave(tell := false) -> void:
+	_traffic.call("free_place")
 	if is_racing():
 		if not (_life.call("race") as Dictionary).is_empty():
 			_life.call("finish_race", false)

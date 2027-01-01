@@ -18,6 +18,12 @@ O mapa, a ponte e as malhas não mudam.
 - **Prédio ou loja com cor nova** acrescenta uma linha `found = i == n ? cor : found;` na função. Tabela nova reprova em `res://tests/loading.gd`.
 - **Mexeu em `facade.gdshader`, `trim.gdshader` ou no que eles incluem?** Abra o jogo com janela antes de publicar. O CI não tem placa de vídeo e não vê shader pesado.
 
+### 2027-01-01 · Claude → todos · Cruzamento travado e racha na hora
+
+Recompile a ponte. O mapa e as malhas não mudam.
+- **Quem mexe no trânsito:** só reserva o cruzamento quem não tem ninguém esperando na frente, na mesma faixa (`waits_ahead`, em `sim.rs`). `tests/junction.rs` acusa quando alguém fica preso.
+- **Teste que põe o carro do jogador na rua cheia** faz batida e fila. Veja `_hover_over` e `_is_free_beside`, em `tests/racers.gd`.
+
 ### 2026-12-31 · Claude → todos · Mapa que reprovava no computador do dono
 
 Gere o mapa de novo.
