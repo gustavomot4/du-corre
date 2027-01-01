@@ -15,8 +15,9 @@
 const fs = require("node:fs")
 const path = require("node:path")
 const { sub, add, scale, dot, cross, range } = require("../hatch-v3/shapes.cjs")
+const { FITTED, chosen } = require("./cars.cjs")
 
-const CARS = ["corca", "seta", "gole", "saideira", "charrete", "topazio", "unico", "fuzue", "bolota", "pareo", "firula"], SHEETS = { corca: "hatch" }
+const SHEETS = { corca: "hatch" }
 const LIMITS = { solto: 6, vão: 6, aberto: 10, roda: 3, vidro: 0, porta: 3, chão: 35, simetria: 6 }
 // A suspensão a ar, a que mais baixa (game/data/parts/suspension/air.toml).
 const LOWEST = .05, STEER = 35, TRAVEL = .048
@@ -310,8 +311,8 @@ function measure(car, folder) {
 module.exports = { measure, LIMITS, read, Tree, pieces }
 if (require.main === module) {
   const args = process.argv.slice(2), option = name => args.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3)
-  const folder = path.resolve(option("from") ?? path.resolve(__dirname, "../../../generated/lab")), chosen = args.filter(a => !a.startsWith("--"))
-  const rows = (chosen.length ? chosen : CARS).flatMap(car => measure(car, folder)), keys = ["pedaços", ...Object.keys(LIMITS)]
+  const folder = path.resolve(option("from") ?? path.resolve(__dirname, "../../../generated/lab")), cars = chosen(args.filter(a => !a.startsWith("--")), FITTED)
+  const rows = cars.flatMap(car => measure(car, folder)), keys = ["pedaços", ...Object.keys(LIMITS)]
   console.log(`${"carro".padEnd(9)}${"peça".padEnd(19)}${keys.map(k => k.padStart(9)).join("")}`)
   for (const row of rows) {
     const cells = keys.map(k => (row[k] === null ? "-" : k === "pedaços" || k === "vidro" ? String(row[k]) : row[k].toFixed(row[k] < 10 ? 1 : 0)) + (row.falhas.includes(k) ? "*" : ""))

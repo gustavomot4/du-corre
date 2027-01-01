@@ -1,7 +1,9 @@
 //! Prints what each car does and what each part does to it, to balance the
-//! catalog: `cargo run -p dc-tuning --example figures [car]`.
+//! catalog: `cargo run -p dc-tuning --example figures [car]`. With the path of a sheet
+//! instead of a car, prints what that one would do, even before it is for sale.
 
 use dc_tuning::{CarModel, Catalog, Figures, Garage, Group, Slot};
+use dc_vehicle::VehicleSpec;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (catalog, models) = (Catalog::shipped()?, CarModel::shipped()?);
@@ -12,6 +14,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let car = std::env::args()
         .nth(1)
         .unwrap_or_else(|| "hatch".to_owned());
+    if car.ends_with(".toml") {
+        let sheet = VehicleSpec::from_toml(&std::fs::read_to_string(&car)?)?;
+        show(&sheet.name, &Figures::of(&sheet));
+        return Ok(());
+    }
     let mut garage = Garage::new(catalog, models, &car).ok_or("no such car")?;
     let every: Vec<String> = garage.models().iter().map(|m| m.id.clone()).collect();
     for id in &every {

@@ -351,75 +351,72 @@ mod tests {
         assert!(f.corner_wet_g < f.corner_dry_g, "{f:?}");
     }
 
+    /// The least and the most.
+    type Range = [f32; 2];
+
+    /// Power, cv, from standing still to 100 km/h, s, and top speed, km/h.
+    const REMEMBERED: [(&str, Range, Range, Range); 11] = [
+        // The cheapest: the slowest of all, and the lightest.
+        ("unico", [52.0, 60.0], [11.0, 15.0], [140.0, 160.0]),
+        // The beetle: an air-cooled engine behind the axle, all torque and no top speed.
+        ("fuzue", [54.0, 64.0], [11.0, 15.0], [128.0, 146.0]),
+        // The other one litre, light on its feet too.
+        ("seta", [62.0, 78.0], [10.0, 14.0], [150.0, 175.0]),
+        // The small rear-driven sedan.
+        ("charrete", [76.0, 90.0], [9.0, 13.0], [148.0, 168.0]),
+        // The empty pickup: the engine of a family car and nothing over the rear axle.
+        ("saideira", [82.0, 96.0], [9.0, 12.5], [155.0, 175.0]),
+        // The family one: a small engine that likes to sing.
+        ("pareo", [74.0, 86.0], [9.5, 12.5], [162.0, 182.0]),
+        // The round one: no more power than the pickup, but light and slippery.
+        ("bolota", [82.0, 96.0], [8.0, 11.0], [170.0, 188.0]),
+        // Sixteen valves: the first hatch that runs near the GTI on a long straight.
+        ("firula", [104.0, 118.0], [8.0, 11.0], [186.0, 200.0]),
+        // The GTI: the quick one, until the straight six turns up.
+        ("gole", [112.0, 128.0], [6.0, 8.5], [178.0, 200.0]),
+        ("topazio", [160.0, 176.0], [5.5, 8.5], [182.0, 206.0]),
+        ("hatch", [90.0, 104.0], [7.5, 10.0], [178.0, 196.0]),
+    ];
+
     #[test]
     fn each_car_is_what_people_remember() {
-        let [
-            unico,
-            fuzue,
-            seta,
-            charrete,
-            saideira,
-            pareo,
-            bolota,
-            hatch,
-            firula,
-            gole,
-            topazio,
-        ] = [
+        let figures = |car: &str| garage_with(car).figures().unwrap();
+        for (car, power_cv, sprint_s, top_kmh) in REMEMBERED {
+            let is = figures(car);
+            let fits = |[least, most]: Range, x: f32| (least..most).contains(&x);
+            assert!(fits(power_cv, is.power_cv), "{car}: {is:?}");
+            assert!(fits(sprint_s, is.sprint_s), "{car}: {is:?}");
+            assert!(fits(top_kmh, is.top_kmh), "{car}: {is:?}");
+        }
+        let models = CarModel::shipped().unwrap();
+        for model in models.iter().filter(|m| m.for_sale) {
+            let known = REMEMBERED.iter().any(|(car, ..)| *car == model.id);
+            assert!(known, "nobody said how {} should go", model.id);
+        }
+        let lighter = [
+            ("unico", "seta"),
+            ("seta", "hatch"),
+            ("seta", "pareo"),
+            ("bolota", "saideira"),
+            ("hatch", "firula"),
+        ];
+        for (light, heavy) in lighter {
+            assert!(
+                figures(light).mass_kg < figures(heavy).mass_kg,
+                "{light} {heavy}"
+            );
+        }
+        assert!(figures("fuzue").torque_nm > figures("seta").torque_nm);
+    }
+
+    #[test]
+    fn the_first_cars_go_better_the_more_they_cost() {
+        let rating = [
             "unico", "fuzue", "seta", "charrete", "saideira", "pareo", "bolota", "hatch", "firula",
             "gole", "topazio",
         ]
-        .map(|car| garage_with(car).figures().unwrap());
-        // The cheapest: the slowest of all, and the lightest.
-        assert!((52.0..60.0).contains(&unico.power_cv), "{unico:?}");
-        assert!((11.0..15.0).contains(&unico.sprint_s), "{unico:?}");
-        assert!((140.0..160.0).contains(&unico.top_kmh), "{unico:?}");
-        assert!(unico.mass_kg < seta.mass_kg, "{unico:?}");
-        // The beetle: an air-cooled engine behind the axle, all torque and no top speed.
-        assert!((54.0..64.0).contains(&fuzue.power_cv), "{fuzue:?}");
-        assert!((11.0..15.0).contains(&fuzue.sprint_s), "{fuzue:?}");
-        assert!((128.0..146.0).contains(&fuzue.top_kmh), "{fuzue:?}");
-        assert!(fuzue.torque_nm > seta.torque_nm, "{fuzue:?}");
-        // The other one litre, light on its feet too.
-        assert!((62.0..78.0).contains(&seta.power_cv), "{seta:?}");
-        assert!((10.0..14.0).contains(&seta.sprint_s), "{seta:?}");
-        assert!((150.0..175.0).contains(&seta.top_kmh), "{seta:?}");
-        // The family one: a small engine that likes to sing.
-        assert!((74.0..86.0).contains(&pareo.power_cv), "{pareo:?}");
-        assert!((9.5..12.5).contains(&pareo.sprint_s), "{pareo:?}");
-        assert!((162.0..182.0).contains(&pareo.top_kmh), "{pareo:?}");
-        assert!(pareo.mass_kg > seta.mass_kg, "{pareo:?}");
-        // The small rear-driven sedan.
-        assert!((76.0..90.0).contains(&charrete.power_cv), "{charrete:?}");
-        assert!((9.0..13.0).contains(&charrete.sprint_s), "{charrete:?}");
-        assert!((148.0..168.0).contains(&charrete.top_kmh), "{charrete:?}");
-        // The empty pickup: the engine of a family car and nothing over the rear axle.
-        assert!((82.0..96.0).contains(&saideira.power_cv), "{saideira:?}");
-        assert!((9.0..12.5).contains(&saideira.sprint_s), "{saideira:?}");
-        assert!((155.0..175.0).contains(&saideira.top_kmh), "{saideira:?}");
-        // The round one: no more power than the pickup, but light and slippery.
-        assert!((82.0..96.0).contains(&bolota.power_cv), "{bolota:?}");
-        assert!((8.0..11.0).contains(&bolota.sprint_s), "{bolota:?}");
-        assert!((170.0..188.0).contains(&bolota.top_kmh), "{bolota:?}");
-        assert!(bolota.mass_kg < saideira.mass_kg, "{bolota:?}");
-        // Sixteen valves: the first hatch that runs near the GTI on a long straight.
-        assert!((104.0..118.0).contains(&firula.power_cv), "{firula:?}");
-        assert!((8.0..11.0).contains(&firula.sprint_s), "{firula:?}");
-        assert!((186.0..200.0).contains(&firula.top_kmh), "{firula:?}");
-        assert!(firula.mass_kg > hatch.mass_kg, "{firula:?}");
-        // The GTI: the quick one, until the straight six turns up.
-        assert!((112.0..128.0).contains(&gole.power_cv), "{gole:?}");
-        assert!((6.0..8.5).contains(&gole.sprint_s), "{gole:?}");
-        assert!((178.0..200.0).contains(&gole.top_kmh), "{gole:?}");
-        assert!((160.0..176.0).contains(&topazio.power_cv), "{topazio:?}");
-        assert!((5.5..8.5).contains(&topazio.sprint_s), "{topazio:?}");
-        assert!((182.0..206.0).contains(&topazio.top_kmh), "{topazio:?}");
-        let rating = [
-            unico, fuzue, seta, charrete, saideira, pareo, bolota, hatch, firula, gole, topazio,
-        ]
-        .map(|f| f.rating());
+        .map(|car| garage_with(car).figures().unwrap().rating());
         assert!(rating.is_sorted_by(|a, b| a < b), "{rating:?}");
-        assert!(seta.mass_kg < hatch.mass_kg, "{seta:?}");
     }
 
     #[test]

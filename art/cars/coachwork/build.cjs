@@ -12,14 +12,11 @@ const kit = require("../hatch-v3/kit.cjs")
 const { toGLB } = require("../hatch-v3/hatch.js")
 const { PALETTE } = require("./details.cjs")
 const street = require("./street.cjs")
+const { CARS, chosen } = require("./cars.cjs")
 
-const CARS = ["corca", "seta", "gole", "saideira", "charrete", "topazio", "unico", "fuzue", "bolota", "pareo", "firula", "giro"]
 const args = process.argv.slice(2)
 const out = args.find(a => a.startsWith("--out="))?.slice(6)
 const folder = out ? path.resolve(out) : path.resolve(__dirname, "../../../generated/lab")
-const chosen = args.filter(a => !a.startsWith("--"))
-const unknown = chosen.filter(id => !CARS.includes(id))
-if (unknown.length) throw Error(`Unknown car: ${unknown.join(", ")}`)
 
 function draw(id) {
   const outer = require(`./${id}.cjs`)
@@ -44,6 +41,6 @@ async function drawAll(cars) {
   await Promise.all(Array.from({ length: Math.max(1, os.cpus().length >> 1) }, work))
   if (failed.length) throw Error(`Failed: ${failed.join(", ")}`)
 }
-const cars = chosen.length ? chosen : CARS
+const cars = chosen(args.filter(a => !a.startsWith("--")), CARS)
 if (cars.length === 1) draw(cars[0])
 else drawAll(cars).catch(error => { console.error(error.message); process.exitCode = 1 })

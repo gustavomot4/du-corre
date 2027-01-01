@@ -129,7 +129,12 @@ func _check_hull(id: String, car: Node, drawn: Node) -> void:
 	var short := paint.size.z - box.size.z
 	_expect(absf(short) < 0.16, "%s is drawn %.2f m longer than it is" % [id, short])
 	_expect(box.position.y > 0.25, "%s scrapes the ground" % id)
-	_expect(absf(box.size.x - 1.64) < 0.1, "%s is %.2f m wide" % [id, box.size.x])
+	# Wider than the axles, and the mirrors stay out of it.
+	var axles := absf((car.get_node("WheelFL") as Node3D).position.x) * 2.0
+	_expect(
+		box.size.x > axles + 0.1 and box.size.x < paint.size.x + 0.02,
+		"%s is %.2f m wide" % [id, box.size.x]
+	)
 
 
 # One car becomes another in place, as in the garage, and nothing of the first stays.

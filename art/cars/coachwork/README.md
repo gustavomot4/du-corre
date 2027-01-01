@@ -48,6 +48,8 @@ Cada carro grava quatro malhas em `generated/lab/`: `<carro>-road.glb` por fora,
 | `thin.cjs` | Simplifica malha pelo erro quadrático (Garland e Heckbert, 1997), sem o que ninguém vê de fora |
 | `encaixe.cjs` | A régua: mede se as peças da oficina estão presas em cada carro e sai com erro se alguma voar (D-117) |
 | `pranchas.gd` | Fotografa as peças em cada carro, no Godot |
+| `vistas.gd` | Fotografa um carro de lugares fixos, por fora e por dentro, para comparar com o de verdade enquanto ele é desenhado. Não precisa que esteja na vitrine |
+| `cars.cjs` | Os carros prontos. Um que ainda não está aqui é gerado e medido pelo nome |
 
 O aerofólio de fábrica, `_Wing`, sai do carro quando a oficina põe outro. O que um para-choque novo tapa está em `covered`. O arquivo leva em `extras` os números que os shaders e o jogo usam, escritos por `tell`, em `details.cjs`: caixa de colisão, roda, sombra, luz dos faróis, janelas e câmera do capô. Quem lê é `game/godot/cars/models.gd`.
 

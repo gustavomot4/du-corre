@@ -14,6 +14,7 @@ Leia só o que a tarefa pede. Comece sempre pelo [handoff.md](handoff.md).
 | Saber se algo já foi decidido, ou registrar decisão nova | [decisoes.md](../docs/decisoes.md) |
 | Escolher a próxima fase ou ver o tamanho do trabalho | [roadmap.md](../docs/roadmap.md) |
 | Criar ou revisar um carro, comparar versões e preparar o modelo para o jogo | [carros.md](../docs/carros.md) e [D-028](../docs/decisoes.md) |
+| Fazer um dos vinte carros novos (ficha, nomes e aceite) | [carros-novos.md](carros-novos.md) |
 | Nome, marca, voz dos textos, tom dos menus | [MARCA.md](../art/brand/MARCA.md) (feita com o kit-frontend, em `C:\Users\gusta\Desktop\kit-frontend`) |
 | Biblioteca, plugin ou repositório para usar ou estudar | [repositorios.md](../docs/repositorios.md) |
 | Antes de implementar, sozinho ou em Swarm | [Componentes](../docs/componentes.md), [vereditos](../docs/repositorios.md), [guia de leitura](references/README.md) e [sincronizador](../tools/references/README.md) |
