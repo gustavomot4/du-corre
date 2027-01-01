@@ -345,9 +345,15 @@ func _uncover(styles: Dictionary) -> void:
 			continue
 		var ends := func(tail: String) -> bool: return part.name.contains(tail)
 		if part.name.contains(FACTORY_WING):
-			(part as Node3D).visible = str(styles.get("wing", "")).is_empty()
+			_cover(part, not str(styles.get("wing", "")).is_empty())
 		elif covered.any(ends):
-			(part as Node3D).visible = not closed[int(part.name.contains(PLATES[1]))]
+			_cover(part, closed[int(part.name.contains(PLATES[1]))])
+
+
+# The dents decide what is in sight too: a piece with them is theirs to hide.
+func _cover(part: MeshInstance3D, covered: bool) -> void:
+	if _bodywork == null or not _bodywork.call("cover", part, covered):
+		part.visible = not covered
 
 
 # The pipes go under the bumper and the skirts of the moment.

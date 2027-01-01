@@ -90,6 +90,7 @@ func _run() -> void:
 	_check_file()
 	await _check_driving()
 	await _check_loudspeakers()
+	await _check_factory_wings()
 	_forget()
 	_finish()
 
@@ -107,6 +108,34 @@ func _check_looks() -> void:
 		var rim := WheelMeshes.BIG_RIM if style in WheelMeshes.BIG else WheelMeshes.RIM
 		_expect(absf(reach - rim) < 0.013, "wheel %s reaches %.3f m" % [style, reach])
 		_expect(box.end.x < 0.115, "wheel %s sticks out %.3f m" % [style, box.end.x])
+
+
+# The wing of the factory leaves when another one comes, and stays away while the meshes
+# of the car are being written again with their dents.
+func _check_factory_wings() -> void:
+	var of_factory := func(body: Node) -> Array:
+		return body.get_children().filter(
+			func(part: Node) -> bool: return part.name.contains(CarModel.FACTORY_WING)
+		)
+	for sold: Dictionary in _garage.call("cars"):
+		var car := CAR.instantiate() as RigidBody3D
+		var body := car.get_node("Body")
+		car.set("player_controlled", false)
+		body.set("car_id", sold["id"])
+		root.add_child(car)
+		var wings: Array = of_factory.call(body)
+		for style: String in [] if wings.is_empty() else ["wing/street", ""]:
+			var garage: RefCounted = PlayerGarage.new("").get("garage")
+			garage.call("drive", sold["id"])
+			garage.call("install", "wing", style)
+			body.call("dress", garage.call("look"))
+			for _i in 30:
+				await process_frame
+			for wing: Node3D in wings:
+				var what := "%s, '%s': %s" % [sold["id"], style, wing.name]
+				_expect(wing.visible == style.is_empty(), "wing of the factory: " + what)
+		car.queue_free()
+		await process_frame
 
 
 # What is made for one car has its mesh there, and a place in no other shop.

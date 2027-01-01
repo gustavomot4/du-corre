@@ -52,6 +52,8 @@ struct Held {
     own: bool,
     /// Still shows an older damage than `shown`.
     late: bool,
+    /// Another piece of the workshop is in its place.
+    covered: bool,
     /// Triangle corners of the mesh as it is now, and the box around it.
     drawn: usize,
     around: Aabb,
@@ -220,6 +222,19 @@ impl DcBodywork {
         self.hold(node, whole)
     }
 
+    /// Takes a piece out of sight because another one is in its place, or brings it
+    /// back. Its own dents never show it again. False for a mesh that is not here.
+    #[func]
+    fn cover(&mut self, node: Gd<MeshInstance3D>, covered: bool) -> bool {
+        let same = |held: &&mut Held| held.node.is_instance_valid() && held.node == node;
+        let Some(held) = self.held.iter_mut().find(same) else {
+            return false;
+        };
+        held.covered = covered;
+        held.show();
+        true
+    }
+
     /// Works out ahead, in threads, what `adopt` will want of these meshes. Call it
     /// once per frame until it answers true: each time it finishes a few of them.
     #[func]
@@ -345,7 +360,6 @@ impl DcBodywork {
         if self.coming.is_none() {
             self.held.retain(|held| held.node.is_instance_valid());
         }
-        node.set_visible(whole.mesh.is_some());
         if let Some(mesh) = &whole.mesh {
             // The material lives on the instance (car_finish.gd) and stays there.
             let own = node.get_active_material(0);
@@ -355,8 +369,9 @@ impl DcBodywork {
             }
         }
         let late = !self.shown.is_none();
-        self.held.push(Held {
+        let mut held = Held {
             node,
+            covered: false,
             drawn: whole.shape.indices.len(),
             panel: whole.panel,
             whole: whole.shape,
@@ -364,7 +379,9 @@ impl DcBodywork {
             late,
             around: whole.around,
             plain: whole.plain,
-        });
+        };
+        held.show();
+        self.held.push(held);
         if late {
             self.start();
         }
@@ -511,6 +528,11 @@ fn is_plain(mesh: &Gd<ArrayMesh>) -> bool {
 }
 
 impl Held {
+    /// In sight unless nothing is left of it or another piece took its place.
+    fn show(&mut self) {
+        self.node.set_visible(self.drawn > 0 && !self.covered);
+    }
+
     /// Puts the dents on the mesh. True if it had to be made again.
     fn update(&mut self, fresh: &Fresh) -> bool {
         let same = self.own && self.plain && fresh.shape.indices.len() == self.drawn;
@@ -544,7 +566,7 @@ impl Held {
         // The material lives on the instance (car_finish.gd) and stays there.
         let own = self.node.get_active_material(0);
         let mut mesh = ArrayMesh::new_gd();
-        self.node.set_visible(!shape.indices.is_empty());
+        self.show();
         if shape.indices.is_empty() {
             return;
         }
