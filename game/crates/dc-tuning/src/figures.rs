@@ -51,7 +51,9 @@ const FAST_MPS: f32 = 160.0 / 3.6;
 /// How much the bottle counts in the rating: it is not there on every run.
 const RATED_NITRO: f32 = 0.5;
 /// The rating goes from 100, slower than anything on sale, to 999. Each pair is
-/// the figure that gives nothing and the one that gives everything.
+/// the figure that gives nothing and the one that gives everything. Only the
+/// sprint still counts past that, or a strong car would gain nothing from a
+/// bigger bottle.
 const RATED_SPRINT_S: (f32, f32) = (11.0, 4.0);
 const RATED_TOP_KMH: (f32, f32) = (165.0, 265.0);
 const RATED_CORNER_G: (f32, f32) = (1.15, 1.95);
@@ -138,8 +140,10 @@ impl Figures {
     pub fn rating(&self) -> u32 {
         let share =
             |value: f32, (none, all): (f32, f32)| ((value - none) / (all - none)).clamp(0.0, 1.0);
-        let sprint = (1.0 - RATED_NITRO) * share(self.sprint_s, RATED_SPRINT_S)
-            + RATED_NITRO * share(self.sprint_nitro_s, RATED_SPRINT_S);
+        let (slow, quick) = RATED_SPRINT_S;
+        let dash = |seconds: f32| ((seconds - slow) / (quick - slow)).max(0.0);
+        let sprint =
+            (1.0 - RATED_NITRO) * dash(self.sprint_s) + RATED_NITRO * dash(self.sprint_nitro_s);
         let sum = 0.38 * sprint
             + 0.20 * share(self.top_kmh, RATED_TOP_KMH)
             + 0.27
@@ -148,7 +152,7 @@ impl Figures {
                     RATED_CORNER_G,
                 )
             + 0.15 * share(self.stop_m, RATED_STOP_M);
-        (100.0 + 899.0 * sum).round() as u32
+        (100.0 + 899.0 * sum.min(1.0)).round() as u32
     }
 }
 
