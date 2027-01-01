@@ -306,9 +306,10 @@ void vertex() {
 	float t = INSTANCE_CUSTOM.x;
 	float stride = clamp(speed / 1.25, 0.0, 1.0);
 	float run = smoothstep(2.2, 4.8, speed);
-	if (doing == 3 && speed < 1.0 || doing > 3) {
-		stride = 0.0;
-		run = doing > 3 ? 0.0 : run;
+	if (doing > 3) {
+		// Little by little, or the legs would snap into place.
+		stride *= 1.0 - posed;
+		run *= 1.0 - posed;
 	}
 	float stopped = rides ? 1.0 - smoothstep(0.2, 1.0, speed) : 0.0;
 	// Whose turn it is to talk, and to drink.

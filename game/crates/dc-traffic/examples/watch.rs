@@ -60,6 +60,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         at: [x, height + 40.0, z],
         heading: [1.0, 0.0],
         speed: 0.0,
+        slide: 0.0,
+        turn: 0.0,
     };
     let steps = (minutes * 60.0 * 30.0) as usize;
     let (mut moving, mut standing, mut speed) = (0_u64, 0_u64, 0.0_f64);

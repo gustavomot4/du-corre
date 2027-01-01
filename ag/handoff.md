@@ -4,6 +4,12 @@
 
 ## Estado atual (2027-01-01)
 
+- **Claude · Pedestres que saltavam ao fugir, 01/01 (D-165).** O dono viu muitos "quase se teletransportarem". **Recompile a ponte.** As malhas e o mapa não mudam.
+  - **Causas:** quem o carro alcançava era posto para fora dele num quadro só, até 1,2 m. O perigo olhava o bico do carro, então de lado ninguém corria a tempo. E o amigo que o susto separou voltava para perto do outro num pulo de até 18 m.
+  - **Agora:** cada um só anda pela própria velocidade. Começa com um passo ou uma corrida, conforme o tempo que tem, inclina o corpo, gira aos poucos e salta só se o carro já chegou. Os ciclistas usam a mesma regra.
+  - **Para quem monta um `Body`:** há dois campos novos, `slide` (para a direita, m/s) e `turn` (do bico, para a direita, rad/s). Use zero para quem não derrapa.
+  - **Medido na nuvem:** 18 passagens pela calçada da Paulista, de 22 a 252 km/h, com 1.942 quadros com salto antes (alguém acima de 9,5 m/s) e nenhum depois. O custo por quadro ficou igual, 0,08 ms com 220 pessoas e 11 carros.
+  - **Limites:** com o carro de lado, alguém pode ficar dentro da lataria por até 0,1 s. Não foi visto na placa do dono.
 - **Claude · Os vinte carros, em andamento desde 01/01 (D-164).** Um especialista por carro, quatro por vez, com a ficha em [carros-novos.md](carros-novos.md). **Recompile a ponte e gere as malhas.** O mapa não muda.
   - **Prontos e publicados:** Marra Cívico Sim 2.0 (Civic Si), Rolê Moleza 2.0 (Monza) e Treta Lança Dez (Lancer Evo X).
   - **Em obras:** Galope (Golf). Comboio (Kombi) só começou. Os arquivos deles em `art/cars/coachwork/` e `game/data/cars/` ainda sem commit são dos especialistas.

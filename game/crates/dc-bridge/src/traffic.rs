@@ -647,6 +647,7 @@ impl DcTraffic {
             .flat_map(|c| c.people.people())
             .map(|p| {
                 vdict! {
+                    "id" => p.id,
                     "position" => vector(p.at),
                     "speed" => p.speed,
                     "doing" => format!("{:?}", p.act),
@@ -1496,6 +1497,8 @@ fn sliding(solids: &[Solid]) -> Vec<Body> {
                 at: point(s.body.get_global_position()),
                 heading: [way.x / size, way.z / size],
                 speed,
+                slide: 0.0,
+                turn: -s.body.get_angular_velocity().y,
             }
         })
         .collect()
@@ -1513,10 +1516,14 @@ pub(crate) fn player_body(car: &Gd<RigidBody3D>) -> Body {
     let at = car.get_global_transform();
     let ahead = -at.basis.col_c();
     let flat = ahead.x.hypot(ahead.z).max(1e-3);
+    let heading = [ahead.x / flat, ahead.z / flat];
+    let velocity = car.get_linear_velocity();
     Body {
         at: point(at.origin),
-        heading: [ahead.x / flat, ahead.z / flat],
-        speed: car.get_linear_velocity().dot(ahead),
+        heading,
+        speed: velocity.dot(ahead),
+        slide: velocity.z * heading[0] - velocity.x * heading[1],
+        turn: -car.get_angular_velocity().y,
     }
 }
 

@@ -185,11 +185,13 @@ fn write(data: &mut Vec<f32>, person: &PersonView) {
         Role::Guard | Role::Officer => tall.max(1.0),
         _ => tall,
     };
-    let [hx, hz] = person.heading.map(|v| v * tall);
+    let [hx, hz] = person.heading;
     // -Z points where they go: x to the right, then up, then back.
-    data.extend([-hz, 0.0, -hx, person.at[0]]);
-    data.extend([0.0, tall, 0.0, person.at[1]]);
-    data.extend([hx, 0.0, -hz, person.at[2]]);
+    let axes = [[-hz, 0.0, hx], [0.0, 1.0, 0.0], [-hx, 0.0, -hz]];
+    let [x, y, z] = tipped(axes, person.lean).map(|axis| axis.map(|v| v * tall));
+    for k in 0..3 {
+        data.extend([x[k], y[k], z[k], person.at[k]]);
+    }
     let (act, posed) = person.pose;
     let doing = match act {
         Act::Walking => 0.0,
@@ -208,6 +210,21 @@ fn write(data: &mut Vec<f32>, person: &PersonView) {
     };
     let share = share_of(person.style, role);
     data.extend([person.gait, person.speed, doing + posed * POSED, share]);
+}
+
+/// Three axes turned over the feet towards `lean`, whose length is the angle.
+fn tipped(axes: [[f32; 3]; 3], lean: [f32; 2]) -> [[f32; 3]; 3] {
+    let angle = lean[0].hypot(lean[1]);
+    if angle < 1e-3 {
+        return axes;
+    }
+    let [lx, lz] = lean.map(|v| v / angle);
+    let (s, c) = angle.sin_cos();
+    axes.map(|[x, y, z]| {
+        let along = x * lx + z * lz;
+        let more = along * (c - 1.0) + y * s;
+        [x + lx * more, y * c - along * s, z + lz * more]
+    })
 }
 
 fn write_dog(data: &mut Vec<f32>, person: &PersonView, dog: &Dog) {
@@ -231,4 +248,26 @@ fn write_dog(data: &mut Vec<f32>, person: &PersonView, dog: &Dog) {
         (-hz * hand[0] + hx * hand[1]) / size,
         -(hx * hand[0] + hz * hand[1]) / size,
     ]);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_body_that_tips_over_keeps_its_shape() {
+        let upright = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+        assert_eq!(tipped(upright, [0.0; 2]), upright);
+        let turned = tipped(upright, [0.18, -0.24]);
+        let dot = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        for i in 0..3 {
+            for k in 0..3 {
+                let want = f32::from(u8::from(i == k));
+                assert!((dot(turned[i], turned[k]) - want).abs() < 1e-5);
+            }
+        }
+        // The head goes where the lean points.
+        let [x, y, z] = turned[1];
+        assert!(x > 0.0 && z < 0.0 && (y - 0.3_f32.cos()).abs() < 1e-5);
+    }
 }

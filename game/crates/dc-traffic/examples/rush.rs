@@ -28,6 +28,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             at: [spawn.position[0], spawn.position[1], spawn.position[2]],
             heading: [-spawn.yaw.sin(), -spawn.yaw.cos()],
             speed: 0.0,
+            slide: 0.0,
+            turn: 0.0,
         };
         traffic.clear();
         let start = Instant::now();

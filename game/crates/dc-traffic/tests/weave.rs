@@ -203,6 +203,8 @@ fn rush(kind: &Kind, top_kmh: f32, seeds: u64, looks: bool) -> Outcome {
             at: [40.0, 0.0, 40.0],
             heading: [1.0, 0.0],
             speed: 0.0,
+            slide: 0.0,
+            turn: 0.0,
         };
         for _ in 0..(20 + 7 * (seed as usize % 9)) * 60 {
             traffic.update(TICK_S, &body);
@@ -267,6 +269,8 @@ fn rush(kind: &Kind, top_kmh: f32, seeds: u64, looks: bool) -> Outcome {
                 at: [runner.at[0], 0.0, runner.at[1]],
                 heading: [1.0, 0.0],
                 speed: runner.speed,
+                slide: 0.0,
+                turn: 0.0,
             };
             traffic.update(TICK_S, &body);
             all.hours += TICK_S / 3600.0;
@@ -343,6 +347,8 @@ fn watch(kind: &Kind, minutes: f32, hour: f32) -> Life {
         at: [STRETCH_M * STRETCHES as f32 * 0.5, 0.0, 40.0],
         heading: [1.0, 0.0],
         speed: 0.0,
+        slide: 0.0,
+        turn: 0.0,
     };
     let mut life = Life::default();
     let mut seen = 0.0;

@@ -12,11 +12,11 @@ use crate::geometry::{Line, Point, direction, distance, dot, lerp, right};
 use crate::sim::{Body, CarView};
 
 mod gather;
-mod steer;
+pub(crate) mod steer;
 
 use gather::Group;
 pub use steer::Dog;
-use steer::Goal;
+use steer::{Coming, Goal};
 
 /// Length of the pieces the lines are cut into to choose where people appear, m.
 const PIECE_M: f32 = 20.0;
@@ -33,7 +33,6 @@ const LIVELY_M: f32 = 13.0;
 const STANDING_ABOUT: f32 = 0.45;
 /// A crash close by freezes people for this long, s.
 const SHOCK_S: f32 = 1.6;
-const RUN: f32 = 5.6;
 /// To one's place in a queue, m/s.
 const STROLL: f32 = 1.05;
 /// A crash turns heads up to here, m, and scares whoever is this close.
@@ -45,6 +44,8 @@ const POSE_IN: f32 = 4.5;
 const POSE_OUT: f32 = 8.0;
 /// Whoever left the line may be this far behind their place on it, m.
 const BEHIND_M: f32 = 1.6;
+/// Two who walk together and end up further apart than this no longer do, m.
+const APART_M: f32 = 4.5;
 /// Of those who just walk, this share walks a dog.
 const WITH_DOG: f32 = 0.11;
 const SCARED_M: f32 = 13.0;
@@ -127,6 +128,8 @@ pub struct PersonView {
     /// What the body shows and how much of it: one pose turns into another
     /// little by little, 0..1.
     pub pose: (Act, f32),
+    /// How far the body tips over its feet, rad east and south.
+    pub lean: [f32; 2],
     pub dog: Option<Dog>,
     /// On a carriageway, where cars have to stop for them.
     pub crossing: bool,
@@ -194,6 +197,9 @@ struct Person {
     /// Off the line, moving by `vel`.
     free: bool,
     vel: [f32; 2],
+    /// Turning to the right, rad/s.
+    spin: f32,
+    lean: [f32; 2],
     /// The side they run to.
     away: [f32; 2],
     close_call: bool,
@@ -421,6 +427,7 @@ impl People {
             act: self.act(p),
             role: p.role,
             pose: p.pose,
+            lean: p.lean,
             dog: p.dog,
             crossing: matches!(p.leg, Leg::Straight { on_road: true, .. }),
         })
@@ -535,13 +542,19 @@ impl People {
         let leaders: HashMap<u32, _> = self
             .people
             .iter()
-            .map(|p| (p.id, (p.leg, p.rest_s, p.waited_s, p.watching)))
+            .map(|p| (p.id, (p.at, p.leg, p.rest_s, p.waited_s, p.watching)))
             .collect();
         let places: Vec<Point> = self.people.iter().map(|p| p.at).collect();
+        let around: Vec<Coming> = std::iter::once(player)
+            .chain(loose)
+            .map(Coming::new)
+            .collect();
         for i in 0..self.people.len() {
             let mut person = self.people[i].clone();
             match person.with.map(|id| leaders.get(&id)) {
-                Some(Some((leg, rest, waited, watching))) if person.fear_s <= 0.0 => {
+                // A scare took them apart: each goes on alone from there.
+                Some(Some((at, ..))) if distance(*at, person.at) > APART_M => person.with = None,
+                Some(Some((_, leg, rest, waited, watching))) if person.fear_s <= 0.0 => {
                     (person.leg, person.rest_s) = (*leg, *rest);
                     (person.waited_s, person.watching) = (*waited, *watching);
                 }
@@ -553,8 +566,7 @@ impl People {
             if person.fear_s > 0.0 && person.watching.is_none() {
                 person.watching = Some(player.at);
             }
-            let around = std::iter::once(player).chain(loose);
-            steer::go(&mut person, dt, &goal, around, &places, i);
+            steer::go(&mut person, dt, &goal, &around, &places, i);
             let (shown, amount) = person.pose;
             let act = self.act(&person);
             person.pose = if act == shown {
@@ -670,6 +682,8 @@ impl People {
             role: Role::Casual,
             free: false,
             vel: [0.0; 2],
+            spin: 0.0,
+            lean: [0.0; 2],
             away: [0.0; 2],
             close_call: false,
             behind_m: 0.0,
@@ -991,6 +1005,8 @@ pub(crate) mod tests {
         at: [0.0, 0.0, 40.0],
         heading: [1.0, 0.0],
         speed: 0.0,
+        slide: 0.0,
+        turn: 0.0,
     };
 
     pub fn run(
@@ -1049,9 +1065,13 @@ pub(crate) mod tests {
         let mut people = People::new(&street(None), CrowdSettings::default());
         run(&mut people, 2.0, &PARKED, |_, _| {});
         let mut car = Body {
-            at: [-95.0, 0.15, -8.0],
+            // Before the first of them: nobody can leap from under a car
+            // that was not there a moment ago.
+            at: [-130.0, 0.15, -8.0],
             heading: [1.0, 0.0],
             speed: 19.4,
+            slide: 0.0,
+            turn: 0.0,
         };
         let mut scared = 0;
         for k in 0..600 {
@@ -1076,6 +1096,8 @@ pub(crate) mod tests {
             at: [20.0, 0.15, -8.0],
             heading: [0.96, 0.28],
             speed: 0.0,
+            slide: 0.0,
+            turn: 0.0,
         };
         let mut before: HashMap<u32, PersonView> = HashMap::new();
         let mut passed = std::collections::HashSet::new();
@@ -1120,6 +1142,8 @@ pub(crate) mod tests {
             at: [-95.0, 0.15, -7.4],
             heading: [1.0, 0.0],
             speed: 16.0,
+            slide: 0.0,
+            turn: 0.0,
         };
         let mut before: HashMap<u32, PersonView> = HashMap::new();
         let (mut ran, mut in_place) = (0, 0);
@@ -1144,6 +1168,31 @@ pub(crate) mod tests {
         run(&mut people, 9.0, &car, |_, _| {});
         let lost = people.people.iter().filter(|p| p.free).count();
         assert_eq!(lost, 0, "still off their line");
+    }
+
+    #[test]
+    fn a_scare_that_parts_two_friends_does_not_put_them_back_together() {
+        let mut people = People::new(&street(None), CrowdSettings::default());
+        run(&mut people, 1.0, &PARKED, |_, _| {});
+        let Some(friend) = people.people.iter().position(|p| p.with.is_some()) else {
+            panic!("nobody walks with somebody")
+        };
+        // Everything of theirs is 15 m further on.
+        let one = &mut people.people[friend];
+        let Leg::Along { s, .. } = &mut one.leg else {
+            panic!("{one:?} walks")
+        };
+        let ahead = if *s > 100.0 { -15.0 } else { 15.0 };
+        *s += ahead;
+        one.at[0] += ahead;
+        let (id, mut at) = (one.id, one.at);
+        run(&mut people, 5.0, &PARKED, |p, _| {
+            if let Some(one) = p.people().find(|p| p.id == id) {
+                let moved = distance(at, one.at) * 60.0;
+                assert!(moved < 3.2, "{moved:.1} m/s: {one:?}");
+                at = one.at;
+            }
+        });
     }
 
     #[test]
@@ -1191,6 +1240,8 @@ pub(crate) mod tests {
             at: [-60.0, 0.15, -8.0],
             heading: [1.0, 0.0],
             speed: 12.0,
+            slide: 0.0,
+            turn: 0.0,
         };
         for k in 0..480 {
             car.at[0] += car.speed / 60.0;

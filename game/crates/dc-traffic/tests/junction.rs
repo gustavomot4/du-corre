@@ -59,6 +59,8 @@ fn nobody_waits_for_ever_at_a_crossing() {
         at: [60.0, 40.0, 60.0],
         heading: [1.0, 0.0],
         speed: 0.0,
+        slide: 0.0,
+        turn: 0.0,
     };
     let mut longest = (0.0f32, 0);
     for seed in 1..9 {

@@ -436,6 +436,8 @@ mod tests {
             at: [-60.0, 0.15, 10.0],
             heading: [1.0, 0.0],
             speed: 14.0,
+            slide: 0.0,
+            turn: 0.0,
         };
         for k in 0..240 {
             car.at[0] += car.speed / 60.0;

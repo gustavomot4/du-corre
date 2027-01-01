@@ -6,6 +6,7 @@ use dc_world::{Halt, LifeMap, Signal};
 
 use crate::chance::Chance;
 use crate::geometry::{Line, Point, direction, distance, dot, right};
+use crate::people::steer::{Begun, Coming, Danger, LEAP, threat};
 use crate::sim::Body;
 
 /// Lane for each rider by day and by night, both ways together, m.
@@ -22,11 +23,11 @@ const GAP_M: f32 = 2.6;
 const SPEEDS: [f32; 2] = [3.6, 6.6];
 const PUSH: f32 = 0.9;
 const BRAKE: f32 = 2.2;
-/// Nobody swerves further than this from the lane, m, nor faster, m/s.
+/// Nobody swerves further than this from the lane, m, unless the car is there.
 const LEAP_M: f32 = 2.8;
-const RUN: f32 = 5.6;
-/// Half the size of the player's car, with shoulder room, m.
-const CAR_HALF: [f32; 2] = [2.35, 1.25];
+/// Back to the lane, m/s, and how hard, m/s².
+const RETURN: f32 = 1.2;
+const RETURN_PUSH: f32 = 5.0;
 /// Nobody pedals for this long after a scare, s.
 const SHAKEN_S: f32 = 1.4;
 
@@ -55,7 +56,9 @@ struct Rider {
     speed: f32,
     rolled: f32,
     lean: f32,
+    /// Away from their place in the lane, m, and how fast that changes, m/s.
     leap: [f32; 2],
+    vel: [f32; 2],
     shaken_s: f32,
     at: Point,
     heading: [f32; 2],
@@ -118,6 +121,10 @@ impl Riders {
     pub fn update(&mut self, dt: f32, clock: f64, player: &Body, loose: &[Body]) {
         let dt = dt.clamp(0.0, 0.1);
         self.renew(player);
+        let cars: Vec<Coming> = std::iter::once(player)
+            .chain(loose)
+            .map(Coming::new)
+            .collect();
         let before: Vec<(usize, f32, f32)> =
             self.riders.iter().map(|r| (r.ride, r.way, r.s)).collect();
         for (i, rider) in self.riders.iter_mut().enumerate() {
@@ -131,15 +138,7 @@ impl Riders {
                 .fold(f32::MAX, f32::min);
             let light = held_at(track, rider, clock, self.late);
             step(rider, track, dt, ahead.min(light));
-            let mut chased = swerve(rider, dt, player);
-            for car in loose {
-                chased |= swerve(rider, dt, car);
-            }
-            if !chased {
-                let far = rider.leap[0].hypot(rider.leap[1]);
-                let less = (1.0 - dt * 1.2 / far.max(0.01)).max(0.0);
-                rider.leap = rider.leap.map(|v| v * less);
-            }
+            swerve(rider, dt, &cars);
         }
     }
 
@@ -195,6 +194,7 @@ impl Riders {
                 rolled: self.chance.between(0.0, 50.0),
                 lean: 0.0,
                 leap: [0.0; 2],
+                vel: [0.0; 2],
                 shaken_s: 0.0,
                 at,
                 heading: line.heading(s).map(|v| v * way),
@@ -260,44 +260,42 @@ fn step(rider: &mut Rider, track: &Track, dt: f32, room: f32) {
     ];
 }
 
-fn swerve(rider: &mut Rider, dt: f32, car: &Body) -> bool {
-    let danger = escape(&mut rider.at, &mut rider.leap, dt, car);
-    if let Some(away) = danger {
-        rider.shaken_s = SHAKEN_S;
-        let blend = [0, 1].map(|k| rider.heading[k] + away[k] * dt * 5.0);
-        rider.heading = direction([0.0; 3], [blend[0], 0.0, blend[1]]);
-    }
-    danger.is_some()
-}
-
-/// Moves whoever is in the way of a car to the side, and out of it whatever
-/// happens. Tells which way they run, if the car is coming.
-fn escape(at: &mut Point, leap: &mut [f32; 2], dt: f32, car: &Body) -> Option<[f32; 2]> {
-    let to = [at[0] - car.at[0], at[2] - car.at[2]];
-    let side = right(car.heading);
-    let (along, across) = (dot(to, car.heading), dot(to, side));
-    let level = (at[1] - car.at[1]).abs() < 3.0;
-    let going = along * car.speed.signum();
-    let danger = level
-        && car.speed.abs() > 2.2
-        && across.abs() < 1.9
-        && going > -1.0
-        && going < car.speed.abs() * 1.25 + 2.5;
-    let away = if across == 0.0 { 1.0 } else { across.signum() };
-    if danger && leap[0].hypot(leap[1]) < LEAP_M {
-        for k in 0..2 {
-            leap[k] += side[k] * away * RUN * dt;
+/// Out of the way of the cars, and back to the lane once they are gone.
+fn swerve(rider: &mut Rider, dt: f32, cars: &[Coming]) {
+    let quick = (rider.style >> 13 & 15) as f32 / 15.0;
+    let begun = Begun {
+        away: direction([0.0; 3], [rider.vel[0], 0.0, rider.vel[1]]),
+        vel: rider.vel,
+        home: [rider.at[0] - rider.leap[0], rider.at[2] - rider.leap[1]],
+    };
+    let danger = cars
+        .iter()
+        .filter_map(|car| threat(rider.at, quick, rider.style & 64 == 0, &begun, car))
+        .max_by(|a, b| a.push.total_cmp(&b.push));
+    let far = rider.leap[0].hypot(rider.leap[1]);
+    let (want, push) = match &danger {
+        Some(Danger {
+            way, speed, push, ..
+        }) => {
+            rider.shaken_s = SHAKEN_S;
+            let blend = [0, 1].map(|k| rider.heading[k] + way[k] * dt * 5.0);
+            rider.heading = direction([0.0; 3], [blend[0], 0.0, blend[1]]);
+            let held = far > LEAP_M && dot(rider.leap, *way) > 0.0 && *speed < LEAP;
+            (way.map(|v| if held { 0.0 } else { v * speed }), *push)
         }
-    }
-    let inside = level && along.abs() < CAR_HALF[0] && across.abs() < CAR_HALF[1];
-    if inside {
-        let push = (CAR_HALF[1] - across.abs()) * away;
-        for k in 0..2 {
-            leap[k] += side[k] * push;
-            at[k * 2] += side[k] * push;
+        // Slower the closer they are.
+        None => {
+            let back = (far * 2.0).min(RETURN) / far.max(0.01);
+            (rider.leap.map(|v| -v * back), RETURN_PUSH)
         }
+    };
+    let change = [0, 1].map(|k| want[k] - rider.vel[k]);
+    let share = (push * dt / change[0].hypot(change[1]).max(1e-4)).min(1.0);
+    for k in 0..2 {
+        rider.vel[k] += change[k] * share;
+        rider.leap[k] += rider.vel[k] * dt;
+        rider.at[k * 2] += rider.vel[k] * dt;
     }
-    danger.then(|| side.map(|v| v * away))
 }
 
 #[cfg(test)]
@@ -367,19 +365,26 @@ mod tests {
     }
 
     #[test]
-    fn a_car_down_the_lane_hits_nobody() {
+    fn a_car_down_the_lane_hits_nobody_and_nobody_jumps() {
         let mut riders = Riders::new(&avenue(), 9);
         let mut car = Body {
             at: [-140.0, 0.0, 0.4],
             heading: [1.0, 0.0],
             speed: 15.0,
+            slide: 0.0,
+            turn: 0.0,
         };
+        let mut before = std::collections::HashMap::new();
         for k in 0..540 {
             car.at[0] += car.speed / 30.0;
             riders.update(1.0 / 30.0, f64::from(k) / 30.0, &car, &[]);
             for one in riders.riders() {
                 let to = [one.at[0] - car.at[0], one.at[2] - car.at[2]];
                 assert!(to[0].abs() > 1.9 || to[1].abs() > 0.83, "{one:?} {car:?}");
+                if let Some(old) = before.insert(one.id, one.at) {
+                    let moved = distance(old, one.at) * 30.0;
+                    assert!(moved < 9.5, "{moved:.1} m/s: {one:?}");
+                }
             }
         }
     }

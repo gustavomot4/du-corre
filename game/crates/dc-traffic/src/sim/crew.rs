@@ -475,6 +475,8 @@ impl Traffic {
             at: c.pose().middle(),
             heading: c.pose().heading(),
             speed: c.speed,
+            slide: 0.0,
+            turn: 0.0,
         })
     }
 

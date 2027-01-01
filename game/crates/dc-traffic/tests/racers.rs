@@ -33,6 +33,8 @@ fn bystander(x: f32) -> Body {
         at: [x, 0.0, 40.0],
         heading: [1.0, 0.0],
         speed: 0.0,
+        slide: 0.0,
+        turn: 0.0,
     }
 }
 
@@ -483,6 +485,8 @@ fn is_hit(seed: u64, calls: bool) -> Option<bool> {
             at: [x, 0.0, z],
             heading: way,
             speed: 0.0,
+            slide: 0.0,
+            turn: 0.0,
         };
         if calls {
             assert!(traffic.call(racer.id, true));

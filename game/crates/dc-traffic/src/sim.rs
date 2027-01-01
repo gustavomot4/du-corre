@@ -157,6 +157,10 @@ pub struct Body {
     pub heading: [f32; 2],
     /// Along the heading, m/s.
     pub speed: f32,
+    /// To its right, m/s: what a car that slides does.
+    pub slide: f32,
+    /// Of the nose, to the right, rad/s.
+    pub turn: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1945,6 +1949,8 @@ mod tests {
         at: [0.0, 0.0, 60.0],
         heading: [0.0, 1.0],
         speed: 0.0,
+        slide: 0.0,
+        turn: 0.0,
     };
 
     fn settings(most: usize) -> Settings {
@@ -2175,6 +2181,8 @@ mod tests {
             at: [0.0, 0.0, 1.75],
             heading: [1.0, 0.0],
             speed: 0.0,
+            slide: 0.0,
+            turn: 0.0,
         };
         let mut held: f32 = 0.0;
         run(&mut traffic, 60.0, &player, |t| {
@@ -2204,6 +2212,8 @@ mod tests {
             at: lane,
             heading: [1.0, 0.0],
             speed: 0.0,
+            slide: 0.0,
+            turn: 0.0,
         };
         let mut around = 0;
         let mut lanes: HashMap<u32, f32> = HashMap::new();
@@ -2249,6 +2259,8 @@ mod tests {
                 at: [now.pose.front[0] - 25.0, 0.0, lane],
                 heading: [1.0, 0.0],
                 speed: 20.0,
+                slide: 0.0,
+                turn: 0.0,
             };
             traffic.make_way_for(std::iter::once(siren));
             traffic.update(1.0 / 60.0, &away);
@@ -2342,6 +2354,8 @@ mod tests {
             at: [0.0, 0.0, 60.0],
             heading: [0.0, -1.0],
             speed: 0.0,
+            slide: 0.0,
+            turn: 0.0,
         };
         traffic.update(0.02, &player);
         let mut known: Vec<u32> = traffic.cars().map(|c| c.id).collect();
