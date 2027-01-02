@@ -2,8 +2,13 @@
 
 > Atualize ao fim de cada sessão. O próximo agente começa por aqui.
 
-## Estado atual (2027-01-01)
+## Estado atual (2027-01-02)
 
+- **Claude · FPS na Estrada Turística do Jaraguá, 02/01 (D-170).** Nem a ponte, nem as malhas, nem o mapa mudam desde `041a154`.
+  - **Causa:** a sombra do sol redesenhava cada folha da mata quatro vezes, 17 ms por quadro. Agora a árvore tem uma malha só para a sombra (`MeshTools.shade`) e é desenhada em pedaços de 64 m.
+  - **Alívio automático:** `frame_keeper.gd` tira os pontos extras e o reflexo ao vivo do MÁXIMO quando a placa não dá conta, e devolve depois.
+  - **Medido na RX 6600, 1080p, MÁXIMO:** na mata, de 25 a 33 quadros para 57 a 66. No resto da estrada, 70 a 74.
+  - **Limites:** medido com o carro parado em alguns pontos, de dia e sem chuva. Na tela dividida o alívio não age, porque só mede a tela principal.
 - **Claude · Pedestres que saltavam ao fugir, 01/01 (D-165).** O dono viu muitos "quase se teletransportarem". **Recompile a ponte.** As malhas e o mapa não mudam.
   - **Causas:** quem o carro alcançava era posto para fora dele num quadro só, até 1,2 m. O perigo olhava o bico do carro, então de lado ninguém corria a tempo. E o amigo que o susto separou voltava para perto do outro num pulo de até 18 m.
   - **Agora:** cada um só anda pela própria velocidade. Começa com um passo ou uma corrida, conforme o tempo que tem, inclina o corpo, gira aos poucos e salta só se o carro já chegou. Os ciclistas usam a mesma regra.
@@ -17,8 +22,8 @@
   - **Aerofólios:** 9 novos, e cada carro só oferece os que combinam com ele (`body`). A [lista por carro](../docs/customizacao.md#aerofólio-por-formato-d-166) pode mudar se o dono quiser.
   - **Peça já comprada** continua servindo: nenhum nome antigo mudou.
 - **Claude · Os vinte carros, em andamento desde 01/01 (D-164).** Um especialista por carro, quatro por vez, com a ficha em [carros-novos.md](carros-novos.md). **Recompile a ponte e gere as malhas.** O mapa não muda.
-  - **Prontos e publicados:** Marra Cívico Sim 2.0 (Civic Si), Rolê Moleza 2.0 (Monza) e Treta Lança Dez (Lancer Evo X).
-  - **Em obras:** Galope (Golf). Comboio (Kombi) só começou. Os arquivos deles em `art/cars/coachwork/` e `game/data/cars/` ainda sem commit são dos especialistas.
+  - **Prontos e publicados:** Marra Cívico Sim 2.0 (Civic Si), Rolê Moleza 2.0 (Monza), Treta Lança Dez (Lancer Evo X) e Folga Galope GTI Turbo (Golf).
+  - **Em obras:** Comboio (Kombi), Devinte (D20), Hilário (Hilux) e Dobro (Doblò). Os arquivos deles em `art/cars/coachwork/` e `game/data/cars/` ainda sem commit são dos especialistas.
   - **Régua nova:** `node art/cars/coachwork/soltas.cjs` confere se o retrovisor e as placas cabem inteiros nas caixas de `[body]`, para caírem inteiros numa batida. Achou oito caixas erradas em cinco carros já publicados, e estão corrigidas. Roda no CI.
   - **Asa de fábrica:** quem salvava o carro com outra asa via as duas ao abrir o jogo. O amassado mostrava de novo o que a oficina tinha tirado. Agora `DcBodywork.cover` guarda isso, e o `garage.gd` confere.
   - **Nota do carro:** um carro muito forte parava de ganhar nota com nitro maior. O 0 a 100 agora conta também abaixo de 4 s. As notas dos outros carros não mudam.

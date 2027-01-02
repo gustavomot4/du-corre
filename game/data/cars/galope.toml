@@ -1,0 +1,140 @@
+# Folga Galope GTI Turbo (D-164), inspirado no Golf GTI 1.8 Turbo brasileiro de 2002: vinte
+# válvulas, turbo pequeno que enche cedo e força plana de 2.000 a 5.500 rpm. Pesado na
+# frente, firme e fácil de levar. O que cada número significa está em hatch.toml.
+
+name = "Folga Galope GTI Turbo"
+mass_kg = 1282.0
+# Motor deitado na frente: 62 % do peso ali.
+center_of_mass = [0.0, 0.390, -0.30]
+inertia_kg_m2 = [1560.0, 1660.0, 470.0]
+# Cx 0,31 e 2,10 m² de frente.
+drag_area_m2 = 0.651
+rolling_resistance = 0.0120
+
+[engine]
+idle_rpm = 800.0
+redline_rpm = 6500.0
+launch_rpm = 2600.0
+# O que o motor respira sem a pressão. Com o turbo cheio dá os 235 N·m a 1.950 e os
+# 180 cv a 5.500 do carro de verdade.
+torque_curve = [
+    [1000.0, 118.0],
+    [1500.0, 147.9],
+    [1950.0, 180.5],
+    [3000.0, 183.6],
+    [4200.0, 183.6],
+    [5000.0, 182.0],
+    [5500.0, 179.7],
+    [6000.0, 160.2],
+    [6500.0, 134.4],
+]
+engine_brake_nm = 14.0
+engine_brake_nm_per_krpm = 5.4
+driveline_efficiency = 0.90
+backfire = 0.30
+
+[turbo]
+# Turbina pequena, que enche cedo. Dá menos que a do kit da oficina, que entra no lugar
+# desta e continua sendo um passo à frente.
+torque_gain = 0.28
+spool_rpm = [1150.0, 1950.0]
+lag_s = 0.24
+peak_bar = 0.6
+
+[gearbox]
+# Cinco marchas. As relações são estimadas e fecham com a máxima do carro de verdade.
+ratios = [3.30, 1.94, 1.31, 1.03, 0.84]
+reverse = 3.06
+final_drive = 3.94
+shift_time_s = 0.12
+auto_up_rpm = [2500.0, 6100.0]
+auto_down_rpm = [1250.0, 3200.0]
+
+[steering]
+max_angle_deg = 35.0
+high_speed_angle_deg = 9.5
+high_speed_kmh = 170.0
+rate = 4.9
+return_rate = 7.4
+
+[tire]
+# 205/55 R16.
+friction = 1.36
+peak_slip_ratio = 0.12
+peak_slip_angle_deg = 10.0
+shape = 1.17
+load_sensitivity = 0.08
+relaxation_length_m = 0.18
+
+[assists]
+steer_limit = 0.90
+counter_steer = 0.64
+# O de verdade foi o primeiro nacional com controle de estabilidade de série.
+stability = 0.56
+abs = 0.92
+traction_control = 0.78
+downforce_area_m2 = 0.50
+downforce_rear_share = 0.56
+roll_center_ratio = 0.46
+pedal_curve = 0.62
+brake_override = 0.90
+slide_control = 0.85
+slide_angle_deg = 37.0
+slide_grip = 0.79
+slide_hold_s = 2.5
+
+[front]
+# Bitolas, entre-eixos e raio são os da malha (art/cars/coachwork/galope.cjs).
+half_track_m = 0.7565
+z_m = -1.2555
+radius_m = 0.316
+wheel_inertia_kg_m2 = 1.25
+driven = true
+steered = true
+grip_scale = 1.00
+brake_nm = 1540.0
+handbrake_nm = 0.0
+ride_frequency_hz = 1.75
+damping_bump = 0.40
+damping_rebound = 0.63
+bump_travel_m = 0.08
+arch_clearance_m = 0.048
+anti_roll_n_per_m = 18500.0
+
+[rear]
+half_track_m = 0.747
+z_m = 1.2555
+radius_m = 0.316
+wheel_inertia_kg_m2 = 1.18
+driven = false
+steered = false
+grip_scale = 1.04
+brake_nm = 540.0
+handbrake_nm = 2000.0
+ride_frequency_hz = 1.90
+damping_bump = 0.40
+damping_rebound = 0.63
+bump_travel_m = 0.08
+arch_clearance_m = 0.048
+anti_roll_n_per_m = 14000.0
+
+[body]
+# Medido na malha (art/cars/coachwork), do lado direito. Serve às batidas: o que
+# quebra, o que cai e onde o vidro trinca.
+headlamp = [0.58, 0.668, -1.94]
+tail_lamp = [0.66, 0.79, 1.83]
+windscreen = { at = [0.0, 1.160, -0.67], half_height = 0.16, half_width = 0.55 }
+rear_window = { at = [0.0, 1.15, 1.74], half_height = 0.15, half_width = 0.50 }
+door_window = { at = [0.70, 1.11, -0.13], half_height = 0.17, half_width = 0.34 }
+# Caixas que contêm só o que se solta: o retrovisor e as placas.
+mirror = { low = [0.80, 0.90, -0.72], high = [1.05, 1.07, -0.50] }
+front_plate = { low = [-0.25, 0.40, -2.18], high = [0.25, 0.60, -2.08] }
+rear_plate = { low = [-0.25, 0.40, 1.98], high = [0.25, 0.60, 2.08] }
+
+# Quatro cilindros turbo: grave, cheio desde baixo, e o ar que a turbina puxa por cima.
+[sound]
+depth = 0.02
+ticks = 0.8
+growl = 0.50
+intake = 0.95
+seed = 180

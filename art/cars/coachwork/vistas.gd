@@ -4,10 +4,11 @@
 # the graphics card; never touches the player's files.
 #
 #   godot --path game/godot --script <this file> -- car=<id> out=<folder>
-#       [views=side,front,...] [paint=c8102e] [lit]
+#       [views=side,front,...] [paint=c8102e] [lit] [parts=diet/bones,seats/shell]
 # `side`, `left`, `front`, `rear` and `top` have no perspective: SCALE pixels are one metre, the
 # middle of the axles is in the middle of the picture, and the ground at GROUND_PX from the
-# bottom. Every other view is a photograph. Without `views` it takes them all.
+# bottom. Every other view is a photograph. Without `views` it takes them all. `parts` puts
+# parts of the workshop on, and then the car has to be in the showroom already.
 extends SceneTree
 
 const CAR := preload("res://cars/test_hatch.tscn")
@@ -69,7 +70,10 @@ func _run() -> void:
 	_car.get_node("Body").set("car_id", id)
 	root.add_child(_car)
 	var garage := ClassDB.instantiate("DcGarage") as RefCounted
-	garage.call("drive", "hatch")
+	var parts := String(_args.get("parts", "")).split(",", false)
+	garage.call("drive", "hatch" if parts.is_empty() else id)
+	for part in parts:
+		garage.call("install", part.get_slice("/", 0), part)
 	var look: Dictionary = (garage.call("look") as Dictionary).duplicate(true)
 	look["car"] = id
 	(look["tints"] as Dictionary)["body"] = Color(_args.get("paint", "b9bcc0"))

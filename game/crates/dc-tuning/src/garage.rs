@@ -358,7 +358,7 @@ mod tests {
     type Range = [f32; 2];
 
     /// Power, cv, from standing still to 100 km/h, s, and top speed, km/h.
-    const REMEMBERED: [(&str, Range, Range, Range); 14] = [
+    const REMEMBERED: [(&str, Range, Range, Range); 15] = [
         // The cheapest: the slowest of all, and the lightest.
         ("unico", [52.0, 60.0], [11.0, 15.0], [140.0, 160.0]),
         // The beetle: an air-cooled engine behind the axle, all torque and no top speed.
@@ -381,6 +381,8 @@ mod tests {
         ("hatch", [90.0, 104.0], [7.5, 10.0], [178.0, 196.0]),
         // It sleeps up to six thousand turns and then goes past the straight six.
         ("civico", [184.0, 200.0], [5.5, 8.0], [208.0, 228.0]),
+        // The turbo that the whole street wanted at the end of the nineties.
+        ("galope", [172.0, 188.0], [5.6, 7.9], [218.0, 236.0]),
         // The big sedan: all torque, and in no hurry.
         ("moleza", [105.0, 115.0], [7.9, 9.0], [178.0, 190.0]),
         // Four driven wheels and a turbo: nothing else gets off the line like it.

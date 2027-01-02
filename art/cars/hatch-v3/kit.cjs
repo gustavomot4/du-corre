@@ -26,7 +26,8 @@ const HATCH = {
   // Volta de cada para-choque (ver contour), alturas do desenho para as do carro e
   // a janela da placa. `tuck` é quanto a barra de baixo entra até deixar de ser
   // para-choque. Atrás, `open` é a metade do vão por onde sai o escape e `rise`, a
-  // altura da borda pintada nele, quando não serve a do desenho.
+  // altura da borda pintada nele, quando não serve a do desenho. `fin` é quanto as
+  // aletas do difusor passam do assoalho, .03 quando não diz.
   front: { straight: .45, turn: .36, back: -1.65, limit: 1.012, tuck: .1, heights: [.26, .3, .34, .38, .42, .46], y: y => y },
   rear: {
     straight: .45, turn: .3, back: 1.6, limit: .918, tuck: .1, heights: [.34, .38, .42, .46], y: y => y, open: .5,
@@ -477,7 +478,7 @@ const REARS = {
     for (const k of [-1, -.62, -.22, .22, .62, 1]) {
       const s = k * (half - .006), ts = span(10, .08, 1), at = ts.map(t => ramp(s, t))
       out.carbono.join(solid(at.map(([x, y, z], i) => {
-        const fall = Math.min(.012 + .055 * smooth(ts[i] * 1.4), y - floor + .03)
+        const fall = Math.min(.012 + .055 * smooth(ts[i] * 1.4), y - floor + (fit.rear.fin ?? .03))
         return [[x - .0035, y + .003, z], [x + .0035, y + .003, z], [x + .0035, y - fall, z + .004], [x - .0035, y - fall, z + .004]]
       })))
     }

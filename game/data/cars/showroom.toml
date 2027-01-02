@@ -146,6 +146,17 @@ without = ["front/race", "rear/diffuser"]
 about = "Seis canecos em linha e uma traseira sem juízo. Faz fila no posto, no farol e no coração de quem passou dos quarenta."
 
 [[car]]
+id = "galope"
+brand = "Folga"
+name = "Galope GTI Turbo"
+year = 2002
+price = 18600
+paint = "busao"
+body = ["round", "hatch"]
+without = ["front/bullbar", "rear/apron", "hood/blower"]
+about = "Vinte válvulas e um turbo que enche antes de o farol abrir. O som custou mais que a entrada, e seguro ninguém quis fazer."
+
+[[car]]
 id = "civico"
 brand = "Marra"
 name = "Cívico Sim 2.0"

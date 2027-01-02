@@ -304,18 +304,28 @@ func _check_exhausts() -> void:
 		var exit: Vector3 = Models.vector(data["exit"])
 		var pipe := (model.get_node("Pipe") as Node3D).position
 		model.free()
-		for bumper: String in ["apron", "sport", "diffuser"]:
+		for bumper: String in _offered(id, "rear", ["apron", "sport", "diffuser"]):
 			var points := _points(KitMeshes.pieces(id, "rear", bumper))
 			for style: String in ExhaustMeshes.EXHAUSTS:
 				if style != "side":
 					var room := CarModel.room_of(id)
 					room["rear"] = bumper
 					_check_tips("%s %s %s" % [id, bumper, style], style, pipe, exit, room, points)
-		for skirt: String in ["street", "sport", "blade"]:
+		for skirt: String in _offered(id, "skirts", ["street", "sport", "blade"]):
 			var room := CarModel.room_of(id)
 			room["skirts"] = skirt
 			var points := _points(KitMeshes.pieces(id, "skirts", skirt))
 			_check_tips("%s %s side" % [id, skirt], "side", pipe, exit, room, points)
+
+
+# The ones of `styles` that the shop has for a car.
+func _offered(id: String, slot: String, styles: Array[String]) -> Array[String]:
+	var shop: RefCounted = ClassDB.instantiate(&"DcGarage")
+	shop.call("drive", id)
+	var suits := {}
+	for part: Dictionary in shop.call("shelf", slot):
+		suits[(part["id"] as String).get_file()] = part["suits"]
+	return styles.filter(func(style: String) -> bool: return suits.get(style, false))
 
 
 func _check_tips(

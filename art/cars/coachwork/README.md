@@ -15,6 +15,7 @@ Carros novos do jogo, um arquivo por carro, desenhados com a mesma biblioteca. A
 | `bolota` | Folga Gole Bolota 1.6 | Gol de segunda geração, duas portas, 1997 |
 | `pareo` | Xodó Páreo Fogo 1.3 | Palio de quatro portas, 2002 |
 | `firula` | Firula 26 16V | 206 de duas portas, 2004 |
+| `galope` | Folga Galope GTI Turbo | Golf Mk4 GTI 1.8 Turbo de quatro portas, 2002 |
 | `civico` | Marra Cívico Sim 2.0 | Civic Si sedã de quatro portas, oitava geração, 2007 |
 | `moleza` | Rolê Moleza 2.0 | Monza SL/E 2.0 de duas portas, com a frente de 1988 a 1990 |
 | `lanca` | Treta Lança Dez | Lancer Evolution X GSR, sedã de quatro portas, 2009 |
@@ -242,6 +243,28 @@ As fotos só foram consultadas. Nenhuma entra no repositório nem no jogo.
 - O emblema da Marra, uma crista de galo de briga, é invenção nossa. Não lembra o da marca de verdade. A versão se escreve SIM na grade, na tampa e na porta de trás.
 
 Peso por fora: 190 mil triângulos (189.518).
+
+### Folga Galope GTI Turbo
+
+| | Medida | De onde |
+|---|---|---|
+| Comprimento, largura e altura | 4,149 × 1,735 × 1,459 m | ficha. A malha tem 4,16 × 1,74 × 1,44 m, sem retrovisores e antena |
+| Entre-eixos | 2,515 m | ficha. A malha usa 2,511 m |
+| Bitolas | 1,513 m na frente e 1,494 m atrás | ficha |
+| Motor | 1.8 turbo de 20 válvulas, 180 cv a 5.500 rpm e 235 N·m (24 kgfm) a 1.950 rpm | Car Blog BR |
+| Peso, Cx e área | 1.282 kg, 0,31 e 2,10 m² | ficha, na página da versão de 150 cv |
+| Marchas | cinco, com relações estimadas | as fontes só dão o número de marchas. A máxima fecha com a de verdade |
+| Curva de torque | dois pontos das fontes, e o resto estimado | |
+| Pneu 205/55 R16 | raio de 0,316 m | conta. A roda de 16 polegadas é a da versão de 180 cv |
+| Curvas da chapa, faróis, vidros e interior | | medidos no desenho em vistas e nas fotos |
+
+- Ficha: [Ficha Completa, GTI 1.8 Turbo 2002](https://www.fichacompleta.com.br/en/carros/comparativo/golf-gti-1-8-turbo-2002-vs-golf-gti-1-8-turbo-2003-vs-golf-gti-1-8-turbo-2004).
+- Texto e fotos de imprensa do carro brasileiro de 180 cv, por fora e por dentro: [Car Blog BR](https://www.car.blog.br/2015/01/vw-golf-gti-2002-fotos-especificacoes-e.html).
+- Vistas, usadas só para medir: [Golf IV de cinco portas](https://getoutlines.com/blueprints/6864/1997-volkswagen-golf-iv-(mk4-a4-1j)-5-door-blueprints).
+- Fotos: [categoria do Golf IV GTI no Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Volkswagen_Golf_IV_GTI). As mais usadas foram "VW Golf GTI (IV) – Frontansicht" e "– Heckansicht, 13. Juni 2011, Wuppertal.jpg", e "20th Interior.jpg".
+- Lidos só no resultado da busca, sem abrir a página: [Webmotors](https://www.webmotors.com.br/wm1/?p=666289), para a roda de 16, e [cars-data](https://cars-data.com/en/volkswagen/golf/mk4/1-8-5v-turbo-gti-180hp--26047/specs), com 7,9 s e 222 km/h.
+
+Peso: 177 mil triângulos por fora, 177 mil por dentro e 308 mil nas peças da oficina.
 
 ### Rolê Moleza 2.0
 
