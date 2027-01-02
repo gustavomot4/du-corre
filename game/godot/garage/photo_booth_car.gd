@@ -9,6 +9,7 @@ const CarModel := preload("res://cars/car_model.gd")
 const CarWheels := preload("res://cars/car_wheels.gd")
 const Models := preload("res://cars/models.gd")
 const Wraps := preload("res://cars/finish/wraps.gd")
+const Fittings := preload("res://cars/cabin/fittings.gd")
 const LEFT_OUT: PackedStringArray = ["Collision", "CollisionCabin", "HoodCamera"]
 ## The files of a car, and whether each one is wanted with versions for far away, as
 ## Models and the cabin ask for them.
@@ -80,6 +81,8 @@ static func is_at_hand(look: Dictionary, inside: bool) -> bool:
 	for part: String in FILES:
 		if part != "cabin" or inside:
 			ready = _is_read(car, part) and ready
+	if inside:
+		ready = _is_read(Fittings.ID, "cabin") and ready
 	var design: String = (look.get("styles", {}) as Dictionary).get("wrap", "")
 	return ready and (design.is_empty() or _is_drawn(design))
 

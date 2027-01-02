@@ -16,12 +16,22 @@ const int PLAID = 8;
 const int LEOPARD = 9;
 const int WOOD = 10;
 const int RIBBED = 11;
+const int CARBON = 12;
+const int QUILT = 13;
+const int VELVET = 14;
+const int BURNT = 15;
+const int SHEET = 16;
+const int JEANS = 17;
 
 uniform int kind;
 uniform vec4 base : source_color = vec4(0.1, 0.1, 0.1, 1.0);
 /// Light of the instruments, 0 off to 1.
 uniform float backlight = 0.0;
 uniform vec4 backlight_color : source_color = vec4(1.0, 0.62, 0.3, 1.0);
+/// Thread of the seams; without alpha, a lighter shade of the cloth itself.
+uniform vec4 thread_color : source_color = vec4(0.0);
+/// The lamp of whoever looks around in here with the car parked, 0 off to 1.
+uniform float work_light = 0.0;
 /// Own light of a LAMP surface.
 uniform float glow = 0.0;
 uniform vec3 cluster = vec3(-0.36, 0.998, -0.572);
@@ -41,6 +51,9 @@ instance uniform vec3 pivot = vec3(0.0);
 
 varying vec3 at;
 varying vec3 car_normal;
+// The same in the axes of the part, for a texture that turns with it.
+varying vec3 in_part;
+varying vec3 part_normal;
 // The car's axes in view space.
 varying flat vec3 axis_x;
 varying flat vec3 axis_y;
@@ -68,6 +81,8 @@ float bumps(vec2 p) {
 }
 
 void vertex() {
+	in_part = VERTEX;
+	part_normal = NORMAL;
 	at = rotated(VERTEX, turn) + pivot;
 	car_normal = rotated(NORMAL, turn);
 	mat3 to_view = mat3(VIEW_MATRIX * MODEL_MATRIX);
@@ -109,10 +124,25 @@ float spots(vec2 p) {
 	return max(ring, 0.5 * smoothstep(size, size - 0.08, near));
 }
 
+// Side by side on a seam: 1 on a stitch, 0 between two of them.
+float stitches(float along, float across, float pixel) {
+	float dash = smoothstep(0.34, 0.26, abs(fract(along * 190.0) - 0.5));
+	return dash * smoothstep(0.0011 + pixel, 0.0005, abs(across));
+}
+
+// What a polished surface mirrors under the work lamp: a wide white panel above, its
+// reflection on the floor and the dark room between them.
+vec3 studio(vec3 ray, float blur) {
+	float panel = smoothstep(0.32 - blur, 0.46 + blur, ray.y) * smoothstep(1.0 + blur, 0.86 - blur, abs(ray.x));
+	float strip = smoothstep(0.10 + blur, 0.02, abs(ray.x - 0.62)) * smoothstep(-0.5, -0.1, ray.y);
+	float ground = smoothstep(-0.25 + blur, -0.9, ray.y);
+	return vec3(0.045) + vec3(1.0, 0.98, 0.95) * panel * 0.95 + vec3(0.75, 0.86, 1.0) * strip * 0.5 + vec3(0.2, 0.18, 0.16) * ground;
+}
+
 void fragment() {
 	vec3 face = normalize(car_normal) * (FRONT_FACING ? 1.0 : -1.0);
-	vec3 wide = abs(face);
-	vec2 uv = wide.y > max(wide.x, wide.z) ? at.xz : (wide.x > wide.z ? at.zy : at.xy);
+	vec3 wide = abs(part_normal);
+	vec2 uv = wide.y > max(wide.x, wide.z) ? in_part.xz : (wide.x > wide.z ? in_part.zy : in_part.xy);
 	float pixel = max(length(dFdx(uv)), length(dFdy(uv)));
 	vec3 color = base.rgb;
 	float rough = 0.72;
@@ -178,11 +208,79 @@ void fragment() {
 		rough = 0.5;
 		shine = 0.42;
 	} else if (kind == WOOD) {
-		// Varnished: long grain under a clear coat.
-		float grain = bumps(vec2(at.x * 260.0 + 3.0 * bumps(at.xy * 9.0), at.y * 34.0));
-		color *= 0.62 + 0.75 * grain;
-		rough = 0.16;
-		shine = 0.55;
+		// Varnished: rings of a log that lies across the car, wavy, with pores, under a clear
+		// coat. Cut out of the log and not painted on, so the grain goes around every corner.
+		// A dashboard is veneer: wider rings than the ones of a knob.
+		vec3 p = in_part + vec3(0.0, 0.11, 0.07);
+		float depth = length(p.yz * vec2(1.0, 0.7)) + 0.012 * bumps(vec2(p.x * 7.0, (p.y + p.z) * 20.0));
+		depth += 0.003 * bumps(vec2(p.x * 26.0, (p.y - p.z) * 80.0));
+		float ring = 0.5 + 0.5 * sin(depth * mix(330.0, 640.0, step(0.001, length(pivot))));
+		float pores = bumps(vec2(p.x * 90.0, depth * 1500.0)) * (1.0 - smoothstep(0.0005, 0.002, pixel));
+		color *= 0.5 + 0.6 * ring * ring + 0.34 * bumps(vec2(p.x * 18.0, depth * 240.0));
+		color *= 1.0 - 0.35 * pores * pores;
+		rough = 0.13;
+		shine = 0.6;
+	} else if (kind == CARBON) {
+		// Twill: each tow goes over two and under two, and mirrors light one way only.
+		vec2 tow = uv * 400.0;
+		vec2 cell = floor(tow);
+		bool over = mod(cell.x + cell.y, 4.0) < 2.0;
+		float seen = 1.0 - smoothstep(0.0009, 0.0032, pixel);
+		float across = (over ? fract(tow.x) : fract(tow.y)) - 0.5;
+		float lit = over ? 0.5 + 0.5 * face.x + 0.35 * face.y : 0.5 + 0.5 * face.y - 0.2 * face.x;
+		float bright = mix(1.0, mix(0.55, 1.75, clamp(lit, 0.0, 1.0)) * (1.0 - 1.5 * across * across), seen);
+		color *= bright;
+		tilt = (over ? vec2(0.22 * across, 0.0) : vec2(0.0, 0.22 * across)) * seen;
+		rough = 0.13;
+		shine = 0.6;
+	} else if (kind == QUILT) {
+		// Leather sewn in diamonds over foam: each one swells, the seams are sewn through.
+		vec2 turned = vec2(uv.x + uv.y * 0.78, uv.x - uv.y * 0.78) * 15.5;
+		vec2 in_cell = fract(turned) - 0.5;
+		float seen = 1.0 - smoothstep(0.003, 0.012, pixel);
+		vec2 swell = in_cell * abs(in_cell) * 3.6;
+		tilt = vec2(swell.x + swell.y, (swell.x - swell.y) * 0.78) * 0.9 * seen;
+		vec2 edge = (0.5 - abs(in_cell)) / 15.5 * 0.79;
+		float seam = min(edge.x, edge.y);
+		float along = edge.x < edge.y ? uv.y * 1.27 : uv.y * 1.27 + 0.5;
+		color *= 0.86 + 0.28 * bumps(uv * 420.0) * (1.0 - smoothstep(0.0005, 0.002, pixel));
+		color *= mix(1.0, 0.42, smoothstep(0.0026 + pixel, 0.0, seam) * seen);
+		vec3 sewn = thread_color.a > 0.5 ? thread_color.rgb : base.rgb * 2.2 + 0.02;
+		color = mix(color, sewn, 0.9 * stitches(along, seam, pixel) * seen);
+		rough = 0.42;
+		shine = 0.45;
+	} else if (kind == VELVET) {
+		// Short pile: dark looked at straight on, bright at the edges, brushed by hands.
+		float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+		float brushed = bumps(uv * vec2(9.0, 15.0)) * 0.6 + bumps(uv * 31.0) * 0.4;
+		color *= 0.62 + 0.5 * brushed + 1.9 * edge * edge;
+		rough = 1.0;
+		shine = 0.04;
+	} else if (kind == BURNT) {
+		// Titanium that went through the torch: straw, purple and blue, from the base up.
+		float heat = clamp((length(in_part) - 0.150) / 0.135, 0.0, 1.0) + 0.05 * (bumps(in_part.xz * 120.0) - 0.5);
+		color = mix(vec3(0.62, 0.60, 0.58), vec3(0.72, 0.42, 0.13), smoothstep(0.05, 0.28, heat));
+		color = mix(color, vec3(0.42, 0.10, 0.34), smoothstep(0.30, 0.52, heat));
+		color = mix(color, vec3(0.07, 0.13, 0.52), smoothstep(0.52, 0.74, heat));
+		color = mix(color, vec3(0.12, 0.42, 0.60), smoothstep(0.80, 1.0, heat));
+		rough = 0.2;
+		metal = 1.0;
+	} else if (kind == SHEET) {
+		// Bare sheet with the paint of the body: thin in the corners, primer coming through.
+		float worn = bumps(uv * 6.0) * 0.5 + bumps(uv * 33.0) * 0.25 + bumps(uv * 130.0) * 0.25;
+		vec3 primer = vec3(dot(color, vec3(0.3, 0.5, 0.2))) * 0.7 + 0.05;
+		color = mix(color * (0.72 + 0.4 * bumps(uv * 4.0)), primer, 0.42 * smoothstep(0.5, 0.95, worn));
+		float spray = bumps(uv * 900.0) * (1.0 - smoothstep(0.0005, 0.002, pixel));
+		rough = 0.38 + 0.22 * worn + 0.12 * spray;
+		shine = 0.5;
+	} else if (kind == JEANS) {
+		float seen = 1.0 - smoothstep(0.0004, 0.0017, pixel);
+		float twill = 0.5 + 0.5 * sin((uv.x + uv.y * 1.6) * 2100.0);
+		float faded = bumps(uv * 8.0) * 0.6 + bumps(uv * vec2(60.0, 9.0)) * 0.4;
+		color *= 0.7 + 0.75 * faded;
+		color = mix(color, color * 0.55 + vec3(0.16, 0.18, 0.2) * twill, 0.55 * seen);
+		rough = 0.97;
+		shine = 0.1;
 	} else if (kind == FELT) {
 		color *= 0.86 + 0.24 * bumps(uv * 520.0) * (1.0 - smoothstep(0.0008, 0.003, pixel));
 		rough = 1.0;
@@ -208,8 +306,10 @@ void fragment() {
 		shine = 0.1;
 	}
 
-	vec3 right = wide.x > max(wide.y, wide.z) ? axis_z : axis_x;
-	vec3 up = wide.y > max(wide.x, wide.z) ? axis_z : axis_y;
+	vec3 right = rotated(wide.x > max(wide.y, wide.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), turn);
+	right = mat3(axis_x, axis_y, axis_z) * right;
+	vec3 up = rotated(wide.y > max(wide.x, wide.z) ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0), turn);
+	up = mat3(axis_x, axis_y, axis_z) * up;
 	NORMAL = normalize(NORMAL + right * tilt.x + up * tilt.y);
 	ALBEDO = color;
 	ROUGHNESS = rough;
@@ -226,6 +326,18 @@ void fragment() {
 	float gap = dot(to_cluster, to_cluster);
 	float spill = max(dot(face, to_cluster) / sqrt(gap), 0.0) / (1.0 + gap * 60.0);
 	EMISSION = color * backlight_color.rgb * backlight * spill * 1.6;
+	if (work_light > 0.0) {
+		// Over the left shoulder of whoever looks, with a faint one on the other side.
+		float key = clamp(dot(NORMAL, normalize(vec3(-0.45, 0.72, 0.62))), 0.0, 1.0);
+		float back_up = clamp(dot(NORMAL, normalize(vec3(0.85, 0.05, 0.4))), 0.0, 1.0);
+		vec3 soft = color * (1.0 - metal) * (0.10 + 0.62 * key + 0.16 * back_up);
+		vec3 ray = reflect(-VIEW, NORMAL);
+		float polish = 1.0 - smoothstep(0.1, 0.62, rough);
+		float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+		float skin = mix(0.045, 0.5, pow(1.0 - facing, 5.0)) * 2.0 * shine;
+		vec3 mirror = studio(ray, rough) * mix(vec3(skin), color, metal);
+		EMISSION += (soft + mirror * max(polish, 0.75 * metal)) * work_light;
+	}
 	if (kind == LAMP) {
 		EMISSION += base.rgb * glow;
 	} else if (kind == DIAL) {

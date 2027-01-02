@@ -23,6 +23,7 @@ const Finish := preload("res://cars/finish/car_finish.gd")
 const Wraps := preload("res://cars/finish/wraps.gd")
 const Neon := preload("res://cars/neon.gd")
 const Trims := preload("res://cars/cabin/trims.gd")
+const Fittings := preload("res://cars/cabin/fittings.gd")
 const Guide := preload("res://garage/garage_guide.gd")
 const FloorMirror := preload("res://shared/graphics/floor_mirror.gd")
 const Buses := preload("res://shared/sound/buses.gd")
@@ -34,11 +35,13 @@ const LAUNCH_KMH := 80.0
 ## their foot, and the share of it that nothing may cover, on any car.
 const IN_SIGHT := {
 	"shifter": ["GearLever", 0.13, 0.95],
-	"seats": ["Seats", 0.0, 0.85],
+	"seats": ["Seat", 0.0, 0.75],
 	"nitro": ["Bottle", 0.0, 0.7],
 	"gauges": ["", 0.0, 0.65],
-	"brakes:hydraulic-handbrake": ["Handbrake", 0.03, 0.8],
+	"brakes:hydraulic-handbrake": ["Handbrake", 0.03, 0.6],
 }
+## Starts like the seats the page shows, but is behind them.
+const NOT_SHOWN := "SeatRear"
 ## Points looked at on each mesh or dial.
 const SAMPLES := 24
 
@@ -501,9 +504,13 @@ func _check_cabin(screen: Node, car: Node) -> void:
 		for part: Dictionary in _garage.call("shelf", slot):
 			var look: Dictionary = _garage.call("look_if", slot, part["id"])
 			var style: String = look["styles"][slot]
-			var there := (cabin.get("_model") as Node).has_node("%s_%s" % [node, style])
-			_expect(there, "%s has no mesh" % part["id"])
+			_check_fitting("%s_%s" % [node, style], part["id"])
+	for part: Dictionary in _garage.call("shelf", "seats"):
+		var style: String = (part["id"] as String).get_slice("/", 1)
+		if not Trims.SHAPES.has(style):
+			_check_fitting("%s_%s" % [Fittings.SEAT, style], part["id"])
 	await _check_bottles(screen, cabin.get("_model"))
+	await _check_diet(screen, cabin.get("_model"))
 	screen.call("open_page", "steering")
 	_card(screen, 2).grab_focus()
 	await _frames(2)
@@ -515,6 +522,31 @@ func _check_cabin(screen: Node, car: Node) -> void:
 	await _frames(12)
 	_expect(not bool(screen.get_node("Camera").call("is_inside")), "the camera stayed inside")
 	_expect((car.get_node("Body") as Node3D).visible, "the body did not come back")
+
+
+func _check_fitting(piece: String, id: String) -> void:
+	var found := Fittings.take(piece)
+	_expect(found != null, "%s has no mesh" % id)
+	if found != null:
+		found.free()
+
+
+# The diet takes things out of the car for real, and puts them back.
+func _check_diet(screen: Node, model: Node) -> void:
+	screen.call("open_page", "diet")
+	var shelf: Array = [{"id": ""}] + Array(_garage.call("shelf", "diet"))
+	for i in shelf.size():
+		_card(screen, i).grab_focus()
+		await _frames(2)
+		var diet: String = (shelf[i]["id"] as String).get_slice("/", 1)
+		for part: String in Fittings.TAKEN["bones"]:
+			var shown: bool = (model.get_node(part) as Node3D).visible
+			_expect(shown != (part in Fittings.TAKEN.get(diet, [])), "%s on '%s'" % [part, diet])
+		for part: String in Fittings.LAID_BARE["bones"]:
+			var shown: bool = (model.get_node(part) as Node3D).visible
+			_expect(
+				shown == (part in Fittings.LAID_BARE.get(diet, [])), "%s on '%s'" % [part, diet]
+			)
 
 
 # Each nitro is a bottle of its own on the floor, and the stock car has none.
@@ -570,7 +602,7 @@ func _check_views() -> void:
 		(car as RigidBody3D).freeze = true
 		root.add_child(car)
 		if bool(car.get_node("Cabin").call("prepare")):
-			for seats: String in ["", "seats/bucket"]:
+			for seats: String in ["", "seats/bucket", "seats/shell", "seats/gamer", "seats/lounge"]:
 				other.call("install", "seats", seats)
 				for page: String in IN_SIGHT:
 					await _check_view(other, car, page, camera)
@@ -582,10 +614,6 @@ func _check_views() -> void:
 func _check_view(garage: RefCounted, car: Node, page: String, camera: Camera3D) -> void:
 	var cabin := car.get_node("Cabin")
 	var from: Vector3 = cabin.call("view_origin", page)
-	camera.call("look_inside", from + Guide.INSIDE[page][0], from + Guide.INSIDE[page][1])
-	await process_frame
-	camera.call("jump")
-	var eye := camera.get_camera_transform().origin
 	var seats: String = garage.call("installed", "seats")
 	var parts: Array = [seats]
 	var slot := page.get_slice(":", 0)
@@ -601,11 +629,17 @@ func _check_view(garage: RefCounted, car: Node, page: String, camera: Camera3D) 
 			func(part: Dictionary) -> String: return part["id"]
 		)
 	for part: String in parts:
+		var place: Array = Guide.INSIDE.get(part.replace("/", ":"), Guide.INSIDE[page])
+		camera.call("look_inside", from + place[0], from + place[1])
+		await process_frame
+		camera.call("jump")
+		var eye := camera.get_camera_transform().origin
 		car.get_node("Body").call("dress", garage.call("look_if", slot, part))
 		var shown := _dials(cabin) if page == "gauges" else PackedVector3Array()
 		var covers := []
 		for node: Node3D in (cabin.get("_model") as Node).get_children():
 			var is_it: bool = page != "gauges" and node.name.begins_with(IN_SIGHT[page][0])
+			is_it = is_it and node.name != NOT_SHOWN
 			if not node.visible:
 				continue
 			for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", false, false):

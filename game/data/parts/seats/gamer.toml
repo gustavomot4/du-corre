@@ -1,0 +1,7 @@
+name = "Cadeira gamer"
+brand = "Magrela"
+about = "Almofada no pescoço, almofada na lombar e faixa verde. Falta só o teclado."
+price = 1250
+order = 7
+mass_kg = 8.0
+mass_at = [0.0, 0.55, 0.2]

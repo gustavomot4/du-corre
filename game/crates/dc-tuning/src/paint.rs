@@ -89,16 +89,28 @@ pub enum Tint {
     Neon,
     /// The light of the instruments.
     Dash,
+    /// The middle of the seats.
+    Seats,
+    /// Their sides and headrests.
+    Bolsters,
+    /// Doors, console and dashboard.
+    Trim,
+    /// Seams, piping and belts.
+    Stitch,
 }
 
 impl Tint {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 10] = [
         Self::Body,
         Self::Second,
         Self::Wheels,
         Self::Calipers,
         Self::Neon,
         Self::Dash,
+        Self::Seats,
+        Self::Bolsters,
+        Self::Trim,
+        Self::Stitch,
     ];
 
     pub fn key(self) -> &'static str {
@@ -109,6 +121,10 @@ impl Tint {
             Self::Calipers => "calipers",
             Self::Neon => "neon",
             Self::Dash => "dash",
+            Self::Seats => "seats",
+            Self::Bolsters => "bolsters",
+            Self::Trim => "trim",
+            Self::Stitch => "stitch",
         }
     }
 
@@ -134,7 +150,7 @@ impl Tint {
     }
 
     /// The colour of something nobody chose one for. `None` is the metal or the
-    /// plastic it came in.
+    /// plastic or the cloth it came in.
     pub fn default_for(self, body: &Paint) -> Option<&'static Paint> {
         match self {
             Self::Body => Some(&Paint::ALL[0]),
@@ -148,7 +164,12 @@ impl Tint {
             }
             Self::Neon => self.find("lan"),
             Self::Dash => Some(&Paint::GLOWS[0]),
-            Self::Wheels | Self::Calipers => None,
+            Self::Wheels
+            | Self::Calipers
+            | Self::Seats
+            | Self::Bolsters
+            | Self::Trim
+            | Self::Stitch => None,
         }
     }
 }

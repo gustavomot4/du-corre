@@ -1,0 +1,7 @@
+name = "Poltrona da vó"
+brand = "Tapeçaria Dois Irmãos"
+about = "Baixa, larga e em gomos. Dá sono até no sinal fechado."
+price = 860
+order = 8
+mass_kg = 6.0
+mass_at = [0.0, 0.5, 0.2]

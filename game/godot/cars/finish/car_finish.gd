@@ -41,6 +41,12 @@ const COATS: PackedStringArray = [
 const FILMS: PackedStringArray = ["", "light", "dark", "limo", "mirror", "rainbow"]
 const HEADLIGHTS: PackedStringArray = ["", "black", "yellow", "xenon", "halo"]
 const TAILLIGHTS: PackedStringArray = ["", "smoked", "crystal", "led"]
+## Seats still in the car on each diet, as the windows show them: driver, passenger, rear.
+const SEATED := {
+	"strip": Vector3(1.0, 1.0, 0.0),
+	"panels": Vector3(1.0, 0.0, 0.0),
+	"bones": Vector3(1.0, 0.0, 0.0),
+}
 ## Colour of the plastic over the headlamps, by HEADLIGHTS.
 const LENSES: Array[Color] = [
 	Color(0.764, 0.824, 0.867, 0.19),
@@ -122,6 +128,7 @@ func wear(look: Dictionary) -> void:
 	_tell("pintura", "number_at", Wraps.number_of(design, Models.vector(_surface.get("sheet"))))
 	for key: String in ["vidro", "vidroEscuro"]:
 		_tell(key, "film", 1 + _place(FILMS, styles, "film"))
+		_tell(key, "seated", SEATED.get(styles.get("diet", ""), Vector3.ONE))
 	var head := _place(HEADLIGHTS, styles, "headlights")
 	for key: String in ["farol", "lampada"]:
 		_tell(key, "style", head)

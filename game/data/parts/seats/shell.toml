@@ -1,0 +1,7 @@
+name = "Casca de carbono"
+brand = "Magrela"
+about = "Uma casca, três espumas e um cinto. Conforto não tava na lista."
+price = 3900
+order = 6
+mass_kg = -24.0
+mass_at = [0.0, 0.5, 0.2]

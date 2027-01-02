@@ -34,6 +34,8 @@ uniform vec4 defogger = vec4(1.42, 1.68, .44, .032);
 uniform bool raised_wires = true;
 // Encostos vistos pelo vidro: z da frente, z de trás, x e altura da cabeça.
 uniform vec4 seats = vec4(.34, 1.2, .36, 1.135);
+// Quais ainda estão no carro: o do motorista, o do carona e o de trás.
+uniform vec3 seated = vec3(1.);
 // Janela do lado de lá: y de baixo, y de cima, z da frente e z de trás.
 uniform vec4 far_window = vec4(.9, 1.34, -.75, 1.6);
 // z da coluna dessa janela e x da parede.
@@ -185,6 +187,7 @@ vec3 cabin_behind(vec3 at, vec3 way) {
 		vec2 trunk = vec2(across - wide, q.y - seats.w + .175);
 		float back = length(max(trunk, 0.)) - .06;
 		float shape = 1. - smoothstep(-.004, .012, min(rest, back));
+		shape *= row == 1 ? seated.z : (q.x < 0. ? seated.x : seated.y);
 		shape *= step(abs(q.x), far_post.y) * step(q.y, far_window.y + .02);
 		light = mix(light, row == 0 ? .02 : .013, shape * seen);
 		seen *= 1. - shape;

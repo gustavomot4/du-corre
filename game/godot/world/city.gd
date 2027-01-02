@@ -15,6 +15,7 @@ const Daylight := preload("res://world/daylight.gd")
 const CarMirror := preload("res://cars/finish/car_mirror.gd")
 const Trip := preload("res://shared/trip.gd")
 const CarPrep := preload("res://cars/car_prep.gd")
+const Fittings := preload("res://cars/cabin/fittings.gd")
 const Models := preload("res://cars/models.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const PlayerCareer := preload("res://shared/career/player_career.gd")
@@ -173,7 +174,9 @@ func _warm_car() -> bool:
 	if not _car_asked:
 		_car_asked = true
 		Models.warm(id, "cabin")
-	return CarPrep.is_ready(look) and Models.is_read(id, "cabin")
+		Models.warm(Fittings.ID, "cabin")
+	var inside := Models.is_read(id, "cabin") and Models.is_read(Fittings.ID, "cabin")
+	return CarPrep.is_ready(look) and inside
 
 
 # Everything that stands or moves in the streets. The nodes may still be outside the tree.

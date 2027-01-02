@@ -16,6 +16,7 @@ signal wiped
 const Models := preload("res://cars/models.gd")
 const Look := preload("res://cars/cabin/cabin_kind.gd")
 const Trims := preload("res://cars/cabin/trims.gd")
+const Fittings := preload("res://cars/cabin/fittings.gd")
 const Gauges := preload("res://cars/cabin/gauges.gd")
 const DashPrints := preload("res://cars/cabin/dash_prints.gd")
 const RearView := preload("res://cars/cabin/rear_view.gd")
@@ -24,6 +25,7 @@ const Vao := preload("res://shared/ui/vao.gd")
 const SURFACE := preload("res://cars/cabin/cabin.gdshader")
 const GLASS := preload("res://cars/cabin/windshield.gdshader")
 const MIRROR := preload("res://cars/cabin/mirror.gdshader")
+const RESIN := preload("res://cars/cabin/resin.gdshader")
 ## Only cameras inside the car see this layer; the mirrors leave it out.
 const LAYER := 1 << 4
 
@@ -34,7 +36,7 @@ const SURFACES := {
 	"trim": Look.Kind.PLASTIC,
 	"vinyl": Look.Kind.PLASTIC,
 	"rubber": Look.Kind.PLASTIC,
-	"leather": Look.Kind.PLASTIC,
+	"leather": Look.Kind.HIDE,
 	"fabric": Look.Kind.FABRIC,
 	"strap": Look.Kind.FELT,
 	"lining": Look.Kind.FELT,
@@ -57,19 +59,42 @@ const SURFACES := {
 	"shift": Look.Kind.LAMP,
 	"steelHose": Look.Kind.METAL,
 	"silver": Look.Kind.SMOOTH,
+	"lacquer": Look.Kind.SMOOTH,
+	"ivory": Look.Kind.SMOOTH,
+	"red": Look.Kind.SMOOTH,
+	"lime": Look.Kind.SMOOTH,
+	"satin": Look.Kind.SMOOTH,
+	"bone": Look.Kind.PLASTIC,
+	"cream": Look.Kind.PLASTIC,
+	"piping": Look.Kind.PLASTIC,
+	"sand": Look.Kind.FELT,
+	"foam": Look.Kind.FELT,
+	"bitumen": Look.Kind.FELT,
+	"inlay": Look.Kind.WOOD,
+	"steel": Look.Kind.METAL,
+	"brushed": Look.Kind.METAL,
+	"brass": Look.Kind.METAL,
+	"carbon": Look.Kind.CARBON,
+	"shell": Look.Kind.CARBON,
+	"fibre": Look.Kind.CARBON,
+	"burnt": Look.Kind.BURNT,
+	"sheet": Look.Kind.SHEET,
+	"cage": Look.Kind.SMOOTH,
 }
+## Clear, so it has a shader of its own.
+const CLEAR := "resin"
 ## Upholstery some cars leave the factory with instead of the woven cloth, by the name
 ## the mesh gives it.
 const CLOTHS := {"ribbed": Look.Kind.RIBBED}
 const UPHOLSTERED: PackedStringArray = ["fabric", "insert"]
 ## What the workshop swaps: the node of the mesh for each slot. The one of a style is
-## called `<node>_<style>`; a style without its own keeps the original.
-const SWAPS := {
-	"steering": "SteeringWheel",
-	"shifter": "GearLever",
-	"seats": "Seats",
-	"brakes": "Handbrake",
-}
+## called `<node>_<style>`, in the mesh of the car or among the Fittings; a style without
+## its own keeps the original.
+const SWAPS := {"steering": "SteeringWheel", "shifter": "GearLever", "brakes": "Handbrake"}
+## Before the name of a material that came with a fitting and does not change with the car.
+const OF_SHOP := "shop:"
+## What a fitting shares with the car, so the upholstery and the colours reach it.
+const SHARED: PackedStringArray = ["fabric", "vinyl", "stitch", "piping", "harness"]
 const GAUGES: PackedStringArray = ["tacho", "boost", "trio"]
 ## The nitro on the floor: one node for each part, `Bottle_<style>`.
 const BOTTLE := "Bottle"
@@ -80,7 +105,7 @@ const FILMS := {"light": 0.86, "dark": 0.68, "limo": 0.46, "mirror": 0.72, "rain
 ## Shared with the painted body, so the bonnet follows its colour and rain.
 const BODY_FINISH := {"pintura": "pintura", "trimOutside": "trim"}
 const WINDOWS := {"glassFront": 0, "glassSide": 1, "glassRear": 2}
-const MOVING := ["Handbrake", "Ribbon"]
+const MOVING := ["Handbrake", "Ribbon", "Gaiter"]
 
 const STEERING_RATIO := 13.0
 const STEERING_SOFT_LIMIT := deg_to_rad(330.0)
@@ -111,6 +136,13 @@ const RAIN_FROM := 0.6
 
 ## The driver's eyes, or null without the mesh.
 var eye: CockpitCamera
+## The lamp of whoever looks around in here with the car parked, 0 off to 1: no light of a
+## closed room gets in through the windows.
+var work_light := 0.0:
+	set(value):
+		work_light = value
+		for material in _surfaces:
+			material.set_shader_parameter("work_light", value)
 
 var _car: Node3D
 var _body: Node3D
@@ -136,6 +168,8 @@ var _inside := false
 var _visited := false
 var _made := {}
 var _factory := {}
+## The fittings that are on, by what they stand for: [style, nodes].
+var _fitted := {}
 var _gauges: Gauges
 var _bonnet: Array[MeshInstance3D] = []
 var _backlight := -1.0
@@ -194,7 +228,7 @@ func _on_dressed() -> void:
 			part.queue_free()
 	for list: Array in [_surfaces, _panes, _mirrors, _wipers, _bonnet]:
 		list.clear()
-	for table: Dictionary in [_parts, _rests, _made, _factory]:
+	for table: Dictionary in [_parts, _rests, _made, _factory, _fitted]:
 		table.clear()
 	_backlight = -1.0
 	if _build():
@@ -212,7 +246,7 @@ func _build() -> bool:
 	add_child(_model)
 	var shell := _model.get_node_or_null("Cabin")
 	_measures = shell.get_meta(&"extras", {}) if shell != null else {}
-	_dress()
+	_dress(_model)
 	_fit_mirrors()
 	_fit_dials()
 	for part: String in MOVING:
@@ -237,6 +271,7 @@ func is_occupied() -> bool:
 func visit(inside: bool) -> void:
 	if prepare():
 		_visited = inside
+		work_light = float(inside)
 		_set_inside(inside)
 
 
@@ -245,8 +280,12 @@ func visit(inside: bool) -> void:
 func view_origin(shot: String) -> Vector3:
 	if _model == null:
 		return Vector3.ZERO
-	if VIEWED_FROM.has(shot):
-		return (_model.get_node(VIEWED_FROM[shot]) as Node3D).position
+	var part: String = VIEWED_FROM.get(shot, VIEWED_FROM.get(shot.get_slice(":", 0), ""))
+	if not part.is_empty():
+		var original := _model.get_node(part) as Node3D
+		# The lever of an old car stands taller than the ones of the workshop.
+		var taller := float(_measures.get("lever", 0.0)) if original.visible else 0.0
+		return original.position + Vector3.UP * taller
 	return _seat() - FIRST_SEAT
 
 
@@ -256,16 +295,9 @@ func _fit() -> void:
 	var look: Dictionary = _body.get("look") if _body != null and "look" in _body else {}
 	var styles: Dictionary = look.get("styles", {})
 	for slot: String in SWAPS:
-		var stock: String = SWAPS[slot]
-		var chosen := "%s_%s" % [stock, styles.get(slot, "")]
-		if not _model.has_node(chosen):
-			chosen = stock
-		for node: Node3D in _model.get_children():
-			if node.name == stock or node.name.begins_with(stock + "_"):
-				node.visible = node.name == chosen
-		if slot != "seats":
-			_loosen(_model.get_node(chosen))
-			_parts[stock] = _model.get_node(chosen)
+		_swap(SWAPS[slot], styles.get(slot, ""))
+	_seat_in(styles.get("seats", ""))
+	_strip(styles.get("diet", ""))
 	var gauges: String = styles.get("gauges", "")
 	for style in GAUGES:
 		(_model.get_node("Gauges_" + style) as Node3D).visible = style == gauges
@@ -275,7 +307,7 @@ func _fit() -> void:
 	var bottle := "%s_%s" % [BOTTLE, styles.get("nitro", "")]
 	for node: Node3D in _model.find_children(BOTTLE + "*", "Node3D", false, false):
 		node.visible = node.name == bottle
-	_upholster(styles)
+	_upholster(styles, look.get("tints", {}))
 	var own := Color(str(_measures.get("dash", "#" + FACTORY_LIGHT.to_html(false))))
 	_light_with((look.get("tints", {}) as Dictionary).get("dash", own))
 	for pane in _panes:
@@ -283,12 +315,82 @@ func _fit() -> void:
 	_bring_bonnet()
 
 
-func _upholster(styles: Dictionary) -> void:
-	var chosen := Trims.of(styles)
+# Puts the part of this style where the one of the factory stands.
+func _swap(stock: String, style: String) -> void:
+	var original := _model.get_node(stock) as Node3D
+	var chosen := "%s_%s" % [stock, style]
+	var shown: Node3D = _model.get_node_or_null(chosen)
+	if shown == null or not _fitted.get(stock, ["", []])[1].is_empty():
+		var rest: Transform3D = _rests.get(original, original.transform)
+		var own := _fit_piece(stock, chosen, [rest])
+		shown = own[0] if not own.is_empty() else shown
+	if shown == null:
+		shown = original
+	for node: Node3D in _model.get_children():
+		if node.name == stock or node.name.begins_with(stock + "_"):
+			node.visible = node == shown
+	_loosen(shown)
+	_parts[stock] = shown
+
+
+# Brings a piece of the workshop, once for each place, and throws out the one that stood
+# for the same thing. Nothing when the workshop does not have it.
+func _fit_piece(what: String, piece: String, places: Array) -> Array:
+	var on: Array = _fitted.get(what, ["", []])
+	if on[0] == piece:
+		return on[1]
+	for old: Node3D in on[1]:
+		_rests.erase(old)
+		_model.remove_child(old)
+		old.queue_free()
+	var nodes: Array[Node3D] = []
+	for place: Transform3D in places:
+		var fresh := Fittings.take(piece)
+		if fresh == null:
+			break
+		fresh.transform = place
+		_dress(fresh, OF_SHOP)
+		_model.add_child(fresh)
+		nodes.append(fresh)
+	_fitted[what] = [piece, nodes]
+	# Whatever is new has yet to hear about the lights.
+	_backlight = -1.0
+	return nodes
+
+
+# The seats of another shape stand where the two in front do.
+func _seat_in(style: String) -> void:
+	var at: Array = _measures.get("seat", [FIRST_SEAT.x, 0.0, 0.0])
+	var places := []
+	for side: float in [1.0, -1.0]:
+		places.append(Transform3D(Basis.IDENTITY, Vector3(at[0] * side, at[1], at[2])))
+	var shape: String = Trims.SHAPES.get(style, style)
+	var own := _fit_piece("Seat", "%s_%s" % [Fittings.SEAT, shape], places)
+	for seat: Node3D in own:
+		_loosen(seat)
+	_parts["Seats"] = own
+
+
+# What the diet takes out, seats included, whoever made them.
+func _strip(diet: String) -> void:
+	for stock in Fittings.SEATS:
+		(_model.get_node(stock) as Node3D).visible = true
+	Fittings.strip(_model, diet)
+	var own: Array = _parts["Seats"]
+	for i in own.size():
+		var stock := _model.get_node(Fittings.SEATS[i]) as Node3D
+		(own[i] as Node3D).visible = stock.visible
+		stock.visible = false
+
+
+func _upholster(styles: Dictionary, tints: Dictionary) -> void:
+	var chosen := Trims.of(styles, tints, _factory)
 	for key: String in _factory:
 		var how: Array = chosen.get(key, _factory[key])
-		(_made[key] as ShaderMaterial).set_shader_parameter("kind", how[0])
-		(_made[key] as ShaderMaterial).set_shader_parameter("base", how[1])
+		var material := _made[key] as ShaderMaterial
+		material.set_shader_parameter("kind", how[0])
+		material.set_shader_parameter("base", how[1])
+		material.set_shader_parameter("thread_color", tints.get("stitch", Color.TRANSPARENT))
 
 
 func _light_with(color: Color) -> void:
@@ -351,17 +453,20 @@ func _show_damage(_crash: bool) -> void:
 		mirror.visible = report["lost"][side] == 0
 
 
-func _dress() -> void:
-	for mesh: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+# Gives each mesh its surface. The ones of a fitting keep the colour they came with,
+# whatever the car, but for what they share with it.
+func _dress(root: Node3D, prefix := "") -> void:
+	for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		mesh.layers = LAYER
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var original := mesh.mesh.surface_get_material(0) as StandardMaterial3D
 		var key := original.resource_name
-		if not _made.has(key):
-			_made[key] = _material(key, original)
-			if SURFACES.has(key):
+		var own := key if key in SHARED else prefix + key
+		if not _made.has(own):
+			_made[own] = _material(key, original)
+			if own == key and SURFACES.has(key):
 				_factory[key] = [_kind_of(key), original.albedo_color]
-		mesh.material_override = _made[key]
+		mesh.material_override = _made[own]
 		if BODY_FINISH.has(key) and _body != null and _body.has_method("adopt"):
 			_body.call("adopt", mesh)
 
@@ -378,6 +483,9 @@ func _material(key: String, original: StandardMaterial3D) -> Material:
 		material.set_shader_parameter("window", WINDOWS[key])
 		Models.tell(material, _measures)
 		_panes.append(material)
+	elif key == CLEAR:
+		_paint(material, Look.Kind.SMOOTH, original.albedo_color)
+		material.shader = RESIN
 	elif SURFACES.has(key):
 		_paint(material, _kind_of(key), original.albedo_color)
 	else:
@@ -396,6 +504,7 @@ func _paint(material: ShaderMaterial, kind: Look.Kind, color: Color) -> void:
 	material.set_shader_parameter("base", color)
 	Models.tell(material, _measures)
 	material.set_shader_parameter("cluster", (_model.get_node("Cluster") as Node3D).position)
+	material.set_shader_parameter("work_light", work_light)
 	_surfaces.append(material)
 
 
@@ -544,7 +653,11 @@ func _move_controls(delta: float) -> void:
 		var column := floorf((slot - 1) / 2.0) - 1.0
 		gate = Vector2(column, -1.0 if slot % 2 == 1 else 1.0) * GATE
 	_gate = _gate.lerp(gate, 1.0 - exp(-LEVER_RATE * delta))
-	_place(_parts["GearLever"], Basis.from_euler(Vector3(_gate.y, 0.0, -_gate.x)))
+	var lean := Basis.from_euler(Vector3(_gate.y, 0.0, -_gate.x))
+	_place(_parts["GearLever"], lean)
+	# The leather around the lever is sewn to the console: its foot stays, its top goes along.
+	var along := lean.y / lean.y.y
+	_place(_parts["Gaiter"], Basis(Vector3.RIGHT, along, Vector3.BACK))
 
 	_lever = lerpf(_lever, float(_car.call("handbrake_lever")), 1.0 - exp(-LEVER_RATE * delta))
 	_place(_parts["Handbrake"], Basis(Vector3.RIGHT, _lever * HANDBRAKE_UP))

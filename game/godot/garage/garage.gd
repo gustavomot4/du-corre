@@ -727,6 +727,8 @@ func _point() -> void:
 	if cabin != null and cabin.has_method("visit") and inside != bool(_camera.call("is_inside")):
 		cabin.call("visit", inside)
 	if inside:
+		if cabin != null and "work_light" in cabin:
+			cabin.set("work_light", Guide.LIT.get(_shot, 1.0))
 		var seat: Array = Guide.INSIDE[_shot]
 		# Springs lift and drop the car, and the head goes with it.
 		var car := (_car as Node3D).global_transform

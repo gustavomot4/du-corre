@@ -7,10 +7,12 @@ enum Kind { OUTSIDE, INSIDE, WHEEL }
 
 ## Slots that change nothing anyone can see.
 const UNSEEN: PackedStringArray = [
-	"engine", "turbo", "ecu", "intake", "gearbox", "differential", "suspension", "diet"
+	"engine", "turbo", "ecu", "intake", "gearbox", "differential", "suspension"
 ]
 ## Slots seen from inside only.
-const CABIN: PackedStringArray = ["nitro", "steering", "shifter", "seats", "trim", "gauges"]
+const CABIN: PackedStringArray = ["nitro", "diet", "steering", "shifter", "seats", "trim", "gauges"]
+## Colours seen from inside only.
+const CABIN_TINTS: PackedStringArray = ["dash", "seats", "bolsters", "trim", "stitch"]
 
 ## Slots whose part stands by itself on the table: which picture of TABLE.
 const LAID: Dictionary = {"wheels": "wheel", "tires": "tire", "brakes": "brake"}
@@ -24,6 +26,7 @@ const GROUPS := {
 	"paint": "paint",
 	"lights": "lights",
 	"cabin": "cabin",
+	"upholstery": "seats",
 	"repair": "repair",
 }
 ## From outside: the spot to look at (Poser.spot) and how far from it, across, up and
@@ -46,7 +49,7 @@ const OUTSIDE := {
 	"skirts": ["Middle", Vector3(-0.8, 0.34, -0.1), 240.0, 7.0, 6.8],
 	"flares": ["WheelFL", Vector3(0.0, 0.2, 0.0), 236.0, 6.0, 3.8],
 	"hood": ["PlateFront", Vector3(0.0, 0.5, 0.75), 208.0, 24.0, 5.0],
-	"wing": ["Tail", Vector3(0.0, -0.12, -0.4), 34.0, 8.0, 6.4],
+	"wing": ["Tail", Vector3(0.0, -0.06, -0.3), 34.0, 11.0, 5.0],
 	"roof": ["Top", Vector3(0.0, 0.05, -0.1), 218.0, 18.0, 5.4],
 	"trunk": ["PlateRear", Vector3(0.05, 0.4, -0.75), 28.0, 13.0, 6.8],
 	"louver": ["Tail", Vector3(0.0, 0.1, -0.7), 30.0, 22.0, 5.6],
@@ -66,10 +69,12 @@ const INSIDE := {
 	"cabin": [Vector3(0.3, 1.2, 0.3), Vector3(-0.22, 0.95, -0.5), 48.0],
 	"steering": [Vector3(-0.1, 1.2, 0.12), Vector3(-0.36, 0.94, -0.4), 46.0],
 	"nitro": [Vector3(0.05, 1.12, 0.1), Vector3(0.36, 0.42, -0.42), 38.0],
-	"shifter": [Vector3(-0.144, 0.707, 0.174), Vector3(0.0, 0.21, 0.02), 36.0],
+	"diet": [Vector3(0.17, 1.18, -0.5), Vector3(0.12, 0.96, 0.15), 74.0],
+	"shifter": [Vector3(-0.15, 0.45, 0.24), Vector3(0.0, 0.195, 0.01), 36.0],
+	"shifter:pistol": [Vector3(-0.28, 0.5, 0.28), Vector3(0.0, 0.25, 0.01), 42.0],
 	"brakes:hydraulic-handbrake": [Vector3(0.09, 0.60, -0.50), Vector3(0.0, 0.21, 0.0), 40.0],
 	"seats": [Vector3(0.38, 1.3, -0.42), Vector3(-0.1, 0.8, 0.5), 56.0],
-	"trim": [Vector3(0.22, 1.22, 0.32), Vector3(-0.05, 0.92, -0.5), 58.0],
+	"trim": [Vector3(0.24, 1.2, 0.14), Vector3(-0.03, 0.9, -0.5), 62.0],
 	"gauges": [Vector3(-0.33, 1.2, 0.05), Vector3(-0.35, 1.02, -0.6), 40.0],
 }
 ## The same from the middle of the gauges of each style, which every dashboard has in a
@@ -101,6 +106,7 @@ const FILL := {
 	"exhaust": 1.7,
 	"exhaust:side": 0.9,
 	"rear": 0.6,
+	"wing": 0.7,
 	"body": 0.5,
 	"taillights": 0.3,
 	"wheels": 0.3,
@@ -147,7 +153,7 @@ static func seen(shot: String, look: Dictionary) -> String:
 		if slot not in UNSEEN and (kind == Kind.INSIDE or slot not in CABIN):
 			words.append_array([slot, styles[slot]])
 	for tint: String in _sorted(tints):
-		if kind == Kind.INSIDE or tint != "dash":
+		if kind == Kind.INSIDE or tint not in CABIN_TINTS:
 			words.append_array([tint, tints[tint]])
 	if kind != Kind.INSIDE:
 		for own: String in ["lowering_m", "half_track_m", "wheel_widths"]:

@@ -1,0 +1,7 @@
+name = "Esportivo de fábrica"
+brand = "Tapeçaria Dois Irmãos"
+about = "Aba alta, vivo vermelho e encosto de rede. Era opcional, e caro."
+price = 980
+order = 5
+mass_kg = -6.0
+mass_at = [0.0, 0.5, 0.2]
