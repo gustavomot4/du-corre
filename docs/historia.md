@@ -1,6 +1,6 @@
 # A história da carreira
 
-> **Estado: segunda versão, em conversa, de 01/01/2027.** O dono achou a primeira confusa e pediu uma história linear, sem ponta solta e que passe pelo mapa inteiro. Esta tem um caminho só, um final só e um capítulo para cada um dos 16 bairros. Nada daqui entra no jogo antes do ok dele. O texto conta tudo, com o final. A primeira versão está no histórico do Git (`2c5d50d`).
+> **Estado: segunda versão, em conversa, de 01/01/2027.** O dono achou a primeira confusa e pediu uma história linear, sem ponta solta e que passe pelo mapa inteiro. Esta tem um caminho só, um final só e um capítulo para cada um dos 16 bairros. Em 02/01 ele disse que ficou mais clara e que ainda vai trazer melhorias. Nada daqui entra no jogo antes do ok dele. O texto conta tudo, com o final. A primeira versão está no histórico do Git (`2c5d50d`).
 
 ## Em cinco linhas
 
