@@ -50,14 +50,14 @@ static func shade(mesh: ArrayMesh, wood: SurfaceTool, crown: SurfaceTool, long :
 	const CARD := 6
 	const LEAVES: PackedVector2Array = [
 		Vector2(0.5, 1.0),
-		Vector2(0.0, 0.45),
-		Vector2(0.28, 0.12),
+		Vector2(0.04, 0.45),
+		Vector2(0.26, 0.17),
 		Vector2(0.5, 1.0),
-		Vector2(0.34, 0.0),
-		Vector2(0.66, 0.0),
+		Vector2(0.37, 0.0),
+		Vector2(0.63, 0.0),
 		Vector2(0.5, 1.0),
-		Vector2(0.72, 0.12),
-		Vector2(1.0, 0.45)
+		Vector2(0.74, 0.17),
+		Vector2(0.96, 0.45)
 	]
 	const LONG: PackedVector2Array = [
 		Vector2(0.2, 0.0),

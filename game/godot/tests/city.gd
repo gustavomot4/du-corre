@@ -13,6 +13,7 @@ const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const GameSettings := preload("res://shared/settings/game_settings.gd")
 const Graphics := preload("res://shared/graphics/graphics.gd")
 const MotionBlur := preload("res://shared/graphics/motion_blur.gd")
+const FrameKeeper := preload("res://shared/graphics/frame_keeper.gd")
 const SETTINGS := "user://city_test_settings.cfg"
 const CITY := "res://world/paulista.tscn"
 const TICK := 1.0 / 120.0
@@ -132,6 +133,7 @@ func _settled() -> void:
 	_check_hours()
 	_check_headlights()
 	_check_graphics()
+	_check_keeper()
 	_check_mirror()
 	_stood = _car.global_position
 	_car.global_position += Vector3.DOWN * UNDER_M
@@ -226,6 +228,38 @@ func _check_graphics() -> void:
 		for part: String in there:
 			if there[part] != look[part]:
 				_failures.append("graphics %s: %s is %s" % [level, part, there[part]])
+
+
+# A card that takes `flat` ms and `points` more for each point drawn in place of one: the
+# picture gives way until it keeps up, stays there, and comes back where there is room.
+func _check_keeper() -> void:
+	const FULL := 1.4
+	var keeper := FrameKeeper.new()
+	var drive := func(seconds: float, flat: float, points: float) -> int:
+		var changes := 0
+		var left := seconds * 1000.0
+		while left > 0.0:
+			var wide := keeper.pixels(FULL)
+			var card := flat + points * wide * wide
+			var frame := maxf(1000.0 / 60.0, card + (4.0 if keeper.is_mirror_live() else 0.0))
+			changes += int(keeper.follow(frame, card, FULL))
+			left -= frame
+		return changes
+	if drive.call(30.0, 2.0, 4.0) > 0:
+		_failures.append("the picture gave way with the card at ease")
+	drive.call(30.0, 6.0, 6.5)
+	if keeper.pixels(FULL) >= FULL or keeper.pixels(FULL) < 1.0:
+		_failures.append("a slow card draws %.2f points" % keeper.pixels(FULL))
+	if drive.call(120.0, 6.0, 6.5) > 4:
+		_failures.append("the picture goes back and forth on a street that only just fits")
+	drive.call(600.0, 2.0, 4.0)
+	if not is_equal_approx(keeper.pixels(FULL), FULL):
+		_failures.append("the picture never came back to its best")
+	keeper.reset()
+	for _i in 2000:
+		keeper.follow(30.0, 8.0, FULL)
+	if keeper.step > 0:
+		_failures.append("the picture gave way to a game that is slow on its own")
 
 
 # The street only becomes a mirror in the rain and for whoever asks for it, and then the

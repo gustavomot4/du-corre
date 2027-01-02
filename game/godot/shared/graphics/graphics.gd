@@ -10,6 +10,8 @@ const GameSettings := preload("res://shared/settings/game_settings.gd")
 const CarMirror := preload("res://cars/finish/car_mirror.gd")
 const MotionBlur := preload("res://shared/graphics/motion_blur.gd")
 const Puffs := preload("res://feedback/puffs.gd")
+const FrameKeeper := preload("res://shared/graphics/frame_keeper.gd")
+const GameWindow := preload("res://shared/settings/game_window.gd")
 
 ## msaa: samples per pixel. The buffers of bounced light and of reflections come out
 ## striped with it, so the two higher levels do without, and the top one draws more
@@ -152,8 +154,14 @@ var cars: Array[Node3D] = []
 ## What is in force, one of LEVELS.
 var look: Dictionary = LEVELS["normal"]
 
+## Whether the picture gives way where the card cannot keep up. Tests and photos want
+## always the same one.
+var gives_way := GameWindow.is_ours()
+
 var _settings: RefCounted
 var _wait := 0.0
+var _keeper := FrameKeeper.new()
+var _last := 0
 
 
 ## The level the player chose, for who has no such node in its scene.
@@ -164,9 +172,10 @@ static func chosen() -> Dictionary:
 func _ready() -> void:
 	# The settings page opens with the game paused.
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_process(false)
 	_settings = GameSettings.shared()
 	_settings.connect("changed", _on_changed)
+	if gives_way:
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	apply()
 
 
@@ -177,15 +186,44 @@ func _exit_tree() -> void:
 func _on_changed(key: String) -> void:
 	if key == GameSettings.GRAPHICS:
 		_wait = PAUSE_S
-		set_process(true)
 
 
 func _process(delta: float) -> void:
-	_wait -= delta
-	if _wait <= 0.0:
-		set_process(false)
-		if chosen() != look:
+	if _wait > 0.0:
+		_wait -= delta
+		if _wait <= 0.0 and chosen() != look:
 			apply()
+	elif gives_way:
+		_follow()
+
+
+func _follow() -> void:
+	var now := Time.get_ticks_usec()
+	var frame := (now - _last) / 1000.0
+	_last = now
+	if look["pixels"] <= 1.0 and look["mirror"] != CarMirror.Pace.LIVE:
+		return
+	var view := get_viewport().get_viewport_rid()
+	var card := RenderingServer.viewport_get_measured_render_time_gpu(view)
+	if _keeper.follow(frame, card, look["pixels"]):
+		_give_way()
+
+
+func _give_way() -> void:
+	for view in _all_views():
+		view.scaling_3d_scale = _keeper.pixels(look["pixels"])
+	_polish(get_node_or_null(car_path) as Node3D, _mirror_pace())
+
+
+func _mirror_pace() -> int:
+	var pace: int = look["mirror"]
+	return pace if _keeper.is_mirror_live() else mini(pace, CarMirror.Pace.SLOW)
+
+
+func _all_views() -> Array[Viewport]:
+	var all: Array[Viewport] = [get_viewport()]
+	all.append_array(views)
+	return all
 
 
 ## What the shaders are built for. Whoever brings a scene in calls this before the first
@@ -210,9 +248,8 @@ static func prepare(all: Array[Viewport]) -> void:
 
 func apply() -> void:
 	look = chosen()
-	var all: Array[Viewport] = [get_viewport()]
-	all.append_array(views)
-	prepare(all)
+	_keeper.reset()
+	prepare(_all_views())
 	Puffs.refine(look["smoke_stops"])
 	MotionBlur.samples = look["blur"]
 	var air := get_node_or_null(environment_path) as WorldEnvironment

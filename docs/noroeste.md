@@ -62,6 +62,18 @@ O recorte tem duas praças de pedágio reais, nas alças do Rodoanel com a Bande
 
 `tests/city.gd` com o carro no piloto automático, de ponta a ponta: Rodovia dos Bandeirantes (9,9 km, limite de 180 km/h), Estrada Turística até o topo (8,5 km), Rodoanel, Raimundo Pereira de Magalhães, Parapuã, Deputado Cantídio Sampaio e Itaberaba. `tests/loop.gd` sai da Marginal Tietê e vai, sem parar, ao topo do pico (15,8 km), ao Rodoanel (12,4 km), de volta à Marginal (12,1 km), ao Largo da Matriz (4,3 km) e à Brasilândia (6,7 km). Com a máquina livre, trazer um bloco custou no pior caso 6,4 ms de um quadro, da Marginal ao Rodoanel com limite de 180 km/h. Com um gerador rodando ao lado chegou a 38 ms.
 
+### Quadros por segundo na Estrada Turística
+
+Medido em 01/01 na RX 6600, em 1080p, às 12h30, no nível MÁXIMO, com o carro parado em oito a doze pontos da estrada (D-170):
+
+| | Trecho de mata fechada | Resto da estrada |
+|---|---|---|
+| Antes | 25 a 33 | 40 a 50 |
+| Com a sombra simples e as árvores em pedaços | 41 a 48 | 57 a 59 |
+| Com o alívio automático | 57 a 66 | 70 a 74 |
+
+O pior ponto era a 2,5 km do começo: 41 ms por quadro, dos quais 17 ms eram só a sombra das árvores. Hoje ela custa 1 ms.
+
 | Vista | Triângulos | Chamadas de desenho |
 |---|---|---|
 | Do topo do pico | 551 mil | 732 |

@@ -115,6 +115,18 @@ O que aprendemos ao montar os níveis:
 - **O obturador fica aberto 0,01 s** (`SHUTTER_S`), 0,6 de um quadro a 60 por segundo. Com mais quadros por segundo, cada um borra menos, e a sensação não muda.
 - **A projeção que o Godot entrega ao efeito já vem com a profundidade invertida.** `Projection.get_z_near()` devolve lixo nela. A distância sai de `w.z / (profundidade + z.z)`.
 
+### Quando a placa não dá conta (D-170)
+
+O jogo alivia a imagem sozinho para ficar em 60 quadros, e volta ao normal quando sobra folga ([frame_keeper.gd](../game/godot/shared/graphics/frame_keeper.gd)). Só tira o que o nível tem a mais do que a tela: primeiro os pontos extras, depois o reflexo ao vivo na pintura. Nunca desenha menos pontos que a tela. Por isso vale na prática para o MÁXIMO.
+
+- **Só age se a culpa for da placa.** Se ela leva menos de 60 % de um quadro atrasado, o peso é do jogo, e uma imagem mais simples não ajudaria.
+- **Desce em 1,5 s e sobe devagar**, depois de 8 s de folga. A espera dobra a cada descida, até 2 min, para a imagem não ficar indo e voltando numa rua que cabe por pouco.
+- **Foto, teste e editor não mudam** (`gives_way`). Eles querem sempre a mesma imagem.
+
+### Árvore tem uma sombra só dela (D-170)
+
+Na mata, a sombra do sol redesenhava folha por folha, quatro vezes por quadro. Agora cada árvore leva uma segunda malha, só para a sombra: tronco e três triângulos por folha, sem textura recortada (`MeshTools.shade`). As árvores de um bloco se dividem em pedaços de 64 m (`PATCH_M`, em `world.rs`), e o que está fora da vista não é desenhado.
+
 ## O que trava o quadro
 
 Média boa não garante jogo liso: um quadro de 200 ms no meio de mil rápidos é o que se sente. Regras que saíram da medição de 30/12 (D-154):
