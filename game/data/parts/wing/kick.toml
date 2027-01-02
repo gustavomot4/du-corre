@@ -1,0 +1,9 @@
+name = "Tampa virada"
+brand = "Asa Dura"
+about = "A tampa sobe de lado a lado e acaba num corte. Cara de quem queima pneu no casamento."
+price = 920
+order = 12
+body = ["square", "trunk"]
+mass_kg = 4.0
+drag_area_m2 = 0.006
+downforce_m2 = [0.0, 0.12]

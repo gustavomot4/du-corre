@@ -1,0 +1,9 @@
+name = "Caixa de teto"
+brand = "Asa Dura"
+about = "Chapa reta, quina viva. Foi desenhado com régua, igual o carro."
+price = 740
+order = 11
+body = ["square", "hatch"]
+mass_kg = 2.5
+drag_area_m2 = -0.01
+downforce_m2 = [0.0, 0.07]

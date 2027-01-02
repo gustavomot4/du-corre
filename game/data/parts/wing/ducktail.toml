@@ -3,4 +3,5 @@ brand = "Saia Justa"
 about = "Uma viradinha na tampa. Discreto, para quem ainda visita a sogra."
 price = 350
 order = 1
+body = ["round"]
 downforce_m2 = [0.0, 0.04]

@@ -167,7 +167,7 @@ look = "Anda de lado"
 car = "charrete"
 paint = "sodio"
 tints = { second = "asfalto", wheels = "tolo", calipers = "ipe", neon = "ambar" }
-parts = ["engine/forged", "turbo/backyard", "exhaust/bazooka", "suspension/coilovers", "tires/semi-slick", "brakes/vented-discs", "gearbox/close-ratio", "differential/welded", "diet/bones", "fitment/wide-rear", "flares/bolt-on", "front/lip", "wing/ducktail", "wheels/deep-dish", "wrap/shards", "headlights/yellow", "neon/wheels"]
+parts = ["engine/forged", "turbo/backyard", "exhaust/bazooka", "suspension/coilovers", "tires/semi-slick", "brakes/vented-discs", "gearbox/close-ratio", "differential/welded", "diet/bones", "fitment/wide-rear", "flares/bolt-on", "front/lip", "wing/kick", "wheels/deep-dish", "wrap/shards", "headlights/yellow", "neon/wheels"]
 talk = "Se eu passar de lado, é educação."
 lost = "Reto é chato. Vem fazer curva."
 
@@ -181,7 +181,7 @@ look = "Xênon e chiclete"
 car = "firula"
 paint = "giroflex"
 tints = { second = "geladinho", wheels = "geladinho", calipers = "chiclete", neon = "lan" }
-parts = ["engine/skimmed-head", "turbo/backyard", "intake/individual-throttles", "exhaust/titanium", "suspension/coilovers", "tires/sport", "brakes/vented-discs", "front/race", "rear/sport", "skirts/sport", "wing/hatch", "wheels/five-star", "finish/pearl", "wrap/stripes", "headlights/xenon", "taillights/led", "neon/pulse"]
+parts = ["engine/skimmed-head", "turbo/backyard", "intake/individual-throttles", "exhaust/titanium", "suspension/coilovers", "tires/sport", "brakes/vented-discs", "front/race", "rear/sport", "skirts/sport", "wing/bubble", "wheels/five-star", "finish/pearl", "wrap/stripes", "headlights/xenon", "taillights/led", "neon/pulse"]
 talk = "Importado, sim. A dívida também."
 lost = "Acendeu uma luz no painel. Mais uma."
 

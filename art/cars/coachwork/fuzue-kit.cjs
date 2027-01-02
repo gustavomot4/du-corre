@@ -1,6 +1,8 @@
 // Medidas do Folga Fuzuê para as peças da oficina (ver HATCH em hatch-v3/kit.cjs).
 const { lerp } = require("../hatch-v3/shapes.cjs")
 const { car } = require("./fuzue.cjs")
+const { across, solid } = require("../hatch-v3/kit.cjs")
+const { whale } = require("../hatch-v3/wings.cjs")
 
 const { front, rear } = car.wheels
 const metal = ["pintura"]
@@ -16,4 +18,6 @@ module.exports = {
   // Os pinos do capô ficam mais perto do meio: a ponta dele é estreita.
   pins: .200,
   tall: { dz: -.55, dy: -.08, wide: .74 }, roof: { dz: .02, dy: 0, wide: .78 },
+  rim: { half: .47 },
+  own: { wing_whale: whale({ across, solid }) },
 }

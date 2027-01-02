@@ -4,6 +4,9 @@
 #   starter  dá para começar a carreira com ele
 #   for_sale com false, só a polícia tem: não aparece na loja nem no modo livre
 #   paint    cor de fábrica (dc-tuning, paint.rs)
+#   body     as linhas e a traseira dele: "round" ou "square", e "hatch", "trunk" (porta-malas
+#            para fora) ou "bed" (caçamba). Peça com `body` só aparece para quem tem todas as
+#            palavras dela. Carro sem `body` aceita qualquer uma
 #   without  peças que não combinam com ele e somem da loja (D-122). A que já foi comprada
 #            continua servindo. O varal fica em todos, como piada
 
@@ -15,6 +18,7 @@ year = 1993
 price = 1900
 starter = true
 paint = "farol"
+body = ["square", "hatch"]
 without = ["front/race", "rear/diffuser", "flares/box", "hood/blower"]
 about = "Com escada no teto, passa qualquer esportivo na estrada. Sem a escada é só valente, leve e o mais barato da loja."
 
@@ -26,7 +30,8 @@ year = 1975
 price = 2200
 starter = true
 paint = "domingo"
-without = ["front/race", "rear/diffuser", "flares/box", "hood/blower"]
+body = ["round", "hatch"]
+without = ["wing/twin", "wing/hatch", "front/race", "rear/diffuser", "flares/box", "hood/blower"]
 about = "Motor atrás, porta-malas na frente e barulho de máquina de costura brava. Já levou nove pessoas para a praia e volta para buscar o resto."
 
 [[car]]
@@ -37,6 +42,7 @@ year = 2003
 price = 2600
 starter = true
 paint = "garoa"
+body = ["round", "hatch"]
 without = ["front/bullbar", "front/race", "flares/box", "hood/blower"]
 about = "O primeiro carro de meio mundo. Fraco, leve e barato: não corre, mas chega em todo lugar."
 
@@ -47,7 +53,8 @@ name = "Charrete 1.6/S"
 year = 1988
 price = 3200
 paint = "vinho"
-without = ["front/race", "rear/diffuser", "wing/hatch"]
+body = ["square", "trunk"]
+without = ["front/race", "rear/diffuser"]
 about = "Motor na frente, força atrás. Todo tio teve um, e todo tio jura que andava de lado de propósito."
 
 [[car]]
@@ -57,7 +64,8 @@ name = "Saideira Verão"
 year = 1995
 price = 3600
 paint = "mongagua"
-without = ["rear/diffuser", "wing/gt", "wing/hatch"]
+body = ["square", "bed"]
+without = ["rear/diffuser", "wing/gt", "wing/drag"]
 about = "Segunda carrega cimento, sábado carrega prancha. Vazia, a traseira quica e solta: é aí que fica divertido."
 
 [[car]]
@@ -67,6 +75,7 @@ name = "Páreo Fogo 1.3"
 year = 2002
 price = 3700
 paint = "ipe"
+body = ["round", "hatch"]
 without = ["front/bullbar", "rear/diffuser", "flares/box", "hood/blower"]
 about = "Quatro portas, tanque pequeno e motor que canta. O carro da firma, da autoescola e da primeira viagem para a praia."
 
@@ -77,6 +86,7 @@ name = "Gole Bolota 1.6"
 year = 1997
 price = 3900
 paint = "represa"
+body = ["round", "hatch"]
 without = ["front/bullbar", "rear/diffuser", "hood/blower", "roof/rack"]
 about = "O Gole que comeu fermento. Leve, redondo e brigão no farol: some um pouco de cada carro que já ganhou de você na rua."
 
@@ -88,6 +98,7 @@ year = 2008
 price = 4200
 starter = true
 paint = "farol"
+body = ["round", "hatch"]
 without = ["front/bullbar", "hood/blower", "roof/rack"]
 about = "Quatro portas, cabe a família e ainda aguenta desaforo. O equilíbrio entre boleto e diversão."
 
@@ -98,7 +109,7 @@ name = "Moleza 2.0"
 year = 1988
 price = 5200
 paint = "formatura"
-without = ["wing/hatch"]
+body = ["square", "trunk"]
 about = "Anda macio, não pede giro e chega de terno. Já foi do gerente, hoje é de quem comprou do gerente."
 
 [[car]]
@@ -108,6 +119,7 @@ name = "26 16V"
 year = 2004
 price = 6500
 paint = "giroflex"
+body = ["round", "hatch"]
 without = ["front/bullbar", "rear/diffuser", "hood/blower", "roof/rack"]
 about = "Farol de quem não dormiu e motor que só acorda no alto. Entra na curva sorrindo e sai dela cobrando revisão."
 
@@ -118,6 +130,7 @@ name = "Gole GTI"
 year = 1989
 price = 11800
 paint = "marginal"
+body = ["square", "hatch"]
 without = ["front/race", "rear/diffuser", "exhaust/quad"]
 about = "Quadrado, dois litros e injeção eletrônica quando ninguém tinha. Pôster na parede de quem hoje tem reumatismo."
 
@@ -128,7 +141,8 @@ name = "Topázio Seis"
 year = 1978
 price = 15500
 paint = "sodio"
-without = ["front/race", "rear/diffuser", "wing/hatch"]
+body = ["square", "trunk"]
+without = ["front/race", "rear/diffuser"]
 about = "Seis canecos em linha e uma traseira sem juízo. Faz fila no posto, no farol e no coração de quem passou dos quarenta."
 
 [[car]]
@@ -138,6 +152,7 @@ name = "Cívico Sim 2.0"
 year = 2007
 price = 19800
 paint = "pimenta"
+body = ["round", "trunk"]
 without = ["front/bullbar", "hood/blower", "roof/rack"]
 about = "Dorme até os seis mil giros e acorda brigando. Um painel mostra a velocidade, o outro ajuda a negar para o guarda."
 
@@ -148,6 +163,7 @@ name = "Lança Dez"
 year = 2009
 price = 36000
 paint = "geladinho"
+body = ["round", "trunk"]
 without = ["front/bullbar", "rear/apron", "hood/blower", "roof/rack"]
 about = "Tração nas quatro, turbo e cara de poucos amigos. Comprou briga com a rua inteira e ainda cabe a compra do mês no porta-malas."
 

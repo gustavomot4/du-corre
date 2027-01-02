@@ -1,0 +1,9 @@
+name = "Dois andares"
+brand = "Asa Dura"
+about = "Um aerofólio em cima do outro. Se um é bom, dois estaciona melhor."
+price = 1180
+order = 7
+body = ["round", "hatch"]
+mass_kg = 3.0
+drag_area_m2 = 0.014
+downforce_m2 = [0.0, 0.16]

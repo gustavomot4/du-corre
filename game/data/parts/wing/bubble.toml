@@ -1,0 +1,9 @@
+name = "Bolha de teto"
+brand = "Saia Justa"
+about = "Mais um palmo de teto, redondo que nem o resto, com luz de freio na ponta."
+price = 680
+order = 6
+body = ["round", "hatch"]
+mass_kg = 2.0
+drag_area_m2 = -0.014
+downforce_m2 = [0.0, 0.07]

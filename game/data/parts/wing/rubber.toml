@@ -1,0 +1,7 @@
+name = "Beiço de borracha"
+brand = "Saia Justa"
+about = "Preto, reto e colado na tampa. Era assim que se fazia nos anos 80."
+price = 290
+order = 10
+body = ["square"]
+downforce_m2 = [0.0, 0.05]

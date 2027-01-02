@@ -1,0 +1,9 @@
+name = "Arco de sedã"
+brand = "Saia Justa"
+about = "Aquele com pé e luz de freio no meio. Vinha no modelo que o teu pai não quis pagar."
+price = 990
+order = 8
+body = ["round", "trunk"]
+mass_kg = 3.5
+drag_area_m2 = 0.01
+downforce_m2 = [0.0, 0.14]

@@ -1,0 +1,11 @@
+name = "Asa de arrancada"
+brand = "Asa Dura"
+about = "Duas placas e uma tábua no meio. Feita pra andar reto, e só reto."
+price = 2400
+order = 13
+body = ["square"]
+mass_kg = 5.0
+mass_at = [0.0, 1.2, 1.8]
+drag_area_m2 = 0.045
+downforce_m2 = [0.0, 0.26]
+adjustable = true

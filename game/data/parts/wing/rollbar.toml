@@ -1,0 +1,10 @@
+name = "Santantônio com asa"
+brand = "Serra Acima"
+about = "Dois arcos cromados na caçamba e uma asinha em cima. Protege a prancha."
+price = 1450
+order = 14
+cars = ["saideira"]
+mass_kg = 21.0
+mass_at = [0.0, 1.1, 1.0]
+drag_area_m2 = 0.02
+downforce_m2 = [0.0, 0.08]

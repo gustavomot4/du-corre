@@ -1,0 +1,10 @@
+name = "Rabo de baleia"
+brand = "Saia Justa"
+about = "Uma prateleira atrás do vidro. Esfria o motor e segura o café."
+price = 1350
+order = 9
+cars = ["fuzue"]
+mass_kg = 4.5
+mass_at = [0.0, 0.95, 1.6]
+drag_area_m2 = -0.01
+downforce_m2 = [0.0, 0.16]

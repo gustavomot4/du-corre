@@ -3,6 +3,7 @@ brand = "Saia Justa"
 about = "O clássico de estacionamento de faculdade."
 price = 620
 order = 2
+body = ["round"]
 mass_kg = 2.0
 drag_area_m2 = 0.006
 downforce_m2 = [0.0, 0.08]

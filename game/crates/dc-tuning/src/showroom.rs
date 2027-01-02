@@ -4,6 +4,7 @@ use dc_vehicle::VehicleSpec;
 use serde::Deserialize;
 
 use crate::paint::Paint;
+use crate::part::Part;
 use crate::setup::Setup;
 
 const SHEET: &str = include_str!("../../../data/cars/showroom.toml");
@@ -28,7 +29,10 @@ pub struct CarModel {
     pub for_sale: bool,
     /// Factory colour.
     pub paint: &'static Paint,
-    /// Ids of the parts that would look silly on it.
+    /// Its lines and its tail, as the parts ask for them: `round` or `square`, and
+    /// `hatch`, `trunk` or `bed`. Without words, every part goes with it.
+    pub body: Vec<String>,
+    /// Ids of the parts that would look silly on it all the same.
     pub without: Vec<String>,
     pub chassis: VehicleSpec,
 }
@@ -54,6 +58,8 @@ struct Line {
     for_sale: bool,
     paint: String,
     #[serde(default)]
+    body: Vec<String>,
+    #[serde(default)]
     without: Vec<String>,
 }
 
@@ -73,8 +79,9 @@ impl CarModel {
     }
 
     /// Whether the shop offers this part to whoever comes in with this car.
-    pub fn suits(&self, part: &str) -> bool {
-        !self.without.iter().any(|id| id == part)
+    pub fn suits(&self, part: &Part) -> bool {
+        let fits_lines = self.body.is_empty() || part.body.iter().all(|w| self.body.contains(w));
+        fits_lines && !self.without.contains(&part.id)
     }
 
     /// One of these with nothing changed on it.
@@ -99,6 +106,7 @@ impl CarModel {
             starter: line.starter,
             for_sale: line.for_sale,
             paint: paint.ok_or_else(|| format!("{id}: no paint {}", line.paint))?,
+            body: line.body,
             without: line.without,
             chassis,
             id,

@@ -778,8 +778,8 @@ const WINGS = {
       out.pintura.join(across(rim.half, 34, x => {
         const k = Math.max((1 - Math.abs(x / rim.half) ** 6) ** .6, .06), e = rim.edge(x), y = z => top(x, z), last = y(e - .004)
         return [
-          [e - .170, y(e - .170) - .006], [e - .166, y(e - .166) + .0015], [e - .100, y(e - .100) + .002 + .012 * k], [e - .035, y(e - .035) + .002 + .036 * k],
-          [e + .010 * k, last + .002 + .066 * k], [e + .016 * k, last + .002 + .060 * k], [e + .006 * k, last + .001 + .014 * k], [e, last - .010], [e - .03, y(e - .03) - .012],
+          [e - .170, y(e - .170) - .006], [e - .166, y(e - .166) + .0015], [e - .100, y(e - .100) + .002 + .012 * k], [e - .035, y(e - .035) + .002 + .046 * k],
+          [e + .010 * k, last + .002 + .084 * k], [e + .018 * k, last + .002 + .077 * k], [e + .006 * k, last + .001 + .014 * k], [e, last - .010], [e - .03, y(e - .03) - .012],
         ].map(([z, h]) => [x, h, z])
       }))
       return
@@ -788,10 +788,10 @@ const WINGS = {
     out.pintura.join(across(half, 34, x => {
       const k = Math.max((1 - Math.abs(x / half) ** 6) ** .6, .06), y = line(x)
       const spot = fall => [back(x, y - fall), y - fall], [a, b, c] = [spot(.006), spot(.045), spot(.085)]
-      const z = lerp(c[0] + .006, Math.max(a[0] + .085, c[0] + .042), k)
+      const z = lerp(c[0] + .006, Math.max(a[0] + .104, c[0] + .060), k)
       return [
-        [a[0] - .012, a[1] - .004], [a[0] + .002, a[1] + .002], [lerp(a[0], z, .45), a[1] + .014 * k], [z - .012, a[1] + .034 * k], [z, a[1] + .036 * k],
-        [z + .003, a[1] + .036 * k - .009], [lerp(b[0], z, .5), b[1] + .012 * k], [c[0] + .003, c[1]], [c[0] - .014, c[1]], [b[0] - .014, b[1]],
+        [a[0] - .012, a[1] - .004], [a[0] + .002, a[1] + .002], [lerp(a[0], z, .45), a[1] + .014 * k], [z - .012, a[1] + .046 * k], [z, a[1] + .048 * k],
+        [z + .003, a[1] + .048 * k - .010], [lerp(b[0], z, .5), b[1] + .012 * k], [c[0] + .003, c[1]], [c[0] - .014, c[1]], [b[0] - .014, b[1]],
       ].map(([d, h]) => [x, h, d])
     }))
   },
@@ -802,7 +802,7 @@ const WINGS = {
       const k = Math.max((1 - Math.abs(x / half) ** 6) ** .6, .06), e = edge(x), y = z => top(x, z), last = y(e - .004)
       return [
         [e - .095, y(e - .095) - .006], [e - .092, y(e - .092) + .0015], [e - .055, y(e - .055) + .002 + .008 * k], [e - .01, y(e - .01) + .003 + .012 * k],
-        [e + .060 * k, last + .002 + .012 * k], [e + .064 * k + .001, last + .002 * k], [e + .006, last - .016], [e - .02, y(e - .02) - .012],
+        [e + .096 * k, last + .002 + .018 * k], [e + .100 * k + .001, last + .006 * k], [e + .006, last - .016], [e - .02, y(e - .02) - .012],
       ].map(([z, h]) => [x, h, z])
     }))
   },
@@ -858,6 +858,8 @@ const WINGS = {
     }
   },
 }
+
+Object.assign(WINGS, require("./wings.cjs")({ across, solid, slab, airfoil }))
 
 /* ---------- teto ---------- */
 const ROOFS = {
@@ -1080,4 +1082,4 @@ function room(fixed, list) {
   return { from: ROOM.from, step: ROOM.step, low: ROOM.low, rise: ROOM.rise, rear, skirts }
 }
 
-module.exports = { build, HATCH, solid, patch, shell, backing, behind, blade, blob, curve, lamp, overHood, reach }
+module.exports = { build, HATCH, solid, patch, shell, backing, behind, blade, blob, curve, lamp, overHood, reach, across, airfoil }

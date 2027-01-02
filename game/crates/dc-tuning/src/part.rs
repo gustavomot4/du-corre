@@ -124,6 +124,11 @@ pub struct Part {
     /// Names of the sheets of the only cars that take it; empty when any does.
     #[serde(default)]
     pub cars: Vec<String>,
+    /// What the body of a car must be for this to look right on it, all of it: the words
+    /// of `CarModel::body`. Empty when it goes with any. It only keeps the part off the
+    /// shelf: whoever has it may put it on.
+    #[serde(default)]
+    pub body: Vec<String>,
     /// Weight over the original part, kg, and where it sits in the car.
     #[serde(default)]
     pub mass_kg: f32,

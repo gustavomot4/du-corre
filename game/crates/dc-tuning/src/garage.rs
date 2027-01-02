@@ -105,8 +105,11 @@ impl Garage {
     /// Whether a part goes with the car being driven. One that does not still
     /// fits, for whoever already has it.
     pub fn suits(&self, part: &str) -> bool {
-        self.model(&self.fleet.car.car)
-            .is_none_or(|model| model.suits(part))
+        let model = self.model(&self.fleet.car.car);
+        let part = self.catalog.get(part);
+        model
+            .zip(part)
+            .is_none_or(|(model, part)| model.suits(part))
     }
 
     /// The parts that fit a slot of the car being driven, in the order of the
@@ -522,10 +525,11 @@ mod tests {
             for id in &model.without {
                 assert!(garage.catalog().get(id).is_some(), "{}: no {id}", model.id);
             }
-            assert!(model.suits("wing/clothesline"), "{}", model.id);
+            let varal = garage.catalog().get("wing/clothesline").unwrap();
+            assert!(model.suits(varal), "{}", model.id);
             for &slot in Slot::ALL {
                 let shelf = garage.catalog().of(slot);
-                let offered = |part: &&&Part| part.fits(&model.id) && model.suits(&part.id);
+                let offered = |part: &&&Part| part.fits(&model.id) && model.suits(part);
                 let left = shelf.iter().filter(offered).count();
                 assert!(
                     left >= 2 || OWN.contains(&slot),
@@ -539,6 +543,36 @@ mod tests {
         garage.install(Slot::Exhaust, Some("exhaust/quad")).unwrap();
         assert!(garage.drive("hatch"));
         assert!(garage.suits("exhaust/quad") && !garage.suits("hood/blower"));
+    }
+
+    #[test]
+    fn wings_follow_the_lines_of_the_car() {
+        const WORDS: [&str; 5] = ["round", "square", "hatch", "trunk", "bed"];
+        let catalog = Catalog::shipped().unwrap();
+        let known = |word: &String| WORDS.contains(&word.as_str());
+        assert!(catalog.all().all(|part| part.body.iter().all(known)));
+        for model in CarModel::shipped().unwrap() {
+            assert!(
+                model.body.iter().all(known),
+                "{}: {:?}",
+                model.id,
+                model.body
+            );
+            if !model.for_sale || model.body.is_empty() {
+                continue;
+            }
+            let wings = catalog.of(Slot::Wing);
+            let offered = wings.iter().filter(|w| w.fits(&model.id) && model.suits(w));
+            let (own, any): (Vec<&&Part>, Vec<&&Part>) =
+                offered.partition(|w| !w.body.is_empty() || !w.cars.is_empty());
+            assert!(
+                own.len() >= 2,
+                "{}: {} wings of its own",
+                model.id,
+                own.len()
+            );
+            assert!(own.len() + any.len() >= 3, "{}", model.id);
+        }
     }
 
     #[test]

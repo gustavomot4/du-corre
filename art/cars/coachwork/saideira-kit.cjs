@@ -2,6 +2,8 @@
 const { lerp } = require("../hatch-v3/shapes.cjs")
 const { car, belt, back, stern, BED, TOP } = require("./saideira.cjs")
 const { wall, cover, sidestep } = require("./proprias.cjs")
+const { solid, airfoil } = require("../hatch-v3/kit.cjs")
+const { rollbar } = require("../hatch-v3/wings.cjs")
 
 const { front, rear } = car.wheels
 const metal = ["pintura", "plastico", "preto"]
@@ -19,6 +21,7 @@ module.exports = {
   own: {
     trunk_wall: out => wall(out, { floor: BED.floor + .006, inner: BED.deep - .025, half: .655, front: .790, step: .735, back: 1.250, top: 1.600 }),
     trunk_cover: out => cover(out, { half: BED.half - .004, front: BED.front + .010, back: x => back(TOP) - stern(x) - .020, edge: z => belt(z) + .012 }),
+    wing_rollbar: out => rollbar({ solid, airfoil })(out, { floor: BED.floor + .006, half: .525, front: .800, high: 1.470 }),
     skirts_step: out => sidestep(out, { x: .872, y: .238, from: front.z + .44, to: rear.z - .47, inside: .745, under: .225 }),
   },
 }
