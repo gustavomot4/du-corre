@@ -93,7 +93,7 @@ function dashboard(out) {
     out.panel.join(put(roundedBox([.006, .037, .009], .003), x, -.112, .031))
     out.mark.join(put(roundedBox([.0026, .011, .002], .0008, 1), x, -.099, .0355))
   }
-  tunnel(out, { gear: GEAR, from: -.43, to: .24 })
+  tunnel(out, { from: -.43, to: .24 })
   for (const x of [-.05, .05]) out.black.join(roundedBox([.05, .012, .05], .004).place(p => add(p, [x, .455, -.33])))
   for (const z of [.0, .08]) out.black.join(lathe([[.034, .012], [.037, .014], [.037, .008], [.032, -.02], [0, -.02]], 24).place(([x, y, w]) => [x - .045, .445 + w, z + y]))
 }

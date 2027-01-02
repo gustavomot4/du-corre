@@ -78,7 +78,7 @@ function dashboard(out) {
   }
   for (const [i, key] of ["black", "alert", "black"].entries()) out[key].join(put(roundedBox([.046, .021, .012], .006), -.056 + i * .056, -.092, .003))
   out.black.join(put(roundedBox([.16, .05, .01], .008), 0, -.150, .001))
-  tunnel(out, { gear: GEAR, from: -.40, to: .28 })
+  tunnel(out, { from: -.40, to: .28 })
   for (const z of [.05, .13]) out.black.join(lathe([[.034, .012], [.037, .014], [.037, .008], [.032, -.02], [0, -.02]], 24).place(([x, y, w]) => [x - .045, .445 + w, z + y]))
 }
 

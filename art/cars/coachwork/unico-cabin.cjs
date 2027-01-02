@@ -85,7 +85,7 @@ function dashboard(out) {
   out.gloss.join(put(roundedBox([.186, .054, .012], .003), 0, -.066, .001))
   for (const x of [-.076, .076]) out.black.join(put(lathe([[0, .024], [.010, .024], [.012, .020], [.0128, .004]], 24), x, -.066, .002))
   for (const i of range(5, k => k)) out.panel.join(put(roundedBox([.0165, .0075, .008], .002, 1), -.038 + i * .019, -.085, .009))
-  tunnel(out, { gear: GEAR, from: -.30, to: -.04, wide: .15 })
+  tunnel(out, { from: -.30, to: -.04, wide: .15 })
   // Extintor vermelho no pé do carona.
   const hang = p => add(p, [.330, .455, -.520])
   out.alert.join(lathe([[0, -.115], [.030, -.112], [.036, -.100], [.036, .080], [.028, .104], [.012, .112]], 26).place(([x, y, z]) => hang([x, z, -y])))
@@ -96,7 +96,7 @@ function dashboard(out) {
 
 const plan = {
   regions, panes, wipers, dashboard, extras: { ...extras, dash: "#9fe07a" }, onScreen: base,
-  eye: EYE, wheel: WHEEL, gear: GEAR, handbrake: [.02, .455, .2], inner: [0, 1.258, -.150], stalk: [0, 1.312, -.345], visor: -.125,
+  eye: EYE, wheel: WHEEL, gear: GEAR, gaiter: "rubber", handbrake: [.02, .455, .2], inner: [0, 1.258, -.150], stalk: [0, 1.312, -.345], visor: -.125,
   cluster: { at: [X, .964, -.592], tilt: -12 },
   radio: { at: stack([0, -.0595, .0078]), tilt: STACK.tilt },
   mirror: { at: [.800, .985, -.530], size: [.066, .043], root: [.690, .965, -.545], material: "trimOutside", round: .35 },

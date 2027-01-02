@@ -41,6 +41,9 @@ Cada carro grava quatro malhas em `generated/lab/`: `<carro>-road.glb` por fora,
 | `weave.cjs` | Malha de triângulos dentro de um contorno, com vincos |
 | `details.cjs` | Rodas, faróis, limpadores, emblemas, placas e a gravação do arquivo |
 | `interior.cjs` | O que todo interior tem: forros, bancos, portas, painel, volante e os dados dos vidros |
+| `common.cjs` | Junta em `common-cabin.glb` o que a oficina vende para dentro de qualquer carro: `steering.cjs` (volantes), `levers.cjs` (manoplas, a coifa e a bola de fábrica) e `seats.cjs` (bancos). `build.cjs common` refaz só ele |
+| `strip.cjs` | O que aparece quando a dieta tira o resto: assoalho de lata, teto nu, portas de fibra e gaiola, nas medidas de cada carro |
+| `forms.cjs` | Formas pequenas: aro de volante, chapa furada, linha de costura, bola e massa esculpida |
 | `folga.cjs` | O que o Gole e a Saideira dividem: perfil do lado, cabine, para-brisa e emblema |
 | `xodo.cjs` | O emblema da Xodó: um coração dentro de um aro |
 | `marra.cjs` | O emblema da Marra: a crista do galo de briga dentro de um aro |

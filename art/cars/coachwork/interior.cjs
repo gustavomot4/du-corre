@@ -13,6 +13,11 @@ const cockpit = require("../hatch-v3/cockpit.cjs")
 const { toGLB } = require("../hatch-v3/hatch.js")
 const { Mesh, corners, dense } = require("./skin.cjs")
 const { emblem, stamped, loose: soupOf } = require("./details.cjs")
+const levers = require("./levers.cjs")
+const strip = require("./strip.cjs")
+
+// Para pedir só um pedaço a quem desenha vários: o resto cai aqui e some.
+const NOWHERE = new Proxy({}, { get: () => new Soup() })
 
 const mirrored = soup => {
   const other = new Soup()
@@ -94,8 +99,9 @@ const knob = (r, high) => lathe([[0, high], [r * .78, high], [r * .89, high - .0
 
 /* ---------- portas ---------- */
 // `cards` são os forros de um lado: [de, até, "door" ou "side"]. `slim` é quanto a
-// cabine é mais estreita, de cada lado, que a dos carros quadrados.
-function doors(wall, { belt, cards, post, floor, slim = 0 }, out) {
+// cabine é mais estreita, de cada lado, que a dos carros quadrados. Os forros saem em
+// `forros`, os cintos em `cintos` e o carpete em `chão`: cada um é um nó do jogo.
+function doors(wall, { belt, cards, post, floor, slim = 0 }, { lining = NOWHERE, belts = NOWHERE, carpet = NOWHERE }) {
   const [lowZ, highZ] = [cards[0][0], cards[cards.length - 1][1]]
   const half = new Proxy({}, { get: (own, key) => own[key] ??= new Soup() })
   const card = z => {
@@ -130,19 +136,22 @@ function doors(wall, { belt, cards, post, floor, slim = 0 }, out) {
     const horn = kind === "door" ? [.4, a + .11] : [.42, arm]
     half.black.join(lathe([[0, .006], [.062, .008], [.07, .012], [.075, .004]], 30).place(([x, y, z]) => [.685 - z, horn[0] + y, horn[1] + x]))
   }
+  const finish = (bins, out) => { for (const [material, soup] of Object.entries(bins)) out[material].join(both(slim ? soup.place(([x, y, z]) => [x - slim, y, z]) : soup)) }
+  finish(half, lining)
   // Cinto na coluna, com a argola em cima.
+  const held = { strap: new Soup(), black: new Soup() }
   const side = y => Math.min(wall(Math.max(y, belt(post)), post) - .036 + slim, .68)
   const high = belt(post) + .27, strap = [[side(high), high, post - .02], [side(belt(post)), belt(post) + .02, post - .02], [.66, .62, post - .035], [.62, .42, post - .045]]
-  half.strap.grid(strap.map(p => [add(p, [0, 0, -.023]), add(p, [0, 0, .023])]))
-  half.black.join(roundedBox([.018, .05, .075], .007).place(p => add(p, [side(high) - .006, high + .005, post - .02])))
-  for (const [material, soup] of Object.entries(half)) out[material].join(both(slim ? soup.place(([x, y, z]) => [x - slim, y, z]) : soup))
+  held.strap.grid(strap.map(p => [add(p, [0, 0, -.023]), add(p, [0, 0, .023])]))
+  held.black.join(roundedBox([.018, .05, .075], .007).place(p => add(p, [side(high) - .006, high + .005, post - .02])))
+  finish(held, belts)
 
   const wide = span(8, lowZ - .08, highZ)
   const edge = .69 - slim
-  out.carpet.grid(wide.map(z => [-edge, 0, edge].map(x => [x, floor, z])))
-  out.carpet.grid([[floor, lowZ + .08], [floor + .09, lowZ - .02], [.9, lowZ - .08]].map(([y, z]) => [-edge, 0, edge].map(x => [x, y, z])))
+  carpet.carpet.grid(wide.map(z => [-edge, 0, edge].map(x => [x, floor, z])))
+  carpet.carpet.grid([[floor, lowZ + .08], [floor + .09, lowZ - .02], [.9, lowZ - .08]].map(([y, z]) => [-edge, 0, edge].map(x => [x, y, z])))
   // Forro dos pés, do painel até a parede do motor.
-  for (const x of [slim - .70, .70 - slim]) out.carpet.grid([lowZ - .10, lowZ + .06].map(z => [floor - .01, .92].map(y => [x, y, z])))
+  for (const x of [slim - .70, .70 - slim]) lining.carpet.grid([lowZ - .10, lowZ + .06].map(z => [floor - .01, .92].map(y => [x, y, z])))
 }
 function pedals(out, x) {
   for (const [far, w, h] of [[.09, .042, .1], [-.015, .062, .052], [-.115, .062, .052]]) {
@@ -150,33 +159,29 @@ function pedals(out, x) {
     out.black.join(tube([[x + far, .4, -.665], [x + far, .52, -.74]], .007, 6))
   }
 }
-// Túnel, console baixo e coifa da alavanca.
-function tunnel(out, { gear, from, to, wide = .2, end = 1 }) {
-  const hump = z => bend([[-.17, .27], [-.125, .41], [.125, .41], [.17, .27]], .05, 5).map(([x, y]) => [x, y, z])
-  out.carpet.grid([hump(-.82), hump(end)])
+// Console baixo. O carpete do túnel e a coifa da alavanca têm nós próprios.
+const HUMP = z => bend([[-.17, .27], [-.125, .41], [.125, .41], [.17, .27]], .05, 5).map(([x, y]) => [x, y, z])
+function tunnel(out, { from, to, wide = .2 }) {
   out.panel.join(roundedBox([wide, .07, to - from], .022, 3).place(p => add(p, [0, .42, (from + to) / 2])))
-  out.rubber.join(lathe([[.052, 0], [.05, .012], [.041, .026], [.044, .034], [.031, .052], [.034, .06], [.02, .08], [.012, .092]], 20)
-    .place(([x, y, z]) => add(gear, [x, z, -y * 1.2])))
 }
 
 /* ---------- bancos ---------- */
 // `headrest` é "pad", o encosto cheio, ou "frame", o vazado dos esportivos. `drop` e
-// `slide` descem e andam o banco inteiro.
-function seats(into, { x, drop = 0, slide = 0, bolster = [.035, .05], headrest = "pad", width = .5 }) {
+// `slide` descem e andam o banco inteiro. `place` é −1 para o motorista e 1 para o carona.
+function seat(into, place, { x, drop = 0, slide = 0, bolster = [.035, .05], headrest = "pad", width = .5 }) {
   const out = Object.fromEntries(Object.keys(into).map(k => [k, new Soup()]))
-  for (const side of [x, -x]) {
-    stock.cushion(out, width, .5, .13, bolster[0], 5, ([u, y, z]) => [side + u, .4 + drop + y + .035 * (1 - z / .5), -.2 + z])
-    const lean = p => add(turnX(-72)(p), [side, .46 + drop, .235])
-    stock.cushion(out, width, .62, .085, bolster[1], 7, ([u, y, z]) => lean([u * (1 - .16 * smooth((z - .34) / .28)), y, z]))
-    if (headrest === "pad") out.vinyl.join(roundedBox([.27, .085, .17], .038, 4).place(p => lean(add(p, [0, .05, .745]))))
-    else {
-      const loop = bend([[0, .05, .66], [-.125, .05, .66], [-.105, .05, .84], [.105, .05, .84], [.125, .05, .66], [0, .05, .66]], .045, 6).slice(0, -1)
-      out.vinyl.join(tube(loop, .026, 12, true).place(lean))
-      for (const h of [.72, .765]) out.black.join(tube([[-.11, .05, h], [.11, .05, h]], .004, 6).place(lean))
-    }
-    for (const s of [-.055, .055]) out.chrome.join(tube([[s, .045, .6], [s, .045, .7]], .006, 8).place(lean))
-    out.black.join(roundedBox([.42, .1 + Math.min(drop, 0), .46], .02).place(p => add(p, [side, .335 + drop / 2, .04])))
+  const side = -place * x
+  stock.cushion(out, width, .5, .13, bolster[0], 5, ([u, y, z]) => [side + u, .4 + drop + y + .035 * (1 - z / .5), -.2 + z])
+  const lean = p => add(turnX(-72)(p), [side, .46 + drop, .235])
+  stock.cushion(out, width, .62, .085, bolster[1], 7, ([u, y, z]) => lean([u * (1 - .16 * smooth((z - .34) / .28)), y, z]))
+  if (headrest === "pad") out.vinyl.join(roundedBox([.27, .085, .17], .038, 4).place(p => lean(add(p, [0, .05, .745]))))
+  else {
+    const loop = bend([[0, .05, .66], [-.125, .05, .66], [-.105, .05, .84], [.105, .05, .84], [.125, .05, .66], [0, .05, .66]], .045, 6).slice(0, -1)
+    out.vinyl.join(tube(loop, .026, 12, true).place(lean))
+    for (const h of [.72, .765]) out.black.join(tube([[-.11, .05, h], [.11, .05, h]], .004, 6).place(lean))
   }
+  for (const s of [-.055, .055]) out.chrome.join(tube([[s, .045, .6], [s, .045, .7]], .006, 8).place(lean))
+  out.black.join(roundedBox([.42, .1 + Math.min(drop, 0), .46], .02).place(p => add(p, [side, .335 + drop / 2, .04])))
   for (const key in out) into[key].join(slide ? out[key].place(p => add(p, [0, 0, slide])) : out[key])
 }
 function rearSeat(out, wall, { z, drop = 0, width = 1.24, shelf, slim = 0 }) {
@@ -192,7 +197,7 @@ function rearSeat(out, wall, { z, drop = 0, width = 1.24, shelf, slim = 0 }) {
 }
 
 // Cabine de picape: no lugar do banco de trás, a parede, em z = `at(y)`, e o
-// estepe em pé atrás do carona.
+// estepe em pé atrás do carona. Conta como banco de trás: a dieta tira os dois.
 function backWall(out, wall, { at, low, high, spare }) {
   const row = y => [-1, 0, 1].map(s => [s * (wall(Math.max(y, .5), at(y)) - .012), y, at(y)]), split = lerp(low, high, .72)
   out.carpet.grid(span(6, low, split).map(row))
@@ -262,12 +267,17 @@ function wheelWith({ radius, spokes, wide, pad, buttons, drill = 0, figure }) {
   }
 }
 
+// A coifa sanfonada de borracha, de carro antigo.
+function rubberBoot(out) {
+  out.rubber.join(lathe([[.060, .006], [.056, .016], [.045, .028], [.049, .037], [.035, .054], [.039, .062], [.024, .082], [.014, .096], [.0095, .104]], 32).place(([x, y, z]) => [x, z, -y * 1.08]))
+}
+
 /* ---------- montagem ---------- */
 /* `plan` tem as medidas do carro: ver seta-cabin.cjs. `parts` são as peças de
    fora, para o capô. Grava <id>-cabin.glb com, no nó Cabin, o que os shaders
    precisam saber das janelas. */
 function save(id, skin, plan, parts, folder) {
-  const colors = { ...stock.MATERIALS, ...plan.colors }, list = [], groups = []
+  const colors = { ...stock.MATERIALS, ...strip.MATERIALS, ...plan.colors }, list = [], groups = []
   const group = (name, fill, at = [0, 0, 0], rotation, extras) => {
     const bin = Object.fromEntries(Object.keys(colors).map(k => [k, new Soup()])), children = []
     fill?.(bin)
@@ -281,15 +291,16 @@ function save(id, skin, plan, parts, folder) {
     groups.push({ name, translation: at, rotation, children: children.length ? children : undefined, extras })
   }
   const wall = (y, z) => skin.at("side", [-z, y])?.[0] ?? .7
-  const roof = (x, z) => skin.at("top", [x, -z])[1]
+  // Fora do teto de um carro estreito não há chapa: conta como muito baixo.
+  const roof = (x, z) => skin.at("top", [x, -z])?.[1] ?? -9
   const { eye, wheel, cluster, gear, lever = 1, handbrake, inner, wipers, radio } = plan
+  const linings = plan.regions.filter(r => r.material === "lining")
   group("Cabin", out => {
-    shell(skin, plan, out)
+    shell(skin, { ...plan, regions: plan.regions.filter(r => r.material !== "lining") }, out)
     plan.dashboard(out)
-    doors(wall, plan.doors, out)
+    doors(wall, plan.doors, { belts: out })
     pedals(out, eye[0])
-    if (plan.rear) rearSeat(out, wall, plan.rear)
-    if (plan.back) backWall(out, wall, plan.back)
+    if (plan.gaiter !== "rubber") levers.collar(out, gear)
     const housing = stock.plane(inner, stock.mirrorNormal(inner, stock.INNER_SIGHT))
     out.black.join(roundedBox([.236, .068, .03], .014, 3).place(([x, y, z]) => housing([x, y, z - .0165])))
     out.black.join(tube([add(inner, [0, 0, -.03]), plan.stalk], .008, 8))
@@ -301,14 +312,30 @@ function save(id, skin, plan, parts, folder) {
       const [px, pz] = [side * (.31 + x), plan.visor + z]
       return [px, roof(px, pz) - .034 + y, pz]
     }))
-  }, undefined, undefined, { ...plan.extras, up: undefined, up_glass: plan.extras.up })
-  group("Seats", out => seats(out, plan.seats))
+  }, undefined, undefined, { ...plan.extras, up: undefined, up_glass: plan.extras.up, seat: [wheel.at[0], plan.seats.drop ?? 0, plan.seats.slide ?? 0], lever: (lever - 1) * .245 })
+  // O que a dieta tira, cada coisa num nó, e o que aparece debaixo dela.
+  group("Headliner", out => shell(skin, { regions: linings, panes: [] }, out))
+  group("DoorCards", out => doors(wall, plan.doors, { lining: out }))
+  group("Carpet", out => { doors(wall, plan.doors, { carpet: out }); out.carpet.grid([HUMP(-.82), HUMP(plan.back ? .6 : Math.min(1, plan.rear.z + .35))]) })
+  group("SeatRear", out => plan.rear ? rearSeat(out, wall, plan.rear) : backWall(out, wall, plan.back))
+  const nude = strip.measures({ plan, wall, roof, wheels: parts.wheels })
+  group("BareFloor", out => strip.floorPan(out, nude))
+  group("BareRoof", out => {
+    shell(skin, { regions: linings.map(r => ({ ...r, material: "sheet", sink: .012 })), panes: [] }, out)
+    strip.roofRibs(out, nude)
+  })
+  group("DoorPanels", out => strip.doorSkins(out, nude))
+  group("Cage", out => strip.cage(out, nude))
+  group("SeatDriver", out => seat(out, -1, plan.seats))
+  group("SeatMate", out => seat(out, 1, plan.seats))
   group("Outside", out => outside(parts, plan, out))
   group("SteeringWheel", wheelWith(wheel), wheel.at, tiltX(wheel.tilt))
-  group("GearLever", out => { const own = Object.fromEntries(Object.keys(out).map(k => [k, new Soup()])); stock.gearLever(own); for (const k in own) out[k].join(lever === 1 ? own[k] : own[k].place(([x, y, z]) => [x, y + (lever - 1) * .245 * clamp((y - .07) / .09), z])) }, gear)
+  const taller = ([x, y, z]) => [x, y + (lever - 1) * .245 * clamp((y - .07) / .09), z]
+  group("GearLever", out => { const own = new Proxy({}, { get: (all, k) => all[k] ??= new Soup() }); levers.factory(own); for (const k in own) out[k].join(own[k].place(taller)) }, gear)
+  group("Gaiter", plan.gaiter === "rubber" ? rubberBoot : levers.gaiter, gear)
   group("Handbrake", stock.handbrake, handbrake)
   group("Ribbon", stock.ribbon, add(inner, [0, -.028, -.022]))
-  cockpit.fit(group, { WHEEL: wheel, GEAR: gear, HANDBRAKE: handbrake, cushion: stock.cushion, drop: plan.seats.drop, slide: plan.seats.slide, spots: { eye, ...plan.spots } })
+  cockpit.fit(group, { WHEEL: wheel, GEAR: gear, HANDBRAKE: handbrake, spots: { eye, ...plan.spots } })
   group("Cluster", null, cluster.at, tiltX(cluster.tilt))
   group("Radio", null, radio.at, tiltX(radio.tilt))
   group("DriverEye", null, eye)

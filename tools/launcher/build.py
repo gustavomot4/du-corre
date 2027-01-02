@@ -88,14 +88,17 @@ def cars(folder):
     out.mkdir(parents=True)
     run("node", "art/cars/coachwork/build.cjs", f"--out={out}")
     catalog = tomllib.loads(Path("game/data/cars/showroom.toml").read_text("utf8"))
+    # O que a oficina vende para dentro de qualquer carro sai num arquivo só.
+    meshes = ["common-cabin"]
     for car in catalog["car"]:
         name = "corca" if car["id"] == "hatch" else car["id"]
         parts = ("road", "street", "cabin", "kit") if car.get("for_sale", True) else ("road", "street")
-        for part in parts:
-            path = out / f"{name}-{part}.glb"
-            with path.open("rb") as mesh:
-                if mesh.read(4) != b"glTF":
-                    raise ValueError(path)
+        meshes += [f"{name}-{part}" for part in parts]
+    for name in meshes:
+        path = out / f"{name}.glb"
+        with path.open("rb") as mesh:
+            if mesh.read(4) != b"glTF":
+                raise ValueError(path)
 
 
 def check_world(program, out, previous):

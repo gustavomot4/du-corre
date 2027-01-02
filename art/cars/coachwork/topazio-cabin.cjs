@@ -78,7 +78,7 @@ function dashboard(out) {
   }
   out.black.join(put(roundedBox([.130, .046, .012], .005), 0, -.088, .002))
   out.chrome.join(put(roundedBox([.040, .005, .006], .002, 1), 0, -.072, .010))
-  tunnel(out, { gear: GEAR, from: -.38, to: .20, end: 1.00 })
+  tunnel(out, { from: -.38, to: .20 })
   // Console baixo em volta da alavanca, com o relógio redondo na frente.
   out.panel.join(roundedBox([.168, .070, .44], .016, 3).place(p => add(p, [0, .418, -.035])))
   const dial = frame([0, .492, -.232], -38)
@@ -97,7 +97,7 @@ function dashboard(out) {
 
 const plan = {
   regions, panes, wipers, dashboard, extras: { ...extras, dash: "#cfe3c8", cloth: "ribbed" }, onScreen: base,
-  eye: EYE, wheel: WHEEL, gear: GEAR, handbrake: [.115, .440, .22], inner: [0, 1.222, -.105], stalk: [0, 1.276, -.200], visor: -.055,
+  eye: EYE, wheel: WHEEL, gear: GEAR, gaiter: "rubber", handbrake: [.115, .440, .22], inner: [0, 1.222, -.105], stalk: [0, 1.276, -.200], visor: -.055,
   cluster: { at: [X, .927, -.520], tilt: -10 },
   radio: { at: stack([0, .0640, .0108]), tilt: STACK.tilt },
   mirror: { at: [.880, .965, -.430], size: [.074, .056], root: [.775, .915, -.470], material: "chrome", round: .85 },

@@ -92,7 +92,7 @@ function dashboard(out) {
     out.mark.join(put(roundedBox([.0024, .012, .002], .0008, 1), x, (x ? -.096 : -.088) + .010, .0255))
   }
   out.panel.join(put(roundedBox([.130, .030, .014], .008, 3), 0, -.158, .000))
-  tunnel(out, { gear: GEAR, from: -.40, to: .10 })
+  tunnel(out, { from: -.40, to: .10 })
 }
 
 const plan = {

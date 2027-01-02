@@ -82,7 +82,7 @@ function dashboard(out) {
   out.black.join(lathe([[.030, -.24], [.034, -.10], [.040, -.052], [0, -.050]], 28).place(column))
   out.black.join(tube([[-.03, .008, -.075], [-.10, .020, -.070], [-.165, .034, -.055]], t => lerp(.0052, .0085, t), 8).place(column))
   // Túnel com a alavanca do aquecimento, e a roldana do ar entre os bancos.
-  tunnel(out, { gear: GEAR, from: -.215, to: -.155, wide: .11, end: .95 })
+  tunnel(out, { from: -.215, to: -.155, wide: .11 })
   for (const s of [-1, 1]) {
     out.chrome.join(tube([[s * .062, .405, .165], [s * .062, .450, .145], [s * .062, .492, .115]], .0042, 8))
     out.alert.join(roundedBox([.018, .030, .012], .005).place(p => add(p, [s * .062, .500, .110])))
@@ -91,7 +91,7 @@ function dashboard(out) {
 
 const plan = {
   regions, panes: glass, wipers, dashboard, extras: { ...extras, dash: "#ffe9b8", cloth: "ribbed" }, onScreen: base,
-  eye: EYE, wheel: WHEEL, gear: GEAR, lever: 1.35, handbrake: [0, .440, .16], inner: [0, 1.268, -.130], stalk: [0, 1.332, -.300], visor: -.150, lamp: .38,
+  eye: EYE, wheel: WHEEL, gear: GEAR, gaiter: "rubber", lever: 1.35, handbrake: [0, .440, .16], inner: [0, 1.268, -.130], stalk: [0, 1.332, -.300], visor: -.150, lamp: .38,
   cluster: { at: frame(DIALS.at, DIALS.tilt)([0, 0, 0]), tilt: DIALS.tilt },
   radio: { at: [.062, .8395, FACE + .0078], tilt: 0 },
   mirror: { at: [.812, 1.015, -.455], size: [.060, .046], root: [.625, .945, -.520], material: "chrome", round: .95, arm: "chrome", thick: [.008, .010] },

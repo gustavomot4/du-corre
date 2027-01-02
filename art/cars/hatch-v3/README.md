@@ -17,8 +17,8 @@ Referência principal de acabamento, Corsa Hatch Maxx brasileiro de cinco portas
 | Malha | Gerador | O que tem |
 |---|---|---|
 | `hatch-road.glb` | `road.cjs` | O carro de pista, com as rodas soltas |
-| `hatch-cabin.glb` | `cabin.cjs` e `cockpit.cjs` | O interior, com os volantes, manoplas, bancos e relógios que se trocam |
-| `hatch-kit.glb` | `kit.cjs` | Para-choques, saias, para-lamas, capôs, aerofólios e teto |
+| `hatch-cabin.glb` | `cabin.cjs` e `cockpit.cjs` | O interior, com os relógios, o freio de mão e as garrafas que se trocam. Volantes, manoplas e bancos da oficina saem de [coachwork/common.cjs](../coachwork/common.cjs) |
+| `hatch-kit.glb` | `kit.cjs` e `wings.cjs` | Para-choques, saias, para-lamas, capôs, aerofólios e teto |
 
 `shapes.cjs` guarda as formas usadas pelos dois. Cada opção é um grupo chamado `<encaixe>_<estilo>`, o mesmo nome do `style` em [data/parts](../../../game/data/parts/). O jogo mostra só o grupo que está no carro (D-104).
 

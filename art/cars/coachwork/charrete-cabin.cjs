@@ -80,12 +80,12 @@ function dashboard(out) {
   }
   out.black.join(put(roundedBox([.110, .040, .012], .005), -.030, -.084, .002))
   out.chrome.join(put(knob(.0105, .012), .070, -.084))
-  tunnel(out, { gear: GEAR, from: -.40, to: .14, end: .95 })
+  tunnel(out, { from: -.40, to: .14 })
 }
 
 const plan = {
   regions, panes, wipers, dashboard, extras: { ...extras, dash: "#ff9a3c" }, onScreen: base,
-  eye: EYE, wheel: WHEEL, gear: GEAR, handbrake: [.02, .455, .2], inner: [0, 1.204, -.120], stalk: [0, 1.258, -.224], visor: -.085,
+  eye: EYE, wheel: WHEEL, gear: GEAR, gaiter: "rubber", handbrake: [.02, .455, .2], inner: [0, 1.204, -.120], stalk: [0, 1.258, -.224], visor: -.085,
   cluster: { at: [X, .927, -.548], tilt: -11 },
   radio: { at: stack([0, .0645, .0108]), tilt: STACK.tilt },
   mirror: { at: [.812, .930, -.468], size: [.074, .049], root: [.712, .905, -.545], material: "trimOutside", round: .30 },

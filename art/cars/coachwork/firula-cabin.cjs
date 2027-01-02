@@ -93,7 +93,7 @@ function dashboard(out) {
   for (const s of [-1, 1]) for (const y of [-.045, -.067]) out.panel.join(put(roundedBox([.026, .015, .008], .005, 2), s * .064, y, .010))
   for (const [x, y] of [[-.054, -.094], [-.028, -.100], [.028, -.100], [.054, -.094]]) out.panel.join(put(roundedBox([.021, .015, .008], .005, 2), x, y, .010))
   out.panel.join(put(lathe([[.0165, 0], [.0160, .010], [.012, .013], [0, .0135]], 26), 0, -.104, .010))
-  tunnel(out, { gear: GEAR, from: -.40, to: .10 })
+  tunnel(out, { from: -.40, to: .10 })
 }
 
 const plan = {

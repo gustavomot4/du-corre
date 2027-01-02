@@ -118,7 +118,7 @@ function dashboard(out) {
   out.black.join(put(roundedBox([.140, .042, .010], .010, 3), 0, -.152, .0015))
 
   // Console: a chapa prateada da alavanca, a costura vermelha da coifa e os porta-copos.
-  tunnel(out, { gear: GEAR, from: -.46, to: .34, wide: .215 })
+  tunnel(out, { from: -.46, to: .34, wide: .215 })
   out.silver.join(roundedBox([.128, .010, .170], .005, 3).place(p => add(p, [GEAR[0], .457, GEAR[2] + .004])))
   out.black.join(roundedBox([.110, .010, .146], .005, 3).place(p => add(p, [GEAR[0], .459, GEAR[2] + .004])))
   out.stitch.join(tube(range(36, i => { const a = i / 36 * Math.PI * 2; return [GEAR[0] + .0515 * Math.cos(a), .4685, GEAR[2] + .0610 * Math.sin(a)] }), .0015, 5, true))

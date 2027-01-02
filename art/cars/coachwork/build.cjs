@@ -3,7 +3,8 @@
 // Sem nomes, faz todos, vários ao mesmo tempo. Cada um sai em <carro>-road.glb, por fora,
 // <carro>-street.glb, o mesmo com poucos triângulos para o trânsito, <carro>-cabin.glb, por
 // dentro, e <carro>-kit.glb, com as peças da oficina. A viatura só aparece por fora: sem os
-// arquivos de interior e de kit, saem só os dois primeiros.
+// arquivos de interior e de kit, saem só os dois primeiros. common-cabin.glb tem o que a oficina
+// vende para dentro de qualquer carro: sai com todos ou pelo nome, `common`.
 const { spawn } = require("node:child_process")
 const fs = require("node:fs")
 const os = require("node:os")
@@ -12,6 +13,7 @@ const kit = require("../hatch-v3/kit.cjs")
 const { toGLB } = require("../hatch-v3/hatch.js")
 const { PALETTE } = require("./details.cjs")
 const street = require("./street.cjs")
+const common = require("./common.cjs")
 const { CARS, chosen } = require("./cars.cjs")
 
 const args = process.argv.slice(2)
@@ -20,7 +22,7 @@ const folder = out ? path.resolve(out) : path.resolve(__dirname, "../../../gener
 
 function draw(id) {
   const outer = require(`./${id}.cjs`)
-  outer.parts = outer.car.save(folder)
+  outer.parts = Object.assign(outer.car.save(folder), { wheels: outer.car.wheels })
   street.save(outer.car, PALETTE, folder)
   if (!fs.existsSync(path.join(__dirname, `${id}-kit.cjs`))) return
   require(`./${id}-cabin.cjs`)(folder)
@@ -38,9 +40,12 @@ async function drawAll(cars) {
       if (code !== 0) failed.push(id)
     }
   }
+  common.save(folder)
   await Promise.all(Array.from({ length: Math.max(1, os.cpus().length >> 1) }, work))
   if (failed.length) throw Error(`Failed: ${failed.join(", ")}`)
 }
-const cars = chosen(args.filter(a => !a.startsWith("--")), CARS)
+const names = args.filter(a => !a.startsWith("--")), cars = chosen(names.filter(a => a !== "common"), names.length ? [] : CARS)
+if (names.includes("common") || cars.length === 1 && !fs.existsSync(path.join(folder, common.FILE))) common.save(folder)
 if (cars.length === 1) draw(cars[0])
+else if (!cars.length) process.exitCode = 0
 else drawAll(cars).catch(error => { console.error(error.message); process.exitCode = 1 })

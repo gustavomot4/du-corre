@@ -386,7 +386,7 @@ function build(surface, windows, roadParts) {
   group("GearLever", gearLever, GEAR)
   group("Handbrake", handbrake, HANDBRAKE)
   group("Ribbon", ribbon, add(INNER_MIRROR, [0, -.028, -.022]))
-  cockpit.fit(group, { WHEEL, GEAR, HANDBRAKE, cushion })
+  cockpit.fit(group, { HANDBRAKE })
   group("Cluster", null, CLUSTER.at, tiltX(CLUSTER.tilt))
   group("Radio", null, frame(STACK.at, STACK.tilt)([0, .0785, .0108]), tiltX(STACK.tilt))
   group("DriverEye", null, EYE)
