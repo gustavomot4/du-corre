@@ -1,0 +1,144 @@
+# Toca Hilário 3.0 (D-164), inspirado na Hilux SRV 3.0 cabine dupla 4x4 de 2012: quase
+# duas toneladas, diesel turbo de 171 cv e tração nas quatro. Arranca com vontade, morre
+# cedo no giro e faz curva como quem carrega geladeira. O que cada número significa está
+# em hatch.toml.
+
+name = "Toca Hilário 3.0"
+mass_kg = 1935.0
+# O centro de peso de verdade passa de 0,65 m. Com ele a picape tomba em curva comum, e
+# no jogo ela só deve parecer que vai tombar. Caçamba vazia: 57 % do peso na frente.
+center_of_mass = [0.0, 0.53, -0.22]
+inertia_kg_m2 = [3150.0, 3350.0, 830.0]
+# Cx 0,38 e 2,9 m² de frente.
+drag_area_m2 = 1.10
+rolling_resistance = 0.0145
+
+[engine]
+idle_rpm = 750.0
+redline_rpm = 4300.0
+launch_rpm = 2000.0
+# O que o diesel respira sem a pressão. Com o turbo cheio dá os 343 N·m a 1.400 e os
+# 171 cv a 3.600 do carro de verdade.
+torque_curve = [
+    [750.0, 150.0],
+    [1000.0, 198.0],
+    [1400.0, 262.0],
+    [1800.0, 261.0],
+    [2600.0, 260.0],
+    [3200.0, 259.0],
+    [3600.0, 253.0],
+    [4000.0, 214.0],
+    [4300.0, 168.0],
+]
+engine_brake_nm = 26.0
+engine_brake_nm_per_krpm = 11.0
+driveline_efficiency = 0.83
+# Diesel não estala.
+backfire = 0.0
+
+[turbo]
+# Só um terço do torque vem daqui, e o resto já está na curva do motor: assim os turbos
+# da oficina, que entram no lugar deste, continuam sendo um passo à frente.
+torque_gain = 0.32
+spool_rpm = [900.0, 1500.0]
+lag_s = 0.42
+peak_bar = 1.1
+
+[gearbox]
+# Primeira de arrancar toco. A quinta é quase de estrada.
+ratios = [4.313, 2.330, 1.436, 1.000, 0.838]
+reverse = 4.220
+final_drive = 3.727
+shift_time_s = 0.20
+auto_up_rpm = [2100.0, 3950.0]
+auto_down_rpm = [1150.0, 2350.0]
+
+[steering]
+max_angle_deg = 34.0
+high_speed_angle_deg = 8.6
+high_speed_kmh = 160.0
+rate = 4.1
+return_rate = 6.6
+
+[tire]
+# Pneu de uso misto, alto e de bloco grande.
+friction = 1.20
+peak_slip_ratio = 0.14
+peak_slip_angle_deg = 10.5
+shape = 1.16
+load_sensitivity = 0.07
+relaxation_length_m = 0.24
+
+[assists]
+steer_limit = 0.90
+counter_steer = 0.62
+stability = 0.54
+abs = 0.90
+traction_control = 0.66
+downforce_area_m2 = 0.50
+downforce_rear_share = 0.58
+roll_center_ratio = 0.58
+pedal_curve = 0.70
+brake_override = 0.90
+slide_control = 0.86
+slide_angle_deg = 34.0
+slide_grip = 0.79
+slide_hold_s = 2.4
+
+[front]
+# Bitola, entre-eixos e raio são os da malha (art/cars/coachwork/hilario.cjs).
+half_track_m = 0.770
+z_m = -1.5425
+radius_m = 0.386
+wheel_inertia_kg_m2 = 2.5
+driven = true
+steered = true
+grip_scale = 1.02
+brake_nm = 2450.0
+handbrake_nm = 0.0
+ride_frequency_hz = 1.70
+damping_bump = 0.42
+damping_rebound = 0.66
+bump_travel_m = 0.08
+arch_clearance_m = 0.048
+anti_roll_n_per_m = 34000.0
+
+[rear]
+# Feixe de molas para carga: vazia, a traseira pula.
+half_track_m = 0.770
+z_m = 1.5425
+radius_m = 0.386
+wheel_inertia_kg_m2 = 2.5
+driven = true
+steered = false
+diff_lock = 0.25
+grip_scale = 1.04
+brake_nm = 1150.0
+handbrake_nm = 3600.0
+ride_frequency_hz = 2.10
+damping_bump = 0.42
+damping_rebound = 0.64
+bump_travel_m = 0.08
+arch_clearance_m = 0.048
+anti_roll_n_per_m = 18000.0
+
+[body]
+# Medido na malha (art/cars/coachwork), do lado direito. Serve às batidas: o que
+# quebra, o que cai e onde o vidro trinca.
+headlamp = [0.65, 1.035, -2.24]
+tail_lamp = [0.74, 1.030, 2.52]
+windscreen = { at = [0.0, 1.550, -0.80], half_height = 0.17, half_width = 0.62 }
+rear_window = { at = [0.0, 1.580, 0.99], half_height = 0.13, half_width = 0.58 }
+door_window = { at = [0.745, 1.500, -0.38], half_height = 0.18, half_width = 0.38 }
+# Caixas que contêm só o que se solta: o retrovisor e as placas.
+mirror = { low = [0.86, 1.24, -0.90], high = [1.14, 1.50, -0.64] }
+front_plate = { low = [-0.22, 0.55, -2.60], high = [0.22, 0.71, -2.45] }
+rear_plate = { low = [-0.22, 0.52, 2.55], high = [0.22, 0.72, 2.75] }
+
+# Quatro canecos a diesel: batida de trator em marcha lenta, grave cheio e o turbo por cima.
+[sound]
+depth = 1.1
+ticks = 3.0
+growl = 0.9
+intake = 1.1
+seed = 30

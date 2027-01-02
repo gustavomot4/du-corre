@@ -358,8 +358,8 @@ mod tests {
     type Range = [f32; 2];
 
     /// Power, cv, from standing still to 100 km/h, s, and top speed, km/h.
-    const REMEMBERED: [(&str, Range, Range, Range); 15] = [
-        // The cheapest: the slowest of all, and the lightest.
+    const REMEMBERED: [(&str, Range, Range, Range); 19] = [
+        // The cheapest: the slowest of the small ones, and the lightest.
         ("unico", [52.0, 60.0], [11.0, 15.0], [140.0, 160.0]),
         // The beetle: an air-cooled engine behind the axle, all torque and no top speed.
         ("fuzue", [54.0, 64.0], [11.0, 15.0], [128.0, 146.0]),
@@ -387,6 +387,13 @@ mod tests {
         ("moleza", [105.0, 115.0], [7.9, 9.0], [178.0, 190.0]),
         // Four driven wheels and a turbo: nothing else gets off the line like it.
         ("lanca", [285.0, 305.0], [4.5, 6.0], [236.0, 256.0]),
+        // The van that carries everybody, with the engine of the beetle.
+        ("comboio", [54.0, 62.0], [18.0, 26.0], [112.0, 130.0]),
+        // The work truck: a lorry's diesel, two tonnes, and no hurry at all.
+        ("devinte", [88.0, 96.0], [21.0, 25.0], [122.0, 133.0]),
+        // The family van dressed for the mud: tall, heavy and as wide as a wall.
+        ("dobro", [109.0, 119.0], [10.0, 11.8], [158.0, 174.0]),
+        ("hilario", [165.0, 177.0], [9.8, 12.0], [174.0, 188.0]),
     ];
 
     #[test]
@@ -508,7 +515,7 @@ mod tests {
                 assert!(!part.about.is_empty(), "{}", part.id);
                 let spec = garage.spec_with(slot, Some(&part.id)).unwrap();
                 let f = Figures::of(&spec);
-                let sane = f.sprint_s < 25.0 && f.top_kmh < 320.0 && f.stop_m < 70.0;
+                let sane = f.sprint_s < 27.0 && f.top_kmh < 320.0 && f.stop_m < 70.0;
                 assert!(sane, "{}: {f:?}", part.id);
                 let changed = f != stock
                     || spec.gearbox.shift_time_s != shift_time
@@ -533,8 +540,14 @@ mod tests {
                 let shelf = garage.catalog().of(slot);
                 let offered = |part: &&&Part| part.fits(&model.id) && model.suits(part);
                 let left = shelf.iter().filter(offered).count();
+                // The van has no hood: the nose ends at the windscreen.
+                let bare = model.id == "comboio" && slot == Slot::Hood;
                 assert!(
-                    left >= 2 || OWN.contains(&slot),
+                    if bare {
+                        left == 0
+                    } else {
+                        left >= 2 || OWN.contains(&slot)
+                    },
                     "{}: {left} parts for {slot:?}",
                     model.id
                 );

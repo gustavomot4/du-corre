@@ -3,6 +3,6 @@ brand = "Serra Acima"
 about = "Tubo cromado pra subir na caçamba com classe. Na guia alta, ele chega primeiro."
 price = 390
 order = 4
-cars = ["saideira"]
+cars = ["saideira", "devinte"]
 mass_kg = 14.0
 drag_area_m2 = 0.008

@@ -179,6 +179,50 @@ without = ["front/bullbar", "rear/apron", "hood/blower", "roof/rack"]
 about = "Tração nas quatro, turbo e cara de poucos amigos. Comprou briga com a rua inteira e ainda cabe a compra do mês no porta-malas."
 
 [[car]]
+id = "comboio"
+brand = "Folga"
+name = "Comboio 1600"
+year = 1994
+price = 3000
+paint = "padaria"
+body = ["round", "hatch"]
+without = ["front/race", "rear/diffuser", "flares/box", "wing/ducktail", "hood/blower", "hood/bulge", "hood/carbon", "hood/cowl", "hood/scoop", "hood/stacks", "hood/vented"]
+about = "Leva o time, a feira e a mudança na mesma viagem. O motor vai atrás, empurrando. Na subida, dá tempo de comer um pastel."
+
+[[car]]
+id = "devinte"
+brand = "Rolê"
+name = "De Vinte 4.0"
+year = 1994
+price = 3400
+paint = "padaria"
+body = ["square", "bed"]
+without = ["front/race", "rear/diffuser", "skirts/blade", "flares/box", "hood/blower", "wing/gt", "wing/drag"]
+about = "Motor de caminhão e caçamba de gente grande. Não ganha racha nenhum, mas leva o carro de quem perdeu."
+
+[[car]]
+id = "dobro"
+brand = "Xodó"
+name = "Dobro Trilha 1.8"
+year = 2007
+price = 7400
+paint = "pimenta"
+body = ["square", "hatch"]
+without = ["front/bullbar", "front/race", "rear/diffuser", "flares/box", "hood/blower", "wing/drag", "roof/rack"]
+about = "Estepe nas costas, peito de aço na cara e a família toda dentro. Nunca viu barro, mas sobe calçada como ninguém."
+
+[[car]]
+id = "hilario"
+brand = "Toca"
+name = "Hilário 3.0"
+year = 2012
+price = 24000
+paint = "garoa"
+body = ["square", "bed"]
+without = ["rear/diffuser", "hood/blower", "wing/drag"]
+about = "Cabe a família, a obra e o churrasco. Sobe guia sem pedir licença, mas na curva lembra que pesa duas toneladas."
+
+[[car]]
 id = "giro"
 brand = "Rolê"
 name = "Giro 1.8"

@@ -19,6 +19,10 @@ Carros novos do jogo, um arquivo por carro, desenhados com a mesma biblioteca. A
 | `civico` | Marra Cívico Sim 2.0 | Civic Si sedã de quatro portas, oitava geração, 2007 |
 | `moleza` | Rolê Moleza 2.0 | Monza SL/E 2.0 de duas portas, com a frente de 1988 a 1990 |
 | `lanca` | Treta Lança Dez | Lancer Evolution X GSR, sedã de quatro portas, 2009 |
+| `comboio` | Folga Comboio 1600 | Kombi Clipper 1.6 standard, perua de nove lugares, 1994 |
+| `devinte` | Rolê De Vinte 4.0 | D20 Custom cabine simples, diesel 4.0, 1994 |
+| `dobro` | Xodó Dobro Trilha 1.8 | Doblò Adventure 1.8, cinco portas, 2007 |
+| `hilario` | Toca Hilário 3.0 | Hilux SRV 3.0 cabine dupla 4x4, 2012 |
 | `giro` | Rolê Giro 1.8, a viatura comum. Não está à venda e só existe por fora | Spin LT 1.8, 2013 |
 
 ## Gerar
@@ -49,6 +53,7 @@ Cada carro grava quatro malhas em `generated/lab/`: `<carro>-road.glb` por fora,
 | `xodo.cjs` | O emblema da Xodó: um coração dentro de um aro |
 | `marra.cjs` | O emblema da Marra: a crista do galo de briga dentro de um aro |
 | `treta.cjs` | O emblema da Treta: o estouro de briga de gibi, de nove pontas, dentro de um aro |
+| `toca.cjs` | emblema da Toca: a boca de uma toca dentro de um aro |
 | `<carro>.cjs` | O carro por fora |
 | `<carro>-cabin.cjs` | O interior dele |
 | `<carro>-kit.cjs` | As medidas para as [peças da oficina](../hatch-v3/kit.cjs) |
@@ -305,6 +310,99 @@ Tudo foi só olhado no navegador. Nenhum arquivo ou malha foi baixado.
 - O emblema da Treta é invenção nossa e não lembra os três losangos da marca de verdade.
 
 Peso: 192 mil triângulos por fora (191.993) e 186 mil por dentro (185.738).
+
+### Folga Comboio 1600
+
+| | Medida | De onde |
+|---|---|---|
+| Comprimento, largura e altura | 4,397 × 1,746 × 1,912 m | ficha. A malha tem 4,41 m, com a placa e a ponteira, 1,734 m de lata sem os retrovisores e 1,912 m |
+| Entre-eixos | 2,400 m | ficha |
+| Bitolas | 1,387 m na frente e 1,436 m atrás | ficha |
+| Motor e peso | boxer 1.6 a ar atrás, 58 cv a 4.400 rpm, 110 N·m a 2.600 rpm e 1.166 kg | ficha |
+| Curva de torque | dois pontos da ficha, e o resto estimado | ficha |
+| Marchas | quatro, com relações estimadas | não achei fonte. São as do Fuzuê com diferencial mais curto |
+| Roda e pneu | raio de 0,322 m, pneu de 185 mm | estimativa. Confira se a medida exata importar |
+| Portas, vidros, faróis, lanternas e respiros | | medidos nas fotos de frente, lado e traseira |
+| Painel, bancos e forros | | medidos nas fotos do interior |
+
+- Ficha: [Ficha Completa, Kombi Standard 1.6 1994](https://www.fichacompleta.com.br/carros/volkswagen/kombi-standard-1-6-1994).
+- Fotos por fora e por dentro: [Autoentusiastas, Kombi Clipper brasileira, parte 3](https://autoentusiastas.com.br/2016/09/kombi-clipper-brasileira-15-parte-3/).
+- Painel, bancos e traseira: [Ateliê do Carro, Kombi Clipper 1994](https://ateliedocarro.com.br/carro/kombi-clipper-1994-otima-para-passeios-ou-trabalho/).
+- Proporção da frente, só olhando: [getoutlines.com, T2](https://getoutlines.com/vector-drawings/670/1967-1979-volkswagen-t2-transporter-blueprints).
+- Detalhes do para-choque preto, dos aros dos faróis e dos retrovisores: resultados de busca de imagem de carros brancos de 1995 e 1996.
+
+Peso: 192 mil triângulos por fora (192.328), 160 mil por dentro (160.025) e 101 mil nas peças (100.768).
+
+### Rolê De Vinte 4.0
+
+| | Medida | De onde |
+|---|---|---|
+| Comprimento, largura e altura | 4,830 × 1,990 × 1,880 m | ficha. A malha tem 4,84 × 1,99 × 1,86 m, sem retrovisores, escape e grade da janela |
+| Entre-eixos | 2,920 m | ficha |
+| Bitolas | 1,610 m na frente e 1,640 m atrás | ficha |
+| Motor | Maxion S4 de 3.990 cm³, 92 cv a 2.800 rpm e 269,8 N·m (27,5 kgfm) a 1.600 rpm | ficha |
+| Peso | 2.189 kg | ficha |
+| Marchas | 5,82, 3,31, 2,14, 1,41, 1,00 e ré 5,91 | fórum 4x4 Brasil. Outra mensagem do mesmo tópico dá 5,08 para a primeira |
+| Diferencial | 3,73 | conta, a partir de 126 km/h a 3.200 rpm. Sem fonte |
+| Pneu 255/75 R16 | raio de 0,390 m carregado | medida da ficha e conta |
+| Cx e área | 1,56 m² juntos | estimativa, acertada pela máxima |
+| Curva de torque | dois pontos da ficha, e o resto estimado | |
+| Curvas da chapa, faróis, vidros e interior | | medidos no desenho em vistas e nas fotos |
+
+- Ficha: [Ficha Completa, D-20 Custom De Luxe 4.0 CS 1994](https://www.fichacompleta.com.br/en/carros/comparativo/d-20-custom-de-luxe-4-0-cs-1994-vs-d-20-conquest-4-0-turbo-cs-1996).
+- Marchas: [fórum 4x4 Brasil](https://www.4x4brasil.com.br/forum/archive/index.php/t-41400.html).
+- Vistas, usadas só para medir: [D20 de 1993](https://getoutlines.com/blueprints/18382/1993-chevrolet-d20-pick-up-tag-blueprints).
+- Fotos: dois anúncios de 1994, [4.0 cabine simples](https://carrosp.com.br/comprar/picape/chevrolet/d20/4.0-diesel-cabine-simples/1994/7776379/) e [S Luxe](https://carrosp.com.br/comprar/picape/chevrolet/d20/3.9-s-luxe-diesel-cabine-simples/1994/7775883/), e duas do Wikimedia Commons, [Conquest de 1992](https://commons.wikimedia.org/wiki/File:ChevroletD201992Conquest.jpg) e [D 20 no cerrado](https://commons.wikimedia.org/wiki/File:D_20_no_cerrado_-_panoramio.jpg).
+- Painel e caçamba por dentro: miniaturas da busca de imagens do Google, sem abrir as páginas.
+
+Peso: 189 mil triângulos por fora, 160 mil por dentro e 195 mil nas peças da oficina.
+
+### Xodó Dobro Trilha 1.8
+
+| | Medida | De onde |
+|---|---|---|
+| Comprimento, largura e altura | 4,478 × 1,768 × 1,957 m, com rack | ficha. A malha tem 4,48 m com o estepe, 1,77 m sem estribo e retrovisores, e 1,96 m com o rack |
+| Entre-eixos | 2,583 m | ficha |
+| Bitolas | 1,523 m na frente e 1,520 m atrás | ficha |
+| Motor | 1.8 flex, 114 cv a 5.500 rpm e 181 N·m (18,5 kgfm) a 2.800 rpm, no álcool | ficha |
+| Peso | 1.455 kg | ficha |
+| Marchas | 4,273, 2,238, 1,520, 1,156 e 0,971, ré 3,909 e diferencial 4,067 | Car Blog BR |
+| Curva de torque | dois pontos das fontes, e o resto estimado | |
+| Cx × área | 1,11 m² | estimado |
+| Pneu 205/70 R15 | raio de 0,332 m | conta pela medida do pneu, um pouco abaixo do diâmetro livre |
+| Curvas da chapa, vidros e interior | | medidos no desenho em vistas do carro comum de 2001 e nas fotos da Adventure |
+
+Peso: 194 mil triângulos por fora, 179 mil por dentro e 326 mil nas peças da oficina.
+
+- Ficha: https://www.fichacompleta.com.br/carros/fiat/doblo-adventure-1-8-2007
+- Texto, relações de marcha e fotos do carro de 2007: https://www.car.blog.br/2010/08/fiat-doblo-2007-adventure-tryon.html
+- Vistas, usadas só para medir: https://getoutlines.com/blueprints/19830/2001-fiat-doblo-tag-blueprints
+- Traseira, de um carro mais novo: https://autopapo.com.br/noticia/carro-usado-doblo/
+- Wikimedia Commons: "Fiat Doblò Adventure 20150828-DSC 0167.JPG"
+
+### Toca Hilário 3.0
+
+| | Medida | De onde |
+|---|---|---|
+| Comprimento, largura e altura | 5,260 × 1,835 × 1,860 m | ficha. A malha tem 5,24 × 1,86 × 1,85 m, sem retrovisores |
+| Entre-eixos | 3,085 m | ficha |
+| Bitolas | 1,540 m nos dois eixos | de memória, sem fonte |
+| Motor | 2.982 cm³, diesel turbo, 171 cv a 3.600 rpm e 343 N·m (35 kgfm) a 1.400 rpm | ficha |
+| Peso | 1.935 kg | ficha |
+| Marchas | 4,313, 2,330, 1,436, 1,000, 0,838 e ré 4,220 | teste da SR5 TDi australiana, mesma caixa de cinco marchas |
+| Diferencial | 3,727 | mesmo teste |
+| Pneu 265/65 R17 | raio de 0,386 m carregado | a medida é de memória (a ficha diz 265/70 R16), e o raio é conta |
+| Cx e área | 1,10 m² juntos | estimativa, acertada pela máxima |
+| Curva de torque | dois pontos da ficha, e o resto estimado | |
+| Centro de peso | 0,53 m de altura | abaixado de propósito: o de verdade passa de 0,65 m, e a picape tombaria |
+| Curvas da chapa, faróis, vidros e interior | | medidos no desenho em vistas e nas fotos |
+
+- Ficha: [Ficha Completa, Hilux SRV 3.0 Turbo 4x4 CD 2012](https://www.fichacompleta.com.br/carros/toyota/hilux-srv-3-0-turbo-4x4-cd-2012).
+- Marchas: teste da SR5 TDi no [GoAuto](https://www.goauto.com.au).
+- Vistas, usadas só para medir: [Hilux cabine dupla de 2014](https://getoutlines.com/blueprints/19471) e [frente e traseira de 2011 a 2015](https://getoutlines.com/vector-drawings/642).
+- Fotos: [Autoentusiastas, Hilux SRV cabine dupla no uso](https://autoentusiastas.com.br/2015/06/toyota-hilux-cabine-dupla-flex-srv-4x2-no-uso) e a categoria [Toyota HiLux (AN10/AN20/AN30, 2011)](https://commons.wikimedia.org/wiki/Category:Toyota_HiLux_(AN10/AN20/AN30,_2011)) do Wikimedia Commons.
+
+Peso: 196 mil triângulos por fora, 175 mil por dentro e 342 mil nas peças da oficina.
 
 ### Rolê Giro
 

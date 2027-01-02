@@ -3,7 +3,7 @@
 const fs = require("node:fs")
 const path = require("node:path")
 
-const CARS = ["corca", "seta", "gole", "saideira", "charrete", "topazio", "unico", "fuzue", "bolota", "pareo", "firula", "galope", "civico", "moleza", "lanca", "giro"]
+const CARS = ["corca", "seta", "gole", "saideira", "charrete", "topazio", "unico", "fuzue", "bolota", "pareo", "firula", "galope", "civico", "moleza", "lanca", "comboio", "devinte", "dobro", "hilario", "giro"]
 const has = file => fs.existsSync(path.join(__dirname, file))
 // A viatura só existe por fora: não tem peça para a oficina.
 const FITTED = CARS.filter(id => has(`${id}-kit.cjs`))

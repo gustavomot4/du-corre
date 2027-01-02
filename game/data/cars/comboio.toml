@@ -1,0 +1,129 @@
+# Folga Comboio 1600 (D-108), inspirado na Kombi Standard Clipper 1.6 de 1994: o boxer
+# a ar do Fuzuê atrás, tração na traseira e o motorista sentado em cima do eixo da
+# frente. Alto, pesado e sem pressa: a curva se prepara antes de chegar nela. O que
+# cada número significa está em hatch.toml.
+
+name = "Folga Comboio 1600"
+mass_kg = 1166.0
+# O centro de peso de verdade fica mais alto, perto de 0,62 m. Com ele o carro tomba em
+# curva comum, e no jogo ele só deve parecer que vai tombar.
+center_of_mass = [0.0, 0.50, 0.07]
+inertia_kg_m2 = [1560.0, 1620.0, 470.0]
+# Cx 0,46 e 2,9 m² de frente: uma parede de canto arredondado.
+drag_area_m2 = 1.36
+rolling_resistance = 0.0145
+
+[engine]
+idle_rpm = 850.0
+redline_rpm = 4900.0
+launch_rpm = 2600.0
+torque_curve = [
+    [900.0, 91.0],
+    [1800.0, 106.0],
+    [2600.0, 110.0],
+    [3400.0, 106.5],
+    [4200.0, 96.5],
+    [4600.0, 86.0],
+    [4900.0, 76.0],
+]
+engine_brake_nm = 9.0
+engine_brake_nm_per_krpm = 4.6
+driveline_efficiency = 0.88
+backfire = 0.14
+
+[gearbox]
+# As quatro do Fuzuê, com um diferencial bem mais curto para arrastar a carga.
+ratios = [3.80, 2.06, 1.32, 0.88]
+reverse = 3.88
+final_drive = 5.14
+shift_time_s = 0.18
+auto_up_rpm = [2400.0, 4650.0]
+auto_down_rpm = [1200.0, 2700.0]
+
+[steering]
+max_angle_deg = 36.0
+high_speed_angle_deg = 9.0
+high_speed_kmh = 115.0
+rate = 4.0
+return_rate = 6.4
+
+[tire]
+# Pneu de carga, alto e estreito.
+friction = 1.16
+peak_slip_ratio = 0.14
+peak_slip_angle_deg = 11.0
+shape = 1.15
+load_sensitivity = 0.07
+relaxation_length_m = 0.24
+
+[assists]
+steer_limit = 0.90
+counter_steer = 0.62
+stability = 0.54
+abs = 0.86
+traction_control = 0.66
+downforce_area_m2 = 0.42
+downforce_rear_share = 0.56
+roll_center_ratio = 0.56
+pedal_curve = 0.66
+brake_override = 0.90
+slide_control = 0.86
+slide_angle_deg = 34.0
+slide_grip = 0.78
+slide_hold_s = 2.4
+
+[front]
+# Bitolas, entre-eixos e raio são os da malha (art/cars/coachwork/comboio.cjs).
+half_track_m = 0.6935
+z_m = -1.2
+radius_m = 0.322
+wheel_inertia_kg_m2 = 1.1
+driven = false
+steered = true
+grip_scale = 1.04
+brake_nm = 1060.0
+handbrake_nm = 0.0
+ride_frequency_hz = 1.55
+damping_bump = 0.40
+damping_rebound = 0.62
+bump_travel_m = 0.08
+arch_clearance_m = 0.040
+anti_roll_n_per_m = 15500.0
+
+[rear]
+half_track_m = 0.718
+z_m = 1.2
+radius_m = 0.322
+wheel_inertia_kg_m2 = 1.15
+driven = true
+steered = false
+grip_scale = 1.04
+brake_nm = 820.0
+handbrake_nm = 2100.0
+ride_frequency_hz = 1.75
+damping_bump = 0.42
+damping_rebound = 0.64
+bump_travel_m = 0.08
+arch_clearance_m = 0.040
+anti_roll_n_per_m = 8000.0
+
+[body]
+# Medido na malha (art/cars/coachwork), do lado direito. Serve às batidas: o que
+# quebra, o que cai e onde o vidro trinca.
+headlamp = [0.55, 0.80, -2.14]
+tail_lamp = [0.706, 0.735, 1.90]
+windscreen = { at = [0.0, 1.54, -1.96], half_height = 0.25, half_width = 0.75 }
+rear_window = { at = [0.0, 1.50, 1.94], half_height = 0.20, half_width = 0.40 }
+door_window = { at = [0.78, 1.49, -1.36], half_height = 0.18, half_width = 0.44 }
+# Caixas que contêm só o que se solta: o retrovisor e as placas.
+mirror = { low = [0.84, 1.25, -1.86], high = [1.08, 1.55, -1.60] }
+front_plate = { low = [-0.25, 0.38, -2.36], high = [0.25, 0.55, -2.29] }
+rear_plate = { low = [-0.25, 0.60, 1.96], high = [0.25, 0.80, 2.05] }
+
+# O mesmo boxer do Fuzuê, mais longe do ouvido e com mais lata para vibrar.
+[sound]
+depth = -0.1
+ticks = 3.4
+growl = 0.5
+intake = 0.9
+seed = 94

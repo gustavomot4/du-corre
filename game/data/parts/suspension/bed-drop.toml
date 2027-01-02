@@ -3,7 +3,7 @@ brand = "Baixada"
 about = "A frente anda, a caçamba arrasta. Prancha sobe sozinha, lombada só na diagonal."
 price = 2700
 order = 7
-cars = ["saideira"]
+cars = ["saideira", "devinte", "hilario"]
 mass_kg = 4.0
 adjustable = true
 

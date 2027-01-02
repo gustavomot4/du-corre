@@ -1,0 +1,130 @@
+# Rolê De Vinte 4.0 (D-108), inspirada na Chevrolet D20 Custom de cabine simples, de 1994:
+# um quatro cilindros a diesel de quatro litros que entrega tudo antes de 1.600 rpm e
+# acaba em 3.200, cinco marchas curtas de caminhão, tração na traseira e mais de duas
+# toneladas em cima de um feixe de molas. Anda pouco e puxa qualquer coisa. O que cada
+# número significa está em hatch.toml.
+
+name = "Rolê De Vinte 4.0"
+mass_kg = 2189.0
+# Caçamba vazia: 58 % do peso fica na frente. O centro de verdade fica mais alto, perto de
+# 0,70 m. Com ele a picape tomba em curva comum, e no jogo ela só deve parecer que vai.
+center_of_mass = [0.0, 0.54, -0.23]
+inertia_kg_m2 = [3250.0, 3400.0, 1050.0]
+drag_area_m2 = 1.56
+rolling_resistance = 0.014
+
+[engine]
+idle_rpm = 720.0
+redline_rpm = 3400.0
+launch_rpm = 1700.0
+torque_curve = [
+    [700.0, 190.0],
+    [1200.0, 252.0],
+    [1600.0, 270.0],
+    [2200.0, 257.0],
+    [2800.0, 231.0],
+    [3200.0, 196.0],
+    [3400.0, 150.0],
+]
+# Diesel de 18,5:1 segura bastante quando se tira o pé.
+engine_brake_nm = 34.0
+engine_brake_nm_per_krpm = 17.0
+driveline_efficiency = 0.87
+backfire = 0.0
+
+[gearbox]
+# Clark CL2615, com a quinta direta. A primeira é quase um guincho.
+ratios = [5.82, 3.31, 2.14, 1.41, 1.00]
+reverse = 5.91
+final_drive = 3.73
+shift_time_s = 0.20
+auto_up_rpm = [1900.0, 3150.0]
+auto_down_rpm = [1050.0, 1750.0]
+
+[steering]
+max_angle_deg = 36.0
+high_speed_angle_deg = 9.0
+high_speed_kmh = 125.0
+rate = 3.8
+return_rate = 6.2
+
+[tire]
+# Pneu 255/75 de picape: largo, alto e mole de lado.
+friction = 1.17
+peak_slip_ratio = 0.14
+peak_slip_angle_deg = 11.0
+shape = 1.16
+load_sensitivity = 0.07
+relaxation_length_m = 0.28
+
+[assists]
+steer_limit = 0.90
+counter_steer = 0.62
+stability = 0.50
+abs = 0.84
+traction_control = 0.62
+downforce_area_m2 = 0.45
+downforce_rear_share = 0.58
+roll_center_ratio = 0.56
+pedal_curve = 0.66
+brake_override = 0.90
+slide_control = 0.86
+slide_angle_deg = 36.0
+slide_grip = 0.78
+slide_hold_s = 2.6
+
+[front]
+# Bitolas, entre-eixos e raio são os da malha (art/cars/coachwork/devinte.cjs).
+half_track_m = 0.805
+z_m = -1.46
+radius_m = 0.39
+wheel_inertia_kg_m2 = 2.6
+driven = false
+steered = true
+grip_scale = 1.03
+brake_nm = 2750.0
+handbrake_nm = 0.0
+ride_frequency_hz = 1.50
+damping_bump = 0.40
+damping_rebound = 0.62
+bump_travel_m = 0.08
+arch_clearance_m = 0.060
+anti_roll_n_per_m = 30000.0
+
+[rear]
+half_track_m = 0.820
+z_m = 1.46
+radius_m = 0.39
+wheel_inertia_kg_m2 = 2.7
+driven = true
+steered = false
+grip_scale = 1.02
+brake_nm = 1250.0
+handbrake_nm = 4300.0
+ride_frequency_hz = 2.15
+damping_bump = 0.42
+damping_rebound = 0.64
+bump_travel_m = 0.08
+arch_clearance_m = 0.060
+anti_roll_n_per_m = 11000.0
+
+[body]
+# Medido na malha (art/cars/coachwork), do lado direito. Serve às batidas: o que
+# quebra, o que cai e onde o vidro trinca.
+headlamp = [0.74, 0.911, -2.09]
+tail_lamp = [0.90, 0.945, 2.53]
+windscreen = { at = [0.0, 1.55, -0.68], half_height = 0.20, half_width = 0.70 }
+rear_window = { at = [0.0, 1.54, 0.42], half_height = 0.15, half_width = 0.66 }
+door_window = { at = [0.86, 1.55, -0.10], half_height = 0.19, half_width = 0.36 }
+# Caixas que contêm só o que se solta: o retrovisor e as placas.
+mirror = { low = [0.93, 1.28, -0.50], high = [1.13, 1.55, -0.36] }
+front_plate = { low = [-0.25, 0.46, -2.24], high = [0.25, 0.64, -2.18] }
+rear_plate = { low = [-0.25, 0.46, 2.55], high = [0.25, 0.66, 2.62] }
+
+# Quatro cilindros grandes, a diesel: batida grossa, devagar, e pouca admissão.
+[sound]
+depth = 1.0
+ticks = 4.2
+growl = 1.0
+intake = 0.35
+seed = 20
