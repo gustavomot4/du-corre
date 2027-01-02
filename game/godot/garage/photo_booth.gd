@@ -274,7 +274,8 @@ func _aim(poser: Poser, order: Order) -> void:
 		var by_dials := Shots.DIALS.has(order.shot)
 		var seat: Array = Shots.DIALS[order.shot] if by_dials else Shots.INSIDE[order.shot]
 		var from := poser.dials() if by_dials else poser.view_origin(order.shot)
-		_room.aim(from + seat[0], from + seat[1], seat[2], LIFT, true)
+		var side := Vector3.ONE if by_dials else poser.view_side(order.shot)
+		_room.aim(from + seat[0] * side, from + seat[1] * side, seat[2], LIFT, true)
 		poser.get_node("Cabin").set("work_light", Shots.setting(Shots.LIT, order.shot, 1.0))
 		return
 	var shot: Array = Shots.OUTSIDE[order.shot]

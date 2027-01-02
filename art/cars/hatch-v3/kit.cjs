@@ -17,6 +17,8 @@ const MATERIALS = {
 }
 // Rodas em ±1,245 m, com a borda da caixa a este raio. No alto, a pista levanta
 // a chapa em até 32 mm (bodyPoint em road.cjs).
+// Opcionais: `lift`, para carro alto (ver build), `skip`, um padrão com as peças que não se
+// desenham, e `own`, as que só este carro tem ou que entram no lugar das comuns.
 const HATCH = {
   // Rodas da frente e de trás, altura do cubo e raio da caixa.
   axles: [-1.245, 1.245], hub: .29, arch: .347,
@@ -430,8 +432,9 @@ const vent = blob([[.735, .40], [.775, .405], [.79, .27], [.75, .262]], .01)
 function tailShell(out, rear, fit, deep) {
   const { open, rise } = fit.rear, up = rise ? rear.low(rise) : .285
   const bottom = curve([[open, up], [open + .13, deep], [2, deep]])
-  shell(out, rear, { top: .5, bottom, shape: tail, holes: [vent], bare: plateHole(fit), columns: 112 })
-  backing(out, rear, { from: .25, to: .42, reach: .86, hole: vent, material: "preto" })
+  // `plain`: sem a boca de ar do canto, onde a quina do para-choque de fábrica apareceria.
+  shell(out, rear, { top: .5, bottom, shape: tail, holes: fit.rear.plain ? [] : [vent], bare: plateHole(fit), columns: 112 })
+  if (!fit.rear.plain) backing(out, rear, { from: .25, to: .42, reach: .86, hole: vent, material: "preto" })
   reflectors(out, rear)
   return rear.high(up)
 }
@@ -620,23 +623,27 @@ function flare(out, { side, flank, fit }, { reach, lift, outline, material, beve
     })))
   }
 }
+// As abas foram desenhadas para bocas de até 40 cm. Nas maiores, todas as medidas andam junto.
+const wider = ({ fit }) => Math.max(0, fit.arch - .40)
 const FLARES = {
   rubber(out, tools) {
-    flare(out, tools, { reach: .434, material: "preto", bevel: .004, lift: curve([[.345, .032], [.385, .034], [.41, .022], [.43, .009]]) })
+    const wide = wider(tools), lift = curve([[.345, .032], [.385, .034], [.41, .022], [.43, .009]])
+    flare(out, tools, { reach: .434 + wide, material: "preto", bevel: .004, lift: r => lift(r - wide) })
   },
   "bolt-on"(out, tools) {
     const { side, fit: { hub: HUB, raise, axles } } = tools
-    const lift = curve([[.345, .048], [.385, .05], [.408, .044], [.436, .011], [.48, .008]])
-    flare(out, tools, { reach: .482, material: "pintura", bevel: .003, lift })
+    const wide = wider(tools), ring = .456 + wide, high = curve([[.345, .048], [.385, .05], [.408, .044], [.436, .011], [.48, .008]])
+    const lift = r => high(r - wide)
+    flare(out, tools, { reach: .482 + wide, material: "pintura", bevel: .003, lift })
     const bolts = new Soup()
     for (const end of [-1, 1]) for (let a = -4; a <= 184; a += 23.5) {
       const AXLE = Math.abs(axles[end < 0 ? 0 : 1])
-      const across = Math.cos(deg(a)) * .456, up = Math.sin(deg(a)) * .456
+      const across = Math.cos(deg(a)) * ring, up = Math.sin(deg(a)) * ring
       const p = side.hit([3, HUB + Math.max(up, -.06), end * AXLE + across], [-1, 0, 0]), { front, rear, door } = tools.fit.side.low
       // Só onde a aba existe.
       if (!p || p[0] < .45 || up < .022 - (across * end > 0 ? (end > 0 ? rear : front) : door)) continue
       const head = lathe([[.0085, -.004], [.0085, .003], [.006, .0062], [0, .0066]], 10)
-      bolts.join(head.place(([x, y, z]) => [p[0] + lift(.456) + z, HUB + up + raise(across, up) + y, end * AXLE + across - x]))
+      bolts.join(head.place(([x, y, z]) => [p[0] + lift(ring) + z, HUB + up + raise(across, up) + y, end * AXLE + across - x]))
     }
     out.cromado.join(both(bolts))
   },
@@ -1004,7 +1011,31 @@ function canopyOf(parts) {
 }
 
 // `fit` são as medidas do carro. Sem ele, valem as do Hatch 03.
+// Carro alto: as buscas de beira de para-choque e de soleira têm altura fixa. `fit.lift` diz
+// quanto o carro desce para ser medido. As peças nascem nele assim e sobem junto depois.
+// Todas as medidas do `fit` valem com o carro baixo, menos as de `own`, na altura de verdade.
+const raised = (list, by) => by ? list.map(part => ({ ...part, positions: part.positions.map((v, i) => i % 3 === 1 ? v + by : v) })) : list
+const lowered = (out, by) => Object.fromEntries(Object.entries(out).map(([key, soup]) => {
+  const low = { join: other => (soup.join(other.place(([x, y, z]) => [x, y - by, z])), low) }
+  return [key, low]
+}))
 function build(parts, fit = HATCH) {
+  const { lift = 0 } = fit
+  if (!lift) return fitted(parts, fit)
+  const own = Object.fromEntries(Object.entries(fit.own ?? {}).map(([name, fill]) => [name, (out, tools) => fill(lowered(out, lift), tools)]))
+  const all = fitted(raised(parts, -lift), { ...fit, own }), up = v => v < 8 ? Math.round((v + lift) * 1e4) / 1e4 : v
+  const groups = all.groups.map(group => {
+    if (!group.extras) return group
+    // O espaço do escape também volta para a altura de verdade.
+    const { rear, skirts, rise } = group.extras, rows = Math.round(lift / rise)
+    return { ...group, extras: { ...group.extras,
+      rear: Object.fromEntries(Object.entries(rear).map(([style, { low, back }]) => [style, { low: low.map(up), back }])),
+      skirts: Object.fromEntries(Object.entries(skirts).map(([style, line]) => [style, [...Array(rows).fill(0), ...line]])),
+    } }
+  })
+  return { ...all, parts: raised(all.parts, lift), groups }
+}
+function fitted(parts, fit) {
   // O que sai do lugar quando a peça entra não conta como chapa.
   const fixed = parts.filter(({ name }) => !/_(Wing|Guard|Plate|Fog)/.test(name))
   const metal = new Sheet(fixed, fit.metal), cover = new Sheet(fixed, fit.cover)
@@ -1029,7 +1060,10 @@ function build(parts, fit = HATCH) {
   const common = Object.entries(SLOTS).flatMap(([slot, styles]) => Object.entries(styles).map(([style, fill]) => [slot, style, fill]))
   // As que só este carro tem, já com o nome `<vaga>_<estilo>`.
   const own = Object.entries(fit.own ?? {}).map(([name, fill]) => [...name.split("_"), fill])
-  for (const [slot, style, fill] of [...common, ...own]) {
+  // `skip` é o que não faz sentido neste carro. A que o carro tem com o mesmo nome fica no lugar
+  // da comum.
+  const wanted = common.filter(([slot, style]) => !fit.skip?.test(`${slot}_${style}`) && !fit.own?.[`${slot}_${style}`])
+  for (const [slot, style, fill] of [...wanted, ...own]) {
     const out = Object.fromEntries(Object.keys(MATERIALS).map(k => [k, new Soup()])), children = [], name = `${slot}_${style}`
     if (common.some(c => c[2] === fill) && (PERCH[style] || slot === "roof")) {
       const { dz, dy, wide, long = 1, top = above } = fit[PERCH[style]] ?? fit.roof
@@ -1068,9 +1102,17 @@ function room(fixed, list) {
   for (const { positions: P } of body) for (let i = 2; i < P.length; i += 3) tail = Math.max(tail, P[i])
   const rear = Object.fromEntries(["", ...Object.keys(REARS)].map(style => {
     const sheet = of("rear", style), low = [], back = [], deep = span(Math.round((tail - 1.56) * 100), 1.56, tail)
+    // Os raios sobem de centímetro em centímetro e passam por uma beira fina em pé. Onde a peça
+    // tem um ponto mais baixo que os raios de perto, vale o ponto.
+    const edge = Array(ROOM.count).fill(9)
+    for (const { positions: P } of style ? list.filter(p => p.name.startsWith(`rear_${style}_`)) : []) for (let k = 0; k < P.length; k += 3) {
+      const i = Math.round((P[k] - ROOM.from) / ROOM.step)
+      if (i >= 0 && i < ROOM.count && P[k + 2] > 1.56) edge[i] = Math.min(edge[i], P[k + 1])
+    }
+    const hit = range(ROOM.count, i => Math.min(...deep.map(z => sheet.hit([ROOM.from + i * ROOM.step, 0, z], [0, 1, 0])?.[1] ?? 9)))
     for (let i = 0; i < ROOM.count; i++) {
-      const x = ROOM.from + i * ROOM.step
-      const y = Math.min(...deep.map(z => sheet.hit([x, 0, z], [0, 1, 0])?.[1] ?? 9))
+      const x = ROOM.from + i * ROOM.step, near = Math.min(...hit.slice(Math.max(i - 1, 0), i + 2))
+      const y = edge[i] < near - .001 ? edge[i] : hit[i]
       low.push(round(y))
       back.push(round(Math.max(...span(6, y + .004, y + .07).map(h => sheet.hit([x, h, 4], [0, 0, -1])?.[2] ?? 0))))
     }

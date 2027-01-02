@@ -13,8 +13,6 @@ const HATCH := "res://cars/test_hatch.tscn"
 const TICK := 1.0 / 120.0
 const WHEELS := ["WheelFL", "WheelFR", "WheelRL", "WheelRR"]
 const CALIPERS := ["CaliperFL", "CaliperFR", "CaliperRL", "CaliperRR"]
-# arch_clearance_m of every sheet.
-const ARCH_CLEARANCE_M := 0.048
 const BUMP_KMH := 35.0
 
 var _failures: Array[String] = []
@@ -156,7 +154,7 @@ func _check_change(cars: PackedStringArray) -> void:
 			continue
 		var started := Time.get_ticks_msec()
 		garage.call("drive", id)
-		garage.call("install", "wing", "wing/gt")
+		garage.call("install", "wing", "wing/clothesline")
 		car.call("wear", garage)
 		body.call("dress", garage.call("look"))
 		var took := Time.get_ticks_msec() - started
@@ -200,7 +198,7 @@ func _check_speed_bump(id: String, has_mesh: bool) -> void:
 	(garage.get("garage") as RefCounted).call("drive", id)
 	garage.call("dress", car)
 	# In the air, with the springs at full droop, less than the travel of the wheel.
-	var rest := _sheet_radius(id)
+	var rest := _of_sheet(id, "radius_m")
 	await physics_frame
 	var bump := scene.get_node("Surfaces/SpeedBump1") as Node3D
 	car.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.06, bump.position.z + 12.0))
@@ -230,17 +228,18 @@ func _check_speed_bump(id: String, has_mesh: bool) -> void:
 	print("  %s na lombada a %.0f km/h: a roda sobe %.0f mm na tela" % [id, BUMP_KMH, rise])
 	_expect(car.global_position.z < bump.position.z - 2.0, "never crossed the speed bump")
 	_expect(highest > 0.03, "the wheel barely moved: %.3f m" % highest)
-	_expect(highest < ARCH_CLEARANCE_M + 0.0005, "wheel rose %.3f m into the arch" % highest)
+	var clear := _of_sheet(id, "arch_clearance_m")
+	_expect(highest < clear + 0.0005, "wheel rose %.3f m into the arch" % highest)
 	_expect(highest_shadow < 0.06 and lowest_shadow > -0.08, "contact shadow left the road")
 	_expect(worst_caliper < 0.001, "a caliper left its wheel by %.4f" % worst_caliper)
 	scene.queue_free()
 	await process_frame
 
 
-# Height of the hub with the car at rest, from the sheet itself.
-func _sheet_radius(id: String) -> float:
+# A number of the sheet of a car, such as the height of the hub with it at rest.
+func _of_sheet(id: String, key: String) -> float:
 	var text := FileAccess.get_file_as_string("res://../data/cars/%s.toml" % id)
-	var line := text.get_slice("radius_m = ", 1)
+	var line := text.get_slice(key + " = ", 1)
 	return line.get_slice("\n", 0).to_float()
 
 

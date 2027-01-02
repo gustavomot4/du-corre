@@ -15,7 +15,7 @@ uniform vec2 body = vec2(.49, 1.43);
 uniform float middle = -.095;
 
 // SIZE in neon.gd.
-const vec2 SIZE = vec2(4.4, 7.5);
+const vec2 SIZE = vec2(4.8, 8.2);
 // How far from the car the light ends, m. On the longest car the quad goes on a little
 // further, so the light dies in a round shape and never at a straight edge.
 const float REACH = 1.6;

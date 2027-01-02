@@ -55,6 +55,9 @@ const RATED_NITRO: f32 = 0.5;
 /// sprint still counts past that, or a strong car would gain nothing from a
 /// bigger bottle.
 const RATED_SPRINT_S: (f32, f32) = (11.0, 4.0);
+/// What the slowest sprint imaginable takes away. A van or a lorry's diesel goes
+/// under 100, and still gains from every part that makes it quicker.
+const RATED_CRAWL: f32 = 0.25;
 const RATED_TOP_KMH: (f32, f32) = (165.0, 265.0);
 const RATED_CORNER_G: (f32, f32) = (1.15, 1.95);
 const RATED_STOP_M: (f32, f32) = (40.0, 24.0);
@@ -136,12 +139,19 @@ impl Figures {
         out
     }
 
-    /// One number for the whole car, 100 to 999.
+    /// One number for the whole car, up to 999. Under 100 only what takes
+    /// forever to get going.
     pub fn rating(&self) -> u32 {
         let share =
             |value: f32, (none, all): (f32, f32)| ((value - none) / (all - none)).clamp(0.0, 1.0);
         let (slow, quick) = RATED_SPRINT_S;
-        let dash = |seconds: f32| ((seconds - slow) / (quick - slow)).max(0.0);
+        let dash = |seconds: f32| {
+            if seconds > slow {
+                RATED_CRAWL * (slow / seconds - 1.0)
+            } else {
+                (seconds - slow) / (quick - slow)
+            }
+        };
         let sprint =
             (1.0 - RATED_NITRO) * dash(self.sprint_s) + RATED_NITRO * dash(self.sprint_nitro_s);
         let sum = 0.38 * sprint
@@ -152,7 +162,7 @@ impl Figures {
                     RATED_CORNER_G,
                 )
             + 0.15 * share(self.stop_m, RATED_STOP_M);
-        (100.0 + 899.0 * sum.min(1.0)).round() as u32
+        (100.0 + 899.0 * sum.min(1.0)).max(1.0).round() as u32
     }
 }
 

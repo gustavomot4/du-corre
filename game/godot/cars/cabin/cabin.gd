@@ -119,6 +119,8 @@ const FIRST_SEAT := Vector3(-0.36, 1.2, 0.27)
 ## The views that are measured from a part, not from the driver: the seats of each car
 ## stand somewhere else in relation to it.
 const VIEWED_FROM := {"shifter": "GearLever", "brakes:hydraulic-handbrake": "Handbrake"}
+## The long rod of an old car, on whose tip goes the lever of the workshop.
+const LONG_ROD := "LeverRod"
 
 const RIBBON_M := 0.11
 const RIBBON_DAMPING := 1.7
@@ -282,11 +284,36 @@ func view_origin(shot: String) -> Vector3:
 		return Vector3.ZERO
 	var part: String = VIEWED_FROM.get(shot, VIEWED_FROM.get(shot.get_slice(":", 0), ""))
 	if not part.is_empty():
-		var original := _model.get_node(part) as Node3D
-		# The lever of an old car stands taller than the ones of the workshop.
-		var taller := float(_measures.get("lever", 0.0)) if original.visible else 0.0
-		return original.position + Vector3.UP * taller
+		var at := (_model.get_node(part) as Node3D).position
+		return at + Vector3.UP * (_rod_m() if part == "GearLever" else 0.0)
 	return _seat() - FIRST_SEAT
+
+
+## Which way a view of the garage looks. The brake under the dashboard is seen from the
+## seats, and the one between them, from the dashboard.
+func view_side(shot: String) -> Vector3:
+	if _model == null or VIEWED_FROM.get(shot, "") != "Handbrake":
+		return Vector3.ONE
+	var brake := (_model.get_node("Handbrake") as Node3D).position
+	var is_ahead := brake.z < (_model.get_node("GearLever") as Node3D).position.z + 0.05
+	# From nearer: the bucket seats come almost to the lever.
+	return Vector3(0.3, 1.0, -0.6) if is_ahead else Vector3.ONE
+
+
+# How much longer the lever of this car is than the ones of the workshop.
+func _rod_m() -> float:
+	return float(_measures.get("lever", 0.0))
+
+
+# The lever of the workshop follows the tip of the long rod, where there is one.
+func _lean_lever(lean: Basis) -> void:
+	var lever: Node3D = _parts["GearLever"]
+	var rod := _model.get_node_or_null(LONG_ROD) as Node3D
+	if rod != null and rod.visible:
+		_place(rod, lean)
+		var rest: Transform3D = _rests[rod]
+		_rests[lever] = Transform3D(rest.basis, rest.origin + lean * (Vector3.UP * _rod_m()))
+	_place(lever, lean)
 
 
 # Puts on what the car wears inside. The street car has no bonnet of its own in here,
@@ -331,6 +358,11 @@ func _swap(stock: String, style: String) -> void:
 			node.visible = node == shown
 	_loosen(shown)
 	_parts[stock] = shown
+	var rod := _model.get_node_or_null(LONG_ROD) as Node3D
+	if stock == "GearLever" and rod != null:
+		rod.visible = shown != original
+		_loosen(rod)
+		_lean_lever(Basis.IDENTITY)
 
 
 # Brings a piece of the workshop, once for each place, and throws out the one that stood
@@ -654,7 +686,7 @@ func _move_controls(delta: float) -> void:
 		gate = Vector2(column, -1.0 if slot % 2 == 1 else 1.0) * GATE
 	_gate = _gate.lerp(gate, 1.0 - exp(-LEVER_RATE * delta))
 	var lean := Basis.from_euler(Vector3(_gate.y, 0.0, -_gate.x))
-	_place(_parts["GearLever"], lean)
+	_lean_lever(lean)
 	# The leather around the lever is sewn to the console: its foot stays, its top goes along.
 	var along := lean.y / lean.y.y
 	_place(_parts["Gaiter"], Basis(Vector3.RIGHT, along, Vector3.BACK))

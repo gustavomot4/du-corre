@@ -45,6 +45,8 @@ class Car {
   constructor(id, wheels) {
     this.id = id
     this.wheels = wheels
+    // As cores da PALETTE que neste carro são outras.
+    this.colors = {}
     // Malhas por grupo: `Body`, `WheelFL`… e, dentro, por material e etiqueta.
     this.groups = new Map([["Body", new Map()]])
     this.pivots = {
@@ -153,7 +155,7 @@ class Car {
       groups.push({ name, translation: at, ...(half ? { rotation: [Math.sin(half), 0, 0, Math.cos(half)] } : {}) })
     }
     fs.mkdirSync(folder, { recursive: true })
-    const glb = toGLB({ parts, groups, materials: PALETTE })
+    const glb = toGLB({ parts, groups, materials: { ...PALETTE, ...this.colors } })
     const file = path.join(folder, `${this.id}-road.glb`)
     fs.writeFileSync(file, glb)
     const triangles = parts.reduce((s, p) => s + p.indices.length / 3, 0)

@@ -251,6 +251,11 @@ func view_origin(shot: String) -> Vector3:
 	return to_global(get_node("Cabin").call("view_origin", shot))
 
 
+## Which way it looks from there.
+func view_side(shot: String) -> Vector3:
+	return get_node("Cabin").call("view_side", shot)
+
+
 ## The middle of the gauges that did not come with the car.
 func dials() -> Vector3:
 	var sum := Vector3.ZERO

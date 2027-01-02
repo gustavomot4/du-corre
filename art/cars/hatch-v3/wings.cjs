@@ -74,7 +74,8 @@ module.exports = ({ across, solid, slab, airfoil }) => {
     },
     // Beiço de borracha dos quadrados: preto, reto, colado na tampa.
     rubber(out, { lid, rim, top, fit }) {
-      const deck = !!fit.deck, half = deck ? rim.half : lid.half
+      // `lid.lift` sobe o beiço onde ele taparia a luz de freio da tampa.
+      const deck = !!fit.deck, half = deck ? rim.half : lid.half, lift = fit.lid?.lift ?? 0
       out.vinil.join(across(half, 30, x => {
         const k = taper(x, half, 26, .22)
         if (deck) {
@@ -82,7 +83,7 @@ module.exports = ({ across, solid, slab, airfoil }) => {
           return [[e - .120, y(e - .120) - .005], [e - .118, y(e - .118) + .003], [e - .070, y(e - .070) + .010 + .010 * k], [e - .020, lerp(last, h, .66)], [e + .008, h], [e + .017, h - .001], [e + .019, h - .010], [e + .013, last + .010], [e + .004, last - .006], [e - .03, y(e - .03) - .012]].map(([z, v]) => [x, v, z])
         }
         const y = lid.line(x), face = f => lid.back(x, y - f), z0 = face(.008), out_ = z0 + .012 + .070 * k
-        return [[z0 - .012, y - .004], [z0 + .003, y + .003], [lerp(z0, out_, .5), y + .012 * k], [out_ - .008, y + .030 * k], [out_, y + .030 * k], [out_ + .002, y + .030 * k - .010], [lerp(face(.05), out_, .60), y - .020], [face(.058) + .004, y - .056], [face(.060) - .012, y - .060], [z0 - .012, y - .03]].map(([z, v]) => [x, v, z])
+        return [[z0 - .012, y - .004], [z0 + .003, y + .003], [lerp(z0, out_, .5), y + .012 * k], [out_ - .008, y + .030 * k], [out_, y + .030 * k], [out_ + .002, y + .030 * k - .010], [lerp(face(.05), out_, .60), y - .020], [face(.058) + .004, y - .056], [face(.060) - .012, y - .060], [z0 - .012, y - .03]].map(([z, v]) => [x, v + lift, z])
       }))
     },
     // Caixa de teto: chapa reta com quina viva e as abas descendo na coluna.

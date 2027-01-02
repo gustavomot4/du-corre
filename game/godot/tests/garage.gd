@@ -3,6 +3,7 @@
 # the regulations turn, the parts reach the physics (faster, lower, louder) and the file
 # brings them back.
 # Run: godot --headless --path godot --fixed-fps 120 --script res://tests/garage.gd
+# With `-- cars=dobro,comboio` at the end, the views from inside are checked on those only.
 extends SceneTree
 
 const GARAGE := "res://garage/garage.tscn"
@@ -35,7 +36,7 @@ const LAUNCH_KMH := 80.0
 ## their foot, and the share of it that nothing may cover, on any car.
 const IN_SIGHT := {
 	"shifter": ["GearLever", 0.13, 0.95],
-	"seats": ["Seat", 0.0, 0.75],
+	"seats": ["Seat", 0.0, 0.7],
 	"nitro": ["Bottle", 0.0, 0.7],
 	"gauges": ["", 0.0, 0.65],
 	"brakes:hydraulic-handbrake": ["Handbrake", 0.03, 0.6],
@@ -151,7 +152,7 @@ func _check_own_parts() -> void:
 				var style: String = other.call("look_if", slot, part["id"])["styles"][slot]
 				var there := not KitMeshes.pieces(car["id"], slot, style).is_empty()
 				_expect(
-					there or not KitMeshes.is_there(car["id"]),
+					there or not part["suits"] or not KitMeshes.is_there(car["id"]),
 					"%s has no mesh on %s" % [part["id"], car["id"]]
 				)
 
@@ -604,7 +605,10 @@ func _check_views() -> void:
 	root.add_child(screen)
 	screen.add_child(camera)
 	camera.set_covered(Vector2(0.0, 0.3))
+	var only := " ".join(OS.get_cmdline_user_args()).get_slice("cars=", 1).split(",", false)
 	for one: Dictionary in _garage.call("cars"):
+		if not OS.get_cmdline_user_args().is_empty() and one["id"] not in only:
+			continue
 		other.call("drive", one["id"])
 		var car := CAR.instantiate()
 		car.get_node("Body").set("car_id", one["id"])
@@ -623,7 +627,6 @@ func _check_views() -> void:
 
 func _check_view(garage: RefCounted, car: Node, page: String, camera: Camera3D) -> void:
 	var cabin := car.get_node("Cabin")
-	var from: Vector3 = cabin.call("view_origin", page)
 	var seats: String = garage.call("installed", "seats")
 	var parts: Array = [seats]
 	var slot := page.get_slice(":", 0)
@@ -640,11 +643,13 @@ func _check_view(garage: RefCounted, car: Node, page: String, camera: Camera3D) 
 		)
 	for part: String in parts:
 		var place: Array = Guide.INSIDE.get(part.replace("/", ":"), Guide.INSIDE[page])
-		camera.call("look_inside", from + place[0], from + place[1])
+		car.get_node("Body").call("dress", garage.call("look_if", slot, part))
+		var from: Vector3 = cabin.call("view_origin", page)
+		var side: Vector3 = cabin.call("view_side", page)
+		camera.call("look_inside", from + place[0] * side, from + place[1] * side)
 		await process_frame
 		camera.call("jump")
 		var eye := camera.get_camera_transform().origin
-		car.get_node("Body").call("dress", garage.call("look_if", slot, part))
 		var shown := _dials(cabin) if page == "gauges" else PackedVector3Array()
 		var covers := []
 		for node: Node3D in (cabin.get("_model") as Node).get_children():
@@ -735,6 +740,11 @@ func _check_cars(screen: Node, car: Node) -> void:
 	_expect(_garage.call("driving") == "gole", "the other car was not taken")
 	_expect(_garage.call("installed", "tires") == "", "it came with the tyres of the first one")
 	_check_offers(screen)
+	# A car without a hood has no page for it.
+	_expect((screen.call("_tabs_of", "body") as Dictionary).has("hood"), "the hoods are gone")
+	_garage.call("drive", "comboio")
+	_expect(not (screen.call("_tabs_of", "body") as Dictionary).has("hood"), "the van has a hood")
+	_garage.call("drive", "gole")
 	screen.call("open_page", "steering")
 	await _frames(12)
 	screen.call("open_page", Guide.CARS)

@@ -55,6 +55,15 @@ Só estes arquivos. Nada de mexer nos outros, de commit ou de compilar a ponte (
 7. **Ver as peças montadas.** `pranchas.gd` só funciona depois da vitrine, então aqui vale a régua. Diga nas notas as peças que mais preocupam.
 8. **Olhar de novo.** Pergunta que decide: quem é do Brasil diz o nome do carro em um segundo, só pela foto de frente e pela de trás? Se não, continue.
 
+## O que os primeiros carros ensinaram
+
+- **Carro alto** usa no kit `lift` (o carro desce para as peças de baixo serem medidas, e tudo sobe depois), `skip` (peças que não fazem sentido nele) e `own` (as dele). No interior, `bottle` diz quanto a garrafa de nitro anda, para ficar em cima do assoalho e na frente do banco. Cinto, trilho de banco, gaiola e forro de lata são medidos a partir da rua: confira por foto.
+- **Carro antigo** usa `lever` maior que 1 e `gaiter: "rubber"` no interior. A manopla da oficina vai sozinha na ponta da haste.
+- **Peça de fábrica que apareceria por baixo de um para-choque da oficina**, como ponteira preta ou peito de aço, ganha um nome com final próprio (`plasticoEscuro_Cap`) e entra em `covered`. Atrás, o nome leva `_PlateR`, como `plasticoEscuro_PlateRP`. Com `_Guard` e `_Plate` no nome, a peça também sai das medidas do kit.
+- **Escape.** O `garage.gd` cobra, com toda ponteira, para-choque e saia da loja: mais de 5 cm do chão, menos de 4,5 cm abaixo do para-choque e sem entrar nele. Em `rear`, `rise` levanta a borda pintada sobre o escape, `fin` encurta as aletas do difusor, e `plain` tira a boca de ar do canto.
+- **Cor diferente** para um material: `car.colors`. Não mude a `PALETTE`, e não troque função da biblioteca com o programa andando. Faltou algo? Diga no relatório a linha que mudaria.
+- **Vitrine:** `body` diz as linhas do carro (`round` ou `square`, e `hatch`, `trunk` ou `bed`), para a loja mostrar só os aerofólios que combinam. Cada encaixe precisa de duas peças que sirvam.
+
 ## Comandos
 
 Na raiz do projeto, no Git Bash:

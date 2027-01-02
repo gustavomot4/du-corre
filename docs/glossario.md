@@ -68,7 +68,7 @@ Um nome por conceito, em todo o código (D-031). Termo novo entra aqui antes de 
 | regulagem, acerto | `knob`, `tune` | Altura, cambagem, pressão. Gira em passos |
 | cor de alguma coisa do carro | `tint` | A lata de tinta é `paint` |
 | envelopamento, adesivo | `wrap` | |
-| nota e classe do carro | `rating`, `class` | De 100 a 999, de D a S |
+| nota e classe do carro | `rating`, `class` | Até 999, de D a S. Abaixo de 100, só quem demora para embalar, como a Kombi |
 | piloto (quem dirige) | `driver` | Jogador ou IA; compõe com o carro |
 | jogador | `player` | |
 | carro, veículo | `vehicle` | `car` só em nome de cena e de nó (`car.tscn`, `DcCar`) |

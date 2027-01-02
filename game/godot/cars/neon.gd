@@ -8,7 +8,7 @@ const SHADER := preload("res://cars/finish/neon.gdshader")
 const STYLES: PackedStringArray = ["", "under", "pulse", "wheels"]
 const PULSE := 2
 ## The same as in neon.gdshader.
-const SIZE := Vector2(4.4, 7.5)
+const SIZE := Vector2(4.8, 8.2)
 const POWER := 1.25
 const LAMP_ENERGY := 1.1
 const LAMP_RANGE_M := 2.1

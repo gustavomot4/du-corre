@@ -332,10 +332,19 @@ function save(id, skin, plan, parts, folder) {
   group("SteeringWheel", wheelWith(wheel), wheel.at, tiltX(wheel.tilt))
   const taller = ([x, y, z]) => [x, y + (lever - 1) * .245 * clamp((y - .07) / .09), z]
   group("GearLever", out => { const own = new Proxy({}, { get: (all, k) => all[k] ??= new Soup() }); levers.factory(own); for (const k in own) out[k].join(own[k].place(taller)) }, gear)
+  // A haste comprida do carro antigo, para a manopla da oficina ir na ponta dela.
+  if (lever > 1) group("LeverRod", out => out.chrome.join(lathe([[.0055, .06], [.0055, (lever - 1) * .245 + .085]], 14).place(([x, y, z]) => [x, z, -y])), gear)
   group("Gaiter", plan.gaiter === "rubber" ? rubberBoot : levers.gaiter, gear)
   group("Handbrake", stock.handbrake, handbrake)
   group("Ribbon", stock.ribbon, add(inner, [0, -.028, -.022]))
-  cockpit.fit(group, { WHEEL: wheel, GEAR: gear, HANDBRAKE: handbrake, spots: { eye, ...plan.spots } })
+  // As garrafas de nitro foram desenhadas para um assoalho a 26 cm do chão e um banco baixo.
+  // `bottle` diz quanto elas andam neste carro.
+  const stowed = !plan.bottle ? group : (name, fill, ...rest) => group(name, !name.startsWith("Bottle_") ? fill : out => {
+    const own = new Proxy({}, { get: (all, k) => all[k] ??= new Soup() })
+    fill(own)
+    for (const k in own) out[k].join(own[k].place(p => add(p, plan.bottle)))
+  }, ...rest)
+  cockpit.fit(stowed, { WHEEL: wheel, GEAR: gear, HANDBRAKE: handbrake, spots: { eye, ...plan.spots } })
   group("Cluster", null, cluster.at, tiltX(cluster.tilt))
   group("Radio", null, radio.at, tiltX(radio.tilt))
   group("DriverEye", null, eye)

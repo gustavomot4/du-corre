@@ -218,7 +218,7 @@ func _tabs_of(group: String) -> Dictionary:
 				tabs[page] = Guide.TUNE_TITLE
 		elif page in [Guide.CARS, Guide.REPAIR]:
 			tabs[page] = Guide.GROUPS[group][0]
-		elif not (_garage.call("shelf", page) as Array).is_empty():
+		elif (_garage.call("shelf", page) as Array).any(_is_offered.bind(page)):
 			tabs[page] = Guide.slot_title(page, _garage.call("driving"))
 	return tabs
 
@@ -350,7 +350,8 @@ func _fill_shelf(slot: String) -> void:
 	var here := str(_garage.call("installed", slot))
 	var stock := {"id": "", "name": "Original", "brand": "", "about": Guide.STOCK_ABOUT[slot]}
 	var picked := 0
-	for part: Dictionary in [stock] + Array(_garage.call("shelf", slot)).filter(_is_offered):
+	var offered := Array(_garage.call("shelf", slot)).filter(_is_offered.bind(slot))
+	for part: Dictionary in [stock] + offered:
 		var id: String = part["id"]
 		var title := (part["name"] as String).to_upper()
 		var note := _note_of_part.bind(slot, part)
@@ -363,8 +364,8 @@ func _fill_shelf(slot: String) -> void:
 
 
 # What does not go with this car stays out of sight, unless it is already the player's.
-func _is_offered(part: Dictionary) -> bool:
-	if part["suits"] or part["id"] == str(_garage.call("installed", _page)):
+func _is_offered(part: Dictionary, slot: String) -> bool:
+	if part["suits"] or part["id"] == str(_garage.call("installed", slot)):
 		return true
 	return _life != null and bool(_life.call("owns_part", part["id"]))
 
@@ -425,11 +426,12 @@ func _try(slot: String, part: Dictionary) -> void:
 	_tried = true
 	var styles: Dictionary = _garage.call("look_if", slot, id)["styles"]
 	var own := "%s:%s" % [slot, styles.get(slot, "")]
-	_aim(own if Guide.INSIDE.has(own) else slot)
 	_then = _garage.call("figures_if", slot, id)
 	_car.call("try_on", _garage, slot, id)
 	_car.call("park")
 	_dress(_garage.call("look_if", slot, id))
+	# After the part is on: the camera stands where the one in view is.
+	_aim(own if Guide.INSIDE.has(own) else slot)
 	_say(part["brand"], part["about"], Pictures.change(_now, _then))
 	var on: bool = str(_garage.call("installed", slot)) == id
 	_show_hints("" if on else "INSTALAR" if _life == null else "COMPRAR")
@@ -734,6 +736,7 @@ func _point() -> void:
 		var car := (_car as Node3D).global_transform
 		if cabin != null and cabin.has_method("view_origin"):
 			car = car.translated_local(cabin.call("view_origin", _shot))
+			car = car.scaled_local(cabin.call("view_side", _shot))
 		_camera.call("look_inside", car * (seat[0] as Vector3), car * (seat[1] as Vector3))
 		if _fill.visible:
 			var eye := car * (seat[0] as Vector3) + Vector3.UP * FILL_UP
