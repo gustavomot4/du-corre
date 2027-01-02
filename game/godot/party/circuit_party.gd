@@ -23,6 +23,8 @@ const Buses := preload("res://shared/sound/buses.gd")
 const Trip := preload("res://shared/trip.gd")
 const CarMirror := preload("res://cars/finish/car_mirror.gd")
 const ChaseCamera := preload("res://camera/chase_camera.gd")
+const UrbanTrack := preload("res://party/urban_track.gd")
+const UrbanStage := preload("res://party/urban_stage.gd")
 const CIRCUIT := preload("res://tracks/circuit.tscn")
 const CAR := preload("res://cars/test_hatch.tscn")
 const FEEDBACK := preload("res://feedback/car_feedback.tscn")
@@ -70,7 +72,12 @@ var laps := LAP_CHOICES[0]
 var rivals_wanted := RIVAL_CHOICES[0]
 var race: RefCounted
 
+var curtain: CanvasLayer
+var _solo := false
 var _seats := Seats.new()
+var _urban: UrbanStage
+var _course := ""
+var _chosen := {}
 var _stage: Node3D
 var _track: Node3D
 var _line_m := 0.0
@@ -94,6 +101,41 @@ func _ready() -> void:
 	Buses.open()
 	# Pauses and results are walked through with the street stopped.
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var tree := get_tree()
+	var id := str(tree.get_meta(&"quick_track", ""))
+	_solo = bool(tree.get_meta(&"quick_solo", false))
+	var pad := int(tree.get_meta(&"quick_pad", -1))
+	for key in [&"quick_track", &"quick_solo", &"quick_pad"]:
+		tree.remove_meta(key)
+	if id.is_empty():
+		_test_track()
+	elif not _city_track(id):
+		push_error("Não foi possível abrir o circuito " + id)
+		set_process_input(false)
+		set_process(false)
+		Trip.to_title.call_deferred(tree)
+		return
+	_length = _track.call("length")
+	_line_m = _track.call("offset_of", (_track.get_node("StartLine") as Node3D).global_position)
+	var shop := ClassDB.instantiate(&"DcGarage") as RefCounted
+	_models = shop.call("cars")
+	_paints = shop.call("paints")
+	_open_screens()
+	_graphics.environment_path = ^"../WorldEnvironment" if _urban else NodePath()
+	_graphics.sun_path = NodePath("../Sun")
+	_graphics.views.assign(_splits.screens)
+	_graphics.connect("applied", _on_graphics)
+	_stage.add_child(_graphics)
+	Input.joy_connection_changed.connect(_on_pad)
+	Soundtrack.of(get_tree()).call("open")
+	_go_to_join()
+	if _solo:
+		join(Seats.PAD + str(pad) if pad >= 0 else Seats.KEYS)
+	if curtain:
+		curtain.set("waiting", false)
+
+
+func _test_track() -> void:
 	_stage = CIRCUIT.instantiate() as Node3D
 	for path in NOT_HERE:
 		var node := _stage.get_node(path)
@@ -102,24 +144,53 @@ func _ready() -> void:
 	_stage.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(_stage)
 	_track = _stage.get_node("Track")
-	_length = _track.call("length")
-	_line_m = _track.call("offset_of", (_track.get_node("StartLine") as Node3D).global_position)
-	var shop := ClassDB.instantiate(&"DcGarage") as RefCounted
-	_models = shop.call("cars")
-	_paints = shop.call("paints")
-	_open_screens()
-	_graphics.environment_path = NodePath()
-	_graphics.sun_path = NodePath("../Sun")
-	_graphics.views.assign(_splits.screens)
-	_graphics.connect("applied", _on_graphics)
-	_stage.add_child(_graphics)
-	Input.joy_connection_changed.connect(_on_pad)
-	Soundtrack.of(get_tree()).call("open")
-	_go_to_join()
+
+
+func _prepare(id: String) -> bool:
+	if _urban:
+		return true
+	for course in UrbanTrack.catalog():
+		if course.id == id:
+			_chosen = course
+			_urban = UrbanStage.new()
+			_stage = _urban
+			_stage.process_mode = Node.PROCESS_MODE_PAUSABLE
+			add_child(_stage)
+			return true
+	return false
+
+
+func warm_up(budget_ms: float) -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	var id := str(tree.get_meta(&"quick_track", ""))
+	if id.is_empty() or not _prepare(id):
+		return true
+	return _urban.warm_up(_chosen, budget_ms)
+
+
+func _city_track(id: String) -> bool:
+	if not _prepare(id) or not _urban.build(_chosen.folder, _chosen.points, id):
+		return false
+	_course = _chosen.title
+	laps = _chosen.laps
+	var track := UrbanTrack.new()
+	track.build(_chosen)
+	_stage.add_child(track)
+	_track = track
+	if curtain:
+		curtain.set("title", _course)
+		curtain.set("credits", _urban.get_node("World").call("attribution"))
+	return true
+
+
+func _follow_field() -> void:
+	if _urban:
+		_urban.set_cars(_field().map(func(r: Dictionary) -> Node3D: return r.car))
 
 
 func _exit_tree() -> void:
-	Input.joy_connection_changed.disconnect(_on_pad)
+	if Input.joy_connection_changed.is_connected(_on_pad):
+		Input.joy_connection_changed.disconnect(_on_pad)
 	for i in Seats.MOST:
 		var index := AudioServer.get_bus_index(BUS % i)
 		if index >= 0:
@@ -160,6 +231,8 @@ func _on_graphics(look: Dictionary) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(curtain) and curtain.visible:
+		return
 	var seat := Seats.of_event(event)
 	var intent := _seats.intent(event)
 	if seat.is_empty() or intent.is_empty():
@@ -201,7 +274,11 @@ func _pick(who: int, seat: String, intent: String) -> void:
 				if who == 0:
 					var step := 1 if intent == "right" else -1
 					var at := LAP_CHOICES.find(laps) + step
-					laps = LAP_CHOICES[posmod(at, LAP_CHOICES.size())]
+					laps = (
+						posmod(laps - 1 + step, 10) + 1
+						if _urban
+						else LAP_CHOICES[posmod(at, LAP_CHOICES.size())]
+					)
 			"up", "down":
 				if who == 0:
 					var step := 1 if intent == "up" else -1
@@ -238,6 +315,7 @@ func join(seat: String) -> bool:
 	var model := i % _models.size()
 	racers.append({"seat": seat, "model": model, "paint": -1, "ready": false})
 	_bring_car(i)
+	_follow_field()
 	_show_cards()
 	return true
 
@@ -245,6 +323,7 @@ func join(seat: String) -> bool:
 func leave(who: int) -> void:
 	var gone: Dictionary = racers.pop_at(who)
 	_drop_car(gone)
+	_follow_field()
 	# The others move up one place, screen, colour and all.
 	for i in racers.size():
 		_put_on_grid(i)
@@ -316,7 +395,12 @@ func _bring_rivals() -> void:
 		rival["car"] = car
 		rival["driver"] = driver
 		rival["tint"] = RIVAL_TINT
-		driver.setup(car, _track.call("route_points"), LANES[i], rival["pace"])
+		driver.setup(
+			car,
+			_track.call("route_points"),
+			LANES[i] * 0.36 if _urban else LANES[i],
+			rival["pace"] * 0.81 if _urban else rival["pace"]
+		)
 		driver.stuck.connect(_put_back.bind(racers.size() + i))
 		_stage.add_child(driver)
 		driver.add_sound(i)
@@ -331,7 +415,7 @@ func _drop_rivals() -> void:
 	for rival in rivals:
 		for key: String in ["driver", "car"]:
 			var node: Node = rival[key]
-			_stage.remove_child(node)
+			node.process_mode = Node.PROCESS_MODE_DISABLED
 			node.queue_free()
 	rivals.clear()
 
@@ -344,7 +428,7 @@ func _field() -> Array[Dictionary]:
 func _drop_car(racer: Dictionary) -> void:
 	for key: String in ["feedback", "car"]:
 		var node: Node = racer[key]
-		node.get_parent().remove_child(node)
+		node.process_mode = Node.PROCESS_MODE_DISABLED
 		node.queue_free()
 	_polish()
 
@@ -373,6 +457,8 @@ func _wear(car: Node, garage: RefCounted) -> void:
 
 ## Where a car stands before the start.
 func grid_spot(place: int) -> Transform3D:
+	if _urban:
+		return _spot(_line_m - 6.0 - 6.2 * place, -0.85 if place % 2 == 0 else 0.85)
 	var at := _line_m - GRID.x - GRID.y * place
 	return _spot(at, GRID.z * (-1.0 if place % 2 == 0 else 1.0))
 
@@ -443,10 +529,12 @@ func _go_to_join() -> void:
 	_menu.close()
 	_splits.arrange(Seats.MOST)
 	for i in Seats.MOST:
+		_huds[i].map.racers = []
 		_huds[i].present({}, 0)
 		_huds[i].hush()
 		_look_with(i, null)
 	_drop_rivals()
+	_follow_field()
 	for i in racers.size():
 		racers[i]["ready"] = false
 		var car: Node = racers[i]["car"]
@@ -503,6 +591,7 @@ func start() -> void:
 		_look_with(i, camera)
 		_huds[i].watch(car, _on_map(), i)
 		_huds[i].hush()
+	_follow_field()
 	_show_cards()
 	_settle()
 
@@ -622,7 +711,10 @@ func _take_back(who: int) -> void:
 func _put_back(who: int) -> void:
 	var at := _line_m + float(race.call("last_gate", who))
 	var car: RigidBody3D = _field()[who]["car"]
-	_put(car, _spot(at, GRID.z * (-1.0 if who % 2 == 0 else 1.0)))
+	var spot := _spot(at, (0.65 if _urban else GRID.z) * (-1.0 if who % 2 == 0 else 1.0))
+	if _urban:
+		_urban.ensure_ground(spot.origin)
+	_put(car, spot)
 	car.call("reset_car")
 
 
@@ -717,6 +809,8 @@ func _look_around(who: int) -> void:
 
 
 func _show_cards() -> void:
+	if phase == Phase.JOIN:
+		_splits.arrange(1 if _solo and racers.size() == 1 else Seats.MOST)
 	for i in Seats.MOST:
 		_cards[i].visible = phase == Phase.JOIN
 		if i >= racers.size():
@@ -774,11 +868,17 @@ func _paint_board(on: Control) -> void:
 	if phase != Phase.JOIN:
 		_paint_order(on)
 		return
+	if _solo and racers.size() == 1:
+		_paint_solo(on)
+		return
 	var words := Texts.FIRST
 	if is_everybody_ready():
-		words = Texts.START % 1
+		words = "J1: ENTER PRA LARGAR" if racers[0].seat == Seats.KEYS else Texts.START % 1
 	elif not racers.is_empty():
 		words = Texts.WAITING
+	if _urban:
+		Vao.plate(on, Vector2(695, 432), Vector2(530, 46), Vao.NIGHT)
+		Vao.text(on, _course, Vector2(960, 465), 28, Color("54fadb"), middle)
 	var rounds := Texts.ONE_LAP if laps == 1 else Texts.LAPS % laps
 	var wide := maxf(Vao.width(words, 34), 430.0) + 90.0
 	var at := Vector2(960.0 - wide * 0.5, 478)
@@ -793,6 +893,32 @@ func _paint_board(on: Control) -> void:
 		var tip := by + Vector2(0, side * 13.0)
 		var foot := by + Vector2(0, side * 3.0)
 		Vao.fill(on, [tip, foot + Vector2(7, 0), foot - Vector2(7, 0)], Vao.SOFT)
+
+
+func _paint_solo(on: Control) -> void:
+	var key := "ENTER" if racers[0].seat == Seats.KEYS else "A"
+	var prompt := key + "  PRA CONFIRMAR"
+	var hint := "← →  CARRO      ↑ ↓  COR"
+	if is_everybody_ready():
+		prompt = key + "  PRA LARGAR"
+		var rounds := Texts.ONE_LAP if laps == 1 else Texts.LAPS % laps
+		var company := Texts.NO_RIVALS if rivals_wanted == 0 else Texts.RIVALS % rivals_wanted
+		hint = "← →  " + rounds + "      ↑ ↓  " + company
+	Vao.plate(on, Vector2(1310, 52), Vector2(536, 170), Vao.NIGHT)
+	var middle := HORIZONTAL_ALIGNMENT_CENTER
+	Vao.text(
+		on, _course if _urban else "PISTA DE TESTE", Vector2(1578, 98), 32, Color("54fadb"), middle
+	)
+	Vao.text(on, prompt, Vector2(1578, 150), 36, Vao.INK, middle)
+	Vao.text(on, hint, Vector2(1578, 196), 26, Vao.SOFT, middle)
+	Vao.text(
+		on,
+		"PARA DIVIDIR A TELA, APERTE A NO OUTRO CONTROLE",
+		Vector2(960, 952),
+		26,
+		Vao.BESIDE,
+		middle
+	)
 
 
 # The order, in the quarter that three people leave free.

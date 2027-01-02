@@ -4,6 +4,10 @@
 
 ## Estado atual (2027-01-02)
 
+- **Codex · Corrida rápida e Tela dividida, 02/01 (D-171).** O dono aprovou os seis circuitos e as barreiras. As duas abas levam à mesma sala, com até quatro pessoas, rivais e 290 saídas fechadas. Recompile a ponte. Os comandos da prova urbana e das voltas automáticas estão em AGENTS.md.
+  - **Verificação:** cidade completa da instalação B (`4315a4f`), grid de oito carros, seis voltas individuais com o piloto do jogo, uma a quatro câmeras, três rivais na Sé e recuperação do chão compartilhado. Capturas locais em `generated/circuitos` (seletor, dupla, curva1). Próximo passo é avaliar com controles físicos e pelotão completo, sobretudo nas curvas da Luz e de Itaquera.
+  - **Fontes:** em `fa93f6b`, `game/crates/dc-world/src/streets.rs`, `game/godot/party/circuit_party.gd`, `world/mesh_tools.gd`, `CityStock` e `Daylight` (GPL-3.0-or-later). © colaboradores do OpenStreetMap (ODbL). Conferido `osm2streets/src/intersection.rs` (fc119c47dac5, Apache-2.0), sem cópia. Os nós do próprio jogo identificam cruzamentos. Arte procedural baseada no conceito aprovado. Swarm com configuração herdada em menu, palco urbano e barreiras. Coordenação ficou com percursos, integração, GPU e publicação.
+
 - **Claude · FPS na Estrada Turística do Jaraguá, 02/01 (D-170).** Nem a ponte, nem as malhas, nem o mapa mudam desde `041a154`.
   - **Causa:** a sombra do sol redesenhava cada folha da mata quatro vezes, 17 ms por quadro. Agora a árvore tem uma malha só para a sombra (`MeshTools.shade`) e é desenhada em pedaços de 64 m.
   - **Alívio automático:** `frame_keeper.gd` tira os pontos extras e o reflexo ao vivo do MÁXIMO quando a placa não dá conta, e devolve depois.

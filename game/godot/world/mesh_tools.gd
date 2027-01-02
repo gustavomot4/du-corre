@@ -47,6 +47,9 @@ static func add_layered(
 ## card of a sprig becomes three leaves; the piece of a long one, a narrower piece.
 ## Both tools are used before they are indexed.
 static func shade(mesh: ArrayMesh, wood: SurfaceTool, crown: SurfaceTool, long := false) -> void:
+	# The dummy renderer has no instance buffer to copy for the shadow mesh.
+	if DisplayServer.get_name() == "headless":
+		return
 	const CARD := 6
 	const LEAVES: PackedVector2Array = [
 		Vector2(0.5, 1.0),

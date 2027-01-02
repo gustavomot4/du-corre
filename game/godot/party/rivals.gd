@@ -71,6 +71,12 @@ static func _nearest(
 	var fit := order.slice(0, 3).filter(
 		func(model: Dictionary) -> bool: return far.call(model) <= maxf(least, wanted * 0.3)
 	)
+	# The workshop can raise a rating but cannot always undo a powerful stock engine.
+	var close := fit.filter(
+		func(model: Dictionary) -> bool: return model.rating <= wanted * (1.0 + CLOSE)
+	)
+	if not close.is_empty():
+		fit = close
 	return fit[chance.randi() % fit.size()]
 
 
@@ -90,7 +96,7 @@ static func _tune(
 			continue
 		var part: String = shelf[chance.randi() % shelf.size()]["id"]
 		var then := int(garage.call("figures_if", slot, part)["rating"])
-		if absf(then - wanted) < absf(rating - wanted):
+		if then <= wanted * (1.0 + CLOSE) and absf(then - wanted) < absf(rating - wanted):
 			garage.call("install", slot, part)
 			rating = then
 	for i in LOOKS:
@@ -113,7 +119,7 @@ static func _best(garage: RefCounted, rating: int, wanted: float) -> Dictionary:
 			if not part["suits"]:
 				continue
 			var then := int(garage.call("figures_if", slot, part["id"])["rating"])
-			if absf(then - wanted) < gap:
+			if then <= wanted * (1.0 + CLOSE) and absf(then - wanted) < gap:
 				gap = absf(then - wanted)
 				best = {"slot": slot, "part": part["id"], "rating": then}
 	return best

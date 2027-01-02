@@ -23,6 +23,7 @@ mod street_things;
 mod surfaces;
 mod traffic;
 mod tyre_marks;
+mod urban;
 mod world;
 
 pub use bodywork::DcBodywork;

@@ -230,8 +230,15 @@ func _check_leaving() -> void:
 	await _tap(KEYS, "back")
 	while current_scene == null or current_scene.name != "Title":
 		await process_frame
-	await _frames(5)
+	# Let the title finish building its viewports before the test shuts down.
+	var end := Time.get_ticks_msec() + 60000
+	while not current_scene.get("_seen") and Time.get_ticks_msec() < end:
+		await process_frame
+	_expect(current_scene.call("is_open"), "title did not resume after the race")
+	await _frames(60)
 	_expect(not root.disable_3d, "the window should draw the street again")
+	unload_current_scene()
+	await _frames(10)
 
 
 # --- Hands

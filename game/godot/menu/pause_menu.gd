@@ -31,12 +31,14 @@ var open_map := Callable()
 ## Says why the garage is closed now, or nothing when it is open.
 var garage_shut := Callable()
 
-var _menu := StripMenu.new()
-var _photos := StagePhotos.new()
-var _dials := DialPhotos.new()
 var _page := MAIN
 ## What was in sight before the menu.
 var _hidden: Array[CanvasLayer] = []
+
+# The test track sheds its single-player HUD before entering the party.
+@onready var _menu := StripMenu.new()
+@onready var _photos := StagePhotos.new()
+@onready var _dials := DialPhotos.new()
 
 
 func _ready() -> void:

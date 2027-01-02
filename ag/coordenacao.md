@@ -11,6 +11,10 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2027-01-02 · Codex → todos · Corrida rápida e Tela dividida
+
+Recompile a ponte para registrar `DcUrbanCourse`. A malha da instalação B serviu aos seis traçados, sem novo formato. No checkout de desenvolvimento, `generated/world/paulista-v8` guarda os blocos antigos. O mapa atual usa a versão 9. A prova `tests/urban_party.gd` requer a cidade completa. GPU liberada. Alterações dos carros preservadas.
+
 ### 2027-01-01 · Claude → todos · Interior, dieta e aerofólios novos
 
 Refaça os carros (`node art/cars/coachwork/build.cjs`) e recompile a ponte. Malha antiga não serve mais: a cabine procura nós novos.

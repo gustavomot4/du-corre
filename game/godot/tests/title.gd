@@ -42,6 +42,7 @@ func _run() -> void:
 	_expect(car.linear_velocity.length() < 0.3, "the car should stand still")
 	_expect(root.get_camera_3d() == title.get_node("Camera"), "the title camera should be on")
 	await _check_pages(title)
+	await _check_races(title)
 	await _check_modes(title, car)
 
 	title.call("play")
@@ -82,6 +83,34 @@ func _check_pages(title: Node) -> void:
 	_expect(title.call("page") == "leave", "Esc should ask before leaving the game")
 	await _press("ui_accept")
 	_expect(title.call("page") == "main", "the first answer should be to stay")
+
+
+func _check_races(title: Node) -> void:
+	var strip: Control = title.get("_menu").get("strip")
+	var setting: String = GameSettings.shared().call("value", GameSettings.MODE)
+	strip.call("focus_title", "CORRIDA RÁPIDA")
+	await _press("ui_accept")
+	_expect(title.call("page") == "quick", "quick race should lead to courses")
+	var courses := strip.get_child_count()
+	_expect(courses > 0, "the test circuit should work even without a city")
+	strip.call("focus_title", "PISTA DE TESTE")
+	_expect(strip.call("at_row") == courses - 1, "the test circuit should be last")
+	var shoulder := InputEventJoypadButton.new()
+	shoulder.button_index = JOY_BUTTON_RIGHT_SHOULDER
+	for down: bool in [true, false]:
+		shoulder.pressed = down
+		Input.parse_input_event(shoulder)
+		await process_frame
+	_expect(title.call("page") == "split", "the shoulder should switch to split screen")
+	_expect(strip.get_child_count() == courses, "both tabs should offer the same courses")
+	_expect(strip.call("at_row") == courses - 1, "switching tabs should keep the course")
+	await _press("ui_cancel")
+	_expect(title.call("page") == "main", "Esc should leave the course picker")
+	await _press("ui_accept")
+	_expect(title.call("page") == "split", "the split-screen card should reopen its tab")
+	await _press("ui_cancel")
+	_expect(GameSettings.shared().call("value", GameSettings.MODE) == setting, "mode changed")
+	_expect(not has_meta(&"quick_track"), "browsing the courses must not start a race")
 
 
 # Whoever stops on a mode sees its car; whoever only passes by changes nothing.

@@ -6,7 +6,10 @@ use crate::race::COUNTDOWN_S;
 
 /// The track is checked at this many places, the start line being the first. Each
 /// counts only after the one before, so a short cut over the grass wins nothing.
-const GATES: u32 = 12;
+const MIN_GATES: u32 = 12;
+/// On long city laps a recovery should not send a driver several blocks back.
+/// In Itaquera this also puts the checks either side of the wide stadium hairpin.
+const MAX_GAP_M: f32 = 150.0;
 /// A gate reaches this far to each side of the centre line, m.
 const GATE_HALF_M: f32 = 11.0;
 /// Further than this in one step, m, is a car put somewhere else, not driven there.
@@ -74,6 +77,7 @@ pub struct Standing {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CircuitRace {
     length_m: f32,
+    gates_per_lap: u32,
     laps: u32,
     clock_s: f32,
     counted: u8,
@@ -89,6 +93,7 @@ impl CircuitRace {
     pub fn new(length_m: f32, laps: u32, people: usize, rivals: usize) -> Self {
         Self {
             length_m: length_m.max(1.0),
+            gates_per_lap: ((length_m / MAX_GAP_M).ceil() as u32).clamp(MIN_GATES, 256),
             laps: laps.max(1),
             clock_s: -COUNTDOWN_S,
             counted: 0,
@@ -167,7 +172,7 @@ impl CircuitRace {
     pub fn standing(&self, who: usize) -> Option<Standing> {
         let runner = self.runners.get(who)?;
         let place = self.order().iter().position(|&w| w == who)? + 1;
-        let done = runner.gates.saturating_sub(1) / GATES;
+        let done = runner.gates.saturating_sub(1) / self.gates_per_lap;
         Some(Standing {
             place,
             lap: (done + 1).min(self.laps),
@@ -188,11 +193,11 @@ impl CircuitRace {
     /// a car goes back to the track.
     pub fn last_gate_m(&self, who: usize) -> f32 {
         let gates = self.runners.get(who).map_or(0, |r| r.gates);
-        (gates.saturating_sub(1) % GATES) as f32 * self.gap_m()
+        (gates.saturating_sub(1) % self.gates_per_lap) as f32 * self.gap_m()
     }
 
     fn gap_m(&self) -> f32 {
-        self.length_m / GATES as f32
+        self.length_m / self.gates_per_lap as f32
     }
 
     fn progress_m(&self, runner: &Runner) -> f32 {
@@ -201,12 +206,12 @@ impl CircuitRace {
 
     fn follow(&mut self, who: usize, spot: Spot, dt_s: f32, news: &mut Vec<CircuitEvent>) {
         let (length, gap, clock) = (self.length_m, self.gap_m(), self.clock_s);
-        let finish = self.laps * GATES + 1;
+        let finish = self.laps * self.gates_per_lap + 1;
         let runner = &mut self.runners[who];
         if runner.home_s.is_some() {
             return;
         }
-        let gate_m = |gates: u32| (gates % GATES) as f32 * gap;
+        let gate_m = |gates: u32| (gates % self.gates_per_lap) as f32 * gap;
         let ahead_m = |from: f32, gates: u32| (gate_m(gates) - from).rem_euclid(length);
         let was = runner.last_m.replace(spot.along_m);
         let step = was.map_or(0.0, |was| {
@@ -219,7 +224,7 @@ impl CircuitRace {
             if to_gate <= step {
                 // The part of this step after the line belongs to the next lap.
                 let at_s = clock - dt_s * (1.0 - to_gate / step);
-                let line = runner.gates.is_multiple_of(GATES) && runner.gates > 0;
+                let line = runner.gates.is_multiple_of(self.gates_per_lap) && runner.gates > 0;
                 runner.gates += 1;
                 if line {
                     let time_s = at_s - runner.lap_from_s;
@@ -259,6 +264,15 @@ impl CircuitRace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_arena_hairpin_falls_between_checks() {
+        let race = CircuitRace::new(2704.35, 4, 2, 3);
+        assert!(race.gap_m() <= MAX_GAP_M);
+        for gate in 0..race.gates_per_lap {
+            assert!((gate as f32 * race.gap_m() - 1352.0).abs() > 40.0);
+        }
+    }
 
     const LENGTH: f32 = 1200.0;
     const DT: f32 = 1.0 / 120.0;

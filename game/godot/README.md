@@ -6,6 +6,19 @@ Projeto principal do jogo em Godot 4.8 (Forward+). A lógica fica em Rust, em `g
 
 A [cena principal](menu/title.tscn) é a tela inicial. Atrás do menu está a [cidade](world/paulista.tscn), já carregada, com o carro do jogador parado na rua. BORA começa a dirigir ali mesmo. Sem o mapa gerado, o fundo é o circuito. O mapa sai do [osm-import](../../tools/osm-import/README.md).
 
+## Corrida rápida e Tela dividida
+
+Na tela inicial, escolha uma das duas opções. Troque de aba com Q e E ou LB e RB sem perder a pista selecionada. As duas usam a [mesma sala](party/circuit_party.gd). O teclado vale por uma pessoa. Cada controle adicional vale por outra, até quatro no total.
+
+1. Escolha a pista e confirme com Enter ou A. Na Corrida rápida você já entra. Na Tela dividida cada pessoa entra com Enter ou A.
+2. Antes de largar, outra pessoa pode entrar com seu próprio dispositivo. Use esquerda e direita para escolher carro, cima e baixo para a cor. Confirme de novo.
+3. Depois de confirmar, J1 muda as voltas com esquerda e direita (1 a 10 nas urbanas) e os rivais com cima e baixo (0, 3 ou 6, até oito carros no total). Com todos prontos, J1 aperta Enter ou A para largar.
+4. Siga as setas verdes. R ou Back retorna ao último ponto de controle. Esc ou Start pausa. A revanche mantém a pista e os carros. A prova não altera a garagem nem a carreira.
+
+As seis [voltas](party/courses.gd) usam a malha de ruas da Paulista, Brasilândia e Itaquera. A lista mostra apenas percursos que fecham no mapa disponível e a pista de teste. A pista urbana usa os mesmos blocos da cidade, sem trânsito, carros estacionados ou polícia. A linha de corrida vem dos cruzamentos e da altura do asfalto. Em viadutos, só saídas conectadas no mesmo cruzamento recebem bloqueios.
+
+## Garagem
+
 A [garagem](garage/garage.tscn) abre pela tela inicial ou pela pausa. A primeira página é uma fita de fotos com sete grupos: carros, motor, rodas, lataria, pintura, luzes e interior. O conserto só aparece com o carro batido. Dentro de cada grupo, Q e E (ou LB e RB) trocam de aba, e o acerto aparece quando há o que regular. Cada uma das 31 trocas aparece no carro, nos números, na curva do motor e no som. As cores do corpo, da segunda cor, das rodas, das pinças, do neon e do painel são escolhidas à parte. O acerto regula altura, molas, cambagem, freio, câmbio, turbina e asa, se a peça permitir. O nitro sai no F ou no B do controle. As peças são arquivos TOML em [data/parts](../data/parts/), uma pasta por encaixe. A montagem do jogador fica em `user://garage.toml`.
 
 A [carreira](career/city_career.gd) é o modo padrão, e a linha MODO da tela inicial troca para o livre. O jogador começa com R$ 120 e o carro original. O bipe (Tab ou direcional para baixo) é uma fita de fotos com três entregas de cada vez: o cartão traz o caminho no mapa e o pagamento, e ao lado ficam a distância e o prazo. De dia há também o dia de pista, no circuito. De noite, os rachas, apostando dinheiro e respeito. O que se ganha compra peça na garagem. O relógio anda a cada trabalho, e o bipe também deixa esperar anoitecer ou amanhecer. Regras e valores ficam em `dc-career` e em [data/career](../data/career/). O progresso vai para `user://career.toml`, separado da garagem do modo livre.

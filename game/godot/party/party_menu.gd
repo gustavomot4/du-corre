@@ -21,7 +21,11 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	get_viewport().size_changed.connect(Vao.fit.bind(self))
+	get_viewport().size_changed.connect(_fit)
+
+
+func _fit() -> void:
+	Vao.fit(self)
 
 
 ## `choices` is `[name, action]` for each.

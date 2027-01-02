@@ -18,6 +18,7 @@ const PlayerCareer := preload("res://shared/career/player_career.gd")
 const PlayerGarage := preload("res://shared/garage/player_garage.gd")
 const Wallet := preload("res://shared/career/wallet.gd")
 const TrackPicture := preload("res://menu/track_picture.gd")
+const RacePicker := preload("res://menu/race_picker.gd")
 const SplitPicture := preload("res://party/split_picture.gd")
 const Soundtrack := preload("res://shared/sound/soundtrack.gd")
 
@@ -53,6 +54,9 @@ var _menu := StripMenu.new()
 var _photos := StagePhotos.new()
 var _dials := DialPhotos.new()
 var _page := "main"
+var _races := RacePicker.new()
+var _pad := -1
+var _restored := "-"
 var _logo: Texture2D
 var _spots: PackedStringArray
 var _spot := 0
@@ -88,7 +92,12 @@ func _open(stage: Node3D) -> void:
 	_menu.turned.connect(_show)
 	_screen.add_child(_menu)
 	_take_photos()
-	_show("main")
+	var tree := get_tree()
+	var previous: Dictionary = tree.get_meta(&"quick_return", {})
+	if not previous.is_empty():
+		tree.remove_meta(&"quick_return")
+		_restored = previous["track"]
+	_show(previous.get("page", "main"))
 
 
 ## Gives the car to the player.
@@ -113,7 +122,7 @@ func is_open() -> bool:
 	return _glide < 0.0 and _stage != null and _screen.visible
 
 
-## "main", "leave" or a page of the settings.
+## Main, leave, a race tab or a page of the settings.
 func page() -> String:
 	return _page
 
@@ -146,6 +155,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_pressed():
 		Soundtrack.of(get_tree()).call("greet")
+	if event.is_action_pressed("ui_accept") or event is InputEventMouseButton:
+		_pad = event.device if event is InputEventJoypadButton else -1
 	if event.is_action_pressed("ui_cancel"):
 		_show("leave" if _page == "main" else "main")
 	elif not _menu.turn_page(event):
@@ -207,6 +218,18 @@ func _go(scene: String) -> void:
 	get_tree().change_scene_to_file.call_deferred(scene)
 
 
+func _race(track: String) -> void:
+	var tree := get_tree()
+	tree.set_meta(&"quick_track", track)
+	tree.set_meta(&"quick_solo", _page == "quick")
+	tree.set_meta(&"quick_pad", _pad)
+	tree.set_meta(&"quick_return", {"page": _page, "track": track})
+	if track.is_empty():
+		_go(Trip.PARTY)
+	else:
+		SceneOpening.go(tree, Trip.PARTY)
+
+
 func _open_garage() -> void:
 	_settle_mode()
 	Trip.to_garage(get_tree(), null)
@@ -224,12 +247,17 @@ func _show(key: String) -> void:
 	_dials.run(false)
 	var back := ["ESC", "B", "VOLTAR", _show.bind("main")]
 	var pick := ["ENTER", "A", "ESCOLHER", Callable()]
-	_menu.tabs.show_tabs({} if key in ["main", "leave"] else SettingsPages.TABS, key)
+	var tabs := {} if key in ["main", "leave"] else SettingsPages.TABS
+	_menu.tabs.show_tabs(RacePicker.TABS if key in RacePicker.TABS else tabs, key)
 	_menu.shade = 1.0
 	match key:
 		"main":
 			_fill_main(came_from)
 			_menu.hints.show_hints([pick, ["ESC", "B", "SAIR", _show.bind("leave")]])
+		"quick", "split":
+			_races.fill(_menu, _race, _restored)
+			_restored = "-"
+			_menu.hints.show_hints([["ENTER", "A", "ESCOLHER CARRO", Callable()], back])
 		"leave":
 			strip.add_action("FICAR", _show.bind("main")).picture = _photo("career")
 			var out := func() -> void: get_tree().quit()
@@ -261,7 +289,8 @@ func _fill_main(came_from: String) -> void:
 	garage.picture = _photo("garage")
 	if _stage.scene_file_path != Trip.CIRCUIT:
 		strip.add_action("PISTA", _go.bind(Trip.CIRCUIT)).picture = TrackPicture.paint
-	strip.add_action("TELA DIVIDIDA", _go.bind(Trip.PARTY)).picture = SplitPicture.paint
+	strip.add_action(RacePicker.TABS.quick, _show.bind("quick")).picture = RacePicker.chevrons
+	strip.add_action(RacePicker.TABS.split, _show.bind("split")).picture = SplitPicture.paint
 	var first_page: String = SettingsPages.TABS.keys()[0]
 	var settings := strip.add_action("AJUSTES", _show.bind(first_page))
 	settings.picture = _dials.gauge()
@@ -269,6 +298,8 @@ func _fill_main(came_from: String) -> void:
 	_dials.run(true)
 	if came_from in SettingsPages.TABS:
 		strip.focus_title("AJUSTES")
+	elif came_from in RacePicker.TABS:
+		strip.focus_title(RacePicker.TABS[came_from])
 	elif _stage.has_node("Career"):
 		strip.focus_title(MODES[_mode()])
 	else:
@@ -389,6 +420,9 @@ func _load_logo() -> Texture2D:
 
 
 func _paint(on: Control) -> void:
+	if _page in RacePicker.TABS:
+		_races.paint(on, _page)
+		return
 	if _page == SettingsPages.COMMANDS:
 		var over := on.position / on.scale
 		on.draw_rect(Rect2(-over, Vao.FRAME + over * 2.0), Color(Vao.NIGHT, 0.86))

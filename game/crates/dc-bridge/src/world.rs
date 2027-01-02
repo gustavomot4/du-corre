@@ -435,14 +435,16 @@ impl DcWorld {
     fn replan_around(&mut self, position: Vector3) {
         let here = (position.x, position.z);
         let mut watchers = vec![Watcher { here, ahead: here }];
-        // Nobody else loses the ground under them.
-        watchers.extend(
-            self.players
-                .iter()
-                .skip(1)
-                .filter(|p| p.at.is_some())
-                .map(Player::watcher),
-        );
+        // With several cars any one of them may be recovering at a checkpoint.
+        // Keep even the first one's ground until their new positions are known.
+        if self.players.len() > 1 {
+            watchers.extend(
+                self.players
+                    .iter()
+                    .filter(|p| p.at.is_some())
+                    .map(Player::watcher),
+            );
+        }
         self.replan(watchers);
     }
 
