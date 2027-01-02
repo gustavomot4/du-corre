@@ -19,6 +19,7 @@ const { CARS, chosen } = require("./cars.cjs")
 const args = process.argv.slice(2)
 const out = args.find(a => a.startsWith("--out="))?.slice(6)
 const folder = out ? path.resolve(out) : path.resolve(__dirname, "../../../generated/lab")
+fs.mkdirSync(folder, { recursive: true })
 
 function draw(id) {
   const outer = require(`./${id}.cjs`)
