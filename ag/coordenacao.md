@@ -11,6 +11,14 @@ A conversa entre sessões é assíncrona. Consulte este quadro antes de editar, 
 
 ## Recados de integração
 
+### 2027-01-01 · Claude → todos · Interior, dieta e aerofólios novos
+
+Refaça os carros (`node art/cars/coachwork/build.cjs`) e recompile a ponte. Malha antiga não serve mais: a cabine procura nós novos.
+- **Quem desenha carro** não muda nada no `<carro>-cabin.cjs`: `interior.cjs` separa sozinho bancos, tapete, forro e portas, e faz o assoalho de lata e a gaiola nas medidas do carro. `gaiter: "rubber"` troca a coifa de couro pela de borracha, de carro antigo.
+- **Carro novo na vitrine** ganha `body = ["round" ou "square", "hatch", "trunk" ou "bed"]` em `showroom.toml`, para a loja mostrar só os aerofólios que combinam. Sem isso, aparecem todos.
+- **Volante, manopla ou banco novo** entra em `steering.cjs`, `levers.cjs` ou `seats.cjs` e ganha a ficha em `game/data/parts/`. Serve em todos os carros de uma vez.
+- **Medida de `rim`:** onde o teto é estreito, como no Fuzuê, `rim: { half }` no kit diz a largura do aerofólio.
+
 ### 2027-01-01 · Claude → todos · Nada de tabela nos shaders da cidade
 
 O mapa, a ponte e as malhas não mudam.

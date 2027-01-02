@@ -29,7 +29,22 @@ As fotos dos cinco primeiros estilos usam só peças que já existem no jogo. El
 
 ## O que já dá para usar
 
-As 26 peças comuns de lataria e os oito escapes encaixam em todos os carros, e a [régua](../art/cars/coachwork/encaixe.cjs) confere (D-117). O varal, que é a asa mais alta, continua em todos como piada.
+As peças comuns de lataria e os oito escapes encaixam em todos os carros, e a [régua](../art/cars/coachwork/encaixe.cjs) confere (D-117). O varal, que é a asa mais alta, continua em todos como piada.
+
+### Aerofólio por formato (D-166)
+
+Cada carro diz as linhas e a traseira dele em `body`, no [showroom.toml](../game/data/cars/showroom.toml). O aerofólio diz o que pede, em [parts/wing](../game/data/parts/wing/).
+
+| Carro | Aerofólios dele |
+|---|---|
+| **Redondo de duas caixas** (Seta, Corça, Bolota, Páreo, Firula) | rabo de pato, aerofólio de tampa, viseira de teto, bolha de teto, dois andares |
+| **Fuzuê** | rabo de pato, aerofólio de tampa, bolha de teto, rabo de baleia |
+| **Redondo com porta-malas** (Cívico, Lança) | rabo de pato, aerofólio de tampa, arco de sedã |
+| **Quadrado de duas caixas** (Gole, Único) | beiço de borracha, caixa de teto, asa de arrancada |
+| **Quadrado com porta-malas** (Charrete, Topázio, Moleza) | beiço de borracha, tampa virada, asa de arrancada |
+| **Saideira** | beiço de borracha, santantônio com asa |
+
+A asa de pista e o varal continuam em todos, menos a de pista na Saideira.
 
 ## O que falta fazer, em ordem
 

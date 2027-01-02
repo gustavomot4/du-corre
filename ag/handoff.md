@@ -10,6 +10,12 @@
   - **Para quem monta um `Body`:** há dois campos novos, `slide` (para a direita, m/s) e `turn` (do bico, para a direita, rad/s). Use zero para quem não derrapa.
   - **Medido na nuvem:** 18 passagens pela calçada da Paulista, de 22 a 252 km/h, com 1.942 quadros com salto antes (alguém acima de 9,5 m/s) e nenhum depois. O custo por quadro ficou igual, 0,08 ms com 220 pessoas e 11 carros.
   - **Limites:** com o carro de lado, alguém pode ficar dentro da lataria por até 0,1 s. Não foi visto na placa do dono.
+- **Claude · Interior, dieta e aerofólios novos, 01/01 (D-166).** Pedido do dono: manoplas e volantes feios, poucas opções de interior, dieta que não tirava nada e aerofólio que não combinava. **Recompile a ponte e gere as malhas** (`build.cjs`): as antigas não servem mais. O mapa não muda.
+  - **Volantes e manoplas:** os 4 de cada foram refeitos, com mais 5 volantes e 6 manoplas. A alavanca de fábrica ganhou o desenho das marchas e uma coifa que se dobra com ela.
+  - **Interior:** 7 bancos e 4 forrações a mais, e cor para o miolo, as abas, a forração e a costura. Na garagem, bancos e forração têm um grupo próprio, TAPEÇARIA. Lá dentro há uma luz de trabalho, só com o carro parado.
+  - **Dieta:** cada nível tira peça da cabine e mostra o que há embaixo. Por fora, os bancos que saíram somem do vidro.
+  - **Aerofólios:** 9 novos, e cada carro só oferece os que combinam com ele (`body`). A [lista por carro](../docs/customizacao.md#aerofólio-por-formato-d-166) pode mudar se o dono quiser.
+  - **Peça já comprada** continua servindo: nenhum nome antigo mudou.
 - **Claude · Os vinte carros, em andamento desde 01/01 (D-164).** Um especialista por carro, quatro por vez, com a ficha em [carros-novos.md](carros-novos.md). **Recompile a ponte e gere as malhas.** O mapa não muda.
   - **Prontos e publicados:** Marra Cívico Sim 2.0 (Civic Si), Rolê Moleza 2.0 (Monza) e Treta Lança Dez (Lancer Evo X).
   - **Em obras:** Galope (Golf). Comboio (Kombi) só começou. Os arquivos deles em `art/cars/coachwork/` e `game/data/cars/` ainda sem commit são dos especialistas.
