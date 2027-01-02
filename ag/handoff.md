@@ -26,8 +26,8 @@
   - **Aerofólios:** 9 novos, e cada carro só oferece os que combinam com ele (`body`). A [lista por carro](../docs/customizacao.md#aerofólio-por-formato-d-166) pode mudar se o dono quiser.
   - **Peça já comprada** continua servindo: nenhum nome antigo mudou.
 - **Claude · Os vinte carros, em andamento desde 01/01 (D-164).** Um especialista por carro, quatro por vez, com a ficha em [carros-novos.md](carros-novos.md). **Recompile a ponte e gere as malhas.** O mapa não muda.
-  - **Prontos e publicados:** Marra Cívico Sim 2.0 (Civic Si), Rolê Moleza 2.0 (Monza), Treta Lança Dez (Lancer Evo X), Folga Galope GTI Turbo (Golf), Folga Comboio 1600 (Kombi), Rolê De Vinte 4.0 (D20), Xodó Dobro Trilha 1.8 (Doblò) e Toca Hilário 3.0 (Hilux).
-  - **Em obras:** Coroa (Corolla), Novilho (Toro), Nuvem (Nivus) e Rebelde (Renegade). Os arquivos deles em `art/cars/coachwork/` e `game/data/cars/` ainda sem commit são dos especialistas.
+  - **Prontos e publicados:** Marra Cívico Sim 2.0 (Civic Si), Rolê Moleza 2.0 (Monza), Treta Lança Dez (Lancer Evo X), Folga Galope GTI Turbo (Golf), Folga Comboio 1600 (Kombi), Rolê De Vinte 4.0 (D20), Xodó Dobro Trilha 1.8 (Doblò), Toca Hilário 3.0 (Hilux) e Toca Coroa 2.0 (Corolla).
+  - **Em obras:** Novilho (Toro), Nuvem (Nivus), Rebelde (Renegade) e Último (Omega). Os arquivos deles em `art/cars/coachwork/` e `game/data/cars/` ainda sem commit são dos especialistas.
   - **Régua nova:** `node art/cars/coachwork/soltas.cjs` confere se o retrovisor e as placas cabem inteiros nas caixas de `[body]`, para caírem inteiros numa batida. Achou oito caixas erradas em cinco carros já publicados, e estão corrigidas. Roda no CI.
   - **Asa de fábrica:** quem salvava o carro com outra asa via as duas ao abrir o jogo. O amassado mostrava de novo o que a oficina tinha tirado. Agora `DcBodywork.cover` guarda isso, e o `garage.gd` confere.
   - **Nota do carro:** um carro muito forte parava de ganhar nota com nitro maior. O 0 a 100 agora conta também abaixo de 4 s. As notas dos outros carros não mudam.

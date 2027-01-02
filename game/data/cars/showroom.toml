@@ -223,6 +223,17 @@ without = ["rear/diffuser", "hood/blower", "wing/drag"]
 about = "Cabe a família, a obra e o churrasco. Sobe guia sem pedir licença, mas na curva lembra que pesa duas toneladas."
 
 [[car]]
+id = "coroa"
+brand = "Toca"
+name = "Coroa 2.0"
+year = 2015
+price = 21500
+paint = "busao"
+body = ["round", "trunk"]
+without = ["front/bullbar", "hood/blower", "roof/rack"]
+about = "Nunca quebra e nunca chama atenção. Todo motorista de aplicativo quer um, e todo tio do churrasco já tem."
+
+[[car]]
 id = "giro"
 brand = "Rolê"
 name = "Giro 1.8"

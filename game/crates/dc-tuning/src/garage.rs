@@ -358,7 +358,7 @@ mod tests {
     type Range = [f32; 2];
 
     /// Power, cv, from standing still to 100 km/h, s, and top speed, km/h.
-    const REMEMBERED: [(&str, Range, Range, Range); 19] = [
+    const REMEMBERED: [(&str, Range, Range, Range); 20] = [
         // The cheapest: the slowest of the small ones, and the lightest.
         ("unico", [52.0, 60.0], [11.0, 15.0], [140.0, 160.0]),
         // The beetle: an air-cooled engine behind the axle, all torque and no top speed.
@@ -394,6 +394,7 @@ mod tests {
         // The family van dressed for the mud: tall, heavy and as wide as a wall.
         ("dobro", [109.0, 119.0], [10.0, 11.8], [158.0, 174.0]),
         ("hilario", [165.0, 177.0], [9.8, 12.0], [174.0, 188.0]),
+        ("coroa", [146.0, 162.0], [8.3, 10.8], [194.0, 212.0]),
     ];
 
     #[test]

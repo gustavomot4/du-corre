@@ -23,6 +23,7 @@ Carros novos do jogo, um arquivo por carro, desenhados com a mesma biblioteca. A
 | `devinte` | Rolê De Vinte 4.0 | D20 Custom cabine simples, diesel 4.0, 1994 |
 | `dobro` | Xodó Dobro Trilha 1.8 | Doblò Adventure 1.8, cinco portas, 2007 |
 | `hilario` | Toca Hilário 3.0 | Hilux SRV 3.0 cabine dupla 4x4, 2012 |
+| `coroa` | Toca Coroa 2.0 | Corolla XEi 2.0 sedã de quatro portas, décima primeira geração, 2015 |
 | `giro` | Rolê Giro 1.8, a viatura comum. Não está à venda e só existe por fora | Spin LT 1.8, 2013 |
 
 ## Gerar
@@ -404,6 +405,28 @@ Peso: 194 mil triângulos por fora, 179 mil por dentro e 326 mil nas peças da o
 
 Peso: 196 mil triângulos por fora, 175 mil por dentro e 342 mil nas peças da oficina.
 
+### Toca Coroa 2.0
+
+| | Medida | De onde |
+|---|---|---|
+| Comprimento, largura e altura | 4,620 × 1,775 × 1,475 m | ficha. A malha tem 4,62 × 1,77 m, e o teto fica em 1,46 m, entre a ficha brasileira e os 1,455 m da europeia |
+| Entre-eixos | 2,700 m | ficha |
+| Bitolas | 1,519 m na frente e 1,521 m atrás | ficha |
+| Motor e peso | 2.0 de dezesseis válvulas, 154 cv a 5.600 rpm, 20,3 kgfm a 4.800 rpm (etanol) e 1.295 kg | ficha |
+| Marchas | as sete simuladas do CVT, com relações estimadas | a ficha traz só o número de marchas. As relações são minhas, escolhidas para a quinta fechar a máxima |
+| Curva de torque | dois pontos da ficha, e o resto estimado | ficha |
+| Pneu 205/55 R16 | raio de 0,316 m | conta |
+| Vão do solo | 0,155 m | ficha |
+| Curvas da chapa, faróis, vidros e interior | | medidos no desenho em vistas e nas fotos |
+
+- Ficha: [Ficha Completa, Corolla XEi 2.0 de 2014 e de 2015](https://www.fichacompleta.com.br/en/carros/comparativo/corolla-xei-2-0-2014-vs-corolla-xei-2-0-2015). Altura europeia: carsized.com, página do toyota-corolla-2013-sedan-eu.
+- Vistas: [2015 Toyota Corolla](https://getoutlines.com/blueprints/19377/2015-toyota-corolla-tag-blueprints), em getoutlines.com, usadas só para medir. Nada foi baixado nem copiado para o projeto.
+- Fotos por fora e por dentro: [Car Blog, Corolla XEi 2015 automático](https://www.car.blog.br/2014/03/toyota-corolla-xei-2015-automatico.html).
+- Não havia vista de cima. A planta foi deduzida cruzando os mesmos pontos de frente, de trás e de lado.
+- O emblema é o da Toca (`toca.cjs`). Na tampa há só um "2.0" com algarismos próprios. Nome, versão e letra de verdade não aparecem.
+
+Peso por fora: 188 mil triângulos (188.366). Por dentro: 160 mil (160.414).
+
 ### Rolê Giro
 
 | | Medida | De onde |
@@ -450,7 +473,7 @@ Peso: 196 mil triângulos por fora, 175 mil por dentro e 342 mil nas peças da o
 - **`belt`** no interior pode subir com a janela: é uma função de `z`.
 - **`pins`** no kit aproxima os pinos do capô, para o que afina na frente.
 - **`plasticoEscuro`** é o para-choque sem pintura. O material `preto` é o forro, e a régua não aceita peça presa nele.
-- **`cloth: "ribbed"`** troca o tecido de fábrica por vinil em gomos.
+- **`cloth: "ribbed"`** troca o tecido de fábrica por vinil em gomos, e **`"hide"`**, por couro liso.
 - **`drill`** no volante faz os raios de chapa, com furos.
 - **`lid.from`** no kit diz de que altura a tampa traseira começa.
 

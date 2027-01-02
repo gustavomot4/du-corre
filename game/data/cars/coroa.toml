@@ -1,0 +1,127 @@
+# Toca Coroa 2.0 (D-164), inspirado no Corolla XEi 2.0 de 2015: sedã de família, macio e
+# silencioso, com 2.0 flex e câmbio que finge sete marchas. O que cada número significa
+# está em hatch.toml.
+
+name = "Toca Coroa 2.0"
+mass_kg = 1295.0
+# Motor deitado na frente: 60 % do peso ali.
+center_of_mass = [0.0, 0.415, -0.27]
+inertia_kg_m2 = [1680.0, 1800.0, 495.0]
+# Cx 0,30 e 2,23 m², da ficha.
+drag_area_m2 = 0.68
+rolling_resistance = 0.0120
+
+[engine]
+idle_rpm = 700.0
+redline_rpm = 6200.0
+launch_rpm = 2600.0
+torque_curve = [
+    [1000.0, 138.0],
+    [1800.0, 166.0],
+    [2600.0, 181.0],
+    [3600.0, 191.0],
+    [4800.0, 199.0],
+    [5600.0, 193.0],
+    [6200.0, 172.0],
+]
+engine_brake_nm = 12.0
+engine_brake_nm_per_krpm = 4.2
+driveline_efficiency = 0.79
+backfire = 0.02
+
+[gearbox]
+# O CVT vai de 2,396 a 0,428, com diferencial de 4,76, e simula sete degraus.
+ratios = [2.396, 1.700, 1.260, 0.960, 0.750, 0.590, 0.480]
+reverse = 2.60
+final_drive = 4.76
+shift_time_s = 0.20
+auto_up_rpm = [2300.0, 5900.0]
+auto_down_rpm = [1200.0, 3700.0]
+
+[steering]
+max_angle_deg = 35.0
+high_speed_angle_deg = 9.0
+high_speed_kmh = 160.0
+rate = 4.4
+return_rate = 7.0
+
+[tire]
+# 205/55 R16.
+friction = 1.33
+peak_slip_ratio = 0.12
+peak_slip_angle_deg = 10.5
+shape = 1.20
+load_sensitivity = 0.085
+relaxation_length_m = 0.19
+
+[assists]
+steer_limit = 0.92
+counter_steer = 0.66
+stability = 0.66
+abs = 0.95
+traction_control = 0.85
+downforce_area_m2 = 0.42
+downforce_rear_share = 0.55
+roll_center_ratio = 0.38
+pedal_curve = 0.60
+brake_override = 0.90
+slide_control = 0.85
+slide_angle_deg = 36.0
+slide_grip = 0.78
+slide_hold_s = 2.6
+
+[front]
+# Bitolas, entre-eixos e raio são os da malha (art/cars/coachwork/coroa.cjs).
+half_track_m = 0.7595
+z_m = -1.350
+radius_m = 0.316
+wheel_inertia_kg_m2 = 1.20
+driven = true
+steered = true
+grip_scale = 1.00
+brake_nm = 1550.0
+handbrake_nm = 0.0
+ride_frequency_hz = 1.50
+damping_bump = 0.36
+damping_rebound = 0.58
+bump_travel_m = 0.08
+arch_clearance_m = 0.048
+anti_roll_n_per_m = 14500.0
+
+[rear]
+half_track_m = 0.7605
+z_m = 1.350
+radius_m = 0.316
+wheel_inertia_kg_m2 = 1.15
+driven = false
+steered = false
+grip_scale = 1.05
+brake_nm = 600.0
+handbrake_nm = 1850.0
+ride_frequency_hz = 1.65
+damping_bump = 0.36
+damping_rebound = 0.58
+bump_travel_m = 0.08
+arch_clearance_m = 0.048
+anti_roll_n_per_m = 11000.0
+
+[body]
+# Medido na malha (art/cars/coachwork), do lado direito. Serve às batidas: o que
+# quebra, o que cai e onde o vidro trinca.
+headlamp = [0.63, 0.695, -2.00]
+tail_lamp = [0.66, 0.88, 2.10]
+windscreen = { at = [0.0, 1.165, -0.84], half_height = 0.17, half_width = 0.60 }
+rear_window = { at = [0.0, 1.22, 1.52], half_height = 0.12, half_width = 0.52 }
+door_window = { at = [0.71, 1.14, -0.10], half_height = 0.15, half_width = 0.34 }
+# Caixas que contêm só o que se solta: o retrovisor e as placas.
+mirror = { low = [0.80, 0.90, -0.86], high = [1.06, 1.10, -0.62] }
+front_plate = { low = [-0.25, 0.33, -2.36], high = [0.25, 0.53, -2.25] }
+rear_plate = { low = [-0.25, 0.66, 2.20], high = [0.25, 0.86, 2.32] }
+
+# Quatro cilindros manso e bem abafado: grave baixo, sem ronco de admissão.
+[sound]
+depth = 0.10
+ticks = 0.55
+growl = 0.16
+intake = 0.22
+seed = 15

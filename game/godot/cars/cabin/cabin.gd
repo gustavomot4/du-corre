@@ -85,7 +85,7 @@ const SURFACES := {
 const CLEAR := "resin"
 ## Upholstery some cars leave the factory with instead of the woven cloth, by the name
 ## the mesh gives it.
-const CLOTHS := {"ribbed": Look.Kind.RIBBED}
+const CLOTHS := {"ribbed": Look.Kind.RIBBED, "hide": Look.Kind.HIDE}
 const UPHOLSTERED: PackedStringArray = ["fabric", "insert"]
 ## What the workshop swaps: the node of the mesh for each slot. The one of a style is
 ## called `<node>_<style>`, in the mesh of the car or among the Fittings; a style without
